@@ -3,10 +3,13 @@
 """Direct writes to a PLM ECO and the approver API, against a stub ``frappe``."""
 import copy
 import importlib
+import json
+import os
 import sys
 import types
 import unittest
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTROLLER = "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco"
 STUBBED = ("frappe", "frappe.model", "frappe.model.document", "frappe.utils",
            CONTROLLER, "chatnext_plm.api.approver", "chatnext_plm.api.guard",
@@ -150,6 +153,24 @@ class TestECOGuards(unittest.TestCase):
         self.assertIsNone(doc.approvals[0].user)
         manager.reassign_approver("ECO-1", "row1", "b@example.com")
         self.assertEqual(doc.approvals[0].user, "b@example.com")
+
+    def test_submission_is_a_transition_the_workflow_allows(self):
+        # Frappe checks the workflow after validate(), so it sees the state the controller left.
+        with open(os.path.join(ROOT, "chatnext_plm", "fixtures", "workflow.json")) as fh:
+            workflow = next(w for w in json.load(fh) if w["document_type"] == "PLM ECO")
+        allowed = {(t["state"], t["next_state"]) for t in workflow["transitions"]
+                   if t["allowed"] == "PLM Engineer"}
+        requested = [t["next_state"] for t in workflow["transitions"]
+                     if t["action"] == "Submit for Approval"]
+        self.frappe.get_all = lambda *a, **k: ["PLM Approver"]
+        for target in requested + ["Submitted"]:
+            doc = self._eco("Draft", approvers=())
+            doc.state = target
+            doc.append = lambda key, row: getattr(doc, key).append(_Row(row))
+            doc.validate()
+            self.assertEqual(doc.state, "In Approval")
+            self.assertEqual(len(doc.approvals), 1)
+            self.assertIn(("Draft", doc.state), allowed)
 
 
 class TestReadableBomStates(unittest.TestCase):

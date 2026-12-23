@@ -56,7 +56,14 @@ def adopt_existing(dry_run=1, item_group=None, limit=500):
     frappe.flags[SYNC_FLAG] = True
     try:
         for rec in plan["revisions"]:
-            frappe.get_doc(dict(rec, doctype="PLM Item Revision")).insert(ignore_permissions=True)
+            # Frappe only accepts a new document in the workflow's first state,
+            # so the adopted state is written after the insert.
+            doc = frappe.get_doc(dict(rec, doctype="PLM Item Revision", state="Draft"))
+            doc.insert(ignore_permissions=True)
+            values = {"state": rec["state"]}
+            if rec["state"] == "Released":
+                values["released_on"] = frappe.utils.now_datetime()
+            frappe.db.set_value("PLM Item Revision", doc.name, values, update_modified=False)
         for rec in plan["revisions"]:
             frappe.db.set_value("Item", rec["erpnext_item"], {
                 "plm_item_revision": plan["links"]["Item"][rec["erpnext_item"]],
