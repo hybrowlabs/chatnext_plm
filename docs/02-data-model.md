@@ -34,7 +34,9 @@ Rules: unique (part_number, revision); only one *Released* revision per part num
 
 | Field | Type | Notes |
 |---|---|---|
-| doc_number | Data | Naming series. |
+| doc_number | Data | Business document number. The record name is `PLMDOC-#####`. |
+| description | Text Editor | |
+| checked_out_on | Datetime | Set with `checked_out_by`; used to detect stale check-outs. |
 | title | Data | |
 | doc_type | Select | Drawing, Specification, Procedure, Other. |
 | version | Int | Auto-incremented on check-in. |
@@ -43,11 +45,11 @@ Rules: unique (part_number, revision); only one *Released* revision per part num
 | checked_out_by | → User | Empty if not checked out. |
 | versions | Table → PLM Document Version | version, file, checked_in_by, checked_in_on, comment (all read-only). |
 
-Child `PLM Document Link`: document (→ PLM Document), usage (Select: Primary, Reference).
+Child `PLM Document Link`: document (→ PLM Document), usage (Select: Primary, Reference), plus fetched read-only title, doc_type and state.
 
 ## PLM BOM
 
-Naming: `BOM-{part_number}-{revision}`.
+Naming: `BOM-{item_revision}` (the revision name already carries part number and revision).
 
 | Field | Type | Notes |
 |---|---|---|
@@ -60,7 +62,7 @@ Naming: `BOM-{part_number}-{revision}`.
 | sync_status, sync_error | as above | |
 | eco | → PLM ECO | |
 
-Child `PLM BOM Line`: component (→ PLM Item Revision, or → Item for non-PLM parts), qty (Float), uom (→ UOM), scrap_percent (Float), reference_designator (Data), sequence (Int), is_phantom (Check), notes (Small Text).
+Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with component (Dynamic Link to that type, so non-PLM parts link to ERPNext Item), qty (Float), uom (→ UOM), scrap_percent (Percent), reference_designator (Data), sequence (Int), is_phantom (Check), notes (Small Text).
 
 Rules: no cycles in the structure; a component must be Released before its parent BOM can be released.
 
@@ -86,11 +88,19 @@ Child `PLM ECO Item`: item_revision_from (→ PLM Item Revision), item_revision_
 
 Child `PLM ECO Approval`: approver_role (→ Role), user (→ User), decision (Select: Pending / Approved / Rejected), comment (Small Text), decided_on (Datetime).
 
-`PLM ECO Type` (master): name, approver_roles (table of Role), requires_impact_analysis (Check), auto_release (Check).
+`PLM ECO Type` (master, named by `type_name`): approver_roles (child table `PLM ECO Type Role`, one Role link per row), requires_impact_analysis (Check), auto_release (Check).
 
 ## PLM Sync Log
 
-object_type (Select: Item / BOM), source (Dynamic Link), target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Created by the sync job; read-only.
+object_type (Select: Item / BOM), source_doctype + source (Dynamic Link), target_doctype + target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Auto-increment naming. Created by the sync job; read-only.
+
+## PLM Supplier Share
+
+One record per (supplier user, Item Revision) share: user (→ User), item_revision (→ PLM Item Revision), shared_on, notes, acknowledged, acknowledged_on. Suppliers read only their own rows (`permission_query_conditions`) and only see Released revisions through `chatnext_plm.api.supplier`. See docs/07.
+
+## Reports, dashboards, workspaces
+
+Script Reports: `PLM Where Used`, `PLM BOM Compare`, `PLM ECO History`. Dashboard `PLM Overview`, Number Cards and Dashboard Charts under `chatnext_plm/chatnext_plm/`, one Workspace and one Studio page per persona (docs/07).
 
 ## Links to ERPNext DocTypes
 
@@ -109,7 +119,7 @@ Frappe Workflow records are shipped as fixtures: one for Item Revision and BOM (
 
 ## Permissions
 
-Engineer: create/read/write drafts. Approver: read plus approve action on ECO. PLM Manager: all, including config. Viewer: read on Released only. PLM Sync: write on `sync_*` and ERPNext link fields.
+Role names: `PLM Engineer`, `PLM Approver`, `PLM Manager`, `PLM Sync`, `PLM Viewer`, `PLM Planner`, `PLM Quality Manager`, `PLM Supplier`, `PLM Document Controller`, `PLM Administrator`. Engineer: create/read/write drafts. Approver: read plus approve action on ECO. PLM Manager: all, including config. Viewer: read on Released only. PLM Sync: write on `sync_*` and ERPNext link fields. The full matrix lives in `chatnext_plm/permissions_matrix.py` and docs/07.
 
 ## Audit
 
