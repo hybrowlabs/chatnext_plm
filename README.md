@@ -89,7 +89,8 @@ If an install stopped half way, a fresh site is the safest retry. On an existing
 1. Give users their PLM roles (table below).
 2. Create a **PLM ECO Type** and list its approver roles. An ECO cannot be submitted without one.
 3. Create a **PLM Item Revision** and submit it for review. A PLM Manager other than its creator releases it.
-4. To change it, create the next revision, raise a **PLM ECO**, collect approvals and release. Nobody can approve their own ECO.
+4. To change it, create the next revision, raise a **PLM ECO**, use **Refresh Impact**
+   on its form, collect approvals and release. Nobody can approve their own ECO.
 
 To try it with synthetic data instead, on a test site only:
 
@@ -109,6 +110,8 @@ and skips records that already exist.
 | PLM Supplier | `/plm/supplier` |
 | PLM Viewer | `/plm/viewer` |
 | PLM Administrator | `/plm/admin` |
+
+The technical role PLM Sync is for synchronisation; do not give it to people.
 
 ## Configuration
 
