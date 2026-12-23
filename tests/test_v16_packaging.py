@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """bench refuses to fetch an app that does not declare its Frappe versions."""
+import json
 import pathlib
 import re
 import unittest
@@ -22,6 +23,12 @@ class TestV16Packaging(unittest.TestCase):
         hits = [str(p.relative_to(ROOT)) for p in (ROOT / "chatnext_plm").rglob("*.py")
                 if pattern.search(p.read_text())]
         self.assertEqual(hits, [])
+
+    def test_report_filters_use_mandatory(self):
+        # The Report Filter field is "mandatory"; "reqd" is silently dropped on import.
+        for path in (ROOT / "chatnext_plm").glob("*/report/*/*.json"):
+            for row in json.loads(path.read_text()).get("filters", []):
+                self.assertNotIn("reqd", row, path.name)
 
 
 if __name__ == "__main__":
