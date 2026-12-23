@@ -187,3 +187,18 @@ class TestSupplierApi(FrappeTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AppScreenTest(FrappeTest):
+    """The v16 apps screen entry is a Desk entry; portal users must not be sent there."""
+
+    def allowed(self, user_type):
+        self.frappe.tables["User"] = [{"name": "me@example.com", "user_type": user_type}]
+        return self.load("api.common").has_desk_app_permission()
+
+    def test_desk_users_see_the_app(self):
+        self.assertTrue(self.allowed("System User"))
+
+    def test_portal_users_do_not(self):
+        # With no app offered, Frappe falls back to role_home_page after login.
+        self.assertFalse(self.allowed("Website User"))

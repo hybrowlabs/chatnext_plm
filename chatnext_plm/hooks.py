@@ -11,7 +11,11 @@ required_apps = ["erpnext"]
 
 # No "route": the desk then opens the first page of the app that the user may see.
 add_to_apps_screen = [
-    {"name": "chatnext_plm", "title": "Chatnext PLM"},
+    {
+        "name": "chatnext_plm",
+        "title": "Chatnext PLM",
+        "has_permission": "chatnext_plm.api.common.has_desk_app_permission",
+    },
 ]
 
 # Fixtures are filtered by the owning module/app so exports stay reproducible.
