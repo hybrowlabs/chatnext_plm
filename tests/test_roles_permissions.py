@@ -114,7 +114,7 @@ class TestFixtures(unittest.TestCase):
 
     def test_permission_rows_shape(self):
         rows = pm.permission_rows(pm.ITEM_REVISION)
-        self.assertTrue(all(r["role"] in pm.ROLES for r in rows))
+        self.assertTrue(all(r["role"] in pm.ROLES or r["role"] == pm.SYSTEM_MANAGER for r in rows))
         self.assertEqual(rows, sorted(rows, key=lambda r: (r["permlevel"], r["role"])))
         self.assertEqual(pm.permission_rows("PLM BOM Line"), [])
 

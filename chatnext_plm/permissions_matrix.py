@@ -22,6 +22,7 @@ from __future__ import annotations
 ENGINEER = "PLM Engineer"
 APPROVER = "PLM Approver"
 MANAGER = "PLM Manager"
+SYSTEM_MANAGER = "System Manager"  # stock Frappe role; mirrors PLM Manager rights
 SYNC = "PLM Sync"
 VIEWER = "PLM Viewer"
 PLANNER = "PLM Planner"
@@ -152,10 +153,11 @@ def roles() -> list[str]:
 def permission_rows(doctype: str) -> list[dict]:
     """Frappe ``permissions`` rows for *doctype* (empty for child tables)."""
     rows: list[dict] = []
-    for role, flags in MATRIX.get(doctype, {}).items():
-        rows.append(_row(role, 0, flags))
-    for role, flags in PERMLEVEL1.get(doctype, {}).items():
-        rows.append(_row(role, 1, flags))
+    for level, table in ((0, MATRIX), (1, PERMLEVEL1)):
+        for role, flags in table.get(doctype, {}).items():
+            rows.append(_row(role, level, flags))
+            if role == MANAGER:
+                rows.append(_row(SYSTEM_MANAGER, level, flags))
     return sorted(rows, key=lambda r: (r["permlevel"], r["role"]))
 
 
@@ -168,7 +170,8 @@ def _row(role: str, level: int, flags) -> dict:
 def can(role_names, doctype: str, perm: str, permlevel: int = 0) -> bool:
     """True when any of *role_names* holds *perm* on *doctype* at *permlevel*."""
     table = (MATRIX if permlevel == 0 else PERMLEVEL1).get(doctype, {})
-    return any(perm in table.get(r, ()) for r in role_names)
+    names = [MANAGER if r == SYSTEM_MANAGER else r for r in role_names]
+    return any(perm in table.get(r, ()) for r in names)
 
 
 def visible_states(role_names, doctype: str):
