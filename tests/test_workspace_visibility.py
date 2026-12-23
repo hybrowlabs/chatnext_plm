@@ -30,5 +30,16 @@ class TestWorkspaceVisibility(unittest.TestCase):
         self.assertEqual(hidden, [])
 
 
+class TestReportAccess(unittest.TestCase):
+    def test_listed_roles_may_run_the_report(self):
+        """Frappe also requires "report" permission on the report's ref_doctype."""
+        may_report = {name: {p["role"] for p in d.get("permissions", []) if p.get("report") and not p.get("permlevel")}
+                      for name, d in records("doctype").items()}
+        refused = ["%s: %s" % (r["role"], d["name"])
+                   for d in records("report").values() if d["ref_doctype"] in may_report
+                   for r in d["roles"] if r["role"] not in may_report[d["ref_doctype"]]]
+        self.assertEqual(refused, [])
+
+
 if __name__ == "__main__":
     unittest.main()
