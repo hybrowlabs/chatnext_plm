@@ -35,7 +35,7 @@ def validate_variant(rev, template, siblings=()):
     """Errors for variant *rev* against its *template* revision dict.
 
     ``siblings`` are the other variants of the same template (dicts with
-    ``name`` and ``attribute_values``); the same combination cannot repeat.
+    ``name`` and ``attribute_values``); two parts cannot have the same combination.
     """
     errors = []
     if not template:
@@ -57,8 +57,9 @@ def validate_variant(rev, template, siblings=()):
     if not missing and not extra:
         combo = tuple(str(values[a]).strip().lower() for a in attrs)
         for s in siblings:
-            if s.get("name") == rev.get("name"):
-                continue
+            if s.get("name") == rev.get("name") or (
+                    s.get("part_number") and s.get("part_number") == rev.get("part_number")):
+                continue  # other revisions of this part share its combination
             sv = s.get("attribute_values") or {}
             if tuple(str(sv.get(a, "")).strip().lower() for a in attrs) == combo:
                 errors.append("Variant combination already exists on %s." % s.get("name"))

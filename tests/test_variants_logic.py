@@ -45,6 +45,12 @@ class TestVariants(unittest.TestCase):
         self.assertIn("already exists", errs[0])
         self.assertEqual(v.validate_variant(var(), tpl(), [{"name": var()["name"], "attribute_values": var()["attribute_values"]}]), [])
 
+    def test_earlier_revision_of_the_same_part_is_not_a_duplicate(self):
+        rev = var()
+        sib = [{"name": "older", "part_number": rev["part_number"],
+                "attribute_values": rev["attribute_values"]}]
+        self.assertEqual(v.validate_variant(rev, tpl(), sib), [])
+
     def test_item_plans(self):
         p = v.plan_variant_item_sync(tpl())
         self.assertEqual(p["action"], "create")
