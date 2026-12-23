@@ -1,0 +1,41 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""The daily drift check agrees with what the sync writes to the Item."""
+
+from tests.fake_frappe import NOW, FrappeTest, Row
+
+REVISION = "PLM Item Revision"
+
+
+class TestDriftJob(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.logs = []
+        self.frappe.utils.now_datetime = lambda: NOW
+        self.frappe.get_doc = lambda values: Row(insert=lambda **kw: self.logs.append(values))
+        self.frappe.tables = {
+            REVISION: [{"name": "P-A", "part_number": "P", "title": "Bracket", "description": None,
+                        "item_group": "Products", "stock_uom": "Nos", "state": "Released",
+                        "sync_status": "Synced", "erpnext_item": "P"}],
+            "Item": [{"name": "P", "description": "Bracket", "item_group": "Products", "stock_uom": "Nos"}],
+        }
+        self.jobs = self.load("sync_jobs")
+
+    def status(self):
+        return self.frappe.tables[REVISION][0]["sync_status"]
+
+    def test_the_title_written_for_an_empty_description_is_not_drift(self):
+        self.jobs.daily_drift_check()
+        self.assertEqual((self.status(), self.logs), ("Synced", []))
+
+    def test_an_edited_item_is_flagged(self):
+        self.frappe.tables["Item"][0]["item_group"] = "Scrap"
+        self.jobs.daily_drift_check()
+        self.assertEqual(self.status(), "Failed")
+        self.assertIn("item_group", self.logs[0]["message"])
+
+    def test_a_missing_item_is_flagged(self):
+        self.frappe.tables["Item"] = []
+        self.jobs.daily_drift_check()
+        self.assertIn("no longer exists", self.logs[0]["message"])
