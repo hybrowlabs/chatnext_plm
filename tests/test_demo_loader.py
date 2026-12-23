@@ -4,6 +4,7 @@
 import json
 import pathlib
 import unittest
+from types import SimpleNamespace
 
 from chatnext_plm.demo import synthetic
 
@@ -21,6 +22,7 @@ class Site:
         roles = json.loads((DOCTYPES.parent.parent / "fixtures" / "role.json").read_text())
         self.rows.update({("Role", r["name"]): {} for r in roles})
         self.db = self
+        self.utils = SimpleNamespace(now_datetime=lambda: "2026-01-20 00:00:00")
 
     def exists(self, doctype, name):
         if isinstance(name, dict):
@@ -74,6 +76,14 @@ class TestLoaderOnSite(unittest.TestCase):
         for expected in (("PLM Item Revision", "Released"), ("PLM Item Revision", "Obsolete"),
                          ("PLM BOM", "Released"), ("PLM Document", "Released"), ("PLM ECO", "Draft")):
             self.assertIn(expected, states)
+
+    def test_released_revisions_have_a_release_date(self):
+        # The loader writes the state directly, so the release hook never stamps the date.
+        site = Site()
+        synthetic.load(site)
+        rows = [row for (dt, _), row in site.rows.items() if dt == "PLM Item Revision"]
+        for row in rows:
+            self.assertEqual(bool(row.get("released_on")), row["state"] != "Draft", row)
 
     def test_revision_lineage_survives(self):
         site = Site()
