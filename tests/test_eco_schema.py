@@ -74,5 +74,6 @@ class TestEcoSchema(unittest.TestCase):
 			states = {s["name"] for s in json.load(fh)}
 		with open(os.path.join(base, "workflow_action_master.json")) as fh:
 			actions = {a["name"] for a in json.load(fh)}
-		self.assertEqual(states, {s["state"] for s in wf["states"]})
-		self.assertEqual(actions, {t["action"] for t in wf["transitions"]})
+		# The shared fixtures also carry states/actions of other workflows.
+		self.assertLessEqual({s["state"] for s in wf["states"]}, states)
+		self.assertLessEqual({t["action"] for t in wf["transitions"]}, actions)

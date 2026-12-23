@@ -38,9 +38,9 @@ fixtures = [
         "dt": "Custom Field",
         "filters": [["module", "=", "Chatnext PLM"], ["fieldname", "like", "plm\\_%"]],
     },
-    {"dt": "Workflow State", "filters": [["name", "in", ["Draft", "Submitted", "In Approval", "Approved", "Released", "Rejected", "Cancelled"]]]},
-    {"dt": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Cancel", "Approve", "Reject", "Release", "Reopen"]]]},
-    {"dt": "Workflow", "filters": [["name", "in", ["PLM ECO Workflow"]]]},
+    {"dt": "Workflow State", "filters": [["name", "in", ["Draft", "Submitted", "In Approval", "Approved", "Released", "Rejected", "Cancelled", "In Review", "Obsolete"]]]},
+    {"dt": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Cancel", "Approve", "Reject", "Release", "Reopen", "Submit for Review", "Return to Draft", "Obsolete"]]]},
+    {"dt": "Workflow", "filters": [["name", "in", ["PLM ECO Workflow", "PLM Item Revision Workflow"]]]},
     {"dt": "Studio Page", "filters": [["name", "like", "plm-%"]]},
 ]
 
