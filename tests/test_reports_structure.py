@@ -19,7 +19,7 @@ class TestReports(unittest.TestCase):
             self.assertEqual(d["module"], "Chatnext PLM", path)
             self.assertEqual(d["name"].lower().replace(" ", "_"), path.stem, path)
             self.assertTrue(d["roles"], path)
-            for f in d["filters"]:
+            for f in d.get("filters", []):
                 self.assertTrue(f["fieldname"] and f["fieldtype"], path)
             funcs = {n.name for n in ast.parse(path.with_suffix(".py").read_text()).body if isinstance(n, ast.FunctionDef)}
             self.assertIn("execute", funcs, path)

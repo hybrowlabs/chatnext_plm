@@ -32,7 +32,8 @@
   "section_sync",
   "erpnext_item",
   "sync_status",
-  "sync_error"
+  "sync_error",
+  "adopted"
  ],
  "fields": [
   {
@@ -187,6 +188,15 @@
    "label": "Sync Error",
    "read_only": 1,
    "no_copy": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "adopted",
+   "fieldtype": "Check",
+   "label": "Adopted from ERPNext",
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "0",
    "permlevel": 1
   }
  ],
