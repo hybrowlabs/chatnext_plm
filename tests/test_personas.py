@@ -118,7 +118,7 @@ class TestApiModules(unittest.TestCase):
     def test_guard_first(self):
         files = [f for f in glob.glob(os.path.join(APP, "api", "*.py"))
                  if os.path.basename(f) not in ("__init__.py", "guard.py", "common.py")]
-        self.assertEqual(len(files), 9)
+        self.assertEqual(len(files), 10)
         for f in files:
             tree = ast.parse(open(f).read())
             for fn in [n for n in tree.body if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")]:

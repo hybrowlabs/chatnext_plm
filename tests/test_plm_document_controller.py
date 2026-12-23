@@ -57,6 +57,7 @@ def _install_stub(roles, user):
     model.document = document
     sys.modules.update({"frappe": frappe, "frappe.model": model,
                         "frappe.model.document": document, "frappe.utils": utils})
+    sys.modules.pop("chatnext_plm.integration.cad_files", None)
     sys.modules.pop("chatnext_plm.chatnext_plm.doctype.plm_document.plm_document", None)
     return importlib.import_module("chatnext_plm.chatnext_plm.doctype.plm_document.plm_document")
 
@@ -67,7 +68,7 @@ class TestPLMDocumentController(unittest.TestCase):
             sys.modules.pop(k, None)
 
     def _doc(self, mod, **kw):
-        base = dict(state="Draft", checked_out_by=None, versions=[], version=0)
+        base = dict(name="PLMDOC-1", state="Draft", checked_out_by=None, versions=[], version=0)
         base.update(kw)
         return mod.PLMDocument(**base)
 
@@ -103,6 +104,21 @@ class TestPLMDocumentController(unittest.TestCase):
         mod = _install_stub(["PLM Manager"], "mgr@example.com")
         doc = self._doc(mod, checked_out_by="eng@example.com")
         self.assertEqual(doc.check_in("/files/a.pdf"), 1)
+
+
+    def _guarded(self, mod, **changes):
+        row = dict(version=1, file="/files/a.pdf", checked_in_by="eng@example.com")
+        before = self._doc(mod, title="t", doc_type="Other", versions=[_Row(row)])
+        after = self._doc(mod, title="t", doc_type="Other", versions=[_Row(row, **changes)])
+        after.get_doc_before_save = lambda: before
+        after._guard_changes()
+
+    def test_version_rows_cannot_be_edited(self):
+        mod = _install_stub(["PLM Engineer"], "eng@example.com")
+        self._guarded(mod)
+        for changes in ({"file": "/private/files/x.stl"}, {"checked_in_by": "o"}, {"cad_summary": "{}"}):
+            with self.assertRaises(_Throw):
+                self._guarded(mod, **changes)
 
 
 if __name__ == "__main__":

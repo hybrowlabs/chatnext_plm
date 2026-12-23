@@ -1,0 +1,31 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""CAD preview for PLM Document versions. Access follows the document."""
+import frappe
+from frappe import _
+
+from chatnext_plm import permissions_matrix as pm
+from chatnext_plm.api.guard import require_roles
+from chatnext_plm.integration.cad_files import read_version_file
+from chatnext_plm.logic import cad
+
+
+@frappe.whitelist()
+def get_preview(document, version=None):
+    """Summary and display geometry of a version (default: the current one).
+
+    Earlier versions are work history, so they also need write access.
+    """
+    require_roles(*pm.ROLES)
+    doc = frappe.get_doc("PLM Document", document)
+    doc.check_permission("read")
+    wanted = int(version) if version else int(doc.version or 0)
+    if wanted != int(doc.version or 0):
+        doc.check_permission("write")
+    row = next((v for v in doc.versions if int(v.version) == wanted), None)
+    if not row:
+        frappe.throw(_("The document has no such version."))
+    try:
+        return cad.parse(row.file, read_version_file(doc.name, row.file, row.checked_in_by))
+    except cad.CadError as e:
+        frappe.throw(_(str(e)))

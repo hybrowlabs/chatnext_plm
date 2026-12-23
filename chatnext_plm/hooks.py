@@ -44,6 +44,8 @@ fixtures = [
     {"dt": "Studio Page", "filters": [["name", "like", "plm-%"]]},
 ]
 
+app_include_js = "/assets/chatnext_plm/js/cad_viewer.js"
+
 after_install = "chatnext_plm.install.after_install"
 before_uninstall = "chatnext_plm.install.before_uninstall"
 

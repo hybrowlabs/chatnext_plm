@@ -1,0 +1,160 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""CAD parsing (synthetic files), file access rules and viewer projection."""
+import importlib
+import json
+import pathlib
+import shutil
+import struct
+import subprocess
+import sys
+import types
+import unittest
+
+from chatnext_plm.logic import cad
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+TRI = (0, 0, 0, 2, 0, 0, 0, 3, 0)
+
+
+def _dxf(*entities, units=4):
+    pairs = [0, "SECTION", 2, "HEADER", 9, "$INSUNITS", 70, units, 0, "ENDSEC",
+             0, "SECTION", 2, "ENTITIES"]
+    for e in entities:
+        pairs += e
+    pairs += [0, "ENDSEC", 0, "EOF"]
+    return "\n".join(str(p) for p in pairs).encode()
+
+
+STEP = b"""ISO-10303-21;
+HEADER;
+FILE_NAME('pump;v2.stp','2026-01-01',(''),(''),'','','');
+FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));
+ENDSEC;
+DATA;
+/* comment; with semicolon */
+#1=PRODUCT('P-1','Pump','',(#99));
+#2=PRODUCT('B-1','Bolt ''M6''','',(#99));
+#3=PRODUCT_DEFINITION_FORMATION('','',#1);
+#4=PRODUCT_DEFINITION_FORMATION_WITH_SPECIFIED_SOURCE('','',#2,.MADE.);
+#5=PRODUCT_DEFINITION('d','',#3,#98);
+#6=PRODUCT_DEFINITION('d','',#4,#98);
+#7=NEXT_ASSEMBLY_USAGE_OCCURRENCE('1','a','',#5,#6,$);
+#8=NEXT_ASSEMBLY_USAGE_OCCURRENCE('2','b','',#5,#6,$);
+ENDSEC;
+END-ISO-10303-21;
+"""
+
+
+class TestParsers(unittest.TestCase):
+    def test_binary_and_ascii_stl(self):
+        binary = b"\0" * 80 + struct.pack("<I", 1) + struct.pack("<12fH", 0, 0, 1, *TRI, 0)
+        text = "solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 2 0 0\nvertex 0 3 0\nendloop\nendfacet\nendsolid a"
+        for data in (binary, text.encode()):
+            out = cad.parse("x.STL", data)
+            self.assertEqual(out["summary"]["triangle_count"], 1)
+            self.assertEqual(out["summary"]["bounding_box"]["size"], [2, 3, 0])
+            self.assertEqual(out["geometry"]["triangles"], list(TRI))
+
+    def test_obj_quad_and_negative_indices(self):
+        out = cad.parse("x.obj", b"v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1/1 2/2 3/3 4/4\nl -1 -2\n")
+        self.assertEqual(out["summary"]["triangle_count"], 2)
+        self.assertEqual(out["summary"]["segment_count"], 1)
+
+    def test_dxf_entities_units_and_skips(self):
+        data = _dxf([0, "LINE", 10, 0, 20, 0, 11, 5, 21, 0],
+                    [0, "LWPOLYLINE", 90, 3, 70, 1, 10, 0, 20, 0, 10, 1, 20, 0, 10, 1, 20, 1],
+                    [0, "CIRCLE", 10, 0, 20, 0, 40, 2], [0, "TEXT", 1, "hi"])
+        summary = cad.parse("x.dxf", data)["summary"]
+        self.assertEqual(summary["units"], "mm")
+        self.assertEqual(summary["segment_count"], 1 + 3 + 48)
+        self.assertEqual(summary["notes"], ["Not drawn: TEXT x1"])
+
+    def test_step_structure(self):
+        summary = cad.parse("x.step", STEP)["summary"]
+        self.assertEqual([p["name"] for p in summary["parts"]], ["Pump", "Bolt 'M6'"])
+        self.assertEqual(summary["assembly"], [{"parent": "Pump", "child": "Bolt 'M6'", "qty": 2}])
+        self.assertEqual(summary["source_name"], "pump;v2.stp")
+        self.assertEqual(summary["schema"], "AUTOMOTIVE_DESIGN")
+
+    def test_rejects_bad_input(self):
+        for name, data in (("a.sldprt", b""), ("a.stl", b"junk"), ("a.obj", b"v 0 0 0\nf 1 2 3"),
+                           ("a.obj", b"v 0 0 nan\nl 1 1"), ("a.dxf", b"AutoCAD Binary DXF"),
+                           ("a.dxf", b"x\ny\n"), ("a.step", b"ISO-10303-21;\n'open"),
+                           ("a.stl", b"0" * (cad.MAX_BYTES + 1))):
+            with self.assertRaises(cad.CadError, msg=(name, data[:20])):
+                cad.parse(name, data)
+
+    def test_large_mesh_is_thinned_but_counted(self):
+        n = cad.MAX_TRIANGLES * 2 + 1
+        data = b"\0" * 80 + struct.pack("<I", n) + struct.pack("<12fH", 0, 0, 1, *TRI, 0) * n
+        out = cad.parse("x.stl", data)
+        self.assertEqual(out["summary"]["triangle_count"], n)
+        self.assertLessEqual(len(out["geometry"]["triangles"]) // 9, cad.MAX_TRIANGLES)
+
+
+class TestFileAccess(unittest.TestCase):
+    def setUp(self):
+        self.files = {}
+        frappe = types.ModuleType("frappe")
+        frappe._ = lambda s: s
+        frappe.PermissionError = PermissionError
+
+        def throw(msg, exc=Exception):
+            raise exc(msg)
+
+        frappe.throw = throw
+        frappe.get_all = lambda dt, filters, pluck: [n for n in self.files]
+        frappe.get_doc = lambda dt, name: self.files[name]
+        frappe.log_error = lambda **k: None
+        self.saved = sys.modules.get("frappe")
+        sys.modules["frappe"] = frappe
+        sys.modules.pop("chatnext_plm.integration.cad_files", None)
+        self.mod = importlib.import_module("chatnext_plm.integration.cad_files")
+
+    def tearDown(self):
+        sys.modules.pop("chatnext_plm.integration.cad_files", None)
+        sys.modules.pop("frappe", None)
+        if self.saved:
+            sys.modules["frappe"] = self.saved
+
+    def _file(self, owner="other", attached=None, readable=False):
+        self.files["f"] = types.SimpleNamespace(
+            owner=owner, attached_to_doctype="PLM Document" if attached else None,
+            attached_to_name=attached, file_size=10,
+            has_permission=lambda p: readable, get_content=lambda: "data")
+
+    def test_someone_elses_private_file_is_refused(self):
+        self._file()
+        with self.assertRaises(PermissionError):
+            self.mod.read_version_file("D1", "/private/files/a.stl", "eng")
+
+    def test_allowed_routes(self):
+        for kwargs in ({"owner": "eng"}, {"attached": "D1"}, {"readable": True}):
+            self._file(**kwargs)
+            self.assertEqual(self.mod.read_version_file("D1", "/a.stl", "eng"), b"data")
+
+    def test_summary_never_blocks_check_in(self):
+        self._file(owner="eng")
+        self.assertIsNone(self.mod.summary_json("D1", "/a.pdf", "eng"))
+        self.assertIn("error", json.loads(self.mod.summary_json("D1", "/a.stl", "eng")))
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class TestViewerProjection(unittest.TestCase):
+    def test_projection_centres_and_orders(self):
+        script = (
+            "const v=require(process.argv[1]);"
+            "const g={triangles:[0,0,1,2,0,1,0,2,1, 0,0,0,2,0,0,0,2,0],segments:[]};"
+            "console.log(JSON.stringify(v.project(g,{yaw:0,pitch:0,zoom:1},100,100)))")
+        out = subprocess.run(["node", "-e", script, str(ROOT / "chatnext_plm/public/js/cad_viewer.js")],
+                             capture_output=True, text=True, check=True).stdout
+        shapes = json.loads(out)
+        self.assertLess(shapes[0]["depth"], shapes[1]["depth"])
+        self.assertEqual(shapes[0]["shade"], 1)
+        for x, y in shapes[0]["points"]:
+            self.assertTrue(0 <= x <= 100 and 0 <= y <= 100)
+
+
+if __name__ == "__main__":
+    unittest.main()
