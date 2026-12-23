@@ -11,7 +11,7 @@ name and raises on failure. Policy lives in chatnext_plm.logic.sync_queue / drif
 import frappe
 from frappe.utils import now_datetime
 
-from chatnext_plm.logic import drift, sync_queue
+from chatnext_plm.logic import drift, sync, sync_queue
 
 SYNCED_DOCTYPES = {"PLM Item Revision": "Item", "PLM BOM": "BOM"}
 RETRY_BATCH = 50
@@ -100,13 +100,14 @@ def daily_drift_check():
 		"PLM Item Revision",
 		# Superseded revisions share the Item, which carries the newer values.
 		filters={"state": "Released", "sync_status": "Synced", "erpnext_item": ["is", "set"]},
-		fields=["name", "erpnext_item", "description", "item_group", "stock_uom"],
+		fields=["name", "part_number", "title", "erpnext_item", "description", "item_group", "stock_uom"],
 	):
 		actual = frappe.db.get_value("Item", rev.erpnext_item, list(drift.ITEM_FIELD_MAP.values()), as_dict=True)
 		if not actual:
 			_flag(rev.name, "PLM Item Revision", "Linked Item no longer exists")
 			continue
-		diffs = drift.diff_fields(rev, actual, drift.ITEM_FIELD_MAP)
+		# Compare with what the sync writes, including its fallbacks for empty fields.
+		diffs = drift.diff_fields(sync.item_values_from_revision(rev), actual, drift.ITEM_FIELD_MAP)
 		if diffs:
 			_flag(rev.name, "PLM Item Revision", drift.summarize(diffs))
 
