@@ -4,7 +4,7 @@ Each item has a **working assumption** so the team can proceed; the owner may ov
 
 | # | Question | Working assumption | Impact if changed |
 |---|---|---|---|
-| Q1 | **Licence** of Chatnext PLM (AGPL decision pending). | Spec phase only; no third-party code copied. Specs written from public behaviour. Owner must choose the licence before any code is written. | Decides whether any AGPL PLM code could ever be reused (we assume no). |
+| Q1 | **Licence** of Chatnext PLM. | Decided: AGPL-3.0 (LICENSE file, `app_license = "AGPLv3"`). All code is original and written from our own specs. | Closed. |
 | Q2 | **ERPNext/Frappe version** to target. | v15 stable first; v14 not supported. | Field names, workflow and hooks APIs may differ. |
 | Q3 | **Hosting model**: self-hosted bench, Frappe Cloud, or both. | Installs as a plain Frappe app via `bench get-app`, compatible with Frappe Cloud (no system-level dependencies). | Constrains file storage, CAD viewers, background workers. |
 | Q4 | **CAD files**: store/preview only, or parse CAD metadata? | Store, version and download only; no CAD parsing in v1. | Large: a CAD connector is a separate product. |
@@ -15,4 +15,4 @@ Each item has a **working assumption** so the team can proceed; the owner may ov
 | Q9 | **Variants** (ERPNext template/variant Items). | Out of scope for v1. | Significant mapping work. |
 | Q10 | **Languages / localisation**. | English only; strings wrapped for translation. | Minor. |
 | Q11 | **Document storage limits and retention** (file size, malware scan, archive). | Frappe File storage with configurable max size; no scan in v1. | Security/compliance. |
-| Q12 | **Source citations**: public documentation sites cannot be fetched from this environment. | Citations in doc 01 point to vendor documentation URLs from prior knowledge; reviewers should re-verify them. | Accuracy of cited behaviour. |
+| Q12 | **Framework references**: documentation sites cannot be fetched from this environment. | Doc 01 cites public Frappe/ERPNext documentation; reviewers should re-verify the URLs on a networked machine. | Accuracy of cited behaviour. |
