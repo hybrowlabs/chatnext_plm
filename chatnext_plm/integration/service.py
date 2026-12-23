@@ -12,6 +12,7 @@ import frappe
 from frappe import _
 
 from chatnext_plm.integration.guards import SYNC_FLAG
+from chatnext_plm.logic import revision_record, variants
 from chatnext_plm.logic import sync as plan
 from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
 
@@ -38,6 +39,24 @@ def _open_work_orders(item_code=None, bom_no=None):
     return frappe.db.count("Work Order", filters)
 
 
+def _plan_item(rev, item):
+    """Item plan for a revision, including ERPNext template/variant setup."""
+    has_stock = bool(item and _stock_qty(item.name))
+    view = revision_record.variant_view(rev)
+    template = None
+    if view["variant_of"] and not item:
+        found = frappe.db.get_value(REVISION, {"part_number": view["variant_of"], "state": "Released"},
+                                    "name")
+        if found:
+            doc = frappe.get_doc(REVISION, found)
+            if not doc.get("erpnext_item"):
+                return {"action": "blocked", "values": {},
+                        "errors": [_("Template {0} has not been synced yet.").format(view["variant_of"])]}
+            template = revision_record.variant_view(doc)
+    return variants.plan_variant_item_sync(dict(rev.as_dict(), **view), template,
+                                           item.as_dict() if item else None, has_stock=has_stock)
+
+
 def sync_item_revision(name):
     """Create or update the ERPNext Item for a Released revision. Returns the plan."""
     rev = frappe.get_doc(REVISION, name)
@@ -56,8 +75,7 @@ def sync_item_revision(name):
             _set_status(REVISION, name, "Failed", _("Item {0} exists and is not managed by PLM").format(rev.part_number))
             return {"action": "blocked", "errors": ["Item exists and is not managed by PLM"]}
 
-    result = plan.plan_item_sync(rev.as_dict(), item.as_dict() if item else None,
-                                 has_stock=bool(item and _stock_qty(item.name)))
+    result = _plan_item(rev, item)
     if result["action"] == "blocked":
         _set_status(REVISION, name, "Failed", "; ".join(result["errors"]))
         return result
