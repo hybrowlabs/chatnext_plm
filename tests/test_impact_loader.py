@@ -1,0 +1,54 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""ECO impact reads open Work Orders and stock for the affected items."""
+
+from tests.fake_frappe import FrappeTest, Row
+
+
+class Eco(Row):
+    def check_permission(self, ptype):
+        self.__dict__.setdefault("checked", []).append(ptype)
+
+    def db_set(self, field, value, **kwargs):
+        self[field] = value
+
+
+class TestImpactLoader(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        row = Row(item_revision_from="P-A", item_revision_to="P-B")
+        row.__dict__["as_dict"] = lambda: dict(row)
+        self.eco = Eco(name="ECO-1", state="Draft", affected_items=[row])
+        self.frappe.tables = {
+            "PLM Item Revision": [{"name": "P-A", "erpnext_item": "P"}, {"name": "P-B"}],
+            "Work Order": [{"name": "WO-1", "production_item": "P", "status": "Stock Reserved",
+                            "docstatus": 1, "qty": 10, "produced_qty": 4}],
+            "BOM": [{"name": "BOM-P", "item": "P", "is_default": 1, "docstatus": 1}],
+            "BOM Item": [{"parent": "BOM-P", "item_code": "C"}],
+            "Bin": [{"item_code": "P", "actual_qty": 3}, {"item_code": "C", "actual_qty": 7}],
+        }
+        select = self.frappe.get_all
+
+        def get_all(doctype, or_filters=None, **kwargs):
+            rows = select(doctype, **kwargs)
+            if or_filters:
+                rows = [r for r in rows if any(r.get(f) in v for f, (_op, v) in or_filters.items())]
+            return rows
+
+        self.frappe.get_all = get_all
+        self.frappe.get_doc = lambda doctype, name: self.eco
+        self.impact = self.load("chatnext_plm.impact")
+
+    def test_summary_is_stored_on_the_eco(self):
+        result = self.impact.refresh_impact("ECO-1")
+        self.assertEqual(self.eco.__dict__["checked"], ["write"])
+        self.assertEqual([w["name"] for w in result["open_work_orders"]], ["WO-1"])
+        self.assertEqual(result["stock"], {"P": 3.0, "C": 7.0})
+        self.assertIn("6 remaining", self.eco.impact_summary)
+
+    def test_a_closed_eco_keeps_its_summary(self):
+        self.eco.state = "Released"
+        with self.assertRaises(self.frappe.ValidationError):
+            self.impact.refresh_impact("ECO-1")
+        self.assertIsNone(self.eco.impact_summary)
