@@ -4,7 +4,10 @@
 """Framework-free row builders for the open-ECO and superseded-BOM reports."""
 
 OPEN_ECO_STATES = ("Draft", "Submitted", "In Approval", "Approved")
-OPEN_WORK_ORDER_STATUSES = ("Draft", "Not Started", "In Process")
+#: Submitted Work Orders that still have production to do. ERPNext moves a
+#: not-started order to one of the "Reserved" statuses when stock is reserved.
+SUBMITTED_OPEN_STATUSES = ("Not Started", "In Process", "Stock Reserved", "Stock Partially Reserved")
+OPEN_WORK_ORDER_STATUSES = ("Draft",) + SUBMITTED_OPEN_STATUSES
 
 
 def open_eco_rows(ecos, now):
