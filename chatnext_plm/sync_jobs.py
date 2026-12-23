@@ -1,0 +1,109 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+
+"""Scheduler entry points for ERPNext sync retry and drift checks.
+
+The per-object work is delegated to handlers registered in hooks.py under
+`plm_sync_handlers` ({doctype: dotted path}); each handler takes the document
+name and raises on failure. Policy lives in chatnext_plm.logic.sync_queue / drift.
+"""
+
+import frappe
+from frappe.utils import now_datetime
+
+from chatnext_plm.logic import drift, sync_queue
+
+SYNCED_DOCTYPES = {"PLM Item Revision": "Item", "PLM BOM": "BOM"}
+RETRY_BATCH = 50
+
+
+def _handlers():
+	return {dt: path for h in frappe.get_hooks("plm_sync_handlers") for dt, path in h.items()}
+
+
+def write_log(doctype, name, outcome, target=None):
+	log = outcome["log"]
+	frappe.get_doc(
+		{
+			"doctype": "PLM Sync Log",
+			"object_type": SYNCED_DOCTYPES[doctype],
+			"source_doctype": doctype,
+			"source": name,
+			"target_doctype": SYNCED_DOCTYPES[doctype] if target else None,
+			"target": target,
+			**log,
+		}
+	).insert(ignore_permissions=True)
+
+
+def run_one(doctype, name):
+	"""Run the registered handler for one object and persist status plus log row."""
+	handler = _handlers().get(doctype)
+	if not handler:
+		return None
+	attempts = frappe.db.get_value(doctype, name, "sync_attempts") or 0
+	error = None
+	try:
+		frappe.get_attr(handler)(name)
+	except Exception as exc:
+		error = exc or "Sync failed"
+		frappe.log_error(title=f"PLM sync failed: {doctype} {name}")
+	result = sync_queue.outcome(attempts, error, now_datetime())
+	frappe.db.set_value(
+		doctype,
+		name,
+		{k: v for k, v in result.items() if k != "log"},
+		update_modified=False,
+	)
+	write_log(doctype, name, result)
+	return result["sync_status"]
+
+
+def retry_due_syncs():
+	"""Hourly: retry Queued/Failed objects whose back-off has elapsed."""
+	now = now_datetime()
+	for doctype in SYNCED_DOCTYPES:
+		records = frappe.get_all(
+			doctype,
+			filters={"sync_status": ["in", list(sync_queue.RETRYABLE)]},
+			fields=["name", "sync_status", "sync_attempts", "last_sync_attempt"],
+			limit=500,
+		)
+		for rec in sync_queue.select_due(records, now, RETRY_BATCH):
+			run_one(doctype, rec["name"])
+
+
+@frappe.whitelist()
+def retry_sync(doctype, name):
+	"""Manager action: re-queue a Failed object and run it in the background."""
+	if doctype not in SYNCED_DOCTYPES:
+		frappe.throw("Not a synced DocType")
+	frappe.has_permission(doctype, "write", name, throw=True)
+	status = frappe.db.get_value(doctype, name, "sync_status")
+	values = sync_queue.manual_retry(status, frappe.get_roles())
+	frappe.db.set_value(doctype, name, values)
+	frappe.enqueue(run_one, doctype=doctype, name=name, enqueue_after_commit=True)
+	return values["sync_status"]
+
+
+def daily_drift_check():
+	"""Daily: compare linked Item fields with PLM; flag drift on the PLM object."""
+	for rev in frappe.get_all(
+		"PLM Item Revision",
+		filters={"sync_status": "Synced", "erpnext_item": ["is", "set"]},
+		fields=["name", "erpnext_item", "description", "item_group", "stock_uom"],
+	):
+		actual = frappe.db.get_value("Item", rev.erpnext_item, list(drift.ITEM_FIELD_MAP.values()), as_dict=True)
+		if not actual:
+			_flag(rev.name, "PLM Item Revision", "Linked Item no longer exists")
+			continue
+		diffs = drift.diff_fields(rev, actual, drift.ITEM_FIELD_MAP)
+		if diffs:
+			_flag(rev.name, "PLM Item Revision", drift.summarize(diffs))
+
+
+def _flag(name, doctype, message):
+	frappe.db.set_value(
+		doctype, name, {"sync_status": sync_queue.FAILED, "sync_error": "Drift: " + message[:900]}, update_modified=False
+	)
+	write_log(doctype, name, {"log": {"attempt": 0, "result": "Failed", "message": "Drift: " + message, "timestamp": now_datetime()}})

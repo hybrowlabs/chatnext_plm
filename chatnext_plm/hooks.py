@@ -42,5 +42,10 @@ fixtures = [
 # doc_events, scheduler_events, role_home_page and permission hooks are added
 # by the feature modules that need them; keep this file declarative.
 doc_events = {}
-scheduler_events = {}
+scheduler_events = {
+    "hourly": ["chatnext_plm.sync_jobs.retry_due_syncs"],
+    "daily": ["chatnext_plm.sync_jobs.daily_drift_check"],
+}
+# {doctype: dotted path}; each handler(name) performs the ERPNext sync, raises on failure.
+plm_sync_handlers = {}
 role_home_page = {}
