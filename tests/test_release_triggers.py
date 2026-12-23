@@ -77,3 +77,11 @@ class TestReleaseTriggers(FrappeTest):
         with mock.patch.object(jobs, "run_one", lambda doctype, name: ran.append(name)):
             self.triggers.run_release_batch(items=["P-A"], boms=["B-TOP", "B-SUB"], obsolete=["O-A"])
         self.assertEqual(ran, ["P-A", "B-SUB", "B-TOP", "O-A"])
+
+    def test_templates_sync_before_their_variants(self):
+        self.frappe.tables[REVISION] = [{"name": "T-R-A", "variant_of": "T"},
+                                        {"name": "T-A", "variant_of": None}]
+        from chatnext_plm import sync_jobs
+        with mock.patch.object(sync_jobs, "run_one") as run:
+            self.triggers.run_release_batch(items=["T-R-A", "T-A"])
+        self.assertEqual([c.args[1] for c in run.call_args_list], ["T-A", "T-R-A"])
