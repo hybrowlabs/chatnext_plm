@@ -1,0 +1,117 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+"""Deterministic synthetic data for tests and demos (framework-free).
+
+``build_dataset(seed)`` returns plain dicts keyed by DocType name, shaped like
+docs/02-data-model.md. Everything is invented: part numbers ``PN-xxxx``,
+users ``*@example.com``. ``load(frappe_module)`` inserts it on a real site
+and is idempotent (existing names are skipped).
+"""
+
+from __future__ import annotations
+
+import random
+
+from chatnext_plm.logic.revision import make_name, next_revision
+
+USERS = {
+    "engineer": "eng.synthetic@example.com",
+    "approver": "approver.synthetic@example.com",
+    "manager": "manager.synthetic@example.com",
+}
+
+_NOUNS = ["Bracket", "Housing", "Shaft", "Bearing", "Gasket", "Cover", "Bolt", "Plate",
+          "Clamp", "Spring", "Valve", "Bushing", "Flange", "Pin", "Washer"]
+_ADJ = ["Steel", "Alloy", "Fine", "Heavy", "Light", "Sealed", "Coated", "Mini"]
+
+
+def build_dataset(seed: int = 1, assemblies: int = 3, parts_per_assembly: int = 4) -> dict:
+    """Return ``{doctype: [record, ...]}``; same seed gives identical output."""
+    rng = random.Random(seed)
+    data: dict[str, list] = {
+        "PLM ECO Type": [], "PLM Item Revision": [], "PLM BOM": [],
+        "PLM Document": [], "PLM ECO": [],
+    }
+    data["PLM ECO Type"].append({
+        "name": "Design Change", "approver_roles": ["PLM Approver"],
+        "requires_impact_analysis": 1, "auto_release": 0})
+    data["PLM ECO Type"].append({
+        "name": "Document Only", "approver_roles": ["PLM Approver"],
+        "requires_impact_analysis": 0, "auto_release": 1})
+
+    counter = 0
+
+    def new_part(title_hint=None):
+        nonlocal counter
+        counter += 1
+        title = title_hint or "%s %s" % (rng.choice(_ADJ), rng.choice(_NOUNS))
+        return "PN-%04d" % counter, title
+
+    def revision(pn, title, rev, state, prev=None):
+        rec = {
+            "name": make_name(pn, rev), "part_number": pn, "revision": rev,
+            "title": title, "item_group": "Products", "stock_uom": "Nos",
+            "state": state, "previous_revision": prev,
+            "sync_status": "Synced" if state == "Released" else "Not Synced",
+        }
+        data["PLM Item Revision"].append(rec)
+        return rec["name"]
+
+    for _ in range(assemblies):
+        apn, atitle = new_part("Assembly %s" % rng.choice(_NOUNS))
+        lines = []
+        for seq in range(1, parts_per_assembly + 1):
+            ppn, ptitle = new_part()
+            comp = revision(ppn, ptitle, "A", "Released")
+            lines.append({"component": comp, "qty": float(rng.randint(1, 8)),
+                          "uom": "Nos", "scrap_percent": float(rng.choice([0, 0, 2, 5])),
+                          "sequence": seq * 10, "is_phantom": 0})
+        a_a = revision(apn, atitle, "A", "Obsolete")
+        a_b = revision(apn, atitle, next_revision("A"), "Released", prev=a_a)
+        data["PLM BOM"].append({
+            "name": "BOM-%s-B" % apn, "item_revision": a_b, "bom_type": "Manufacturing",
+            "quantity": 1.0, "state": "Released", "lines": lines})
+        a_c = revision(apn, atitle, next_revision("B"), "Draft", prev=a_b)
+        data["PLM BOM"].append({
+            "name": "BOM-%s-C" % apn, "item_revision": a_c, "bom_type": "Manufacturing",
+            "quantity": 1.0, "state": "Draft",
+            "lines": [dict(l, qty=l["qty"] + 1) if i == 0 else dict(l)
+                      for i, l in enumerate(lines[:-1])]})
+        data["PLM Document"].append({
+            "doc_number": "DOC-%s" % apn, "title": "%s drawing" % atitle,
+            "doc_type": "Drawing", "version": 2, "state": "Released",
+            "external_visible": 0, "checked_out_by": None})
+        data["PLM ECO"].append({
+            "title": "Update %s to rev C" % apn, "eco_type": "Design Change",
+            "priority": rng.choice(["Low", "Medium", "High"]),
+            "requested_by": USERS["engineer"], "state": "In Approval",
+            "affected_items": [{"item_revision_from": a_b, "item_revision_to": a_c,
+                                "change_description": "Reduce component count",
+                                "disposition_of_stock": "Use as is"}],
+            "approvals": [{"approver_role": "PLM Approver", "decision": "Pending"}]})
+    return data
+
+
+def load(frappe, data: dict | None = None) -> dict:
+    """Insert *data* using the ``frappe`` module passed in; skip existing."""
+    data = data or build_dataset()
+    created: dict[str, int] = {}
+    for doctype in ("PLM ECO Type", "PLM Item Revision", "PLM BOM", "PLM Document", "PLM ECO"):
+        for rec in data.get(doctype, []):
+            rec = dict(rec, doctype=doctype)
+            if rec.get("name") and frappe.db.exists(doctype, rec["name"]):
+                continue
+            if doctype == "PLM ECO Type":
+                rec["approver_roles"] = [{"approver_role": r} for r in rec["approver_roles"]]
+            frappe.get_doc(rec).insert(ignore_permissions=True)
+            created[doctype] = created.get(doctype, 0) + 1
+    return created
+
+
+def generate_demo_data():
+    """Bench entry: ``bench execute chatnext_plm.demo.synthetic.generate_demo_data``."""
+    import frappe
+
+    result = load(frappe)
+    frappe.db.commit()
+    return result
