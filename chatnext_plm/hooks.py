@@ -63,6 +63,7 @@ scheduler_events = {
     "hourly": ["chatnext_plm.sync_jobs.retry_due_syncs"],
     "daily": [
         "chatnext_plm.chatnext_plm.notifications.remind_aging_approvals",
+        "chatnext_plm.chatnext_plm.notifications.remind_stale_checkouts",
         "chatnext_plm.sync_jobs.daily_drift_check",
     ],
 }

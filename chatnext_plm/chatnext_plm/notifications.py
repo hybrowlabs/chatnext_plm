@@ -57,8 +57,12 @@ def on_eco_update(doc, method=None):
 
 def remind_aging_approvals():
 	"""Daily scheduler job: remind pending approvers of ECOs waiting too long."""
+	days = frappe.db.get_single_value("PLM Settings", "approval_reminder_days")
+	days = 3 if days is None else days
+	if days <= 0:
+		return
 	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval"}, fields=["name", "title", "state", "modified"])
-	for r in notify.aging_approvals(rows, now_datetime()):
+	for r in notify.aging_approvals(rows, now_datetime(), days):
 		eco = frappe.get_doc("PLM ECO", r["name"])
 		approvals = [a.as_dict() for a in eco.approvals]
 		users = notify.pending_approvers(approvals, _users_by_role(a.get("approver_role") for a in approvals))
@@ -70,3 +74,31 @@ def remind_aging_approvals():
 				reference_doctype=eco.doctype,
 				reference_name=eco.name,
 			)
+
+
+def remind_stale_checkouts():
+	"""Daily scheduler job: remind users who hold a PLM Document check-out
+	longer than PLM Settings > Stale Check-out After (days)."""
+	days = frappe.db.get_single_value("PLM Settings", "stale_checkout_days")
+	days = 7 if days is None else days
+	if days <= 0:
+		return
+	rows = frappe.get_all(
+		"PLM Document",
+		filters={"checked_out_by": ["is", "set"]},
+		fields=["name", "title", "checked_out_by", "checked_out_on"],
+	)
+	now = now_datetime()
+	copy_managers = frappe.db.get_single_value("PLM Settings", "notify_manager_on_stale")
+	managers = _users_by_role(["PLM Manager"]).get("PLM Manager", []) if copy_managers else []
+	for r in notify.stale_checkouts(rows, now, days):
+		age = int((now - r["checked_out_on"]).total_seconds() // 86400)
+		subject = notify.stale_checkout_subject(r["name"], r["title"], r["checked_out_by"], age)
+		frappe.sendmail(
+			recipients=[r["checked_out_by"]],
+			cc=[m for m in managers if m != r["checked_out_by"]],
+			subject=subject,
+			message=subject,
+			reference_doctype="PLM Document",
+			reference_name=r["name"],
+		)

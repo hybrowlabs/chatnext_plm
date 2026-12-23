@@ -60,6 +60,30 @@ class TestNotify(unittest.TestCase):
         self.assertIn("ECO-1", notify.approval_subject("ECO-1", "T"))
         self.assertEqual(notify.decision_subject("ECO-1", "Approved"), "ECO-1 is now Approved")
 
+    def test_stale_checkouts(self):
+        now = datetime.datetime(2026, 1, 20)
+        rows = [
+            {"name": "D1", "checked_out_by": "a@x.com", "checked_out_on": datetime.datetime(2026, 1, 1)},
+            {"name": "D2", "checked_out_by": "b@x.com", "checked_out_on": datetime.datetime(2026, 1, 19)},
+            {"name": "D0", "checked_out_by": "c@x.com", "checked_out_on": datetime.datetime(2025, 12, 1)},
+            {"name": "D3", "checked_out_by": None, "checked_out_on": None},
+        ]
+        self.assertEqual([r["name"] for r in notify.stale_checkouts(rows, now, 7)], ["D0", "D1"])
+        self.assertEqual(notify.stale_checkouts(rows, now, 0), [])
+        self.assertIn("D1", notify.stale_checkout_subject("D1", "T", "a@x.com", 19))
+
+
+class TestSettingsDoctype(unittest.TestCase):
+    def test_settings_shape(self):
+        import json
+        path = os.path.join(os.path.dirname(__file__), "..", "chatnext_plm", "chatnext_plm", "doctype",
+                            "plm_settings", "plm_settings.json")
+        d = json.load(open(path))
+        self.assertEqual(d["issingle"], 1)
+        names = {f["fieldname"] for f in d["fields"]}
+        for n in ("stale_checkout_days", "approval_reminder_days", "enable_release_sync"):
+            self.assertIn(n, names)
+
 
 if __name__ == "__main__":
     unittest.main()
