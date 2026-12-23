@@ -49,10 +49,10 @@ Buyer shares a released revision → the part appears under "Needs you" → the 
 |---|---|---|
 | Part, revision, title, released date | PLM Item Revision | yes |
 | Confirmed or not | PLM Supplier Share `acknowledged` | yes |
-| Confirmed date | PLM Supplier Share `acknowledged_on` | no |
+| Confirmed date | PLM Supplier Share `acknowledged_on` | yes (`confirmed_on`) |
 | File title and download path | PLM Document (Released and visible to suppliers) | yes |
 | File type and size | File | no |
-| "Rev B replaces rev A" | the revision's `previous_revision` (its letter only) | no |
+| "Rev B replaces rev A" | the latest earlier revision of the part that this supplier confirmed (its letter only) | yes (`previous_revision`) |
 
 Nothing from the change order is shown. The advice under the revision notice is fixed text.
 
@@ -61,7 +61,8 @@ Nothing from the change order is shown. The advice under the revision notice is 
 | Part of the design | State |
 |---|---|
 | Cards, download per file, confirm, sign out, empty and error messages | built |
-| "Needs you" / "Confirmed" grouping and the count | not built |
+| "Needs you" / "Confirmed" grouping, each with its count | built |
 | Part screen | not built |
-| Revision notice, confirmed date, file type and size | not built (needs the API fields above) |
+| Revision notice (names the revision the supplier had confirmed) and confirmed date | built |
+| File type and size | not built (needs an API field) |
 | "Try again" button | not built (the message asks to reload) |

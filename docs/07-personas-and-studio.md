@@ -15,7 +15,7 @@ The UI is a set of persona-specific experiences. Each persona gets: a Role (fixt
   2. large quick-action buttons (two per row on a phone), the first one solid;
   3. number cards, then lists. Each list entry is a card with its own buttons, not a table row, so nothing is squeezed on a narrow screen.
   Every list has loading, empty and load-error messages. Colours are theme tokens, so dark mode follows.
-- Work that can be finished on the page: approve or reject a change (approver, quality), set the stock decision (planner), release a stuck check-out after a confirmation (document controller), retry a failed sync (administrator), download shared files, acknowledge and sign out (supplier).
+- Work that can be finished on the page: approve or reject a change (approver, quality), set the stock decision (planner), release a stuck check-out after a confirmation (document controller), retry a failed sync (administrator), download shared files, acknowledge and sign out (supplier). The supplier home lists parts to confirm apart from confirmed ones, and says when a new revision replaces one the supplier had confirmed.
 - The wireframes below are the design targets. Where they show more than the page layout above lists (charts, calendars, reassigning from the page), the pages do not have it yet.
 - Pages for personas with desk access open records in the desk (`/desk/...`). The supplier page has no desk links.
 - **Unverified until run on a real site:** the files follow the v16 export format (checked by reading Frappe's source and by structure tests), but import, rendering, event scripts and landing have not been exercised on a bench.

@@ -12,7 +12,7 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2026-12-25 00:00:00.000000"
+MODIFIED = "2026-12-26 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -30,13 +30,23 @@ def _new(label, doctype):
 
 
 def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
-             open_field="name", buttons=(), extra=None):
+             open_field="name", buttons=(), extra=None, note=None):
     """A list of cards. buttons are (label, variant, script, visibility) per card."""
     buttons = list(buttons)
     if open_doctype:
         buttons.append(("Open", "ghost", _go(open_doctype, open_field), None))
     return dict(source=source, title=title, items=items, key=key, heading=heading, meta=meta,
-                empty=empty, buttons=buttons, extra=extra)
+                empty=empty, buttons=buttons, extra=extra, note=note)
+
+
+def _supplier_parts(title, keep, empty, note, buttons=()):
+    """One group of the supplier's parts, with its count in the title."""
+    items = "parts.data?.filter((p) => %s)" % keep
+    return _listing(
+        "parts", "%s ({{ %s?.length || 0 }})" % (title, items), items, "name",
+        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
+        "{{ dataItem.title }} · released {{ dataItem.released_on }}", empty,
+        buttons=buttons, extra=("files",), note=note)
 
 
 def _card(title, source, value):
@@ -195,12 +205,16 @@ SPECS = {
         actions=[],
         sign_out=True,
         cards=[],
-        lists=[_listing("parts", "Parts shared with you", "parts.data", "name",
-                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        "{{ dataItem.title }} · released {{ dataItem.released_on }}",
-                        "Nothing has been shared with you yet",
-                        buttons=[("Acknowledge", "solid", ACKNOWLEDGE, "!dataItem.acknowledged")],
-                        extra=("files",))]),
+        lists=[
+            _supplier_parts(
+                "Needs you", "!p.acknowledged", "Nothing is waiting for you",
+                ("New revision: you confirmed rev {{ dataItem.previous_revision }}",
+                 "dataItem.previous_revision", "var(--ink-amber-6)"),
+                buttons=[("Acknowledge", "solid", ACKNOWLEDGE, None)]),
+            _supplier_parts(
+                "Confirmed", "p.acknowledged", "You have not confirmed any part yet",
+                ("Confirmed on {{ dataItem.confirmed_on }}", "dataItem.confirmed_on",
+                 "var(--ink-gray-5)"))]),
     "viewer": dict(
         hint="Find a released part by number or name.",
         resources={"parts": ("viewer.search_parts", {"text": "{{ search }}"})},
@@ -287,6 +301,9 @@ class _Page:
             self.text(spec["meta"], "text-sm", MUTED),
         ]
         extra = spec["extra"]
+        if spec["note"]:
+            text, condition, color = spec["note"]
+            parts.append(self.text(text, "text-sm", color, visibilityCondition=condition))
         if extra and extra[0] == "files":
             parts.append(self.files())
         if spec["buttons"]:
