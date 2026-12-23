@@ -51,6 +51,16 @@ class TestPersonaApis(FrappeTest):
         work = self.load("api.engineer").get_workbench()
         self.assertEqual([r.name for r in work["drafts"]], ["mine"])
 
+    def test_engineer_sees_every_open_change_of_their_own(self):
+        self.frappe.roles = ["PLM Engineer"]
+        states = ["Draft", "Submitted", "In Approval", "Approved", "Rejected", "Released",
+                  "Cancelled"]
+        self.frappe.tables["PLM ECO"] = [
+            {"name": s, "requested_by": "me@example.com", "state": s} for s in states]
+        ecos = self.load("api.engineer").get_workbench()["ecos"]
+        self.assertEqual(sorted(e.name for e in ecos),
+                         sorted(["Draft", "Submitted", "In Approval", "Approved", "Rejected"]))
+
     def test_viewer_search_returns_released_matches_only(self):
         self.frappe.roles = ["PLM Viewer"]
         self.frappe.tables["PLM Item Revision"] = [
@@ -135,6 +145,15 @@ class TestManagerApi(FrappeTest):
             self.api.reassign_approver("E1", "r1", "bad@example.com")
         self.assertIsNone(self.row.user)
 
+    def test_refuses_the_people_who_could_not_decide(self):
+        eco = self.frappe.tables["PLM ECO"][0]
+        for field in ("owner", "requested_by"):
+            eco["owner"] = eco["requested_by"] = None
+            eco[field] = "good@example.com"
+            with self.assertRaises(self.frappe.ValidationError):
+                self.api.reassign_approver("E1", "r1", "good@example.com")
+            self.assertIsNone(self.row.user, field)
+
 
 class TestPlannerApi(FrappeTest):
     def setUp(self):
@@ -162,6 +181,14 @@ class TestPlannerApi(FrappeTest):
         self.frappe.tables["PLM ECO"][0]["state"] = "Released"
         with self.assertRaises(self.frappe.ValidationError):
             self.api.set_disposition("E1", "L1", "Rework")
+
+    def test_records_each_disposition_change_on_the_eco(self):
+        self.api.set_disposition("E1", "L1", "Scrap")
+        self.api.set_disposition("E1", "L1", "Scrap")
+        self.api.set_disposition("E1", "L1", "Rework")
+        self.assertEqual(self.frappe.comments, [
+            ("E1", "Stock disposition of P changed from not set to Scrap"),
+            ("E1", "Stock disposition of P changed from Scrap to Rework")])
 
     def test_rejects_unknown_line_and_value(self):
         with self.assertRaises(self.frappe.ValidationError):

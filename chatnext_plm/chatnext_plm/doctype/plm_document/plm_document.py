@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
-from chatnext_plm.integration import cad_files
+from chatnext_plm.integration import cad_files, version_files
 from chatnext_plm.logic import document_control as dc
 
 MANAGER_ROLES = {"PLM Manager", "PLM Administrator", "System Manager"}
@@ -91,6 +91,7 @@ class PLMDocument(Document):
                 file_url, comment, now, is_manager=_is_manager())
         except dc.DocumentControlError as e:
             frappe.throw(_(str(e)))
+        version_files.check_usable(self.name, file_url)
         row["cad_summary"] = cad_files.summary_json(self.name, file_url, row["checked_in_by"])
         self.append("versions", row)
         self.version = row["version"]
