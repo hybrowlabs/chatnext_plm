@@ -40,7 +40,7 @@ class TestAdminApi(FrappeTest):
 class TestPersonaApis(FrappeTest):
     def test_home_route_follows_role(self):
         self.frappe.roles = ["PLM Viewer"]
-        self.assertEqual(self.load("api.common").get_my_home(), "/studio/plm-viewer-home")
+        self.assertEqual(self.load("api.common").get_my_home(), "/plm/viewer")
 
     def test_engineer_sees_only_own_work(self):
         self.frappe.roles = ["PLM Engineer"]
@@ -175,6 +175,7 @@ class TestSupplierApi(FrappeTest):
         parts = self.api.get_shared_parts()
         self.assertEqual([p.name for p in parts], ["A"])
         self.assertEqual(parts[0]["documents"], [{"document": "open"}])
+        self.assertEqual((parts[0]["share"], parts[0]["acknowledged"]), ("S1", 0))
 
     def test_acknowledges_own_share_once(self):
         self.api.acknowledge("S1")

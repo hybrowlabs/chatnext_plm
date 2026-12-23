@@ -21,7 +21,7 @@ Every Chatnext PLM feature is built from stock Frappe or ERPNext primitives. Not
 | Roles and permissions | `Role` fixtures, DocPerm, permission query conditions, `has_permission` hook | Engine only | Persona roles, field-level permlevels, supplier restriction |
 | Dashboards | `Number Card`, `Dashboard Chart`, `Dashboard` fixtures | Engine only | ECOs by state, approval ageing, released vs draft |
 | Workspaces | `Workspace` JSON per persona | Engine only | Shortcuts, cards, charts per persona |
-| Persona UI | Frappe Studio `Studio Page` records (fixtures) calling whitelisted methods | No | See docs/07 |
+| Persona UI | Exported Frappe Studio app (`studio/plm/`) calling whitelisted methods | No | See docs/07 |
 | Landing page by role | `role_home_page` hook | Engine only | Role to Studio page or workspace route |
 | Audit | `track_changes`, `Version`, `Activity Log` | Yes | Enabled on all PLM DocTypes |
 | Demo data | plain Python generator using `frappe.get_doc` | n/a | Synthetic data only |
@@ -33,4 +33,4 @@ Business rules (revision numbering, cycle detection, where-used traversal, BOM d
 
 ## Not used
 
-No external services, no non-Frappe front end, no extra databases. Studio pages are data (fixtures) calling whitelisted methods.
+No external services, no non-Frappe front end, no extra databases. Studio pages are data (exported JSON) calling whitelisted methods.

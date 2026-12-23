@@ -1,0 +1,506 @@
+{
+ "allow_guest": 0,
+ "blocks": [
+  {
+   "baseStyles": {
+    "display": "flex",
+    "flexDirection": "column",
+    "flexShrink": 0,
+    "height": "100%",
+    "overflowX": "hidden",
+    "width": "inherit"
+   },
+   "blockName": "body",
+   "children": [
+    {
+     "baseStyles": {
+      "alignItems": "center",
+      "borderBottomWidth": "1px",
+      "borderColor": "var(--outline-gray-1)",
+      "display": "flex",
+      "flexDirection": "row",
+      "gap": "8px",
+      "justifyContent": "space-between",
+      "padding": "12px 20px",
+      "width": "100%"
+     },
+     "children": [
+      {
+       "baseStyles": {
+        "color": "var(--ink-gray-8)"
+       },
+       "componentId": "TextBlock-1",
+       "componentName": "TextBlock",
+       "componentProps": {
+        "fontSize": "text-xl",
+        "text": "Quality manager"
+       }
+      },
+      {
+       "componentEvents": {
+        "click": {
+         "action": "Run Script",
+         "event": "click",
+         "script": "window.location.assign('/desk/plm-eco')"
+        }
+       },
+       "componentId": "Button-2",
+       "componentName": "Button",
+       "componentProps": {
+        "label": "Open change orders",
+        "variant": "solid"
+       }
+      }
+     ],
+     "componentId": "div-41",
+     "componentName": "div",
+     "originalElement": "div"
+    },
+    {
+     "baseStyles": {
+      "display": "flex",
+      "flexDirection": "column",
+      "gap": "24px",
+      "margin": "0 auto",
+      "maxWidth": "896px",
+      "padding": "24px 20px",
+      "width": "100%"
+     },
+     "children": [
+      {
+       "baseStyles": {
+        "display": "flex",
+        "flexDirection": "row",
+        "flexWrap": "wrap",
+        "gap": "12px",
+        "width": "100%"
+       },
+       "children": [
+        {
+         "baseStyles": {
+          "flex": "1 1 200px"
+         },
+         "componentId": "NumberCard-3",
+         "componentName": "NumberCard",
+         "componentProps": {
+          "title": "Open quality changes",
+          "value": "{{ open.data?.value ?? 0 }}"
+         },
+         "visibilityCondition": "open.fetched"
+        }
+       ],
+       "componentId": "div-4",
+       "componentName": "div",
+       "originalElement": "div"
+      },
+      {
+       "baseStyles": {
+        "display": "flex",
+        "flexDirection": "column",
+        "gap": "8px",
+        "width": "100%"
+       },
+       "children": [
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-8)"
+         },
+         "componentId": "TextBlock-21",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-lg",
+          "text": "Open change orders"
+         }
+        },
+        {
+         "baseStyles": {
+          "width": "100%"
+         },
+         "children": [
+          {
+           "children": [
+            {
+             "children": [
+              {
+               "baseStyles": {
+                "color": "var(--ink-gray-6)"
+               },
+               "componentId": "TextBlock-5",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-sm",
+                "text": "Change order"
+               }
+              }
+             ],
+             "componentId": "ListHeaderCell-6",
+             "componentName": "ListHeaderCell"
+            },
+            {
+             "children": [
+              {
+               "baseStyles": {
+                "color": "var(--ink-gray-6)"
+               },
+               "componentId": "TextBlock-7",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-sm",
+                "text": "Type"
+               }
+              }
+             ],
+             "componentId": "ListHeaderCell-8",
+             "componentName": "ListHeaderCell"
+            },
+            {
+             "children": [
+              {
+               "baseStyles": {
+                "color": "var(--ink-gray-6)"
+               },
+               "componentId": "TextBlock-9",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-sm",
+                "text": "State"
+               }
+              }
+             ],
+             "componentId": "ListHeaderCell-10",
+             "componentName": "ListHeaderCell"
+            }
+           ],
+           "componentId": "ListHeader-19",
+           "componentName": "ListHeader"
+          },
+          {
+           "componentId": "ListRows-18",
+           "componentName": "ListRows",
+           "componentProps": {
+            "items": "{{ summary.data?.open_ecos || [] }}"
+           },
+           "componentSlots": {
+            "default": {
+             "slotContent": [
+              {
+               "children": [
+                {
+                 "children": [
+                  {
+                   "baseStyles": {
+                    "color": "var(--ink-gray-8)"
+                   },
+                   "componentId": "TextBlock-11",
+                   "componentName": "TextBlock",
+                   "componentProps": {
+                    "fontSize": "text-base",
+                    "text": "{{ item.title }}"
+                   }
+                  }
+                 ],
+                 "componentId": "ListCell-12",
+                 "componentName": "ListCell"
+                },
+                {
+                 "children": [
+                  {
+                   "baseStyles": {
+                    "color": "var(--ink-gray-8)"
+                   },
+                   "componentId": "TextBlock-13",
+                   "componentName": "TextBlock",
+                   "componentProps": {
+                    "fontSize": "text-base",
+                    "text": "{{ item.eco_type }}"
+                   }
+                  }
+                 ],
+                 "componentId": "ListCell-14",
+                 "componentName": "ListCell"
+                },
+                {
+                 "children": [
+                  {
+                   "baseStyles": {
+                    "color": "var(--ink-gray-8)"
+                   },
+                   "componentId": "TextBlock-15",
+                   "componentName": "TextBlock",
+                   "componentProps": {
+                    "fontSize": "text-base",
+                    "text": "{{ item.state }}"
+                   }
+                  }
+                 ],
+                 "componentId": "ListCell-16",
+                 "componentName": "ListCell"
+                }
+               ],
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "window.location.assign('/desk/plm-eco/' + encodeURIComponent(item.name))"
+                }
+               },
+               "componentId": "ListRow-17",
+               "componentName": "ListRow",
+               "componentProps": {
+                "value": "{{ value }}"
+               }
+              }
+             ],
+             "slotName": "default"
+            }
+           }
+          }
+         ],
+         "componentId": "List-20",
+         "componentName": "List",
+         "componentProps": {
+          "columns": [
+           "minmax(0, 1fr)",
+           "minmax(0, 1fr)",
+           "minmax(0, 1fr)"
+          ],
+          "rowHeight": 44
+         },
+         "visibilityCondition": "summary.data?.open_ecos?.length"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-5)"
+         },
+         "componentId": "TextBlock-22",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "No quality change is open"
+         },
+         "visibilityCondition": "summary.fetched && !summary.data?.open_ecos?.length"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-red-5)"
+         },
+         "componentId": "TextBlock-23",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "Could not load this list. Reload the page to try again."
+         },
+         "visibilityCondition": "summary.error"
+        }
+       ],
+       "componentId": "div-24",
+       "componentName": "div",
+       "originalElement": "div"
+      },
+      {
+       "baseStyles": {
+        "display": "flex",
+        "flexDirection": "column",
+        "gap": "8px",
+        "width": "100%"
+       },
+       "children": [
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-8)"
+         },
+         "componentId": "TextBlock-37",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-lg",
+          "text": "Released documents"
+         }
+        },
+        {
+         "baseStyles": {
+          "width": "100%"
+         },
+         "children": [
+          {
+           "children": [
+            {
+             "children": [
+              {
+               "baseStyles": {
+                "color": "var(--ink-gray-6)"
+               },
+               "componentId": "TextBlock-25",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-sm",
+                "text": "Type"
+               }
+              }
+             ],
+             "componentId": "ListHeaderCell-26",
+             "componentName": "ListHeaderCell"
+            },
+            {
+             "children": [
+              {
+               "baseStyles": {
+                "color": "var(--ink-gray-6)"
+               },
+               "componentId": "TextBlock-27",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-sm",
+                "text": "Count"
+               }
+              }
+             ],
+             "componentId": "ListHeaderCell-28",
+             "componentName": "ListHeaderCell"
+            }
+           ],
+           "componentId": "ListHeader-35",
+           "componentName": "ListHeader"
+          },
+          {
+           "componentId": "ListRows-34",
+           "componentName": "ListRows",
+           "componentProps": {
+            "items": "{{ summary.data?.released_documents || [] }}"
+           },
+           "componentSlots": {
+            "default": {
+             "slotContent": [
+              {
+               "children": [
+                {
+                 "children": [
+                  {
+                   "baseStyles": {
+                    "color": "var(--ink-gray-8)"
+                   },
+                   "componentId": "TextBlock-29",
+                   "componentName": "TextBlock",
+                   "componentProps": {
+                    "fontSize": "text-base",
+                    "text": "{{ item.doc_type }}"
+                   }
+                  }
+                 ],
+                 "componentId": "ListCell-30",
+                 "componentName": "ListCell"
+                },
+                {
+                 "children": [
+                  {
+                   "baseStyles": {
+                    "color": "var(--ink-gray-8)"
+                   },
+                   "componentId": "TextBlock-31",
+                   "componentName": "TextBlock",
+                   "componentProps": {
+                    "fontSize": "text-base",
+                    "text": "{{ item.n }}"
+                   }
+                  }
+                 ],
+                 "componentId": "ListCell-32",
+                 "componentName": "ListCell"
+                }
+               ],
+               "componentId": "ListRow-33",
+               "componentName": "ListRow",
+               "componentProps": {
+                "value": "{{ value }}"
+               }
+              }
+             ],
+             "slotName": "default"
+            }
+           }
+          }
+         ],
+         "componentId": "List-36",
+         "componentName": "List",
+         "componentProps": {
+          "columns": [
+           "minmax(0, 1fr)",
+           "minmax(0, 1fr)"
+          ],
+          "rowHeight": 44
+         },
+         "visibilityCondition": "summary.data?.released_documents?.length"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-5)"
+         },
+         "componentId": "TextBlock-38",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "No document is released yet"
+         },
+         "visibilityCondition": "summary.fetched && !summary.data?.released_documents?.length"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-red-5)"
+         },
+         "componentId": "TextBlock-39",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "Could not load this list. Reload the page to try again."
+         },
+         "visibilityCondition": "summary.error"
+        }
+       ],
+       "componentId": "div-40",
+       "componentName": "div",
+       "originalElement": "div"
+      }
+     ],
+     "componentId": "div-42",
+     "componentName": "div",
+     "originalElement": "div"
+    }
+   ],
+   "componentId": "root",
+   "componentName": "div",
+   "originalElement": "body"
+  }
+ ],
+ "doctype": "Studio Page",
+ "frappe_app": "chatnext_plm",
+ "is_standard": 1,
+ "modified": "2026-12-23 00:00:00.000000",
+ "name": "quality_manager_home",
+ "page_name": "plm-quality-home",
+ "page_title": "Quality manager home",
+ "published": 1,
+ "resources": [
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 1,
+   "method": "GET",
+   "params": "",
+   "resource_name": "open",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.quality.card_open_quality_ecos"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 2,
+   "method": "GET",
+   "params": "",
+   "resource_name": "summary",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.quality.get_summary"
+  }
+ ],
+ "route": "/quality",
+ "studio_app": "plm",
+ "variables": []
+}

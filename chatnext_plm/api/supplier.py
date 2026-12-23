@@ -25,6 +25,9 @@ def get_shared_parts():
         fields=["name", "part_number", "revision", "title", "state", "released_on"])
     allowed = persona.shared_released(revs, shares, user)
     for r in allowed:
+        mine = [s for s in shares if s["item_revision"] == r["name"]]
+        share = min(mine, key=lambda s: bool(s["acknowledged"]))  # an open one first
+        r["share"], r["acknowledged"] = share["name"], share["acknowledged"]
         links = frappe.get_all(
             "PLM Document Link", filters={"parent": r["name"], "parenttype": "PLM Item Revision"},
             pluck="document")
