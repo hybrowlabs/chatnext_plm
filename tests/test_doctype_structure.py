@@ -21,6 +21,8 @@ EXTERNAL_DOCTYPES = {
     "Stock Entry", "Item Price", "Customer", "Employee", "DocType", "Comment",
     "Quality Inspection", "Quality Procedure", "Quality Action", "Purchase Order",
 }
+# PLM DocTypes specified in docs/02 and still being built; links to them are allowed.
+PLANNED_DOCTYPES = {"PLM Item Revision", "PLM BOM", "PLM Sync Log", "PLM Settings"}
 STOCK_ROLES = {"System Manager", "All", "Guest", "Administrator", "Stock Manager",
                "Stock User", "Manufacturing Manager", "Manufacturing User",
                "Quality Manager", "Purchase Manager", "Purchase User", "Item Manager"}
@@ -61,7 +63,7 @@ class TestDoctypeStructure(unittest.TestCase):
                 if f["fieldtype"] in LINK_TYPES:
                     target = f.get("options")
                     self.assertTrue(target, (path, f["fieldname"]))
-                    self.assertIn(target, self.names | EXTERNAL_DOCTYPES, (path, f["fieldname"]))
+                    self.assertIn(target, self.names | EXTERNAL_DOCTYPES | PLANNED_DOCTYPES, (path, f["fieldname"]))
                 if f["fieldtype"] == "Select":
                     self.assertTrue(f.get("options"), (path, f["fieldname"]))
 

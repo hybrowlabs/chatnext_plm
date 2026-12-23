@@ -8,8 +8,8 @@ from frappe.utils import now_datetime
 
 from chatnext_plm.logic import document_control as dc
 
-MANAGER_ROLES = {"PLM Manager", "System Manager"}
-RELEASE_ROLES = {"PLM Manager", "PLM Document Controller", "System Manager"}
+MANAGER_ROLES = {"PLM Manager", "PLM Administrator", "System Manager"}
+RELEASE_ROLES = {"PLM Manager", "PLM Document Controller", "PLM Administrator", "System Manager"}
 # Fields only the lifecycle methods below may change.
 PROTECTED = ("state", "checked_out_by", "checked_out_on", "version", "file")
 
