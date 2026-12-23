@@ -79,6 +79,7 @@ class TestECOGuards(unittest.TestCase):
         sys.modules.update({"frappe": frappe, "frappe.model": model,
                             "frappe.model.document": document, "frappe.utils": utils,
                             guard.__name__: guard})
+        frappe.session = types.SimpleNamespace(user="a@example.com")
         self.frappe = frappe
         self.cls = importlib.import_module(CONTROLLER).PLMECO
 
@@ -135,6 +136,20 @@ class TestECOGuards(unittest.TestCase):
         two = self._eco(approvers=("PLM Approver", "PLM Quality Manager"))
         self.assertEqual(self._decide(two, "Approved")["state"], "In Approval")
         self.assertFalse(self.frappe.flags.get("plm_approvals_by_server"))
+
+    def test_creator_cannot_record_an_approval_on_their_own_eco(self):
+        # The workflow only checks self-approval when the state changes, so a
+        # decision that leaves other rows pending has to be refused by the app.
+        two = ("PLM Approver", "PLM Quality Manager")
+        doc = self._eco(approvers=two)
+        doc.owner = doc._before.owner = "a@example.com"
+        with self.assertRaises(_Throw):
+            self._decide(doc, "Approved")
+        self.assertEqual(doc.approvals[0].decision, "Pending")
+        doc.state = "Approved"  # the desk workflow action
+        with self.assertRaises(_Throw):
+            doc.validate()
+        self.assertEqual(doc.approvals[0].decision, "Pending")
 
     def test_reassignment_needs_a_holder_of_the_row_role(self):
         doc = self._eco()

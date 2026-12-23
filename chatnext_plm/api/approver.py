@@ -11,7 +11,9 @@ ROLES = ("PLM Approver", "PLM Quality Manager")
 def _waiting_ecos(user, roles):
     names = []
     for eco in frappe.get_list("PLM ECO", filters={"state": "In Approval"},
-                               fields=["name", "title", "eco_type", "priority", "modified"]):
+                               fields=["name", "title", "eco_type", "priority", "modified", "owner"]):
+        if eco_logic.is_own_eco(eco.pop("owner", None), user):
+            continue
         rows = frappe.get_all(
             "PLM ECO Approval", filters={"parent": eco["name"], "parenttype": "PLM ECO"},
             fields=["approver_role", "user", "decision"])
@@ -49,6 +51,8 @@ def decide(eco, decision, comment=None):
     doc = frappe.get_doc("PLM ECO", eco)
     if doc.state != "In Approval":
         frappe.throw("ECO is not in approval")
+    if eco_logic.is_own_eco(doc.get("owner"), user):
+        frappe.throw("You cannot approve or reject your own ECO")
     rows = [r.as_dict() for r in doc.get("approvals")]
     updated = persona.apply_decision(rows, user, roles, decision, comment, now())
     for row, new in zip(doc.get("approvals"), updated):
