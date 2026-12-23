@@ -1,0 +1,195 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""Releasing and deciding a PLM ECO through the controller, against the fake frappe."""
+
+import copy
+import sys
+import types
+import unittest
+
+from tests.fake_frappe import NOW, FrappeTest, Row
+
+CONTROLLER = "chatnext_plm.doctype.plm_eco.plm_eco"
+
+
+class Line(Row):
+    """A child row."""
+
+    def as_dict(self):
+        return Row(self)
+
+
+class ECOControllerCase(FrappeTest):
+    def setUp(self):
+        super().setUp()
+
+        class Document:
+            def __init__(self, **kw):
+                self.__dict__.update(kw)
+                self.__dict__.setdefault("_before", None)
+
+            def get(self, key):
+                return getattr(self, key, None)
+
+            def as_dict(self):
+                return dict(self.__dict__)
+
+            def get_doc_before_save(self):
+                return self._before
+
+            def append(self, key, row):
+                getattr(self, key).append(Line(row))
+
+            def check_permission(self, ptype):
+                pass
+
+            def save(self):
+                self.validate()
+                self.on_update()
+
+        model = types.ModuleType("frappe.model")
+        document = types.ModuleType("frappe.model.document")
+        document.Document = Document
+        sys.modules.update({"frappe.model": model, "frappe.model.document": document})
+        self.released = []
+        self.frappe.get_hooks = lambda name: ["app.after_release"]
+        self.frappe.get_attr = lambda path: lambda doc: self.released.append(doc.name)
+        self.controller = self.load(CONTROLLER)
+        self.frappe.tables["PLM ECO Type"] = [{"name": "Change", "requires_impact_analysis": 0}]
+
+    def revisions(self, *rows):
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": name, "part_number": name.split("-")[0], "state": state, "eco": None}
+            for name, state in rows]
+
+    def state_of(self, doctype, name):
+        return self.frappe.db.get_value(doctype, name, "state")
+
+    def eco(self, state="Approved", items=(("P-A", "P-B"),), decision="Approved"):
+        doc = self.controller.PLMECO(
+            name="ECO-1", state=state, eco_type="Change", reason="r", released_on=None,
+            impact_summary=None, owner="author@example.com",
+            affected_items=[Line(item_revision_from=a, item_revision_to=b) for a, b in items],
+            approvals=[Line(approver_role="PLM Approver", decision=decision)])
+        doc._before = copy.deepcopy(doc)
+        self.frappe.get_doc = lambda *a: doc
+        return doc
+
+
+class TestRelease(ECOControllerCase):
+    def setUp(self):
+        super().setUp()
+        self.frappe.roles = ["PLM Manager"]
+        self.revisions(("P-A", "Released"), ("P-B", "Draft"), ("Q-A", "Released"))
+
+    def test_release_swaps_the_released_revision_and_runs_the_hooks(self):
+        doc = self.eco()
+        self.assertEqual(self.controller.release("ECO-1"), "Released")
+        self.assertEqual(self.state_of("PLM Item Revision", "P-B"), "Released")
+        self.assertEqual(self.state_of("PLM Item Revision", "P-A"), "Obsolete")
+        self.assertEqual(self.state_of("PLM Item Revision", "Q-A"), "Released")
+        self.assertEqual(self.frappe.db.get_value("PLM Item Revision", "P-B", "eco"), "ECO-1")
+        self.assertEqual(doc.released_on, NOW)
+        self.assertEqual(self.released, ["ECO-1"])
+
+    def test_only_a_manager_releases(self):
+        self.eco()
+        self.frappe.roles = ["PLM Engineer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.controller.release("ECO-1")
+        self.assertEqual(self.state_of("PLM Item Revision", "P-B"), "Draft")
+
+    def test_release_is_blocked_without_approval_or_required_impact(self):
+        self.eco(decision="Pending")
+        with self.assertRaises(self.frappe.ValidationError):
+            self.controller.release("ECO-1")
+        self.frappe.tables["PLM ECO Type"][0]["requires_impact_analysis"] = 1
+        self.eco()
+        with self.assertRaises(self.frappe.ValidationError):
+            self.controller.release("ECO-1")
+        self.assertEqual(self.state_of("PLM Item Revision", "P-B"), "Draft")
+        self.assertEqual(self.released, [])
+
+    def test_an_unapproved_eco_cannot_be_released(self):
+        for state in ("Draft", "In Approval", "Rejected", "Cancelled"):
+            self.eco(state=state)
+            with self.assertRaises(ValueError, msg=state):
+                self.controller.release("ECO-1")
+
+    def test_one_eco_cannot_release_two_revisions_of_a_part(self):
+        self.revisions(("P-A", "Released"), ("P-B", "Draft"), ("P-C", "Draft"))
+        self.eco(items=(("P-A", "P-B"), (None, "P-C")))
+        with self.assertRaises(self.frappe.ValidationError):
+            self.controller.release("ECO-1")
+        self.assertEqual(self.state_of("PLM Item Revision", "P-C"), "Draft")
+
+    def test_two_revisions_of_a_part_are_refused_while_still_a_draft(self):
+        # After Draft the items are frozen, so approvers would be left with a dead ECO.
+        self.revisions(("P-B", "Draft"), ("P-C", "Draft"))
+        doc = self.eco(state="Draft", items=((None, "P-B"), (None, "P-C")))
+        with self.assertRaises(self.frappe.ValidationError):
+            doc.validate()
+
+
+class TestDecisionByWorkflowAction(ECOControllerCase):
+    def setUp(self):
+        super().setUp()
+        self.frappe.roles = ["PLM Approver"]
+
+    def decide(self, decision, comment=None):
+        return self.controller.decide("ECO-1", decision, comment)
+
+    def test_decision_is_recorded_on_the_callers_row(self):
+        doc = self.eco(state="In Approval", decision="Pending")
+        self.assertEqual(self.decide("Approved", "fine"), "Approved")
+        row = doc.approvals[0]
+        self.assertEqual((row.decision, row.user, row.comment, row.decided_on),
+                         ("Approved", "me@example.com", "fine", NOW))
+
+    def test_bad_requests_are_refused(self):
+        self.eco(state="In Approval", decision="Pending")
+        with self.assertRaises(self.frappe.ValidationError):
+            self.decide("Maybe")
+        self.eco(state="Draft")
+        with self.assertRaises(self.frappe.ValidationError):
+            self.decide("Approved")
+        self.frappe.roles = ["PLM Viewer"]
+        doc = self.eco(state="In Approval", decision="Pending")
+        with self.assertRaises(PermissionError):
+            self.decide("Approved")
+        self.assertEqual(doc.approvals[0].decision, "Pending")
+
+
+class TestApproverQueue(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.frappe.roles = ["PLM Approver"]
+        eco = {"state": "In Approval", "eco_type": "Change", "priority": "Medium",
+               "requested_by": None, "owner": "author@example.com"}
+        self.frappe.tables["PLM ECO"] = [
+            dict(eco, name="NEW", title="n", modified="2026-01-18 00:00:00"),
+            dict(eco, name="OLD", title="o", modified="2026-01-10 00:00:00"),
+            dict(eco, name="MINE", title="m", modified="2026-01-01 00:00:00",
+                 owner="me@example.com"),
+            dict(eco, name="OTHER-ROLE", title="r", modified="2026-01-01 00:00:00"),
+        ]
+        self.frappe.tables["PLM ECO Approval"] = [
+            {"parent": name, "parenttype": "PLM ECO", "user": None, "decision": "Pending",
+             "approver_role": "PLM Quality Manager" if name == "OTHER-ROLE" else "PLM Approver"}
+            for name in ("NEW", "OLD", "MINE", "OTHER-ROLE")]
+        self.api = self.load("api.approver")
+
+    def test_queue_holds_what_the_caller_can_decide_oldest_first(self):
+        self.assertEqual([e["name"] for e in self.api.get_queue()], ["OLD", "NEW"])
+        self.assertEqual(self.api.card_waiting_for_me()["value"], 2)
+        self.assertEqual(self.api.card_oldest_waiting_days()["value"], 10)
+
+    def test_queue_needs_an_approver_role(self):
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_queue()
+
+
+if __name__ == "__main__":
+    unittest.main()

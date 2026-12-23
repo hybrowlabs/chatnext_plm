@@ -19,6 +19,17 @@ released targets are skipped.
 OPEN_STATES = ("Draft", "In Review")
 
 
+def shared_part_errors(targets, revisions):
+    """A part has one Released revision, so an ECO may target only one per part."""
+    by_part = {}
+    for name in dict.fromkeys(targets):
+        part = (revisions.get(name) or {}).get("part_number")
+        if part:
+            by_part.setdefault(part, []).append(name)
+    return ["%s are revisions of the same part; an ECO can release only one." % " and ".join(names)
+            for names in by_part.values() if len(names) > 1]
+
+
 def plan_release(eco_name, rows, revisions, boms):
     """Return ``{"errors": [...], "revisions": {name: state}, "boms": {name: state}}``.
 
@@ -29,6 +40,7 @@ def plan_release(eco_name, rows, revisions, boms):
     rev_changes = {}
     bom_changes = {}
     targets = {r["item_revision_to"] for r in rows if r.get("item_revision_to")}
+    errors += shared_part_errors([r.get("item_revision_to") for r in rows], revisions)
 
     for row in rows:
         to, frm = row.get("item_revision_to"), row.get("item_revision_from")
