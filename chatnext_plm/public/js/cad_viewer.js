@@ -64,6 +64,10 @@
 					ctx.closePath();
 					ctx.fillStyle = `hsl(210, 25%, ${30 + 50 * shape.shade}%)`;
 					ctx.fill();
+					// Stroking in the fill colour closes the anti-aliasing gap between neighbours.
+					ctx.strokeStyle = ctx.fillStyle;
+					ctx.lineJoin = "round";
+					ctx.stroke();
 				} else {
 					ctx.strokeStyle = "#2b6cb0";
 					ctx.stroke();
