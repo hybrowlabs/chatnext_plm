@@ -17,6 +17,9 @@ All tests here run **without a bench or site**: plain `pytest` or `unittest`.
 - Every Python file carries the AGPL header; `test_skeleton.py` enforces it and
   also checks that no banned product names appear anywhere in the repository.
 
+`fake_frappe.py` stands in for `frappe` when testing APIs and reports. `sh scripts/check.sh`
+runs the suite with the coverage floor.
+
 ## Needs a real bench (not covered here)
 
 - Installing the app (`bench get-app`, `bench install-app`), migrate, fixtures import.

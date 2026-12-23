@@ -1,0 +1,163 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""A small stand-in for ``frappe`` so APIs and reports run without a site.
+
+``tables`` maps a DocType to row dicts. ``get_all`` and ``get_list`` apply the
+``=``, ``in``, ``like`` and ``is set`` filters; ordering and limits are ignored.
+Real permission evaluation is not imitated: ``denied`` lists refused checks.
+"""
+
+import datetime
+import importlib
+import sys
+import types
+import unittest
+
+NOW = datetime.datetime(2026, 1, 20)
+
+
+class Row(dict):
+    __getattr__ = dict.get
+
+    def __setattr__(self, key, value):
+        self[key] = value
+
+
+def _matches(row, field, wanted):
+    value = row.get(field)
+    if not isinstance(wanted, (list, tuple)):
+        return value == wanted
+    op, arg = wanted
+    if op == "in":
+        return value in arg
+    if op == "like":
+        return arg.strip("%").lower() in (value or "").lower()
+    if op == "is":
+        return bool(value) == (arg == "set")
+    raise NotImplementedError(op)
+
+
+class Doc(Row):
+    def __init__(self, frappe, doctype, values):
+        super().__init__(values)
+        self.__dict__["_frappe"], self.__dict__["_doctype"] = frappe, doctype
+
+    def check_permission(self, ptype):
+        self._frappe.has_permission(self._doctype, ptype, self.name, throw=True)
+
+    def add_comment(self, kind, text):
+        self._frappe.comments.append((self.name, text))
+
+    def save(self):
+        self._frappe.saved.append((self._doctype, self.name))
+
+
+class FakeFrappe(types.ModuleType):
+    class PermissionError(Exception):
+        pass
+
+    class ValidationError(Exception):
+        pass
+
+    def __init__(self):
+        super().__init__("frappe")
+        self.tables, self.denied = {}, set()
+        self.roles, self.session = [], types.SimpleNamespace(user="me@example.com")
+        self.comments, self.saved, self.enqueued = [], [], []
+        self.flags = Row()
+        self.db = types.SimpleNamespace(
+            get_value=self._get_value, set_value=self._set_value,
+            exists=lambda doctype, filters: bool(self._select(doctype, filters)),
+            count=lambda doctype, filters=None: len(self._select(doctype, filters)))
+        self.utils = types.ModuleType("frappe.utils")
+        self.utils.now_datetime = lambda: NOW
+
+    def _select(self, doctype, filters=None):
+        if isinstance(filters, str):
+            filters = {"name": filters}
+        return [r for r in self.tables.get(doctype, [])
+                if all(_matches(r, f, w) for f, w in (filters or {}).items())]
+
+    def get_all(self, doctype, filters=None, fields=None, pluck=None, **kwargs):
+        rows = self._select(doctype, filters)
+        return [r.get(pluck) for r in rows] if pluck else [Row(r) for r in rows]
+
+    get_list = get_all
+
+    def get_doc(self, doctype, name):
+        return Doc(self, doctype, self._select(doctype, name)[0])
+
+    def _get_value(self, doctype, name, field, as_dict=False):
+        rows = self._select(doctype, name)
+        if not rows:
+            return None
+        if isinstance(field, list):
+            return Row({f: rows[0].get(f) for f in field})
+        return rows[0].get(field)
+
+    def _set_value(self, doctype, name, values, value=None, **kwargs):
+        for row in self._select(doctype, name):
+            row.update(values if isinstance(values, dict) else {values: value})
+
+    def get_roles(self, user=None):
+        return self.roles if user in (None, self.session.user) else self.tables["roles"][user]
+
+    def has_permission(self, doctype, ptype="read", doc=None, throw=False):
+        allowed = (doctype, ptype) not in self.denied
+        if not allowed and throw:
+            raise self.PermissionError(doctype)
+        return allowed
+
+    def throw(self, message, exc=None, **kwargs):
+        raise (exc or self.ValidationError)(message)
+
+    def whitelist(self, *args, **kwargs):
+        return lambda function: function
+
+    def enqueue(self, method, **kwargs):
+        self.enqueued.append(kwargs)
+
+    def parse_json(self, value):
+        return value
+
+    def _dict(self, values):
+        return Row(values)
+
+    def _(self, message):
+        return message
+
+
+def _fresh(name):
+    return name.startswith(("chatnext_plm.api", "chatnext_plm.sync_jobs", "chatnext_plm.chatnext_plm."))
+
+
+def _forget_app_modules():
+    """Drop modules bound to an earlier stub, including the attribute on their package
+    (``from package import module`` reads that first, even after sys.modules is cleared)."""
+    for name, module in list(sys.modules.items()):
+        if not name.startswith("chatnext_plm"):
+            continue
+        for attr, value in list(vars(module).items()):
+            if isinstance(value, types.ModuleType) and _fresh(value.__name__):
+                delattr(module, attr)
+        if _fresh(name):
+            del sys.modules[name]
+
+
+class FrappeTest(unittest.TestCase):
+    """Installs a fresh FakeFrappe and imports app modules against it."""
+
+    def setUp(self):
+        self.frappe = FakeFrappe()
+        self._saved = dict(sys.modules)
+        sys.modules.update({"frappe": self.frappe, "frappe.utils": self.frappe.utils})
+        _forget_app_modules()
+
+    def tearDown(self):
+        for name in set(sys.modules) - set(self._saved):
+            del sys.modules[name]
+        sys.modules.update(self._saved)
+
+    def load(self, name):
+        return importlib.import_module("chatnext_plm." + name)
