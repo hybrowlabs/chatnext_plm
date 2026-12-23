@@ -80,11 +80,17 @@ frappe.ui.form.on("PLM Document", {
 				);
 			}
 			if (!holder) {
-				frm.add_custom_button(__("Release"), () => frm.call("release").then(() => frm.reload_doc()), __("Actions"));
+				frm.add_custom_button(__("Release"), () =>
+					frappe.confirm(__("Release this document? A released document can no longer be checked out."), () =>
+						frm.call("release").then(() => frm.reload_doc())
+					), __("Actions"));
 			}
 		}
 		if (frm.doc.state === "Released") {
-			frm.add_custom_button(__("Make Obsolete"), () => frm.call("make_obsolete").then(() => frm.reload_doc()), __("Actions"));
+			frm.add_custom_button(__("Make Obsolete"), () =>
+					frappe.confirm(__("Make this document obsolete? This cannot be undone from the form."), () =>
+						frm.call("make_obsolete").then(() => frm.reload_doc())
+					), __("Actions"));
 		}
 	},
 });

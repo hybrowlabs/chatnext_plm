@@ -37,6 +37,13 @@ class TestFormScripts(unittest.TestCase):
                     target = DT.parent.parent.parent / (module.replace(".", "/") + ".py")
                     self.assertIn(name, _whitelisted(target), (js, module, name))
 
+    def test_one_way_document_actions_ask_first(self):
+        source = (DT / "plm_document" / "plm_document.js").read_text()
+        for method in ("release", "make_obsolete"):
+            call = r'frm\.call\("%s"\)' % method
+            confirmed = re.findall(r"frappe\.confirm\([^;]*?" + call, source)
+            self.assertEqual((len(re.findall(call, source)), len(confirmed)), (1, 1), method)
+
 
 if __name__ == "__main__":
     unittest.main()
