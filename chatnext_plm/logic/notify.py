@@ -31,3 +31,18 @@ def aging_approvals(rows, now, max_age_days=3):
     older than max_age_days."""
     return [r for r in rows if r.get("state") == "In Approval"
             and (now - r["modified"]).total_seconds() > max_age_days * 86400]
+
+
+def stale_checkouts(rows, now, max_age_days=7):
+    """rows: [{name, title, checked_out_by, checked_out_on (datetime)}]; returns
+    documents checked out for more than max_age_days, oldest first. A value of
+    0 (or less) disables the check."""
+    if not max_age_days or max_age_days <= 0:
+        return []
+    out = [r for r in rows if r.get("checked_out_by") and r.get("checked_out_on")
+           and (now - r["checked_out_on"]).total_seconds() > max_age_days * 86400]
+    return sorted(out, key=lambda r: r["checked_out_on"])
+
+
+def stale_checkout_subject(name, title, user, days):
+    return "Check-out reminder: %s - %s has been checked out by %s for %d days" % (name, title, user, days)

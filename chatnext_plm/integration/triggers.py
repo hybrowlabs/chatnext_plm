@@ -19,6 +19,8 @@ BOM = "PLM BOM"
 def queue_release_sync(items=(), boms=(), obsolete=()):
     """Mark objects Queued and run the batch in the background."""
     items, boms, obsolete = list(items), list(boms), list(obsolete)
+    if frappe.db.get_single_value("PLM Settings", "enable_release_sync") == 0:
+        return  # PLM Settings: release sync switched off; drift check/manual retry still work
     for doctype, names in ((REVISION, items), (BOM, boms)):
         for name in names:
             frappe.db.set_value(doctype, name, {"sync_status": "Queued", "sync_error": ""},

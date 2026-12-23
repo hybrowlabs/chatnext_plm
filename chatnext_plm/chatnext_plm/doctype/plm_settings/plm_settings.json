@@ -1,0 +1,76 @@
+{
+ "doctype": "DocType",
+ "name": "PLM Settings",
+ "module": "Chatnext PLM",
+ "issingle": 1,
+ "custom": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "section_reminders",
+  "stale_checkout_days",
+  "approval_reminder_days",
+  "notify_manager_on_stale",
+  "section_sync",
+  "enable_release_sync"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_reminders",
+   "fieldtype": "Section Break",
+   "label": "Reminders"
+  },
+  {
+   "fieldname": "stale_checkout_days",
+   "fieldtype": "Int",
+   "label": "Stale Check-out After (days)",
+   "default": "7",
+   "description": "Documents checked out longer than this trigger a daily reminder. 0 disables."
+  },
+  {
+   "fieldname": "approval_reminder_days",
+   "fieldtype": "Int",
+   "label": "Approval Reminder After (days)",
+   "default": "3",
+   "description": "ECOs In Approval longer than this remind pending approvers. 0 disables."
+  },
+  {
+   "fieldname": "notify_manager_on_stale",
+   "fieldtype": "Check",
+   "label": "Copy PLM Managers on Stale Check-out Reminders",
+   "default": "0"
+  },
+  {
+   "fieldname": "section_sync",
+   "fieldtype": "Section Break",
+   "label": "ERPNext Sync"
+  },
+  {
+   "fieldname": "enable_release_sync",
+   "fieldtype": "Check",
+   "label": "Sync Released Records to ERPNext",
+   "default": "1"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "PLM Administrator",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "PLM Manager",
+   "permlevel": 0,
+   "read": 1
+  },
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
