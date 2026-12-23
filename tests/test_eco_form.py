@@ -83,6 +83,12 @@ class TestEcoForm(unittest.TestCase):
                                           {"eco": "ECO-1", "approval_row": "r2", "user": "b@example.com"}]])
         self.assertEqual(seen["reloads"], 1)
 
+    def test_reassigning_keeps_unsaved_changes(self):
+        seen = self.run_form(state="In Approval", roles=["PLM Manager"], approvals=self.APPROVALS,
+                             dirty=True, write=0)
+        self.assertEqual((seen["calls"], seen["reloads"]), ([], 0))
+        self.assertIn("Save", seen["messages"][0])
+
     def test_no_reassign_without_the_role_or_a_pending_approval(self):
         done = [self.APPROVALS[0]]
         for scenario in ({"state": "In Approval", "roles": ["PLM Approver"], "approvals": self.APPROVALS},

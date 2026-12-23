@@ -135,6 +135,15 @@ class TestManagerApi(FrappeTest):
             self.api.reassign_approver("E1", "r1", "bad@example.com")
         self.assertIsNone(self.row.user)
 
+    def test_refuses_the_people_who_could_not_decide(self):
+        eco = self.frappe.tables["PLM ECO"][0]
+        for field in ("owner", "requested_by"):
+            eco["owner"] = eco["requested_by"] = None
+            eco[field] = "good@example.com"
+            with self.assertRaises(self.frappe.ValidationError):
+                self.api.reassign_approver("E1", "r1", "good@example.com")
+            self.assertIsNone(self.row.user, field)
+
 
 class TestPlannerApi(FrappeTest):
     def setUp(self):

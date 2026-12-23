@@ -25,6 +25,11 @@ function refresh_impact(frm) {
 
 // The server also checks that the new approver holds the role of the row.
 function reassign_approver(frm, pending) {
+	// Reloading afterwards would discard edits that were not saved yet.
+	if (frm.is_dirty()) {
+		frappe.msgprint(__("Save the ECO before reassigning an approver."));
+		return;
+	}
 	frappe.prompt(
 		[
 			{
