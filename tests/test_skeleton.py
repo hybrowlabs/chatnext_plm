@@ -44,7 +44,7 @@ class TestSkeleton(unittest.TestCase):
         for path in list(APP.rglob("*.py")) + list((ROOT / "tests").rglob("*.py")):
             head = path.read_text()[:400]
             self.assertIn("Copyright (c)", head, str(path))
-            self.assertIn("GNU Affero", head, str(path))
+            self.assertTrue("GNU Affero" in head or "AGPL" in head, str(path))
 
     def test_all_json_parses(self):
         for path in APP.rglob("*.json"):

@@ -15,7 +15,7 @@ Target: Frappe and ERPNext v15. Licence: AGPL-3.0 (see `LICENSE`).
 
 - `chatnext_plm/hooks.py` – app metadata and hooks.
 - `chatnext_plm/chatnext_plm/doctype/` – DocTypes (module "Chatnext PLM").
-- `chatnext_plm/chatnext_plm/logic/` – framework-free business logic, unit-tested without a site.
+- `chatnext_plm/logic/` – framework-free business logic, unit-tested without a site.
 - `chatnext_plm/fixtures/`, `chatnext_plm/patches/` – fixtures and patches.
 - `docs/` – specifications. `tests/` – tests, see `tests/README.md`.
 

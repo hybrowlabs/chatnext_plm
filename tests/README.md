@@ -9,7 +9,7 @@ All tests here run **without a bench or site**: plain `pytest` or `unittest`.
 
 - Business rules (revision numbering, BOM cycle detection, where-used, BOM diff,
   approval routing, state machines) live in framework-free modules under
-  `chatnext_plm/chatnext_plm/logic/`. They must not import `frappe`. Tests import them directly.
+  `chatnext_plm/logic/`. They must not import `frappe`. Tests import them directly.
 - DocType, Workflow, Workspace, Number Card and Dashboard Chart JSON is validated
   structurally (valid JSON, required keys, link targets exist).
 - Controllers and whitelisted APIs keep `frappe` imports inside functions or
