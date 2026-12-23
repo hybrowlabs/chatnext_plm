@@ -19,7 +19,9 @@ SAVEPOINT = "plm_sync"
 
 
 def _handlers():
-	return {dt: path for h in frappe.get_hooks("plm_sync_handlers") for dt, path in h.items()}
+	# Frappe returns {doctype: [path per app]}, or an empty list when nothing is hooked.
+	hooked = frappe.get_hooks("plm_sync_handlers") or {}
+	return {dt: paths[-1] for dt, paths in hooked.items()}
 
 
 def write_log(doctype, name, outcome, target=None):
