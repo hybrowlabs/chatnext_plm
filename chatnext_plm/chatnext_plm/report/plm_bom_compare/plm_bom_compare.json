@@ -1,0 +1,49 @@
+{
+ "doctype": "Report",
+ "name": "PLM BOM Compare",
+ "ref_doctype": "PLM BOM",
+ "report_name": "PLM BOM Compare",
+ "report_type": "Script Report",
+ "is_standard": "Yes",
+ "module": "Chatnext PLM",
+ "disabled": 0,
+ "roles": [
+  {
+   "role": "PLM Administrator"
+  },
+  {
+   "role": "PLM Manager"
+  },
+  {
+   "role": "PLM Engineer"
+  },
+  {
+   "role": "PLM Planner"
+  },
+  {
+   "role": "PLM Quality Manager"
+  },
+  {
+   "role": "PLM Document Controller"
+  },
+  {
+   "role": "PLM Viewer"
+  }
+ ],
+ "filters": [
+  {
+   "fieldname": "bom_a",
+   "label": "BOM A",
+   "fieldtype": "Link",
+   "options": "PLM BOM",
+   "reqd": 1
+  },
+  {
+   "fieldname": "bom_b",
+   "label": "BOM B",
+   "fieldtype": "Link",
+   "options": "PLM BOM",
+   "reqd": 1
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+{
+ "doctype": "Workspace",
+ "name": "PLM Approver",
+ "label": "PLM Approver",
+ "title": "PLM Approver",
+ "module": "Chatnext PLM",
+ "public": 1,
+ "is_hidden": 0,
+ "icon": "check",
+ "sequence_id": 30.0,
+ "content": "[{\"id\": \"hplm_approver\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>ECO approver</b></span>\", \"col\": 12}}, {\"id\": \"n0\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM ECOs Waiting For Me\", \"col\": 4}}, {\"id\": \"n1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM Oldest Waiting ECO Days\", \"col\": 4}}, {\"id\": \"c0\", \"type\": \"chart\", \"data\": {\"chart_name\": \"PLM ECOs By Priority\", \"col\": 6}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM ECO\", \"col\": 3}}]",
+ "roles": [
+  {
+   "role": "PLM Approver"
+  }
+ ],
+ "shortcuts": [
+  {
+   "label": "PLM ECO",
+   "type": "DocType",
+   "link_to": "PLM ECO",
+   "doc_view": "List"
+  }
+ ],
+ "number_cards": [
+  {
+   "number_card_name": "PLM ECOs Waiting For Me",
+   "label": "PLM ECOs Waiting For Me"
+  },
+  {
+   "number_card_name": "PLM Oldest Waiting ECO Days",
+   "label": "PLM Oldest Waiting ECO Days"
+  }
+ ],
+ "charts": [
+  {
+   "chart_name": "PLM ECOs By Priority",
+   "label": "PLM ECOs By Priority"
+  }
+ ],
+ "links": []
+}

@@ -1,0 +1,73 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+import frappe
+
+from chatnext_plm.api.guard import now, require_roles, session_roles, session_user
+from chatnext_plm.logic import persona
+
+ROLES = ("PLM Approver", "PLM Quality Manager")
+
+
+def _waiting_ecos(user, roles):
+    names = []
+    for eco in frappe.get_list("PLM ECO", filters={"state": "In Approval"},
+                               fields=["name", "title", "eco_type", "priority", "modified"]):
+        rows = frappe.get_all(
+            "PLM ECO Approval", filters={"parent": eco["name"], "parenttype": "PLM ECO"},
+            fields=["approver_role", "user", "decision"])
+        if persona.pending_rows_for(rows, user, roles):
+            names.append(eco)
+    return names
+
+
+@frappe.whitelist()
+def get_queue():
+    require_roles(*ROLES)
+    out = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0)
+    return out
+
+
+@frappe.whitelist()
+def get_eco_review(eco):
+    """ECO, affected items, impact summary for review. Read-only."""
+    require_roles(*ROLES)
+    doc = frappe.get_doc("PLM ECO", eco)
+    doc.check_permission("read")
+    return {
+        "eco": {k: doc.get(k) for k in ("name", "title", "eco_type", "reason", "priority", "state",
+                                         "impact_summary", "effective_date")},
+        "items": [r.as_dict() for r in doc.get("affected_items")],
+    }
+
+
+@frappe.whitelist()
+def decide(eco, decision, comment=None):
+    """Record the caller's decision on their own pending approval row."""
+    require_roles(*ROLES)
+    persona.validate_decision(decision, comment)
+    user, roles = session_user(), session_roles()
+    doc = frappe.get_doc("PLM ECO", eco)
+    if doc.state != "In Approval":
+        frappe.throw("ECO is not in approval")
+    rows = [r.as_dict() for r in doc.get("approvals")]
+    updated = persona.apply_decision(rows, user, roles, decision, comment, now())
+    for row, new in zip(doc.get("approvals"), updated):
+        if row.decision != new["decision"]:
+            row.decision, row.comment = new["decision"], new["comment"]
+            row.decided_on, row.user = new["decided_on"], new["user"]
+    doc.flags.ignore_permissions = True  # only the caller's own approval row changed
+    doc.save()
+    return {"eco": eco, "decision": decision}
+
+
+@frappe.whitelist()
+def card_waiting_for_me(filters=None):
+    require_roles(*ROLES)
+    return {"value": len(_waiting_ecos(session_user(), session_roles())), "fieldtype": "Int"}
+
+
+@frappe.whitelist()
+def card_oldest_waiting_days(filters=None):
+    require_roles(*ROLES)
+    rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0)
+    return {"value": rows[0]["days_waiting"] if rows else 0, "fieldtype": "Int"}

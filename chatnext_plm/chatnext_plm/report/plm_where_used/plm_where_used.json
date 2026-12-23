@@ -1,0 +1,53 @@
+{
+ "doctype": "Report",
+ "name": "PLM Where Used",
+ "ref_doctype": "PLM BOM",
+ "report_name": "PLM Where Used",
+ "report_type": "Script Report",
+ "is_standard": "Yes",
+ "module": "Chatnext PLM",
+ "disabled": 0,
+ "roles": [
+  {
+   "role": "PLM Administrator"
+  },
+  {
+   "role": "PLM Manager"
+  },
+  {
+   "role": "PLM Engineer"
+  },
+  {
+   "role": "PLM Planner"
+  },
+  {
+   "role": "PLM Quality Manager"
+  },
+  {
+   "role": "PLM Document Controller"
+  },
+  {
+   "role": "PLM Viewer"
+  }
+ ],
+ "filters": [
+  {
+   "fieldname": "component",
+   "label": "Component",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "multi_level",
+   "label": "Multi-level",
+   "fieldtype": "Check",
+   "default": "1"
+  },
+  {
+   "fieldname": "released_only",
+   "label": "Released only",
+   "fieldtype": "Check",
+   "default": "1"
+  }
+ ]
+}

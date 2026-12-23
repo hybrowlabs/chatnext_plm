@@ -44,7 +44,10 @@ def run_one(doctype, name):
 	attempts = frappe.db.get_value(doctype, name, "sync_attempts") or 0
 	error = None
 	try:
-		frappe.get_attr(handler)(name)
+		res = frappe.get_attr(handler)(name)
+		if isinstance(res, dict) and res.get("action") == "blocked":
+			# Handlers report blocked plans by return value rather than raising.
+			error = "; ".join(res.get("errors") or ["Sync blocked"])
 	except Exception as exc:
 		error = exc or "Sync failed"
 		frappe.log_error(title=f"PLM sync failed: {doctype} {name}")

@@ -41,6 +41,7 @@ fixtures = [
     {"dt": "Workflow State", "filters": [["name", "in", ["Draft", "Submitted", "In Approval", "Approved", "Released", "Rejected", "Cancelled"]]]},
     {"dt": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Cancel", "Approve", "Reject", "Release", "Reopen"]]]},
     {"dt": "Workflow", "filters": [["name", "in", ["PLM ECO Workflow"]]]},
+    {"dt": "Studio Page", "filters": [["name", "like", "plm-%"]]},
 ]
 
 after_install = "chatnext_plm.install.after_install"
@@ -64,5 +65,26 @@ scheduler_events = {
     ],
 }
 # {doctype: dotted path}; each handler(name) performs the ERPNext sync, raises on failure.
-plm_sync_handlers = {}
-role_home_page = {}
+plm_sync_handlers = {
+    "PLM Item Revision": "chatnext_plm.integration.service.sync_item_revision",
+    "PLM BOM": "chatnext_plm.integration.service.sync_bom",
+}
+# Studio page routes per persona; tests check this against logic/persona.py.
+# Frappe picks the first matching role of the user, so /api/method/
+# chatnext_plm.api.common.get_my_home resolves the priority for multi-role users.
+role_home_page = {
+    "PLM Administrator": "/studio/plm-admin-home",
+    "PLM Manager": "/studio/plm-manager-home",
+    "PLM Approver": "/studio/plm-approver-home",
+    "PLM Engineer": "/studio/plm-engineer-home",
+    "PLM Document Controller": "/studio/plm-doccontrol-home",
+    "PLM Planner": "/studio/plm-planner-home",
+    "PLM Quality Manager": "/studio/plm-quality-home",
+    "PLM Supplier": "/studio/plm-supplier-home",
+    "PLM Viewer": "/studio/plm-viewer-home",
+}
+
+permission_query_conditions = {
+    "PLM Supplier Share":
+        "chatnext_plm.chatnext_plm.doctype.plm_supplier_share.plm_supplier_share.permission_query_conditions",
+}
