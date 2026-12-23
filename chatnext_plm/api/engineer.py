@@ -3,8 +3,11 @@
 import frappe
 
 from chatnext_plm.api.guard import require_roles, session_user
+from chatnext_plm.logic import eco_logic
 
 ROLES = ("PLM Engineer",)
+UNFINISHED = tuple(s for s in eco_logic.STATES
+                   if s not in (eco_logic.RELEASED, eco_logic.CANCELLED))
 
 
 @frappe.whitelist()
@@ -17,7 +20,7 @@ def get_workbench():
         fields=["name", "part_number", "revision", "title", "state", "modified"],
         order_by="modified desc", limit=50)
     ecos = frappe.get_list(
-        "PLM ECO", filters={"requested_by": user, "state": ["in", ["In Approval", "Rejected"]]},
+        "PLM ECO", filters={"requested_by": user, "state": ["in", list(UNFINISHED)]},
         fields=["name", "title", "state", "modified"], order_by="modified desc", limit=50)
     docs = frappe.get_list(
         "PLM Document", filters={"checked_out_by": user},

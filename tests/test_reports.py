@@ -51,6 +51,16 @@ class TestReports(FrappeTest):
         _, data = self.report("plm_eco_history").execute({"state": "Released"})
         self.assertEqual([r["eco"] for r in data], ["E1"])
 
+    def test_eco_history_applies_a_single_date_bound(self):
+        seen = []
+        self.frappe.get_list = lambda doctype, filters=None, fields=None: seen.append(filters) or []
+        report = self.report("plm_eco_history")
+        report.execute({"from_date": "2026-03-01"})
+        report.execute({"to_date": "2026-03-31"})
+        self.assertEqual([f["creation"] for f in seen],
+                         [["between", ["2026-03-01", "2999-12-31"]],
+                          ["between", ["1900-01-01", "2026-03-31"]]])
+
     def test_superseded_bom_work_orders(self):
         self.frappe.tables.update({
             "Work Order": [{"name": "W1", "bom_no": "BOM-1", "status": "In Process"},
