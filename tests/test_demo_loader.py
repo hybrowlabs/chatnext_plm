@@ -41,6 +41,7 @@ class Site:
                 site.check(doctype, row)
                 if any(f["fieldname"] == "state" for f in META[doctype]["fields"]):
                     row["state"] = "Draft"
+                row.pop("previous_revision", None)  # the controller clears it on insert
                 self.name = row["type_name"] if doctype == "PLM ECO Type" else \
                     "%s-%s" % (row["part_number"], row["revision"]) if doctype == "PLM Item Revision" else \
                     "BOM-" + row["item_revision"] if doctype == "PLM BOM" else \
@@ -73,6 +74,15 @@ class TestLoaderOnSite(unittest.TestCase):
         for expected in (("PLM Item Revision", "Released"), ("PLM Item Revision", "Obsolete"),
                          ("PLM BOM", "Released"), ("PLM Document", "Released"), ("PLM ECO", "Draft")):
             self.assertIn(expected, states)
+
+    def test_revision_lineage_survives(self):
+        site = Site()
+        synthetic.load(site)
+        expected = {r["name"]: r["previous_revision"]
+                    for r in synthetic.build_dataset()["PLM Item Revision"] if r.get("previous_revision")}
+        self.assertTrue(expected)
+        for name, previous in expected.items():
+            self.assertEqual(site.rows[("PLM Item Revision", name)].get("previous_revision"), previous)
 
     def test_second_load_adds_nothing(self):
         site = Site()

@@ -116,12 +116,15 @@ def load(frappe, data: dict | None = None) -> dict:
             # The demo creates no users, so keep a requester only if the account exists.
             if rec.get("requested_by") and not frappe.db.exists("User", rec["requested_by"]):
                 del rec["requested_by"]
-            # A site only accepts new records as Draft; the demo state is written afterwards.
+            # A site only accepts new records as Draft without lineage; both are written afterwards.
             state = rec.pop("state", None)
+            after = {"state": state} if state and state != "Draft" else {}
+            if rec.get("previous_revision"):
+                after["previous_revision"] = rec.pop("previous_revision")
             doc = frappe.get_doc(rec)
             doc.insert(ignore_permissions=True)
-            if state and state != "Draft":
-                frappe.db.set_value(doctype, doc.name, {"state": state})
+            if after:
+                frappe.db.set_value(doctype, doc.name, after)
             created[doctype] = created.get(doctype, 0) + 1
     return created
 
