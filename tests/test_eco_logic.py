@@ -68,3 +68,10 @@ class TestEcoLogic(unittest.TestCase):
 		self.assertEqual(len(e.validate_affected_items([{"item_revision_from": "A", "item_revision_to": "A"}])), 1)
 		dup = [{"item_revision_to": "B"}, {"item_revision_to": "B"}]
 		self.assertEqual(len(e.validate_affected_items(dup)), 1)
+class TestNamedApprover(unittest.TestCase):
+	def test_named_row_is_only_for_that_user(self):
+		row = {"approver_role": "PLM Approver", "user": "a@example.com", "decision": "Pending"}
+		self.assertTrue(e.can_decide([], row, "a@example.com"))
+		self.assertFalse(e.can_decide(["PLM Approver"], row, "b@example.com"))
+
+

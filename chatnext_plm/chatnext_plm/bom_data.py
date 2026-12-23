@@ -5,6 +5,8 @@
 
 import frappe
 
+from chatnext_plm import permissions_matrix as pm
+
 ACTIVE_STATES = ("Draft", "In Review", "Released")
 
 
@@ -29,6 +31,14 @@ def load_structure(states=("Released",), extra=None):
 	if extra:
 		structure.update(extra)
 	return structure
+
+
+def readable(states):
+	"""``states`` narrowed to the BOM states the current user may see."""
+	# System Manager carries the PLM Manager rows, as in pm.can().
+	roles = [pm.MANAGER if r == pm.SYSTEM_MANAGER else r for r in frappe.get_roles()]
+	visible = pm.visible_states(roles, pm.BOM)
+	return states if visible is None else tuple(s for s in states if s in visible)
 
 
 def lines_of(bom_name):
