@@ -16,6 +16,8 @@
 ## Reports
 PLM ECO History (audit), PLM Open ECOs, PLM Superseded BOM Work Orders (open Work Orders still on an obsolete BOM), PLM Where Used, PLM BOM Compare.
 
+PLM Superseded BOM Work Orders reads ERPNext Work Orders, so the user also needs an ERPNext role that can read them (for example Manufacturing User).
+
 ## Sync problems
 Check **PLM Sync Log**. Failed syncs retry hourly with back-off; a daily drift check compares PLM with ERPNext. Fix the cause (for example a missing Item Group) and the next retry succeeds.
 
