@@ -26,7 +26,7 @@ function refresh_impact(frm) {
 frappe.ui.form.on("PLM ECO", {
 	refresh(frm) {
 		const closed = ["Released", "Cancelled"].includes(frm.doc.state);
-		if (frm.is_new() || closed || !frm.perm[0]?.write) return;
+		if (frm.is_new() || closed || !frappe.model.can_write("PLM ECO")) return;
 		frm.add_custom_button(__("Refresh Impact"), () => refresh_impact(frm));
 	},
 });
