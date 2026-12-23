@@ -4,7 +4,7 @@ The UI is a set of persona-specific experiences. Each persona gets: a Role (fixt
 
 ## Conventions
 
-- Role names: `PLM Engineer`, `PLM Manager`, `PLM Approver`, `PLM Planner`, `PLM Quality`, `PLM Supplier`, `PLM Document Controller`, `PLM Viewer`, `PLM Admin`, plus the technical `PLM Sync` (docs/02). Roles are created by the fixtures `role.json`.
+- Role names: `PLM Engineer`, `PLM Manager`, `PLM Approver`, `PLM Planner`, `PLM Quality Manager`, `PLM Supplier`, `PLM Document Controller`, `PLM Viewer`, `PLM Administrator`, plus the technical `PLM Sync` (docs/02). Roles are created by the fixtures `role.json`.
 - API module: `chatnext_plm.api.<persona>` with methods `@frappe.whitelist()`. Every method calls `frappe.has_permission` or a role check first and returns only fields the persona may see. Logic lives in `chatnext_plm/logic/`.
 - Studio pages: `chatnext_plm/fixtures/studio_page.json` (Studio Page records), named `plm-<persona>-home`, etc.
 - Landing: hook `role_home_page = {"PLM Engineer": "plm-engineer-home", ...}`; a user with several roles lands on the highest-priority one (order below).
@@ -19,11 +19,11 @@ The UI is a set of persona-specific experiences. Each persona gets: a Role (fixt
 | 2 | PLM manager | PLM Manager | `plm-manager-home` | 2 |
 | 3 | ECO approver / reviewer | PLM Approver | `plm-approver-home` | 3 |
 | 4 | Manufacturing / production planner | PLM Planner | `plm-planner-home` | 5 |
-| 5 | Quality manager | PLM Quality | `plm-quality-home` | 5 |
+| 5 | Quality manager | PLM Quality Manager | `plm-quality-home` | 5 |
 | 6 | Purchasing / supplier collaborator (external) | PLM Supplier | `plm-supplier-home` | 6 |
 | 7 | Document controller | PLM Document Controller | `plm-doccontrol-home` | 4 |
 | 8 | Read-only stakeholder | PLM Viewer | `plm-viewer-home` | 7 |
-| 9 | Administrator | PLM Admin | `plm-admin-home` | 1 |
+| 9 | Administrator | PLM Administrator | `plm-admin-home` | 1 |
 
 Planner, Quality and Supplier roles are additive to the base permission matrix of docs/02: Planner reads Released data plus Work Order impact; Quality reads Released data and approves ECOs of quality-relevant types; Supplier sees only what is shared with it.
 
@@ -131,7 +131,7 @@ Flow: open quality ECO -> check linked procedures/specs -> decide. Reads: PLM EC
 +--------------------------------------------------------------+
 ```
 Flow: open shared part -> download current released document -> acknowledge a change notice.
-Reads: only PLM Item Revision and PLM Document in state Released and listed in the `PLM Supplier Share` child table (user/party + part). Never sees drafts, BOM costs, ECO internals, other suppliers or sync logs. Writes: acknowledgement record only.
+Reads: only PLM Item Revision and PLM Document in state Released and with a `PLM Supplier Share` record (supplier user + item revision). Never sees drafts, BOM costs, ECO internals, other suppliers or sync logs. Writes: acknowledgement record only.
 Enforcement: `permission_query_conditions` and `has_permission` hooks restrict all PLM DocTypes for this role to shared Released records; the API `chatnext_plm.api.supplier.get_shared_parts` and `acknowledge(notice)` re-check the share. Workspace has no desk modules other than the shared view. Studio page uses only these API methods.
 
 ## 7. Document controller

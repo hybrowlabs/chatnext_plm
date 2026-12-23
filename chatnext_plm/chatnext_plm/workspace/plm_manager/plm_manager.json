@@ -1,0 +1,72 @@
+{
+ "doctype": "Workspace",
+ "name": "PLM Manager",
+ "label": "PLM Manager",
+ "title": "PLM Manager",
+ "module": "Chatnext PLM",
+ "public": 1,
+ "is_hidden": 0,
+ "icon": "dashboard",
+ "sequence_id": 20.0,
+ "content": "[{\"id\": \"hplm_manager\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>PLM manager</b></span>\", \"col\": 12}}, {\"id\": \"n0\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM Open ECOs\", \"col\": 4}}, {\"id\": \"n1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM Aging ECOs\", \"col\": 4}}, {\"id\": \"n2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM Released ECOs This Month\", \"col\": 4}}, {\"id\": \"n3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM Failed Sync Log Entries\", \"col\": 4}}, {\"id\": \"c0\", \"type\": \"chart\", \"data\": {\"chart_name\": \"PLM ECOs By State\", \"col\": 6}}, {\"id\": \"c1\", \"type\": \"chart\", \"data\": {\"chart_name\": \"PLM ECOs By Type\", \"col\": 6}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM ECO\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM ECO Type\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM Sync Log\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM Item Revision\", \"col\": 3}}]",
+ "roles": [
+  {
+   "role": "PLM Manager"
+  }
+ ],
+ "shortcuts": [
+  {
+   "label": "PLM ECO",
+   "type": "DocType",
+   "link_to": "PLM ECO",
+   "doc_view": "List"
+  },
+  {
+   "label": "PLM ECO Type",
+   "type": "DocType",
+   "link_to": "PLM ECO Type",
+   "doc_view": "List"
+  },
+  {
+   "label": "PLM Sync Log",
+   "type": "DocType",
+   "link_to": "PLM Sync Log",
+   "doc_view": "List"
+  },
+  {
+   "label": "PLM Item Revision",
+   "type": "DocType",
+   "link_to": "PLM Item Revision",
+   "doc_view": "List"
+  }
+ ],
+ "number_cards": [
+  {
+   "number_card_name": "PLM Open ECOs",
+   "label": "PLM Open ECOs"
+  },
+  {
+   "number_card_name": "PLM Aging ECOs",
+   "label": "PLM Aging ECOs"
+  },
+  {
+   "number_card_name": "PLM Released ECOs This Month",
+   "label": "PLM Released ECOs This Month"
+  },
+  {
+   "number_card_name": "PLM Failed Sync Log Entries",
+   "label": "PLM Failed Sync Log Entries"
+  }
+ ],
+ "charts": [
+  {
+   "chart_name": "PLM ECOs By State",
+   "label": "PLM ECOs By State"
+  },
+  {
+   "chart_name": "PLM ECOs By Type",
+   "label": "PLM ECOs By Type"
+  }
+ ],
+ "links": []
+}

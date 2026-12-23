@@ -1,0 +1,201 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""Framework-free planning for the PLM -> ERPNext release sync.
+
+The functions here take plain dicts and return *plans* (what to create or
+change, or which blockers stop it). The Frappe-side service in
+``chatnext_plm.integration`` applies the plan. Keeping the decisions here
+makes the sync idempotent and testable without a site (docs/03 sections 3, 4).
+"""
+
+from chatnext_plm.logic.bom import BOMCycleError
+
+SYNC_STATUSES = ("Not Synced", "Queued", "Synced", "Failed")
+
+#: Item fields never changed by a sync once the Item exists.
+LOCKED_ITEM_FIELDS = ("item_code", "stock_uom")
+#: Item fields a released revision may update in place.
+UPDATABLE_ITEM_FIELDS = ("item_name", "description", "item_group")
+#: Custom fields written on the Item (read-only in the ERPNext form).
+ITEM_PLM_FIELDS = ("plm_item_revision", "plm_revision_label", "plm_lifecycle_state")
+#: Custom fields written on the BOM.
+BOM_PLM_FIELDS = ("plm_bom", "plm_revision_label")
+#: Item fields a user may not edit directly on a PLM-managed Item.
+PLM_CONTROLLED_ITEM_FIELDS = ITEM_PLM_FIELDS + UPDATABLE_ITEM_FIELDS + ("stock_uom", "disabled")
+
+
+def item_values_from_revision(rev, disabled=0):
+    """Item field values derived from a PLM Item Revision dict."""
+    return {
+        "item_code": rev["part_number"],
+        "item_name": rev.get("title") or rev["part_number"],
+        "description": rev.get("description") or rev.get("title") or rev["part_number"],
+        "item_group": rev.get("item_group"),
+        "stock_uom": rev.get("stock_uom"),
+        "disabled": 1 if disabled else 0,
+        "plm_item_revision": rev["name"],
+        "plm_revision_label": rev.get("revision"),
+        "plm_lifecycle_state": rev.get("state"),
+    }
+
+
+def plan_item_sync(rev, item=None, has_stock=False):
+    """Plan the sync of a Released revision to its ERPNext Item.
+
+    Returns ``{"action": "create"|"update"|"noop"|"blocked", "values": {...},
+    "errors": [...]}``. ``values`` holds only fields that need writing, so
+    running the plan twice yields ``noop`` the second time.
+    """
+    if rev.get("state") != "Released":
+        return {"action": "blocked", "values": {}, "errors": ["Only a Released revision can be synced."]}
+    wanted = item_values_from_revision(rev)
+    if item is None:
+        missing = [f for f in ("item_group", "stock_uom") if not wanted.get(f)]
+        if missing:
+            return {"action": "blocked", "values": {}, "errors": ["Missing field(s): " + ", ".join(missing)]}
+        return {"action": "create", "values": wanted, "errors": []}
+
+    errors = []
+    if item.get("stock_uom") and wanted["stock_uom"] != item["stock_uom"]:
+        errors.append("Stock UOM cannot change after the Item exists (%s -> %s); "
+                      "create a new part number." % (item["stock_uom"], wanted["stock_uom"]))
+    if item.get("item_code") and item["item_code"] != wanted["item_code"]:
+        errors.append("Item code cannot change (%s -> %s)." % (item["item_code"], wanted["item_code"]))
+    if errors:
+        return {"action": "blocked", "values": {}, "errors": errors}
+
+    fields = UPDATABLE_ITEM_FIELDS + ITEM_PLM_FIELDS + ("disabled",)
+    changes = {f: wanted[f] for f in fields if item.get(f) != wanted[f]}
+    return {"action": "update" if changes else "noop", "values": changes, "errors": []}
+
+
+def plan_item_obsolete(item, newer_released_exists, open_work_orders=0, stock_qty=0.0):
+    """Plan the effect of obsoleting a revision on its Item (docs/03 section 3)."""
+    if newer_released_exists:
+        return {"action": "noop", "values": {}, "blockers": []}
+    blockers = []
+    if open_work_orders:
+        blockers.append("%d open Work Order(s) use this item" % open_work_orders)
+    if stock_qty and stock_qty > 0:
+        blockers.append("%s unit(s) on hand" % _num(stock_qty))
+    if blockers:
+        return {"action": "blocked", "values": {}, "blockers": blockers}
+    if item.get("disabled"):
+        return {"action": "noop", "values": {}, "blockers": []}
+    return {"action": "update", "values": {"disabled": 1, "plm_lifecycle_state": "Obsolete"}, "blockers": []}
+
+
+def _num(v):
+    return ("%g" % v)
+
+
+def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previous_bom=None,
+                  previous_has_open_work_orders=False):
+    """Plan the ERPNext BOM created for a Released PLM BOM.
+
+    ``resolve_item(component)`` returns an Item code or ``None``. If a BOM is
+    already linked (``existing_bom``) the plan is ``noop`` so retries are safe.
+    The previous PLM-created BOM is deactivated unless open Work Orders use it,
+    in which case only its default flag moves (docs/03 section 4).
+    """
+    if plm_bom.get("state") != "Released":
+        return {"action": "blocked", "payload": None, "previous": None,
+                "errors": ["Only a Released BOM can be synced."]}
+    if existing_bom:
+        return {"action": "noop", "payload": None, "previous": None, "errors": []}
+    if not parent_item:
+        return {"action": "blocked", "payload": None, "previous": None,
+                "errors": ["Parent item has not been synced."]}
+
+    unresolved, items = [], []
+    for i, line in enumerate(plm_bom.get("lines") or [], 1):
+        code = resolve_item(line["component"])
+        if not code:
+            unresolved.append(line["component"])
+            continue
+        items.append({"item_code": code, "qty": float(line.get("qty", 1) or 0),
+                      "uom": line.get("uom"), "scrap": float(line.get("scrap_percent", 0) or 0),
+                      "idx": i})
+    if unresolved:
+        return {"action": "blocked", "payload": None, "previous": None,
+                "errors": ["Unresolved component(s): " + ", ".join(sorted(set(unresolved)))]}
+    if not items:
+        return {"action": "blocked", "payload": None, "previous": None,
+                "errors": ["BOM has no lines."]}
+    payload = {
+        "item": parent_item, "quantity": float(plm_bom.get("quantity", 1) or 1),
+        "is_active": 1, "is_default": 1, "items": items,
+        "plm_bom": plm_bom["name"], "plm_revision_label": plm_bom.get("revision"),
+    }
+    previous = None
+    if previous_bom and previous_bom != existing_bom:
+        previous = ({"name": previous_bom, "is_default": 0} if previous_has_open_work_orders
+                    else {"name": previous_bom, "is_default": 0, "is_active": 0})
+    return {"action": "create", "payload": payload, "previous": previous, "errors": []}
+
+
+def sync_order(boms):
+    """Order PLM BOM names so sub-assembly BOMs come before their parents.
+
+    ``boms`` is a list of dicts with ``name``, ``item_revision`` and ``lines``
+    (each with ``component`` = item revision name). Components without a BOM in
+    the list are ignored. Raises ``BOMCycleError`` on a loop.
+    """
+    by_rev = {b["item_revision"]: b["name"] for b in boms}
+    deps = {b["name"]: sorted({by_rev[l["component"]] for l in b.get("lines") or []
+                               if l["component"] in by_rev and by_rev[l["component"]] != b["name"]})
+            for b in boms}
+    for b in boms:
+        if any(l["component"] == b["item_revision"] for l in b.get("lines") or []):
+            raise BOMCycleError([b["item_revision"], b["item_revision"]])
+    order, state = [], {}
+
+    def visit(name, trail):
+        if state.get(name) == 2:
+            return
+        if state.get(name) == 1:
+            raise BOMCycleError(trail[trail.index(name):] + [name])
+        state[name] = 1
+        for d in deps[name]:
+            visit(d, trail + [name])
+        state[name] = 2
+        order.append(name)
+
+    for name in sorted(deps):
+        visit(name, [])
+    return order
+
+
+def next_sync_status(current, event):
+    """State machine for ``sync_status``. Events: queue, success, failure, reset."""
+    table = {
+        ("Not Synced", "queue"): "Queued", ("Failed", "queue"): "Queued",
+        ("Synced", "queue"): "Queued", ("Queued", "queue"): "Queued",
+        ("Queued", "success"): "Synced", ("Queued", "failure"): "Failed",
+        ("Synced", "reset"): "Not Synced", ("Failed", "reset"): "Not Synced",
+    }
+    try:
+        return table[(current or "Not Synced", event)]
+    except KeyError:
+        raise ValueError("Invalid sync transition: %s on %s" % (current, event)) from None
+
+
+def guard_item_edit(changed_fields, plm_managed, from_sync=False):
+    """Error messages for a direct edit of a PLM-managed Item."""
+    if not plm_managed or from_sync:
+        return []
+    bad = sorted(set(changed_fields) & set(PLM_CONTROLLED_ITEM_FIELDS))
+    return ["%s is controlled by PLM; change it through an ECO." % f for f in bad]
+
+
+def guard_item_delete(plm_managed):
+    return ["This Item is linked to a PLM revision and cannot be deleted."] if plm_managed else []
+
+
+def bom_cancel_effect(plm_bom_name):
+    """What to do on the PLM side when a PLM-managed ERPNext BOM is cancelled."""
+    if not plm_bom_name:
+        return None
+    return {"plm_bom": plm_bom_name, "sync_status": "Failed",
+            "sync_error": "ERPNext BOM was cancelled outside PLM (drift)."}
