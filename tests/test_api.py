@@ -175,6 +175,18 @@ class TestPlannerApi(FrappeTest):
         self.assertEqual((row["row"], row["open_work_orders"], row["on_hand"]), ("L1", 1, 4.0))
         self.assertEqual(self.api.card_ecos_with_open_wos()["value"], 1)
 
+    def test_upcoming_releases_are_open_dated_changes_earliest_first(self):
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "late", "state": "Approved", "effective_date": "2026-03-01"},
+            {"name": "soon", "state": "In Approval", "effective_date": "2026-02-01"},
+            {"name": "undated", "state": "Approved", "effective_date": None},
+            {"name": "done", "state": "Released", "effective_date": "2026-01-01"},
+            {"name": "draft", "state": "Draft", "effective_date": "2026-01-01"}]
+        self.assertEqual([e.name for e in self.api.get_upcoming_releases()], ["soon", "late"])
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_upcoming_releases()
+
     def test_sets_disposition_on_open_ecos_only(self):
         self.api.set_disposition("E1", "L1", "Scrap")
         self.assertEqual(self.line["disposition_of_stock"], "Scrap")
