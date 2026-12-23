@@ -39,5 +39,30 @@ class TestV16Packaging(unittest.TestCase):
         self.assertIn('"title": "Chatnext PLM"', block.group(1))
 
 
+class TestDeskNavigation(unittest.TestCase):
+    """v16 builds an app's desk rail from its Dock record and standard workspaces."""
+
+    def setUp(self):
+        package = pathlib.Path(__file__).resolve().parent.parent / "chatnext_plm"
+        self.dock = package / "dock" / "chatnext_plm" / "chatnext_plm.json"
+        self.workspaces = [
+            json.loads(p.read_text())
+            for p in (package / "chatnext_plm" / "workspace").glob("*/*.json")
+        ]
+
+    def test_dock_pins_every_workspace(self):
+        dock = json.loads(self.dock.read_text())
+        self.assertEqual((dock["doctype"], dock["app"], dock["standard"]), ("Dock", "chatnext_plm", 1))
+        self.assertEqual({i["link_type"] for i in dock["items"]}, {"Workspace"})
+        self.assertEqual(
+            sorted(i["link_to"] for i in dock["items"]), sorted(w["name"] for w in self.workspaces)
+        )
+
+    def test_workspaces_are_standard_app_content(self):
+        for workspace in self.workspaces:
+            self.assertEqual((workspace.get("type"), workspace.get("standard")), ("Workspace", 1),
+                             workspace["name"])
+
+
 if __name__ == "__main__":
     unittest.main()
