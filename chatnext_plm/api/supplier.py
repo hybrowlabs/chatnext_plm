@@ -12,7 +12,7 @@ ROLES = ("PLM Supplier",)
 def _shares(user):
     return frappe.get_all(
         "PLM Supplier Share", filters={"user": user},
-        fields=["name", "user", "item_revision", "acknowledged", "shared_on"])
+        fields=["name", "user", "item_revision", "acknowledged", "acknowledged_on", "shared_on"])
 
 
 def _download_path(url):
@@ -33,6 +33,9 @@ def get_shared_parts():
         mine = [s for s in shares if s["item_revision"] == r["name"]]
         share = min(mine, key=lambda s: bool(s["acknowledged"]))  # an open one first
         r["share"], r["acknowledged"] = share["name"], share["acknowledged"]
+        confirmed = share.get("acknowledged_on") if share["acknowledged"] else None
+        r["confirmed_on"] = str(confirmed)[:10] if confirmed else None
+        r["previous_revision"] = persona.previous_confirmed_revision(r, revs, shares, user)
         links = frappe.get_all(
             "PLM Document Link", filters={"parent": r["name"], "parenttype": "PLM Item Revision"},
             pluck="document")

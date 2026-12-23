@@ -95,6 +95,56 @@ class TestActingOnThePage(unittest.TestCase):
                         self.assertIn("%s.reload()" % resource["resource_name"], script, who.key)
 
 
+class TestSupplierGroups(unittest.TestCase):
+    def test_open_parts_and_confirmed_parts_are_separate_counted_lists(self):
+        page = page_of("supplier")
+        data = [b["componentProps"]["data"] for b in named(page, "Repeater")]
+        self.assertIn("{{ parts.data?.filter((p) => !p.acknowledged) || [] }}", data)
+        self.assertIn("{{ parts.data?.filter((p) => p.acknowledged) || [] }}", data)
+        texts = " ".join(b["componentProps"]["text"] for b in named(page, "TextBlock"))
+        self.assertIn("Needs you ({{ parts.data?.filter((p) => !p.acknowledged)?.length || 0 }})",
+                      texts)
+        self.assertIn("{{ dataItem.previous_revision }}", texts)
+        self.assertIn("{{ dataItem.confirmed_on }}", texts)
+
+
+class TestRevisionNotice(FrappeTest):
+    def parts(self, shares, revisions):
+        self.frappe.roles = ["PLM Supplier"]
+        self.frappe.tables.update({
+            "PLM Supplier Share": [
+                {"name": "S-" + rev, "user": user, "item_revision": rev,
+                 "acknowledged": 1 if on else 0, "acknowledged_on": on}
+                for rev, user, on in shares],
+            "PLM Item Revision": [
+                {"name": name, "part_number": part, "revision": letter, "state": state,
+                 "released_on": released}
+                for name, part, letter, state, released in revisions],
+            "PLM Document Link": [], "PLM Document": []})
+        return {p["name"]: p for p in self.load("api.supplier").get_shared_parts()}
+
+    REVISIONS = [("P-A", "P", "A", "Obsolete", "2026-01-01"),
+                 ("P-B", "P", "B", "Obsolete", "2026-02-01"),
+                 ("P-C", "P", "C", "Released", "2026-03-01"),
+                 ("Q-A", "Q", "A", "Released", "2026-01-01")]
+
+    def test_names_the_latest_earlier_revision_the_supplier_confirmed(self):
+        me = "me@example.com"
+        parts = self.parts([("P-A", me, "2026-01-02 09:00:00"), ("P-B", me, "2026-02-02 09:00:00"),
+                            ("P-C", me, None), ("Q-A", me, "2026-01-05 10:30:00")],
+                           self.REVISIONS)
+        self.assertEqual(parts["P-C"]["previous_revision"], "B")
+        self.assertIsNone(parts["P-C"]["confirmed_on"])
+        self.assertIsNone(parts["Q-A"]["previous_revision"])
+        self.assertEqual(parts["Q-A"]["confirmed_on"], "2026-01-05")
+
+    def test_ignores_unconfirmed_and_other_suppliers_confirmations(self):
+        parts = self.parts([("P-A", "other@example.com", "2026-01-02 09:00:00"),
+                            ("P-B", "me@example.com", None), ("P-C", "me@example.com", None)],
+                           self.REVISIONS)
+        self.assertIsNone(parts["P-C"]["previous_revision"])
+
+
 class TestPortalData(FrappeTest):
     def test_approver_queue_carries_what_is_needed_to_decide(self):
         self.frappe.roles = ["PLM Approver"]

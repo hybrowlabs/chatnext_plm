@@ -162,5 +162,16 @@ def shared_released(records, shares, user):
     return [r for r in records if r.get("state") == "Released" and r["name"] in allowed]
 
 
+def previous_confirmed_revision(record, records, shares, user):
+    """Letter of the latest earlier revision of this part that the user had confirmed."""
+    confirmed = {s["item_revision"] for s in shares
+                 if s.get("user") == user and s.get("acknowledged")}
+    earlier = [r for r in records
+               if r["name"] in confirmed and r.get("part_number") == record.get("part_number")
+               and r.get("released_on") and record.get("released_on")
+               and r["released_on"] < record["released_on"]]
+    return max(earlier, key=lambda r: r["released_on"])["revision"] if earlier else None
+
+
 def can_supplier_acknowledge(share, user):
     return share.get("user") == user and not share.get("acknowledged")
