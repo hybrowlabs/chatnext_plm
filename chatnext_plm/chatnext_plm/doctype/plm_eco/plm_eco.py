@@ -18,7 +18,7 @@ class PLMECO(Document):
 		if not self.state:
 			self.state = eco_logic.DRAFT
 		self._guard_content(before)
-		self._check_items()
+		self._check_items(before)
 		if old_state != self.state:
 			self._on_state_change(old_state)
 
@@ -44,9 +44,18 @@ class PLMECO(Document):
 		if before.state != eco_logic.DRAFT and eco_logic.content_key(self.as_dict()) != eco_logic.content_key(before.as_dict()):
 			frappe.throw(_("The type, reason, requester and affected items can only be changed while the ECO is a Draft"))
 
-	def _check_items(self):
+	def _check_items(self, before):
 		rows = [r.as_dict() for r in self.affected_items]
 		problems = eco_logic.validate_affected_items(rows)
+		# Only while the items can still be edited, so a frozen ECO can still be cancelled.
+		targets = {r.get("item_revision_to") for r in rows} - {None, ""}
+		editable = not before or before.state == eco_logic.DRAFT
+		if editable and self.state != eco_logic.CANCELLED and len(targets) > 1:
+			revisions = {r.name: r for r in frappe.get_all(
+				"PLM Item Revision", filters={"name": ["in", sorted(targets)]},
+				fields=["name", "part_number"],
+			)}
+			problems += eco_release.shared_part_errors(sorted(targets), revisions)
 		if problems:
 			frappe.throw("<br>".join(problems), title=_("Invalid affected items"))
 
