@@ -13,11 +13,12 @@ SCRIPT = (pathlib.Path(__file__).resolve().parent.parent
 # Loads the form script with a stubbed desk, runs refresh and clicks what it added.
 HARNESS = r"""
 const [script, scenario] = process.argv.slice(1);
-const { state, isNew = false, write = 1, dirty = false } = JSON.parse(scenario);
+const { state, isNew = false, write = 1, locked = false, dirty = false } = JSON.parse(scenario);
 const seen = { buttons: [], calls: [], messages: [], reloads: 0 };
 let handlers;
 global.__ = (text) => text;
 global.frappe = {
+  model: { can_write: () => !!write },
   ui: { form: { on: (doctype, h) => { seen.doctype = doctype; handlers = h; } } },
   utils: { escape_html: (s) => s.replace(/</g, "&lt;") },
   msgprint: (m) => seen.messages.push(m),
@@ -26,7 +27,7 @@ global.frappe = {
 };
 const clicks = [];
 const frm = {
-  doc: { name: "ECO-1", state }, perm: [{ write }],
+  doc: { name: "ECO-1", state }, perm: [{ write: locked ? 0 : write }],
   is_new: () => isNew, is_dirty: () => dirty,
   reload_doc: () => { seen.reloads += 1; },
   add_custom_button: (label, fn) => { seen.buttons.push(label); clicks.push(fn); },
@@ -57,6 +58,10 @@ class TestEcoForm(unittest.TestCase):
         for scenario in ({"state": "Released"}, {"state": "Cancelled"},
                          {"state": "Draft", "isNew": True}, {"state": "Draft", "write": 0}):
             self.assertEqual(self.run_form(**scenario)["buttons"], [], scenario)
+
+    def test_workflow_lock_does_not_hide_the_button(self):
+        # The workflow locks a Draft to engineers; managers may still refresh its impact.
+        self.assertEqual(self.run_form(state="Draft", locked=True)["buttons"], ["Refresh Impact"])
 
     def test_unsaved_changes_are_not_thrown_away(self):
         seen = self.run_form(state="Draft", dirty=True)
