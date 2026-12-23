@@ -84,11 +84,10 @@ def build_dataset(seed: int = 1, assemblies: int = 3, parts_per_assembly: int = 
         data["PLM ECO"].append({
             "title": "Update %s to rev C" % apn, "eco_type": "Design Change",
             "priority": rng.choice(["Low", "Medium", "High"]),
-            "requested_by": USERS["engineer"], "state": "In Approval",
+            "requested_by": USERS["engineer"], "state": "Draft",
             "affected_items": [{"item_revision_from": a_b, "item_revision_to": a_c,
                                 "change_description": "Reduce component count",
-                                "disposition_of_stock": "Use as is"}],
-            "approvals": [{"approver_role": "PLM Approver", "decision": "Pending"}]})
+                                "disposition_of_stock": "Use as is"}]})
     return data
 
 

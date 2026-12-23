@@ -14,7 +14,7 @@ def execute(filters=None):
 		frappe.throw(_("Component is required"))
 	frappe.has_permission("PLM BOM", "read", throw=True)
 	states = ("Released",) if filters.get("released_only") else bom_data.ACTIVE_STATES
-	structure = bom_data.load_structure(states=states)
+	structure = bom_data.load_structure(states=bom_data.readable(states))
 	rows = bom_logic.where_used(structure, filters.component, bool(filters.get("multi_level")))
 	data = [{"parent": r["parent"], "level": r["level"], "path": " > ".join(r["path"])} for r in rows]
 	columns = [

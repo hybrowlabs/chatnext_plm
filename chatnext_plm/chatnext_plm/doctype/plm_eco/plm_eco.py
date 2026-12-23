@@ -17,9 +17,29 @@ class PLMECO(Document):
 		old_state = before.state if before else eco_logic.DRAFT
 		if not self.state:
 			self.state = eco_logic.DRAFT
+		self._guard_content(before)
 		self._check_items()
 		if old_state != self.state:
 			self._on_state_change(old_state)
+
+	def _guard_content(self, before):
+		"""read_only is a form hint only, so direct API writes are checked here."""
+		if not before:
+			self.approvals = []
+			self.released_on = None
+			self.impact_summary = None
+			return
+		# Written by refresh_impact and by release, never by a save payload.
+		self.released_on = before.released_on
+		self.impact_summary = before.impact_summary
+		if not frappe.flags.get("plm_approvals_by_server"):
+			old = [r.as_dict() for r in before.approvals]
+			if eco_logic.approvals_key([r.as_dict() for r in self.approvals]) != eco_logic.approvals_key(old):
+				frappe.throw(_("Approvals can only be recorded through a decision"))
+			for row, saved in zip(self.approvals, before.approvals):
+				row.decided_on = saved.decided_on
+		if before.state != eco_logic.DRAFT and eco_logic.content_key(self.as_dict()) != eco_logic.content_key(before.as_dict()):
+			frappe.throw(_("The type, reason and affected items can only be changed while the ECO is a Draft"))
 
 	def _check_items(self):
 		rows = [r.as_dict() for r in self.affected_items]
@@ -36,9 +56,11 @@ class PLMECO(Document):
 			eco_logic.APPROVED,
 			eco_logic.REJECTED,
 		):
-			self._record_decision(
-				"Approved" if self.state == eco_logic.APPROVED else "Rejected"
-			)
+			decision = "Approved" if self.state == eco_logic.APPROVED else "Rejected"
+			if not frappe.flags.get("plm_approvals_by_server"):
+				self._record_decision(decision)
+			elif eco_logic.approval_status([r.as_dict() for r in self.approvals]) != decision.lower():
+				frappe.throw(_("The recorded approvals do not support this decision"))
 		elif self.state == eco_logic.DRAFT and old_state == eco_logic.REJECTED:
 			self.approvals = []
 		elif self.state == eco_logic.RELEASED:
