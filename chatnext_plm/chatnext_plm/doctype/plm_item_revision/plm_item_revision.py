@@ -9,6 +9,8 @@ from frappe.utils import now_datetime
 
 from chatnext_plm.logic import revision as rev
 from chatnext_plm.logic import revision_diff as rdiff
+from chatnext_plm.logic import revision_record as rrec
+from chatnext_plm.logic import variants
 
 MANAGER_ROLES = {"PLM Manager", "PLM Administrator", "System Manager"}
 # Never edited by hand. State is excluded: the Workflow engine and the ECO release
@@ -32,6 +34,7 @@ class PLMItemRevision(Document):
         self.name = rev.make_name(self.part_number, self.revision)
 
     def validate(self):
+        self._validate_variant()
         if self.is_new():
             if frappe.flags.get("plm_adopting"):
                 # Adoption of existing ERPNext records keeps their lifecycle state.
@@ -45,6 +48,25 @@ class PLMItemRevision(Document):
         if not before or self.flags.plm_internal:
             return
         self._guard(before)
+
+    def _validate_variant(self):
+        try:
+            view = rrec.variant_view(self)
+        except ValueError as e:
+            frappe.throw(_(str(e)))
+        if view["is_template"]:
+            errors = variants.validate_template(view)
+        elif view["variant_of"]:
+            tmpl_name = frappe.db.get_value(
+                self.doctype, {"part_number": view["variant_of"], "state": "Released"}, "name")
+            template = rrec.variant_view(frappe.get_doc(self.doctype, tmpl_name)) if tmpl_name else None
+            siblings = [rrec.variant_view(frappe.get_doc(self.doctype, n)) for n in frappe.get_all(
+                self.doctype, filters={"variant_of": view["variant_of"]}, pluck="name")]
+            errors = variants.validate_variant(view, template, siblings)
+        else:
+            errors = []
+        if errors and not frappe.flags.get("plm_adopting"):
+            frappe.throw("<br>".join(_(e) for e in errors), title=_("Invalid variant setup"))
 
     def _guard(self, before):
         for field in SYSTEM_FIELDS:
