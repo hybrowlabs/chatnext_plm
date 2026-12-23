@@ -34,15 +34,27 @@ fixtures = [
             ]
         ],
     },
+    {
+        "dt": "Custom Field",
+        "filters": [["module", "=", "Chatnext PLM"], ["fieldname", "like", "plm\\_%"]],
+    },
     {"dt": "Workflow State", "filters": [["name", "in", ["Draft", "Submitted", "In Approval", "Approved", "Released", "Rejected", "Cancelled"]]]},
     {"dt": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Cancel", "Approve", "Reject", "Release", "Reopen"]]]},
     {"dt": "Workflow", "filters": [["name", "in", ["PLM ECO Workflow"]]]},
 ]
 
+after_install = "chatnext_plm.install.after_install"
+before_uninstall = "chatnext_plm.install.before_uninstall"
+
 # doc_events, scheduler_events, role_home_page and permission hooks are added
 # by the feature modules that need them; keep this file declarative.
 doc_events = {
-	"PLM ECO": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_eco_update"},
+    "Item": {
+        "validate": "chatnext_plm.integration.guards.item_validate",
+        "on_trash": "chatnext_plm.integration.guards.item_on_trash",
+    },
+    "BOM": {"on_cancel": "chatnext_plm.integration.guards.bom_on_cancel"},
+    "PLM ECO": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_eco_update"},
 }
 scheduler_events = {
 	"daily": ["chatnext_plm.chatnext_plm.notifications.remind_aging_approvals"],
