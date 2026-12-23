@@ -34,9 +34,9 @@ fixtures = [
             ]
         ],
     },
-    {"dt": "Workflow State", "filters": [["name", "in", ["Draft", "Submitted", "In Approval", "Approved", "Released", "Rejected", "Cancelled"]]]},
-    {"dt": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Cancel", "Approve", "Reject", "Release", "Reopen"]]]},
-    {"dt": "Workflow", "filters": [["name", "in", ["PLM ECO Workflow"]]]},
+    {"dt": "Workflow State", "filters": [["name", "in", ["Draft", "Submitted", "In Approval", "Approved", "Released", "Rejected", "Cancelled", "In Review", "Obsolete"]]]},
+    {"dt": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Cancel", "Approve", "Reject", "Release", "Reopen", "Submit for Review", "Return to Draft", "Obsolete"]]]},
+    {"dt": "Workflow", "filters": [["name", "in", ["PLM ECO Workflow", "PLM Item Revision Workflow"]]]},
 ]
 
 # doc_events, scheduler_events, role_home_page and permission hooks are added

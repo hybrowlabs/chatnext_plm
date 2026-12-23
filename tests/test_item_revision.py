@@ -1,0 +1,175 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""PLM Item Revision: schema, workflow consistency and controller behaviour."""
+import importlib
+import json
+import pathlib
+import sys
+import types
+import unittest
+
+from chatnext_plm import permissions_matrix as pm
+from chatnext_plm.logic import revision as rev
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent / "chatnext_plm"
+DT = json.loads((ROOT / "chatnext_plm/doctype/plm_item_revision/plm_item_revision.json").read_text())
+
+
+def _workflow():
+    for w in json.loads((ROOT / "fixtures/workflow.json").read_text()):
+        if w["document_type"] == "PLM Item Revision":
+            return w
+    raise AssertionError("workflow missing")
+
+
+class TestSchema(unittest.TestCase):
+    def test_state_options_match_logic(self):
+        field = next(f for f in DT["fields"] if f["fieldname"] == "state")
+        self.assertEqual(tuple(field["options"].split("\n")), rev.STATES)
+
+    def test_sync_fields_are_permlevel_one(self):
+        by = {f["fieldname"]: f for f in DT["fields"]}
+        for name in ("erpnext_item", "sync_status", "sync_error"):
+            self.assertEqual(by[name].get("permlevel"), 1)
+
+    def test_permissions_match_matrix(self):
+        self.assertEqual(DT["permissions"], pm.permission_rows("PLM Item Revision"))
+
+    def test_workflow_transitions_are_legal(self):
+        wf = _workflow()
+        states = {s["state"] for s in wf["states"]}
+        self.assertEqual(states, set(rev.STATES))
+        for t in wf["transitions"]:
+            self.assertTrue(rev.can_transition(t["state"], t["next_state"]), t)
+            self.assertIn(t["allowed"], pm.ROLES)
+
+    def test_workflow_fixtures_registered(self):
+        fx = {f["dt"]: f["filters"][0][2] for f in
+              __import__("ast").literal_eval(self._hooks_fixtures())}
+        self.assertIn("PLM Item Revision Workflow", fx["Workflow"])
+        wf = _workflow()
+        names = {s["name"] for s in json.loads((ROOT / "fixtures/workflow_state.json").read_text())}
+        self.assertLessEqual({s["state"] for s in wf["states"]}, names)
+        actions = {a["name"] for a in json.loads((ROOT / "fixtures/workflow_action_master.json").read_text())}
+        self.assertLessEqual({t["action"] for t in wf["transitions"]}, actions)
+
+    @staticmethod
+    def _hooks_fixtures():
+        import ast
+        tree = ast.parse((ROOT / "hooks.py").read_text())
+        for n in tree.body:
+            if isinstance(n, ast.Assign) and n.targets[0].id == "fixtures":
+                return ast.unparse(n.value)
+
+
+class _Doc:
+    """Minimal stand-in for frappe's Document."""
+    def __init__(self, **kw):
+        self.flags = types.SimpleNamespace(plm_internal=False)
+        self.documents = []
+        self.__dict__.update(kw)
+
+    def get(self, k):
+        return getattr(self, k, None)
+
+    def set(self, k, v):
+        setattr(self, k, v)
+
+    def append(self, name, row):
+        getattr(self, name).append(types.SimpleNamespace(**row))
+
+
+class TestController(unittest.TestCase):
+    def setUp(self):
+        self.existing = []
+        self.inserted = []
+        fr = types.ModuleType("frappe")
+        fr.whitelist = lambda *a, **k: (lambda fn: fn)
+        fr._ = lambda s: s
+
+        class Throw(Exception):
+            pass
+
+        def throw(msg, *a, **k):
+            raise Throw(msg)
+        fr.throw = throw
+        fr.Throw = Throw
+        fr.get_all = lambda dt, filters=None, pluck=None, **k: list(self.existing)
+        fr.has_permission = lambda *a, **k: True
+        outer = self
+
+        def new_doc(dt):
+            d = _Doc(doctype=dt)
+            d.insert = lambda: (setattr(d, "name", "NEW"), outer.inserted.append(d))
+            return d
+        fr.new_doc = new_doc
+        model = types.ModuleType("frappe.model")
+        document = types.ModuleType("frappe.model.document")
+        document.Document = _Doc
+        naming = types.ModuleType("frappe.model.naming")
+        naming.make_autoname = lambda series: "PN-00001"
+        utils = types.ModuleType("frappe.utils")
+        utils.now_datetime = lambda: "now"
+        self.mods = {"frappe": fr, "frappe.model": model, "frappe.model.document": document,
+                     "frappe.model.naming": naming, "frappe.utils": utils}
+        self._saved = {k: sys.modules.get(k) for k in self.mods}
+        sys.modules.update(self.mods)
+        name = "chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision"
+        sys.modules.pop(name, None)
+        self.mod = importlib.import_module(name)
+        self.fr = fr
+
+    def tearDown(self):
+        for k, v in self._saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+    def test_autoname_first_revision_generates_part_number(self):
+        d = self.mod.PLMItemRevision(part_number=None, revision=None, revision_scheme="alpha")
+        d.doctype = "PLM Item Revision"
+        d.autoname()
+        self.assertEqual(d.name, "PN-00001-A")
+
+    def test_autoname_next_revision(self):
+        self.existing = ["A", "B"]
+        d = self.mod.PLMItemRevision(part_number="PN-7", revision=None, revision_scheme="alpha")
+        d.doctype = "PLM Item Revision"
+        d.autoname()
+        self.assertEqual(d.name, "PN-7-C")
+
+    def test_new_revision_requires_released_source(self):
+        src = _Doc(part_number="PN-7", state="Draft", revision="A", name="PN-7-A",
+                   revision_scheme="alpha", check_permission=lambda p: None)
+        self.fr.get_doc = lambda dt, n: src
+        with self.assertRaises(self.fr.Throw):
+            self.mod.new_revision("PN-7-A")
+
+    def test_new_revision_creates_draft_with_next_label(self):
+        src = _Doc(part_number="PN-7", state="Released", revision="A", name="PN-7-A", title="t",
+                   description="", item_group=None, stock_uom="Nos", revision_scheme="alpha",
+                   check_permission=lambda p: None)
+        src.documents = [types.SimpleNamespace(document="PLMDOC-1", usage="Primary")]
+        self.existing = ["A"]
+        self.fr.get_doc = lambda dt, n: src
+        self.fr.get_all = lambda dt, filters=None, pluck=None, **k: ["Released"] if pluck == "state" else ["A"]
+        self.mod.new_revision("PN-7-A")
+        new = self.inserted[0]
+        self.assertEqual(new.revision, "B")
+        self.assertEqual(new.previous_revision, "PN-7-A")
+        self.assertEqual(new.documents[0].document, "PLMDOC-1")
+
+    def test_state_guard_blocks_edit_of_released(self):
+        before = _Doc(state="Released", stock_uom="Nos", erpnext_item=None, title="a", documents=[],
+                      previous_revision=None, eco=None, released_on=None, revision="A")
+        d = self.mod.PLMItemRevision(state="Released", stock_uom="Nos", erpnext_item=None, title="b",
+                                     previous_revision=None, eco=None, released_on=None, revision="A")
+        d.meta = types.SimpleNamespace(fields=[types.SimpleNamespace(fieldname="title", fieldtype="Data")],
+                                       get_label=lambda f: f)
+        with self.assertRaises(self.fr.Throw):
+            d._guard(before)
+
+
+if __name__ == "__main__":
+    unittest.main()

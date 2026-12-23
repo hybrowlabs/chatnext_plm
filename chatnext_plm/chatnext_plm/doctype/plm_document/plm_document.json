@@ -23,6 +23,7 @@
   "file",
   "checked_out_by",
   "checked_out_on",
+  "external_visible",
   "section_versions",
   "versions"
  ],
@@ -106,6 +107,14 @@
    "label": "Checked Out On",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "external_visible",
+   "fieldtype": "Check",
+   "label": "Visible to Suppliers",
+   "default": "0",
+   "no_copy": 1,
+   "description": "Shared with external supplier users (only while Released)."
   },
   {
    "fieldname": "section_versions",
