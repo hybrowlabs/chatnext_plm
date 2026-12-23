@@ -25,9 +25,14 @@ def get_shared_parts():
         fields=["name", "part_number", "revision", "title", "state", "released_on"])
     allowed = persona.shared_released(revs, shares, user)
     for r in allowed:
-        r["documents"] = frappe.get_all(
+        links = frappe.get_all(
             "PLM Document Link", filters={"parent": r["name"], "parenttype": "PLM Item Revision"},
-            fields=["document"])
+            pluck="document")
+        # Only Released documents flagged external_visible reach a supplier.
+        r["documents"] = [{"document": d} for d in frappe.get_all(
+            "PLM Document",
+            filters={"name": ["in", links or [""]], "state": "Released", "external_visible": 1},
+            pluck="name")]
     return allowed
 
 
