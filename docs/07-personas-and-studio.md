@@ -1,29 +1,32 @@
 # 07 – Personas and Studio experiences
 
-The UI is a set of persona-specific experiences. Each persona gets: a Role (fixture), a Workspace, one or more Frappe Studio pages (fixture records), whitelisted API methods the pages call, Number Cards / Dashboard Charts, and a role-based landing page set via the `role_home_page` hook.
+The UI is a set of persona-specific experiences. Each persona gets: a Role (fixture), a Workspace, a Frappe Studio page, whitelisted API methods the pages call, Number Cards / Dashboard Charts, and a role-based landing page set via the `role_home_page` hook.
 
 ## Conventions
 
 - Role names: `PLM Engineer`, `PLM Manager`, `PLM Approver`, `PLM Planner`, `PLM Quality Manager`, `PLM Supplier`, `PLM Document Controller`, `PLM Viewer`, `PLM Administrator`, plus the technical `PLM Sync` (docs/02). Roles are created by the fixtures `role.json`.
 - API module: `chatnext_plm.api.<persona>` with methods `@frappe.whitelist()`. Every method calls `frappe.has_permission` or a role check first and returns only fields the persona may see. Logic lives in `chatnext_plm/logic/`.
-- Studio pages: `chatnext_plm/fixtures/studio_page.json` (Studio Page records), named `plm-<persona>-home`, etc.
-- Landing: hook `role_home_page = {"PLM Engineer": "plm-engineer-home", ...}`; a user with several roles lands on the highest-priority one (order below).
-- **Unverified until imported on a real site:** the exact Studio JSON schema (block tree, data-source and action bindings) is written on a best-effort basis because no bench is available. Every Studio page fixture carries a `chatnext_note` field in its description stating this. The DocTypes, API methods, Workspaces and cards do not depend on Studio and are testable by JSON structure checks and unit tests.
+- Studio pages: one exported (standard) Studio app, route `plm`, under `studio/plm/` at the repository root, with one page per persona. Frappe v16 imports these files on app install and `bench migrate`. Each page calls only whitelisted API methods.
+- Editing pages: change `chatnext_plm/logic/studio_pages.py`, bump `MODIFIED` there, run `python scripts/build_studio.py` and commit the result. A test fails if the files and the definitions differ. Pages edited in Studio's editor are overwritten by the next build, so copy such changes back into the definitions.
+- Landing: hook `role_home_page = {"PLM Engineer": "/plm/engineer", ...}`, one `/plm/<persona key>` route per role. Frappe takes the first matching role; `chatnext_plm.api.common.get_my_home` returns the route by the priority below. A user's default workspace or a `home_page` set on a Role takes precedence over the hook.
+- Page layout: a header with the persona title and at most one solid button, then number cards and lists in one column (max 896px). Every list has an empty message and a load-error message. Colours are theme tokens, so dark mode follows.
+- Pages for personas with desk access open records in the desk (`/desk/...`). The supplier page has no desk links.
+- **Unverified until run on a real site:** the files follow the v16 export format (checked by reading Frappe's source and by structure tests), but import, rendering, event scripts and landing have not been exercised on a bench.
 - No-code means configurable in Studio/Workspace/Number Card using list/report data sources. "API" means it needs a whitelisted method. "Client script" means a DocType form script.
 
 ## Persona overview
 
 | # | Persona | Role | Landing page | Landing priority |
 |---|---|---|---|---|
-| 1 | Design engineer | PLM Engineer | `plm-engineer-home` | 4 |
-| 2 | PLM manager | PLM Manager | `plm-manager-home` | 2 |
-| 3 | ECO approver / reviewer | PLM Approver | `plm-approver-home` | 3 |
-| 4 | Manufacturing / production planner | PLM Planner | `plm-planner-home` | 5 |
-| 5 | Quality manager | PLM Quality Manager | `plm-quality-home` | 5 |
-| 6 | Purchasing / supplier collaborator (external) | PLM Supplier | `plm-supplier-home` | 6 |
-| 7 | Document controller | PLM Document Controller | `plm-doccontrol-home` | 4 |
-| 8 | Read-only stakeholder | PLM Viewer | `plm-viewer-home` | 7 |
-| 9 | Administrator | PLM Administrator | `plm-admin-home` | 1 |
+| 1 | Design engineer | PLM Engineer | `/plm/engineer` | 4 |
+| 2 | PLM manager | PLM Manager | `/plm/manager` | 2 |
+| 3 | ECO approver / reviewer | PLM Approver | `/plm/approver` | 3 |
+| 4 | Manufacturing / production planner | PLM Planner | `/plm/planner` | 5 |
+| 5 | Quality manager | PLM Quality Manager | `/plm/quality` | 5 |
+| 6 | Purchasing / supplier collaborator (external) | PLM Supplier | `/plm/supplier` | 6 |
+| 7 | Document controller | PLM Document Controller | `/plm/doccontrol` | 4 |
+| 8 | Read-only stakeholder | PLM Viewer | `/plm/viewer` | 7 |
+| 9 | Administrator | PLM Administrator | `/plm/admin` | 1 |
 
 Planner, Quality and Supplier roles are additive to the base permission matrix of docs/02: Planner reads Released data plus Work Order impact; Quality reads Released data and approves ECOs of quality-relevant types; Supplier sees only what is shared with it.
 
@@ -132,7 +135,7 @@ Flow: open quality ECO -> check linked procedures/specs -> decide. Reads: PLM EC
 ```
 Flow: open shared part -> download current released document -> acknowledge a change notice.
 Reads: only PLM Item Revision and PLM Document in state Released and with a `PLM Supplier Share` record (supplier user + item revision). Never sees drafts, BOM costs, ECO internals, other suppliers or sync logs. Writes: acknowledgement record only.
-Enforcement: `permission_query_conditions` and `has_permission` hooks restrict all PLM DocTypes for this role to shared Released records; the API `chatnext_plm.api.supplier.get_shared_parts` and `acknowledge(notice)` re-check the share. Workspace has no desk modules other than the shared view. Studio page uses only these API methods.
+Enforcement: `permission_query_conditions` and `has_permission` hooks restrict all PLM DocTypes for this role to shared Released records; the API `chatnext_plm.api.supplier.get_shared_parts` and `acknowledge(share)` re-check the share. Workspace has no desk modules other than the shared view. Studio page uses only these API methods.
 
 ## 7. Document controller
 

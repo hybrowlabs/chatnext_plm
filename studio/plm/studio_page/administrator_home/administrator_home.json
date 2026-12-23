@@ -1,0 +1,346 @@
+{
+ "allow_guest": 0,
+ "blocks": [
+  {
+   "baseStyles": {
+    "display": "flex",
+    "flexDirection": "column",
+    "flexShrink": 0,
+    "height": "100%",
+    "overflowX": "hidden",
+    "width": "inherit"
+   },
+   "blockName": "body",
+   "children": [
+    {
+     "baseStyles": {
+      "alignItems": "center",
+      "borderBottomWidth": "1px",
+      "borderColor": "var(--outline-gray-1)",
+      "display": "flex",
+      "flexDirection": "row",
+      "gap": "8px",
+      "justifyContent": "space-between",
+      "padding": "12px 20px",
+      "width": "100%"
+     },
+     "children": [
+      {
+       "baseStyles": {
+        "color": "var(--ink-gray-8)"
+       },
+       "componentId": "TextBlock-1",
+       "componentName": "TextBlock",
+       "componentProps": {
+        "fontSize": "text-xl",
+        "text": "Administrator"
+       }
+      },
+      {
+       "componentEvents": {
+        "click": {
+         "action": "Run Script",
+         "event": "click",
+         "script": "window.location.assign('/desk/plm-sync-log')"
+        }
+       },
+       "componentId": "Button-2",
+       "componentName": "Button",
+       "componentProps": {
+        "label": "Open sync log",
+        "variant": "solid"
+       }
+      }
+     ],
+     "componentId": "div-26",
+     "componentName": "div",
+     "originalElement": "div"
+    },
+    {
+     "baseStyles": {
+      "display": "flex",
+      "flexDirection": "column",
+      "gap": "24px",
+      "margin": "0 auto",
+      "maxWidth": "896px",
+      "padding": "24px 20px",
+      "width": "100%"
+     },
+     "children": [
+      {
+       "baseStyles": {
+        "display": "flex",
+        "flexDirection": "row",
+        "flexWrap": "wrap",
+        "gap": "12px",
+        "width": "100%"
+       },
+       "children": [
+        {
+         "baseStyles": {
+          "flex": "1 1 200px"
+         },
+         "componentId": "NumberCard-3",
+         "componentName": "NumberCard",
+         "componentProps": {
+          "title": "Failed item syncs",
+          "value": "{{ health.data?.failed_item_syncs ?? 0 }}"
+         },
+         "visibilityCondition": "health.fetched"
+        },
+        {
+         "baseStyles": {
+          "flex": "1 1 200px"
+         },
+         "componentId": "NumberCard-4",
+         "componentName": "NumberCard",
+         "componentProps": {
+          "title": "Failed BOM syncs",
+          "value": "{{ health.data?.failed_bom_syncs ?? 0 }}"
+         },
+         "visibilityCondition": "health.fetched"
+        }
+       ],
+       "componentId": "div-5",
+       "componentName": "div",
+       "originalElement": "div"
+      },
+      {
+       "baseStyles": {
+        "display": "flex",
+        "flexDirection": "column",
+        "gap": "8px",
+        "width": "100%"
+       },
+       "children": [
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-8)"
+         },
+         "componentId": "TextBlock-22",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-lg",
+          "text": "Recent sync failures"
+         }
+        },
+        {
+         "baseStyles": {
+          "width": "100%"
+         },
+         "children": [
+          {
+           "children": [
+            {
+             "children": [
+              {
+               "baseStyles": {
+                "color": "var(--ink-gray-6)"
+               },
+               "componentId": "TextBlock-6",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-sm",
+                "text": "Object"
+               }
+              }
+             ],
+             "componentId": "ListHeaderCell-7",
+             "componentName": "ListHeaderCell"
+            },
+            {
+             "children": [
+              {
+               "baseStyles": {
+                "color": "var(--ink-gray-6)"
+               },
+               "componentId": "TextBlock-8",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-sm",
+                "text": "Message"
+               }
+              }
+             ],
+             "componentId": "ListHeaderCell-9",
+             "componentName": "ListHeaderCell"
+            },
+            {
+             "children": [
+              {
+               "baseStyles": {
+                "color": "var(--ink-gray-6)"
+               },
+               "componentId": "TextBlock-10",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-sm",
+                "text": "When"
+               }
+              }
+             ],
+             "componentId": "ListHeaderCell-11",
+             "componentName": "ListHeaderCell"
+            }
+           ],
+           "componentId": "ListHeader-20",
+           "componentName": "ListHeader"
+          },
+          {
+           "componentId": "ListRows-19",
+           "componentName": "ListRows",
+           "componentProps": {
+            "items": "{{ health.data?.sync_failures || [] }}"
+           },
+           "componentSlots": {
+            "default": {
+             "slotContent": [
+              {
+               "children": [
+                {
+                 "children": [
+                  {
+                   "baseStyles": {
+                    "color": "var(--ink-gray-8)"
+                   },
+                   "componentId": "TextBlock-12",
+                   "componentName": "TextBlock",
+                   "componentProps": {
+                    "fontSize": "text-base",
+                    "text": "{{ item.object_type }}"
+                   }
+                  }
+                 ],
+                 "componentId": "ListCell-13",
+                 "componentName": "ListCell"
+                },
+                {
+                 "children": [
+                  {
+                   "baseStyles": {
+                    "color": "var(--ink-gray-8)"
+                   },
+                   "componentId": "TextBlock-14",
+                   "componentName": "TextBlock",
+                   "componentProps": {
+                    "fontSize": "text-base",
+                    "text": "{{ item.message }}"
+                   }
+                  }
+                 ],
+                 "componentId": "ListCell-15",
+                 "componentName": "ListCell"
+                },
+                {
+                 "children": [
+                  {
+                   "baseStyles": {
+                    "color": "var(--ink-gray-8)"
+                   },
+                   "componentId": "TextBlock-16",
+                   "componentName": "TextBlock",
+                   "componentProps": {
+                    "fontSize": "text-base",
+                    "text": "{{ item.timestamp }}"
+                   }
+                  }
+                 ],
+                 "componentId": "ListCell-17",
+                 "componentName": "ListCell"
+                }
+               ],
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "window.location.assign('/desk/plm-sync-log/' + encodeURIComponent(item.name))"
+                }
+               },
+               "componentId": "ListRow-18",
+               "componentName": "ListRow",
+               "componentProps": {
+                "value": "{{ value }}"
+               }
+              }
+             ],
+             "slotName": "default"
+            }
+           }
+          }
+         ],
+         "componentId": "List-21",
+         "componentName": "List",
+         "componentProps": {
+          "columns": [
+           "minmax(0, 1fr)",
+           "minmax(0, 1fr)",
+           "minmax(0, 1fr)"
+          ],
+          "rowHeight": 44
+         },
+         "visibilityCondition": "health.data?.sync_failures?.length"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-5)"
+         },
+         "componentId": "TextBlock-23",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "No failed syncs"
+         },
+         "visibilityCondition": "health.fetched && !health.data?.sync_failures?.length"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-red-5)"
+         },
+         "componentId": "TextBlock-24",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "Could not load this list. Reload the page to try again."
+         },
+         "visibilityCondition": "health.error"
+        }
+       ],
+       "componentId": "div-25",
+       "componentName": "div",
+       "originalElement": "div"
+      }
+     ],
+     "componentId": "div-27",
+     "componentName": "div",
+     "originalElement": "div"
+    }
+   ],
+   "componentId": "root",
+   "componentName": "div",
+   "originalElement": "body"
+  }
+ ],
+ "doctype": "Studio Page",
+ "frappe_app": "chatnext_plm",
+ "is_standard": 1,
+ "modified": "2026-12-23 00:00:00.000000",
+ "name": "administrator_home",
+ "page_name": "plm-admin-home",
+ "page_title": "Administrator home",
+ "published": 1,
+ "resources": [
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 1,
+   "method": "GET",
+   "params": "",
+   "resource_name": "health",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.admin.get_health"
+  }
+ ],
+ "route": "/admin",
+ "studio_app": "plm",
+ "variables": []
+}
