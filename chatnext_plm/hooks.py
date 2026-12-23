@@ -56,6 +56,8 @@ doc_events = {
     },
     "BOM": {"on_cancel": "chatnext_plm.integration.guards.bom_on_cancel"},
     "PLM ECO": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_eco_update"},
+    "PLM Item Revision": {"on_update": "chatnext_plm.integration.triggers.on_state_change"},
+    "PLM BOM": {"on_update": "chatnext_plm.integration.triggers.on_state_change"},
 }
 scheduler_events = {
     "hourly": ["chatnext_plm.sync_jobs.retry_due_syncs"],
@@ -99,3 +101,6 @@ has_permission = {
     "PLM Document": "chatnext_plm.permissions.document_has_permission",
     "PLM ECO": "chatnext_plm.permissions.eco_has_permission",
 }
+
+# Called with the ECO document after its affected items were released.
+chatnext_plm_on_eco_release = ["chatnext_plm.integration.triggers.on_eco_release"]

@@ -199,3 +199,37 @@ def bom_cancel_effect(plm_bom_name):
         return None
     return {"plm_bom": plm_bom_name, "sync_status": "Failed",
             "sync_error": "ERPNext BOM was cancelled outside PLM (drift)."}
+
+
+def state_change_action(before, after):
+    """Sync action for a lifecycle state change: ``sync``, ``obsolete`` or ``None``."""
+    if before == after:
+        return None
+    if after == "Released":
+        return "sync"
+    if after == "Obsolete" and before == "Released":
+        return "obsolete"
+    return None
+
+
+def release_jobs(affected_rows):
+    """Jobs for a released ECO from its affected-item rows (dicts).
+
+    Returns ``{"items": [...], "boms": [...], "obsolete": [...]}`` with
+    de-duplicated names in a stable order: new revisions are synced before
+    their BOMs, and replaced revisions are obsoleted last.
+    """
+    out = {"items": [], "boms": [], "obsolete": []}
+
+    def add(key, name):
+        if name and name not in out[key]:
+            out[key].append(name)
+
+    for row in affected_rows:
+        add("items", row.get("item_revision_to"))
+        add("boms", row.get("bom_to"))
+    for row in affected_rows:
+        old = row.get("item_revision_from")
+        if old and old not in out["items"]:
+            add("obsolete", old)
+    return out

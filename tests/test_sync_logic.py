@@ -193,3 +193,33 @@ class TestCustomFields(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTriggers(unittest.TestCase):
+    def test_state_change_action(self):
+        f = sync.state_change_action
+        self.assertEqual(f("In Review", "Released"), "sync")
+        self.assertEqual(f(None, "Released"), "sync")
+        self.assertEqual(f("Released", "Obsolete"), "obsolete")
+        self.assertIsNone(f("Draft", "Obsolete"))
+        self.assertIsNone(f("Released", "Released"))
+        self.assertIsNone(f("Draft", "In Review"))
+
+    def test_release_jobs(self):
+        rows = [{"item_revision_from": "A-A", "item_revision_to": "A-B", "bom_to": "BOM-A-B"},
+                {"item_revision_from": "B-A", "item_revision_to": "B-B", "bom_to": None},
+                {"item_revision_from": None, "item_revision_to": "C-A", "bom_to": "BOM-C-A"},
+                {"item_revision_from": "A-A", "item_revision_to": "A-B", "bom_to": "BOM-A-B"}]
+        jobs = sync.release_jobs(rows)
+        self.assertEqual(jobs["items"], ["A-B", "B-B", "C-A"])
+        self.assertEqual(jobs["boms"], ["BOM-A-B", "BOM-C-A"])
+        self.assertEqual(jobs["obsolete"], ["A-A", "B-A"])
+        self.assertEqual(sync.release_jobs([]), {"items": [], "boms": [], "obsolete": []})
+
+    def test_hook_registered(self):
+        with open(os.path.join(ROOT, "chatnext_plm", "hooks.py")) as fh:
+            tree = ast.parse(fh.read())
+        env = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body
+               if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
+        self.assertEqual(env["chatnext_plm_on_eco_release"], ["chatnext_plm.integration.triggers.on_eco_release"])
+        self.assertIn("on_update", env["doc_events"]["PLM BOM"])
