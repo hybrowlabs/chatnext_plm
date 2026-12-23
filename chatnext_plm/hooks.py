@@ -10,7 +10,31 @@ app_license = "AGPLv3"
 required_apps = ["erpnext"]
 
 # Fixtures are filtered by the owning module/app so exports stay reproducible.
-fixtures = []
+# Keep literal (tests parse this file); tests/test_roles_permissions.py checks it
+# against permissions_matrix.ROLES.
+fixtures = [
+    {
+        "dt": "Role",
+        "filters": [
+            [
+                "name",
+                "in",
+                [
+        "PLM Engineer",
+        "PLM Approver",
+        "PLM Manager",
+        "PLM Sync",
+        "PLM Viewer",
+        "PLM Planner",
+        "PLM Quality Manager",
+        "PLM Supplier",
+        "PLM Document Controller",
+        "PLM Administrator",
+                ],
+            ]
+        ],
+    }
+]
 
 # doc_events, scheduler_events, role_home_page and permission hooks are added
 # by the feature modules that need them; keep this file declarative.
