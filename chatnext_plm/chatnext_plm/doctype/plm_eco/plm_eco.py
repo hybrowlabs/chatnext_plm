@@ -32,6 +32,9 @@ class PLMECO(Document):
 		# Written by refresh_impact and by release, never by a save payload.
 		self.released_on = before.released_on
 		self.impact_summary = before.impact_summary
+		if eco_logic.impact_key(self.as_dict().get("affected_items")) != eco_logic.impact_key(
+				before.as_dict().get("affected_items")):
+			self.impact_summary = None
 		if not frappe.flags.get("plm_approvals_by_server"):
 			old = [r.as_dict() for r in before.approvals]
 			if eco_logic.approvals_key([r.as_dict() for r in self.approvals]) != eco_logic.approvals_key(old):

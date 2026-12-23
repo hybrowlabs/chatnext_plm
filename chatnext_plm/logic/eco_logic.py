@@ -75,6 +75,12 @@ def content_key(eco):
 		[tuple(_text(r.get(k)) for k in fields) for r in eco.get("affected_items") or []])
 
 
+def impact_key(affected_items):
+	"""What an impact analysis is computed from."""
+	fields = ("item_revision_from", "item_revision_to", "bom_from", "bom_to")
+	return [tuple(_text(r.get(k)) for k in fields) for r in affected_items or []]
+
+
 def approval_status(approvals):
 	"""Summarise approvals: 'approved' (all approved, at least one), 'rejected' (any), or 'pending'."""
 	decisions = [a.get("decision") or PENDING for a in approvals]
