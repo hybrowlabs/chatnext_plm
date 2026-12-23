@@ -402,5 +402,5 @@ def _step(data, triangles, segments):
         "assembly": [{"parent": p, "child": c, "qty": q} for (p, c), q in quantities.items()],
         "source_name": _step_string(name[0]) if name else "",
         "schema": ", ".join(re.findall(r"'([^']*)'", schema)),
-        "notes": ["STEP solids are not rendered; metadata and structure only."],
+        "notes": ["This summary lists STEP parts and structure; solids are not measured."],
     }
