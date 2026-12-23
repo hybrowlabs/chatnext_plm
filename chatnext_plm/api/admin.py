@@ -14,7 +14,7 @@ def get_health():
     return {
         "sync_failures": frappe.get_list(
             "PLM Sync Log", filters={"result": "Failed"},
-            fields=["name", "object_type", "message", "timestamp"],
+            fields=["name", "object_type", "source_doctype", "source", "message", "timestamp"],
             order_by="timestamp desc", limit=20),
         "failed_item_syncs": frappe.db.count("PLM Item Revision", {"sync_status": "Failed"}),
         "failed_bom_syncs": frappe.db.count("PLM BOM", {"sync_status": "Failed"}),

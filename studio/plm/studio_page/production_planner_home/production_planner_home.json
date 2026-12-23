@@ -17,6 +17,10 @@
       "alignItems": "center",
       "borderBottomWidth": "1px",
       "borderColor": "var(--outline-gray-1)",
+      "borderLeftWidth": "0px",
+      "borderRightWidth": "0px",
+      "borderStyle": "solid",
+      "borderTopWidth": "0px",
       "display": "flex",
       "flexDirection": "row",
       "gap": "8px",
@@ -27,33 +31,46 @@
      "children": [
       {
        "baseStyles": {
-        "color": "var(--ink-gray-8)"
+        "display": "flex",
+        "flexDirection": "column",
+        "gap": "4px",
+        "width": "100%"
        },
-       "componentId": "TextBlock-1",
-       "componentName": "TextBlock",
-       "componentProps": {
-        "fontSize": "text-xl",
-        "text": "Production planner"
-       }
-      },
-      {
-       "componentEvents": {
-        "click": {
-         "action": "Run Script",
-         "event": "click",
-         "script": "window.location.assign('/desk/plm-eco')"
+       "children": [
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-8)",
+          "fontWeight": "600"
+         },
+         "componentId": "TextBlock-1",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-xl",
+          "text": "Production planner"
+         }
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-6)"
+         },
+         "componentId": "TextBlock-2",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-sm",
+          "text": "Decide what happens to stock hit by a pending change."
+         }
         }
-       },
-       "componentId": "Button-2",
-       "componentName": "Button",
-       "componentProps": {
-        "label": "Open change orders",
-        "variant": "solid"
-       }
+       ],
+       "componentId": "div-3",
+       "componentName": "div",
+       "originalElement": "div"
       }
      ],
-     "componentId": "div-33",
+     "componentId": "div-22",
      "componentName": "div",
+     "mobileStyles": {
+      "padding": "16px 12px"
+     },
      "originalElement": "div"
     },
     {
@@ -63,10 +80,43 @@
       "gap": "24px",
       "margin": "0 auto",
       "maxWidth": "896px",
-      "padding": "24px 20px",
+      "padding": "24px 20px 48px",
       "width": "100%"
      },
      "children": [
+      {
+       "baseStyles": {
+        "display": "grid",
+        "flexDirection": "column",
+        "gap": "8px",
+        "gridTemplateColumns": "repeat(auto-fit, minmax(10rem, 1fr))",
+        "width": "100%"
+       },
+       "children": [
+        {
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "window.location.assign('/desk/plm-eco')"
+          }
+         },
+         "componentId": "Button-4",
+         "componentName": "Button",
+         "componentProps": {
+          "label": "Open change orders",
+          "size": "lg",
+          "variant": "solid"
+         }
+        }
+       ],
+       "componentId": "div-5",
+       "componentName": "div",
+       "mobileStyles": {
+        "gridTemplateColumns": "1fr 1fr"
+       },
+       "originalElement": "div"
+      },
       {
        "baseStyles": {
         "display": "flex",
@@ -78,9 +128,9 @@
        "children": [
         {
          "baseStyles": {
-          "flex": "1 1 200px"
+          "flex": "1 1 140px"
          },
-         "componentId": "NumberCard-3",
+         "componentId": "NumberCard-6",
          "componentName": "NumberCard",
          "componentProps": {
           "title": "Changes with open work orders",
@@ -89,7 +139,7 @@
          "visibilityCondition": "affected.fetched"
         }
        ],
-       "componentId": "div-4",
+       "componentId": "div-7",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -103,9 +153,10 @@
        "children": [
         {
          "baseStyles": {
-          "color": "var(--ink-gray-8)"
+          "color": "var(--ink-gray-8)",
+          "fontWeight": "600"
          },
-         "componentId": "TextBlock-29",
+         "componentId": "TextBlock-8",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-lg",
@@ -114,227 +165,150 @@
         },
         {
          "baseStyles": {
+          "color": "var(--ink-gray-5)"
+         },
+         "componentId": "TextBlock-9",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "Loading\u2026"
+         },
+         "visibilityCondition": "impact.loading && !impact.fetched"
+        },
+        {
+         "baseStyles": {
+          "display": "flex",
+          "flexDirection": "column",
+          "flexWrap": "nowrap",
+          "gap": "8px",
           "width": "100%"
          },
          "children": [
           {
+           "baseStyles": {
+            "borderColor": "var(--outline-gray-1)",
+            "borderRadius": "12px",
+            "borderStyle": "solid",
+            "borderWidth": "1px",
+            "display": "flex",
+            "flexDirection": "column",
+            "gap": "8px",
+            "padding": "12px",
+            "width": "100%"
+           },
            "children": [
             {
-             "children": [
-              {
-               "baseStyles": {
-                "color": "var(--ink-gray-6)"
-               },
-               "componentId": "TextBlock-5",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-sm",
-                "text": "Change order"
-               }
-              }
-             ],
-             "componentId": "ListHeaderCell-6",
-             "componentName": "ListHeaderCell"
+             "baseStyles": {
+              "color": "var(--ink-gray-8)",
+              "fontWeight": "600"
+             },
+             "componentId": "TextBlock-10",
+             "componentName": "TextBlock",
+             "componentProps": {
+              "fontSize": "text-lg",
+              "text": "{{ dataItem.item_code }} \u00b7 {{ dataItem.eco }}"
+             }
             },
             {
-             "children": [
-              {
-               "baseStyles": {
-                "color": "var(--ink-gray-6)"
-               },
-               "componentId": "TextBlock-7",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-sm",
-                "text": "Item"
-               }
-              }
-             ],
-             "componentId": "ListHeaderCell-8",
-             "componentName": "ListHeaderCell"
+             "baseStyles": {
+              "color": "var(--ink-gray-6)"
+             },
+             "componentId": "TextBlock-11",
+             "componentName": "TextBlock",
+             "componentProps": {
+              "fontSize": "text-sm",
+              "text": "{{ dataItem.open_work_orders }} open work orders \u00b7 {{ dataItem.on_hand }} on hand"
+             }
             },
             {
+             "baseStyles": {
+              "display": "flex",
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "gap": "8px",
+              "width": "100%"
+             },
              "children": [
               {
-               "baseStyles": {
-                "color": "var(--ink-gray-6)"
-               },
-               "componentId": "TextBlock-9",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-sm",
-                "text": "Work orders"
-               }
-              }
-             ],
-             "componentId": "ListHeaderCell-10",
-             "componentName": "ListHeaderCell"
-            },
-            {
-             "children": [
-              {
-               "baseStyles": {
-                "color": "var(--ink-gray-6)"
-               },
-               "componentId": "TextBlock-11",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-sm",
-                "text": "On hand"
-               }
-              }
-             ],
-             "componentId": "ListHeaderCell-12",
-             "componentName": "ListHeaderCell"
-            },
-            {
-             "children": [
-              {
-               "baseStyles": {
-                "color": "var(--ink-gray-6)"
-               },
-               "componentId": "TextBlock-13",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-sm",
-                "text": "Disposition"
-               }
-              }
-             ],
-             "componentId": "ListHeaderCell-14",
-             "componentName": "ListHeaderCell"
-            }
-           ],
-           "componentId": "ListHeader-27",
-           "componentName": "ListHeader"
-          },
-          {
-           "componentId": "ListRows-26",
-           "componentName": "ListRows",
-           "componentProps": {
-            "items": "{{ impact.data || [] }}"
-           },
-           "componentSlots": {
-            "default": {
-             "slotContent": [
-              {
-               "children": [
-                {
-                 "children": [
-                  {
-                   "baseStyles": {
-                    "color": "var(--ink-gray-8)"
-                   },
-                   "componentId": "TextBlock-15",
-                   "componentName": "TextBlock",
-                   "componentProps": {
-                    "fontSize": "text-base",
-                    "text": "{{ item.eco }}"
-                   }
-                  }
-                 ],
-                 "componentId": "ListCell-16",
-                 "componentName": "ListCell"
-                },
-                {
-                 "children": [
-                  {
-                   "baseStyles": {
-                    "color": "var(--ink-gray-8)"
-                   },
-                   "componentId": "TextBlock-17",
-                   "componentName": "TextBlock",
-                   "componentProps": {
-                    "fontSize": "text-base",
-                    "text": "{{ item.item_code }}"
-                   }
-                  }
-                 ],
-                 "componentId": "ListCell-18",
-                 "componentName": "ListCell"
-                },
-                {
-                 "children": [
-                  {
-                   "baseStyles": {
-                    "color": "var(--ink-gray-8)"
-                   },
-                   "componentId": "TextBlock-19",
-                   "componentName": "TextBlock",
-                   "componentProps": {
-                    "fontSize": "text-base",
-                    "text": "{{ item.open_work_orders }}"
-                   }
-                  }
-                 ],
-                 "componentId": "ListCell-20",
-                 "componentName": "ListCell"
-                },
-                {
-                 "children": [
-                  {
-                   "baseStyles": {
-                    "color": "var(--ink-gray-8)"
-                   },
-                   "componentId": "TextBlock-21",
-                   "componentName": "TextBlock",
-                   "componentProps": {
-                    "fontSize": "text-base",
-                    "text": "{{ item.on_hand }}"
-                   }
-                  }
-                 ],
-                 "componentId": "ListCell-22",
-                 "componentName": "ListCell"
-                },
-                {
-                 "children": [
-                  {
-                   "baseStyles": {
-                    "color": "var(--ink-gray-8)"
-                   },
-                   "componentId": "TextBlock-23",
-                   "componentName": "TextBlock",
-                   "componentProps": {
-                    "fontSize": "text-base",
-                    "text": "{{ item.disposition }}"
-                   }
-                  }
-                 ],
-                 "componentId": "ListCell-24",
-                 "componentName": "ListCell"
-                }
-               ],
                "componentEvents": {
                 "click": {
                  "action": "Run Script",
                  "event": "click",
-                 "script": "window.location.assign('/desk/plm-eco/' + encodeURIComponent(item.eco))"
+                 "script": "call('chatnext_plm.api.planner.set_disposition', {eco: dataItem.eco, row: dataItem.row, disposition: 'Use as is'}).then(() => { toast.success('Stock decision saved'); affected.reload(); impact.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                 }
                },
-               "componentId": "ListRow-25",
-               "componentName": "ListRow",
+               "componentId": "Button-12",
+               "componentName": "Button",
                "componentProps": {
-                "value": "{{ value }}"
+                "label": "Use as is",
+                "size": "md",
+                "variant": "{{ dataItem.disposition === 'Use as is' ? 'solid' : 'outline' }}"
+               }
+              },
+              {
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "call('chatnext_plm.api.planner.set_disposition', {eco: dataItem.eco, row: dataItem.row, disposition: 'Rework'}).then(() => { toast.success('Stock decision saved'); affected.reload(); impact.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                }
+               },
+               "componentId": "Button-13",
+               "componentName": "Button",
+               "componentProps": {
+                "label": "Rework",
+                "size": "md",
+                "variant": "{{ dataItem.disposition === 'Rework' ? 'solid' : 'outline' }}"
+               }
+              },
+              {
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "call('chatnext_plm.api.planner.set_disposition', {eco: dataItem.eco, row: dataItem.row, disposition: 'Scrap'}).then(() => { toast.success('Stock decision saved'); affected.reload(); impact.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                }
+               },
+               "componentId": "Button-14",
+               "componentName": "Button",
+               "componentProps": {
+                "label": "Scrap",
+                "size": "md",
+                "variant": "{{ dataItem.disposition === 'Scrap' ? 'solid' : 'outline' }}"
+               }
+              },
+              {
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "window.location.assign('/desk/plm-eco/' + encodeURIComponent(dataItem.eco))"
+                }
+               },
+               "componentId": "Button-15",
+               "componentName": "Button",
+               "componentProps": {
+                "label": "Open",
+                "size": "md",
+                "variant": "ghost"
                }
               }
              ],
-             "slotName": "default"
+             "componentId": "div-16",
+             "componentName": "div",
+             "originalElement": "div"
             }
-           }
+           ],
+           "componentId": "div-17",
+           "componentName": "div",
+           "originalElement": "div"
           }
          ],
-         "componentId": "List-28",
-         "componentName": "List",
+         "componentId": "Repeater-18",
+         "componentName": "Repeater",
          "componentProps": {
-          "columns": [
-           "minmax(0, 1fr)",
-           "minmax(0, 1fr)",
-           "minmax(0, 1fr)",
-           "minmax(0, 1fr)",
-           "minmax(0, 1fr)"
-          ],
-          "rowHeight": 44
+          "data": "{{ impact.data || [] }}",
+          "dataKey": "row"
          },
          "visibilityCondition": "impact.data?.length"
         },
@@ -342,7 +316,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-5)"
          },
-         "componentId": "TextBlock-30",
+         "componentId": "TextBlock-19",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-base",
@@ -354,7 +328,7 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-31",
+         "componentId": "TextBlock-20",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-base",
@@ -363,13 +337,16 @@
          "visibilityCondition": "impact.error"
         }
        ],
-       "componentId": "div-32",
+       "componentId": "div-21",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "div-34",
+     "componentId": "div-23",
      "componentName": "div",
+     "mobileStyles": {
+      "padding": "16px 12px"
+     },
      "originalElement": "div"
     }
    ],
@@ -381,7 +358,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-24 00:00:00.000000",
+ "modified": "2026-12-25 00:00:00.000000",
  "name": "production_planner_home",
  "page_name": "plm-planner-home",
  "page_title": "Production planner home",

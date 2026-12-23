@@ -15,6 +15,11 @@ def _shares(user):
         fields=["name", "user", "item_revision", "acknowledged", "shared_on"])
 
 
+def _download_path(url):
+    """Only files stored on this site are offered; anything else could be any link."""
+    return url if (url or "").startswith(("/files/", "/private/files/")) else None
+
+
 @frappe.whitelist()
 def get_shared_parts():
     require_roles(*ROLES)
@@ -32,10 +37,13 @@ def get_shared_parts():
             "PLM Document Link", filters={"parent": r["name"], "parenttype": "PLM Item Revision"},
             pluck="document")
         # Only Released documents flagged external_visible reach a supplier.
-        r["documents"] = [{"document": d} for d in frappe.get_all(
-            "PLM Document",
-            filters={"name": ["in", links or [""]], "state": "Released", "external_visible": 1},
-            pluck="name")]
+        r["documents"] = [
+            {"document": d["name"], "title": d.get("title") or d["name"],
+             "file": _download_path(d.get("file"))}
+            for d in frappe.get_all(
+                "PLM Document",
+                filters={"name": ["in", links or [""]], "state": "Released", "external_visible": 1},
+                fields=["name", "title", "file"])]
     return allowed
 
 

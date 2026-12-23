@@ -12,124 +12,206 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2026-12-24 00:00:00.000000"
+MODIFIED = "2026-12-25 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
 
 def _go(path, field=None):
-    """Script opening a desk route, optionally for the record in the clicked row."""
+    """Script opening a desk route, optionally for the record of the tapped card."""
     target = "'/desk/%s'" % path
     if field:
-        target = "'/desk/%s/' + encodeURIComponent(item.%s)" % (path, field)
+        target = "'/desk/%s/' + encodeURIComponent(dataItem.%s)" % (path, field)
     return "window.location.assign(%s)" % target
 
 
-def _listing(source, title, items, columns, empty, open_doctype=None, open_field="name", action=None):
-    return dict(source=source, title=title, items=items, columns=columns, empty=empty,
-                open=_go(open_doctype, open_field) if open_doctype else None, action=action)
+def _new(label, doctype):
+    return (label, _go("%s/new" % doctype))
+
+
+def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
+             open_field="name", buttons=(), extra=None):
+    """A list of cards. buttons are (label, variant, script, visibility) per card."""
+    buttons = list(buttons)
+    if open_doctype:
+        buttons.append(("Open", "ghost", _go(open_doctype, open_field), None))
+    return dict(source=source, title=title, items=items, key=key, heading=heading, meta=meta,
+                empty=empty, buttons=buttons, extra=extra)
 
 
 def _card(title, source, value):
     return dict(title=title, source=source, value=value)
 
 
-ACKNOWLEDGE = (
-    "call('%ssupplier.acknowledge', {share: item.share})"
-    ".then(() => { toast.success('Receipt acknowledged'); parts.reload() })"
-    ".catch((e) => toast.error(e.messages?.[0] || 'Could not acknowledge. Try again.'))" % API)
+def _call(method, args, done, reload):
+    """Script calling an API, then confirming and refreshing the page's data."""
+    refresh = "".join("; %s.reload()" % name for name in reload)
+    return ("call('%s%s', %s).then(() => { toast.success('%s')%s })"
+            ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+            % (API, method, args, done, refresh))
 
-# Per persona key: resources {name: (method, params)}, cards, lists, primary action.
+
+QUEUE = ("waiting", "oldest", "queue")
+CLOSE = "; selected.value = ''; comment.value = ''"
+
+
+def _decide(decision, done, reload):
+    script = _call("approver.decide",
+                   "{eco: dataItem.name, decision: '%s', comment: comment.value}" % decision,
+                   done, reload)
+    return script.replace("toast.success('%s')" % done, "toast.success('%s')%s" % (done, CLOSE))
+
+
+def _approval_queue(reload):
+    """The caller's pending approvals, decided without leaving the page."""
+    reject = ("if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { %s }"
+              % _decide("Rejected", "Rejected", reload))
+    opened = "selected === dataItem.name"
+    toggle = ("selected.value = selected.value === dataItem.name ? '' : dataItem.name; "
+              "comment.value = ''")
+    return _listing(
+        "queue", "Waiting for your decision", "queue.data", "name", "{{ dataItem.title }}",
+        "{{ dataItem.eco_type }} · {{ dataItem.priority }} priority · "
+        "{{ dataItem.days_waiting }} days waiting",
+        "Nothing is waiting for your decision", "plm-eco",
+        buttons=[("Review", "subtle", toggle, None)],
+        extra=("review", opened, reject, _decide("Approved", "Approved", reload)))
+
+
+def _variables_for_queue():
+    return [("selected", "String", ""), ("comment", "String", "")]
+
+
+DISPOSE = [
+    (value, "{{ dataItem.disposition === '%s' ? 'solid' : 'outline' }}" % value,
+     _call("planner.set_disposition",
+           "{eco: dataItem.eco, row: dataItem.row, disposition: '%s'}" % value,
+           "Stock decision saved", ("affected", "impact")), None)
+    for value in ("Use as is", "Rework", "Scrap")]
+
+ACKNOWLEDGE = _call("supplier.acknowledge", "{share: dataItem.share}", "Receipt acknowledged",
+                    ("parts",))
+RELEASE_LOCK = ("if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + "
+                "'?')) { %s }" % _call("doccontrol.force_release_lock", "{document: dataItem.name}",
+                                       "Check-out released", ("stale", "checkouts")))
+RETRY = _call("admin.retry_sync",
+              "{doctype: dataItem.source_doctype, name: dataItem.source}", "Retry started",
+              ("health",))
+SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
+
+# Per persona key: a one-line hint, resources {name: (method, params)}, quick actions
+# (label, script; the first is the solid one), number cards and card lists.
 SPECS = {
     "admin": dict(
+        hint="See what failed to reach ERPNext and retry it.",
         resources={"health": ("admin.get_health", None)},
+        actions=[("Open sync log", _go("plm-sync-log"))],
         cards=[_card("Failed item syncs", "health", "health.data?.failed_item_syncs"),
                _card("Failed BOM syncs", "health", "health.data?.failed_bom_syncs")],
-        lists=[_listing("health", "Recent sync failures", "health.data?.sync_failures",
-                        [("Object", "object_type"), ("Message", "message"), ("When", "timestamp")],
-                        "No failed syncs", "plm-sync-log")],
-        primary=("Open sync log", _go("plm-sync-log"))),
+        lists=[_listing("health", "Recent sync failures", "health.data?.sync_failures", "name",
+                        "{{ dataItem.object_type }} {{ dataItem.source }}",
+                        "{{ dataItem.message }} · {{ dataItem.timestamp }}",
+                        "No failed syncs", "plm-sync-log",
+                        buttons=[("Retry", "subtle", RETRY, "dataItem.source")])]),
     "manager": dict(
+        hint="Unblock change orders that have waited too long.",
         resources={"aging": ("manager.card_aging_ecos", None),
                    "stuck": ("manager.get_stuck_ecos", None)},
+        actions=[("Open change orders", _go("plm-eco")), _new("New change", "plm-eco")],
         cards=[_card("Aging change orders", "aging", "aging.data?.value")],
-        lists=[_listing("stuck", "Waiting too long", "stuck.data",
-                        [("Change order", "title"), ("State", "state"), ("Days", "days_waiting")],
-                        "No change order is stuck", "plm-eco")],
-        primary=("Open change orders", _go("plm-eco"))),
+        lists=[_listing("stuck", "Waiting too long", "stuck.data", "name", "{{ dataItem.title }}",
+                        "{{ dataItem.state }} · {{ dataItem.days_waiting }} days",
+                        "No change order is stuck", "plm-eco")]),
     "approver": dict(
+        hint="Review a change, then approve or reject it right here.",
         resources={"waiting": ("approver.card_waiting_for_me", None),
                    "oldest": ("approver.card_oldest_waiting_days", None),
                    "queue": ("approver.get_queue", None)},
+        variables=_variables_for_queue(),
+        actions=[("All change orders", _go("plm-eco"))],
         cards=[_card("Waiting for me", "waiting", "waiting.data?.value"),
                _card("Oldest, in days", "oldest", "oldest.data?.value")],
-        lists=[_listing("queue", "My approval queue", "queue.data",
-                        [("Change order", "title"), ("Type", "eco_type"),
-                         ("Priority", "priority"), ("Days", "days_waiting")],
-                        "Nothing is waiting for your decision", "plm-eco")],
-        primary=("Open change orders", _go("plm-eco"))),
+        lists=[_approval_queue(QUEUE)]),
     "engineer": dict(
+        hint="Start something new or pick up where you left off.",
         resources={"work": ("engineer.get_workbench", None)},
+        actions=[_new("New part", "plm-item-revision"), _new("New BOM", "plm-bom"),
+                 _new("New change", "plm-eco"), _new("New document", "plm-document")],
         cards=[_card("Draft parts", "work", "work.data?.drafts?.length"),
                _card("My open changes", "work", "work.data?.ecos?.length"),
                _card("Checked out", "work", "work.data?.checked_out?.length")],
-        lists=[_listing("work", "My drafts", "work.data?.drafts",
-                        [("Part", "part_number"), ("Rev", "revision"), ("Title", "title")],
-                        "You have no drafts", "plm-item-revision"),
-               _listing("work", "My change orders", "work.data?.ecos",
-                        [("Change order", "title"), ("State", "state")],
+        lists=[_listing("work", "My drafts", "work.data?.drafts", "name",
+                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
+                        "{{ dataItem.title }}", "You have no drafts", "plm-item-revision"),
+               _listing("work", "My change orders", "work.data?.ecos", "name",
+                        "{{ dataItem.title }}", "{{ dataItem.state }}",
                         "You have no open change orders", "plm-eco"),
-               _listing("work", "Checked out by me", "work.data?.checked_out",
-                        [("Document", "title"), ("Version", "version")],
-                        "You hold no documents", "plm-document")],
-        primary=("New part revision", _go("plm-item-revision/new"))),
+               _listing("work", "Checked out by me", "work.data?.checked_out", "name",
+                        "{{ dataItem.title }}", "Version {{ dataItem.version }}",
+                        "You hold no documents", "plm-document")]),
     "doccontrol": dict(
+        hint="Free documents that are locked for too long.",
         resources={"stale": ("doccontrol.card_stale_checkouts", None),
                    "checkouts": ("doccontrol.get_checkouts", None)},
+        actions=[("Open documents", _go("plm-document")),
+                 _new("New document", "plm-document")],
         cards=[_card("Stale check-outs", "stale", "stale.data?.value")],
-        lists=[_listing("checkouts", "Checked-out documents", "checkouts.data",
-                        [("Document", "title"), ("Held by", "checked_out_by"), ("Days", "days_waiting")],
-                        "No document is checked out", "plm-document")],
-        primary=("Open documents", _go("plm-document"))),
+        lists=[_listing("checkouts", "Checked-out documents", "checkouts.data", "name",
+                        "{{ dataItem.title }}",
+                        "{{ dataItem.checked_out_by }} · {{ dataItem.days_waiting }} days",
+                        "No document is checked out", "plm-document",
+                        buttons=[("Release lock", "subtle", RELEASE_LOCK, None)])]),
     "planner": dict(
+        hint="Decide what happens to stock hit by a pending change.",
         resources={"affected": ("planner.card_ecos_with_open_wos", None),
                    "impact": ("planner.get_impact_table", None)},
+        actions=[("Open change orders", _go("plm-eco"))],
         cards=[_card("Changes with open work orders", "affected", "affected.data?.value")],
-        lists=[_listing("impact", "Production impact", "impact.data",
-                        [("Change order", "eco"), ("Item", "item_code"), ("Work orders", "open_work_orders"),
-                         ("On hand", "on_hand"), ("Disposition", "disposition")],
-                        "No pending change affects stock or production", "plm-eco", "eco")],
-        primary=("Open change orders", _go("plm-eco"))),
+        lists=[_listing("impact", "Production impact", "impact.data", "row",
+                        "{{ dataItem.item_code }} · {{ dataItem.eco }}",
+                        "{{ dataItem.open_work_orders }} open work orders · "
+                        "{{ dataItem.on_hand }} on hand",
+                        "No pending change affects stock or production", "plm-eco", "eco",
+                        buttons=DISPOSE)]),
     "quality": dict(
+        hint="Decide quality changes and check what is released.",
         resources={"open": ("quality.card_open_quality_ecos", None),
+                   "queue": ("approver.get_queue", None),
                    "summary": ("quality.get_summary", None)},
+        variables=_variables_for_queue(),
+        actions=[("Open change orders", _go("plm-eco"))],
         cards=[_card("Open quality changes", "open", "open.data?.value")],
-        lists=[_listing("summary", "Open change orders", "summary.data?.open_ecos",
-                        [("Change order", "title"), ("Type", "eco_type"), ("State", "state")],
+        lists=[_approval_queue(("open", "queue", "summary")),
+               _listing("summary", "Open quality changes", "summary.data?.open_ecos", "name",
+                        "{{ dataItem.title }}",
+                        "{{ dataItem.eco_type }} · {{ dataItem.state }}",
                         "No quality change is open", "plm-eco"),
                _listing("summary", "Released documents", "summary.data?.released_documents",
-                        [("Type", "doc_type"), ("Count", "n")],
-                        "No document is released yet")],
-        primary=("Open change orders", _go("plm-eco"))),
+                        "doc_type", "{{ dataItem.doc_type }}", "{{ dataItem.n }} released",
+                        "No document is released yet")]),
     "supplier": dict(
+        hint="Download the files shared with you and confirm you received them.",
         resources={"parts": ("supplier.get_shared_parts", None)},
+        actions=[],
+        sign_out=True,
         cards=[],
-        lists=[_listing("parts", "Parts shared with you", "parts.data",
-                        [("Part", "part_number"), ("Rev", "revision"), ("Title", "title"),
-                         ("Released", "released_on")],
+        lists=[_listing("parts", "Parts shared with you", "parts.data", "name",
+                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
+                        "{{ dataItem.title }} · released {{ dataItem.released_on }}",
                         "Nothing has been shared with you yet",
-                        action=("Acknowledge", ACKNOWLEDGE, "!item.acknowledged"))],
-        primary=None),
+                        buttons=[("Acknowledge", "solid", ACKNOWLEDGE, "!dataItem.acknowledged")],
+                        extra=("files",))]),
     "viewer": dict(
+        hint="Find a released part by number or name.",
         resources={"parts": ("viewer.search_parts", {"text": "{{ search }}"})},
         variables=[("search", "String", "")],
         search="Search by part number or title",
+        actions=[],
         cards=[],
-        lists=[_listing("parts", "Released parts", "parts.data",
-                        [("Part", "part_number"), ("Rev", "revision"), ("Title", "title"),
-                         ("Released", "released_on")],
-                        "No released part matches", "plm-item-revision")],
-        primary=None),
+        lists=[_listing("parts", "Released parts", "parts.data", "name",
+                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
+                        "{{ dataItem.title }} · released {{ dataItem.released_on }}",
+                        "No released part matches", "plm-item-revision")]),
 }
 
 
@@ -153,74 +235,118 @@ class _Page:
         out.update(extra)
         return out
 
-    def box(self, children, direction="column", gap="8px", **styles):
+    def box(self, children, direction="column", gap="8px", extra=None, **styles):
         base = {"display": "flex", "flexDirection": direction, "gap": gap, "width": "100%"}
         base.update(styles)
-        return self.block("div", styles=base, children=children)
+        return self.block("div", styles=base, children=children, **(extra or {}))
 
-    def text(self, text, size="text-base", color=INK, **extra):
-        return self.block("TextBlock", {"text": text, "fontSize": size}, {"color": color}, **extra)
+    def text(self, text, size="text-base", color=INK, styles=None, **extra):
+        return self.block("TextBlock", {"text": text, "fontSize": size},
+                          dict({"color": color}, **(styles or {})), **extra)
 
-    def button(self, label, variant, script, **extra):
+    def button(self, label, variant, script, size="md", **extra):
         return self.block(
-            "Button", {"label": label, "variant": variant},
+            "Button", {"label": label, "variant": variant, "size": size},
             componentEvents={"click": {"action": "Run Script", "event": "click", "script": script}},
             **extra)
 
+    def repeater(self, items, key, template, **extra):
+        return self.block(
+            "Repeater", {"data": "{{ %s || [] }}" % items, "dataKey": key},
+            {"display": "flex", "flexDirection": "column", "flexWrap": "nowrap", "gap": "8px",
+             "width": "100%"}, [template], **extra)
+
+    def review(self, opened, reject, approve):
+        def line(field, color=INK):
+            return self.text("{{ dataItem.%s }}" % field, color=color,
+                             styles={"whiteSpace": "pre-line"},
+                             visibilityCondition="dataItem.%s" % field)
+
+        comment = self.block(
+            "Textarea", {"placeholder": "Comment (needed to reject)",
+                         "modelValue": {"$type": "variable", "name": "comment"}}, {"width": "100%"})
+        decide = self.box([self.button("Approve", "solid", approve),
+                           self.button("Reject", "subtle", reject)],
+                          direction="row", flexWrap="wrap")
+        return self.box([line("reason"), line("changes", MUTED), line("impact_summary", MUTED),
+                         comment, decide], extra={"visibilityCondition": opened})
+
+    def files(self):
+        """One download button per shared document of the part."""
+        download = self.button("{{ dataItem.title }}", "outline",
+                               "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))",
+                               visibilityCondition="dataItem.file")
+        download["componentProps"]["iconLeft"] = "lucide-download"
+        # An empty Repeater prints "No data", so hide it when there is nothing to download.
+        return self.repeater("dataItem.documents", "document", download,
+                             visibilityCondition="dataItem.documents?.length")
+
+    def card(self, spec):
+        parts = [
+            self.text(spec["heading"], "text-lg", styles={"fontWeight": "600"}),
+            self.text(spec["meta"], "text-sm", MUTED),
+        ]
+        extra = spec["extra"]
+        if extra and extra[0] == "files":
+            parts.append(self.files())
+        if spec["buttons"]:
+            parts.append(self.box([
+                self.button(label, variant, script,
+                            **({"visibilityCondition": condition} if condition else {}))
+                for label, variant, script, condition in spec["buttons"]],
+                direction="row", flexWrap="wrap"))
+        if extra and extra[0] == "review":
+            parts.append(self.review(*extra[1:]))
+        return self.box(parts, padding="12px", borderWidth="1px", borderStyle="solid",
+                        borderColor="var(--outline-gray-1)", borderRadius="12px")
+
     def listing(self, spec):
-        source, columns, action = spec["source"], spec["columns"], spec["action"]
-        tracks = ["minmax(0, 1fr)"] * len(columns) + (["8rem"] if action else [])
-        head = [self.block("ListHeaderCell", children=[self.text(label, "text-sm", MUTED)])
-                for label, _ in columns]
-        cells = [self.block("ListCell", children=[self.text("{{ item.%s }}" % field)])
-                 for _, field in columns]
-        if action:
-            label, script, condition = action
-            head.append(self.block("ListHeaderCell", children=[self.text("", "text-sm", MUTED)]))
-            cells.append(self.block("ListCell", children=[
-                self.button(label, "subtle", script, visibilityCondition=condition)]))
-        row = self.block("ListRow", {"value": "{{ value }}"}, children=cells)
-        if spec["open"]:
-            row["componentEvents"] = {
-                "click": {"action": "Run Script", "event": "click", "script": spec["open"]}}
-        rows = self.block(
-            "ListRows", {"items": "{{ %s || [] }}" % spec["items"]},
-            componentSlots={"default": {"slotName": "default", "slotContent": [row]}})
-        table = self.block(
-            "List", {"columns": tracks, "rowHeight": 44}, {"width": "100%"},
-            [self.block("ListHeader", children=head), rows],
-            visibilityCondition="%s?.length" % spec["items"])
+        source, items = spec["source"], spec["items"]
         return self.box([
-            self.text(spec["title"], "text-lg"),
-            table,
-            self.text(spec["empty"], color=FAINT, visibilityCondition="%s.fetched && !%s?.length"
-                      % (source, spec["items"])),
+            self.text(spec["title"], "text-lg", styles={"fontWeight": "600"}),
+            self.text("Loading…", color=FAINT,
+                      visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
+            self.repeater(items, spec["key"], self.card(spec),
+                          visibilityCondition="%s?.length" % items),
+            self.text(spec["empty"], color=FAINT,
+                      visibilityCondition="%s.fetched && !%s?.length" % (source, items)),
             self.text("Could not load this list. Reload the page to try again.",
                       color="var(--ink-red-5)", visibilityCondition="%s.error" % source),
         ])
 
     def tree(self, heading, spec):
-        header = [self.text(heading, "text-xl")]
-        if spec["primary"]:
-            header.append(self.button(spec["primary"][0], "solid", spec["primary"][1]))
+        narrow = {"mobileStyles": {"padding": "16px 12px"}}
+        title = [self.text(heading, "text-xl", styles={"fontWeight": "600"}),
+                 self.text(spec["hint"], "text-sm", MUTED)]
+        header = [self.box(title, gap="4px")]
+        if spec.get("sign_out"):
+            header.append(self.button("Sign out", "ghost", SIGN_OUT))
         body = []
+        if spec["actions"]:
+            body.append(self.box(
+                [self.button(label, "solid" if i == 0 else "outline", script, size="lg")
+                 for i, (label, script) in enumerate(spec["actions"])],
+                extra={"mobileStyles": {"gridTemplateColumns": "1fr 1fr"}},
+                display="grid", gridTemplateColumns="repeat(auto-fit, minmax(10rem, 1fr))"))
+        if spec.get("search"):
+            body.append(self.block(
+                "TextInput", {"placeholder": spec["search"], "size": "lg",
+                              "modelValue": {"$type": "variable", "name": "search"}},
+                {"width": "100%"}))
         if spec["cards"]:
             body.append(self.box(
                 [self.block("NumberCard", {"title": c["title"], "value": "{{ %s ?? 0 }}" % c["value"]},
-                            {"flex": "1 1 200px"}, visibilityCondition="%s.fetched" % c["source"])
+                            {"flex": "1 1 140px"}, visibilityCondition="%s.fetched" % c["source"])
                  for c in spec["cards"]],
                 direction="row", gap="12px", flexWrap="wrap"))
-        if spec.get("search"):
-            body.append(self.block(
-                "TextInput", {"placeholder": spec["search"],
-                              "modelValue": {"$type": "variable", "name": "search"}},
-                {"width": "100%"}))
         body.extend(self.listing(item) for item in spec["lists"])
         children = [
             self.box(header, direction="row", justifyContent="space-between", alignItems="center",
-                     padding="12px 20px", borderBottomWidth="1px",
-                     borderColor="var(--outline-gray-1)"),
-            self.box(body, gap="24px", maxWidth="896px", margin="0 auto", padding="24px 20px"),
+                     extra=narrow, padding="12px 20px", borderBottomWidth="1px",
+                     borderStyle="solid", borderTopWidth="0px", borderLeftWidth="0px",
+                     borderRightWidth="0px", borderColor="var(--outline-gray-1)"),
+            self.box(body, gap="24px", extra=narrow, maxWidth="896px", margin="0 auto",
+                     padding="24px 20px 48px"),
         ]
         return {
             "componentId": "root", "componentName": "div", "blockName": "body",
