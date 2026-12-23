@@ -1,5 +1,8 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
-# License: AGPLv3. See LICENSE.
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+
 """Structure checks for the ECO DocTypes and workflow; no site needed."""
 import json
 import os
@@ -7,7 +10,7 @@ import unittest
 
 from chatnext_plm.logic import eco_logic
 
-ROOT = os.path.join(os.path.dirname(__file__), "..", "chatnext_plm")
+ROOT = os.path.join(os.path.dirname(__file__), "..", "chatnext_plm", "chatnext_plm")
 DT = ["plm_eco", "plm_eco_type", "plm_eco_type_role", "plm_eco_item", "plm_eco_approval"]
 
 
