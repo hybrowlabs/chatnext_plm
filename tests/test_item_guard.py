@@ -1,0 +1,55 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""Guards on an ERPNext Item that PLM manages."""
+import sys
+import unittest
+
+from tests.fake_frappe import FrappeTest, Row
+
+
+class Item:
+    """Stands in for an Item being saved; *before* is the stored row."""
+
+    def __init__(self, values, before):
+        self.values, self.before = values, before
+
+    def is_new(self):
+        return self.before is None
+
+    def get(self, field):
+        return self.values.get(field)
+
+    def get_doc_before_save(self):
+        return None if self.before is None else Row(self.before)
+
+    def has_value_changed(self, field):
+        return self.before is None or self.before.get(field) != self.values.get(field)
+
+
+LINKED = {"plm_item_revision": "PN-1-A", "item_name": "Bracket"}
+
+
+class TestItemGuard(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        sys.modules.pop("chatnext_plm.integration.guards", None)  # bind to this stub
+        self.guards = self.load("integration.guards")
+
+    def validate(self, before, **changes):
+        self.guards.item_validate(Item(dict(before or {}, **changes), before))
+
+    def test_controlled_field_cannot_be_edited(self):
+        with self.assertRaises(Exception):
+            self.validate(LINKED, item_name="Other")
+
+    def test_clearing_the_link_is_refused(self):
+        for empty in ("", None):
+            with self.assertRaises(Exception):
+                self.validate(LINKED, plm_item_revision=empty)
+
+    def test_unmanaged_item_stays_editable(self):
+        self.validate({"item_name": "Bolt"}, item_name="Nut")
+
+
+if __name__ == "__main__":
+    unittest.main()
