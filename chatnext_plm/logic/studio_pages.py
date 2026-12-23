@@ -250,11 +250,12 @@ def _page_record(who):
         "resources": [
             {"doctype": "Studio Page Resource", "idx": i, "resource_name": name,
              "resource_type": "API Resource", "url": API + method, "method": "GET",
-             "params": json.dumps(params) if params else "", "auto": 1}
+             "params": json.dumps(params) if params else None, "auto": 1}
             for i, (name, (method, params)) in enumerate(spec["resources"].items(), 1)],
         "variables": [
             {"doctype": "Studio Page Variable", "idx": i, "variable_name": name,
-             "variable_type": kind, "initial_value": value}
+             "variable_type": kind,
+             "initial_value": json.dumps(value) if kind == "String" else value}
             for i, (name, kind, value) in enumerate(spec.get("variables", []), 1)],
     }
 
