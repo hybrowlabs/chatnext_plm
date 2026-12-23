@@ -10,6 +10,7 @@ import unittest
 CONTROLLER = "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco"
 STUBBED = ("frappe", "frappe.model", "frappe.model.document", "frappe.utils",
            CONTROLLER, "chatnext_plm.api.approver", "chatnext_plm.api.guard",
+           "chatnext_plm.api.manager",
            "chatnext_plm.chatnext_plm.bom_data")
 
 
@@ -131,6 +132,24 @@ class TestECOGuards(unittest.TestCase):
         two = self._eco(approvers=("PLM Approver", "PLM Quality Manager"))
         self.assertEqual(self._decide(two, "Approved")["state"], "In Approval")
         self.assertFalse(self.frappe.flags.get("plm_approvals_by_server"))
+
+    def test_reassignment_needs_a_holder_of_the_row_role(self):
+        doc = self._eco()
+        doc.approvals[0].name = "row1"
+        doc._before = copy.deepcopy(doc)
+        doc.check_permission = lambda ptype: None
+        self.frappe.get_doc = lambda *a: doc
+        self.frappe.get_roles = lambda user=None: ["PLM Approver"] if user == "b@example.com" else []
+        manager = importlib.import_module("chatnext_plm.api.manager")
+        with self.assertRaises(_Throw):
+            manager.reassign_approver("ECO-1", "row1", "c@example.com")
+        # frappe.get_roles("") answers for the session user, so blank must not reach it.
+        self.frappe.get_roles = lambda user=None: ["PLM Approver"]
+        with self.assertRaises(_Throw):
+            manager.reassign_approver("ECO-1", "row1", "")
+        self.assertIsNone(doc.approvals[0].user)
+        manager.reassign_approver("ECO-1", "row1", "b@example.com")
+        self.assertEqual(doc.approvals[0].user, "b@example.com")
 
 
 class TestReadableBomStates(unittest.TestCase):
