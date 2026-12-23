@@ -24,27 +24,58 @@ def _users_by_role(roles):
 	return out
 
 
-def on_eco_update(doc, method=None):
-	"""doc_events hook: assign pending approvers on entering In Approval and
-	notify the requester on a final decision."""
-	before = doc.get_doc_before_save()
-	old = before.state if before else None
-	if old == doc.state:
-		return
-	if doc.state == "In Approval":
-		rows = [r.as_dict() for r in doc.approvals]
-		users = notify.pending_approvers(rows, _users_by_role(r.get("approver_role") for r in rows))
-		if users:
-			from frappe.desk.form.assign_to import add
+def _approvers(doc):
+	"""Users with a decision to make on this document; none outside In Approval."""
+	if not doc or doc.state != "In Approval":
+		return []
+	rows = [r.as_dict() for r in doc.approvals]
+	return notify.pending_approvers(rows, _users_by_role(r.get("approver_role") for r in rows))
 
-			add({
-				"assign_to": users,
-				"doctype": doc.doctype,
-				"name": doc.name,
-				"description": notify.approval_subject(doc.name, doc.title),
-				"notify": 1,
-			})
-	elif doc.state in ("Approved", "Rejected", "Released") and doc.requested_by:
+
+def _sync_assignments(doc, before):
+	"""Open and close approval ToDos as the set of pending approvers changes."""
+	had, wanted = _approvers(before), _approvers(doc)
+	gone = [u for u in had if u not in wanted]
+	new = [u for u in wanted if u not in had]
+	if not gone and not new:
+		return
+	from frappe.desk.form import assign_to
+
+	if gone:
+		# The description prefix keeps assignments people made by hand open.
+		for todo in frappe.get_all(
+			"ToDo",
+			filters={
+				"reference_type": doc.doctype,
+				"reference_name": doc.name,
+				"status": "Open",
+				"allocated_to": ["in", gone],
+				"description": ["like", notify.APPROVAL_PREFIX + "%"],
+			},
+			fields=["name", "allocated_to"],
+		):
+			assign_to.set_status(
+				doc.doctype, doc.name, todo=todo.name, assign_to=todo.allocated_to,
+				status="Closed", ignore_permissions=True,
+			)
+	if new:
+		assign_to.add({
+			"assign_to": new,
+			"doctype": doc.doctype,
+			"name": doc.name,
+			"description": notify.approval_subject(doc.name, doc.title),
+			"notify": 1,
+		})
+
+
+def on_eco_update(doc, method=None):
+	"""doc_events hook: keep approver assignments current and notify the
+	requester on a final decision."""
+	before = doc.get_doc_before_save()
+	_sync_assignments(doc, before)
+	if (before.state if before else None) == doc.state:
+		return
+	if doc.state in ("Approved", "Rejected", "Released") and doc.requested_by:
 		frappe.sendmail(
 			recipients=[doc.requested_by],
 			subject=notify.decision_subject(doc.name, doc.state),
