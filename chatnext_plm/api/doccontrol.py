@@ -39,4 +39,6 @@ def force_release_lock(document):
 @frappe.whitelist()
 def card_stale_checkouts(filters=None):
     require_roles(*ROLES)
-    return {"value": len(persona.stale_checkouts(_held(), now(), STALE_DAYS)), "fieldtype": "Int"}
+    # 0 or unset turns the reminders off; the card still needs a threshold to count by.
+    days = frappe.db.get_single_value("PLM Settings", "stale_checkout_days") or STALE_DAYS
+    return {"value": len(persona.stale_checkouts(_held(), now(), days)), "fieldtype": "Int"}

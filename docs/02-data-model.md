@@ -131,7 +131,7 @@ Role names: `PLM Engineer`, `PLM Approver`, `PLM Manager`, `PLM Sync`, `PLM View
 
 | Field | Type | Default | Used by |
 |---|---|---|---|
-| stale_checkout_days | Int | 7 | daily `remind_stale_checkouts`; 0 disables |
+| stale_checkout_days | Int | 7 | daily `remind_stale_checkouts`; 0 disables. Also the threshold of the Stale Checkouts card (7 when 0) |
 | approval_reminder_days | Int | 3 | daily `remind_aging_approvals`; 0 disables |
 | notify_manager_on_stale | Check | 0 | copies PLM Managers on stale check-out reminders |
 | enable_release_sync | Check | 1 | when off, release does not queue an ERPNext sync |

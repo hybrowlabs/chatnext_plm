@@ -4,6 +4,7 @@
 """The whitelisted persona APIs, run against tests/fake_frappe.py."""
 
 import unittest
+from datetime import datetime
 
 from tests.fake_frappe import NOW, FrappeTest, Row
 
@@ -89,6 +90,12 @@ class TestDocControlApi(FrappeTest):
     def test_lists_and_counts_stale_checkouts(self):
         self.assertEqual([d["name"] for d in self.api.get_checkouts()], ["D1"])
         self.assertEqual(self.api.card_stale_checkouts()["value"], 1)
+
+    def test_stale_card_follows_the_setting(self):
+        days = (NOW - datetime.fromisoformat(OLD)).days
+        for setting, expected in ((days + 1, 0), (days - 1, 1), (0, 1), (None, 1)):
+            self.frappe.singles["PLM Settings", "stale_checkout_days"] = setting
+            self.assertEqual(self.api.card_stale_checkouts()["value"], expected, setting)
 
     def test_force_release_records_who_held_the_lock(self):
         self.api.force_release_lock("D1")
