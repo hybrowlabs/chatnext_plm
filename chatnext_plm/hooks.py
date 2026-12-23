@@ -41,6 +41,10 @@ fixtures = [
 
 # doc_events, scheduler_events, role_home_page and permission hooks are added
 # by the feature modules that need them; keep this file declarative.
-doc_events = {}
-scheduler_events = {}
+doc_events = {
+	"PLM ECO": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_eco_update"},
+}
+scheduler_events = {
+	"daily": ["chatnext_plm.chatnext_plm.notifications.remind_aging_approvals"],
+}
 role_home_page = {}
