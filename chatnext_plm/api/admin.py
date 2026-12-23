@@ -2,6 +2,7 @@
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
 
+from chatnext_plm import sync_jobs
 from chatnext_plm.api.guard import require_roles
 
 ROLES = ("PLM Administrator",)
@@ -22,8 +23,7 @@ def get_health():
 
 @frappe.whitelist()
 def retry_sync(doctype, name):
+    """Same rules as the form action: Failed only, attempts reset, run in the background."""
     require_roles(*ROLES)
-    if doctype not in ("PLM Item Revision", "PLM BOM"):
-        frappe.throw("Unsupported doctype")
-    frappe.db.set_value(doctype, name, {"sync_status": "Queued", "sync_error": ""})
-    return {"doctype": doctype, "name": name, "sync_status": "Queued"}
+    status = sync_jobs.retry_sync(doctype, name)
+    return {"doctype": doctype, "name": name, "sync_status": status}

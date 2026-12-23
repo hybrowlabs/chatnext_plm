@@ -21,8 +21,8 @@ Target: Frappe and ERPNext v15. Licence: AGPL-3.0 (see `LICENSE`).
 
 ## Test
 
-    pip install -r requirements-dev.txt && python -m pytest
+    pip install -r requirements-dev.txt && sh scripts/check.sh
 
 ## Contributing
 
-Small focused PRs; one claim per issue; synthetic data only; no secrets.
+Tests come first; see `CONTRIBUTING.md`.

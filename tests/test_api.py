@@ -1,0 +1,188 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""The whitelisted persona APIs, run against tests/fake_frappe.py."""
+
+import unittest
+
+from tests.fake_frappe import NOW, FrappeTest, Row
+
+OLD = "2026-01-01 00:00:00"
+
+
+class TestAdminApi(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.frappe.roles = ["PLM Administrator"]
+        self.bom = {"name": "B1", "sync_status": "Failed", "sync_attempts": 5, "sync_error": "boom"}
+        self.frappe.tables["PLM BOM"] = [self.bom]
+        self.api = self.load("api.admin")
+
+    def test_health_counts_failures(self):
+        self.assertEqual(self.api.get_health()["failed_bom_syncs"], 1)
+
+    def test_retry_of_an_exhausted_object_runs_again(self):
+        self.api.retry_sync("PLM BOM", "B1")
+        self.assertEqual((self.bom["sync_status"], self.bom["sync_attempts"]), ("Queued", 0))
+        self.assertEqual(self.frappe.enqueued[0]["name"], "B1")
+
+    def test_retry_refuses_an_object_that_did_not_fail(self):
+        self.bom["sync_status"] = "Synced"
+        with self.assertRaises(ValueError):
+            self.api.retry_sync("PLM BOM", "B1")
+
+    def test_only_administrators_and_managers(self):
+        self.frappe.roles = ["PLM Engineer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_health()
+
+
+class TestPersonaApis(FrappeTest):
+    def test_home_route_follows_role(self):
+        self.frappe.roles = ["PLM Viewer"]
+        self.assertEqual(self.load("api.common").get_my_home(), "/studio/plm-viewer-home")
+
+    def test_engineer_sees_only_own_work(self):
+        self.frappe.roles = ["PLM Engineer"]
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": "mine", "owner": "me@example.com", "state": "Draft"},
+            {"name": "theirs", "owner": "you@example.com", "state": "Draft"}]
+        work = self.load("api.engineer").get_workbench()
+        self.assertEqual([r.name for r in work["drafts"]], ["mine"])
+
+    def test_viewer_search_returns_released_matches_only(self):
+        self.frappe.roles = ["PLM Viewer"]
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": "a", "part_number": "PN-1", "state": "Released"},
+            {"name": "b", "part_number": "PN-1", "state": "Draft"},
+            {"name": "c", "part_number": "PN-2", "state": "Released"}]
+        self.assertEqual([r.name for r in self.load("api.viewer").search_parts("pn-1")], ["a"])
+
+    def test_quality_counts_open_quality_ecos(self):
+        self.frappe.roles = ["PLM Quality Manager"]
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "1", "state": "Submitted", "eco_type": "Safety"},
+            {"name": "2", "state": "Released", "eco_type": "Safety"},
+            {"name": "3", "state": "Submitted", "eco_type": "Design"}]
+        api = self.load("api.quality")
+        self.assertEqual(api.card_open_quality_ecos()["value"], 1)
+        self.assertEqual([e.name for e in api.get_summary()["open_ecos"]], ["1"])
+
+
+class TestDocControlApi(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.frappe.roles = ["PLM Document Controller"]
+        self.frappe.tables["PLM Document"] = [
+            {"name": "D1", "checked_out_by": "you@example.com", "checked_out_on": OLD},
+            {"name": "D2", "checked_out_by": None}]
+        self.api = self.load("api.doccontrol")
+
+    def test_lists_and_counts_stale_checkouts(self):
+        self.assertEqual([d["name"] for d in self.api.get_checkouts()], ["D1"])
+        self.assertEqual(self.api.card_stale_checkouts()["value"], 1)
+
+    def test_force_release_records_who_held_the_lock(self):
+        self.api.force_release_lock("D1")
+        self.assertIn("you@example.com", self.frappe.comments[0][1])
+        self.assertEqual(self.frappe.saved, [("PLM Document", "D1")])
+
+    def test_force_release_needs_a_lock_and_write_access(self):
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.force_release_lock("D2")
+        self.frappe.denied.add(("PLM Document", "write"))
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.force_release_lock("D1")
+
+
+class TestManagerApi(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.frappe.roles = ["PLM Manager"]
+        self.row = Row(
+            name="r1", decision="Pending", approver_role="PLM Approver", user=None)
+        self.frappe.tables.update({
+            "PLM ECO": [{"name": "E1", "state": "In Approval", "modified": OLD, "approvals": [self.row]}],
+            "roles": {"good@example.com": ["PLM Approver"], "bad@example.com": ["PLM Viewer"]}})
+        self.api = self.load("api.manager")
+
+    def test_stuck_ecos_are_aged(self):
+        self.assertEqual(self.api.get_stuck_ecos()[0]["days_waiting"], (NOW.day - 1))
+        self.assertEqual(self.api.card_aging_ecos()["value"], 1)
+
+    def test_reassigns_to_a_holder_of_the_role(self):
+        self.api.reassign_approver("E1", "r1", "good@example.com")
+        self.assertEqual(self.row.user, "good@example.com")
+        self.assertFalse(self.frappe.flags.plm_approvals_by_server)
+
+    def test_refuses_a_user_without_the_role(self):
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.reassign_approver("E1", "r1", "bad@example.com")
+        self.assertIsNone(self.row.user)
+
+
+class TestPlannerApi(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.frappe.roles = ["PLM Planner"]
+        self.line = {"name": "L1", "parent": "E1", "parenttype": "PLM ECO",
+                     "item_revision_from": "P-A", "disposition_of_stock": None}
+        self.frappe.tables.update({
+            "PLM ECO": [{"name": "E1", "state": "Approved"}],
+            "PLM ECO Item": [self.line],
+            "PLM Item Revision": [{"name": "P-A", "part_number": "P"}],
+            "Work Order": [{"production_item": "P", "status": "In Process"},
+                           {"production_item": "P", "status": "Completed"}],
+            "Bin": [{"item_code": "P", "actual_qty": 4}]})
+        self.api = self.load("api.planner")
+
+    def test_impact_counts_open_work_orders_and_stock(self):
+        row = self.api.get_impact_table()[0]
+        self.assertEqual((row["row"], row["open_work_orders"], row["on_hand"]), ("L1", 1, 4.0))
+        self.assertEqual(self.api.card_ecos_with_open_wos()["value"], 1)
+
+    def test_sets_disposition_on_open_ecos_only(self):
+        self.api.set_disposition("E1", "L1", "Scrap")
+        self.assertEqual(self.line["disposition_of_stock"], "Scrap")
+        self.frappe.tables["PLM ECO"][0]["state"] = "Released"
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.set_disposition("E1", "L1", "Rework")
+
+    def test_rejects_unknown_line_and_value(self):
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.set_disposition("E1", "other", "Scrap")
+        with self.assertRaises(ValueError):
+            self.api.set_disposition("E1", "L1", "Burn")
+
+
+class TestSupplierApi(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.frappe.roles = ["PLM Supplier"]
+        self.share = {"name": "S1", "user": "me@example.com", "item_revision": "A", "acknowledged": 0}
+        self.frappe.tables.update({
+            "PLM Supplier Share": [self.share, {"name": "S2", "user": "other@example.com",
+                                                "item_revision": "B", "acknowledged": 0}],
+            "PLM Item Revision": [{"name": "A", "state": "Released"}, {"name": "B", "state": "Released"}],
+            "PLM Document Link": [{"parent": "A", "parenttype": "PLM Item Revision", "document": d}
+                                  for d in ("open", "internal", "draft")],
+            "PLM Document": [{"name": "open", "state": "Released", "external_visible": 1},
+                             {"name": "internal", "state": "Released", "external_visible": 0},
+                             {"name": "draft", "state": "Draft", "external_visible": 1}]})
+        self.api = self.load("api.supplier")
+
+    def test_sees_own_shares_and_external_released_documents(self):
+        parts = self.api.get_shared_parts()
+        self.assertEqual([p.name for p in parts], ["A"])
+        self.assertEqual(parts[0]["documents"], [{"document": "open"}])
+
+    def test_acknowledges_own_share_once(self):
+        self.api.acknowledge("S1")
+        self.assertEqual(self.share["acknowledged"], 1)
+        for share in ("S1", "S2"):
+            with self.assertRaises(self.frappe.PermissionError):
+                self.api.acknowledge(share)
+
+
+if __name__ == "__main__":
+    unittest.main()
