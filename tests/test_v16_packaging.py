@@ -14,8 +14,15 @@ class TestV16Packaging(unittest.TestCase):
         text = (ROOT / "pyproject.toml").read_text()
         block = re.search(r"^\[tool\.bench\.frappe-dependencies\]\n((?:\w+ *=.*\n)+)", text, re.M)
         self.assertIsNotNone(block)
-        for app in ("frappe", "erpnext"):
-            self.assertIn('%s = ">=16.0.0,<17.0.0"' % app, block.group(1))
+        # The pages in studio/ are loaded by frappe.studio, which frappe ships from 16.60.0.
+        self.assertIn('frappe = ">=16.60.0,<17.0.0"', block.group(1))
+        self.assertIn('erpnext = ">=16.0.0,<17.0.0"', block.group(1))
+
+    def test_studio_dependency_is_documented(self):
+        for doc in ("README.md", "docs/08-user-guide.md"):
+            text = (ROOT / doc).read_text()
+            for words in ("Frappe Studio", "16.60.0"):
+                self.assertIn(words, text, doc)
 
     def test_no_sql_functions_written_as_strings(self):
         # v16 rejects "count(name) as n" in fields; the dict form is required.

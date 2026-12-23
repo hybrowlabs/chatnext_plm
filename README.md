@@ -6,6 +6,13 @@ check-out/check-in, approval workflows, where-used and BOM comparison.
 
 Target: Frappe and ERPNext v16. Licence: AGPL-3.0 (see `LICENSE`).
 
+## Requirements
+
+- ERPNext v16 (`required_apps`).
+- Frappe 16.60.0 or later on `version-16`. The persona pages in `studio/` are Frappe Studio pages,
+  and Frappe Studio is part of the framework (`frappe.studio`) from 16.60.0, so there is no separate
+  Studio app or branch to fetch. Installing with the standalone `studio` app has not been tested.
+
 ## Install
 
     bench get-app https://git.hybrowlabs.com/chatnext-plm/chatnext-plm

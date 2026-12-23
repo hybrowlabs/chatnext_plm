@@ -1,0 +1,68 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""The ECO form offers Refresh Impact; release needs the summary it stores."""
+import json
+import pathlib
+import shutil
+import subprocess
+import unittest
+
+SCRIPT = (pathlib.Path(__file__).resolve().parent.parent
+          / "chatnext_plm" / "chatnext_plm" / "doctype" / "plm_eco" / "plm_eco.js")
+
+# Loads the form script with a stubbed desk, runs refresh and clicks what it added.
+HARNESS = r"""
+const [script, scenario] = process.argv.slice(1);
+const { state, isNew = false, write = 1, dirty = false } = JSON.parse(scenario);
+const seen = { buttons: [], calls: [], messages: [], reloads: 0 };
+let handlers;
+global.__ = (text) => text;
+global.frappe = {
+  ui: { form: { on: (doctype, h) => { seen.doctype = doctype; handlers = h; } } },
+  utils: { escape_html: (s) => s.replace(/</g, "&lt;") },
+  msgprint: (m) => seen.messages.push(m),
+  call: (opts) => { seen.calls.push([opts.method, opts.args]);
+                    return Promise.resolve({ message: { summary: "Open work orders: <1>" } }); },
+};
+const clicks = [];
+const frm = {
+  doc: { name: "ECO-1", state }, perm: [{ write }],
+  is_new: () => isNew, is_dirty: () => dirty,
+  reload_doc: () => { seen.reloads += 1; },
+  add_custom_button: (label, fn) => { seen.buttons.push(label); clicks.push(fn); },
+};
+require(script);
+handlers.refresh(frm);
+Promise.all(clicks.map((fn) => fn())).then(() => console.log(JSON.stringify(seen)));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class TestEcoForm(unittest.TestCase):
+    def run_form(self, **scenario):
+        out = subprocess.run(["node", "-e", HARNESS, str(SCRIPT), json.dumps(scenario)],
+                             capture_output=True, text=True, check=True).stdout
+        return json.loads(out)
+
+    def test_refresh_impact_computes_shows_and_reloads(self):
+        for state in ("Draft", "In Approval", "Approved"):
+            seen = self.run_form(state=state)
+            self.assertEqual((seen["doctype"], seen["buttons"]), ("PLM ECO", ["Refresh Impact"]), state)
+            self.assertEqual(seen["calls"], [["chatnext_plm.chatnext_plm.impact.refresh_impact",
+                                              {"name": "ECO-1"}]])
+            self.assertIn("Open work orders: &lt;1>", seen["messages"][0]["message"])
+            self.assertEqual(seen["reloads"], 1)
+
+    def test_no_button_where_the_server_would_refuse(self):
+        for scenario in ({"state": "Released"}, {"state": "Cancelled"},
+                         {"state": "Draft", "isNew": True}, {"state": "Draft", "write": 0}):
+            self.assertEqual(self.run_form(**scenario)["buttons"], [], scenario)
+
+    def test_unsaved_changes_are_not_thrown_away(self):
+        seen = self.run_form(state="Draft", dirty=True)
+        self.assertEqual((seen["calls"], seen["reloads"]), ([], 0))
+        self.assertIn("Save", seen["messages"][0])
+
+
+if __name__ == "__main__":
+    unittest.main()
