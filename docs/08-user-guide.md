@@ -4,7 +4,7 @@
 1. `bench get-app <repo-url>` then `bench --site <site> install-app chatnext_plm` (needs ERPNext v15).
 2. Assign PLM roles to users (Engineer, Approver, Manager, Planner, Quality Manager, Supplier, Document Controller, Viewer, Administrator). Each role lands on its own Studio home page.
 3. Open **PLM Settings** to tune reminders (stale check-out days, approval reminder days) and switch ERPNext release sync on or off.
-4. Existing ERPNext Items and BOMs are brought under PLM control with the Manager/Administrator adopt action (dry run first; repeating it changes nothing).
+4. Existing ERPNext Items and BOMs are brought under PLM control with the Manager/Administrator adopt action (dry run first). Each run adopts up to `limit` new Items, so repeat it until the preview shows nothing new. PLM keeps one BOM per revision: the default (else active) ERPNext BOM is adopted and the others are listed as skipped, as are variants and part numbers PLM already holds.
 
 ## Everyday tasks
 - **Revise an item**: create a PLM Item Revision (next letter is assigned automatically), edit while Draft, submit for review. Only one revision per item is Released at a time.

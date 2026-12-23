@@ -59,12 +59,44 @@ class TestAdoption(unittest.TestCase):
             [item("FG-1")],
             [bom("B1", "FG-1", [("EXT", 1)], docstatus=0), bom("B2", "NOPE", []),
              bom("B3", "FG-1", [("EXT", 1)], is_active=0), bom("B4", "FG-1", [("EXT", 3)])])
-        self.assertEqual([b["erpnext_bom"] for b in p["boms"]], ["B3", "B4"])
-        self.assertEqual(p["boms"][0]["state"], "Obsolete")
-        self.assertEqual(p["boms"][0]["lines"][0]["component"], "EXT")  # non-PLM part stays an Item
-        self.assertEqual(len({b["name"] for b in p["boms"]}), 2)
+        # One PLM BOM per revision: the active ERPNext BOM wins over the inactive one.
+        self.assertEqual([b["erpnext_bom"] for b in p["boms"]], ["B4"])
+        line = p["boms"][0]["lines"][0]
+        self.assertEqual((line["component"], line["component_type"]), ("EXT", "Item"))
         reasons = {s["name"]: s["reason"] for s in p["skipped"]}
         self.assertEqual(reasons["B1"], "not submitted")
+
+    def test_default_bom_preferred_and_name_follows_doctype_rule(self):
+        p = adoption.plan_adoption(
+            [item("FG-1"), item("RAW-1")],
+            [bom("B1", "FG-1", [("RAW-1", 1)], is_default=1), bom("B2", "FG-1", [("RAW-1", 2)])])
+        self.assertEqual([(b["name"], b["erpnext_bom"]) for b in p["boms"]], [("BOM-FG-1-A", "B1")])
+        self.assertEqual(p["boms"][0]["lines"][0]["component_type"], "PLM Item Revision")
+
+    def test_existing_part_and_existing_bom_are_not_duplicated(self):
+        p = adoption.plan_adoption(
+            [item("FG-1"), item("NEW")], [bom("B1", "NEW", [("EXT", 1)])],
+            linked_items={"NEW": "NEW-B"}, existing_parts=["FG-1", "NEW"],
+            revisions_with_bom=["NEW-B"])
+        self.assertEqual(adoption.summarize(p), {"revisions": 0, "boms": 0, "skipped": 3})
+
+    def test_batches_progress_and_boms_wait_for_components(self):
+        items = [item("A-FG"), item("B-RAW")]
+        boms = [bom("B1", "A-FG", [("B-RAW", 1)])]
+        first = adoption.plan_adoption(items, boms, limit=1)
+        self.assertEqual([r["part_number"] for r in first["revisions"]], ["A-FG"])
+        self.assertEqual(first["boms"], [])
+        second = adoption.plan_adoption(
+            [dict(items[0], plm_item_revision="A-FG-A"), items[1]], boms,
+            linked_items={"A-FG": "A-FG-A"}, existing_parts=["A-FG"], limit=1)
+        self.assertEqual([r["part_number"] for r in second["revisions"]], ["B-RAW"])
+        self.assertEqual(second["boms"][0]["lines"][0]["component"], "B-RAW-A")
+
+    def test_unusable_boms_are_skipped(self):
+        p = adoption.plan_adoption(
+            [item("FG-1"), item("FG-2"), item("FG-3")],
+            [bom("B1", "FG-1", []), bom("B2", "FG-2", [("EXT", 0)]), bom("B3", "FG-3", [("FG-3", 1)])])
+        self.assertEqual(p["boms"], [])
 
     def test_deterministic_order(self):
         a = adoption.plan_adoption(self.items, self.boms)
