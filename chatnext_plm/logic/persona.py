@@ -9,7 +9,8 @@ from datetime import datetime
 
 Persona = namedtuple("Persona", "key title role home_page workspace priority")
 
-STUDIO_ROUTE_PREFIX = "/studio/"
+# Route of the exported Studio app; each persona page sits at /<app>/<persona key>.
+STUDIO_APP_ROUTE = "plm"
 
 # priority: lower wins when a user holds several persona roles.
 PERSONAS = (
@@ -33,9 +34,13 @@ ECO_OPEN_STATES = ("Submitted", "In Approval", "Approved")
 DECISIONS = ("Approved", "Rejected")
 
 
+def page_route(p):
+    return "/%s/%s" % (STUDIO_APP_ROUTE, p.key)
+
+
 def role_home_page_map():
     """Mapping for the role_home_page hook."""
-    return {p.role: STUDIO_ROUTE_PREFIX + p.home_page for p in PERSONAS}
+    return {p.role: page_route(p) for p in PERSONAS}
 
 
 def resolve_persona(roles):
@@ -48,7 +53,7 @@ def resolve_persona(roles):
 
 def home_route_for(roles):
     p = resolve_persona(roles)
-    return STUDIO_ROUTE_PREFIX + p.home_page if p else None
+    return page_route(p) if p else None
 
 
 def has_any_role(roles, allowed):

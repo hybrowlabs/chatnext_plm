@@ -36,8 +36,8 @@ class TestLanding(unittest.TestCase):
         self.assertEqual(hook_value("role_home_page"), persona.role_home_page_map())
 
     def test_priority(self):
-        self.assertEqual(persona.home_route_for(["PLM Viewer", "PLM Engineer"]), "/studio/plm-engineer-home")
-        self.assertEqual(persona.home_route_for(["PLM Engineer", "PLM Manager"]), "/studio/plm-manager-home")
+        self.assertEqual(persona.home_route_for(["PLM Viewer", "PLM Engineer"]), "/plm/engineer")
+        self.assertEqual(persona.home_route_for(["PLM Engineer", "PLM Manager"]), "/plm/manager")
         self.assertIsNone(persona.home_route_for(["Guest"]))
 
     def test_roles_exist_in_fixture(self):
@@ -168,18 +168,6 @@ class TestFixtures(unittest.TestCase):
                 tree = ast.parse(open(path).read())
                 f = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn][0]
                 self.assertIn("whitelist", ast.unparse(f.decorator_list[0]))
-
-    def test_studio_pages(self):
-        pages = load(os.path.join(APP, "fixtures", "studio_page.json"))
-        self.assertEqual({p["name"] for p in pages}, {p.home_page for p in persona.PERSONAS})
-        for p in pages:
-            self.assertIn("UNVERIFIED", p["chatnext_note"])
-            for b in p["blocks"]:
-                m = b["props"].get("method")
-                if m:
-                    mod, fn = m.rsplit(".", 1)
-                    src = open(os.path.join(ROOT, *mod.split(".")) + ".py").read()
-                    self.assertIn("def %s(" % fn, src)
 
     def test_supplier_share_doctype(self):
         d = load(os.path.join(APP, "chatnext_plm", "doctype", "plm_supplier_share", "plm_supplier_share.json"))

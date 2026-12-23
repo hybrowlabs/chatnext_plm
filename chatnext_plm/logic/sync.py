@@ -115,7 +115,7 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
             unresolved.append(line["component"])
             continue
         items.append({"item_code": code, "qty": float(line.get("qty", 1) or 0),
-                      "uom": line.get("uom"), "scrap": float(line.get("scrap_percent", 0) or 0),
+                      "uom": line.get("uom"), "plm_scrap_percent": float(line.get("scrap_percent", 0) or 0),
                       "idx": i})
     if unresolved:
         return {"action": "blocked", "payload": None, "previous": None,

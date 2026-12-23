@@ -25,5 +25,5 @@ runs the suite with the coverage floor.
 - Installing the app (`bench get-app`, `bench install-app`), migrate, fixtures import.
 - Controller hooks against a database, real permission evaluation, Workflow transitions.
 - Sync into ERPNext Item/BOM, Work Order and stock queries, background jobs, scheduler.
-- Studio page import and rendering, Workspace and dashboard rendering.
+- Studio app import, page rendering, row and button scripts, role landing, Workspace and dashboard rendering.
 - CAD viewer in a browser, and CAD files read through the File DocType.

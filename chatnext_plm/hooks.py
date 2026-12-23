@@ -41,7 +41,6 @@ fixtures = [
     {"dt": "Workflow State", "filters": [["name", "in", ["Draft", "Submitted", "In Approval", "Approved", "Released", "Rejected", "Cancelled", "In Review", "Obsolete"]]]},
     {"dt": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Cancel", "Approve", "Reject", "Release", "Reopen", "Submit for Review", "Return to Draft", "Obsolete"]]]},
     {"dt": "Workflow", "filters": [["name", "in", ["PLM ECO Workflow", "PLM Item Revision Workflow"]]]},
-    {"dt": "Studio Page", "filters": [["name", "like", "plm-%"]]},
 ]
 
 app_include_js = "/assets/chatnext_plm/js/cad_viewer.js"
@@ -74,19 +73,19 @@ plm_sync_handlers = {
     "PLM Item Revision": "chatnext_plm.integration.service.sync_item_revision",
     "PLM BOM": "chatnext_plm.integration.service.sync_bom",
 }
-# Studio page routes per persona; tests check this against logic/persona.py.
-# Frappe picks the first matching role of the user, so /api/method/
-# chatnext_plm.api.common.get_my_home resolves the priority for multi-role users.
+# Landing pages in the exported Studio app (studio/plm/); tests check this against
+# logic/persona.py. Frappe picks the first matching role of the user, so
+# /api/method/chatnext_plm.api.common.get_my_home resolves the priority for multi-role users.
 role_home_page = {
-    "PLM Administrator": "/studio/plm-admin-home",
-    "PLM Manager": "/studio/plm-manager-home",
-    "PLM Approver": "/studio/plm-approver-home",
-    "PLM Engineer": "/studio/plm-engineer-home",
-    "PLM Document Controller": "/studio/plm-doccontrol-home",
-    "PLM Planner": "/studio/plm-planner-home",
-    "PLM Quality Manager": "/studio/plm-quality-home",
-    "PLM Supplier": "/studio/plm-supplier-home",
-    "PLM Viewer": "/studio/plm-viewer-home",
+    "PLM Administrator": "/plm/admin",
+    "PLM Manager": "/plm/manager",
+    "PLM Approver": "/plm/approver",
+    "PLM Engineer": "/plm/engineer",
+    "PLM Document Controller": "/plm/doccontrol",
+    "PLM Planner": "/plm/planner",
+    "PLM Quality Manager": "/plm/quality",
+    "PLM Supplier": "/plm/supplier",
+    "PLM Viewer": "/plm/viewer",
 }
 
 permission_query_conditions = {

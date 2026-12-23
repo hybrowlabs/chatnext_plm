@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 
-"""Custom Field definitions added to ERPNext Item and BOM (docs/03 section 2).
+"""Custom Field definitions added to ERPNext Item, BOM and BOM Item (docs/03 section 2).
 
 Single source for ``fixtures/custom_field.json`` and ``install.py``.
 """
@@ -32,4 +32,6 @@ def custom_fields():
         _f("BOM", "plm_bom", "PLM BOM", "Link", "plm_section", options="PLM BOM",
            search_index=1),
         _f("BOM", "plm_revision_label", "PLM Revision", "Data", "plm_bom"),
+        # ERPNext has no per-line scrap field; kept for reference, quantities are unchanged.
+        _f("BOM Item", "plm_scrap_percent", "PLM Scrap %", "Percent", "qty"),
     ]

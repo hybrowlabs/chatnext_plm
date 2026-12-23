@@ -1,0 +1,135 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+"""The exported Studio app under studio/ follows the v16 standard-app format."""
+import ast
+import glob
+import json
+import os
+import unittest
+
+from chatnext_plm.logic import persona, studio_pages
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP_DIR = os.path.join(ROOT, "studio", "plm")
+
+
+def load(path):
+    with open(path) as handle:
+        return json.load(handle)
+
+
+def scrub(text):
+    return text.replace(" ", "_").replace("-", "_").lower()
+
+
+def pages():
+    return {p: load(p) for p in glob.glob(os.path.join(APP_DIR, "studio_page", "*", "*.json"))}
+
+
+def walk(block):
+    yield block
+    for child in block.get("children", []):
+        yield from walk(child)
+    for slot in block.get("componentSlots", {}).values():
+        for child in slot["slotContent"]:
+            yield from walk(child)
+
+
+def blocks(page):
+    for root in page["blocks"]:
+        yield from walk(root)
+
+
+def scripts(page):
+    for block in blocks(page):
+        for event in block.get("componentEvents", {}).values():
+            yield event["script"]
+
+
+def whitelisted(method):
+    module, name = method.rsplit(".", 1)
+    with open(os.path.join(ROOT, *module.split(".")) + ".py") as handle:
+        tree = ast.parse(handle.read())
+    return any(
+        isinstance(node, ast.FunctionDef) and node.name == name
+        and any("whitelist" in ast.unparse(d) for d in node.decorator_list)
+        for node in tree.body)
+
+
+class TestStudioApp(unittest.TestCase):
+    def test_app_record(self):
+        app = load(os.path.join(APP_DIR, "plm.json"))
+        self.assertEqual(
+            (app["doctype"], app["name"], app["route"], app["is_standard"], app["frappe_app"]),
+            ("Studio App", "plm", "plm", 1, "chatnext_plm"))
+        self.assertIn(app["app_home"], {p["page_name"] for p in pages().values()})
+
+    def test_one_published_page_per_persona(self):
+        found = {p["page_name"]: p for p in pages().values()}
+        self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS})
+        for who in persona.PERSONAS:
+            page = found[who.home_page]
+            self.assertEqual(persona.home_route_for([who.role]), "/plm" + page["route"])
+            self.assertEqual(
+                (page["published"], page.get("allow_guest", 0), page["studio_app"], page["is_standard"]),
+                (1, 0, "plm", 1))
+
+    def test_file_names_follow_the_page_title(self):
+        for path, page in pages().items():
+            stem = scrub(page["page_title"])
+            self.assertEqual(path.split(os.sep)[-2:], [stem, stem + ".json"])
+            self.assertEqual(page["name"], stem)
+
+    def test_block_tree(self):
+        for page in pages().values():
+            self.assertEqual(len(page["blocks"]), 1)
+            self.assertEqual(page["blocks"][0]["componentId"], "root")
+            self.assertEqual(page["blocks"][0]["originalElement"], "body")
+            ids = [b["componentId"] for b in blocks(page)]
+            self.assertEqual(len(ids), len(set(ids)), page["page_name"])
+            for block in blocks(page):
+                self.assertEqual(block.get("originalElement") is not None,
+                                 block["componentName"] == "div", block["componentId"])
+
+    def test_resources_call_whitelisted_methods(self):
+        for page in pages().values():
+            self.assertTrue(page["resources"], page["page_name"])
+            for resource in page["resources"]:
+                self.assertEqual((resource["resource_type"], resource["auto"]), ("API Resource", 1))
+                self.assertTrue(whitelisted(resource["url"]), resource["url"])
+                json.loads(resource.get("params") or "{}")
+            for script in scripts(page):
+                for method in [s for s in script.split("'") if s.startswith("chatnext_plm.")]:
+                    self.assertTrue(whitelisted(method), method)
+
+    def test_every_list_has_empty_and_error_states(self):
+        for page in pages().values():
+            conditions = " ".join(b.get("visibilityCondition", "") for b in blocks(page))
+            for block in blocks(page):
+                if block["componentName"] != "ListRows":
+                    continue
+                source = block["componentProps"]["items"].strip("{} ").split(".")[0]
+                self.assertIn("%s.fetched" % source, conditions, page["page_name"])
+                self.assertIn("%s.error" % source, conditions, page["page_name"])
+
+    def test_personas_without_desk_access_get_no_desk_links(self):
+        roles = load(os.path.join(ROOT, "chatnext_plm", "fixtures", "role.json"))
+        no_desk = {r["role_name"] for r in roles if not r.get("desk_access")}
+        found = {p["page_name"]: p for p in pages().values()}
+        for who in persona.PERSONAS:
+            if who.role in no_desk:
+                self.assertNotIn("/desk/", " ".join(scripts(found[who.home_page])))
+
+    def test_committed_files_match_the_page_definitions(self):
+        for relative, content in studio_pages.files().items():
+            with open(os.path.join(ROOT, relative)) as handle:
+                self.assertEqual(handle.read(), content, "run scripts/build_studio.py")
+        self.assertEqual(len(pages()) + 1, len(studio_pages.files()))
+
+    def test_old_fixture_is_gone(self):
+        self.assertFalse(os.path.exists(
+            os.path.join(ROOT, "chatnext_plm", "fixtures", "studio_page.json")))
+
+
+if __name__ == "__main__":
+    unittest.main()

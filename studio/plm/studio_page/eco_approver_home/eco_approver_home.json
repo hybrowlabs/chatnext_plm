@@ -1,0 +1,401 @@
+{
+ "allow_guest": 0,
+ "blocks": [
+  {
+   "baseStyles": {
+    "display": "flex",
+    "flexDirection": "column",
+    "flexShrink": 0,
+    "height": "100%",
+    "overflowX": "hidden",
+    "width": "inherit"
+   },
+   "blockName": "body",
+   "children": [
+    {
+     "baseStyles": {
+      "alignItems": "center",
+      "borderBottomWidth": "1px",
+      "borderColor": "var(--outline-gray-1)",
+      "display": "flex",
+      "flexDirection": "row",
+      "gap": "8px",
+      "justifyContent": "space-between",
+      "padding": "12px 20px",
+      "width": "100%"
+     },
+     "children": [
+      {
+       "baseStyles": {
+        "color": "var(--ink-gray-8)"
+       },
+       "componentId": "TextBlock-1",
+       "componentName": "TextBlock",
+       "componentProps": {
+        "fontSize": "text-xl",
+        "text": "ECO approver"
+       }
+      },
+      {
+       "componentEvents": {
+        "click": {
+         "action": "Run Script",
+         "event": "click",
+         "script": "window.location.assign('/desk/plm-eco')"
+        }
+       },
+       "componentId": "Button-2",
+       "componentName": "Button",
+       "componentProps": {
+        "label": "Open change orders",
+        "variant": "solid"
+       }
+      }
+     ],
+     "componentId": "div-30",
+     "componentName": "div",
+     "originalElement": "div"
+    },
+    {
+     "baseStyles": {
+      "display": "flex",
+      "flexDirection": "column",
+      "gap": "24px",
+      "margin": "0 auto",
+      "maxWidth": "896px",
+      "padding": "24px 20px",
+      "width": "100%"
+     },
+     "children": [
+      {
+       "baseStyles": {
+        "display": "flex",
+        "flexDirection": "row",
+        "flexWrap": "wrap",
+        "gap": "12px",
+        "width": "100%"
+       },
+       "children": [
+        {
+         "baseStyles": {
+          "flex": "1 1 200px"
+         },
+         "componentId": "NumberCard-3",
+         "componentName": "NumberCard",
+         "componentProps": {
+          "title": "Waiting for me",
+          "value": "{{ waiting.data?.value ?? 0 }}"
+         },
+         "visibilityCondition": "waiting.fetched"
+        },
+        {
+         "baseStyles": {
+          "flex": "1 1 200px"
+         },
+         "componentId": "NumberCard-4",
+         "componentName": "NumberCard",
+         "componentProps": {
+          "title": "Oldest, in days",
+          "value": "{{ oldest.data?.value ?? 0 }}"
+         },
+         "visibilityCondition": "oldest.fetched"
+        }
+       ],
+       "componentId": "div-5",
+       "componentName": "div",
+       "originalElement": "div"
+      },
+      {
+       "baseStyles": {
+        "display": "flex",
+        "flexDirection": "column",
+        "gap": "8px",
+        "width": "100%"
+       },
+       "children": [
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-8)"
+         },
+         "componentId": "TextBlock-26",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-lg",
+          "text": "My approval queue"
+         }
+        },
+        {
+         "baseStyles": {
+          "width": "100%"
+         },
+         "children": [
+          {
+           "children": [
+            {
+             "children": [
+              {
+               "baseStyles": {
+                "color": "var(--ink-gray-6)"
+               },
+               "componentId": "TextBlock-6",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-sm",
+                "text": "Change order"
+               }
+              }
+             ],
+             "componentId": "ListHeaderCell-7",
+             "componentName": "ListHeaderCell"
+            },
+            {
+             "children": [
+              {
+               "baseStyles": {
+                "color": "var(--ink-gray-6)"
+               },
+               "componentId": "TextBlock-8",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-sm",
+                "text": "Type"
+               }
+              }
+             ],
+             "componentId": "ListHeaderCell-9",
+             "componentName": "ListHeaderCell"
+            },
+            {
+             "children": [
+              {
+               "baseStyles": {
+                "color": "var(--ink-gray-6)"
+               },
+               "componentId": "TextBlock-10",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-sm",
+                "text": "Priority"
+               }
+              }
+             ],
+             "componentId": "ListHeaderCell-11",
+             "componentName": "ListHeaderCell"
+            },
+            {
+             "children": [
+              {
+               "baseStyles": {
+                "color": "var(--ink-gray-6)"
+               },
+               "componentId": "TextBlock-12",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-sm",
+                "text": "Days"
+               }
+              }
+             ],
+             "componentId": "ListHeaderCell-13",
+             "componentName": "ListHeaderCell"
+            }
+           ],
+           "componentId": "ListHeader-24",
+           "componentName": "ListHeader"
+          },
+          {
+           "componentId": "ListRows-23",
+           "componentName": "ListRows",
+           "componentProps": {
+            "items": "{{ queue.data || [] }}"
+           },
+           "componentSlots": {
+            "default": {
+             "slotContent": [
+              {
+               "children": [
+                {
+                 "children": [
+                  {
+                   "baseStyles": {
+                    "color": "var(--ink-gray-8)"
+                   },
+                   "componentId": "TextBlock-14",
+                   "componentName": "TextBlock",
+                   "componentProps": {
+                    "fontSize": "text-base",
+                    "text": "{{ item.title }}"
+                   }
+                  }
+                 ],
+                 "componentId": "ListCell-15",
+                 "componentName": "ListCell"
+                },
+                {
+                 "children": [
+                  {
+                   "baseStyles": {
+                    "color": "var(--ink-gray-8)"
+                   },
+                   "componentId": "TextBlock-16",
+                   "componentName": "TextBlock",
+                   "componentProps": {
+                    "fontSize": "text-base",
+                    "text": "{{ item.eco_type }}"
+                   }
+                  }
+                 ],
+                 "componentId": "ListCell-17",
+                 "componentName": "ListCell"
+                },
+                {
+                 "children": [
+                  {
+                   "baseStyles": {
+                    "color": "var(--ink-gray-8)"
+                   },
+                   "componentId": "TextBlock-18",
+                   "componentName": "TextBlock",
+                   "componentProps": {
+                    "fontSize": "text-base",
+                    "text": "{{ item.priority }}"
+                   }
+                  }
+                 ],
+                 "componentId": "ListCell-19",
+                 "componentName": "ListCell"
+                },
+                {
+                 "children": [
+                  {
+                   "baseStyles": {
+                    "color": "var(--ink-gray-8)"
+                   },
+                   "componentId": "TextBlock-20",
+                   "componentName": "TextBlock",
+                   "componentProps": {
+                    "fontSize": "text-base",
+                    "text": "{{ item.days_waiting }}"
+                   }
+                  }
+                 ],
+                 "componentId": "ListCell-21",
+                 "componentName": "ListCell"
+                }
+               ],
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "window.location.assign('/desk/plm-eco/' + encodeURIComponent(item.name))"
+                }
+               },
+               "componentId": "ListRow-22",
+               "componentName": "ListRow",
+               "componentProps": {
+                "value": "{{ value }}"
+               }
+              }
+             ],
+             "slotName": "default"
+            }
+           }
+          }
+         ],
+         "componentId": "List-25",
+         "componentName": "List",
+         "componentProps": {
+          "columns": [
+           "minmax(0, 1fr)",
+           "minmax(0, 1fr)",
+           "minmax(0, 1fr)",
+           "minmax(0, 1fr)"
+          ],
+          "rowHeight": 44
+         },
+         "visibilityCondition": "queue.data?.length"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-5)"
+         },
+         "componentId": "TextBlock-27",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "Nothing is waiting for your decision"
+         },
+         "visibilityCondition": "queue.fetched && !queue.data?.length"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-red-5)"
+         },
+         "componentId": "TextBlock-28",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "Could not load this list. Reload the page to try again."
+         },
+         "visibilityCondition": "queue.error"
+        }
+       ],
+       "componentId": "div-29",
+       "componentName": "div",
+       "originalElement": "div"
+      }
+     ],
+     "componentId": "div-31",
+     "componentName": "div",
+     "originalElement": "div"
+    }
+   ],
+   "componentId": "root",
+   "componentName": "div",
+   "originalElement": "body"
+  }
+ ],
+ "doctype": "Studio Page",
+ "frappe_app": "chatnext_plm",
+ "is_standard": 1,
+ "modified": "2026-12-23 00:00:00.000000",
+ "name": "eco_approver_home",
+ "page_name": "plm-approver-home",
+ "page_title": "ECO approver home",
+ "published": 1,
+ "resources": [
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 1,
+   "method": "GET",
+   "params": "",
+   "resource_name": "waiting",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.approver.card_waiting_for_me"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 2,
+   "method": "GET",
+   "params": "",
+   "resource_name": "oldest",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.approver.card_oldest_waiting_days"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 3,
+   "method": "GET",
+   "params": "",
+   "resource_name": "queue",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.approver.get_queue"
+  }
+ ],
+ "route": "/approver",
+ "studio_app": "plm",
+ "variables": []
+}
