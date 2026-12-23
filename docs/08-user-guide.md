@@ -1,0 +1,23 @@
+# Chatnext PLM user guide
+
+## Setup
+1. `bench get-app <repo-url>` then `bench --site <site> install-app chatnext_plm` (needs ERPNext v15).
+2. Assign PLM roles to users (Engineer, Approver, Manager, Planner, Quality Manager, Supplier, Document Controller, Viewer, Administrator). Each role lands on its own Studio home page.
+3. Open **PLM Settings** to tune reminders (stale check-out days, approval reminder days) and switch ERPNext release sync on or off.
+4. Existing ERPNext Items and BOMs are brought under PLM control with the Manager/Administrator adopt action (dry run first; repeating it changes nothing).
+
+## Everyday tasks
+- **Revise an item**: create a PLM Item Revision (next letter is assigned automatically), edit while Draft, submit for review. Only one revision per item is Released at a time.
+- **Build a BOM**: create a PLM BOM with lines; cycles are rejected on save. Use the *PLM Where Used* and *PLM BOM Compare* reports to inspect structures.
+- **Change something released**: raise a PLM ECO, list affected items, refresh impact (open Work Orders and stock), collect approvals. Release applies the new revisions and BOMs, obsoletes the replaced ones and queues the ERPNext sync.
+- **Controlled documents**: check out a PLM Document, upload the new file, check in to create a version. Stale check-outs trigger a daily reminder; Managers and Document Controllers can force check-in.
+- **Suppliers** see only Released documents shared with them.
+
+## Reports
+PLM ECO History (audit), PLM Open ECOs, PLM Superseded BOM Work Orders (open Work Orders still on an obsolete BOM), PLM Where Used, PLM BOM Compare.
+
+## Sync problems
+Check **PLM Sync Log**. Failed syncs retry hourly with back-off; a daily drift check compares PLM with ERPNext. Fix the cause (for example a missing Item Group) and the next retry succeeds.
+
+## Tests
+See `tests/README.md`. The suite runs without a site; Studio page import and ERPNext sync need a real bench.
