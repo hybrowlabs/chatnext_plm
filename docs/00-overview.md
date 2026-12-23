@@ -1,6 +1,6 @@
 # 00 – Overview
 
-Chatnext PLM is a Frappe app for product lifecycle management that integrates with ERPNext (Item, BOM, Work Order, Stock). This is the specification phase: no product code is written, and nothing is copied from OdooPLM, Odoo PLM, Cascadia-App or any other source (licence decision pending, see 05).
+Chatnext PLM is a Frappe app for product lifecycle management that integrates with ERPNext (Item, BOM, Work Order, Stock). This is the specification phase: no product code is written, and all specifications are original. The app is released under AGPL-3.0.
 
 ## Problem
 
