@@ -9,6 +9,7 @@
 a geometry kernel, so STEP yields metadata and assembly structure only.
 """
 
+import io
 import math
 import re
 import struct
@@ -17,6 +18,9 @@ MAX_BYTES = 25 * 1024 * 1024
 MAX_TRIANGLES = 40000
 MAX_SEGMENTS = 40000
 MAX_LISTED = 200
+# Parsing stops here, so a small file cannot expand without bound.
+MAX_PARSED = 1000000
+MAX_ENTITY_CODES = 200000
 EXTENSIONS = {"stl": "STL", "obj": "OBJ", "dxf": "DXF", "stp": "STEP", "step": "STEP"}
 DXF_UNITS = {1: "in", 2: "ft", 4: "mm", 5: "cm", 6: "m"}
 
@@ -31,6 +35,39 @@ def format_of(filename):
     return EXTENSIONS.get(name.rsplit(".", 1)[-1].lower()) if "." in name else None
 
 
+class _Shapes:
+    """Counts and bounds every shape but keeps only an even sample of them."""
+
+    def __init__(self, limit):
+        self.limit, self.count, self.stride, self.kept = limit, 0, 1, []
+        self.low, self.high = [math.inf] * 3, [-math.inf] * 3
+
+    def append(self, shape):
+        if self.count >= MAX_PARSED:
+            raise CadError("The model has too much geometry to parse.")
+        for i, value in enumerate(shape):
+            if not math.isfinite(value):
+                raise CadError("The file contains invalid coordinates.")
+            axis = i % 3
+            if value < self.low[axis]:
+                self.low[axis] = value
+            if value > self.high[axis]:
+                self.high[axis] = value
+        if not self.count % self.stride:
+            self.kept.append(shape)
+            if len(self.kept) > self.limit:
+                del self.kept[1::2]
+                self.stride *= 2
+        self.count += 1
+
+    def extend(self, shapes):
+        for shape in shapes:
+            self.append(shape)
+
+    def flat(self):
+        return [value for shape in self.kept for value in shape]
+
+
 def parse(filename, data):
     fmt = format_of(filename)
     if not fmt:
@@ -39,21 +76,20 @@ def parse(filename, data):
         raise CadError("The file is too large to parse.")
     parser = {"STL": _stl, "OBJ": _obj, "DXF": _dxf, "STEP": _step}[fmt]
     try:
-        result = parser(data)
-    except (ValueError, IndexError, struct.error, RecursionError):
+        triangles, segments = _Shapes(MAX_TRIANGLES), _Shapes(MAX_SEGMENTS)
+        result = parser(data, triangles, segments)
+    except (ValueError, LookupError, ArithmeticError, struct.error, RecursionError):
         raise CadError("The %s file is malformed." % fmt)
-    return _finish(fmt, result)
+    return _finish(fmt, result, triangles, segments)
 
 
-def _finish(fmt, result):
-    triangles = result.pop("triangles", [])
-    segments = result.pop("segments", [])
-    bbox = _bbox(triangles + segments)
-    summary = {"format": fmt, "triangle_count": len(triangles), "segment_count": len(segments),
-               "bounding_box": bbox, "units": None, "parts": [], "assembly": [], "notes": []}
+def _finish(fmt, result, triangles, segments):
+    summary = {"format": fmt, "triangle_count": triangles.count, "segment_count": segments.count,
+               "bounding_box": _bbox(triangles, segments), "units": None,
+               "parts": [], "assembly": [], "notes": []}
     summary.update(result)
-    geometry = {"triangles": _thin(triangles, MAX_TRIANGLES), "segments": _thin(segments, MAX_SEGMENTS)}
-    if len(triangles) > MAX_TRIANGLES or len(segments) > MAX_SEGMENTS:
+    geometry = {"triangles": triangles.flat(), "segments": segments.flat()}
+    if triangles.stride > 1 or segments.stride > 1:
         summary["notes"].append("The preview shows a sample of the geometry.")
     for key in ("parts", "assembly"):
         if len(summary[key]) > MAX_LISTED:
@@ -62,22 +98,11 @@ def _finish(fmt, result):
     return {"summary": summary, "geometry": geometry}
 
 
-def _thin(shapes, limit):
-    step = max(1, math.ceil(len(shapes) / limit))
-    return [value for shape in shapes[::step] for value in shape]
-
-
-def _bbox(shapes):
-    if not shapes:
+def _bbox(triangles, segments):
+    if not triangles.count + segments.count:
         return None
-    low = [math.inf] * 3
-    high = [-math.inf] * 3
-    for shape in shapes:
-        for i, value in enumerate(shape):
-            if not math.isfinite(value):
-                raise CadError("The file contains invalid coordinates.")
-            low[i % 3] = min(low[i % 3], value)
-            high[i % 3] = max(high[i % 3], value)
+    low = [min(a, b) for a, b in zip(triangles.low, segments.low)]
+    high = [max(a, b) for a, b in zip(triangles.high, segments.high)]
     return {"min": low, "max": high, "size": [h - l for l, h in zip(low, high)]}
 
 
@@ -85,32 +110,39 @@ def _text(data):
     return data.decode("utf-8", errors="replace")
 
 
-def _stl(data):
+def _lines(data):
+    """Lines decoded lazily, so large files are not split into one big list."""
+    return io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", errors="replace")
+
+
+def _stl(data, triangles, segments):
     if len(data) >= 84:
         count = struct.unpack_from("<I", data, 80)[0]
         if 84 + 50 * count == len(data):
-            return {"triangles": [struct.unpack_from("<9f", data, 96 + 50 * i) for i in range(count)]}
-    text = _text(data)
-    if not text.lstrip().lower().startswith("solid"):
+            triangles.extend(struct.unpack_from("<9f", data, 96 + 50 * i) for i in range(count))
+            return {}
+    if not data[:1024].lstrip().lower().startswith(b"solid"):
         raise CadError("The STL file is neither valid binary nor ASCII.")
     vertices = []
     parts = []
-    for line in text.splitlines():
+    for line in _lines(data):
         words = line.split()
         if not words:
             continue
         if words[0].lower() == "vertex":
             vertices.append((float(words[1]), float(words[2]), float(words[3])))
-        elif words[0].lower() == "solid" and len(words) > 1:
+            if len(vertices) == 3:
+                triangles.append(vertices[0] + vertices[1] + vertices[2])
+                vertices = []
+        elif words[0].lower() == "solid" and len(words) > 1 and len(parts) <= MAX_LISTED:
             parts.append({"name": " ".join(words[1:])})
-    if len(vertices) % 3 or not vertices:
+    if vertices or not triangles.count:
         raise CadError("The STL file has no complete triangles.")
-    return {"triangles": [vertices[i] + vertices[i + 1] + vertices[i + 2]
-                          for i in range(0, len(vertices), 3)], "parts": parts}
+    return {"parts": parts}
 
 
-def _obj(data):
-    vertices, triangles, segments, parts = [], [], [], []
+def _obj(data, triangles, segments):
+    vertices, parts = [], []
 
     def vertex(token):
         index = int(token.split("/")[0])
@@ -118,12 +150,14 @@ def _obj(data):
             raise ValueError("OBJ indices start at 1")
         return vertices[index - 1 if index > 0 else index]
 
-    for line in _text(data).splitlines():
+    for line in _lines(data):
         words = line.split()
         if not words:
             continue
         key = words[0]
         if key == "v":
+            if len(vertices) >= MAX_PARSED:
+                raise CadError("The model has too much geometry to parse.")
             vertices.append((float(words[1]), float(words[2]), float(words[3])))
         elif key == "f":
             face = [vertex(w) for w in words[1:]]
@@ -131,19 +165,46 @@ def _obj(data):
         elif key == "l":
             line_points = [vertex(w) for w in words[1:]]
             segments.extend(a + b for a, b in zip(line_points, line_points[1:]))
-        elif key == "o" and len(words) > 1:
+        elif key == "o" and len(words) > 1 and len(parts) <= MAX_LISTED:
             parts.append({"name": " ".join(words[1:])})
-    if not triangles and not segments:
+    if not triangles.count and not segments.count:
         raise CadError("The OBJ file has no faces or lines.")
-    return {"triangles": triangles, "segments": segments, "parts": parts}
+    return {"parts": parts}
 
 
 def _dxf_pairs(data):
     if data.startswith(b"AutoCAD Binary DXF"):
         raise CadError("Binary DXF is not supported; save as ASCII DXF.")
-    lines = _text(data).splitlines()
-    return [(int(lines[i]), lines[i + 1].strip()) for i in range(0, len(lines) - 1, 2)
-            if lines[i].strip()]
+    lines = iter(_lines(data))
+    for code, value in zip(lines, lines):
+        if code.strip():
+            yield int(code), value.strip()
+
+
+def _dxf_entities(data, header):
+    """Yield (type, [(code, value)]) one entity at a time; fill in the header."""
+    section, naming, variable, entity = None, False, None, None
+    for code, value in _dxf_pairs(data):
+        if naming:
+            section, naming = value, False
+        elif variable == "$INSUNITS":
+            header["units"] = DXF_UNITS.get(int(value))
+        variable = value if code == 9 else None
+        if code == 0 and value in ("SECTION", "ENDSEC"):
+            if entity:
+                yield entity
+            entity, section, naming = None, None, value == "SECTION"
+        elif section == "ENTITIES":
+            if code == 0:
+                if entity:
+                    yield entity
+                entity = (value, [])
+            elif entity:
+                if len(entity[1]) >= MAX_ENTITY_CODES:
+                    raise CadError("A DXF entity is too large to parse.")
+                entity[1].append((code, value))
+    if entity:
+        yield entity
 
 
 def _point(codes, offset=0):
@@ -162,27 +223,11 @@ def _arc(codes, start, end):
     return [a + b for a, b in zip(points, points[1:])]
 
 
-def _dxf(data):
-    pairs = _dxf_pairs(data)
-    units = None
-    section = None
-    entities = []  # (type, [(code, value)])
-    for i, (code, value) in enumerate(pairs):
-        if code == 9 and value == "$INSUNITS" and i + 1 < len(pairs):
-            units = DXF_UNITS.get(int(pairs[i + 1][1]))
-        if code == 0 and value == "SECTION":
-            section = pairs[i + 1][1] if i + 1 < len(pairs) else None
-        elif code == 0 and value == "ENDSEC":
-            section = None
-        elif section == "ENTITIES":
-            if code == 0:
-                entities.append((value, []))
-            elif entities:
-                entities[-1][1].append((code, value))
-
-    segments, triangles, skipped = [], [], {}
+def _dxf(data, triangles, segments):
+    header, skipped, seen = {}, {}, False
     polyline, closed = None, False
-    for kind, items in entities:
+    for kind, items in _dxf_entities(data, header):
+        seen = True
         codes = dict(items)
         if kind == "LINE":
             segments.append(_point(codes) + _point(codes, 1))
@@ -201,6 +246,8 @@ def _dxf(data):
         elif kind == "POLYLINE":
             polyline, closed = [], bool(int(codes.get(70, 0)) & 1)
         elif kind == "VERTEX" and polyline is not None:
+            if len(polyline) >= MAX_ENTITY_CODES:
+                raise CadError("A DXF entity is too large to parse.")
             polyline.append(_point(codes))
         elif kind == "SEQEND" and polyline is not None:
             if closed and polyline:
@@ -215,12 +262,12 @@ def _dxf(data):
                 triangles.append(a + c + d)
         else:
             skipped[kind] = skipped.get(kind, 0) + 1
-    if not entities:
+    if not seen:
         raise CadError("The DXF file has no entities.")
     notes = []
     if skipped:
         notes.append("Not drawn: " + ", ".join("%s x%d" % kv for kv in sorted(skipped.items())))
-    return {"segments": segments, "triangles": triangles, "units": units, "notes": notes}
+    return {"units": header.get("units"), "notes": notes}
 
 
 # Strings and comments are consumed whole so that ";" inside them is ignored.
@@ -268,7 +315,7 @@ def _step_string(value):
         lambda m: bytes.fromhex(m.group(1)).decode("utf-16-be", errors="replace"), value)
 
 
-def _step(data):
+def _step(data, triangles, segments):
     text = _text(data)
     if not text.lstrip().startswith("ISO-10303-21"):
         raise CadError("Not a STEP (ISO 10303-21) file.")

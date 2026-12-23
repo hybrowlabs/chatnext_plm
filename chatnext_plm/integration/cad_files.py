@@ -37,7 +37,12 @@ def summary_json(document, file_url, checked_in_by):
         return None
     try:
         data = read_version_file(document, file_url, checked_in_by)
-        return json.dumps(cad.parse(file_url, data)["summary"])
+        summary = cad.parse(file_url, data)["summary"]
+        # Every reader of the document sees all version rows, so names taken from
+        # inside the file are left to get_preview, which checks access per version.
+        for key in ("parts", "assembly", "source_name"):
+            summary.pop(key, None)
+        return json.dumps(summary)
     except cad.CadError as e:
         return json.dumps({"error": str(e)})
     except Exception:

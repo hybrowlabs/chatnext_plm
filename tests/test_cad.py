@@ -85,6 +85,16 @@ class TestParsers(unittest.TestCase):
             with self.assertRaises(cad.CadError, msg=(name, data[:20])):
                 cad.parse(name, data)
 
+    def test_missing_codes_are_reported_not_raised(self):
+        for entity in ([0, "CIRCLE", 10, 0, 20, 0], [0, "ARC", 40, 1]):
+            with self.assertRaises(cad.CadError):
+                cad.parse("x.dxf", _dxf(entity))
+
+    def test_expansion_is_capped(self):
+        circles = [[0, "CIRCLE", 10, 0, 20, 0, 40, 1]] * (cad.MAX_PARSED // 48 + 1)
+        with self.assertRaises(cad.CadError):
+            cad.parse("x.dxf", _dxf(*circles))
+
     def test_large_mesh_is_thinned_but_counted(self):
         n = cad.MAX_TRIANGLES * 2 + 1
         data = b"\0" * 80 + struct.pack("<I", n) + struct.pack("<12fH", 0, 0, 1, *TRI, 0) * n

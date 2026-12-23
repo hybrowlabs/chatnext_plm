@@ -19,7 +19,10 @@ def get_preview(document, version=None):
     require_roles(*pm.ROLES)
     doc = frappe.get_doc("PLM Document", document)
     doc.check_permission("read")
-    wanted = int(version) if version else int(doc.version or 0)
+    try:
+        wanted = int(version) if version else int(doc.version or 0)
+    except ValueError:
+        frappe.throw(_("The document has no such version."))
     if wanted != int(doc.version or 0):
         doc.check_permission("write")
     row = next((v for v in doc.versions if int(v.version) == wanted), None)
