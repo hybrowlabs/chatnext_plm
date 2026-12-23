@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
-from chatnext_plm.logic import eco_logic
+from chatnext_plm.logic import eco_logic, eco_release
 
 
 class PLMECO(Document):
@@ -86,6 +86,9 @@ class PLMECO(Document):
 		)
 		if problems:
 			frappe.throw("<br>".join(problems), title=_("Cannot release"))
+		_rows, plan = self._release_plan()
+		if plan["errors"]:
+			frappe.throw("<br>".join(plan["errors"]), title=_("Cannot release"))
 		self.released_on = now_datetime()
 
 	def on_update(self):
@@ -93,12 +96,43 @@ class PLMECO(Document):
 		if self.state == eco_logic.RELEASED and (not before or before.state != self.state):
 			self._release_affected_items()
 
+	def _release_plan(self):
+		rows = [r.as_dict() for r in self.affected_items]
+		names = {r.get("item_revision_to") for r in rows} | {r.get("item_revision_from") for r in rows}
+		names.discard(None)
+		revisions = {}
+		parts = set()
+		for rec in frappe.get_all(
+			"PLM Item Revision", filters={"name": ["in", list(names)]},
+			fields=["name", "state", "part_number", "eco"],
+		):
+			revisions[rec.name] = dict(rec)
+			parts.add(rec.part_number)
+		if parts:
+			for rec in frappe.get_all(
+				"PLM Item Revision", filters={"part_number": ["in", list(parts)]},
+				fields=["name", "state", "part_number", "eco"],
+			):
+				revisions.setdefault(rec.name, dict(rec))
+		bom_names = {r.get("bom_to") for r in rows} | {r.get("bom_from") for r in rows}
+		bom_names.discard(None)
+		boms = {
+			b.name: dict(b)
+			for b in frappe.get_all("PLM BOM", filters={"name": ["in", list(bom_names)]}, fields=["name", "state"])
+		}
+		return rows, eco_release.plan_release(self.name, rows, revisions, boms)
+
 	def _release_affected_items(self):
-		"""Release target revisions and obsolete the revisions they replace."""
-		for row in self.affected_items:
-			frappe.db.set_value("PLM Item Revision", row.item_revision_to, {"state": "Released", "eco": self.name})
-			if row.item_revision_from:
-				frappe.db.set_value("PLM Item Revision", row.item_revision_from, "state", "Obsolete")
+		"""Release target revisions (the plan is validated at release time), then BOMs."""
+		rows, plan = self._release_plan()
+		if plan["errors"]:
+			frappe.throw("<br>".join(plan["errors"]), title=_("Cannot release"))
+		now = now_datetime()
+		for name, state in plan["revisions"].items():
+			values = {"state": state}
+			if state == "Released":
+				values.update({"released_on": now, "eco": self.name})
+			frappe.db.set_value("PLM Item Revision", name, values)
 		self._release_affected_boms()
 		for method in frappe.get_hooks("chatnext_plm_on_eco_release"):
 			frappe.get_attr(method)(self)
