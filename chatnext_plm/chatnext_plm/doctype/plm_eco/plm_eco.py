@@ -127,6 +127,10 @@ class PLMECO(Document):
 			frappe.throw("<br>".join(plan["errors"]), title=_("Cannot release"))
 		self.released_on = now_datetime()
 
+	def on_trash(self):
+		if self.state != eco_logic.DRAFT:
+			frappe.throw(_("Only a Draft ECO can be deleted; its approval history is kept."))
+
 	def on_update(self):
 		before = self.get_doc_before_save()
 		if self.state == eco_logic.RELEASED and (not before or before.state != self.state):
