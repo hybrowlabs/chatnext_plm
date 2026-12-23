@@ -1,6 +1,9 @@
 // Copyright (c) 2026, Hybrowlabs and contributors
 // License: AGPL-3.0-or-later. See LICENSE.
 
+// Matches RELEASE_ROLES in plm_document.py.
+const RELEASE_ROLES = ["PLM Manager", "PLM Document Controller", "PLM Administrator", "System Manager"];
+
 // Label and value pairs for what the file actually says.
 function cad_summary_rows(summary) {
 	const box = summary.bounding_box;
@@ -103,7 +106,9 @@ frappe.ui.form.on("PLM Document", {
 		if (/\.(stl|obj|dxf|stp|step|glb)$/i.test(frm.doc.file || "")) {
 			frm.add_custom_button(__("View CAD"), () => show_cad(frm));
 		}
-		const me = frappe.session.user;
+		// Not frm.perm: a reader gets no actions, as the server would refuse them.
+		if (!frappe.model.can_write("PLM Document")) return;
+		const canRelease = frappe.user.has_role(RELEASE_ROLES);
 		const holder = frm.doc.checked_out_by;
 		if (frm.doc.state === "Draft") {
 			if (!holder) {
@@ -125,14 +130,14 @@ frappe.ui.form.on("PLM Document", {
 					frm.call("undo_check_out").then(() => frm.reload_doc())
 				);
 			}
-			if (!holder) {
+			if (!holder && canRelease) {
 				frm.add_custom_button(__("Release"), () =>
 					frappe.confirm(__("Release this document? A released document can no longer be checked out."), () =>
 						frm.call("release").then(() => frm.reload_doc())
 					), __("Actions"));
 			}
 		}
-		if (frm.doc.state === "Released") {
+		if (frm.doc.state === "Released" && canRelease) {
 			frm.add_custom_button(__("Make Obsolete"), () =>
 					frappe.confirm(__("Make this document obsolete? This cannot be undone from the form."), () =>
 						frm.call("make_obsolete").then(() => frm.reload_doc())
