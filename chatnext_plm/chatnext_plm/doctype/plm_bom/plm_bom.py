@@ -37,6 +37,12 @@ class PLMBOM(Document):
 			frappe.throw(_("BOM cycle detected: {0}").format(" -> ".join(cycle)))
 
 	def _check_state(self):
+		if self.is_new():
+			# Adoption of existing ERPNext BOMs keeps their lifecycle state;
+			# otherwise new BOMs always start as Draft.
+			if not frappe.flags.get("plm_adopting"):
+				self.state = "Draft"
+			return
 		before = self.get_doc_before_save()
 		old = before.state if before else "Draft"
 		if old == self.state:
