@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 
 from chatnext_plm.logic import sync as plan
+from chatnext_plm.logic.sync_queue import MAX_ATTEMPTS
 
 SYNC_FLAG = "in_plm_sync"
 
@@ -32,7 +33,22 @@ def bom_on_cancel(doc, method=None):
     effect = plan.bom_cancel_effect(doc.get("plm_bom"))
     if not effect or frappe.flags.get(SYNC_FLAG):
         return
+    # Attempts are marked used up so the hourly job leaves this to a manual retry.
     frappe.db.set_value("PLM BOM", effect["plm_bom"],
-                        {"sync_status": effect["sync_status"], "sync_error": effect["sync_error"]},
+                        {"sync_status": effect["sync_status"], "sync_error": effect["sync_error"],
+                         "sync_attempts": MAX_ATTEMPTS},
                         update_modified=False)
     frappe.log_error(title="PLM drift", message="%s: %s" % (doc.name, effect["sync_error"]))
+    _notify_owner(effect["plm_bom"], effect["sync_error"])
+
+
+def _notify_owner(plm_bom, message):
+    owner = frappe.db.get_value("PLM BOM", plm_bom, "owner")
+    if not owner or owner in ("Administrator", "Guest"):
+        return
+    try:
+        frappe.sendmail(recipients=[owner], subject="%s: %s" % (plm_bom, message), message=message,
+                        reference_doctype="PLM BOM", reference_name=plm_bom)
+    except Exception:
+        # A missing mail setup must not block the cancellation in ERPNext.
+        frappe.log_error(title="PLM drift notification failed: %s" % plm_bom)

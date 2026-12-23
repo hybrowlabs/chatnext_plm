@@ -65,7 +65,7 @@ Frappe `hooks.py` mechanisms (documented at https://frappeframework.com/docs/use
 |---|---|
 | `doc_events` on `Item`: `validate` | Block direct edits to `plm_*` fields and to PLM-controlled fields of a PLM-managed Item (unless the change comes from the sync service flag). |
 | `doc_events` on `Item`: `on_trash` / `before_cancel` style checks | Prevent deletion of an Item linked to a PLM revision. |
-| `doc_events` on `BOM`: `on_submit`, `on_cancel` | If a PLM-managed BOM is cancelled in ERPNext, mark the PLM BOM `sync_status = Failed` with a drift note and notify the owner. |
+| `doc_events` on `BOM`: `on_submit`, `on_cancel` | If a PLM-managed BOM is cancelled in ERPNext, mark the PLM BOM `sync_status = Failed` with a drift note and notify the owner. It is not retried automatically; a manual retry recreates the ERPNext BOM. |
 | `doc_events` on `Work Order`: `validate` | Warn if the selected BOM is superseded (older PLM revision) and a newer released revision exists. |
 | Controller events on PLM DocTypes (`on_update_after_submit`, workflow transitions) | Trigger release actions when workflow state becomes *Released*. |
 | `frappe.enqueue` (background jobs, queue `default`) | Run sync after commit (`enqueue_after_commit`), so a failed sync never rolls back the approval. |
