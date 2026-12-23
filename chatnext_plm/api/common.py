@@ -9,3 +9,8 @@ from chatnext_plm.logic import persona
 def get_my_home():
     """Route of the caller's persona home page (highest priority role)."""
     return persona.home_route_for(frappe.get_roles())
+
+
+def has_desk_app_permission():
+    """Whether to offer the Desk app: portal users land on their Studio page instead."""
+    return frappe.db.get_value("User", frappe.session.user, "user_type") != "Website User"

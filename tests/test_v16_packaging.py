@@ -44,6 +44,8 @@ class TestV16Packaging(unittest.TestCase):
         self.assertIsNotNone(block)
         self.assertIn('"name": "chatnext_plm"', block.group(1))
         self.assertIn('"title": "Chatnext PLM"', block.group(1))
+        self.assertIn('"has_permission": "chatnext_plm.api.common.has_desk_app_permission"',
+                      block.group(1))
 
 
 class TestDeskNavigation(unittest.TestCase):
