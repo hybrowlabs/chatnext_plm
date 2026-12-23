@@ -52,7 +52,7 @@ def build_dataset(seed: int = 1, assemblies: int = 3, parts_per_assembly: int = 
             "name": make_name(pn, rev), "part_number": pn, "revision": rev,
             "title": title, "item_group": "Products", "stock_uom": "Nos",
             "state": state, "previous_revision": prev,
-            "sync_status": "Synced" if state == "Released" else "Not Synced",
+            "sync_status": "Not Synced",
         }
         data["PLM Item Revision"].append(rec)
         return rec["name"]
@@ -91,6 +91,10 @@ def build_dataset(seed: int = 1, assemblies: int = 3, parts_per_assembly: int = 
     return data
 
 
+# Fields that identify a record whose name is assigned by the site.
+NATURAL_KEYS = {"PLM Document": "doc_number", "PLM ECO": "title"}
+
+
 def load(frappe, data: dict | None = None) -> dict:
     """Insert *data* using the ``frappe`` module passed in; skip existing."""
     data = data or build_dataset()
@@ -98,11 +102,26 @@ def load(frappe, data: dict | None = None) -> dict:
     for doctype in ("PLM ECO Type", "PLM Item Revision", "PLM BOM", "PLM Document", "PLM ECO"):
         for rec in data.get(doctype, []):
             rec = dict(rec, doctype=doctype)
-            if rec.get("name") and frappe.db.exists(doctype, rec["name"]):
-                continue
             if doctype == "PLM ECO Type":
-                rec["approver_roles"] = [{"approver_role": r} for r in rec["approver_roles"]]
-            frappe.get_doc(rec).insert(ignore_permissions=True)
+                rec["type_name"] = rec.pop("name")
+                rec["approver_roles"] = [{"role": r} for r in rec["approver_roles"]]
+                existing = frappe.db.exists(doctype, rec["type_name"])
+            elif doctype in NATURAL_KEYS:
+                key = NATURAL_KEYS[doctype]
+                existing = frappe.db.exists(doctype, {key: rec[key]})
+            else:
+                existing = frappe.db.exists(doctype, rec["name"])
+            if existing:
+                continue
+            # The demo creates no users, so keep a requester only if the account exists.
+            if rec.get("requested_by") and not frappe.db.exists("User", rec["requested_by"]):
+                del rec["requested_by"]
+            # A site only accepts new records as Draft; the demo state is written afterwards.
+            state = rec.pop("state", None)
+            doc = frappe.get_doc(rec)
+            doc.insert(ignore_permissions=True)
+            if state and state != "Draft":
+                frappe.db.set_value(doctype, doc.name, {"state": state})
             created[doctype] = created.get(doctype, 0) + 1
     return created
 
