@@ -29,6 +29,8 @@ def reassign_approver(eco, approval_row, user):
     doc.check_permission("write")
     for row in doc.get("approvals"):
         if row.name == approval_row and row.decision == "Pending":
+            if row.approver_role not in frappe.get_roles(user):
+                frappe.throw("The new approver must hold the role " + row.approver_role)
             row.user = user
             frappe.flags.plm_approvals_by_server = True
             try:
