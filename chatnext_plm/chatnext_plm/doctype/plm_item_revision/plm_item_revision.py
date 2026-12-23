@@ -33,6 +33,11 @@ class PLMItemRevision(Document):
 
     def validate(self):
         if self.is_new():
+            if frappe.flags.get("plm_adopting"):
+                # Adoption of existing ERPNext records keeps their lifecycle state.
+                if self.state == "Released" and not self.released_on:
+                    self.released_on = now_datetime()
+                return
             self.state = "Draft"
             self.released_on = None
             return

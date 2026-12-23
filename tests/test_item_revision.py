@@ -95,6 +95,7 @@ class TestController(unittest.TestCase):
         fr.throw = throw
         fr.Throw = Throw
         fr.get_all = lambda dt, filters=None, pluck=None, **k: list(self.existing)
+        fr.flags = {}
         fr.has_permission = lambda *a, **k: True
         outer = self
 
@@ -138,6 +139,18 @@ class TestController(unittest.TestCase):
         d.doctype = "PLM Item Revision"
         d.autoname()
         self.assertEqual(d.name, "PN-7-C")
+
+    def test_new_record_forced_to_draft_unless_adopting(self):
+        d = self.mod.PLMItemRevision(state="Released", released_on=None)
+        d.is_new = lambda: True
+        d.validate()
+        self.assertEqual(d.state, "Draft")
+        self.fr.flags["plm_adopting"] = True
+        d = self.mod.PLMItemRevision(state="Released", released_on=None)
+        d.is_new = lambda: True
+        d.validate()
+        self.assertEqual(d.state, "Released")
+        self.assertEqual(d.released_on, "now")
 
     def test_new_revision_requires_released_source(self):
         src = _Doc(part_number="PN-7", state="Draft", revision="A", name="PN-7-A",
