@@ -1,0 +1,179 @@
+{
+ "autoname": "format:PLMDOC-{#####}",
+ "track_changes": 1,
+ "title_field": "title",
+ "search_fields": "title,doc_type,state",
+ "image_field": "",
+ "allow_rename": 0,
+ "document_type": "Document",
+ "quick_entry": 0,
+ "doctype": "DocType",
+ "name": "PLM Document",
+ "module": "Chatnext PLM",
+ "custom": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "doc_number",
+  "title",
+  "doc_type",
+  "state",
+  "description",
+  "column_break_1",
+  "version",
+  "file",
+  "checked_out_by",
+  "checked_out_on",
+  "section_versions",
+  "versions"
+ ],
+ "fields": [
+  {
+   "fieldname": "doc_number",
+   "fieldtype": "Data",
+   "label": "Doc Number",
+   "read_only": 1,
+   "in_list_view": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "bold": 1
+  },
+  {
+   "fieldname": "doc_type",
+   "fieldtype": "Select",
+   "label": "Doc Type",
+   "options": "Drawing\nSpecification\nProcedure\nOther",
+   "default": "Other",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Select",
+   "label": "State",
+   "options": "Draft\nReleased\nObsolete",
+   "default": "Draft",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Text Editor",
+   "label": "Description"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": "Column Break 1"
+  },
+  {
+   "fieldname": "version",
+   "fieldtype": "Int",
+   "label": "Version",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "file",
+   "fieldtype": "Attach",
+   "label": "File",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "checked_out_by",
+   "fieldtype": "Link",
+   "label": "Checked Out By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "checked_out_on",
+   "fieldtype": "Datetime",
+   "label": "Checked Out On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "section_versions",
+   "fieldtype": "Section Break",
+   "label": "Versions"
+  },
+  {
+   "fieldname": "versions",
+   "fieldtype": "Table",
+   "label": "Versions",
+   "options": "PLM Document Version",
+   "read_only": 1,
+   "no_copy": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "PLM Engineer",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "PLM Document Controller",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "print": 1,
+   "email": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "PLM Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "print": 1,
+   "email": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "PLM Viewer",
+   "read": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "print": 1,
+   "email": 1,
+   "permlevel": 0
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
