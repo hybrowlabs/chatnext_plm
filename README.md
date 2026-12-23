@@ -4,7 +4,7 @@ Product lifecycle management for ERPNext, built only on Frappe and ERPNext primi
 item and BOM revisions, engineering change requests and orders, controlled documents with
 check-out/check-in, approval workflows, where-used and BOM comparison.
 
-Target: Frappe and ERPNext v15. Licence: AGPL-3.0 (see `LICENSE`).
+Target: Frappe and ERPNext v16. Licence: AGPL-3.0 (see `LICENSE`).
 
 ## Install
 
