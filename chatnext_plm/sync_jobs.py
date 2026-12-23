@@ -98,7 +98,8 @@ def daily_drift_check():
 	"""Daily: compare linked Item fields with PLM; flag drift on the PLM object."""
 	for rev in frappe.get_all(
 		"PLM Item Revision",
-		filters={"sync_status": "Synced", "erpnext_item": ["is", "set"]},
+		# Superseded revisions share the Item, which carries the newer values.
+		filters={"state": "Released", "sync_status": "Synced", "erpnext_item": ["is", "set"]},
 		fields=["name", "erpnext_item", "description", "item_group", "stock_uom"],
 	):
 		actual = frappe.db.get_value("Item", rev.erpnext_item, list(drift.ITEM_FIELD_MAP.values()), as_dict=True)
