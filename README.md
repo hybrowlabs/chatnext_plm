@@ -38,7 +38,7 @@ history is kept and the next change goes through a new revision.
 | CAD | Summary and in-browser view of STL, OBJ, DXF, STEP and GLB ([details](docs/09-cad.md)) |
 | ERPNext | Release sync to Item and BOM, retry and drift check, adoption of existing records |
 | Personas | A Workspace and a Frappe Studio home page for each of nine roles |
-| Reports | ECO History, Open ECOs, Superseded BOM Work Orders, Where Used, BOM Compare |
+| Reports | PLM ECO History, PLM Open ECOs, PLM Superseded BOM Work Orders, PLM Where Used, PLM BOM Compare |
 
 ## Architecture
 
@@ -142,7 +142,8 @@ Sync and reminders run in the background, so the bench workers and scheduler mus
 | PN-0005-A | Removed | qty 1.0 |
 | PN-0002-A | Changed | qty: 2.0 -> 3.0 |
 
-**Search released parts over the API** (PLM Viewer or a manager; use your own API key):
+**Search released parts over the API** (`chatnext_plm.api.viewer.search_parts`; PLM Viewer or a
+manager, with your own API key):
 
     curl -H "Authorization: token <api_key>:<api_secret>" \
       "https://<site>/api/method/chatnext_plm.api.viewer.search_parts?text=PN-0001"
