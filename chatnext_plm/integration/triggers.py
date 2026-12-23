@@ -1,0 +1,75 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""Release -> ERPNext sync triggers.
+
+Release in PLM is committed first; the sync runs afterwards in a background
+job (``enqueue_after_commit``) so a failed sync never rolls back an approval
+(docs/03 section 8). Everything is idempotent, so a repeated trigger is safe.
+"""
+
+import frappe
+
+from chatnext_plm.logic import sync as plan
+
+REVISION = "PLM Item Revision"
+BOM = "PLM BOM"
+
+
+def queue_release_sync(items=(), boms=(), obsolete=()):
+    """Mark objects Queued and run the batch in the background."""
+    items, boms, obsolete = list(items), list(boms), list(obsolete)
+    if frappe.db.get_single_value("PLM Settings", "enable_release_sync") == 0:
+        return  # PLM Settings: release sync switched off; drift check/manual retry still work
+    for doctype, names in ((REVISION, items), (BOM, boms)):
+        for name in names:
+            frappe.db.set_value(doctype, name, {"sync_status": "Queued", "sync_error": ""},
+                                update_modified=False)
+    if items or boms or obsolete:
+        frappe.enqueue("chatnext_plm.integration.triggers.run_release_batch", items=items, boms=boms,
+                       obsolete=obsolete, enqueue_after_commit=True)
+
+
+def run_release_batch(items=(), boms=(), obsolete=()):
+    """Items first, then BOMs children-first, then obsoletions. Never raises."""
+    from chatnext_plm import sync_jobs
+    from chatnext_plm.integration import service
+
+    frappe.set_user("Administrator")
+    for name in items:
+        sync_jobs.run_one(REVISION, name)
+    if boms:
+        docs = [frappe.get_doc(BOM, n).as_dict() for n in boms]
+        try:
+            order = plan.sync_order(docs)
+        except ValueError:
+            order = list(boms)
+        for name in order:
+            sync_jobs.run_one(BOM, name)
+    for name in obsolete:
+        try:
+            service.obsolete_item_revision(name)
+        except Exception:
+            frappe.log_error(title="PLM obsolete sync failed: %s" % name)
+
+
+def on_eco_release(eco):
+    """``chatnext_plm_on_eco_release`` hook: queue the sync for an ECO's items."""
+    jobs = plan.release_jobs([r.as_dict() for r in eco.affected_items])
+    queue_release_sync(**jobs)
+
+
+def on_state_change(doc, method=None):
+    """doc_events ``on_update`` for PLM Item Revision / PLM BOM saved via the form/workflow."""
+    if frappe.flags.get("plm_adopting") or frappe.flags.get("in_plm_sync"):
+        return  # adoption links existing ERPNext records; sync writes must not re-trigger
+    before = doc.get_doc_before_save()
+    action = plan.state_change_action(before.get("state") if before else None, doc.get("state"))
+    if action == "sync":
+        if doc.doctype == REVISION:
+            queue_release_sync(items=[doc.name])
+        else:
+            parent = frappe.db.get_value(REVISION, doc.item_revision, "erpnext_item")
+            queue_release_sync(items=[] if parent else [doc.item_revision], boms=[doc.name])
+    elif action == "obsolete" and doc.doctype == REVISION:
+        queue_release_sync(obsolete=[doc.name])

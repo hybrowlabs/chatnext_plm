@@ -1,46 +1,95 @@
-# Chatnext PLM — ERPNext Integration
+# 03 – ERPNext integration
 
-Direction: one-way, PLM -> ERPNext, on release. ERPNext is never read back into PLM in v1.
-Target: ERPNext Item, BOM, Work Order, Stock (version: see `05-open-questions.md`, Q3). Original text.
+Status: proposal (spec only). All data is synthetic. No code from any third-party PLM is reused.
+DocType names follow docs/02-data-model.md: `PLM Item Revision`, `PLM BOM`, `PLM ECO`, `PLM Document`.
 
-## 1. Mapping
-| PLM | ERPNext | Notes |
-|---|---|---|
-| PLM Item | Item | `item_code` = PLM `item_code`; `item_name`, `description`, `item_group`, `stock_uom` copied. |
-| PLM Item Revision (Released) | Item (fields) | Custom fields on Item: `plm_item`, `plm_revision`, `plm_managed` (Check). Revision change updates these; the Item code does not change. |
-| PLM BOM (Released) | BOM | One ERPNext BOM per released PLM BOM revision. `item` from the revision's PLM Item; lines map `component_revision.plm_item.erpnext_item` -> `item_code`, `qty`, `uom`, `scrap_percent` -> `scrap`; `sub_bom` -> `bom_no`. Custom field `plm_bom` on BOM. |
-| Superseded PLM BOM | BOM | Previous ERPNext BOM set `is_active = 0`, `is_default = 0`; the new one becomes default. Submitted BOMs are never edited. |
-| Obsolete Item Revision (last) | Item | `disabled = 1`. |
-| PLM Document | none in v1 | Files stay in PLM; Item gets a read-only link list to released documents (custom HTML field). |
+## 1. Principles
 
-Work Orders and Stock are consumers only: they reference the synced Item/BOM. PLM never creates or edits Work Orders or Stock Entries. Open Work Orders keep the BOM they were created with; a report lists open Work Orders using a BOM that was superseded.
+1. **ERPNext stays the system of record for execution** (Item, BOM, Work Order, Stock). PLM is the system of record for *engineering state*: revisions, approvals, change history.
+2. **One-directional release**: PLM pushes to ERPNext only when a PLM object reaches a *Released* state. Drafts never appear in ERPNext as active records.
+3. **Loose coupling**: PLM stores links to ERPNext records (Link fields), and ERPNext records get a small number of custom fields pointing back. PLM must be uninstallable without corrupting ERPNext data.
+4. **Idempotent sync**: every sync step can be re-run; it matches by stored link, never by name guessing.
+5. **ERPNext version**: target the current stable major (v15) first; v14/v16 are an owner decision (see 05).
 
-## 2. Sync flow
-1. A PLM Item Revision or PLM BOM reaches `Released` (via ECO implementation or direct workflow).
-2. `on_update_after_submit`-style hook (`on_change` for non-submittable doctypes) detects the status transition to Released and, if `PLM Settings.erpnext_sync_enabled` and `auto_sync_on_release`, enqueues `chatnext_plm.sync.release(doctype, name)` with `frappe.enqueue` (queue `short`, `enqueue_after_commit=True`).
-3. The job is idempotent: it looks up the target by the stored link (`erpnext_item` / `erpnext_bom`), creates or updates, and writes a PLM Sync Log row.
-4. Order for an ECO: Items first, then BOMs bottom-up (sub-assemblies before parents), so `bom_no` links resolve.
-5. Failure: log `Failed` with the error, retry with backoff (3 tries); then leave for manual "Retry Sync" button (PLM Manager). A failed sync never rolls back the release; the document shows a "Sync pending/failed" indicator.
-6. Manual actions: "Sync to ERPNext" on a Released record; scheduled job `chatnext_plm.sync.retry_failed` (hourly).
+## 2. Object mapping
 
-## 3. Hooks and events (hooks.py)
-- `doc_events`:
-  - PLM Item Revision / PLM BOM / PLM Document: `validate` (immutability, cycle check), `on_update` (release detection -> enqueue sync), `on_trash` (block delete when released).
-  - PLM ECO: `on_update` (approval aggregation), custom method `implement` run from the workflow transition Approved -> Implemented.
-  - Item, BOM (ERPNext): `validate` — if `plm_managed`, reject edits of PLM-owned fields unless `frappe.flags.in_plm_sync` is set; BOM `before_cancel` warns if linked to a PLM BOM.
-- `scheduler_events`: hourly `retry_failed`; daily `check_stale_checkouts` (notify when a document is checked out for more than N days).
-- `fixtures`: Custom Field (Item, BOM), Role, Workflow, Workflow State, Workflow Action Master, Property Setter if needed.
-- `after_install`: create roles and default PLM Settings.
-- Realtime: `frappe.publish_realtime("plm_sync_done")` to refresh the form.
-- Permissions: sync runs as a dedicated service user with Item/BOM write access, not as the releasing user.
+| PLM object | ERPNext DocType | Direction | Rule |
+|---|---|---|---|
+| PLM Item Revision (released) | Item | PLM → ERP | Creates the Item on first release; later revisions update allowed fields on the same Item (see 3). |
+| PLM BOM (released) | BOM | PLM → ERP | Creates a new submitted ERPNext BOM per released revision; older ERP BOM is deactivated (`is_active=0`), new one set `is_default=1`. |
+| PLM BOM line | BOM Item | PLM → ERP | item_code resolved via the line's linked Item; qty, uom, scrap copied. |
+| PLM Document | File (attachment) | PLM → ERP | Released document's file is attached to the Item; PLM keeps the master copy. |
+| PLM ECO | none (PLM-only) | n/a | ECO drives the release; ERPNext only sees its result. |
+| Work Order | read-only reference | ERP → PLM | PLM shows "where used in open Work Orders" for impact analysis (see 5). |
+| Bin / Stock Ledger | read-only reference | ERP → PLM | ECO impact view shows on-hand stock of affected items (see 5). |
 
-## 4. Edge cases
-- Item exists in ERPNext before PLM: first sync links by `item_code` only if the PLM Manager enables "adopt existing Item"; otherwise fail with a clear message.
-- Component without an ERPNext Item: sync the component first or fail the BOM with the list of missing items.
-- UOM or Item Group missing: fail with message; no auto-creation of masters.
-- Concurrency: sync takes a row lock on the PLM record (`frappe.db.get_value(..., for_update=True)`).
-- Cancelled/reverted ECO after sync is impossible: Implemented is terminal; corrections go through a new ECO.
-- Multi-company BOMs: v1 uses the default company from PLM Settings (Q in 05).
+### Custom fields added to ERPNext (installed by fixtures, prefixed `plm_`)
 
-## 5. Testing approach (for later phases)
-Frappe `FrappeTestCase` with synthetic Items/BOMs; test idempotency, ordering, failure/retry, and edit blocking.
+- Item: `plm_item_revision` (Link → PLM Item Revision), `plm_revision_label` (Data, read-only), `plm_lifecycle_state` (Data, read-only).
+- BOM: `plm_bom` (Link → PLM BOM), `plm_revision_label` (Data, read-only).
+
+All are read-only in the ERPNext form to prevent drift; edits go through PLM.
+
+## 3. Item sync
+
+- **Creation**: on release of the first revision of a PLM Item Revision with no linked Item, create an Item with item_code from the PLM part number, item_group/uom/description from PLM fields, `plm_*` custom fields filled.
+- **Revision update**: allowed in-place fields (description, weight, custom attributes) are updated. Fields that would invalidate history (item_code, stock_uom once stock exists) are **never** changed; if the ECO changes them, release is blocked with a validation message and the engineer must create a new Item (new part number).
+- **Obsolete**: moving the PLM revision to *Obsolete* with no newer released revision sets Item `disabled=1`, unless open Work Orders or stock exist, in which case the release is blocked with a list of blockers.
+- **Variants**: a *template* revision (`is_template`, `attributes`) syncs as an Item with `has_variants=1`; a *variant* revision (`variant_of` = template part number, `attribute_values`) syncs as an Item with `variant_of` and attribute values. Rules live in `chatnext_plm/logic/variants.py`: the template must be Released, every attribute needs exactly one value, and a combination cannot repeat. Attribute sets are not changed after the Item exists. Configurators remain out of scope.
+
+## 4. BOM sync
+
+1. When a PLM BOM is released, build the ERPNext BOM payload from its lines (resolve every component to an ERPNext Item; fail the whole sync if any is unresolved, with the list).
+2. Create and submit the ERPNext BOM linked to the parent Item.
+3. Deactivate the previous PLM-created BOM for the same Item unless open Work Orders reference it (those finish on the old BOM; ERPNext keeps it submitted, only the default flag moves).
+4. Write the new BOM name back to `PLM BOM.erpnext_bom` and set `sync_status`.
+5. Multi-level: a released ECO with several BOMs syncs children before parents so every sub-assembly BOM exists first.
+6. Operations/routing, scrap items, and alternative items: v1 copies operations only if present in the PLM BOM; otherwise left for manual completion in ERPNext.
+
+Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (with `sync_error` text). A "Retry sync" button re-queues a failed object.
+
+## 5. Read-only impact data from ERPNext
+
+For an ECO, a server-side query (no write) reports:
+- Open Work Orders (status Not Started / In Process) whose BOM or produced item is affected.
+- On-hand quantity (Bin) of each affected item and of its components.
+- Open Purchase Orders / Sales Orders are listed as a stretch goal.
+
+This is shown on the ECO form as an "Impact" section and is attached to the approval request.
+
+## 6. Hooks and events used
+
+Frappe `hooks.py` mechanisms (documented at https://frappeframework.com/docs/user/en/python-api/hooks and https://frappeframework.com/docs/user/en/basics/doctypes/controllers):
+
+| Mechanism | Used for |
+|---|---|
+| `doc_events` on `Item`: `validate` | Block direct edits to `plm_*` fields and to PLM-controlled fields of a PLM-managed Item (unless the change comes from the sync service flag). |
+| `doc_events` on `Item`: `on_trash` / `before_cancel` style checks | Prevent deletion of an Item linked to a PLM revision. |
+| `doc_events` on `BOM`: `on_submit`, `on_cancel` | If a PLM-managed BOM is cancelled in ERPNext, mark the PLM BOM `sync_status = Failed` with a drift note and notify the owner. |
+| `doc_events` on `Work Order`: `validate` | Warn if the selected BOM is superseded (older PLM revision) and a newer released revision exists. |
+| Controller events on PLM DocTypes (`on_update_after_submit`, workflow transitions) | Trigger release actions when workflow state becomes *Released*. |
+| `frappe.enqueue` (background jobs, queue `default`) | Run sync after commit (`enqueue_after_commit`), so a failed sync never rolls back the approval. |
+| `scheduler_events` (hourly) | Retry `Failed`/`Queued` syncs with back-off; daily drift check that compares linked Item/BOM fields to the PLM source. |
+| `fixtures` | Ship the `plm_*` Custom Fields, roles, and workflows. |
+| Notifications / `frappe.sendmail` and Assignment | Notify approvers, and owners on sync failure. |
+| `after_install` / `before_uninstall` | Create roles and custom fields; on uninstall, remove only `plm_*` custom fields and leave ERPNext records intact. |
+
+Custom event published by PLM (via `frappe.publish_realtime` and a Python hook list `plm_release_hooks` that other apps may extend): `plm_released(doc)`, `plm_sync_failed(doc, error)`.
+
+## 7. Permissions and roles
+
+Sync runs as a dedicated system context (`frappe.set_user` to a service user with role `PLM Sync`), never as the approver, so permission rules of the approver cannot make a release partially succeed. Only `PLM Manager` can retry or override sync.
+
+## 8. Failure handling
+
+- Release in PLM is committed first; ERPNext sync is asynchronous. A failure leaves the PLM object *Released* with `sync_status = Failed` and visible error; it never reverts the approval.
+- Unresolved links, locked fields, or open work orders yield *pre-release validation errors* where possible (checked synchronously at the approval step) so engineers learn before approval, not after.
+- Each sync attempt writes a `PLM Sync Log` row (object, target, attempt, result, message). (Child table or small DocType; to be added to doc 02 by worker1's owner if accepted.)
+
+## 9. Out of scope for v1
+
+Configurators (rule-based variant generation), subcontracting BOMs, Manufacturing Settings changes, multi-company BOM replication, and two-way edits (ERPNext → PLM).
+
+## 10. Test approach (for the later build phase)
+
+Synthetic fixtures only: a 3-level product (finished good, two sub-assemblies, five raw items). Scenarios: first release, revision bump, ECO with blocked field change, cancel-in-ERP drift, retry after failure.

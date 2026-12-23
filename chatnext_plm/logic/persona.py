@@ -1,0 +1,161 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+"""Framework-free persona rules: landing resolution, queues, supplier sharing.
+
+Nothing here imports frappe; the whitelisted API modules feed it plain dicts.
+"""
+from collections import namedtuple
+from datetime import datetime
+
+Persona = namedtuple("Persona", "key title role home_page workspace priority")
+
+STUDIO_ROUTE_PREFIX = "/studio/"
+
+# priority: lower wins when a user holds several persona roles.
+PERSONAS = (
+    Persona("admin", "Administrator", "PLM Administrator", "plm-admin-home", "PLM Administrator", 1),
+    Persona("manager", "PLM manager", "PLM Manager", "plm-manager-home", "PLM Manager", 2),
+    Persona("approver", "ECO approver", "PLM Approver", "plm-approver-home", "PLM Approver", 3),
+    Persona("engineer", "Design engineer", "PLM Engineer", "plm-engineer-home", "PLM Engineer", 4),
+    Persona("doccontrol", "Document controller", "PLM Document Controller",
+            "plm-doccontrol-home", "PLM Document Controller", 4),
+    Persona("planner", "Production planner", "PLM Planner", "plm-planner-home", "PLM Planner", 5),
+    Persona("quality", "Quality manager", "PLM Quality Manager", "plm-quality-home", "PLM Quality Manager", 5),
+    Persona("supplier", "Supplier collaborator", "PLM Supplier", "plm-supplier-home",
+            "PLM Supplier", 6),
+    Persona("viewer", "Read-only stakeholder", "PLM Viewer", "plm-viewer-home", "PLM Viewer", 7),
+)
+
+BY_KEY = {p.key: p for p in PERSONAS}
+BY_ROLE = {p.role: p for p in PERSONAS}
+
+ECO_OPEN_STATES = ("Submitted", "In Approval", "Approved")
+DECISIONS = ("Approved", "Rejected")
+
+
+def role_home_page_map():
+    """Mapping for the role_home_page hook."""
+    return {p.role: STUDIO_ROUTE_PREFIX + p.home_page for p in PERSONAS}
+
+
+def resolve_persona(roles):
+    """Highest-priority persona for a collection of role names, or None."""
+    matched = [BY_ROLE[r] for r in roles if r in BY_ROLE]
+    if not matched:
+        return None
+    return min(matched, key=lambda p: (p.priority, p.key))
+
+
+def home_route_for(roles):
+    p = resolve_persona(roles)
+    return STUDIO_ROUTE_PREFIX + p.home_page if p else None
+
+
+def has_any_role(roles, allowed):
+    return bool(set(roles) & set(allowed))
+
+
+# ---- approvals -----------------------------------------------------------
+
+def pending_rows_for(rows, user, roles):
+    """Indexes of Pending approval rows the user may decide.
+
+    A row targets a named user, or (when no user is set) anyone holding its role.
+    """
+    out = []
+    for i, r in enumerate(rows):
+        if r.get("decision", "Pending") != "Pending":
+            continue
+        if r.get("user"):
+            if r["user"] == user:
+                out.append(i)
+        elif r.get("approver_role") in set(roles):
+            out.append(i)
+    return out
+
+
+def validate_decision(decision, comment):
+    """Raise ValueError for an invalid decision; rejection needs a comment."""
+    if decision not in DECISIONS:
+        raise ValueError("decision must be one of %s" % ", ".join(DECISIONS))
+    if decision == "Rejected" and not (comment or "").strip():
+        raise ValueError("a comment is required when rejecting")
+
+
+def apply_decision(rows, user, roles, decision, comment, now):
+    """Return updated rows with the user's first decidable row decided."""
+    validate_decision(decision, comment)
+    idx = pending_rows_for(rows, user, roles)
+    if not idx:
+        raise PermissionError("no pending approval for this user")
+    new = [dict(r) for r in rows]
+    row = new[idx[0]]
+    row.update(decision=decision, comment=comment or "", decided_on=now, user=user)
+    return new
+
+
+# ---- ageing and queues ---------------------------------------------------
+
+def _dt(v):
+    if isinstance(v, datetime):
+        return v
+    return datetime.fromisoformat(str(v).replace(" ", "T"))
+
+
+def days_between(since, now):
+    return max((_dt(now) - _dt(since)).days, 0)
+
+
+def aging(records, now, min_days, since_field="modified"):
+    """Records waiting at least min_days, oldest first, with a days_waiting key."""
+    out = []
+    for r in records:
+        d = days_between(r[since_field], now)
+        if d >= min_days:
+            out.append(dict(r, days_waiting=d))
+    return sorted(out, key=lambda r: -r["days_waiting"])
+
+
+def stale_checkouts(documents, now, min_days=7):
+    held = [d for d in documents if d.get("checked_out_by")]
+    return aging(held, now, min_days, since_field="checked_out_on")
+
+
+# ---- planner impact ------------------------------------------------------
+
+def summarise_impact(eco_items, open_work_orders, bins):
+    """One row per affected item: open work orders and on-hand quantity."""
+    wo_count, on_hand = {}, {}
+    for wo in open_work_orders:
+        wo_count[wo["production_item"]] = wo_count.get(wo["production_item"], 0) + 1
+    for b in bins:
+        on_hand[b["item_code"]] = on_hand.get(b["item_code"], 0.0) + float(b.get("actual_qty") or 0)
+    rows = []
+    for it in eco_items:
+        code = it["item_code"]
+        rows.append(dict(
+            eco=it.get("eco"), item_code=code,
+            open_work_orders=wo_count.get(code, 0), on_hand=on_hand.get(code, 0.0),
+            disposition=it.get("disposition_of_stock") or "",
+        ))
+    return rows
+
+
+DISPOSITIONS = ("Use as is", "Rework", "Scrap")
+
+
+def validate_disposition(value):
+    if value not in DISPOSITIONS:
+        raise ValueError("disposition must be one of %s" % ", ".join(DISPOSITIONS))
+
+
+# ---- supplier sharing ----------------------------------------------------
+
+def shared_released(records, shares, user):
+    """Only Released records whose name is shared with this user."""
+    allowed = {s["item_revision"] for s in shares if s.get("user") == user}
+    return [r for r in records if r.get("state") == "Released" and r["name"] in allowed]
+
+
+def can_supplier_acknowledge(share, user):
+    return share.get("user") == user and not share.get("acknowledged")

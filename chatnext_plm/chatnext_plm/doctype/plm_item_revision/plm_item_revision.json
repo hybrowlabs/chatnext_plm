@@ -1,0 +1,399 @@
+{
+ "doctype": "DocType",
+ "name": "PLM Item Revision",
+ "module": "Chatnext PLM",
+ "custom": 0,
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "track_changes": 1,
+ "title_field": "title",
+ "search_fields": "part_number,title,revision,state",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "allow_rename": 0,
+ "field_order": [
+  "part_number",
+  "revision",
+  "title",
+  "state",
+  "column_break_1",
+  "item_group",
+  "stock_uom",
+  "revision_scheme",
+  "section_description",
+  "description",
+  "section_lineage",
+  "previous_revision",
+  "eco",
+  "column_break_2",
+  "released_on",
+  "section_variants",
+  "is_template",
+  "variant_of",
+  "attributes",
+  "attribute_values",
+  "section_documents",
+  "documents",
+  "section_sync",
+  "erpnext_item",
+  "sync_status",
+  "sync_error",
+  "sync_attempts",
+  "last_sync_attempt",
+  "adopted"
+ ],
+ "fields": [
+  {
+   "fieldname": "part_number",
+   "fieldtype": "Data",
+   "label": "Part Number",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1,
+   "search_index": 1,
+   "description": "Leave empty on a new part to generate one."
+  },
+  {
+   "fieldname": "revision",
+   "fieldtype": "Data",
+   "label": "Revision",
+   "read_only": 1,
+   "in_list_view": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1,
+   "bold": 1
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Select",
+   "label": "State",
+   "options": "Draft\nIn Review\nReleased\nObsolete\nCancelled",
+   "default": "Draft",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "no_copy": 1,
+   "allow_on_submit": 0
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "label": "Item Group",
+   "options": "Item Group",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "stock_uom",
+   "fieldtype": "Link",
+   "label": "Stock Uom",
+   "options": "UOM",
+   "reqd": 1,
+   "description": "Locked once synced to ERPNext."
+  },
+  {
+   "fieldname": "revision_scheme",
+   "fieldtype": "Select",
+   "label": "Revision Scheme",
+   "options": "alpha\nnumeric",
+   "default": "alpha",
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "section_description",
+   "fieldtype": "Section Break",
+   "label": "Description"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Text Editor",
+   "label": "Description"
+  },
+  {
+   "fieldname": "section_lineage",
+   "fieldtype": "Section Break",
+   "label": "Lineage"
+  },
+  {
+   "fieldname": "previous_revision",
+   "fieldtype": "Link",
+   "label": "Previous Revision",
+   "options": "PLM Item Revision",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "eco",
+   "fieldtype": "Link",
+   "label": "Eco",
+   "options": "PLM ECO",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "released_on",
+   "fieldtype": "Datetime",
+   "label": "Released On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "section_variants",
+   "fieldtype": "Section Break",
+   "label": "Variants",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "is_template",
+   "fieldtype": "Check",
+   "label": "Is Template",
+   "set_only_once": 1,
+   "no_copy": 1,
+   "description": "A template part declares attributes; its variants fill them in."
+  },
+  {
+   "fieldname": "variant_of",
+   "fieldtype": "Data",
+   "label": "Variant Of (template part number)",
+   "set_only_once": 1,
+   "depends_on": "eval:!doc.is_template"
+  },
+  {
+   "fieldname": "attributes",
+   "fieldtype": "Small Text",
+   "label": "Attributes",
+   "depends_on": "is_template",
+   "description": "One attribute name per line."
+  },
+  {
+   "fieldname": "attribute_values",
+   "fieldtype": "JSON",
+   "label": "Attribute Values",
+   "depends_on": "variant_of"
+  },
+  {
+   "fieldname": "section_documents",
+   "fieldtype": "Section Break",
+   "label": "Documents"
+  },
+  {
+   "fieldname": "documents",
+   "fieldtype": "Table",
+   "label": "Documents",
+   "options": "PLM Document Link"
+  },
+  {
+   "fieldname": "section_sync",
+   "fieldtype": "Section Break",
+   "label": "ERPNext sync"
+  },
+  {
+   "fieldname": "erpnext_item",
+   "fieldtype": "Link",
+   "label": "Erpnext Item",
+   "options": "Item",
+   "read_only": 1,
+   "no_copy": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "sync_status",
+   "fieldtype": "Select",
+   "label": "Sync Status",
+   "options": "Not Synced\nQueued\nSynced\nFailed",
+   "default": "Not Synced",
+   "read_only": 1,
+   "no_copy": 1,
+   "permlevel": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sync_error",
+   "fieldtype": "Small Text",
+   "label": "Sync Error",
+   "read_only": 1,
+   "no_copy": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "sync_attempts",
+   "fieldtype": "Int",
+   "label": "Sync Attempts",
+   "read_only": 1,
+   "no_copy": 1,
+   "permlevel": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "last_sync_attempt",
+   "fieldtype": "Datetime",
+   "label": "Last Sync Attempt",
+   "read_only": 1,
+   "no_copy": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "adopted",
+   "fieldtype": "Check",
+   "label": "Adopted from ERPNext",
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "0",
+   "permlevel": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "PLM Administrator",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PLM Approver",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PLM Document Controller",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PLM Engineer",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PLM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PLM Planner",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PLM Quality Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PLM Sync",
+   "permlevel": 0,
+   "read": 1
+  },
+  {
+   "role": "PLM Viewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PLM Administrator",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "PLM Approver",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Engineer",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Manager",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "PLM Planner",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Quality Manager",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Sync",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "System Manager",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  }
+ ],
+ "states": []
+}

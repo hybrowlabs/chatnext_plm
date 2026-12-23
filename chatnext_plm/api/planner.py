@@ -1,0 +1,59 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+import frappe
+
+from chatnext_plm.api.guard import require_roles
+from chatnext_plm.logic import persona
+
+ROLES = ("PLM Planner",)
+OPEN_WO = ["Not Started", "In Process"]
+
+
+def _impact(ecos=None):
+    filters = {"state": ["in", list(persona.ECO_OPEN_STATES)]}
+    if ecos:
+        filters["name"] = ["in", ecos]
+    items = []
+    for eco in frappe.get_list("PLM ECO", filters=filters, pluck="name"):
+        for r in frappe.get_all(
+                "PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
+                fields=["name", "item_revision_from", "disposition_of_stock"]):
+            code = frappe.db.get_value("PLM Item Revision", r["item_revision_from"], "part_number")
+            if code:
+                items.append(dict(eco=eco, row=r["name"], item_code=code,
+                                  disposition_of_stock=r["disposition_of_stock"]))
+    codes = [i["item_code"] for i in items]
+    if not codes:
+        return []
+    wos = frappe.get_all("Work Order", filters={"production_item": ["in", codes],
+                                                "status": ["in", OPEN_WO]},
+                         fields=["production_item"])
+    bins = frappe.get_all("Bin", filters={"item_code": ["in", codes]},
+                          fields=["item_code", "actual_qty"])
+    rows = persona.summarise_impact(items, wos, bins)
+    for row, it in zip(rows, items):
+        row["row"] = it["row"]
+    return rows
+
+
+@frappe.whitelist()
+def get_impact_table():
+    require_roles(*ROLES)
+    return _impact()
+
+
+@frappe.whitelist()
+def set_disposition(eco, row, disposition):
+    """Planner may change only the stock disposition of an ECO line."""
+    require_roles(*ROLES)
+    persona.validate_disposition(disposition)
+    if not frappe.db.exists("PLM ECO Item", {"name": row, "parent": eco}):
+        frappe.throw("Unknown ECO line")
+    frappe.db.set_value("PLM ECO Item", row, "disposition_of_stock", disposition)
+    return {"eco": eco, "row": row, "disposition": disposition}
+
+
+@frappe.whitelist()
+def card_ecos_with_open_wos(filters=None):
+    require_roles(*ROLES)
+    return {"value": len({r["eco"] for r in _impact() if r["open_work_orders"]}), "fieldtype": "Int"}

@@ -1,0 +1,63 @@
+{
+ "add_total_row": 0,
+ "doctype": "Report",
+ "is_standard": "Yes",
+ "json": "{}",
+ "letter_head": null,
+ "module": "Chatnext PLM",
+ "name": "PLM ECO History",
+ "prepared_report": 0,
+ "ref_doctype": "PLM ECO",
+ "report_name": "PLM ECO History",
+ "report_type": "Script Report",
+ "roles": [
+  {
+   "role": "PLM Manager"
+  },
+  {
+   "role": "PLM Administrator"
+  },
+  {
+   "role": "PLM Quality Manager"
+  },
+  {
+   "role": "PLM Approver"
+  }
+ ],
+ "filters": [
+  {
+   "fieldname": "state",
+   "label": "State",
+   "fieldtype": "Select",
+   "options": "\nDraft\nSubmitted\nIn Approval\nApproved\nReleased\nRejected\nCancelled"
+  },
+  {
+   "fieldname": "eco_type",
+   "label": "ECO Type",
+   "fieldtype": "Link",
+   "options": "PLM ECO Type"
+  },
+  {
+   "fieldname": "requested_by",
+   "label": "Requested By",
+   "fieldtype": "Link",
+   "options": "User"
+  },
+  {
+   "fieldname": "decision",
+   "label": "Decision",
+   "fieldtype": "Select",
+   "options": "\nPending\nApproved\nRejected"
+  },
+  {
+   "fieldname": "from_date",
+   "label": "From",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "to_date",
+   "label": "To",
+   "fieldtype": "Date"
+  }
+ ]
+}

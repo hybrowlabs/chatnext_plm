@@ -1,0 +1,67 @@
+{
+ "doctype": "DocType",
+ "name": "PLM ECO Item",
+ "module": "Chatnext PLM",
+ "creation": "2026-12-23 00:00:00",
+ "modified": "2026-12-23 00:00:00",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "docstatus": 0,
+ "engine": "InnoDB",
+ "editable_grid": 1,
+ "field_order": [
+  "item_revision_from",
+  "item_revision_to",
+  "bom_from",
+  "bom_to",
+  "change_description",
+  "disposition_of_stock"
+ ],
+ "fields": [
+  {
+   "fieldname": "item_revision_from",
+   "fieldtype": "Link",
+   "label": "Revision From",
+   "options": "PLM Item Revision",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "item_revision_to",
+   "fieldtype": "Link",
+   "label": "Revision To",
+   "options": "PLM Item Revision",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "bom_from",
+   "fieldtype": "Link",
+   "label": "BOM From",
+   "options": "PLM BOM"
+  },
+  {
+   "fieldname": "bom_to",
+   "fieldtype": "Link",
+   "label": "BOM To",
+   "options": "PLM BOM"
+  },
+  {
+   "fieldname": "change_description",
+   "fieldtype": "Small Text",
+   "label": "Change Description",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "disposition_of_stock",
+   "fieldtype": "Select",
+   "label": "Disposition of Stock",
+   "options": "\nUse as is\nRework\nScrap"
+  }
+ ],
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "custom": 0,
+ "istable": 1
+}

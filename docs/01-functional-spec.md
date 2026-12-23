@@ -1,67 +1,62 @@
-# Chatnext PLM — Functional Specification
+# 01 – Functional specification
 
-Behaviour is described as what a user sees and does, in our own words.
-Each finding cites the public documentation page it was learned from.
-No code is reproduced. Note: the build environment could not fetch external
-sites, so the URLs below are public documentation pages cited from memory;
-a reviewer must re-verify them before the licence decision
-(tracked in `05-open-questions.md`).
+Features are described by what a user sees and does, in our own words. Framework references point to the public Frappe and ERPNext documentation. All behaviour is specified in our own words.
 
-Source key:
-- [S1] Odoo PLM docs — https://www.odoo.com/documentation/17.0/applications/manufacturing/plm.html
-- [S2] OdooPLM (OmniaGit) project page — https://github.com/OmniaGit/odooplm
-- [S3] ERPNext manual, Bill of Materials — https://docs.erpnext.com/docs/user/manual/en/bill-of-materials
-- [S4] Frappe Workflow docs — https://docs.frappe.io/framework/user/en/desk/workflows
-- [S5] Cascadia-App public page — https://github.com/Cascadia-App (behavioural overview only)
+Sources used:
+- [S3] ERPNext BOM documentation: https://docs.erpnext.com/docs/user/manual/en/bill-of-materials
+- [S4] ERPNext Item documentation: https://docs.erpnext.com/docs/user/manual/en/item
+- [S5] Frappe Workflow documentation: https://docs.frappe.io/framework/user/en/desk/workflows
+- [S6] Frappe document versioning (track changes): https://docs.frappe.io/framework/user/en/basics/doctypes
 
-## F1. Items and revisions
-- A user creates a PLM Item with code, name, UoM, type; it starts as *Draft* revision A. [S2]
-- Only Draft revisions are editable. Releasing locks the revision; the form turns read-only and shows a status banner.
-- "Revise" on a Released revision creates the next revision (A -> B) as a Draft copy; the earlier one stays Released until the change is implemented, then becomes Obsolete. Pattern: ECO-driven revisioning. [S1]
-- A revision-history table lists every revision with status, date, author.
+## F1 Item revisions
 
-## F2. Engineering BOM
-- A BOM belongs to an item revision and lists components (item, qty, UoM, reference designator, optional sub-BOM). [S1][S3]
-- Components are added via search; cyclic references are rejected with a message.
-- "Where used" on an item shows every parent BOM (and revision) containing it.
-- "Compare BOMs" shows two revisions side by side: added, removed, changed-qty rows highlighted. [S2]
-- Effectivity: a released BOM revision has a from-date; the latest effective one is current.
-- Released BOMs are read-only; changing them requires an ECO.
+**Behaviour.** A user opens a part and sees its current revision label, state and a history list of earlier revisions. A "New Revision" action on a Released revision creates a Draft copy with the next label; the Released one stays untouched until the change is approved. A released revision is locked; changes are made through a change order that creates a new revision.
+**Acceptance.** Released revisions have no editable fields; New Revision is the only way to change them; exactly one Released revision per part; the previous one becomes Obsolete on release.
 
-## F3. Documents and files
-- A Document holds one or more file versions; users upload a new version rather than overwrite. [S2]
-- Check-out locks the document for one user; others see who holds it and can only download. Check-in releases the lock with an optional comment. A manager can force-unlock (logged).
-- Documents link to items/revisions; an item page lists its documents with the version that applies to the revision.
-- Document lifecycle mirrors items: Draft, In Review, Released, Obsolete.
+## F2 Multi-level BOM with revisions
 
-## F4. Engineering Change Order (ECO)
-- A user raises an ECO with title, reason, type (Item, BOM, Document), priority.
-- The ECO lists affected objects; for each, the proposed new revision is created as a Draft linked to the ECO. [S1]
-- ECO states: Draft -> In Review -> Approved -> Implemented (or Rejected / Cancelled).
-- Implementing an approved ECO releases all proposed revisions at once and obsoletes the superseded ones; any failure rolls everything back.
-- The ECO form shows old-vs-new comparison per affected object and a timeline of approvals and comments.
+**Behaviour.** A BOM shows lines (component, quantity, UOM, scrap). An "Explode" view expands sub-assemblies into a tree. ERPNext BOMs are multi-level, have a default flag and an active flag, and are submitted/cancelled rather than edited [S3]. Chatnext PLM ties BOM revisions to ECOs.
+**Acceptance.** Tree view to arbitrary depth; cycle attempts are rejected with a message; a component must be Released before its parent BOM can be.
 
-## F5. Approvals
-- Review steps use Frappe Workflow: each transition names the allowed role. [S4]
-- An approver sees an "Awaiting my approval" list and approves/rejects; a comment is mandatory on rejection.
-- Every transition is stored with user, time, comment (non-editable).
-- Optional approval matrix: required approver roles depend on ECO type/priority.
-- Next approvers are notified through Frappe notifications.
+## F3 Compare and where-used
 
-## F6. Release to ERPNext
-- Releasing a revision (directly or via ECO) creates or updates the matching ERPNext Item / BOM. The user sees a "Synced" indicator and a link. [S3]
-- If sync fails, the release is rolled back and the error shown; a retry action exists on the sync log.
-- Details in `03-erpnext-integration.md`.
+**Behaviour.** A user picks two revisions of a BOM and sees added, removed and changed lines with quantity differences highlighted. A where-used view lists every parent assembly (all levels) that uses a chosen component. ERPNext offers a BOM "where used" style report [S3].
+**Acceptance.** Compare shows three groups (added/removed/changed); where-used is filterable by state.
 
-## F7. Search, reports, dashboards
-- Global search by item code/name; filters by status and revision.
-- Reports: Where-Used, Open ECOs, BOM Compare, Documents Checked Out, Aging Reviews.
-- Workspace page with counts: my drafts, awaiting my approval, open ECOs.
+## F4 Engineering Change Order
 
-## F8. Permissions and audit
-- Role-based per DocType (see overview); released records deny edit to everyone except via ECO. Field changes tracked with Frappe's version log.
+**Behaviour.** A user creates an ECO: title, type, reason, and a list of affected items (from revision → to revision). They submit it. Approvers see it in their to-do list, open it, read the impact section, and click Approve or Reject with a comment. When all required approvals are in, the ECO can be Released: new revisions become Released, old ones Obsolete. ECOs have a type, stages, approvals and a final "apply changes" step.
+**Acceptance.** ECO states follow 02; rejection returns it to Draft with comment visible; release is impossible while any approval is pending.
 
-## F9. Acceptance examples (synthetic)
-1. Create item "TEST-ASSY-001" rev A, add a BOM with two synthetic components, submit for review, approve, release -> ERPNext Item and BOM exist.
-2. Raise an ECO on that item, revise to B, approve, implement -> A obsolete, B released, ERPNext BOM updated.
-3. User X checks out a drawing; user Y's edit attempt is refused, naming X.
+## F5 Approval workflow
+
+**Behaviour.** Approver roles per ECO type are configured by the PLM Manager. The form shows a status bar of states and only the actions the user's role may take. Frappe's Workflow engine supplies this: states, transitions, allowed roles, and state-based document status [S5].
+**Acceptance.** Users without the role never see the action button; every transition is recorded with user and time.
+
+## F6 Document control
+
+**Behaviour.** A user uploads a drawing or spec as a PLM Document and links it to a revision. "Check out" locks it so others see who holds it; "Check in" uploads a new file, bumps the version and keeps the old file in a version list. Controlled documents keep a full version history.
+**Acceptance.** Only the holder can check in; a manager can force a check-in; all versions downloadable; released documents are read-only.
+
+## F7 Impact analysis
+
+**Behaviour.** On the ECO form, an "Impact" section lists open Work Orders using the affected items/BOMs, and stock on hand with quantities. Planners decide stock disposition per line (use as is / rework / scrap). ERPNext supplies Work Order and stock data [S3][S4].
+**Acceptance.** Impact is refreshed on demand and frozen into the approval request at submission.
+
+## F8 Release to ERPNext
+
+**Behaviour.** After release the user sees a "Sync status" chip on revision/BOM (Synced, Queued, Failed). A failed one shows the reason and a Retry button. In ERPNext, the Item/BOM shows revision label and a link back to PLM, read-only. Details: 03.
+**Acceptance.** ERPNext is never updated by a Draft; failure never undoes an approval.
+
+## F9 Audit trail and notifications
+
+**Behaviour.** Every PLM record shows a timeline of changes (who, when, what) using Frappe's change tracking [S6]. Approvers receive notifications and assignments when an ECO needs their action.
+**Acceptance.** Timeline entries cannot be edited; notification sent on submit and on decision.
+
+## F10 Search and reports
+
+**Behaviour.** List views filter by state, part number, ECO; reports: Where Used, ECOs by state, Aging approvals (roadmap M2/M5).
+
+## Non-functional
+
+English UI with translatable strings; role-based permissions (02); works on Frappe v15; background jobs for sync; synthetic test data only.

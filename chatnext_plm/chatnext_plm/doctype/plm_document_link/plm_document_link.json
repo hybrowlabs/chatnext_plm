@@ -1,0 +1,65 @@
+{
+ "istable": 1,
+ "editable_grid": 1,
+ "doctype": "DocType",
+ "name": "PLM Document Link",
+ "module": "Chatnext PLM",
+ "custom": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "document",
+  "usage",
+  "title",
+  "doc_type",
+  "state"
+ ],
+ "fields": [
+  {
+   "fieldname": "document",
+   "fieldtype": "Link",
+   "label": "Document",
+   "options": "PLM Document",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "usage",
+   "fieldtype": "Select",
+   "label": "Usage",
+   "options": "Primary\nReference",
+   "default": "Reference",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "fetch_from": "document.title",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "doc_type",
+   "fieldtype": "Data",
+   "label": "Doc Type",
+   "fetch_from": "document.doc_type",
+   "read_only": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Data",
+   "label": "State",
+   "fetch_from": "document.state",
+   "read_only": 1,
+   "columns": 2
+  }
+ ],
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

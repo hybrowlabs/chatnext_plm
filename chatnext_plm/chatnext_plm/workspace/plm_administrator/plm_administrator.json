@@ -1,0 +1,64 @@
+{
+ "doctype": "Workspace",
+ "name": "PLM Administrator",
+ "label": "PLM Administrator",
+ "title": "PLM Administrator",
+ "module": "Chatnext PLM",
+ "public": 1,
+ "is_hidden": 0,
+ "icon": "settings",
+ "sequence_id": 10.0,
+ "content": "[{\"id\": \"hplm_administrator\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Administrator</b></span>\", \"col\": 12}}, {\"id\": \"n0\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM Failed Sync Log Entries\", \"col\": 4}}, {\"id\": \"n1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM Failed Item Syncs\", \"col\": 4}}, {\"id\": \"n2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM Failed BOM Syncs\", \"col\": 4}}, {\"id\": \"c0\", \"type\": \"chart\", \"data\": {\"chart_name\": \"PLM ECOs By State\", \"col\": 6}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM ECO Type\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM Sync Log\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Workflow\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Role\", \"col\": 3}}]",
+ "roles": [
+  {
+   "role": "PLM Administrator"
+  }
+ ],
+ "shortcuts": [
+  {
+   "label": "PLM ECO Type",
+   "type": "DocType",
+   "link_to": "PLM ECO Type",
+   "doc_view": "List"
+  },
+  {
+   "label": "PLM Sync Log",
+   "type": "DocType",
+   "link_to": "PLM Sync Log",
+   "doc_view": "List"
+  },
+  {
+   "label": "Workflow",
+   "type": "DocType",
+   "link_to": "Workflow",
+   "doc_view": "List"
+  },
+  {
+   "label": "Role",
+   "type": "DocType",
+   "link_to": "Role",
+   "doc_view": "List"
+  }
+ ],
+ "number_cards": [
+  {
+   "number_card_name": "PLM Failed Sync Log Entries",
+   "label": "PLM Failed Sync Log Entries"
+  },
+  {
+   "number_card_name": "PLM Failed Item Syncs",
+   "label": "PLM Failed Item Syncs"
+  },
+  {
+   "number_card_name": "PLM Failed BOM Syncs",
+   "label": "PLM Failed BOM Syncs"
+  }
+ ],
+ "charts": [
+  {
+   "chart_name": "PLM ECOs By State",
+   "label": "PLM ECOs By State"
+  }
+ ],
+ "links": []
+}

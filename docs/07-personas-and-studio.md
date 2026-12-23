@@ -1,0 +1,196 @@
+# 07 – Personas and Studio experiences
+
+The UI is a set of persona-specific experiences. Each persona gets: a Role (fixture), a Workspace, one or more Frappe Studio pages (fixture records), whitelisted API methods the pages call, Number Cards / Dashboard Charts, and a role-based landing page set via the `role_home_page` hook.
+
+## Conventions
+
+- Role names: `PLM Engineer`, `PLM Manager`, `PLM Approver`, `PLM Planner`, `PLM Quality Manager`, `PLM Supplier`, `PLM Document Controller`, `PLM Viewer`, `PLM Administrator`, plus the technical `PLM Sync` (docs/02). Roles are created by the fixtures `role.json`.
+- API module: `chatnext_plm.api.<persona>` with methods `@frappe.whitelist()`. Every method calls `frappe.has_permission` or a role check first and returns only fields the persona may see. Logic lives in `chatnext_plm/logic/`.
+- Studio pages: `chatnext_plm/fixtures/studio_page.json` (Studio Page records), named `plm-<persona>-home`, etc.
+- Landing: hook `role_home_page = {"PLM Engineer": "plm-engineer-home", ...}`; a user with several roles lands on the highest-priority one (order below).
+- **Unverified until imported on a real site:** the exact Studio JSON schema (block tree, data-source and action bindings) is written on a best-effort basis because no bench is available. Every Studio page fixture carries a `chatnext_note` field in its description stating this. The DocTypes, API methods, Workspaces and cards do not depend on Studio and are testable by JSON structure checks and unit tests.
+- No-code means configurable in Studio/Workspace/Number Card using list/report data sources. "API" means it needs a whitelisted method. "Client script" means a DocType form script.
+
+## Persona overview
+
+| # | Persona | Role | Landing page | Landing priority |
+|---|---|---|---|---|
+| 1 | Design engineer | PLM Engineer | `plm-engineer-home` | 4 |
+| 2 | PLM manager | PLM Manager | `plm-manager-home` | 2 |
+| 3 | ECO approver / reviewer | PLM Approver | `plm-approver-home` | 3 |
+| 4 | Manufacturing / production planner | PLM Planner | `plm-planner-home` | 5 |
+| 5 | Quality manager | PLM Quality Manager | `plm-quality-home` | 5 |
+| 6 | Purchasing / supplier collaborator (external) | PLM Supplier | `plm-supplier-home` | 6 |
+| 7 | Document controller | PLM Document Controller | `plm-doccontrol-home` | 4 |
+| 8 | Read-only stakeholder | PLM Viewer | `plm-viewer-home` | 7 |
+| 9 | Administrator | PLM Administrator | `plm-admin-home` | 1 |
+
+Planner, Quality and Supplier roles are additive to the base permission matrix of docs/02: Planner reads Released data plus Work Order impact; Quality reads Released data and approves ECOs of quality-relevant types; Supplier sees only what is shared with it.
+
+## 1. Design engineer
+
+**Goal:** create and revise parts and BOMs, raise changes, keep documents current.
+
+Home wireframe:
+```
++--------------------------------------------------------------+
+| My drafts (n)   | My ECOs in approval (n) | Checked-out docs (n)|  <- Number Cards
++--------------------------------------------------------------+
+| My work queue (table)             | Quick actions            |
+|  Item rev | State | Updated       |  [New part] [New BOM]    |
+|  ...                              |  [New ECO] [Check in]    |
++--------------------------------------------------------------+
+| Rejected ECOs needing rework (list)                           |
++--------------------------------------------------------------+
+```
+Key task flow: New part -> add documents -> build BOM -> Submit for review -> (if released part needs change) New Revision -> raise ECO listing affected items -> Submit.
+
+| Reads | Writes |
+|---|---|
+| PLM Item Revision (part_number, revision, title, state, owner), PLM BOM and lines, PLM Document (checked_out_by, version), PLM ECO (state, title) | PLM Item Revision (drafts), PLM BOM + PLM BOM Line (drafts), PLM Document (check-out/in), PLM ECO + PLM ECO Item (own drafts) |
+
+Actions: New Revision, Check out / Check in, Submit for Review, Create ECO from revision, Compare with previous revision.
+No-code: cards, lists, quick-action buttons that open forms. API: `chatnext_plm.api.engineer.get_workbench` (counts + queues, own records only), `new_revision(item_revision)`, `create_eco_from_revision`. Client script: Compare button on revision form.
+
+## 2. PLM manager
+
+**Goal:** oversee throughput, unblock approvals, configure lifecycle and ECO types.
+
+```
++--------------------------------------------------------------+
+| ECOs open | Aging > 5d | Released this month | Sync failures   |  <- cards
++--------------------------------------------------------------+
+| ECOs by state (bar chart)        | Approval ageing (chart)   |
++--------------------------------------------------------------+
+| Stuck ECOs (table: ECO, state, waiting on, days)  [Reassign] |
++--------------------------------------------------------------+
+```
+Flow: open Stuck ECOs -> reassign or force-obsolete -> check sync failures -> retry.
+Reads: PLM ECO, PLM ECO Approval, PLM Sync Log, all revisions/BOMs. Writes: PLM ECO Type, ECO reassignments, force-obsolete transition.
+Actions: Reassign approver, Force Obsolete, Retry sync. No-code: cards and charts (Number Card / Dashboard Chart on PLM ECO). API: `chatnext_plm.api.manager.get_stuck_ecos`, `reassign_approver`.
+
+## 3. ECO approver / reviewer
+
+**Goal:** review changes quickly and record a decision.
+
+```
++--------------------------------------------------------------+
+| Waiting for me (n) | Oldest waiting (days) | Decided this week|
++--------------------------------------------------------------+
+| ECO queue: ECO | Title | Type | Priority | Waiting days       |
++--------------------------------------------------------------+
+| Selected ECO: affected items, BOM diff, impact, documents     |
+|  Comment [____________]   [Approve] [Reject]                 |
++--------------------------------------------------------------+
+```
+Flow: open queue -> select ECO -> read diff and impact -> comment -> Approve or Reject (comment mandatory on reject).
+Reads: PLM ECO, PLM ECO Item, BOM diff, impact summary, linked PLM Documents (read). Writes: only its own PLM ECO Approval row (decision, comment, decided_on).
+No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review(eco)` (ECO + diff + impact), `decide(eco, decision, comment)` which checks the caller holds an approver role for a Pending row. Approvers cannot edit ECO content (permlevel).
+
+## 4. Manufacturing / production planner
+
+**Goal:** know what changes affect open production and stock, and when a change takes effect.
+
+```
++--------------------------------------------------------------+
+| ECOs affecting open WOs | Stock exposed (qty) | Effective <7d |
++--------------------------------------------------------------+
+| Impact table: ECO | Item | Open WOs | On hand | Disposition   |
++--------------------------------------------------------------+
+| Upcoming releases (calendar/list by effective_date)           |
++--------------------------------------------------------------+
+```
+Flow: open impact table -> inspect WOs and stock per affected item -> set stock disposition on ECO line (Use as is / Rework / Scrap).
+Reads: PLM ECO, PLM ECO Item, Released PLM BOM, ERPNext Work Order, Bin (read-only). Writes: `disposition_of_stock` on PLM ECO Item only (permlevel 1).
+API: `chatnext_plm.api.planner.get_impact_table`, `set_disposition`. No-code: upcoming releases list.
+
+## 5. Quality manager
+
+**Goal:** ensure quality-relevant changes are reviewed, and released documents are controlled.
+
+```
++--------------------------------------------------------------+
+| Quality ECOs open | Docs due review | Rejected this month      |
++--------------------------------------------------------------+
+| ECOs by reason (chart)         | Released documents by type   |
++--------------------------------------------------------------+
+| Quality ECO queue (table) with [Open] [Approve/Reject]        |
++--------------------------------------------------------------+
+```
+Flow: open quality ECO -> check linked procedures/specs -> decide. Reads: PLM ECO (reason, type), PLM Document (released), revisions. Writes: own approval row, comments. API: reuse approver API filtered by ECO type; `chatnext_plm.api.quality.get_summary`. Mostly no-code.
+
+## 6. Purchasing / supplier collaborator (external, restricted)
+
+**Goal:** a supplier sees only the Released drawings and revisions explicitly shared with it; purchasing sees upcoming changes affecting suppliers.
+
+```
++--------------------------------------------------------------+
+| Shared with me: Part | Revision | Drawing (download) | Updated |
++--------------------------------------------------------------+
+| Pending change notices (read-only): Part | New rev | Effective |
++--------------------------------------------------------------+
+```
+Flow: open shared part -> download current released document -> acknowledge a change notice.
+Reads: only PLM Item Revision and PLM Document in state Released and with a `PLM Supplier Share` record (supplier user + item revision). Never sees drafts, BOM costs, ECO internals, other suppliers or sync logs. Writes: acknowledgement record only.
+Enforcement: `permission_query_conditions` and `has_permission` hooks restrict all PLM DocTypes for this role to shared Released records; the API `chatnext_plm.api.supplier.get_shared_parts` and `acknowledge(notice)` re-check the share. Workspace has no desk modules other than the shared view. Studio page uses only these API methods.
+
+## 7. Document controller
+
+**Goal:** keep controlled documents consistent, resolve stuck check-outs.
+
+```
++--------------------------------------------------------------+
+| Checked out (n) | Checked out > 7d | Awaiting release | Obsolete|
++--------------------------------------------------------------+
+| Check-out table: Doc | Held by | Since | [Force check-in]      |
++--------------------------------------------------------------+
+| Documents without a linked revision (list)                    |
++--------------------------------------------------------------+
+```
+Flow: review stale check-outs -> contact holder or force check-in/undo -> release document.
+Reads/Writes: PLM Document (all), PLM Document Version (read), links. Actions: Force Check-in (undo), Release, Obsolete. API: `chatnext_plm.api.doccontrol.get_checkouts`, `force_release_lock`. Rest no-code.
+
+## 8. Read-only stakeholder
+
+**Goal:** see current released products, open changes and status without edit rights.
+
+```
++--------------------------------------------------------------+
+| Released parts | Open ECOs | Released this month              |
++--------------------------------------------------------------+
+| Search part [______]  -> current revision, state, BOM, docs  |
+| Recent releases (list)                                       |
++--------------------------------------------------------------+
+```
+Reads: Released PLM Item Revision, PLM BOM, PLM Document, PLM ECO (title, state). No write. Permission: read only, `if_owner` off, query condition limits to Released (ECO list shows title and state). API: `chatnext_plm.api.viewer.search_parts`. Mostly no-code.
+
+## 9. Administrator
+
+**Goal:** configure the app and keep integrations healthy.
+
+```
++--------------------------------------------------------------+
+| Sync failures | Failed jobs | Drift items | Users without role|
++--------------------------------------------------------------+
+| Config shortcuts: ECO Types | Roles | Workflows | Naming series |
+| Sync log (latest failures)  [Retry]                          |
++--------------------------------------------------------------+
+```
+Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configuration DocTypes, retry action. API: `chatnext_plm.api.admin.get_health`, `retry_sync`. Mostly no-code shortcuts.
+
+## Permission matrix summary
+
+| DocType | Eng | Mgr | Appr | Planner | Quality | Supplier | DocCtl | Viewer | Admin |
+|---|---|---|---|---|---|---|---|---|---|
+| PLM Item Revision | CRW draft | all | R | R released | R released | R shared released | R | R released | all |
+| PLM BOM | CRW draft | all | R | R released | R released | none | R | R released | all |
+| PLM Document | CRW draft | all | R | R | R | R shared released | all | R released | all |
+| PLM ECO | CRW own | all | R + decide | R | R + decide | none | R | R (title, state) | all |
+| PLM ECO Type | R | all | R | none | R | none | none | none | all |
+| PLM Sync Log | none | R | none | none | none | none | none | none | all |
+
+C=create, R=read, W=write. Hidden fields (cost, internal comments) use permlevel 1 so personas without the matching role do not receive them in API responses.
+
+## Delivery order
+
+Roles and workspaces first (BL roles issue), then APIs and Studio pages as each DocType lands: engineer and approver (need Item Revision, ECO), doc controller (Document), planner (impact), then manager, quality, supplier, viewer, admin.

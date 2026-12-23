@@ -1,0 +1,76 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""Framework-free revision numbering and lifecycle rules."""
+
+STATES = ("Draft", "In Review", "Released", "Obsolete", "Cancelled")
+
+TRANSITIONS = {
+    "Draft": {"In Review", "Cancelled"},
+    "In Review": {"Draft", "Released", "Cancelled"},
+    "Released": {"Obsolete"},
+    "Obsolete": set(),
+    "Cancelled": set(),
+}
+
+EDITABLE_STATES = {"Draft"}
+
+
+def next_revision(current=None, scheme="alpha"):
+    """Next revision label. alpha: A..Z, AA..AZ, BA...; numeric: 1, 2, ..."""
+    if scheme == "numeric":
+        return "1" if not current else str(int(current) + 1)
+    if scheme != "alpha":
+        raise ValueError("unknown revision scheme: %s" % scheme)
+    if not current:
+        return "A"
+    cur = current.upper()
+    if not cur.isalpha():
+        raise ValueError("not an alpha revision: %s" % current)
+    chars = list(cur)
+    i = len(chars) - 1
+    while i >= 0:
+        if chars[i] == "Z":
+            chars[i] = "A"
+            i -= 1
+        else:
+            chars[i] = chr(ord(chars[i]) + 1)
+            return "".join(chars)
+    return "A" + "".join(chars)
+
+
+def revision_key(label):
+    """Sort key: shorter alpha labels first, then lexical; numerics by value."""
+    if str(label).isdigit():
+        return (0, 0, int(label), "")
+    return (1, len(label), 0, label.upper())
+
+
+def latest_revision(labels):
+    labels = list(labels)
+    return max(labels, key=revision_key) if labels else None
+
+
+def make_name(part_number, revision):
+    return "%s-%s" % (part_number, revision)
+
+
+def can_transition(from_state, to_state):
+    return to_state in TRANSITIONS.get(from_state, set())
+
+
+def check_transition(from_state, to_state):
+    if from_state not in TRANSITIONS or to_state not in TRANSITIONS:
+        raise ValueError("unknown state: %s -> %s" % (from_state, to_state))
+    if not can_transition(from_state, to_state):
+        raise ValueError("illegal transition %s -> %s" % (from_state, to_state))
+
+
+def is_editable(state):
+    return state in EDITABLE_STATES
+
+
+def released_to_obsolete(revisions, new_released):
+    """Given [(name, state)] for one part number, return names that must become
+    Obsolete when new_released is released (one Released per part)."""
+    return [n for n, s in revisions if s == "Released" and n != new_released]

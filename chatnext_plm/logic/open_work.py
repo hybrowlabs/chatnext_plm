@@ -1,0 +1,42 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+
+"""Framework-free row builders for the open-ECO and superseded-BOM reports."""
+
+OPEN_ECO_STATES = ("Draft", "Submitted", "In Approval", "Approved")
+OPEN_WORK_ORDER_STATUSES = ("Draft", "Not Started", "In Process")
+
+
+def open_eco_rows(ecos, now):
+    """ecos: [{name, title, state, priority, requested_by, modified (datetime)}].
+    Returns rows for ECOs not yet Released/Rejected/Cancelled with age in days,
+    oldest first."""
+    rows = []
+    for e in ecos:
+        if e.get("state") not in OPEN_ECO_STATES:
+            continue
+        rows.append({
+            "eco": e["name"], "title": e.get("title"), "state": e["state"],
+            "priority": e.get("priority"), "requested_by": e.get("requested_by"),
+            "age_days": max(0, int((now - e["modified"]).total_seconds() // 86400)),
+        })
+    return sorted(rows, key=lambda r: (-r["age_days"], r["eco"]))
+
+
+def superseded_work_orders(work_orders, erp_bom_to_plm, plm_bom_state):
+    """Open Work Orders built from an ERPNext BOM whose PLM BOM is Obsolete.
+
+    work_orders: [{name, production_item, bom_no, status, qty}]
+    erp_bom_to_plm: {erpnext BOM name: PLM BOM name}
+    plm_bom_state: {PLM BOM name: state}
+    """
+    rows = []
+    for wo in work_orders:
+        if wo.get("status") not in OPEN_WORK_ORDER_STATUSES:
+            continue
+        plm = erp_bom_to_plm.get(wo.get("bom_no"))
+        if plm and plm_bom_state.get(plm) == "Obsolete":
+            rows.append({"work_order": wo["name"], "production_item": wo.get("production_item"),
+                         "bom_no": wo["bom_no"], "plm_bom": plm, "status": wo["status"],
+                         "qty": wo.get("qty")})
+    return sorted(rows, key=lambda r: r["work_order"])

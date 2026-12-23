@@ -1,0 +1,109 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""Exercise the PLM Document controller against a minimal stub of ``frappe``."""
+import importlib
+import sys
+import types
+import unittest
+
+
+class _Throw(Exception):
+    pass
+
+
+class _Row(dict):
+    __getattr__ = dict.get
+
+
+def _install_stub(roles, user):
+    frappe = types.ModuleType("frappe")
+    frappe.session = types.SimpleNamespace(user=user)
+    frappe.PermissionError = PermissionError
+    frappe.get_roles = lambda u=None: roles
+    frappe.whitelist = lambda *a, **k: (lambda fn: fn)
+    frappe._ = lambda s: s
+
+    def throw(msg, exc=None):
+        raise (exc or _Throw)(msg)
+
+    frappe.throw = throw
+
+    model = types.ModuleType("frappe.model")
+    document = types.ModuleType("frappe.model.document")
+
+    class Document:
+        def __init__(self, **kw):
+            self.flags = types.SimpleNamespace(plm_internal=False)
+            self.versions = []
+            self.saved = 0
+            self.__dict__.update(kw)
+
+        def get(self, k):
+            return getattr(self, k, None)
+
+        def append(self, name, row):
+            getattr(self, name).append(_Row(row))
+
+        def check_permission(self, ptype):
+            pass
+
+        def save(self):
+            self.saved += 1
+
+    document.Document = Document
+    utils = types.ModuleType("frappe.utils")
+    utils.now_datetime = lambda: "2026-01-01 00:00:00"
+    frappe.model = model
+    model.document = document
+    sys.modules.update({"frappe": frappe, "frappe.model": model,
+                        "frappe.model.document": document, "frappe.utils": utils})
+    sys.modules.pop("chatnext_plm.chatnext_plm.doctype.plm_document.plm_document", None)
+    return importlib.import_module("chatnext_plm.chatnext_plm.doctype.plm_document.plm_document")
+
+
+class TestPLMDocumentController(unittest.TestCase):
+    def tearDown(self):
+        for k in ("frappe", "frappe.model", "frappe.model.document", "frappe.utils"):
+            sys.modules.pop(k, None)
+
+    def _doc(self, mod, **kw):
+        base = dict(state="Draft", checked_out_by=None, versions=[], version=0)
+        base.update(kw)
+        return mod.PLMDocument(**base)
+
+    def test_full_cycle(self):
+        mod = _install_stub(["PLM Engineer"], "eng@example.com")
+        doc = self._doc(mod)
+        doc.check_out()
+        self.assertEqual(doc.checked_out_by, "eng@example.com")
+        self.assertEqual(doc.check_in("/files/a.pdf", "first"), 1)
+        self.assertIsNone(doc.checked_out_by)
+        doc.check_out()
+        self.assertEqual(doc.check_in("/files/b.pdf"), 2)
+        self.assertEqual(doc.file, "/files/b.pdf")
+        self.assertEqual(len(doc.versions), 2)
+
+    def test_engineer_cannot_release_controller_can(self):
+        mod = _install_stub(["PLM Engineer"], "eng@example.com")
+        doc = self._doc(mod, versions=[_Row(version=1)])
+        with self.assertRaises(PermissionError):
+            doc.release()
+        mod = _install_stub(["PLM Document Controller"], "dc@example.com")
+        doc = self._doc(mod, versions=[_Row(version=1)])
+        doc.release()
+        self.assertEqual(doc.state, "Released")
+        doc.make_obsolete()
+        self.assertEqual(doc.state, "Obsolete")
+
+    def test_other_user_cannot_check_in_unless_manager(self):
+        mod = _install_stub(["PLM Engineer"], "other@example.com")
+        doc = self._doc(mod, checked_out_by="eng@example.com")
+        with self.assertRaises(_Throw):
+            doc.check_in("/files/a.pdf")
+        mod = _install_stub(["PLM Manager"], "mgr@example.com")
+        doc = self._doc(mod, checked_out_by="eng@example.com")
+        self.assertEqual(doc.check_in("/files/a.pdf"), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

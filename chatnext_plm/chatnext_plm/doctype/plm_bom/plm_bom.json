@@ -1,0 +1,262 @@
+{
+ "doctype": "DocType",
+ "module": "Chatnext PLM",
+ "creation": "2026-12-23 00:00:00",
+ "modified": "2026-12-23 00:00:00",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "docstatus": 0,
+ "engine": "InnoDB",
+ "name": "PLM BOM",
+ "field_order": [
+  "item_revision",
+  "bom_type",
+  "quantity",
+  "column_break_1",
+  "state",
+  "eco",
+  "section_lines",
+  "lines",
+  "section_sync",
+  "erpnext_bom",
+  "sync_status",
+  "sync_error",
+  "sync_attempts",
+  "last_sync_attempt"
+ ],
+ "permissions": [
+  {
+   "role": "PLM Administrator",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PLM Approver",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PLM Engineer",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PLM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PLM Planner",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PLM Quality Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PLM Sync",
+   "permlevel": 0,
+   "read": 1
+  },
+  {
+   "role": "PLM Viewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PLM Administrator",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "PLM Approver",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Engineer",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Manager",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "PLM Planner",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Sync",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "System Manager",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "custom": 0,
+ "autoname": "format:BOM-{item_revision}",
+ "title_field": "item_revision",
+ "track_changes": 1,
+ "editable_grid": 1,
+ "search_fields": "item_revision,state",
+ "fields": [
+  {
+   "fieldname": "item_revision",
+   "fieldtype": "Link",
+   "label": "Item Revision",
+   "options": "PLM Item Revision",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "bom_type",
+   "fieldtype": "Select",
+   "label": "BOM Type",
+   "options": "Manufacturing\nEngineering",
+   "default": "Manufacturing"
+  },
+  {
+   "fieldname": "quantity",
+   "fieldtype": "Float",
+   "label": "Quantity",
+   "default": "1"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Select",
+   "label": "State",
+   "options": "Draft\nIn Review\nReleased\nObsolete\nCancelled",
+   "default": "Draft",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "eco",
+   "fieldtype": "Link",
+   "label": "ECO",
+   "options": "PLM ECO",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_lines",
+   "fieldtype": "Section Break",
+   "label": "Lines"
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Lines",
+   "options": "PLM BOM Line"
+  },
+  {
+   "fieldname": "section_sync",
+   "fieldtype": "Section Break",
+   "label": "ERPNext Sync",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "erpnext_bom",
+   "fieldtype": "Link",
+   "label": "ERPNext BOM",
+   "options": "BOM",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sync_status",
+   "fieldtype": "Select",
+   "label": "Sync Status",
+   "options": "Not Synced\nQueued\nSynced\nFailed",
+   "default": "Not Synced",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sync_error",
+   "fieldtype": "Small Text",
+   "label": "Sync Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sync_attempts",
+   "fieldtype": "Int",
+   "label": "Sync Attempts",
+   "read_only": 1,
+   "no_copy": 1,
+   "permlevel": 0,
+   "default": "0"
+  },
+  {
+   "fieldname": "last_sync_attempt",
+   "fieldtype": "Datetime",
+   "label": "Last Sync Attempt",
+   "read_only": 1,
+   "no_copy": 1,
+   "permlevel": 0
+  }
+ ]
+}

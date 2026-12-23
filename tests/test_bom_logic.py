@@ -1,0 +1,85 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from chatnext_plm.logic import bom  # noqa: E402
+
+
+def L(c, q=1, **kw):
+    return dict(component=c, qty=q, **kw)
+
+
+S = {"A": [L("B", 2), L("C", 1)], "B": [L("D", 3, scrap_percent=10)], "C": [L("D", 1)]}
+
+
+class TestBom(unittest.TestCase):
+    def test_no_cycle(self):
+        self.assertIsNone(bom.find_cycle(S))
+
+    def test_cycle(self):
+        s = dict(S, D=[L("A")])
+        cyc = bom.find_cycle(s)
+        self.assertEqual(cyc[0], cyc[-1])
+        self.assertIn("D", cyc)
+        with self.assertRaises(bom.BOMCycleError):
+            bom.explode(s, "A")
+
+    def test_self_cycle(self):
+        self.assertEqual(bom.find_cycle({"X": [L("X")]}), ["X", "X"])
+
+    def test_would_create_cycle(self):
+        self.assertTrue(bom.would_create_cycle(S, "D", "A"))
+        self.assertTrue(bom.would_create_cycle(S, "A", "A"))
+        self.assertFalse(bom.would_create_cycle(S, "A", "D"))
+
+    def test_explode_qty(self):
+        rows = bom.explode(S, "A", qty=2)
+        d = [r for r in rows if r["component"] == "D"]
+        self.assertAlmostEqual(d[0]["qty"], 2 * 2 * 3 * 1.1)
+        self.assertEqual(d[1]["qty"], 2)
+        self.assertEqual(rows[0]["level"], 1)
+        self.assertAlmostEqual(bom.flatten(rows)["D"], 13.2 + 2)
+
+    def test_where_used(self):
+        rows = bom.where_used(S, "D")
+        self.assertEqual({r["parent"] for r in rows}, {"B", "C", "A"})
+        direct = bom.where_used(S, "D", multi_level=False)
+        self.assertEqual({r["parent"] for r in direct}, {"B", "C"})
+        self.assertEqual(bom.where_used(S, "A"), [])
+
+    def test_where_used_cycle_terminates(self):
+        s = {"A": [L("B")], "B": [L("A")]}
+        self.assertTrue(bom.where_used(s, "A"))
+
+    def test_diff(self):
+        old = [L("X", 1), L("Y", 2, uom="Nos"), L("Z")]
+        new = [L("X", 3), L("Y", 2, uom="Nos"), L("W")]
+        d = bom.diff_lines(old, new)
+        self.assertEqual([l["component"] for l in d["added"]], ["W"])
+        self.assertEqual([l["component"] for l in d["removed"]], ["Z"])
+        self.assertEqual(d["changed"][0]["component"], "X")
+        self.assertEqual(d["changed"][0]["changes"]["qty"], {"from": 1.0, "to": 3.0})
+        self.assertEqual(len(d["changed"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class TestReleaseOrder(unittest.TestCase):
+    def test_children_first(self):
+        order = bom.release_order(S, ["A", "B", "C"])
+        self.assertLess(order.index("B"), order.index("A"))
+        self.assertLess(order.index("C"), order.index("A"))
+        self.assertEqual(set(order), {"A", "B", "C"})
+
+    def test_only_roots(self):
+        self.assertEqual(bom.release_order(S, ["A"]), ["A"])
+
+    def test_cycle(self):
+        with self.assertRaises(bom.BOMCycleError):
+            bom.release_order({"X": [L("Y")], "Y": [L("X")]}, ["X", "Y"])
