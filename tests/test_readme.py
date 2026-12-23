@@ -45,6 +45,11 @@ class TestReadme(unittest.TestCase):
             self.assertIn("Do not run `bench migrate` first", text)
             self.assertNotIn("--force", text)
 
+    def test_screenshots_are_shown_with_alt_text(self):
+        shown = dict((path, alt) for alt, path in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", README))
+        for path in (ROOT / "docs" / "images").glob("*.png"):
+            self.assertTrue(shown.get("docs/images/" + path.name), path.name)
+
     def test_dotted_paths_resolve(self):
         paths = re.findall(r"`(chatnext_plm(?:\.\w+)+)`", README)
         self.assertTrue(paths)

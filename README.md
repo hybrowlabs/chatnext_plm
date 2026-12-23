@@ -8,6 +8,7 @@ Version 0.1.0, a first base version. Frappe and ERPNext v16. Licence: AGPL-3.0-o
 ## Contents
 
 - [Overview](#overview)
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Architecture](#architecture)
 - [Requirements](#requirements)
@@ -26,6 +27,18 @@ ERPNext holds the Items and BOMs that production runs on. Chatnext PLM adds the 
 in front of them: a part is designed and revised as a PLM record, a change is analysed and approved,
 and only then is it written to the ERPNext Item and BOM. Released records stay read-only, so
 history is kept and the next change goes through a new revision.
+
+## Screenshots
+
+Taken on a v16 bench with synthetic data.
+
+The home page of a read-only stakeholder:
+
+![Read-only page listing released parts](docs/images/persona-read-only.png)
+
+**View CAD** on a PLM Document, here with a GLB box:
+
+![CAD preview of a GLB box on a PLM Document](docs/images/view-cad.png)
 
 ## Features
 
