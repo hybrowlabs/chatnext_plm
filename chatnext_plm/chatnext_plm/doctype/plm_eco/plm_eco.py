@@ -31,6 +31,10 @@ class PLMECO(Document):
 		else:
 			# Approval rows are only ever built on submission.
 			self.approvals = []
+		# Written by refresh_impact (db_set) and by release, never by a save payload;
+		# release_blockers trusts impact_summary.
+		self.impact_summary = before.impact_summary if before else None
+		self.released_on = before.released_on if before else None
 		self._check_items()
 		if old_state != self.state:
 			self._on_state_change(old_state)
@@ -41,9 +45,10 @@ class PLMECO(Document):
 				frappe.throw(_("Approvals can only be changed by approving or rejecting."))
 		if before.state != eco_logic.DRAFT and (
 			before.eco_type != self.eco_type
+			or before.reason != self.reason
 			or _snapshot(before.affected_items, ITEM_FIELDS) != _snapshot(self.affected_items, ITEM_FIELDS)
 		):
-			frappe.throw(_("ECO Type and affected items can only be changed in Draft."))
+			frappe.throw(_("ECO Type, reason and affected items can only be changed in Draft."))
 
 	def record_decision(self, decision, comment=None):
 		"""Decide the caller's pending row; move the ECO on once the rows allow it."""

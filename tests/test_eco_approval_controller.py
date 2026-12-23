@@ -81,6 +81,7 @@ class TestECOApprovals(unittest.TestCase):
         item = _Row(item_revision_from="P-A", item_revision_to="P-B", bom_from=None,
                     bom_to=None, change_description="x")
         return self.mod.PLMECO(state=state, eco_type="Design", affected_items=[item],
+                               reason="r", impact_summary=None, released_on=None,
                                approvals=list(approvals), flags=self.flags_type())
 
     def _next_save(self, doc):
@@ -122,6 +123,23 @@ class TestECOApprovals(unittest.TestCase):
     def test_items_frozen_after_draft(self):
         doc = self._submitted()
         doc.affected_items[0].item_revision_to = "P-C"
+        with self.assertRaises(_Throw):
+            doc.save()
+
+    def test_server_owned_fields_ignore_the_save_payload(self):
+        doc = self._doc()
+        doc.impact_summary = "made up"
+        doc.validate()
+        self.assertIsNone(doc.impact_summary)
+        doc = self._submitted()
+        doc.impact_summary, doc.released_on = "made up", "2026-01-01"
+        doc.save()
+        self.assertIsNone(doc.impact_summary)
+        self.assertIsNone(doc.released_on)
+
+    def test_reason_frozen_after_draft(self):
+        doc = self._submitted()
+        doc.reason = "other"
         with self.assertRaises(_Throw):
             doc.save()
 
