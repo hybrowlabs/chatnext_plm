@@ -9,7 +9,7 @@
 ## Everyday tasks
 - **Revise an item**: create a PLM Item Revision (next letter is assigned automatically), edit while Draft, submit for review. Only one revision per item is Released at a time.
 - **Build a BOM**: create a PLM BOM with lines; cycles are rejected on save. Use the *PLM Where Used* and *PLM BOM Compare* reports to inspect structures.
-- **Change something released**: raise a PLM ECO, list affected items, refresh impact (open Work Orders and stock), collect approvals. Release applies the new revisions and BOMs, obsoletes the replaced ones and queues the ERPNext sync. Type, reason and affected items are fixed once the ECO leaves Draft (planners can still set the stock disposition). Approvals are recorded only by deciding, and a reassigned approval can only be decided by the person named, who must hold the approver role of that row.
+- **Change something released**: raise a PLM ECO, list affected items, refresh impact (open Work Orders and stock), collect approvals. Release applies the new revisions and BOMs, obsoletes the replaced ones and queues the ERPNext sync. Type, reason and affected items are fixed once the ECO leaves Draft (planners can still set the stock disposition). Approvals are recorded only by deciding, and a reassigned approval can only be decided by the person named, who must hold the approver role of that row. Pending approvers get an assignment, which closes when the decision is no longer theirs.
 - **Controlled documents**: check out a PLM Document, upload the new file, check in to create a version. Stale check-outs trigger a daily reminder; Managers and Document Controllers can force check-in.
 - **Suppliers** see only Released documents shared with them.
 

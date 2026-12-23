@@ -1,0 +1,88 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+"""Approval assignments follow the pending approval rows of an ECO."""
+import sys
+import types
+import unittest
+
+from tests.fake_frappe import NOW, FrappeTest, Row
+
+PREFIX = "Approval requested: "
+
+
+def approval(user=None, role="PLM Approver", decision="Pending"):
+    return Row(user=user, approver_role=role, decision=decision,
+               as_dict=lambda: {"user": user, "approver_role": role, "decision": decision})
+
+
+def eco(state, approvals, before=None):
+    return Row(doctype="PLM ECO", name="ECO-1", title="Widget", state=state, approvals=approvals,
+               requested_by="eng@example.com", get_doc_before_save=lambda: before)
+
+
+class TestApprovalAssignments(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.added, self.closed, self.mail = [], [], []
+        assign_to = types.ModuleType("frappe.desk.form.assign_to")
+        assign_to.add = lambda args: self.added.append(sorted(args["assign_to"]))
+        assign_to.set_status = lambda doctype, name, todo=None, assign_to=None, status=None, \
+            ignore_permissions=False: self.closed.append((todo, assign_to, status))
+        sys.modules.update({
+            "frappe.desk": types.ModuleType("frappe.desk"),
+            "frappe.desk.form": types.ModuleType("frappe.desk.form"),
+            "frappe.desk.form.assign_to": assign_to,
+        })
+        self.frappe.sendmail = lambda **kwargs: self.mail.append(kwargs)
+        self.frappe.utils.now_datetime = lambda: NOW
+        self.frappe.tables = {
+            "Has Role": [{"role": "PLM Approver", "parenttype": "User", "parent": u}
+                         for u in ("a@example.com", "b@example.com")],
+            "User": [{"name": u, "enabled": 1} for u in ("a@example.com", "b@example.com")],
+            "ToDo": [self.todo("T-A", "a@example.com"), self.todo("T-B", "b@example.com")],
+        }
+        self.on_update = self.load("chatnext_plm.notifications").on_eco_update
+
+    def todo(self, name, user, description=PREFIX + "ECO-1 - Widget"):
+        return {"name": name, "reference_type": "PLM ECO", "reference_name": "ECO-1",
+                "allocated_to": user, "status": "Open", "description": description}
+
+    def test_entering_approval_assigns_pending_approvers(self):
+        self.on_update(eco("In Approval", [approval()], before=eco("Submitted", [approval()])))
+        self.assertEqual((self.added, self.closed), ([["a@example.com", "b@example.com"]], []))
+
+    def test_reassignment_moves_the_assignment(self):
+        before = eco("In Approval", [approval("a@example.com")])
+        self.on_update(eco("In Approval", [approval("b@example.com")], before=before))
+        self.assertEqual(self.added, [["b@example.com"]])
+        self.assertEqual(self.closed, [("T-A", "a@example.com", "Closed")])
+
+    def test_one_decision_closes_the_other_role_holders(self):
+        before = eco("In Approval", [approval(), approval("c@example.com", "PLM Quality Manager")])
+        after = eco("In Approval", [approval("a@example.com", decision="Approved"),
+                                    approval("c@example.com", "PLM Quality Manager")], before=before)
+        self.on_update(after)
+        self.assertEqual(self.added, [])
+        self.assertEqual([c[0] for c in self.closed], ["T-A", "T-B"])
+
+    def test_leaving_approval_closes_every_approval_assignment(self):
+        before = eco("In Approval", [approval()])
+        self.on_update(eco("Cancelled", [approval()], before=before))
+        self.assertEqual([c[0] for c in self.closed], ["T-A", "T-B"])
+
+    def test_manual_assignments_are_left_alone(self):
+        self.frappe.tables["ToDo"] = [self.todo("T-M", "a@example.com", "Please check the drawing")]
+        before = eco("In Approval", [approval("a@example.com")])
+        self.on_update(eco("Approved", [approval("a@example.com", decision="Approved")], before=before))
+        self.assertEqual(self.closed, [])
+        self.assertEqual(self.mail[0]["recipients"], ["eng@example.com"])
+
+    def test_unrelated_save_changes_nothing(self):
+        same = [approval()]
+        self.on_update(eco("In Approval", same, before=eco("In Approval", same)))
+        self.on_update(eco("Draft", same, before=eco("Draft", same)))
+        self.assertEqual((self.added, self.closed, self.mail), ([], [], []))
+
+
+if __name__ == "__main__":
+    unittest.main()

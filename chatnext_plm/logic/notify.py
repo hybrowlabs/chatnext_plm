@@ -18,8 +18,11 @@ def pending_approvers(approvals, users_by_role):
     return out
 
 
+APPROVAL_PREFIX = "Approval requested: "
+
+
 def approval_subject(eco_name, title):
-    return "Approval requested: %s - %s" % (eco_name, title)
+    return "%s%s - %s" % (APPROVAL_PREFIX, eco_name, title)
 
 
 def decision_subject(eco_name, state):

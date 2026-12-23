@@ -1,0 +1,98 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""The service applies Item and BOM plans to ERPNext, and only once."""
+
+import sys
+
+from tests.fake_frappe import FrappeTest, Row
+
+REVISION, BOM = "PLM Item Revision", "PLM BOM"
+
+
+class Record(Row):
+    def __init__(self, store, values):
+        super().__init__(values)
+        self.__dict__["store"] = store
+
+    def as_dict(self):
+        return dict(self)
+
+    def insert(self, **kwargs):
+        doctype = self["doctype"]
+        self.setdefault("name", self.get("item_code") or "ERP-%s-%d" % (doctype, len(self.__dict__["store"][doctype])))
+        self.__dict__["store"][doctype].append(self)
+
+    def save(self, **kwargs):
+        pass
+
+    def submit(self):
+        self["docstatus"] = 1
+
+
+class TestSyncService(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        sys.modules.pop("chatnext_plm.integration.service", None)
+        sys.modules.pop("chatnext_plm.integration.guards", None)
+        self.frappe.tables = self.store = {
+            REVISION: [self.revision("FG-A", "FG"), self.revision("RM-A", "RM", erpnext_item="RM")],
+            BOM: [{"name": "B1", "item_revision": "FG-A", "state": "Released", "quantity": 1,
+                   "lines": [{"component": "RM-A", "qty": 2, "uom": "Nos", "scrap_percent": 5}]}],
+            "Item": [], "BOM": [], "Work Order": [],
+        }
+        self.frappe.db.sql = lambda *a, **k: [[0]]
+        self.frappe.get_doc = self.get_doc
+        self.service = self.load("integration.service")
+
+    @staticmethod
+    def revision(name, part, **extra):
+        return dict({"name": name, "part_number": part, "revision": "A", "state": "Released",
+                     "title": part, "item_group": "Products", "stock_uom": "Nos"}, **extra)
+
+    def get_doc(self, doctype, name=None):
+        if isinstance(doctype, dict):
+            return Record(self.store, doctype)
+        row = next(r for r in self.store[doctype] if r["name"] == name)
+        record = Record(self.store, row)
+        record.update = lambda values, r=row: r.update(values)
+        return record
+
+    def status(self, doctype, name):
+        return self.frappe.db.get_value(doctype, name, ["sync_status", "sync_error"], as_dict=True)
+
+    def test_item_is_created_once_and_linked(self):
+        self.assertEqual(self.service.sync_item_revision("FG-A")["action"], "create")
+        self.assertEqual(self.service.sync_item_revision("FG-A")["action"], "noop")
+        self.assertEqual([i["item_code"] for i in self.store["Item"]], ["FG"])
+        self.assertEqual(self.store[REVISION][0]["erpnext_item"], "FG")
+        self.assertEqual(self.status(REVISION, "FG-A").sync_status, "Synced")
+
+    def test_an_item_plm_does_not_manage_is_left_alone(self):
+        self.store["Item"].append({"name": "FG", "item_code": "FG", "description": "Hand made"})
+        self.assertEqual(self.service.sync_item_revision("FG-A")["action"], "blocked")
+        self.assertEqual(self.store["Item"], [{"name": "FG", "item_code": "FG", "description": "Hand made"}])
+        self.assertEqual(self.status(REVISION, "FG-A").sync_status, "Failed")
+
+    def test_bom_waits_for_the_parent_item(self):
+        self.assertEqual(self.service.sync_bom("B1")["action"], "blocked")
+        self.assertEqual(self.store["BOM"], [])
+        self.assertIn("Parent item", self.status(BOM, "B1").sync_error)
+
+    def test_bom_is_submitted_once_with_resolved_lines(self):
+        self.service.sync_item_revision("FG-A")
+        self.assertEqual(self.service.sync_released_boms(["B1"])["B1"]["action"], "create")
+        self.assertEqual(self.service.sync_bom("B1")["action"], "noop")
+        (bom,) = self.store["BOM"]
+        self.assertEqual((bom["item"], bom["docstatus"], bom["plm_bom"]), ("FG", 1, "B1"))
+        self.assertEqual([(l["item_code"], l["qty"], l["plm_scrap_percent"]) for l in bom["items"]],
+                         [("RM", 2.0, 5.0)])
+        self.assertEqual(self.store[BOM][0]["erpnext_bom"], bom["name"])
+
+    def test_a_new_bom_retires_the_previous_default(self):
+        self.service.sync_item_revision("FG-A")
+        self.store["BOM"].append({"name": "OLD", "item": "FG", "is_default": 1, "is_active": 1,
+                                  "docstatus": 1, "plm_bom": "B0"})
+        self.service.sync_bom("B1")
+        old = self.store["BOM"][0]
+        self.assertEqual((old["is_default"], old["is_active"]), (0, 0))
