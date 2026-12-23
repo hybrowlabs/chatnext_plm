@@ -26,7 +26,8 @@ def read_version_file(document, file_url, checked_in_by):
         if attached or file_doc.owner == checked_in_by or file_doc.has_permission("read"):
             if (file_doc.file_size or 0) > cad.MAX_BYTES:
                 raise cad.CadError("The file is too large to parse.")
-            content = file_doc.get_content()
+            # No encodings: by default binary STL is decoded as a code page and corrupted.
+            content = file_doc.get_content(encodings=[])
             return content.encode("utf-8") if isinstance(content, str) else content
     frappe.throw(_("You are not permitted to read this file."), frappe.PermissionError)
 

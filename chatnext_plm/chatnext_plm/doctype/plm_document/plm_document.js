@@ -8,7 +8,7 @@ function show_cad(frm) {
 		freeze: true,
 	}).then(({ message }) => {
 		const dialog = new frappe.ui.Dialog({ title: __("CAD Preview"), size: "large" });
-		const { summary, geometry, drawing } = message;
+		const { summary, geometry, drawing, model } = message;
 		const view = document.createElement("div");
 		// textContent: names come from the file and must never be read as HTML.
 		const info = document.createElement("pre");
@@ -16,13 +16,27 @@ function show_cad(frm) {
 		info.textContent = JSON.stringify(summary, null, 2);
 		dialog.$body.get(0).append(view, info);
 		// The view needs its on-screen width, so draw once the dialog is visible.
-		dialog.$wrapper.one("shown.bs.modal", () => draw_cad(dialog, view, geometry, drawing));
+		dialog.$wrapper.one("shown.bs.modal", () => draw_cad(dialog, view, { geometry, drawing, model, format: summary.format }));
 		dialog.show();
 	});
 }
 
-function draw_cad(dialog, view, geometry, drawing) {
-	if (!drawing) return draw_shapes(view, geometry);
+function draw_cad(dialog, view, { geometry, drawing, model, format }) {
+	if (drawing) {
+		return draw_bundle(dialog, view, geometry, "cad_dxf.bundle.js", () =>
+			chatnext_plm_dxf.mount(view, drawing)
+		);
+	}
+	if (model) {
+		return draw_bundle(dialog, view, geometry, "cad_3d.bundle.js", () =>
+			chatnext_plm_3d.mount(view, format, model)
+		);
+	}
+	draw_shapes(view, geometry);
+}
+
+// Renderers are loaded on demand; if one fails, the built-in viewer draws what was parsed.
+function draw_bundle(dialog, view, geometry, bundle, mount) {
 	view.style.height = "460px";
 	let closed = false;
 	let release = null;
@@ -31,8 +45,8 @@ function draw_cad(dialog, view, geometry, drawing) {
 		if (release) release();
 	});
 	frappe
-		.require("cad_dxf.bundle.js")
-		.then(() => chatnext_plm_dxf.mount(view, drawing))
+		.require(bundle)
+		.then(mount)
 		.then((done) => (closed ? done() : (release = done)))
 		.catch((error) => {
 			console.error(error);
@@ -54,7 +68,7 @@ function draw_shapes(view, geometry) {
 frappe.ui.form.on("PLM Document", {
 	refresh(frm) {
 		if (frm.is_new()) return;
-		if (/\.(stl|obj|dxf|stp|step)$/i.test(frm.doc.file || "")) {
+		if (/\.(stl|obj|dxf|stp|step|glb)$/i.test(frm.doc.file || "")) {
 			frm.add_custom_button(__("View CAD"), () => show_cad(frm));
 		}
 		const me = frappe.session.user;
