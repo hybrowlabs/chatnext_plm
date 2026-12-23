@@ -104,6 +104,16 @@ class TestStudioApp(unittest.TestCase):
                 for method in [s for s in script.split("'") if s.startswith("chatnext_plm.")]:
                     self.assertTrue(whitelisted(method), method)
 
+    def test_json_columns_hold_null_or_json(self):
+        # Every JSON-typed column of the Studio child tables, not only the ones used today.
+        for name, page in pages().items():
+            for resource in page["resources"]:
+                for field in ("fields", "filters", "params", "whitelisted_methods"):
+                    value = resource.get(field)
+                    if value is not None:
+                        with self.subTest(page=name, field=field):
+                            json.loads(value)
+
     def test_string_variables_are_json_encoded(self):
         # Studio runs JSON.parse on a String variable's initial value; "" crashes the page.
         for page in pages().values():
