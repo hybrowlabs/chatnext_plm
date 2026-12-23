@@ -87,6 +87,18 @@ class TestPersonaApis(FrappeTest):
         self.assertEqual(api.card_open_quality_ecos()["value"], 1)
         self.assertEqual([e.name for e in api.get_summary()["open_ecos"]], ["1"])
 
+    def test_quality_includes_types_the_quality_manager_approves(self):
+        self.frappe.roles = ["PLM Quality Manager"]
+        self.frappe.tables["PLM ECO Type Role"] = [
+            {"parent": "Supplier Deviation", "parenttype": "PLM ECO Type", "role": "PLM Quality Manager"},
+            {"parent": "Design", "parenttype": "PLM ECO Type", "role": "PLM Approver"}]
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "1", "state": "In Approval", "eco_type": "Supplier Deviation"},
+            {"name": "2", "state": "In Approval", "eco_type": "Design"}]
+        api = self.load("api.quality")
+        self.assertEqual(api.card_open_quality_ecos()["value"], 1)
+        self.assertEqual([e.name for e in api.get_summary()["open_ecos"]], ["1"])
+
 
 class TestDocControlApi(FrappeTest):
     def setUp(self):
