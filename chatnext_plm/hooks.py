@@ -65,6 +65,10 @@ doc_events = {
         "on_trash": "chatnext_plm.integration.guards.item_on_trash",
     },
     "BOM": {"on_cancel": "chatnext_plm.integration.guards.bom_on_cancel"},
+    "File": {
+        "before_validate": "chatnext_plm.integration.version_files.before_validate",
+        "on_trash": "chatnext_plm.integration.version_files.on_trash",
+    },
     "PLM ECO": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_eco_update"},
     "PLM Item Revision": {"on_update": "chatnext_plm.integration.triggers.on_state_change"},
     "PLM BOM": {"on_update": "chatnext_plm.integration.triggers.on_state_change"},
