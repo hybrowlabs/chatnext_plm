@@ -56,9 +56,6 @@ class TestSkeleton(unittest.TestCase):
             rel = path.relative_to(ROOT).parts
             if any(x.startswith(".") for x in rel) or not path.is_file() or path.name == "LICENSE":
                 continue
-            # TODO(scrub PR): drop this exclusion once docs/ is scrubbed.
-            if rel[0] == "docs":
-                continue
             try:
                 text = path.read_text()
             except UnicodeDecodeError:
