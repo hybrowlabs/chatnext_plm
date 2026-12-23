@@ -35,7 +35,7 @@ def validate_variant(rev, template, siblings=()):
     """Errors for variant *rev* against its *template* revision dict.
 
     ``siblings`` are the other variants of the same template (dicts with
-    ``name`` and ``attribute_values``); the same combination cannot repeat.
+    ``name`` and ``attribute_values``); two parts cannot have the same combination.
     """
     errors = []
     if not template:
@@ -57,8 +57,9 @@ def validate_variant(rev, template, siblings=()):
     if not missing and not extra:
         combo = tuple(str(values[a]).strip().lower() for a in attrs)
         for s in siblings:
-            if s.get("name") == rev.get("name"):
-                continue
+            if s.get("name") == rev.get("name") or (
+                    s.get("part_number") and s.get("part_number") == rev.get("part_number")):
+                continue  # other revisions of this part share its combination
             sv = s.get("attribute_values") or {}
             if tuple(str(sv.get(a, "")).strip().lower() for a in attrs) == combo:
                 errors.append("Variant combination already exists on %s." % s.get("name"))
@@ -67,7 +68,12 @@ def validate_variant(rev, template, siblings=()):
 
 
 def plan_variant_item_sync(rev, template=None, item=None, has_stock=False):
-    """Like :func:`sync.plan_item_sync`, adding template/variant Item fields."""
+    """Like :func:`sync.plan_item_sync`, adding template/variant Item fields.
+
+    They are set only when the Item is created; its attribute set never changes after.
+    """
+    if item is not None:
+        return base.plan_item_sync(rev, item, has_stock)
     if rev.get("is_template"):
         errors = validate_template(rev)
         extra = {"has_variants": 1,
@@ -82,9 +88,6 @@ def plan_variant_item_sync(rev, template=None, item=None, has_stock=False):
     if errors:
         return {"action": "blocked", "values": {}, "errors": errors}
     plan = base.plan_item_sync(rev, item, has_stock)
-    if plan["action"] in ("create", "update"):
+    if plan["action"] == "create":
         plan["values"].update(extra)
-    elif plan["action"] == "noop" and item is not None:
-        # Structure changes (e.g. attribute set) are never applied after creation.
-        pass
     return plan
