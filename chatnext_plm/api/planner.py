@@ -4,9 +4,9 @@ import frappe
 
 from chatnext_plm.api.guard import require_roles
 from chatnext_plm.logic import persona
+from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
 
 ROLES = ("PLM Planner",)
-OPEN_WO = ["Not Started", "In Process"]
 
 
 def _impact(ecos=None):
@@ -26,7 +26,7 @@ def _impact(ecos=None):
     if not codes:
         return []
     wos = frappe.get_all("Work Order", filters={"production_item": ["in", codes],
-                                                "status": ["in", OPEN_WO]},
+                                                "status": ["in", list(SUBMITTED_OPEN_STATUSES)]},
                          fields=["production_item"])
     bins = frappe.get_all("Bin", filters={"item_code": ["in", codes]},
                           fields=["item_code", "actual_qty"])

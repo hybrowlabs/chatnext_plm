@@ -13,6 +13,7 @@ from frappe import _
 
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.logic import sync as plan
+from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
 
 REVISION = "PLM Item Revision"
 BOM = "PLM BOM"
@@ -29,7 +30,7 @@ def _stock_qty(item_code):
 
 
 def _open_work_orders(item_code=None, bom_no=None):
-    filters = {"docstatus": 1, "status": ["in", ["Not Started", "In Process"]]}
+    filters = {"docstatus": 1, "status": ["in", list(SUBMITTED_OPEN_STATUSES)]}
     if item_code:
         filters["production_item"] = item_code
     if bom_no:
