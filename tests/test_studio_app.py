@@ -97,10 +97,19 @@ class TestStudioApp(unittest.TestCase):
             for resource in page["resources"]:
                 self.assertEqual((resource["resource_type"], resource["auto"]), ("API Resource", 1))
                 self.assertTrue(whitelisted(resource["url"]), resource["url"])
-                json.loads(resource.get("params") or "{}")
+                # params is a JSON column: the database rejects "", only null or JSON fits.
+                if resource.get("params") is not None:
+                    self.assertIsInstance(json.loads(resource["params"]), dict)
             for script in scripts(page):
                 for method in [s for s in script.split("'") if s.startswith("chatnext_plm.")]:
                     self.assertTrue(whitelisted(method), method)
+
+    def test_string_variables_are_json_encoded(self):
+        # Studio runs JSON.parse on a String variable's initial value; "" crashes the page.
+        for page in pages().values():
+            for variable in page["variables"]:
+                if variable["variable_type"] == "String":
+                    self.assertIsInstance(json.loads(variable["initial_value"] or "null"), str)
 
     def test_every_list_has_empty_and_error_states(self):
         for page in pages().values():
