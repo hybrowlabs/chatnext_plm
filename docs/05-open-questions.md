@@ -1,20 +1,18 @@
-# Chatnext PLM — Open Questions for the Owner
+# 05 – Open questions for the owner
 
-Each has a working assumption so the team can proceed; the owner should confirm or override.
+Each item has a **working assumption** so the team can proceed; the owner may overturn it.
 
-| # | Question | Working assumption |
-|---|---|---|
-| Q1 | Licence for Chatnext PLM (AGPL-compatible or permissive/proprietary)? Decision is pending; nothing may be copied from OdooPLM, Odoo PLM, Cascadia-App. | Clean-room: all text and code original, derived only from public behaviour. License file not added until decided. |
-| Q2 | Hosting: Frappe Cloud, self-hosted bench, or both? | Standard bench-installable app; no host-specific code. |
-| Q3 | ERPNext/Frappe versions to support? | Frappe/ERPNext v15 (current stable); v16 later. |
-| Q4 | Is Python/Frappe app layout the final choice (repo name `chatnext_plm`)? | Yes. |
-| Q5 | Revision scheme: letters, numbers, or configurable? | Configurable in PLM Settings, default letters (A, B, C...). |
-| Q6 | Is PLM Item the master, or should it extend ERPNext Item directly? | Separate PLM Item, synced to Item on release. |
-| Q7 | Must ECO approval support parallel and sequential approvers? | v1: all required roles, any order; sequence via Approval Matrix in v1.1. |
-| Q8 | Multi-company: one PLM, several ERPNext companies? | Single default company in v1. |
-| Q9 | File storage and size limits, virus scanning, retention? | Frappe File with private files; limits via site config; no scanning. |
-| Q10 | Should ERPNext Item/BOM edits ever flow back to PLM? | No (out of scope v1). |
-| Q11 | Needed languages/translations? | English only; strings wrapped for translation. |
-| Q12 | The citations in `01-functional-spec.md` were written without network access and are unverified. | Owner/reviewer verifies each URL before the spec is treated as final. |
-| Q13 | Compliance needs (21 CFR Part 11-style e-signatures, ISO 9001 audit)? | Audit trail via Version and Workflow history; no formal e-signature in v1. |
-| Q14 | Who are the pilot users and what is the real data volume? | Hundreds of items, thousands of BOM lines. |
+| # | Question | Working assumption | Impact if changed |
+|---|---|---|---|
+| Q1 | **Licence** of Chatnext PLM. | Decided: AGPL-3.0 (LICENSE file, `app_license = "AGPLv3"`). All code is original and written from our own specs. | Closed. |
+| Q2 | **ERPNext/Frappe version** to target. | v15 stable first; v14 not supported. | Field names, workflow and hooks APIs may differ. |
+| Q3 | **Hosting model**: self-hosted bench, Frappe Cloud, or both. | Installs as a plain Frappe app via `bench get-app`, compatible with Frappe Cloud (no system-level dependencies). | Constrains file storage, CAD viewers, background workers. |
+| Q4 | **CAD files**: store/preview only, or parse CAD metadata? | Store, version and download only; no CAD parsing in v1. | Large: a CAD connector is a separate product. |
+| Q5 | **Part numbering**: PLM-generated sequence vs. reuse ERPNext item_code. | PLM generates a configurable naming series; it becomes the ERPNext item_code. | Affects Item sync and import of existing data. |
+| Q6 | **Existing ERPNext data**: adopt existing Items/BOMs into PLM? | Later milestone (M5), one-off "adopt" action. | Needs migration tooling and reconciliation rules. |
+| Q7 | **Approval model**: single vs. per-ECO-type workflow, parallel approvers, e-signature. | Configurable approver roles per ECO type; simple sign-off, no legal e-signature in v1. | Regulated industries (e.g. 21 CFR Part 11) need more. |
+| Q8 | **Multi-company / multi-site**. | Single company in v1. | Sync and permission design. |
+| Q9 | **Variants** (ERPNext template/variant Items). | Basic template/variant sync is in (docs/03 section 3); configurators are out of scope. | Significant mapping work. |
+| Q10 | **Languages / localisation**. | English only; strings wrapped for translation. | Minor. |
+| Q11 | **Document storage limits and retention** (file size, malware scan, archive). | Frappe File storage with configurable max size; no scan in v1. | Security/compliance. |
+| Q12 | **Framework references**: documentation sites cannot be fetched from this environment. | Doc 01 cites public Frappe/ERPNext documentation; reviewers should re-verify the URLs on a networked machine. | Accuracy of cited behaviour. |

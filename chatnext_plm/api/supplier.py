@@ -1,0 +1,47 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+"""Supplier API. Suppliers only ever see Released revisions shared with them."""
+import frappe
+
+from chatnext_plm.api.guard import now, require_roles, session_user
+from chatnext_plm.logic import persona
+
+ROLES = ("PLM Supplier",)
+
+
+def _shares(user):
+    return frappe.get_all(
+        "PLM Supplier Share", filters={"user": user},
+        fields=["name", "user", "item_revision", "acknowledged", "shared_on"])
+
+
+@frappe.whitelist()
+def get_shared_parts():
+    require_roles(*ROLES)
+    user = session_user()
+    shares = _shares(user)
+    revs = frappe.get_all(
+        "PLM Item Revision", filters={"name": ["in", [s["item_revision"] for s in shares] or [""]]},
+        fields=["name", "part_number", "revision", "title", "state", "released_on"])
+    allowed = persona.shared_released(revs, shares, user)
+    for r in allowed:
+        links = frappe.get_all(
+            "PLM Document Link", filters={"parent": r["name"], "parenttype": "PLM Item Revision"},
+            pluck="document")
+        # Only Released documents flagged external_visible reach a supplier.
+        r["documents"] = [{"document": d} for d in frappe.get_all(
+            "PLM Document",
+            filters={"name": ["in", links or [""]], "state": "Released", "external_visible": 1},
+            pluck="name")]
+    return allowed
+
+
+@frappe.whitelist()
+def acknowledge(share):
+    require_roles(*ROLES)
+    user = session_user()
+    row = frappe.db.get_value("PLM Supplier Share", share, ["name", "user", "acknowledged"], as_dict=True)
+    if not row or not persona.can_supplier_acknowledge(row, user):
+        frappe.throw("Not permitted", frappe.PermissionError)
+    frappe.db.set_value("PLM Supplier Share", share, {"acknowledged": 1, "acknowledged_on": now()})
+    return {"share": share}

@@ -1,0 +1,160 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+import frappe
+from frappe import _
+from frappe.model.document import Document
+from frappe.model.naming import make_autoname
+from frappe.utils import now_datetime
+
+from chatnext_plm.logic import revision as rev
+from chatnext_plm.logic import revision_diff as rdiff
+from chatnext_plm.logic import revision_record as rrec
+from chatnext_plm.logic import variants
+
+MANAGER_ROLES = {"PLM Manager", "PLM Administrator", "System Manager"}
+# Never edited by hand. State is excluded: the Workflow engine and the ECO release
+# change it, and before_save validates every transition.
+SYSTEM_FIELDS = ("previous_revision", "eco", "released_on", "revision")
+SYNC_FIELDS = ("erpnext_item", "sync_status", "sync_error")
+PART_NUMBER_SERIES = "PN-.#####"
+
+
+class PLMItemRevision(Document):
+    """One revision of a part. Rules live in chatnext_plm.logic.revision."""
+
+    def autoname(self):
+        if not self.part_number:
+            self.part_number = make_autoname(PART_NUMBER_SERIES)
+        if not self.revision:
+            existing = frappe.get_all(
+                self.doctype, filters={"part_number": self.part_number}, pluck="revision")
+            self.revision = rev.next_revision(
+                rev.latest_revision(existing), self.revision_scheme or "alpha")
+        self.name = rev.make_name(self.part_number, self.revision)
+
+    def validate(self):
+        self._validate_variant()
+        if self.is_new():
+            if frappe.flags.get("plm_adopting"):
+                # Adoption of existing ERPNext records keeps their lifecycle state.
+                if self.state == "Released" and not self.released_on:
+                    self.released_on = now_datetime()
+                return
+            self.state = "Draft"
+            self.released_on = None
+            return
+        before = self.get_doc_before_save()
+        if not before or self.flags.plm_internal:
+            return
+        self._guard(before)
+
+    def _validate_variant(self):
+        try:
+            view = rrec.variant_view(self)
+        except ValueError as e:
+            frappe.throw(_(str(e)))
+        if view["is_template"]:
+            errors = variants.validate_template(view)
+        elif view["variant_of"]:
+            tmpl_name = frappe.db.get_value(
+                self.doctype, {"part_number": view["variant_of"], "state": "Released"}, "name")
+            template = rrec.variant_view(frappe.get_doc(self.doctype, tmpl_name)) if tmpl_name else None
+            siblings = [rrec.variant_view(frappe.get_doc(self.doctype, n)) for n in frappe.get_all(
+                self.doctype, filters={"variant_of": view["variant_of"]}, pluck="name")]
+            errors = variants.validate_variant(view, template, siblings)
+        else:
+            errors = []
+        if errors and not frappe.flags.get("plm_adopting"):
+            frappe.throw("<br>".join(_(e) for e in errors), title=_("Invalid variant setup"))
+
+    def _guard(self, before):
+        for field in SYSTEM_FIELDS:
+            if (before.get(field) or None) != (self.get(field) or None):
+                frappe.throw(_("{0} cannot be edited directly.").format(self.meta.get_label(field)))
+        if before.stock_uom != self.stock_uom and self.erpnext_item:
+            frappe.throw(_("Unit of measure is locked after the first sync to ERPNext."))
+        if not rev.is_editable(before.state):
+            changed = [f.fieldname for f in self.meta.fields
+                       if f.fieldtype not in ("Table", "Section Break", "Column Break")
+                       and f.fieldname not in SYNC_FIELDS
+                       and (before.get(f.fieldname) or None) != (self.get(f.fieldname) or None)]
+            if changed or len(before.get("documents") or []) != len(self.get("documents") or []):
+                frappe.throw(_("A {0} revision is read-only. Create a new revision through an ECO.")
+                             .format(before.state))
+
+    def on_update(self):
+        before = self.get_doc_before_save()
+        old_state = before.state if before else None
+        if old_state and old_state != self.state and self.state == "Released":
+            self._on_release()
+
+    def _on_release(self):
+        siblings = frappe.get_all(self.doctype, filters={"part_number": self.part_number},
+                                  fields=["name", "state"], as_list=True)
+        for name in rev.released_to_obsolete(siblings, self.name):
+            frappe.db.set_value(self.doctype, name, "state", "Obsolete", update_modified=True)
+        self.db_set("released_on", now_datetime(), update_modified=False)
+
+    def on_trash(self):
+        if self.state != "Draft" or self.previous_revision:
+            frappe.throw(_("Only a first Draft revision can be deleted; cancel it instead."))
+
+    def before_save(self):
+        # Workflow transitions set the state field before validate runs.
+        before = self.get_doc_before_save()
+        if before and before.state != self.state:
+            try:
+                rev.check_transition(before.state, self.state)
+            except ValueError as e:
+                frappe.throw(_(str(e)))
+
+
+@frappe.whitelist()
+def new_revision(source):
+    """Create the next Draft revision from a Released one and return its name."""
+    src = frappe.get_doc("PLM Item Revision", source)
+    src.check_permission("read")
+    frappe.has_permission("PLM Item Revision", "create", throw=True)
+    siblings = frappe.get_all("PLM Item Revision", filters={"part_number": src.part_number},
+                              pluck="state")
+    ok, message = rdiff.can_start_new_revision(src.state, siblings)
+    if not ok:
+        frappe.throw(_(message))
+    doc = frappe.new_doc("PLM Item Revision")
+    for field in ("part_number", "title", "description", "item_group", "stock_uom", "revision_scheme"):
+        doc.set(field, src.get(field))
+    existing = frappe.get_all("PLM Item Revision", filters={"part_number": src.part_number},
+                              pluck="revision")
+    doc.revision = rev.next_revision(rev.latest_revision(existing), src.revision_scheme or "alpha")
+    doc.previous_revision = src.name
+    for row in src.documents:
+        doc.append("documents", {"document": row.document, "usage": row.usage})
+    doc.flags.plm_internal = True
+    doc.insert()
+    return doc.name
+
+
+@frappe.whitelist()
+def get_revision_history(part_number):
+    """Revisions of a part, newest first (only those the caller may read)."""
+    rows = frappe.get_list(
+        "PLM Item Revision", filters={"part_number": part_number},
+        fields=["name", "revision", "title", "state", "released_on", "eco", "previous_revision"])
+    return rdiff.order_history(rows)
+
+
+@frappe.whitelist()
+def compare_revisions(old, new):
+    """Field and document-link differences between two revisions of one part."""
+    a = frappe.get_doc("PLM Item Revision", old)
+    b = frappe.get_doc("PLM Item Revision", new)
+    a.check_permission("read")
+    b.check_permission("read")
+    if a.part_number != b.part_number:
+        frappe.throw(_("Revisions must belong to the same part."))
+    links = lambda d: [{"document": r.document, "usage": r.usage} for r in d.documents]  # noqa: E731
+    return {
+        "fields": rdiff.diff_records(a.as_dict(), b.as_dict()),
+        "documents": rdiff.diff_document_links(links(a), links(b)),
+    }

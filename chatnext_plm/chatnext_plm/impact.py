@@ -1,0 +1,66 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+
+"""Frappe-facing ECO impact loader. Read-only against ERPNext; the maths is in
+chatnext_plm.logic.impact."""
+
+import frappe
+from frappe import _
+
+from chatnext_plm.logic import impact as impact_logic
+
+
+def _erp_item(revision):
+	return frappe.db.get_value("PLM Item Revision", revision, "erpnext_item")
+
+
+def _erp_bom(plm_bom):
+	return frappe.db.get_value("PLM BOM", plm_bom, "erpnext_bom") if plm_bom else None
+
+
+def collect_impact(eco):
+	"""Return the impact dict for an ECO document (no writes)."""
+	rows = [r.as_dict() for r in eco.affected_items]
+	codes = impact_logic.affected_item_codes(rows, _erp_item)
+	boms = [b for r in rows for b in (_erp_bom(r.get("bom_from")), _erp_bom(r.get("bom_to"))) if b]
+
+	work_orders = []
+	if codes or boms:
+		or_filters = {}
+		if codes:
+			or_filters["production_item"] = ["in", codes]
+		if boms:
+			or_filters["bom_no"] = ["in", boms]
+		work_orders = frappe.get_all(
+			"Work Order",
+			or_filters=or_filters,
+			filters={"status": ["in", list(impact_logic.OPEN_WORK_ORDER_STATES)], "docstatus": 1},
+			fields=["name", "production_item", "bom_no", "status", "qty", "produced_qty"],
+		)
+
+	components = {}
+	for code in codes:
+		bom = frappe.db.get_value("BOM", {"item": code, "is_default": 1, "docstatus": 1}, "name")
+		if bom:
+			components[code] = frappe.get_all("BOM Item", filters={"parent": bom}, pluck="item_code")
+
+	all_codes = list({*codes, *(c for v in components.values() for c in v)})
+	bins = (
+		frappe.get_all("Bin", filters={"item_code": ["in", all_codes]}, fields=["item_code", "actual_qty"])
+		if all_codes
+		else []
+	)
+	return impact_logic.build_impact(codes, work_orders, bins, components, boms)
+
+
+@frappe.whitelist()
+def refresh_impact(name):
+	"""Compute impact for an ECO and store the text in impact_summary."""
+	eco = frappe.get_doc("PLM ECO", name)
+	eco.check_permission("write")
+	if eco.docstatus != 0 and eco.state in ("Released", "Cancelled"):
+		frappe.throw(_("Impact cannot be refreshed for a closed ECO"))
+	result = collect_impact(eco)
+	text = impact_logic.format_summary(result)
+	eco.db_set("impact_summary", text, update_modified=False)
+	return {"summary": text, **result}

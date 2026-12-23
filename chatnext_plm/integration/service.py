@@ -1,0 +1,141 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""Applies sync plans from ``chatnext_plm.logic.sync`` to ERPNext.
+
+All entry points are idempotent: matching is by the stored link, and the plan
+is ``noop`` when ERPNext already matches. Needs a real site to run; the
+decisions are unit-tested in tests/test_sync_logic.py.
+"""
+
+import frappe
+from frappe import _
+
+from chatnext_plm.integration.guards import SYNC_FLAG
+from chatnext_plm.logic import sync as plan
+
+REVISION = "PLM Item Revision"
+BOM = "PLM BOM"
+
+
+def _set_status(doctype, name, status, error=""):
+    frappe.db.set_value(doctype, name, {"sync_status": status, "sync_error": error[:1000]},
+                        update_modified=False)
+
+
+def _stock_qty(item_code):
+    return frappe.db.sql("select coalesce(sum(actual_qty),0) from `tabBin` where item_code=%s",
+                         item_code)[0][0]
+
+
+def _open_work_orders(item_code=None, bom_no=None):
+    filters = {"docstatus": 1, "status": ["in", ["Not Started", "In Process"]]}
+    if item_code:
+        filters["production_item"] = item_code
+    if bom_no:
+        filters["bom_no"] = bom_no
+    return frappe.db.count("Work Order", filters)
+
+
+def sync_item_revision(name):
+    """Create or update the ERPNext Item for a Released revision. Returns the plan."""
+    rev = frappe.get_doc(REVISION, name)
+    item = None
+    if rev.get("erpnext_item") and frappe.db.exists("Item", rev.erpnext_item):
+        item = frappe.get_doc("Item", rev.erpnext_item)
+    elif frappe.db.exists("Item", rev.part_number):
+        # Adopt only an Item that is not owned by another PLM revision chain.
+        existing = frappe.get_doc("Item", rev.part_number)
+        if existing.get("plm_item_revision") or existing.get("plm_lifecycle_state"):
+            item = existing
+        else:
+            _set_status(REVISION, name, "Failed", _("Item {0} exists and is not managed by PLM").format(rev.part_number))
+            return {"action": "blocked", "errors": ["Item exists and is not managed by PLM"]}
+
+    result = plan.plan_item_sync(rev.as_dict(), item.as_dict() if item else None,
+                                 has_stock=bool(item and _stock_qty(item.name)))
+    if result["action"] == "blocked":
+        _set_status(REVISION, name, "Failed", "; ".join(result["errors"]))
+        return result
+    frappe.flags[SYNC_FLAG] = True
+    try:
+        if result["action"] == "create":
+            item = frappe.get_doc(dict(result["values"], doctype="Item"))
+            item.insert(ignore_permissions=True)
+        elif result["action"] == "update":
+            item.update(result["values"])
+            item.save(ignore_permissions=True)
+    finally:
+        frappe.flags[SYNC_FLAG] = False
+    frappe.db.set_value(REVISION, name, "erpnext_item", item.name, update_modified=False)
+    _set_status(REVISION, name, "Synced")
+    return result
+
+
+def obsolete_item_revision(name):
+    """Disable the Item when the last released revision becomes Obsolete."""
+    rev = frappe.get_doc(REVISION, name)
+    if not rev.get("erpnext_item"):
+        return {"action": "noop", "blockers": []}
+    item = frappe.get_doc("Item", rev.erpnext_item)
+    newer = frappe.db.exists(REVISION, {"part_number": rev.part_number, "state": "Released",
+                                        "name": ["!=", name]})
+    result = plan.plan_item_obsolete(item.as_dict(), bool(newer), _open_work_orders(item_code=item.name),
+                                     _stock_qty(item.name))
+    if result["action"] == "blocked":
+        _set_status(REVISION, name, "Failed", "; ".join(result["blockers"]))
+    elif result["action"] == "update":
+        frappe.flags[SYNC_FLAG] = True
+        try:
+            item.update(result["values"])
+            item.save(ignore_permissions=True)
+        finally:
+            frappe.flags[SYNC_FLAG] = False
+    return result
+
+
+def sync_bom(name):
+    """Create the ERPNext BOM for a Released PLM BOM and switch the default."""
+    bom = frappe.get_doc(BOM, name)
+    rev = frappe.get_doc(REVISION, bom.item_revision)
+
+    def resolve(component):
+        if frappe.db.exists(REVISION, component):
+            return frappe.db.get_value(REVISION, component, "erpnext_item")
+        return component if frappe.db.exists("Item", component) else None
+
+    previous = frappe.db.get_value(
+        "BOM", {"item": rev.get("erpnext_item"), "is_default": 1, "docstatus": 1, "plm_bom": ["is", "set"]})
+    result = plan.plan_bom_sync(
+        dict(bom.as_dict(), revision=rev.revision), resolve, rev.get("erpnext_item"),
+        existing_bom=bom.get("erpnext_bom") if bom.get("erpnext_bom") and frappe.db.exists("BOM", bom.erpnext_bom) else None,
+        previous_bom=previous,
+        previous_has_open_work_orders=bool(previous and _open_work_orders(bom_no=previous)))
+    if result["action"] == "blocked":
+        _set_status(BOM, name, "Failed", "; ".join(result["errors"]))
+        return result
+    if result["action"] == "noop":
+        _set_status(BOM, name, "Synced")
+        return result
+
+    frappe.flags[SYNC_FLAG] = True
+    try:
+        if result["previous"]:
+            # Switch the default off first so ERPNext's single-default rule holds.
+            frappe.db.set_value("BOM", result["previous"]["name"],
+                                {k: v for k, v in result["previous"].items() if k != "name"})
+        payload = dict(result["payload"], doctype="BOM")
+        doc = frappe.get_doc(payload)
+        doc.insert(ignore_permissions=True)
+        doc.submit()
+    finally:
+        frappe.flags[SYNC_FLAG] = False
+    frappe.db.set_value(BOM, name, "erpnext_bom", doc.name, update_modified=False)
+    _set_status(BOM, name, "Synced")
+    return result
+
+
+def sync_released_boms(names):
+    """Sync several BOMs children-first (sub-assembly BOMs before parents)."""
+    boms = [frappe.get_doc(BOM, n).as_dict() for n in names]
+    return {n: sync_bom(n) for n in plan.sync_order(boms)}

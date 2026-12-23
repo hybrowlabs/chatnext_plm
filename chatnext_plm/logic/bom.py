@@ -1,0 +1,203 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""Framework-free BOM structure logic.
+
+A BOM structure is a mapping parent -> list of line dicts. A line dict has
+at least component and qty (default 1) and optionally scrap_percent
+and is_phantom. Nothing here imports frappe, so it is unit-testable
+without a site.
+"""
+
+from collections import defaultdict
+
+
+class BOMCycleError(ValueError):
+    def __init__(self, path):
+        self.path = list(path)
+        super().__init__("BOM cycle: " + " -> ".join(self.path))
+
+
+def find_cycle(structure, root=None):
+    """Return the first cycle as a list of nodes (first == last), else None.
+
+    With root only the part reachable from root is checked.
+    """
+    WHITE, GREY, BLACK = 0, 1, 2
+    colour = defaultdict(int)
+
+    def visit(start):
+        stack = [(start, iter(structure.get(start, ())))]
+        path = [start]
+        colour[start] = GREY
+        while stack:
+            node, it = stack[-1]
+            for line in it:
+                child = line["component"]
+                if colour[child] == GREY:
+                    return path[path.index(child):] + [child]
+                if colour[child] == WHITE:
+                    colour[child] = GREY
+                    path.append(child)
+                    stack.append((child, iter(structure.get(child, ()))))
+                    break
+            else:
+                colour[node] = BLACK
+                path.pop()
+                stack.pop()
+        return None
+
+    starts = [root] if root is not None else list(structure)
+    for s in starts:
+        if colour[s] == WHITE:
+            cycle = visit(s)
+            if cycle:
+                return cycle
+    return None
+
+
+def would_create_cycle(structure, parent, component):
+    """True if adding parent -> component closes a loop."""
+    if parent == component:
+        return True
+    seen, todo = set(), [component]
+    while todo:
+        node = todo.pop()
+        if node == parent:
+            return True
+        if node in seen:
+            continue
+        seen.add(node)
+        todo.extend(l["component"] for l in structure.get(node, ()))
+    return False
+
+
+def explode(structure, root, qty=1.0, max_depth=50):
+    """Multi-level explosion. Returns rows {component, level, qty, parent}
+    in depth-first order; qty is the total for the requested root quantity,
+    including scrap. Raises BOMCycleError on loops.
+    """
+    rows = []
+
+    def walk(node, mult, level, trail):
+        if level > max_depth:
+            raise ValueError("BOM deeper than %d levels" % max_depth)
+        for line in structure.get(node, ()):
+            child = line["component"]
+            if child in trail:
+                raise BOMCycleError(trail + [child])
+            q = mult * float(line.get("qty", 1) or 0)
+            q *= 1 + float(line.get("scrap_percent", 0) or 0) / 100.0
+            rows.append({"component": child, "level": level, "qty": q,
+                         "parent": node, "is_phantom": bool(line.get("is_phantom"))})
+            walk(child, q, level + 1, trail + [child])
+
+    walk(root, float(qty), 1, [root])
+    return rows
+
+
+def flatten(rows, skip_phantom_rows=True):
+    """Sum leaf quantities of an explosion (components with no children)."""
+    parents = {r["parent"] for r in rows}
+    totals = {}
+    for r in rows:
+        if r["component"] in parents:
+            continue
+        totals[r["component"]] = totals.get(r["component"], 0.0) + r["qty"]
+    return totals
+
+
+def where_used(structure, target, multi_level=True):
+    """Parents that use target. Returns rows {parent, level, path};
+    path runs from the using assembly down to target. Cycle safe.
+    """
+    reverse = defaultdict(set)
+    for parent, lines in structure.items():
+        for line in lines:
+            reverse[line["component"]].add(parent)
+
+    rows, seen = [], set()
+    frontier = [(target, [target])]
+    level = 1
+    while frontier:
+        nxt = []
+        for node, path in frontier:
+            for parent in sorted(reverse.get(node, ())):
+                if parent in path:
+                    continue
+                new_path = [parent] + path
+                if (parent, tuple(new_path)) in seen:
+                    continue
+                seen.add((parent, tuple(new_path)))
+                rows.append({"parent": parent, "level": level, "path": new_path})
+                nxt.append((parent, new_path))
+        if not multi_level:
+            break
+        frontier = nxt
+        level += 1
+    return rows
+
+
+def diff_lines(old_lines, new_lines):
+    """Compare two line lists keyed by component. Returns dict with
+    added, removed, changed (each change lists field deltas).
+    Duplicate components are summed by qty and otherwise first-wins.
+    """
+    fields = ("qty", "uom", "scrap_percent", "reference_designator", "is_phantom")
+
+    def index(lines):
+        out = {}
+        for l in lines:
+            c = l["component"]
+            if c in out:
+                out[c]["qty"] = float(out[c].get("qty") or 0) + float(l.get("qty") or 0)
+            else:
+                out[c] = dict(l)
+        return out
+
+    a, b = index(old_lines), index(new_lines)
+    added = [b[c] for c in sorted(b) if c not in a]
+    removed = [a[c] for c in sorted(a) if c not in b]
+    changed = []
+    for c in sorted(set(a) & set(b)):
+        deltas = {}
+        for f in fields:
+            o, n = a[c].get(f), b[c].get(f)
+            if f in ("qty", "scrap_percent"):
+                o, n = float(o or 0), float(n or 0)
+            elif f == "is_phantom":
+                o, n = bool(o), bool(n)
+            else:
+                o, n = o or None, n or None
+            if o != n:
+                deltas[f] = {"from": o, "to": n}
+        if deltas:
+            changed.append({"component": c, "changes": deltas})
+    return {"added": added, "removed": removed, "changed": changed}
+
+
+def release_order(structure, roots):
+    """Revisions to release, children before parents.
+
+    ``roots`` are the BOM parents being released together; only those that are
+    themselves in ``roots`` are returned (sub-assemblies already Released are
+    not touched). Raises BOMCycleError on loops.
+    """
+    wanted = set(roots)
+    order, state = [], {}
+
+    def visit(node, trail):
+        if state.get(node) == 2:
+            return
+        if state.get(node) == 1:
+            raise BOMCycleError(trail + [node])
+        state[node] = 1
+        for line in structure.get(node, ()):
+            if line["component"] in wanted:
+                visit(line["component"], trail + [node])
+        state[node] = 2
+        order.append(node)
+
+    for r in sorted(wanted):
+        visit(r, [])
+    return order

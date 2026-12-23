@@ -1,0 +1,39 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+"""Role guard shared by the persona APIs. frappe is imported lazily."""
+from chatnext_plm.logic import persona
+
+
+def session_roles():
+    import frappe
+
+    return frappe.get_roles()
+
+
+def require_roles(*allowed, roles=None):
+    """Raise PermissionError unless the caller holds one of the allowed roles.
+
+    PLM Admin and PLM Manager always pass. roles can be injected for tests.
+    """
+    held = session_roles() if roles is None else roles
+    if persona.has_any_role(held, tuple(allowed) + ("PLM Administrator", "PLM Manager", "System Manager")):
+        return held
+    try:
+        import frappe
+
+        frappe.throw("Not permitted", frappe.PermissionError)
+    except ImportError:
+        pass
+    raise PermissionError("Not permitted")
+
+
+def session_user():
+    import frappe
+
+    return frappe.session.user
+
+
+def now():
+    import frappe
+
+    return frappe.utils.now_datetime()

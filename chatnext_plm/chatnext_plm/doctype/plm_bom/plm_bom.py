@@ -1,0 +1,91 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+
+import frappe
+from frappe import _
+from frappe.model.document import Document
+
+from chatnext_plm.chatnext_plm import bom_data
+from chatnext_plm.logic import bom as bom_logic
+from chatnext_plm.logic import revision as revision_logic
+
+
+class PLMBOM(Document):
+	"""Engineering/manufacturing BOM for one item revision."""
+
+	def validate(self):
+		self._check_lines()
+		self._check_cycle()
+		self._check_state()
+
+	def _line_dicts(self):
+		return [l.as_dict() for l in self.lines]
+
+	def _check_lines(self):
+		if not self.lines:
+			frappe.throw(_("A BOM needs at least one line"))
+		for l in self.lines:
+			if (l.qty or 0) <= 0:
+				frappe.throw(_("Row {0}: quantity must be greater than zero").format(l.idx))
+			if l.component_type == "PLM Item Revision" and l.component == self.item_revision:
+				frappe.throw(_("Row {0}: a BOM cannot contain its own item revision").format(l.idx))
+
+	def _check_cycle(self):
+		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, extra={self.item_revision: self._line_dicts()})
+		cycle = bom_logic.find_cycle(structure, self.item_revision)
+		if cycle:
+			frappe.throw(_("BOM cycle detected: {0}").format(" -> ".join(cycle)))
+
+	def _check_state(self):
+		if self.is_new():
+			# Adoption of existing ERPNext BOMs keeps their lifecycle state;
+			# otherwise new BOMs always start as Draft.
+			if not frappe.flags.get("plm_adopting"):
+				self.state = "Draft"
+			return
+		before = self.get_doc_before_save()
+		old = before.state if before else "Draft"
+		if old == self.state:
+			if old != "Draft" and before and self._lines_changed(before):
+				frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
+			return
+		# An ECO release may take a Draft/In Review BOM straight to Released.
+		eco_release = (
+			frappe.flags.get("plm_eco_release") and self.state == "Released" and old in ("Draft", "In Review")
+		)
+		if not eco_release:
+			try:
+				revision_logic.check_transition(old, self.state)
+			except ValueError as e:
+				frappe.throw(str(e))
+		if self.state == "Released":
+			self._check_components_released()
+
+	def _lines_changed(self, before):
+		keys = ("component", "qty", "uom", "scrap_percent", "is_phantom", "reference_designator")
+		a = [tuple(l.get(k) for k in keys) for l in before.lines]
+		b = [tuple(l.get(k) for k in keys) for l in self.lines]
+		return a != b
+
+	def _check_components_released(self):
+		bad = []
+		for l in self.lines:
+			if l.component_type != "PLM Item Revision":
+				continue
+			state = frappe.db.get_value("PLM Item Revision", l.component, "state")
+			if state != "Released":
+				bad.append("{0} ({1})".format(l.component, state))
+		if bad:
+			frappe.throw(_("Components must be Released first: {0}").format(", ".join(bad)))
+
+
+@frappe.whitelist()
+def explode(name, qty=1):
+	"""Multi-level explosion of a PLM BOM (permission checked)."""
+	doc = frappe.get_doc("PLM BOM", name)
+	doc.check_permission("read")
+	structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, extra={doc.item_revision: [l.as_dict() for l in doc.lines]})
+	try:
+		return bom_logic.explode(structure, doc.item_revision, float(qty))
+	except bom_logic.BOMCycleError as e:
+		frappe.throw(str(e))

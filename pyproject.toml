@@ -1,0 +1,19 @@
+[project]
+name = "chatnext_plm"
+authors = [{ name = "Hybrowlabs", email = "plm@example.com" }]
+description = "Product lifecycle management for ERPNext"
+requires-python = ">=3.10"
+readme = "README.md"
+dynamic = ["version"]
+license = { text = "AGPL-3.0-or-later" }
+dependencies = []
+
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.flit.module]
+name = "chatnext_plm"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
