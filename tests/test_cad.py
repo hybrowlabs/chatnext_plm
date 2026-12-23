@@ -120,6 +120,8 @@ class TestParsers(unittest.TestCase):
         self.assertEqual(summary["assembly"], [{"parent": "Pump", "child": "Bolt 'M6'", "qty": 2}])
         self.assertEqual(summary["source_name"], "pump;v2.stp")
         self.assertEqual(summary["schema"], "AUTOMOTIVE_DESIGN")
+        # The browser does draw STEP solids, so the note speaks only for this summary.
+        self.assertEqual(summary["notes"], ["This summary lists STEP parts and structure; solids are not measured."])
 
     def test_rejects_bad_input(self):
         for name, data in (("a.sldprt", b""), ("a.stl", b"junk"), ("a.obj", b"v 0 0 0\nf 1 2 3"),
