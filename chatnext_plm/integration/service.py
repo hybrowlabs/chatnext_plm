@@ -40,6 +40,9 @@ def _open_work_orders(item_code=None, bom_no=None):
 def sync_item_revision(name):
     """Create or update the ERPNext Item for a Released revision. Returns the plan."""
     rev = frappe.get_doc(REVISION, name)
+    if rev.state == "Obsolete":
+        # Retries of a blocked obsoletion come through the same sync handler.
+        return obsolete_item_revision(name)
     item = None
     if rev.get("erpnext_item") and frappe.db.exists("Item", rev.erpnext_item):
         item = frappe.get_doc("Item", rev.erpnext_item)
@@ -76,6 +79,7 @@ def obsolete_item_revision(name):
     """Disable the Item when the last released revision becomes Obsolete."""
     rev = frappe.get_doc(REVISION, name)
     if not rev.get("erpnext_item"):
+        _set_status(REVISION, name, "Synced")
         return {"action": "noop", "blockers": []}
     item = frappe.get_doc("Item", rev.erpnext_item)
     newer = frappe.db.exists(REVISION, {"part_number": rev.part_number, "state": "Released",
@@ -84,13 +88,15 @@ def obsolete_item_revision(name):
                                      _stock_qty(item.name))
     if result["action"] == "blocked":
         _set_status(REVISION, name, "Failed", "; ".join(result["blockers"]))
-    elif result["action"] == "update":
+        return dict(result, errors=result["blockers"])
+    if result["action"] == "update":
         frappe.flags[SYNC_FLAG] = True
         try:
             item.update(result["values"])
             item.save(ignore_permissions=True)
         finally:
             frappe.flags[SYNC_FLAG] = False
+    _set_status(REVISION, name, "Synced")
     return result
 
 

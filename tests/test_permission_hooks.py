@@ -78,8 +78,14 @@ class TestPermissionHooks(unittest.TestCase):
     def test_administrator_bypass_only_for_administrator(self):
         p = _load([], user="Administrator")
         self.assertEqual(p.bom_query(), "")
-        p = _load(["System Manager"])
+        p = _load(["Unrelated Role"])
         self.assertEqual(p.bom_query(), "1=0")
+
+    def test_system_manager_sees_what_the_plm_manager_sees(self):
+        p = _load(["System Manager"])
+        self.assertEqual(p.bom_query(), "")
+        self.assertTrue(p.bom_has_permission(Doc(name="BOM-1", state="Draft")))
+        self.assertEqual(p.document_query(), "")
 
     def test_hooks_registered_and_defined(self):
         with open(os.path.join(ROOT, "chatnext_plm", "hooks.py")) as fh:
