@@ -30,6 +30,14 @@ class TestV16Packaging(unittest.TestCase):
             for row in json.loads(path.read_text()).get("filters", []):
                 self.assertNotIn("reqd", row, path.name)
 
+    def test_app_appears_on_the_v16_apps_screen(self):
+        # Without add_to_apps_screen an installed app has no tile to open it from.
+        text = (ROOT / "chatnext_plm" / "hooks.py").read_text()
+        block = re.search(r"^add_to_apps_screen = (\[.*?\n\])", text, re.M | re.S)
+        self.assertIsNotNone(block)
+        self.assertIn('"name": "chatnext_plm"', block.group(1))
+        self.assertIn('"title": "Chatnext PLM"', block.group(1))
+
 
 if __name__ == "__main__":
     unittest.main()
