@@ -51,6 +51,16 @@ class TestPersonaApis(FrappeTest):
         work = self.load("api.engineer").get_workbench()
         self.assertEqual([r.name for r in work["drafts"]], ["mine"])
 
+    def test_engineer_sees_every_open_change_of_their_own(self):
+        self.frappe.roles = ["PLM Engineer"]
+        states = ["Draft", "Submitted", "In Approval", "Approved", "Rejected", "Released",
+                  "Cancelled"]
+        self.frappe.tables["PLM ECO"] = [
+            {"name": s, "requested_by": "me@example.com", "state": s} for s in states]
+        ecos = self.load("api.engineer").get_workbench()["ecos"]
+        self.assertEqual(sorted(e.name for e in ecos),
+                         sorted(["Draft", "Submitted", "In Approval", "Approved", "Rejected"]))
+
     def test_viewer_search_returns_released_matches_only(self):
         self.frappe.roles = ["PLM Viewer"]
         self.frappe.tables["PLM Item Revision"] = [
