@@ -152,6 +152,25 @@ class TestController(unittest.TestCase):
         self.assertEqual(d.state, "Released")
         self.assertEqual(d.released_on, "now")
 
+    def test_user_cannot_supply_server_owned_values_on_a_new_record(self):
+        forged = dict(erpnext_item="UNRELATED-ITEM", sync_status="Synced", adopted=1, eco="ECO-1",
+                      previous_revision="PN-9-A")
+        d = self.mod.PLMItemRevision(state="Draft", released_on=None, **forged)
+        d.is_new = lambda: True
+        d.validate()
+        self.assertEqual([d.get(f) for f in forged], [None, "Not Synced", 0, None, None])
+
+    def test_saving_cannot_change_server_owned_values(self):
+        stored = dict(state="Draft", stock_uom="Nos", part_number="PN-7", erpnext_item=None,
+                      sync_status="Not Synced", adopted=0)
+        d = self.mod.PLMItemRevision(**dict(stored, erpnext_item="UNRELATED-ITEM", adopted=1))
+        d._guard(_Doc(**stored))
+        self.assertEqual((d.erpnext_item, d.adopted), (None, 0))
+        d = self.mod.PLMItemRevision(**dict(stored, part_number="PN-8"))
+        d.meta = types.SimpleNamespace(get_label=lambda f: f)
+        with self.assertRaises(self.fr.Throw):
+            d._guard(_Doc(**stored))
+
     def test_new_revision_requires_released_source(self):
         src = _Doc(part_number="PN-7", state="Draft", revision="A", name="PN-7-A",
                    revision_scheme="alpha", check_permission=lambda p: None)

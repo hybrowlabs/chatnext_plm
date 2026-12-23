@@ -15,8 +15,10 @@ from chatnext_plm.logic import variants
 MANAGER_ROLES = {"PLM Manager", "PLM Administrator", "System Manager"}
 # Never edited by hand. State is excluded: the Workflow engine and the ECO release
 # change it, and before_save validates every transition.
-SYSTEM_FIELDS = ("previous_revision", "eco", "released_on", "revision")
-SYNC_FIELDS = ("erpnext_item", "sync_status", "sync_error")
+SYSTEM_FIELDS = ("previous_revision", "eco", "released_on", "revision", "part_number")
+# Written only by the server, with direct database writes.
+SYNC_FIELDS = ("erpnext_item", "sync_status", "sync_error", "sync_attempts",
+               "last_sync_attempt", "adopted")
 PART_NUMBER_SERIES = "PN-.#####"
 
 
@@ -43,11 +45,21 @@ class PLMItemRevision(Document):
                 return
             self.state = "Draft"
             self.released_on = None
+            self._clear_server_fields()
             return
         before = self.get_doc_before_save()
         if not before or self.flags.plm_internal:
             return
         self._guard(before)
+
+    def _clear_server_fields(self):
+        """read_only is a form hint only, and a duplicated record carries these over."""
+        for field in SYNC_FIELDS:
+            self.set(field, None)
+        self.sync_status, self.adopted, self.sync_attempts = "Not Synced", 0, 0
+        self.eco = None
+        if not self.flags.plm_internal:  # set by new_revision()
+            self.previous_revision = None
 
     def _validate_variant(self):
         try:
@@ -69,6 +81,9 @@ class PLMItemRevision(Document):
             frappe.throw("<br>".join(_(e) for e in errors), title=_("Invalid variant setup"))
 
     def _guard(self, before):
+        # Restored, not refused: a form left open while a sync ran holds old values.
+        for field in SYNC_FIELDS:
+            self.set(field, before.get(field))
         for field in SYSTEM_FIELDS:
             if (before.get(field) or None) != (self.get(field) or None):
                 frappe.throw(_("{0} cannot be edited directly.").format(self.meta.get_label(field)))
