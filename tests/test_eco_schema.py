@@ -19,6 +19,11 @@ def load(folder):
 		return json.load(fh)
 
 
+def load_workflow():
+	with open(os.path.join(ROOT, "..", "fixtures", "workflow.json")) as fh:
+		return next(w for w in json.load(fh) if w["name"] == "PLM ECO Workflow")
+
+
 class TestEcoSchema(unittest.TestCase):
 	def test_field_order_matches_fields(self):
 		for d in DT:
@@ -51,15 +56,23 @@ class TestEcoSchema(unittest.TestCase):
 		self.assertEqual(tuple(field["options"].split("\n")), eco_logic.DECISIONS)
 
 	def test_workflow_matches_state_machine(self):
-		with open(os.path.join(ROOT, "workflow", "plm_eco_workflow", "plm_eco_workflow.json")) as fh:
-			wf = json.load(fh)
+		wf = load_workflow()
 		self.assertEqual({s["state"] for s in wf["states"]}, set(eco_logic.STATES))
 		for t in wf["transitions"]:
 			self.assertTrue(eco_logic.can_transition(t["state"], t["next_state"]), t)
 
 	def test_workflow_roles_have_doctype_permission(self):
-		with open(os.path.join(ROOT, "workflow", "plm_eco_workflow", "plm_eco_workflow.json")) as fh:
-			wf = json.load(fh)
+		wf = load_workflow()
 		roles = {p["role"] for p in load("plm_eco")["permissions"]}
 		for t in wf["transitions"]:
 			self.assertIn(t["allowed"], roles)
+
+	def test_workflow_fixture_has_states_and_actions(self):
+		wf = load_workflow()
+		base = os.path.join(ROOT, "..", "fixtures")
+		with open(os.path.join(base, "workflow_state.json")) as fh:
+			states = {s["name"] for s in json.load(fh)}
+		with open(os.path.join(base, "workflow_action_master.json")) as fh:
+			actions = {a["name"] for a in json.load(fh)}
+		self.assertEqual(states, {s["state"] for s in wf["states"]})
+		self.assertEqual(actions, {t["action"] for t in wf["transitions"]})

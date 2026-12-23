@@ -1,0 +1,142 @@
+[
+ {
+  "doctype": "Workflow",
+  "name": "PLM ECO Workflow",
+  "workflow_name": "PLM ECO Workflow",
+  "document_type": "PLM ECO",
+  "is_active": 1,
+  "override_status": 0,
+  "send_email_alert": 0,
+  "workflow_state_field": "state",
+  "states": [
+   {
+    "state": "Draft",
+    "doc_status": "0",
+    "allow_edit": "PLM Engineer",
+    "style": ""
+   },
+   {
+    "state": "Submitted",
+    "doc_status": "0",
+    "allow_edit": "PLM Manager",
+    "style": "Info"
+   },
+   {
+    "state": "In Approval",
+    "doc_status": "0",
+    "allow_edit": "PLM Approver",
+    "style": "Warning"
+   },
+   {
+    "state": "Approved",
+    "doc_status": "0",
+    "allow_edit": "PLM Manager",
+    "style": "Success"
+   },
+   {
+    "state": "Released",
+    "doc_status": "0",
+    "allow_edit": "PLM Manager",
+    "style": "Success"
+   },
+   {
+    "state": "Rejected",
+    "doc_status": "0",
+    "allow_edit": "PLM Engineer",
+    "style": "Danger"
+   },
+   {
+    "state": "Cancelled",
+    "doc_status": "0",
+    "allow_edit": "PLM Manager",
+    "style": "Danger"
+   }
+  ],
+  "transitions": [
+   {
+    "state": "Draft",
+    "action": "Submit for Approval",
+    "next_state": "Submitted",
+    "allowed": "PLM Engineer",
+    "allow_self_approval": 1
+   },
+   {
+    "state": "Draft",
+    "action": "Cancel",
+    "next_state": "Cancelled",
+    "allowed": "PLM Manager",
+    "allow_self_approval": 1
+   },
+   {
+    "state": "In Approval",
+    "action": "Approve",
+    "next_state": "Approved",
+    "allowed": "PLM Approver",
+    "allow_self_approval": 0
+   },
+   {
+    "state": "In Approval",
+    "action": "Approve",
+    "next_state": "Approved",
+    "allowed": "PLM Quality Manager",
+    "allow_self_approval": 0
+   },
+   {
+    "state": "In Approval",
+    "action": "Approve",
+    "next_state": "Approved",
+    "allowed": "PLM Manager",
+    "allow_self_approval": 0
+   },
+   {
+    "state": "In Approval",
+    "action": "Reject",
+    "next_state": "Rejected",
+    "allowed": "PLM Approver",
+    "allow_self_approval": 0
+   },
+   {
+    "state": "In Approval",
+    "action": "Reject",
+    "next_state": "Rejected",
+    "allowed": "PLM Quality Manager",
+    "allow_self_approval": 0
+   },
+   {
+    "state": "In Approval",
+    "action": "Reject",
+    "next_state": "Rejected",
+    "allowed": "PLM Manager",
+    "allow_self_approval": 0
+   },
+   {
+    "state": "In Approval",
+    "action": "Cancel",
+    "next_state": "Cancelled",
+    "allowed": "PLM Manager",
+    "allow_self_approval": 1
+   },
+   {
+    "state": "Approved",
+    "action": "Release",
+    "next_state": "Released",
+    "allowed": "PLM Manager",
+    "allow_self_approval": 1
+   },
+   {
+    "state": "Approved",
+    "action": "Cancel",
+    "next_state": "Cancelled",
+    "allowed": "PLM Manager",
+    "allow_self_approval": 1
+   },
+   {
+    "state": "Rejected",
+    "action": "Reopen",
+    "next_state": "Draft",
+    "allowed": "PLM Engineer",
+    "allow_self_approval": 1
+   }
+  ]
+ }
+]
