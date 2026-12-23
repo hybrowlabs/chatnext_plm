@@ -49,8 +49,16 @@ class PLMDocument(Document):
                     self.meta.get_label(field)))
         if _version_rows(before) != _version_rows(self):
             frappe.throw(_("Versions can only be changed by checking in."))
-        if before.state != "Draft" and (before.title != self.title or before.doc_type != self.doc_type):
-            frappe.throw(_("A {0} document is read-only.").format(before.state))
+        if before.state == "Draft":
+            return
+        for field in ("doc_number", "title", "doc_type", "description"):
+            if (before.get(field) or None) != (self.get(field) or None):
+                frappe.throw(_("A {0} document is read-only.").format(before.state))
+        # Suppliers see Released documents, so exposing one is a release decision.
+        if bool(before.external_visible) != bool(self.external_visible) and not (
+                RELEASE_ROLES & set(frappe.get_roles())):
+            frappe.throw(_("Only a PLM Document Controller or PLM Manager can change who sees "
+                           "a {0} document.").format(before.state), frappe.PermissionError)
 
     def on_trash(self):
         if self.state != "Draft" or self.versions:
