@@ -44,20 +44,10 @@ def get_eco_review(eco):
 def decide(eco, decision, comment=None):
     """Record the caller's decision on their own pending approval row."""
     require_roles(*ROLES)
-    persona.validate_decision(decision, comment)
-    user, roles = session_user(), session_roles()
     doc = frappe.get_doc("PLM ECO", eco)
-    if doc.state != "In Approval":
-        frappe.throw("ECO is not in approval")
-    rows = [r.as_dict() for r in doc.get("approvals")]
-    updated = persona.apply_decision(rows, user, roles, decision, comment, now())
-    for row, new in zip(doc.get("approvals"), updated):
-        if row.decision != new["decision"]:
-            row.decision, row.comment = new["decision"], new["comment"]
-            row.decided_on, row.user = new["decided_on"], new["user"]
-    doc.flags.ignore_permissions = True  # only the caller's own approval row changed
-    doc.save()
-    return {"eco": eco, "decision": decision}
+    doc.check_permission("read")
+    state = doc.record_decision(decision, comment)
+    return {"eco": eco, "decision": decision, "state": state}
 
 
 @frappe.whitelist()

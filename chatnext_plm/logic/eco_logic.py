@@ -69,11 +69,13 @@ def approval_status(approvals):
 	return "pending"
 
 
-def can_decide(user_roles, approval_row):
-	"""A user may decide a Pending row only if they hold its approver role."""
-	return (approval_row.get("decision") or PENDING) == PENDING and approval_row.get(
-		"approver_role"
-	) in set(user_roles)
+def can_decide(user_roles, approval_row, user=None):
+	"""A user may decide a Pending row if they hold its role and nobody else is named on it."""
+	return (
+		(approval_row.get("decision") or PENDING) == PENDING
+		and approval_row.get("approver_role") in set(user_roles)
+		and approval_row.get("user") in (None, "", user)
+	)
 
 
 def apply_decision(approvals, user_roles, decision, user=None, comment=None):
@@ -87,7 +89,7 @@ def apply_decision(approvals, user_roles, decision, user=None, comment=None):
 	if decision == DECIDED_REJECTED and not (comment or "").strip():
 		raise ValueError("A comment is required when rejecting")
 	for row in approvals:
-		if can_decide(user_roles, row):
+		if can_decide(user_roles, row, user):
 			row["decision"] = decision
 			row["user"] = user
 			row["comment"] = comment

@@ -6,7 +6,16 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
-from chatnext_plm.logic import eco_logic, eco_release
+from chatnext_plm.logic import eco_logic, eco_release, persona
+
+# Read-only flags on fields are a form hint only, so these are enforced here.
+APPROVAL_FIELDS = ("approver_role", "user", "decision", "comment", "decided_on")
+ITEM_FIELDS = ("item_revision_from", "item_revision_to", "bom_from", "bom_to", "change_description")
+
+
+def _snapshot(rows, fields):
+	return [tuple(str(r.get(f) or "")[:19] if f == "decided_on" else r.get(f) or None for f in fields)
+		for r in rows or []]
 
 
 class PLMECO(Document):
@@ -17,9 +26,48 @@ class PLMECO(Document):
 		old_state = before.state if before else eco_logic.DRAFT
 		if not self.state:
 			self.state = eco_logic.DRAFT
+		if before:
+			self._guard_changes(before)
+		else:
+			# Approval rows are only ever built on submission.
+			self.approvals = []
 		self._check_items()
 		if old_state != self.state:
 			self._on_state_change(old_state)
+
+	def _guard_changes(self, before):
+		if not (self.flags.get("plm_decided") or self.flags.get("plm_reassigned")):
+			if _snapshot(before.approvals, APPROVAL_FIELDS) != _snapshot(self.approvals, APPROVAL_FIELDS):
+				frappe.throw(_("Approvals can only be changed by approving or rejecting."))
+		if before.state != eco_logic.DRAFT and (
+			before.eco_type != self.eco_type
+			or _snapshot(before.affected_items, ITEM_FIELDS) != _snapshot(self.affected_items, ITEM_FIELDS)
+		):
+			frappe.throw(_("ECO Type and affected items can only be changed in Draft."))
+
+	def record_decision(self, decision, comment=None):
+		"""Decide the caller's pending row; move the ECO on once the rows allow it."""
+		if self.state != eco_logic.IN_APPROVAL:
+			frappe.throw(_("ECO is not in approval"))
+		try:
+			updated = persona.apply_decision(
+				[r.as_dict() for r in self.approvals], frappe.session.user, frappe.get_roles(),
+				decision, comment, now_datetime())
+		except PermissionError as e:
+			frappe.throw(_(str(e)), frappe.PermissionError)
+		except ValueError as e:
+			frappe.throw(_(str(e)))
+		for row, new in zip(self.approvals, updated):
+			if row.decision != new["decision"]:
+				for field in ("decision", "comment", "decided_on", "user"):
+					setattr(row, field, new[field])
+		status = eco_logic.approval_status(updated)
+		self.state = {"approved": eco_logic.APPROVED, "rejected": eco_logic.REJECTED}.get(
+			status, eco_logic.IN_APPROVAL)
+		self.flags.plm_decided = True
+		# Callers hold an approver role; they need no general write access.
+		self.save(ignore_permissions=True)
+		return self.state
 
 	def _check_items(self):
 		rows = [r.as_dict() for r in self.affected_items]
@@ -32,7 +80,7 @@ class PLMECO(Document):
 		if self.state == eco_logic.SUBMITTED:
 			self._build_approvals()
 			self.state = eco_logic.IN_APPROVAL
-		elif old_state == eco_logic.IN_APPROVAL and self.state in (
+		elif old_state == eco_logic.IN_APPROVAL and not self.flags.get("plm_decided") and self.state in (
 			eco_logic.APPROVED,
 			eco_logic.REJECTED,
 		):
@@ -53,9 +101,8 @@ class PLMECO(Document):
 		)
 		if not roles:
 			frappe.throw(_("ECO Type {0} has no approver roles").format(self.eco_type))
-		existing = [r.as_dict() for r in self.approvals]
 		self.approvals = []
-		for row in eco_logic.build_approval_rows(roles, existing):
+		for row in eco_logic.build_approval_rows(roles):
 			self.append("approvals", row)
 
 	def _record_decision(self, requested):
@@ -176,12 +223,7 @@ def decide(name, decision, comment=None):
 		frappe.throw(_("Decision must be Approved or Rejected"))
 	doc = frappe.get_doc("PLM ECO", name)
 	doc.check_permission("write")
-	if doc.state != eco_logic.IN_APPROVAL:
-		frappe.throw(_("ECO is not in approval"))
-	frappe.flags.plm_eco_comment = comment
-	doc.state = eco_logic.APPROVED if decision == "Approved" else eco_logic.REJECTED
-	doc.save()
-	return doc.state
+	return doc.record_decision(decision, comment)
 
 
 @frappe.whitelist()
