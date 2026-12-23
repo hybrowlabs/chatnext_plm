@@ -85,9 +85,10 @@ def approval_status(approvals):
 	return "pending"
 
 
-def is_own_eco(owner, user):
-	"""Same exemption as the workflow's self-approval rule: only Administrator."""
-	return user == owner and user != "Administrator"
+def is_own_eco(user, *authors):
+	"""``authors``: the creator and the named requester. As in the workflow's
+	self-approval rule, only Administrator is exempt."""
+	return user in authors and user != "Administrator"
 
 
 def can_decide(user_roles, approval_row, user=None):

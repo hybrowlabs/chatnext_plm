@@ -151,6 +151,16 @@ class TestECOGuards(unittest.TestCase):
             doc.validate()
         self.assertEqual(doc.approvals[0].decision, "Pending")
 
+    def test_named_requester_cannot_approve_either(self):
+        doc = self._eco()
+        doc.owner = doc._before.owner = "clerk@example.com"
+        doc.requested_by = doc._before.requested_by = "a@example.com"
+        with self.assertRaises(_Throw):
+            self._decide(doc, "Approved")
+        doc.state = "Approved"
+        with self.assertRaises(_Throw):
+            doc.validate()
+
     def test_reassignment_needs_a_holder_of_the_row_role(self):
         doc = self._eco()
         doc.approvals[0].name = "row1"
