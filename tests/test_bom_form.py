@@ -7,12 +7,18 @@ import shutil
 import subprocess
 import unittest
 
+from chatnext_plm.logic import revision as rev
+
+ACTIONS = [("Submit for Review", "In Review"), ("Release", "Released"), ("Return to Draft", "Draft"),
+           ("Cancel BOM", "Cancelled"), ("Make Obsolete", "Obsolete")]
+
 SCRIPT = (pathlib.Path(__file__).resolve().parents[1]
           / "chatnext_plm/chatnext_plm/doctype/plm_bom/plm_bom.js")
 
 HARNESS = r"""
 const [script, scenario] = process.argv.slice(1);
-const { isNew = false, roles = [], rows = [] } = JSON.parse(scenario);
+const { isNew = false, roles = [], rows = [], state, canWrite = false, dirty = false,
+  click } = JSON.parse(scenario);
 const seen = { buttons: [], calls: [], messages: [], routes: [] };
 let handlers;
 global.__ = (text) => text;
@@ -20,18 +26,26 @@ global.frappe = {
   ui: { form: { on: (doctype, h) => { seen.doctype = doctype; handlers = h; } } },
   user: { has_role: (wanted) => wanted.some((r) => roles.includes(r)) },
   utils: { escape_html: (s) => String(s).replace(/</g, "&lt;") },
+  model: { can_write: () => canWrite },
+  confirm: (text, yes) => { seen.confirmed = true; return yes(); },
+  throw: (text) => { throw new Error(text); },
   msgprint: (m) => seen.messages.push(m),
   set_route: (...args) => seen.routes.push(args),
   call: (opts) => { seen.calls.push([opts.method, opts.args]); return Promise.resolve({ message: rows }); },
 };
 const clicks = [];
 const frm = {
-  doc: { name: "BOM-P-A", item_revision: "P-A" }, is_new: () => isNew,
+  doc: { name: "BOM-P-A", item_revision: "P-A", state }, is_new: () => isNew, is_dirty: () => dirty,
+  reload_doc: () => { seen.reloaded = true; },
   add_custom_button: (label, fn) => { seen.buttons.push(label); clicks.push(fn); },
 };
 require(script);
 handlers.refresh(frm);
-Promise.all(clicks.map((fn) => fn())).then(() => console.log(JSON.stringify(seen)));
+const run = click ? [clicks[seen.buttons.indexOf(click)]] : clicks;
+Promise.resolve()
+  .then(() => Promise.all(run.map((fn) => fn())))
+  .catch((error) => { seen.error = error.message; })
+  .then(() => console.log(JSON.stringify(seen)));
 """
 
 
@@ -63,6 +77,31 @@ class TestBomForm(unittest.TestCase):
     def test_buttons_follow_what_the_user_may_run(self):
         self.assertEqual(self.run_form(roles=["PLM Approver"])["buttons"], ["Explode"])
         self.assertEqual(self.run_form(isNew=True, roles=["PLM Manager"])["buttons"], [])
+
+    def test_state_buttons_match_the_lifecycle_rules(self):
+        for state in rev.STATES:
+            for role in ("PLM Engineer", "PLM Manager", "PLM Approver", "PLM Viewer"):
+                wanted = {label for label, target in ACTIONS
+                          if rev.can_transition(state, target) and rev.role_may_transition(state, target, [role])}
+                seen = self.run_form(state=state, roles=[role], canWrite=True, click="none")
+                self.assertEqual(set(seen["buttons"]) - {"Explode", "Where Used"}, wanted, (state, role))
+
+    def test_no_state_buttons_without_write_access(self):
+        seen = self.run_form(state="Draft", roles=["PLM Engineer"], click="none")
+        self.assertEqual(seen["buttons"], ["Explode", "Where Used"])
+
+    def test_state_button_saves_the_new_state_and_reloads(self):
+        seen = self.run_form(state="In Review", roles=["PLM Manager"], canWrite=True, click="Release")
+        self.assertTrue(seen["confirmed"])
+        self.assertTrue(seen["reloaded"])
+        self.assertEqual(seen["calls"], [["frappe.client.set_value", {
+            "doctype": "PLM BOM", "name": "BOM-P-A", "fieldname": "state", "value": "Released"}]])
+
+    def test_unsaved_edits_are_not_thrown_away(self):
+        seen = self.run_form(state="Draft", roles=["PLM Engineer"], canWrite=True, dirty=True,
+                             click="Submit for Review")
+        self.assertIn("Save", seen["error"])
+        self.assertEqual(seen["calls"], [])
 
 
 if __name__ == "__main__":
