@@ -3,6 +3,7 @@
 """The demo loader against a stand-in that enforces what a real site enforces."""
 import json
 import pathlib
+import types
 import unittest
 from types import SimpleNamespace
 
@@ -37,6 +38,8 @@ class Site:
         site = self
 
         class Doc:
+            flags = types.SimpleNamespace()
+
             def insert(self, **kw):
                 row = dict(record)
                 doctype = row["doctype"]

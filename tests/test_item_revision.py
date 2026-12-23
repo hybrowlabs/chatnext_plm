@@ -171,6 +171,33 @@ class TestController(unittest.TestCase):
         with self.assertRaises(self.fr.Throw):
             d._guard(_Doc(**stored))
 
+    def hand_typed(self, existing_states, **flags):
+        self.fr.get_all = lambda dt, filters=None, pluck=None, **k: list(existing_states)
+        d = self.mod.PLMItemRevision(doctype="PLM Item Revision", part_number="PN-7",
+                                     state="Draft", released_on=None)
+        d.flags.__dict__.update(flags)
+        d.is_new = lambda: True
+        d.validate()
+        return d
+
+    def test_a_typed_part_number_cannot_add_a_revision_to_a_live_part(self):
+        for states in (["Draft"], ["Released"], ["In Review"], ["Obsolete"],
+                       ["Cancelled", "Released"]):
+            with self.assertRaises(self.fr.Throw, msg=states):
+                self.hand_typed(states)
+
+    def test_a_typed_part_number_is_fine_for_a_new_or_cancelled_part(self):
+        for states in ([], ["Cancelled"]):
+            self.assertEqual(self.hand_typed(states).state, "Draft")
+
+    def test_the_server_can_still_add_revisions(self):
+        self.hand_typed(["Released"], plm_internal=True)
+
+    def test_part_number_is_optional_on_the_form_and_not_duplicated(self):
+        field = next(f for f in DT["fields"] if f["fieldname"] == "part_number")
+        self.assertFalse(field.get("reqd"))
+        self.assertEqual(field.get("no_copy"), 1)
+
     def test_new_revision_requires_released_source(self):
         src = _Doc(part_number="PN-7", state="Draft", revision="A", name="PN-7-A",
                    revision_scheme="alpha", check_permission=lambda p: None)

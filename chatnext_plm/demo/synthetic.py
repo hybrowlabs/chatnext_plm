@@ -125,6 +125,7 @@ def load(frappe, data: dict | None = None) -> dict:
             if rec.get("previous_revision"):
                 after["previous_revision"] = rec.pop("previous_revision")
             doc = frappe.get_doc(rec)
+            doc.flags.plm_internal = True  # the dataset carries whole revision histories
             doc.insert(ignore_permissions=True)
             if after:
                 frappe.db.set_value(doctype, doc.name, after)

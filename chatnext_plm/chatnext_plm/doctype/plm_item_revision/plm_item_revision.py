@@ -43,6 +43,8 @@ class PLMItemRevision(Document):
                 if self.state == "Released" and not self.released_on:
                     self.released_on = now_datetime()
                 return
+            if not self.flags.plm_internal:  # set by new_revision()
+                self._refuse_live_part()
             self.state = "Draft"
             self.released_on = None
             self._clear_server_fields()
@@ -51,6 +53,16 @@ class PLMItemRevision(Document):
         if not before or self.flags.plm_internal:
             return
         self._guard(before)
+
+    def _refuse_live_part(self):
+        """A typed part number must not add a revision behind new_revision()'s rules."""
+        if not self.get("part_number"):
+            return
+        states = frappe.get_all(
+            self.doctype, filters={"part_number": self.part_number}, pluck="state")
+        if any(state != "Cancelled" for state in states):
+            frappe.throw(_("Part {0} already exists. Use New revision on its Released revision, "
+                           "or leave Part Number empty for a new part.").format(self.part_number))
 
     def _clear_server_fields(self):
         """read_only is a form hint only, and a duplicated record carries these over."""
