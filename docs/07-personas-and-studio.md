@@ -88,7 +88,7 @@ Actions: Reassign approver, Force Obsolete, Retry sync. No-code: cards and chart
 ```
 Flow: open queue -> select ECO -> read diff and impact -> comment -> Approve or Reject (comment mandatory on reject).
 Reads: PLM ECO, PLM ECO Item, BOM diff, impact summary, linked PLM Documents (read). Writes: only its own PLM ECO Approval row (decision, comment, decided_on).
-No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review(eco)` (ECO + diff + impact), `decide(eco, decision, comment)` which checks the caller holds an approver role for a Pending row. Approvers cannot edit ECO content (permlevel).
+No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review(eco)` (ECO + diff + impact), `decide(eco, decision, comment)` which checks the caller holds an approver role for a Pending row and neither created nor requested the ECO (also enforced on the desk workflow action). Approvers cannot edit ECO content (permlevel).
 
 ## 4. Manufacturing / production planner
 

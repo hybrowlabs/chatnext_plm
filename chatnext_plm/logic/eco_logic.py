@@ -85,6 +85,12 @@ def approval_status(approvals):
 	return "pending"
 
 
+def is_own_eco(user, *authors):
+	"""``authors``: the creator and the named requester. As in the workflow's
+	self-approval rule, only Administrator is exempt."""
+	return user in authors and user != "Administrator"
+
+
 def can_decide(user_roles, approval_row, user=None):
 	"""A user may decide a Pending row if it names them, or names nobody and they hold its role."""
 	if (approval_row.get("decision") or PENDING) != PENDING:

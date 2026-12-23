@@ -81,6 +81,8 @@ class PLMECO(Document):
 			self.append("approvals", row)
 
 	def _record_decision(self, requested):
+		if eco_logic.is_own_eco(frappe.session.user, self.get("owner"), self.get("requested_by")):
+			frappe.throw(_("You cannot approve or reject your own ECO"))
 		rows = [r.as_dict() for r in self.approvals]
 		comment = frappe.flags.get("plm_eco_comment") or _("Decided via workflow action")
 		view = [dict(r) for r in rows]
