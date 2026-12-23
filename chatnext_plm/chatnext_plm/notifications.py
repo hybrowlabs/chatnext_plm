@@ -9,6 +9,16 @@ from frappe.utils import now_datetime
 from chatnext_plm.logic import notify
 
 
+def _send(**message):
+	"""Mail is a courtesy: a site that cannot send it must not block the work."""
+	try:
+		frappe.sendmail(**message)
+	except Exception:
+		# Drop the queued "set up an Email Account" popup; the action itself succeeded.
+		frappe.clear_last_message()
+		frappe.log_error(title="PLM notification failed: %s" % message.get("reference_name"))
+
+
 def _users_by_role(roles):
 	out = {}
 	for role in {r for r in roles if r}:
@@ -76,7 +86,7 @@ def on_eco_update(doc, method=None):
 	if (before.state if before else None) == doc.state:
 		return
 	if doc.state in ("Approved", "Rejected", "Released") and doc.requested_by:
-		frappe.sendmail(
+		_send(
 			recipients=[doc.requested_by],
 			subject=notify.decision_subject(doc.name, doc.state),
 			message=notify.decision_subject(doc.name, doc.state),
@@ -98,7 +108,7 @@ def remind_aging_approvals():
 		approvals = [a.as_dict() for a in eco.approvals]
 		users = notify.pending_approvers(approvals, _users_by_role(a.get("approver_role") for a in approvals))
 		if users:
-			frappe.sendmail(
+			_send(
 				recipients=users,
 				subject="Reminder: " + notify.approval_subject(eco.name, eco.title),
 				message=notify.approval_subject(eco.name, eco.title),
@@ -125,7 +135,7 @@ def remind_stale_checkouts():
 	for r in notify.stale_checkouts(rows, now, days):
 		age = int((now - r["checked_out_on"]).total_seconds() // 86400)
 		subject = notify.stale_checkout_subject(r["name"], r["title"], r["checked_out_by"], age)
-		frappe.sendmail(
+		_send(
 			recipients=[r["checked_out_by"]],
 			cc=[m for m in managers if m != r["checked_out_by"]],
 			subject=subject,
