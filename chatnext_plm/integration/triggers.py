@@ -31,11 +31,12 @@ def queue_release_sync(items=(), boms=(), obsolete=()):
 
 
 def run_release_batch(items=(), boms=(), obsolete=()):
-    """Items first, then BOMs children-first, then obsoletions. Never raises."""
+    """Items (templates before variants), BOMs children-first, then obsoletions. Never raises."""
     from chatnext_plm import sync_jobs
 
     frappe.set_user("Administrator")
-    for name in items:
+    # A variant's Item needs its template's Item; the sort is stable otherwise.
+    for name in sorted(items, key=lambda n: bool(frappe.db.get_value(REVISION, n, "variant_of"))):
         sync_jobs.run_one(REVISION, name)
     if boms:
         docs = [frappe.get_doc(BOM, n).as_dict() for n in boms]
