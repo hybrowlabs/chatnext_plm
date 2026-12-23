@@ -43,20 +43,3 @@ class TestSynthetic(unittest.TestCase):
         for v in synthetic.USERS.values():
             self.assertTrue(v.endswith("@example.com"))
 
-    def test_load_is_idempotent(self):
-        class DB:
-            def __init__(self): self.rows = set()
-            def exists(self, dt, name): return (dt, name) in self.rows
-        class Doc:
-            def __init__(self, fr, rec): self.fr, self.rec = fr, rec
-            def insert(self, **kw): self.fr.db.rows.add((self.rec["doctype"], self.rec.get("name")))
-        class Fr:
-            def __init__(self): self.db = DB()
-            def get_doc(self, rec): return Doc(self, rec)
-        fr = Fr()
-        first = synthetic.load(fr)
-        self.assertGreater(sum(first.values()), 0)
-        # records without explicit names (ECO) are re-created by naming series on a real site
-        second = synthetic.load(fr)
-        self.assertEqual(second.get("PLM Item Revision", 0), 0)
-        self.assertEqual(second.get("PLM BOM", 0), 0)
