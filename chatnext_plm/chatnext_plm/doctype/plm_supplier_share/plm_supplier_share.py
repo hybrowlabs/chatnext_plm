@@ -13,6 +13,6 @@ def permission_query_conditions(user=None):
 
     user = user or frappe.session.user
     roles = frappe.get_roles(user)
-    if "PLM Supplier" in roles and not {"PLM Admin", "PLM Manager", "System Manager"} & set(roles):
+    if "PLM Supplier" in roles and not {"PLM Administrator", "PLM Manager", "System Manager"} & set(roles):
         return "`tabPLM Supplier Share`.`user` = %s" % frappe.db.escape(user)
     return ""
