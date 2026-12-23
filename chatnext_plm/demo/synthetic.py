@@ -119,6 +119,9 @@ def load(frappe, data: dict | None = None) -> dict:
             # A site only accepts new records as Draft without lineage; both are written afterwards.
             state = rec.pop("state", None)
             after = {"state": state} if state and state != "Draft" else {}
+            # Writing the state directly skips the release hook, which stamps this date.
+            if doctype == "PLM Item Revision" and after:
+                after["released_on"] = frappe.utils.now_datetime()
             if rec.get("previous_revision"):
                 after["previous_revision"] = rec.pop("previous_revision")
             doc = frappe.get_doc(rec)
