@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 
-"""doc_events on File: the files behind document versions stay as they were checked in.
+"""Guards for the files behind document versions: usable at check-in, unchanged afterwards.
 
 PLM Document is not submittable, so Frappe's own protection of attached files
 does not apply to it.
@@ -25,6 +25,23 @@ def _attached_to_holder(file_doc, holders):
 
 def _refuse():
     frappe.throw(_("This file is a version of a controlled document and cannot be changed or removed."))
+
+
+def check_usable(document, file_url):
+    """Refuse a check-in of a path with no File behind it, or one the caller cannot read.
+
+    Frappe only logs a failed attach, so the version would be recorded without its file.
+    """
+    if not file_url or file_url.startswith(("http://", "https://")):
+        return
+    for name in frappe.get_all("File", filters={"file_url": file_url}, pluck="name"):
+        file_doc = frappe.get_doc("File", name)
+        if (file_doc.owner == frappe.session.user or _attached_to_holder(
+                {"attached_to_doctype": file_doc.attached_to_doctype,
+                 "attached_to_name": file_doc.attached_to_name}, [document])
+                or file_doc.has_permission("read")):
+            return
+    frappe.throw(_("Attach a file that you uploaded or can open."))
 
 
 def before_validate(doc, method=None):
