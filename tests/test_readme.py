@@ -39,6 +39,14 @@ class TestReadme(unittest.TestCase):
             self.assertIn("get-app " + published, text, path.name)
             self.assertNotIn("git.hybrowlabs.com", text, path.name)
 
+    def test_failed_install_recovery_warns_against_migrate(self):
+        # migrate on a half-installed site deletes the app's DocTypes.
+        for doc in (README, (ROOT / "docs" / "08-user-guide.md").read_text()):
+            text = " ".join(doc.split())
+            self.assertIn("Do **not** run `bench migrate` first", text)
+            self.assertIn("install-app chatnext_plm` again", text)
+            self.assertNotIn("--force", text)
+
     def test_dotted_paths_resolve(self):
         paths = re.findall(r"`(chatnext_plm(?:\.\w+)+)`", README)
         self.assertTrue(paths)
