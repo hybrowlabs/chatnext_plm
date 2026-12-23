@@ -6,7 +6,7 @@ const PLM_REV = "chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_re
 frappe.ui.form.on("PLM Item Revision", {
 	refresh(frm) {
 		if (frm.is_new()) return;
-		if (frm.doc.state === "Released") {
+		if (frm.doc.state === "Released" && frappe.model.can_create("PLM Item Revision")) {
 			frm.add_custom_button(__("New Revision"), () =>
 				frappe.call({ method: PLM_REV + ".new_revision", args: { source: frm.doc.name } }).then((r) => {
 					if (r.message) frappe.set_route("Form", "PLM Item Revision", r.message);
