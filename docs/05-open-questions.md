@@ -12,7 +12,7 @@ Each item has a **working assumption** so the team can proceed; the owner may ov
 | Q6 | **Existing ERPNext data**: adopt existing Items/BOMs into PLM? | Later milestone (M5), one-off "adopt" action. | Needs migration tooling and reconciliation rules. |
 | Q7 | **Approval model**: single vs. per-ECO-type workflow, parallel approvers, e-signature. | Configurable approver roles per ECO type; simple sign-off, no legal e-signature in v1. | Regulated industries (e.g. 21 CFR Part 11) need more. |
 | Q8 | **Multi-company / multi-site**. | Single company in v1. | Sync and permission design. |
-| Q9 | **Variants** (ERPNext template/variant Items). | Out of scope for v1. | Significant mapping work. |
+| Q9 | **Variants** (ERPNext template/variant Items). | Basic template/variant sync is in (docs/03 section 3); configurators are out of scope. | Significant mapping work. |
 | Q10 | **Languages / localisation**. | English only; strings wrapped for translation. | Minor. |
 | Q11 | **Document storage limits and retention** (file size, malware scan, archive). | Frappe File storage with configurable max size; no scan in v1. | Security/compliance. |
 | Q12 | **Framework references**: documentation sites cannot be fetched from this environment. | Doc 01 cites public Frappe/ERPNext documentation; reviewers should re-verify the URLs on a networked machine. | Accuracy of cited behaviour. |

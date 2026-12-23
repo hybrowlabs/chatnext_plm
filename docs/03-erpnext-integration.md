@@ -35,7 +35,7 @@ All are read-only in the ERPNext form to prevent drift; edits go through PLM.
 - **Creation**: on release of the first revision of a PLM Item Revision with no linked Item, create an Item with item_code from the PLM part number, item_group/uom/description from PLM fields, `plm_*` custom fields filled.
 - **Revision update**: allowed in-place fields (description, weight, custom attributes) are updated. Fields that would invalidate history (item_code, stock_uom once stock exists) are **never** changed; if the ECO changes them, release is blocked with a validation message and the engineer must create a new Item (new part number).
 - **Obsolete**: moving the PLM revision to *Obsolete* with no newer released revision sets Item `disabled=1`, unless open Work Orders or stock exist, in which case the release is blocked with a list of blockers.
-- **Variants**: v1 syncs plain Items only; template/variant handling is deferred (see roadmap).
+- **Variants**: a *template* revision (`is_template`, `attributes`) syncs as an Item with `has_variants=1`; a *variant* revision (`variant_of` = template part number, `attribute_values`) syncs as an Item with `variant_of` and attribute values. Rules live in `chatnext_plm/logic/variants.py`: the template must be Released, every attribute needs exactly one value, and a combination cannot repeat. Attribute sets are not changed after the Item exists. Configurators remain out of scope.
 
 ## 4. BOM sync
 
@@ -88,7 +88,7 @@ Sync runs as a dedicated system context (`frappe.set_user` to a service user wit
 
 ## 9. Out of scope for v1
 
-Variants/configurators, subcontracting BOMs, Manufacturing Settings changes, multi-company BOM replication, and two-way edits (ERPNext → PLM).
+Configurators (rule-based variant generation), subcontracting BOMs, Manufacturing Settings changes, multi-company BOM replication, and two-way edits (ERPNext → PLM).
 
 ## 10. Test approach (for the later build phase)
 
