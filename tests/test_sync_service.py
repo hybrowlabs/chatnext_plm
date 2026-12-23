@@ -68,6 +68,40 @@ class TestSyncService(FrappeTest):
         self.assertEqual(self.store[REVISION][0]["erpnext_item"], "FG")
         self.assertEqual(self.status(REVISION, "FG-A").sync_status, "Synced")
 
+    def add_template_and_variant(self):
+        self.store[REVISION] += [
+            self.revision("TEE-A", "TEE", is_template=1, attributes="Colour\nSize"),
+            self.revision("TEE-R-L-A", "TEE-R-L", variant_of="TEE",
+                          attribute_values='{"Colour": "Red", "Size": "L"}')]
+
+    def test_template_and_variant_become_erpnext_template_and_variant(self):
+        self.add_template_and_variant()
+        self.service.sync_item_revision("TEE-A")
+        self.service.sync_item_revision("TEE-R-L-A")
+        template, variant = self.store["Item"]
+        self.assertEqual(template["has_variants"], 1)
+        self.assertEqual(template["attributes"], [{"attribute": "Colour"}, {"attribute": "Size"}])
+        self.assertEqual(variant["variant_of"], "TEE")
+        self.assertEqual(variant["attributes"], [{"attribute": "Colour", "attribute_value": "Red"},
+                                                 {"attribute": "Size", "attribute_value": "L"}])
+        self.assertEqual(self.service.sync_item_revision("TEE-A")["action"], "noop")
+        self.assertEqual(self.service.sync_item_revision("TEE-R-L-A")["action"], "noop")
+
+    def test_a_variant_waits_for_its_template_item(self):
+        self.add_template_and_variant()
+        self.assertEqual(self.service.sync_item_revision("TEE-R-L-A")["action"], "blocked")
+        self.assertEqual(self.store["Item"], [])
+        self.assertIn("Template", self.status(REVISION, "TEE-R-L-A").sync_error)
+
+    def test_attribute_rows_are_not_rewritten_on_an_existing_item(self):
+        self.add_template_and_variant()
+        self.service.sync_item_revision("TEE-A")
+        self.store[REVISION][-2]["title"] = "Tee shirt"
+        result = self.service.sync_item_revision("TEE-A")
+        self.assertEqual(result["action"], "update")
+        self.assertNotIn("attributes", result["values"])
+        self.assertNotIn("has_variants", result["values"])
+
     def test_an_item_plm_does_not_manage_is_left_alone(self):
         self.store["Item"].append({"name": "FG", "item_code": "FG", "description": "Hand made"})
         self.assertEqual(self.service.sync_item_revision("FG-A")["action"], "blocked")

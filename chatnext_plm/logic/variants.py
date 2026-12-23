@@ -67,7 +67,12 @@ def validate_variant(rev, template, siblings=()):
 
 
 def plan_variant_item_sync(rev, template=None, item=None, has_stock=False):
-    """Like :func:`sync.plan_item_sync`, adding template/variant Item fields."""
+    """Like :func:`sync.plan_item_sync`, adding template/variant Item fields.
+
+    They are set only when the Item is created; its attribute set never changes after.
+    """
+    if item is not None:
+        return base.plan_item_sync(rev, item, has_stock)
     if rev.get("is_template"):
         errors = validate_template(rev)
         extra = {"has_variants": 1,
@@ -82,9 +87,6 @@ def plan_variant_item_sync(rev, template=None, item=None, has_stock=False):
     if errors:
         return {"action": "blocked", "values": {}, "errors": errors}
     plan = base.plan_item_sync(rev, item, has_stock)
-    if plan["action"] in ("create", "update"):
+    if plan["action"] == "create":
         plan["values"].update(extra)
-    elif plan["action"] == "noop" and item is not None:
-        # Structure changes (e.g. attribute set) are never applied after creation.
-        pass
     return plan
