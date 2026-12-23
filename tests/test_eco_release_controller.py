@@ -191,5 +191,67 @@ class TestApproverQueue(FrappeTest):
             self.api.get_queue()
 
 
+
+class TestAutoRelease(ECOControllerCase):
+    def setUp(self):
+        super().setUp()
+        self.frappe.roles = ["PLM Approver"]
+        self.revisions(("P-A", "Released"), ("P-B", "Draft"))
+        self.frappe.tables["PLM ECO Type"][0]["auto_release"] = 1
+        self.rolled_back = []
+        self.frappe.db.rollback = lambda: self.rolled_back.append(True)
+        self.frappe.set_user = lambda user: setattr(self.frappe.session, "user", user)
+        self.frappe.log_error = lambda **k: None
+
+    def approve(self):
+        doc = self.eco(state="In Approval", decision="Pending")
+        doc.add_comment = lambda kind, text: self.frappe.comments.append((doc.name, text))
+        self.controller.decide("ECO-1", "Approved")
+        doc._before = copy.deepcopy(doc)
+        return doc
+
+    def run_job(self):
+        self.frappe.roles = ["PLM Manager"]  # Administrator holds every role
+        self.controller.auto_release("ECO-1")
+
+    def test_approval_queues_the_release_to_run_after_commit(self):
+        self.approve()
+        self.assertEqual(self.frappe.enqueued, [{"name": "ECO-1", "enqueue_after_commit": True}])
+        self.assertEqual(self.state_of("PLM Item Revision", "P-B"), "Draft")
+
+    def test_nothing_is_queued_unless_the_type_asks(self):
+        self.frappe.tables["PLM ECO Type"][0]["auto_release"] = 0
+        self.approve()
+        self.assertEqual(self.frappe.enqueued, [])
+
+    def test_the_job_releases(self):
+        doc = self.approve()
+        self.run_job()
+        self.assertEqual(doc.state, "Released")
+        self.assertEqual(self.state_of("PLM Item Revision", "P-B"), "Released")
+        self.assertEqual(self.frappe.session.user, "Administrator")
+
+    def test_a_blocked_release_stays_approved_and_says_why(self):
+        doc = self.approve()
+        self.frappe.tables["PLM Item Revision"][1]["state"] = "Cancelled"
+        self.run_job()
+        self.assertEqual(self.rolled_back, [True])
+        self.assertIn("P-B is Cancelled", self.frappe.comments[-1][1])
+        self.assertEqual(self.released, [])
+
+    def test_a_future_effective_date_waits_for_a_manager(self):
+        doc = self.approve()
+        doc.effective_date = "2026-02-01"
+        self.run_job()
+        self.assertEqual(doc.state, "Approved")
+        self.assertIn("2026-02-01", self.frappe.comments[-1][1])
+
+    def test_a_repeated_job_does_nothing(self):
+        self.approve()
+        self.run_job()
+        self.run_job()
+        self.assertEqual(self.released, ["ECO-1"])
+
+
 if __name__ == "__main__":
     unittest.main()

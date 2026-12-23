@@ -4,7 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import now_datetime
+from frappe.utils import getdate, now_datetime
 
 from chatnext_plm.logic import eco_logic, eco_release
 
@@ -131,6 +131,14 @@ class PLMECO(Document):
 		before = self.get_doc_before_save()
 		if self.state == eco_logic.RELEASED and (not before or before.state != self.state):
 			self._release_affected_items()
+		if self.state == eco_logic.APPROVED and (not before or before.state != self.state):
+			self._queue_auto_release()
+
+	def _queue_auto_release(self):
+		"""After commit, so a release that fails never takes the approval with it."""
+		if frappe.db.get_value("PLM ECO Type", self.eco_type, "auto_release"):
+			frappe.enqueue("chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.auto_release",
+					name=self.name, enqueue_after_commit=True)
 
 	def _release_plan(self):
 		rows = [r.as_dict() for r in self.affected_items]
@@ -203,6 +211,25 @@ class PLMECO(Document):
 			if row.bom_from and row.bom_from != row.bom_to:
 				if frappe.db.get_value("PLM BOM", row.bom_from, "state") == "Released":
 					frappe.db.set_value("PLM BOM", row.bom_from, "state", "Obsolete")
+
+
+def auto_release(name):
+	"""Background job for ECO types that release on approval. Not whitelisted."""
+	frappe.set_user("Administrator")
+	doc = frappe.get_doc("PLM ECO", name)
+	if doc.state != eco_logic.APPROVED:
+		return
+	if doc.get("effective_date") and getdate(doc.effective_date) > getdate():
+		doc.add_comment("Comment", _("Not released automatically: effective from {0}. A PLM Manager can release it.")
+				.format(doc.effective_date))
+		return
+	doc.state = eco_logic.RELEASED
+	try:
+		doc.save()
+	except Exception as e:
+		frappe.db.rollback()
+		doc.add_comment("Comment", _("Automatic release failed: {0}").format(e))
+		frappe.log_error(title="ECO auto release failed")
 
 
 @frappe.whitelist()
