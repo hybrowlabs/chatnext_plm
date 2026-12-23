@@ -32,7 +32,7 @@ def item_on_trash(doc, method=None):
         frappe.throw(_(errors[0]), title=_("Controlled by PLM"))
 
 
-def work_order_validate(doc, method=None):
+def work_order_warning(doc, method=None):
     """Warn, never block, when the selected BOM belongs to a superseded PLM revision."""
     bom_no = doc.get("bom_no")
     plm_bom = bom_no and frappe.db.get_value("BOM", bom_no, "plm_bom")

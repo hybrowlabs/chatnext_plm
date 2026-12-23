@@ -19,7 +19,7 @@ PLM ECO History (audit), PLM Open ECOs, PLM Superseded BOM Work Orders (open Wor
 
 PLM Superseded BOM Work Orders reads ERPNext Work Orders, so the user also needs an ERPNext role that can read them (for example Manufacturing User).
 
-Saving a Work Order whose BOM belongs to a superseded revision shows a warning naming the newer revision. It does not block the save.
+Saving a Work Order whose BOM belongs to a superseded revision shows a warning naming the newer revision. The warning itself does not block the save; if the old ERPNext BOM has been deactivated, ERPNext refuses the Work Order.
 
 ## Sync problems
 Check **PLM Sync Log**. Failed syncs retry hourly with back-off; a daily drift check compares PLM with ERPNext. Fix the cause (for example a missing Item Group) and the next retry succeeds.

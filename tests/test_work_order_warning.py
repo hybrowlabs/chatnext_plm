@@ -25,7 +25,7 @@ class TestWorkOrderWarning(FrappeTest):
         self.guards = self.load("integration.guards")
 
     def save(self, bom_no):
-        self.guards.work_order_validate(Row(bom_no=bom_no))
+        self.guards.work_order_warning(Row(bom_no=bom_no))
         return self.messages
 
     def test_superseded_bom_warns_and_names_the_replacement(self):
@@ -52,8 +52,10 @@ class TestWorkOrderWarning(FrappeTest):
 
     def test_the_hook_is_registered(self):
         hooks = self.load("hooks")
-        self.assertEqual(hooks.doc_events["Work Order"]["validate"],
-                         "chatnext_plm.integration.guards.work_order_validate")
+        # ERPNext's own validate rejects a deactivated BOM, so the warning must run first
+        # for the user to learn which revision replaced it.
+        self.assertEqual(hooks.doc_events["Work Order"],
+                         {"before_validate": "chatnext_plm.integration.guards.work_order_warning"})
 
 
 if __name__ == "__main__":
