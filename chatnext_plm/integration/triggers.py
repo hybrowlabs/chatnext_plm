@@ -21,7 +21,7 @@ def queue_release_sync(items=(), boms=(), obsolete=()):
     items, boms, obsolete = list(items), list(boms), list(obsolete)
     if frappe.db.get_single_value("PLM Settings", "enable_release_sync") == 0:
         return  # PLM Settings: release sync switched off; drift check/manual retry still work
-    for doctype, names in ((REVISION, items), (BOM, boms)):
+    for doctype, names in ((REVISION, items + obsolete), (BOM, boms)):
         for name in names:
             frappe.db.set_value(doctype, name, {"sync_status": "Queued", "sync_error": ""},
                                 update_modified=False)
@@ -33,7 +33,6 @@ def queue_release_sync(items=(), boms=(), obsolete=()):
 def run_release_batch(items=(), boms=(), obsolete=()):
     """Items first, then BOMs children-first, then obsoletions. Never raises."""
     from chatnext_plm import sync_jobs
-    from chatnext_plm.integration import service
 
     frappe.set_user("Administrator")
     for name in items:
@@ -47,10 +46,7 @@ def run_release_batch(items=(), boms=(), obsolete=()):
         for name in order:
             sync_jobs.run_one(BOM, name)
     for name in obsolete:
-        try:
-            service.obsolete_item_revision(name)
-        except Exception:
-            frappe.log_error(title="PLM obsolete sync failed: %s" % name)
+        sync_jobs.run_one(REVISION, name)
 
 
 def on_eco_release(eco):
