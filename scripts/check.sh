@@ -4,5 +4,5 @@
 # The one check to run before opening a PR, locally or in CI.
 set -e
 cd "$(dirname "$0")/.."
-python -m coverage run --source=chatnext_plm -m pytest -q
-python -m coverage report --skip-covered --fail-under=70
+"${PYTHON:-python3}" -m coverage run --source=chatnext_plm -m pytest -q
+"${PYTHON:-python3}" -m coverage report --skip-covered --fail-under=70
