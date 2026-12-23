@@ -20,7 +20,9 @@
   "section_sync",
   "erpnext_bom",
   "sync_status",
-  "sync_error"
+  "sync_error",
+  "sync_attempts",
+  "last_sync_attempt"
  ],
  "permissions": [
   {
@@ -219,6 +221,23 @@
    "fieldtype": "Small Text",
    "label": "Sync Error",
    "read_only": 1
+  },
+  {
+   "fieldname": "sync_attempts",
+   "fieldtype": "Int",
+   "label": "Sync Attempts",
+   "read_only": 1,
+   "no_copy": 1,
+   "permlevel": 0,
+   "default": "0"
+  },
+  {
+   "fieldname": "last_sync_attempt",
+   "fieldtype": "Datetime",
+   "label": "Last Sync Attempt",
+   "read_only": 1,
+   "no_copy": 1,
+   "permlevel": 0
   }
  ]
 }

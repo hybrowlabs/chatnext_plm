@@ -103,3 +103,15 @@ class TestSyncWiring(unittest.TestCase):
 		self.assertEqual(names, dt["field_order"])
 		result = next(f for f in dt["fields"] if f["fieldname"] == "result")
 		self.assertEqual(result["options"], "Success\nFailed")
+
+
+class TestSyncFields(unittest.TestCase):
+	def test_synced_doctypes_have_tracking_fields(self):
+		import json
+		import os
+
+		base = os.path.join(os.path.dirname(__file__), "..", "chatnext_plm", "chatnext_plm", "doctype")
+		for d in ("plm_item_revision", "plm_bom"):
+			with open(os.path.join(base, d, d + ".json")) as fh:
+				names = {f["fieldname"] for f in json.load(fh)["fields"]}
+			self.assertLessEqual({"sync_status", "sync_error", "sync_attempts", "last_sync_attempt"}, names, d)
