@@ -23,8 +23,45 @@ function refresh_impact(frm) {
 		});
 }
 
+// The server also checks that the new approver holds the role of the row.
+function reassign_approver(frm, pending) {
+	frappe.prompt(
+		[
+			{
+				fieldname: "approval_row",
+				fieldtype: "Select",
+				label: __("Pending Approval"),
+				reqd: 1,
+				default: pending[0].name,
+				options: pending.map((row) => ({
+					value: row.name,
+					label: row.user ? `${row.approver_role} (${row.user})` : row.approver_role,
+				})),
+			},
+			{ fieldname: "user", fieldtype: "Link", options: "User", label: __("New Approver"), reqd: 1 },
+		],
+		({ approval_row, user }) =>
+			frappe
+				.call({
+					method: "chatnext_plm.api.manager.reassign_approver",
+					args: { eco: frm.doc.name, approval_row, user },
+					freeze: true,
+				})
+				.then(() => frm.reload_doc()),
+		__("Reassign Approver")
+	);
+}
+
 frappe.ui.form.on("PLM ECO", {
 	refresh(frm) {
+		const pending = (frm.doc.approvals || []).filter((row) => (row.decision || "Pending") === "Pending");
+		if (
+			frm.doc.state === "In Approval" &&
+			pending.length &&
+			frappe.user.has_role(["PLM Manager", "PLM Administrator", "System Manager"])
+		) {
+			frm.add_custom_button(__("Reassign Approver"), () => reassign_approver(frm, pending));
+		}
 		const closed = ["Released", "Cancelled"].includes(frm.doc.state);
 		if (frm.is_new() || closed || !frappe.model.can_write("PLM ECO")) return;
 		frm.add_custom_button(__("Refresh Impact"), () => refresh_impact(frm));

@@ -13,7 +13,8 @@ SCRIPT = (pathlib.Path(__file__).resolve().parent.parent
 # Loads the form script with a stubbed desk, runs refresh and clicks what it added.
 HARNESS = r"""
 const [script, scenario] = process.argv.slice(1);
-const { state, isNew = false, write = 1, locked = false, dirty = false } = JSON.parse(scenario);
+const { state, isNew = false, write = 1, locked = false, dirty = false,
+        roles = [], approvals = [] } = JSON.parse(scenario);
 const seen = { buttons: [], calls: [], messages: [], reloads: 0 };
 let handlers;
 global.__ = (text) => text;
@@ -22,12 +23,15 @@ global.frappe = {
   ui: { form: { on: (doctype, h) => { seen.doctype = doctype; handlers = h; } } },
   utils: { escape_html: (s) => s.replace(/</g, "&lt;") },
   msgprint: (m) => seen.messages.push(m),
+  user: { has_role: (wanted) => wanted.some((r) => roles.includes(r)) },
+  prompt: (fields, done) => { seen.fields = fields;
+                              return done({ approval_row: fields[0].options[0].value, user: "b@example.com" }); },
   call: (opts) => { seen.calls.push([opts.method, opts.args]);
                     return Promise.resolve({ message: { summary: "Open work orders: <1>" } }); },
 };
 const clicks = [];
 const frm = {
-  doc: { name: "ECO-1", state }, perm: [{ write: locked ? 0 : write }],
+  doc: { name: "ECO-1", state, approvals }, perm: [{ write: locked ? 0 : write }],
   is_new: () => isNew, is_dirty: () => dirty,
   reload_doc: () => { seen.reloads += 1; },
   add_custom_button: (label, fn) => { seen.buttons.push(label); clicks.push(fn); },
@@ -67,6 +71,24 @@ class TestEcoForm(unittest.TestCase):
         seen = self.run_form(state="Draft", dirty=True)
         self.assertEqual((seen["calls"], seen["reloads"]), ([], 0))
         self.assertIn("Save", seen["messages"][0])
+
+    APPROVALS = [{"name": "r1", "approver_role": "PLM Approver", "decision": "Approved"},
+                 {"name": "r2", "approver_role": "PLM Quality Manager", "decision": "Pending"}]
+
+    def test_manager_reassigns_a_pending_approval(self):
+        seen = self.run_form(state="In Approval", write=0, roles=["PLM Manager"], approvals=self.APPROVALS)
+        self.assertEqual(seen["buttons"], ["Reassign Approver"])
+        self.assertEqual([o["value"] for o in seen["fields"][0]["options"]], ["r2"])
+        self.assertEqual(seen["calls"], [["chatnext_plm.api.manager.reassign_approver",
+                                          {"eco": "ECO-1", "approval_row": "r2", "user": "b@example.com"}]])
+        self.assertEqual(seen["reloads"], 1)
+
+    def test_no_reassign_without_the_role_or_a_pending_approval(self):
+        done = [self.APPROVALS[0]]
+        for scenario in ({"state": "In Approval", "roles": ["PLM Approver"], "approvals": self.APPROVALS},
+                         {"state": "In Approval", "roles": ["PLM Manager"], "approvals": done},
+                         {"state": "Approved", "roles": ["PLM Manager"], "approvals": self.APPROVALS}):
+            self.assertNotIn("Reassign Approver", self.run_form(**scenario)["buttons"], scenario)
 
 
 if __name__ == "__main__":
