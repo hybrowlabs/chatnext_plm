@@ -12,7 +12,8 @@ def _waiting_ecos(user, roles):
     names = []
     for eco in frappe.get_list("PLM ECO", filters={"state": "In Approval"},
                                fields=["name", "title", "eco_type", "priority", "modified", "owner",
-                                       "requested_by"]):
+                                       "requested_by",
+                                       "reason", "impact_summary"]):
         if eco_logic.is_own_eco(user, eco.pop("owner", None), eco.pop("requested_by", None)):
             continue
         rows = frappe.get_all(
@@ -23,11 +24,27 @@ def _waiting_ecos(user, roles):
     return names
 
 
+def _changes(eco):
+    """One line per affected item, short enough to read on a phone."""
+    lines = []
+    for r in frappe.get_all(
+            "PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
+            fields=["item_revision_from", "item_revision_to", "bom_from", "bom_to",
+                    "change_description"]):
+        pair = [r.get("item_revision_from") or r.get("bom_from"),
+                r.get("item_revision_to") or r.get("bom_to")]
+        line = " → ".join(p for p in pair if p)
+        lines.append(": ".join(p for p in (line, r.get("change_description")) if p))
+    return "\n".join(lines)
+
+
 @frappe.whitelist()
 def get_queue():
     require_roles(*ROLES)
-    out = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0)
-    return out
+    rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0)
+    for eco in rows:
+        eco["changes"] = _changes(eco["name"])
+    return rows
 
 
 @frappe.whitelist()

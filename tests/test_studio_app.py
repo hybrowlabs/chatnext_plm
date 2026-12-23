@@ -126,9 +126,11 @@ class TestStudioApp(unittest.TestCase):
         for page in pages().values():
             conditions = " ".join(b.get("visibilityCondition", "") for b in blocks(page))
             for block in blocks(page):
-                if block["componentName"] != "ListRows":
+                if block["componentName"] != "Repeater":
                     continue
-                source = block["componentProps"]["items"].strip("{} ").split(".")[0]
+                source = block["componentProps"]["data"].strip("{} ").split(".")[0]
+                if source == "dataItem":  # nested in a card; the outer list has the states
+                    continue
                 self.assertIn("%s.fetched" % source, conditions, page["page_name"])
                 self.assertIn("%s.error" % source, conditions, page["page_name"])
 
@@ -148,11 +150,9 @@ class TestStudioApp(unittest.TestCase):
             if record.get("doctype") == "DocType":
                 slug = record["name"].lower().replace(" ", "-")
                 readable[slug] = {p["role"] for p in record.get("permissions", []) if p.get("read")}
+        found = {p["page_name"]: p for p in pages().values()}
         for who in persona.PERSONAS:
-            spec = studio_pages.SPECS[who.key]
-            scripts = [spec["primary"][1]] if spec["primary"] else []
-            scripts += [listing["open"] for listing in spec["lists"] if listing["open"]]
-            for slug in re.findall(r"/desk/([a-z-]+)", " ".join(scripts)):
+            for slug in re.findall(r"/desk/([a-z-]+)", " ".join(scripts(found[who.home_page]))):
                 self.assertIn(who.role, readable.get(slug, ()), (who.key, slug))
 
     def test_committed_files_match_the_page_definitions(self):
