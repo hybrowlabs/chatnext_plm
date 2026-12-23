@@ -12,9 +12,13 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2026-12-26 00:00:00.000000"
+MODIFIED = "2026-12-27 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
+
+
+RELEASED_LINE = ("{{ dataItem.title }} · released "
+                 "{{ String(dataItem.released_on || '').slice(0, 10) }}")
 
 
 def _go(path, field=None):
@@ -45,7 +49,7 @@ def _supplier_parts(title, keep, empty, note, buttons=()):
     return _listing(
         "parts", "%s ({{ %s?.length || 0 }})" % (title, items), items, "name",
         "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-        "{{ dataItem.title }} · released {{ dataItem.released_on }}", empty,
+        RELEASED_LINE, empty,
         buttons=buttons, extra=("files",), note=note)
 
 
@@ -212,7 +216,7 @@ SPECS = {
                  "dataItem.previous_revision", "var(--ink-amber-6)"),
                 buttons=[("Acknowledge", "solid", ACKNOWLEDGE, None)]),
             _supplier_parts(
-                "Confirmed", "p.acknowledged", "You have not confirmed any part yet",
+                "Confirmed", "p.acknowledged", "No current revision is confirmed yet",
                 ("Confirmed on {{ dataItem.confirmed_on }}", "dataItem.confirmed_on",
                  "var(--ink-gray-5)"))]),
     "viewer": dict(
@@ -224,7 +228,7 @@ SPECS = {
         cards=[],
         lists=[_listing("parts", "Released parts", "parts.data", "name",
                         "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        "{{ dataItem.title }} · released {{ dataItem.released_on }}",
+                        RELEASED_LINE,
                         "No released part matches", "plm-item-revision")]),
 }
 

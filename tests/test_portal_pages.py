@@ -108,6 +108,21 @@ class TestSupplierGroups(unittest.TestCase):
         self.assertIn("{{ dataItem.confirmed_on }}", texts)
 
 
+class TestCardText(unittest.TestCase):
+    def texts(self, key):
+        return [b["componentProps"]["text"] for b in named(page_of(key), "TextBlock")]
+
+    def test_release_dates_are_shown_without_the_time(self):
+        for key in ("supplier", "viewer"):
+            shown = [t for t in self.texts(key) if "released_on" in t]
+            self.assertTrue(shown, key)
+            for text in shown:
+                self.assertIn("String(dataItem.released_on || '').slice(0, 10)", text, key)
+
+    def test_empty_confirmed_list_does_not_claim_nothing_was_ever_confirmed(self):
+        self.assertIn("No current revision is confirmed yet", self.texts("supplier"))
+
+
 class TestRevisionNotice(FrappeTest):
     def parts(self, shares, revisions):
         self.frappe.roles = ["PLM Supplier"]
