@@ -17,12 +17,25 @@ def _skip(kind, name, reason):
     return {"doctype": kind, "name": name, "reason": reason}
 
 
-def plan_adoption(items, boms, linked_items=None, linked_boms=None):
+def _bom_rank(bom):
+    """Sort key: default BOM first, then active, then the latest name."""
+    return (bool(bom.get("is_default")), bool(bom.get("is_active")), bom["name"])
+
+
+def plan_adoption(items, boms, linked_items=None, linked_boms=None, existing_parts=None,
+                  revisions_with_bom=None, limit=None):
     """Return the adoption plan.
 
     ``items``: ERPNext Item dicts. ``boms``: ERPNext BOM dicts with an
     ``items`` list. ``linked_items`` maps Item code -> existing PLM revision
     name; ``linked_boms`` is a set of ERPNext BOM names already adopted.
+    ``existing_parts`` are part numbers PLM already holds and
+    ``revisions_with_bom`` the revisions that already own a PLM BOM. ``limit``
+    caps the number of new revisions; running again picks up the rest.
+
+    PLM keeps one BOM per item revision, so only the preferred ERPNext BOM of
+    an Item is adopted. A BOM waits for a later run while one of its
+    components is still waiting to be adopted.
 
     Result: ``revisions`` and ``boms`` (PLM records to insert), ``links``
     (``{"Item": {code: rev}, "BOM": {name: plm_bom}}`` back-references to
@@ -30,19 +43,29 @@ def plan_adoption(items, boms, linked_items=None, linked_boms=None):
     """
     linked_items = dict(linked_items or {})
     linked_boms = set(linked_boms or ())
+    existing_parts = set(existing_parts or ())
+    with_bom = set(revisions_with_bom or ())
     out = {"revisions": [], "boms": [], "skipped": [], "links": {"Item": {}, "BOM": {}}}
     rev_of = dict(linked_items)
+    deferred = set()
 
     for it in sorted(items, key=lambda i: i["item_code"]):
         code = it["item_code"]
         if it.get("plm_item_revision") or code in linked_items:
             out["skipped"].append(_skip("Item", code, "already managed by PLM"))
             continue
+        if code in existing_parts:
+            out["skipped"].append(_skip("Item", code, "part number already exists in PLM"))
+            continue
         if it.get("has_variants") or it.get("variant_of"):
             out["skipped"].append(_skip("Item", code, "variants are not supported yet"))
             continue
         if not it.get("stock_uom") or not it.get("item_group"):
             out["skipped"].append(_skip("Item", code, "missing item group or UOM"))
+            continue
+        if limit is not None and len(out["revisions"]) >= limit:
+            deferred.add(code)
+            out["skipped"].append(_skip("Item", code, "over the batch limit; run again"))
             continue
         name = make_name(code, FIRST_REVISION)
         out["revisions"].append({
@@ -55,35 +78,47 @@ def plan_adoption(items, boms, linked_items=None, linked_boms=None):
         out["links"]["Item"][code] = name
         rev_of[code] = name
 
-    for b in sorted(boms, key=lambda b: b["name"]):
-        if b.get("plm_bom") or b["name"] in linked_boms:
-            out["skipped"].append(_skip("BOM", b["name"], "already managed by PLM"))
-            continue
-        if b.get("docstatus") != 1:
-            out["skipped"].append(_skip("BOM", b["name"], "not submitted"))
-            continue
+    for b in sorted(boms, key=_bom_rank, reverse=True):
+        reason = None
+        lines = b.get("items") or []
         parent = rev_of.get(b["item"])
-        if not parent:
-            out["skipped"].append(_skip("BOM", b["name"], "parent item %s is not in PLM" % b["item"]))
+        waiting = sorted({l["item_code"] for l in lines} & deferred)
+        if b.get("plm_bom") or b["name"] in linked_boms:
+            reason = "already managed by PLM"
+        elif b.get("docstatus") != 1:
+            reason = "not submitted"
+        elif not parent:
+            reason = "parent item %s is not in PLM" % b["item"]
+        elif parent in with_bom:
+            reason = "%s already has a PLM BOM" % parent
+        elif not lines or any((l.get("qty") or 0) <= 0 for l in lines):
+            reason = "no lines, or a line without a positive quantity"
+        elif any(l["item_code"] == b["item"] for l in lines):
+            reason = "contains its own parent item"
+        elif waiting:
+            reason = "component %s is not adopted yet; run again" % waiting[0]
+        if reason:
+            out["skipped"].append(_skip("BOM", b["name"], reason))
             continue
-        lines = [{"component": rev_of.get(l["item_code"], l["item_code"]), "qty": l.get("qty", 1),
-                  "uom": l.get("uom"), "scrap_percent": l.get("scrap", 0) or 0, "sequence": (i + 1) * 10}
-                 for i, l in enumerate(b.get("items") or [])]
-        plm_name = "BOM-%s" % parent
-        taken = {x["name"] for x in out["boms"]}
-        n = 1
-        candidate = plm_name
-        while candidate in taken:
-            n += 1
-            candidate = "%s-%d" % (plm_name, n)
+        with_bom.add(parent)
+        plm_name = "BOM-%s" % parent  # must match the DocType naming rule
         out["boms"].append({
-            "name": candidate, "item_revision": parent, "bom_type": "Manufacturing",
+            "name": plm_name, "item_revision": parent, "bom_type": "Manufacturing",
             "quantity": b.get("quantity", 1) or 1,
             "state": "Released" if b.get("is_active") else "Obsolete",
-            "lines": lines, "erpnext_bom": b["name"], "sync_status": "Synced", "adopted": 1,
+            "lines": [_line(l, rev_of, (i + 1) * 10) for i, l in enumerate(lines)],
+            "erpnext_bom": b["name"], "sync_status": "Synced", "adopted": 1,
         })
-        out["links"]["BOM"][b["name"]] = candidate
+        out["links"]["BOM"][b["name"]] = plm_name
     return out
+
+
+def _line(line, rev_of, sequence):
+    """A PLM BOM line; components PLM does not manage stay plain Items."""
+    code = line["item_code"]
+    return {"component_type": "PLM Item Revision" if code in rev_of else "Item",
+            "component": rev_of.get(code, code), "qty": line.get("qty", 1),
+            "uom": line.get("uom"), "sequence": sequence}
 
 
 def summarize(plan):
