@@ -39,7 +39,7 @@ class PLMECO(Document):
 			for row, saved in zip(self.approvals, before.approvals):
 				row.decided_on = saved.decided_on
 		if before.state != eco_logic.DRAFT and eco_logic.content_key(self.as_dict()) != eco_logic.content_key(before.as_dict()):
-			frappe.throw(_("The type, reason and affected items can only be changed while the ECO is a Draft"))
+			frappe.throw(_("The type, reason, requester and affected items can only be changed while the ECO is a Draft"))
 
 	def _check_items(self):
 		rows = [r.as_dict() for r in self.affected_items]

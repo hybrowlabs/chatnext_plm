@@ -76,7 +76,7 @@ Naming: `ECO-.YYYY.-.#####`.
 | eco_type | → PLM ECO Type | |
 | reason | Small Text | |
 | priority | Select | Low / Medium / High. |
-| requested_by | → User | |
+| requested_by | → User | fixed once the ECO leaves Draft |
 | state | Select | `Draft → In Approval → Approved → Released`, plus `Rejected`, `Cancelled`. Submitting moves straight to `In Approval`: Frappe checks the workflow after the controller has run. |
 | affected_items | Table → PLM ECO Item | |
 | approvals | Table → PLM ECO Approval | |
