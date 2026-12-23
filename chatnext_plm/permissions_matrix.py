@@ -167,11 +167,15 @@ def _row(role: str, level: int, flags) -> dict:
     return row
 
 
+def _effective(role_names):
+    """System Manager carries the PLM Manager rows (see ``permission_rows``)."""
+    return [MANAGER if r == SYSTEM_MANAGER else r for r in role_names]
+
+
 def can(role_names, doctype: str, perm: str, permlevel: int = 0) -> bool:
     """True when any of *role_names* holds *perm* on *doctype* at *permlevel*."""
     table = (MATRIX if permlevel == 0 else PERMLEVEL1).get(doctype, {})
-    names = [MANAGER if r == SYSTEM_MANAGER else r for r in role_names]
-    return any(perm in table.get(r, ()) for r in names)
+    return any(perm in table.get(r, ()) for r in _effective(role_names))
 
 
 def visible_states(role_names, doctype: str):
@@ -180,7 +184,7 @@ def visible_states(role_names, doctype: str):
     A user holding any unrestricted role that can read the DocType sees all
     states; otherwise the union of the restricted roles' states applies.
     """
-    readers = [r for r in role_names if "read" in MATRIX.get(doctype, {}).get(r, ())]
+    readers = [r for r in _effective(role_names) if "read" in MATRIX.get(doctype, {}).get(r, ())]
     if not readers:
         return ()
     states: set[str] = set()
@@ -194,7 +198,7 @@ def visible_states(role_names, doctype: str):
 
 def extra_filters(role_names, doctype: str):
     """Equality filters that apply when *every* reading role imposes them."""
-    readers = [r for r in role_names if "read" in MATRIX.get(doctype, {}).get(r, ())]
+    readers = [r for r in _effective(role_names) if "read" in MATRIX.get(doctype, {}).get(r, ())]
     if not readers:
         return ()
     sets = [EXTRA_FILTERS.get(r, {}).get(doctype) for r in readers]
