@@ -5,6 +5,7 @@ import ast
 import glob
 import json
 import os
+import re
 import unittest
 
 from chatnext_plm.logic import persona, studio_pages
@@ -138,6 +139,21 @@ class TestStudioApp(unittest.TestCase):
         for who in persona.PERSONAS:
             if who.role in no_desk:
                 self.assertNotIn("/desk/", " ".join(scripts(found[who.home_page])))
+
+    def test_desk_links_open_only_what_the_role_can_read(self):
+        readable = {}
+        for path in glob.glob("chatnext_plm/chatnext_plm/doctype/*/*.json"):
+            with open(path) as handle:
+                record = json.load(handle)
+            if record.get("doctype") == "DocType":
+                slug = record["name"].lower().replace(" ", "-")
+                readable[slug] = {p["role"] for p in record.get("permissions", []) if p.get("read")}
+        for who in persona.PERSONAS:
+            spec = studio_pages.SPECS[who.key]
+            scripts = [spec["primary"][1]] if spec["primary"] else []
+            scripts += [listing["open"] for listing in spec["lists"] if listing["open"]]
+            for slug in re.findall(r"/desk/([a-z-]+)", " ".join(scripts)):
+                self.assertIn(who.role, readable.get(slug, ()), (who.key, slug))
 
     def test_committed_files_match_the_page_definitions(self):
         for relative, content in studio_pages.files().items():

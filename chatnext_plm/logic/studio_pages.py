@@ -12,7 +12,7 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2026-12-23 00:00:00.000000"
+MODIFIED = "2026-12-24 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -99,7 +99,7 @@ SPECS = {
                         [("Change order", "eco"), ("Item", "item_code"), ("Work orders", "open_work_orders"),
                          ("On hand", "on_hand"), ("Disposition", "disposition")],
                         "No pending change affects stock or production", "plm-eco", "eco")],
-        primary=("Open work orders", _go("work-order"))),
+        primary=("Open change orders", _go("plm-eco"))),
     "quality": dict(
         resources={"open": ("quality.card_open_quality_ecos", None),
                    "summary": ("quality.get_summary", None)},
