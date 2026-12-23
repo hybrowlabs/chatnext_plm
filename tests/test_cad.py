@@ -59,6 +59,18 @@ def _glb_with_second_json_chunk():
     return data[:8] + struct.pack("<I", len(data)) + data[12:]
 
 
+def _get_content(raw):
+    """Like File.get_content: text unless the caller offers no encodings."""
+    def get_content(encodings=None):
+        for encoding in ("utf-8", "windows-1250", "latin-1") if encodings is None else encodings:
+            try:
+                return raw.decode(encoding)
+            except UnicodeDecodeError:
+                continue
+        return raw
+    return get_content
+
+
 class TestGlb(unittest.TestCase):
     def test_counts_triangles_and_names_meshes(self):
         out = cad.parse("x.glb", _glb({
@@ -164,7 +176,7 @@ class TestFileAccess(unittest.TestCase):
         self.files["f"] = types.SimpleNamespace(
             owner=owner, attached_to_doctype="PLM Document" if attached else None,
             attached_to_name=attached, file_size=10,
-            has_permission=lambda p: readable, get_content=lambda: "data")
+            has_permission=lambda p: readable, get_content=_get_content(b"data"))
 
     def test_someone_elses_private_file_is_refused(self):
         self._file()
@@ -175,6 +187,12 @@ class TestFileAccess(unittest.TestCase):
         for kwargs in ({"owner": "eng"}, {"attached": "D1"}, {"readable": True}):
             self._file(**kwargs)
             self.assertEqual(self.mod.read_version_file("D1", "/a.stl", "eng"), b"data")
+
+    def test_binary_content_is_not_transcoded(self):
+        raw = bytes(range(0x80, 0x100))
+        self._file(owner="eng")
+        self.files["f"].get_content = _get_content(raw)
+        self.assertEqual(self.mod.read_version_file("D1", "/a.stl", "eng"), raw)
 
     def test_summary_never_blocks_check_in(self):
         self._file(owner="eng")
