@@ -8,22 +8,47 @@ function show_cad(frm) {
 		freeze: true,
 	}).then(({ message }) => {
 		const dialog = new frappe.ui.Dialog({ title: __("CAD Preview"), size: "large" });
-		const { summary, geometry } = message;
-		const body = dialog.$body.get(0);
-		if (geometry.triangles.length || geometry.segments.length) {
-			const canvas = document.createElement("canvas");
-			Object.assign(canvas, { width: 760, height: 460 });
-			canvas.style.cssText = "width:100%;touch-action:none;cursor:grab";
-			body.appendChild(canvas);
-			chatnext_plm_cad.mount(canvas, geometry);
-		}
+		const { summary, geometry, drawing } = message;
+		const view = document.createElement("div");
 		// textContent: names come from the file and must never be read as HTML.
 		const info = document.createElement("pre");
 		info.style.maxHeight = "240px";
 		info.textContent = JSON.stringify(summary, null, 2);
-		body.appendChild(info);
+		dialog.$body.get(0).append(view, info);
+		// The view needs its on-screen width, so draw once the dialog is visible.
+		dialog.$wrapper.one("shown.bs.modal", () => draw_cad(dialog, view, geometry, drawing));
 		dialog.show();
 	});
+}
+
+function draw_cad(dialog, view, geometry, drawing) {
+	if (!drawing) return draw_shapes(view, geometry);
+	view.style.height = "460px";
+	let closed = false;
+	let release = null;
+	dialog.$wrapper.one("hidden.bs.modal", () => {
+		closed = true;
+		if (release) release();
+	});
+	frappe
+		.require("cad_dxf.bundle.js")
+		.then(() => chatnext_plm_dxf.mount(view, drawing))
+		.then((done) => (closed ? done() : (release = done)))
+		.catch((error) => {
+			console.error(error);
+			view.replaceChildren();
+			view.style.height = "";
+			draw_shapes(view, geometry);
+		});
+}
+
+function draw_shapes(view, geometry) {
+	if (!geometry.triangles.length && !geometry.segments.length) return;
+	const canvas = document.createElement("canvas");
+	Object.assign(canvas, { width: 760, height: 460 });
+	canvas.style.cssText = "width:100%;touch-action:none;cursor:grab";
+	view.appendChild(canvas);
+	chatnext_plm_cad.mount(canvas, geometry);
 }
 
 frappe.ui.form.on("PLM Document", {

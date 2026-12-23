@@ -68,7 +68,7 @@ class TestParsers(unittest.TestCase):
         summary = cad.parse("x.dxf", data)["summary"]
         self.assertEqual(summary["units"], "mm")
         self.assertEqual(summary["segment_count"], 1 + 3 + 48)
-        self.assertEqual(summary["notes"], ["Not drawn: TEXT x1"])
+        self.assertEqual(summary["notes"], ["Not included in the counts and size: TEXT x1"])
 
     def test_step_structure(self):
         summary = cad.parse("x.step", STEP)["summary"]
@@ -148,6 +148,51 @@ class TestFileAccess(unittest.TestCase):
         self._file(owner="eng")
         self.assertIsNone(self.mod.summary_json("D1", "/a.pdf", "eng"))
         self.assertIn("error", json.loads(self.mod.summary_json("D1", "/a.stl", "eng")))
+
+
+class TestDrawingSource(unittest.TestCase):
+    def test_decodes_utf8_and_code_page_files(self):
+        self.assertEqual(cad.drawing_text("\ufeff\u00d8 5".encode("utf-8")), "\u00d8 5")
+        self.assertEqual(cad.drawing_text("\u00d8 5".encode("cp1252")), "\u00d8 5")
+
+    def test_bundle_imports_are_pinned_exactly(self):
+        deps = json.loads((ROOT / "package.json").read_text())["dependencies"]
+        source = (ROOT / "chatnext_plm/public/js/cad_dxf.bundle.js").read_text()
+        for name, version in deps.items():
+            self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+            self.assertIn('from "%s"' % name, source)
+            self.assertIn('%s@%s' % (name, version), (ROOT / "yarn.lock").read_text())
+
+
+class TestPreviewApi(unittest.TestCase):
+    def setUp(self):
+        frappe = types.ModuleType("frappe")
+        frappe._ = lambda s: s
+        frappe.whitelist = lambda *a, **k: (lambda f: f)
+        row = types.SimpleNamespace(version=1, file="/private/files/a.dxf", checked_in_by="eng")
+        frappe.get_doc = lambda *a: types.SimpleNamespace(
+            name="D1", version=1, versions=[row], check_permission=lambda p: None)
+        guard = types.ModuleType("chatnext_plm.api.guard")
+        guard.require_roles = lambda *roles: None
+        files = types.ModuleType("chatnext_plm.integration.cad_files")
+        files.read_version_file = lambda *a: self.data
+        stubs = {"frappe": frappe, guard.__name__: guard, files.__name__: files}
+        self.saved = {name: sys.modules.get(name) for name in [*stubs, "chatnext_plm.api.cad"]}
+        sys.modules.update(stubs)
+        sys.modules.pop("chatnext_plm.api.cad", None)
+        self.api = importlib.import_module("chatnext_plm.api.cad")
+
+    def tearDown(self):
+        for name, module in self.saved.items():
+            sys.modules.pop(name, None)
+            if module:
+                sys.modules[name] = module
+
+    def test_only_flat_dxf_returns_its_source(self):
+        self.data = _dxf([0, "TEXT", 1, "hi"])
+        self.assertEqual(self.api.get_preview("D1")["drawing"], self.data.decode())
+        self.data = _dxf([0, "3DFACE", 10, 0, 20, 0, 11, 1, 21, 0, 12, 0, 22, 1])
+        self.assertNotIn("drawing", self.api.get_preview("D1"))
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")

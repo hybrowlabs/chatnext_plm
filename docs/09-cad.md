@@ -6,7 +6,7 @@ CAD files are checked in to a PLM Document like any other file.
 | --- | --- | --- |
 | STL (ASCII, binary) | triangles, bounding box | yes |
 | OBJ | faces, lines, object names | yes |
-| DXF (ASCII) | LINE, ARC, CIRCLE, LWPOLYLINE, POLYLINE, 3DFACE, units | yes |
+| DXF (ASCII) | LINE, ARC, CIRCLE, LWPOLYLINE, POLYLINE, 3DFACE, units | yes, see below |
 | STEP (.stp, .step) | file name, schema, products, assembly quantities | no, metadata only |
 
 - On check-in a summary (format, counts, size, units) is stored on the version row
@@ -18,9 +18,23 @@ CAD files are checked in to a PLM Document like any other file.
 - Limits: 25 MB per file and 1,000,000 triangles or lines; the preview samples
   large models.
 
-Not supported: STEP solid rendering (needs a geometry kernel), native formats of
-proprietary CAD systems, binary DXF, DXF block references, polyline bulges
-(drawn straight), and creating Items or BOMs from a STEP assembly.
+## DXF drawings
 
-Still to verify on a real bench: asset serving of the viewer, the dialog, File
+Flat DXF files are drawn in the browser by the `dxf-render` package (MIT) on
+`three` (MIT), so blocks, text, dimensions, hatches, splines and bulged polylines
+appear, with pan and zoom. Versions are pinned in `package.json` and `yarn.lock`;
+`three` 0.184 and later may drop modules the renderer imports, so upgrade the two
+together. The code is loaded only when a drawing is opened
+(`public/js/cad_dxf.bundle.js`). DXF files with 3D faces, and any drawing the
+renderer fails on, use the built-in viewer instead.
+
+The stored summary still counts only the entities in the table above. The 25 MB
+limit applies, but a small file with deeply nested blocks can expand enough to
+slow the browser tab.
+
+Not supported: STEP solid rendering (needs a geometry kernel), native formats of
+proprietary CAD systems, binary DXF, and creating Items or BOMs from a STEP assembly.
+
+Still to verify on a real bench: `yarn install` and `bench build` of the DXF bundle,
+asset serving of the viewer, the dialog, File
 permissions, and parsing time for large files inside a web request.

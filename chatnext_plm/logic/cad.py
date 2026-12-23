@@ -110,6 +110,14 @@ def _text(data):
     return data.decode("utf-8", errors="replace")
 
 
+def drawing_text(data):
+    """DXF source as text. Files older than AC1021 use a code page, not UTF-8."""
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", errors="replace")
+
+
 def _lines(data):
     """Lines decoded lazily, so large files are not split into one big list."""
     return io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", errors="replace")
@@ -266,7 +274,7 @@ def _dxf(data, triangles, segments):
         raise CadError("The DXF file has no entities.")
     notes = []
     if skipped:
-        notes.append("Not drawn: " + ", ".join("%s x%d" % kv for kv in sorted(skipped.items())))
+        notes.append("Not included in the counts and size: " + ", ".join("%s x%d" % kv for kv in sorted(skipped.items())))
     return {"units": header.get("units"), "notes": notes}
 
 
