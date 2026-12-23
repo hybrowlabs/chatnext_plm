@@ -58,7 +58,16 @@ doc_events = {
     "PLM ECO": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_eco_update"},
 }
 scheduler_events = {
-	"daily": ["chatnext_plm.chatnext_plm.notifications.remind_aging_approvals"],
+    "hourly": ["chatnext_plm.sync_jobs.retry_due_syncs"],
+    "daily": [
+        "chatnext_plm.chatnext_plm.notifications.remind_aging_approvals",
+        "chatnext_plm.sync_jobs.daily_drift_check",
+    ],
+}
+# {doctype: dotted path}; each handler(name) performs the ERPNext sync, raises on failure.
+plm_sync_handlers = {
+    "PLM Item Revision": "chatnext_plm.integration.service.sync_item_revision",
+    "PLM BOM": "chatnext_plm.integration.service.sync_bom",
 }
 # Studio page routes per persona; tests check this against logic/persona.py.
 # Frappe picks the first matching role of the user, so /api/method/
