@@ -1,7 +1,7 @@
 # Chatnext PLM user guide
 
 ## Setup
-1. `bench get-app <repo-url>` then `bench --site <site> install-app chatnext_plm` (needs ERPNext v16 and Frappe 16.60.0 or later, the first release found to include Frappe Studio; no separate Studio app is needed).
+1. `bench get-app https://github.com/hybrowlabs/chatnext_plm` then `bench --site <site> install-app chatnext_plm` (needs ERPNext v16 and Frappe 16.60.0 or later, the first release found to include Frappe Studio; no separate Studio app is needed).
 2. Assign PLM roles to users (Engineer, Approver, Manager, Planner, Quality Manager, Supplier, Document Controller, Viewer, Administrator). Each role lands on its own Studio home page.
 3. Open **PLM Settings** to tune reminders (stale check-out days, approval reminder days) and switch ERPNext release sync on or off.
 4. Existing ERPNext Items and BOMs are brought under PLM control with the Manager/Administrator adopt action (dry run first). Each run adopts up to `limit` new Items, so repeat it until the preview shows nothing new. PLM keeps one BOM per revision: the default (else active) ERPNext BOM is adopted and the others are listed as skipped, as are variants and part numbers PLM already holds.

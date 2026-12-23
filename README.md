@@ -75,13 +75,9 @@ flowchart LR
 
 ## Install
 
-    bench get-app https://git.hybrowlabs.com/chatnext-plm/chatnext-plm
+    bench get-app https://github.com/hybrowlabs/chatnext_plm
     bench --site <site> install-app chatnext_plm
     bench build --app chatnext_plm
-
-That is the upstream repository, which receives changes through reviewed pull requests and can lag
-behind. New work lands first on `https://git.hybrowlabs.com/chatnext-plm/main`; if the upstream copy
-has no `studio/` folder, use that URL instead.
 
 To update: pull the app, then `bench --site <site> migrate` and `bench build --app chatnext_plm`.
 
