@@ -1,0 +1,120 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""Direct writes to a PLM BOM, against tests/fake_frappe.py."""
+
+import copy
+import json
+import pathlib
+import sys
+import types
+
+from tests.fake_frappe import FrappeTest, Row
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DOCTYPE = ROOT / "chatnext_plm/chatnext_plm/doctype/plm_bom/plm_bom.json"
+
+
+class _Document:
+    def __init__(self, **values):
+        self.__dict__.update(values)
+        self._before = None
+
+    def get(self, key):
+        return getattr(self, key, None)
+
+    def is_new(self):
+        return self._before is None
+
+    def get_doc_before_save(self):
+        return self._before
+
+
+class _Line(Row):
+    def as_dict(self):
+        return dict(self)
+
+
+def _line(**values):
+    return _Line({"idx": 1, "component": "PN-2-A", "component_type": "PLM Item Revision",
+                "qty": 1, **values})
+
+
+class TestBomWrites(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        model = types.ModuleType("frappe.model")
+        document = types.ModuleType("frappe.model.document")
+        document.Document = _Document
+        sys.modules.update({"frappe.model": model, "frappe.model.document": document})
+        self.frappe.tables["PLM Item Revision"] = [{"name": "PN-2-A", "state": "Released"}]
+        self.controller = self.load("chatnext_plm.doctype.plm_bom.plm_bom")
+        self.frappe.roles = ["PLM Engineer"]
+
+    def _bom(self, stored, **changes):
+        """A stored BOM in ``state`` and the copy about to be saved over it."""
+        doc = self.controller.PLMBOM(
+            item_revision="PN-1-A", bom_type="Manufacturing", quantity=1, state=stored,
+            eco=None, lines=[_line()])
+        before = copy.deepcopy(doc)
+        doc._before = before
+        doc.__dict__.update(changes)
+        return doc
+
+    def _refused(self, doc):
+        with self.assertRaises(self.frappe.ValidationError):
+            doc.validate()
+
+    def test_engineer_submits_but_cannot_release_return_or_obsolete(self):
+        self._bom("Draft", state="In Review").validate()
+        self._bom("Draft", state="Cancelled").validate()
+        for old, new in (("In Review", "Released"), ("In Review", "Draft"),
+                         ("In Review", "Cancelled"), ("Released", "Obsolete")):
+            self._refused(self._bom(old, state=new))
+
+    def test_approver_returns_and_manager_releases(self):
+        self.frappe.roles = ["PLM Approver"]
+        self._bom("In Review", state="Draft").validate()
+        self._refused(self._bom("In Review", state="Released"))
+        self.frappe.roles = ["PLM Manager"]
+        self._bom("In Review", state="Released").validate()
+        self._bom("Released", state="Obsolete").validate()
+
+    def test_eco_release_needs_no_role(self):
+        self.frappe.flags.plm_eco_release = True
+        self._bom("Draft", state="Released", eco="ECO-1").validate()
+
+    def test_content_is_frozen_outside_draft(self):
+        self.frappe.roles = ["PLM Manager"]
+        for change in ({"quantity": 5}, {"bom_type": "Engineering"}, {"eco": "ECO-9"},
+                       {"lines": [_line(qty=2)]}, {"lines": [_line(component_type="Item")]}):
+            self._refused(self._bom("Released", **change))
+            self._refused(self._bom("Released", state="Obsolete", **change))
+
+    def test_blank_and_missing_line_values_are_the_same(self):
+        self.frappe.roles = ["PLM Manager"]
+        self._bom("Released", state="Obsolete",
+                  lines=[_line(reference_designator="", scrap_percent=0, is_phantom=0)]).validate()
+
+    def test_draft_content_can_change_but_not_its_revision_or_eco(self):
+        self._bom("Draft", quantity=5, lines=[_line(qty=2)]).validate()
+        self._refused(self._bom("Draft", item_revision="PN-9-A"))
+        self._refused(self._bom("Draft", eco="ECO-9"))
+
+    def test_new_bom_starts_as_draft_without_an_eco(self):
+        doc = self.controller.PLMBOM(item_revision="PN-1-A", state="Released", eco="ECO-9",
+                                     lines=[_line()])
+        doc.validate()
+        self.assertEqual((doc.state, doc.eco), ("Draft", None))
+
+    def test_only_drafts_can_be_deleted(self):
+        self._bom("Draft").on_trash()
+        for state in ("In Review", "Released", "Obsolete", "Cancelled"):
+            with self.assertRaises(self.frappe.ValidationError):
+                self._bom(state).on_trash()
+
+    def test_sync_fields_are_system_owned(self):
+        fields = {f["fieldname"]: f for f in json.loads(DOCTYPE.read_text())["fields"]}
+        for name in ("erpnext_bom", "sync_status", "sync_error", "sync_attempts",
+                     "last_sync_attempt"):
+            self.assertEqual(fields[name].get("permlevel"), 1, name)
+        self.assertEqual(fields["item_revision"].get("set_only_once"), 1)

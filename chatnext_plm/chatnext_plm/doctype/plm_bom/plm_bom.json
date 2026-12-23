@@ -161,6 +161,7 @@
  "fields": [
   {
    "fieldname": "item_revision",
+   "set_only_once": 1,
    "fieldtype": "Link",
    "label": "Item Revision",
    "options": "PLM Item Revision",
@@ -222,6 +223,7 @@
   },
   {
    "fieldname": "erpnext_bom",
+   "permlevel": 1,
    "fieldtype": "Link",
    "label": "ERPNext BOM",
    "options": "BOM",
@@ -229,6 +231,7 @@
   },
   {
    "fieldname": "sync_status",
+   "permlevel": 1,
    "fieldtype": "Select",
    "label": "Sync Status",
    "options": "Not Synced\nQueued\nSynced\nFailed",
@@ -237,6 +240,7 @@
   },
   {
    "fieldname": "sync_error",
+   "permlevel": 1,
    "fieldtype": "Small Text",
    "label": "Sync Error",
    "read_only": 1
@@ -247,7 +251,7 @@
    "label": "Sync Attempts",
    "read_only": 1,
    "no_copy": 1,
-   "permlevel": 0,
+   "permlevel": 1,
    "default": "0"
   },
   {
@@ -256,7 +260,7 @@
    "label": "Last Sync Attempt",
    "read_only": 1,
    "no_copy": 1,
-   "permlevel": 0
+   "permlevel": 1
   }
  ]
 }

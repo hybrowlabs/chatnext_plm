@@ -42,12 +42,13 @@ class PLMBOM(Document):
 			# otherwise new BOMs always start as Draft.
 			if not frappe.flags.get("plm_adopting"):
 				self.state = "Draft"
+				self.eco = None
 			return
 		before = self.get_doc_before_save()
 		old = before.state if before else "Draft"
+		if before:
+			self._check_content(before, old)
 		if old == self.state:
-			if old != "Draft" and before and self._lines_changed(before):
-				frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
 			return
 		# An ECO release may take a Draft/In Review BOM straight to Released.
 		eco_release = (
@@ -58,13 +59,34 @@ class PLMBOM(Document):
 				revision_logic.check_transition(old, self.state)
 			except ValueError as e:
 				frappe.throw(str(e))
+			if not revision_logic.role_may_transition(old, self.state, frappe.get_roles()):
+				frappe.throw(_("Your role cannot move a BOM from {0} to {1}").format(old, self.state))
 		if self.state == "Released":
 			self._check_components_released()
 
+	def _check_content(self, before, old):
+		"""Read-only fields are only enforced by the form, so enforce them here."""
+		# The name is derived from the item revision.
+		if before.item_revision != self.item_revision:
+			frappe.throw(_("The item revision of a BOM cannot be changed"))
+		eco_release = frappe.flags.get("plm_eco_release")
+		if not eco_release and (before.eco or None) != (self.eco or None):
+			frappe.throw(_("The ECO of a BOM is set by its release"))
+		if old != "Draft" and (
+			before.bom_type != self.bom_type
+			or float(before.quantity or 0) != float(self.quantity or 0)
+			or self._lines_changed(before)
+		):
+			frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
+
+	def on_trash(self):
+		if self.state != "Draft":
+			frappe.throw(_("Only a Draft BOM can be deleted"))
+
 	def _lines_changed(self, before):
-		keys = ("component", "qty", "uom", "scrap_percent", "is_phantom", "reference_designator")
-		a = [tuple(l.get(k) for k in keys) for l in before.lines]
-		b = [tuple(l.get(k) for k in keys) for l in self.lines]
+		keys = ("component_type", "component", "qty", "uom", "scrap_percent", "is_phantom", "reference_designator")
+		a = [tuple(l.get(k) or None for k in keys) for l in before.lines]
+		b = [tuple(l.get(k) or None for k in keys) for l in self.lines]
 		return a != b
 
 	def _check_components_released(self):

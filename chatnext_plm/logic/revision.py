@@ -15,6 +15,16 @@ TRANSITIONS = {
 
 EDITABLE_STATES = {"Draft"}
 
+MANAGER_ROLES = frozenset({"PLM Manager", "PLM Administrator", "System Manager"})
+
+# Who may move a record by hand. Mirrors the Item Revision workflow, for DocTypes
+# that have none; managers may make every transition.
+TRANSITION_ROLES = {
+    ("Draft", "In Review"): {"PLM Engineer"},
+    ("Draft", "Cancelled"): {"PLM Engineer"},
+    ("In Review", "Draft"): {"PLM Approver"},
+}
+
 
 def next_revision(current=None, scheme="alpha"):
     """Next revision label. alpha: A..Z, AA..AZ, BA...; numeric: 1, 2, ..."""
@@ -74,3 +84,7 @@ def released_to_obsolete(revisions, new_released):
     """Given [(name, state)] for one part number, return names that must become
     Obsolete when new_released is released (one Released per part)."""
     return [n for n, s in revisions if s == "Released" and n != new_released]
+
+
+def role_may_transition(from_state, to_state, roles):
+    return bool(set(roles) & (MANAGER_ROLES | TRANSITION_ROLES.get((from_state, to_state), set())))
