@@ -10,6 +10,7 @@ a geometry kernel, so STEP yields metadata and assembly structure only.
 """
 
 import io
+import json
 import math
 import re
 import struct
@@ -21,7 +22,8 @@ MAX_LISTED = 200
 # Parsing stops here, so a small file cannot expand without bound.
 MAX_PARSED = 1000000
 MAX_ENTITY_CODES = 200000
-EXTENSIONS = {"stl": "STL", "obj": "OBJ", "dxf": "DXF", "stp": "STEP", "step": "STEP"}
+EXTENSIONS = {"stl": "STL", "obj": "OBJ", "dxf": "DXF", "stp": "STEP", "step": "STEP",
+              "glb": "GLB"}
 DXF_UNITS = {1: "in", 2: "ft", 4: "mm", 5: "cm", 6: "m"}
 
 
@@ -71,14 +73,15 @@ class _Shapes:
 def parse(filename, data):
     fmt = format_of(filename)
     if not fmt:
-        raise CadError("Unsupported CAD format. Use STL, OBJ, DXF or STEP.")
+        raise CadError("Unsupported CAD format. Use STL, OBJ, DXF, STEP or GLB.")
     if len(data) > MAX_BYTES:
         raise CadError("The file is too large to parse.")
-    parser = {"STL": _stl, "OBJ": _obj, "DXF": _dxf, "STEP": _step}[fmt]
+    parser = {"STL": _stl, "OBJ": _obj, "DXF": _dxf, "STEP": _step, "GLB": _glb}[fmt]
     try:
         triangles, segments = _Shapes(MAX_TRIANGLES), _Shapes(MAX_SEGMENTS)
         result = parser(data, triangles, segments)
-    except (ValueError, LookupError, ArithmeticError, struct.error, RecursionError):
+    except (ValueError, LookupError, ArithmeticError, TypeError, AttributeError,
+            struct.error, RecursionError):
         raise CadError("The %s file is malformed." % fmt)
     return _finish(fmt, result, triangles, segments)
 
@@ -121,6 +124,42 @@ def drawing_text(data):
 def _lines(data):
     """Lines decoded lazily, so large files are not split into one big list."""
     return io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", errors="replace")
+
+
+def _glb_document(data):
+    magic, version, length = struct.unpack_from("<4sII", data)
+    if magic != b"glTF" or version != 2 or length != len(data):
+        raise CadError("The GLB file is malformed.")
+    chunks, offset = [], 12
+    while offset < length:
+        size, kind = struct.unpack_from("<I4s", data, offset)
+        chunks.append((kind, data[offset + 8:offset + 8 + size]))
+        offset += 8 + size
+    # The browser loader would let a second JSON chunk replace the checked one.
+    if [kind == b"JSON" for kind, _ in chunks] != [i == 0 for i in range(len(chunks))]:
+        raise CadError("The GLB file is malformed.")
+    return json.loads(chunks[0][1].decode("utf-8"))
+
+
+def _glb(data, triangles, segments):
+    """Counts and mesh names only; the browser draws the model."""
+    document = _glb_document(data)
+    # A linked file would be fetched by every viewer's browser.
+    for item in document.get("buffers", []) + document.get("images", []):
+        if "uri" in item and not item["uri"].startswith("data:"):
+            raise CadError("The GLB file links to external files.")
+    accessors = document.get("accessors", [])
+    count, parts = 0, []
+    for mesh in document.get("meshes", []):
+        for primitive in mesh["primitives"]:
+            mode = primitive.get("mode", 4)
+            if mode in (4, 5, 6):
+                index = primitive.get("indices", primitive["attributes"].get("POSITION"))
+                points = accessors[index]["count"]
+                count += points // 3 if mode == 4 else max(0, points - 2)
+        if mesh.get("name"):
+            parts.append({"name": str(mesh["name"])})
+    return {"triangle_count": count, "parts": parts, "units": "m"}
 
 
 def _stl(data, triangles, segments):

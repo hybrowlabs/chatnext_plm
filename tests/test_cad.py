@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """CAD parsing (synthetic files), file access rules and viewer projection."""
+import base64
 import importlib
 import json
 import pathlib
@@ -44,6 +45,37 @@ DATA;
 ENDSEC;
 END-ISO-10303-21;
 """
+
+
+def _glb(document):
+    body = json.dumps(document).encode()
+    body += b" " * (-len(body) % 4)
+    return struct.pack("<4sIII4s", b"glTF", 2, 20 + len(body), len(body), b"JSON") + body
+
+
+def _glb_with_second_json_chunk():
+    extra = b'{"images":[{"uri":"https://example.com/a.png"}]}  '
+    data = _glb({}) + struct.pack("<I4s", len(extra), b"JSON") + extra
+    return data[:8] + struct.pack("<I", len(data)) + data[12:]
+
+
+class TestGlb(unittest.TestCase):
+    def test_counts_triangles_and_names_meshes(self):
+        out = cad.parse("x.glb", _glb({
+            "accessors": [{"count": 6}, {"count": 5}],
+            "meshes": [{"name": "Body", "primitives": [{"indices": 0, "attributes": {"POSITION": 1}}]},
+                       {"primitives": [{"mode": 5, "attributes": {"POSITION": 1}}]}]}))
+        self.assertEqual(out["summary"]["format"], "GLB")
+        self.assertEqual(out["summary"]["triangle_count"], 5)
+        self.assertEqual(out["summary"]["parts"], [{"name": "Body"}])
+
+    def test_rejects_malformed_files_and_external_links(self):
+        for data in (b"nope", _glb([]), _glb({"meshes": [{"primitives": [{}]}]}),
+                     _glb({"images": [{"uri": "https://example.com/a.png"}]}),
+                     _glb({"buffers": [{"uri": "a.bin"}]}),
+                     _glb_with_second_json_chunk()):
+            with self.assertRaises(cad.CadError):
+                cad.parse("x.glb", data)
 
 
 class TestParsers(unittest.TestCase):
@@ -157,10 +189,12 @@ class TestDrawingSource(unittest.TestCase):
 
     def test_bundle_imports_are_pinned_exactly(self):
         deps = json.loads((ROOT / "package.json").read_text())["dependencies"]
-        source = (ROOT / "chatnext_plm/public/js/cad_dxf.bundle.js").read_text()
+        bundles = sorted((ROOT / "chatnext_plm/public/js").glob("*.bundle.js"))
+        source = "".join(path.read_text() for path in bundles)
         for name, version in deps.items():
             self.assertRegex(version, r"^\d+\.\d+\.\d+$")
-            self.assertIn('from "%s"' % name, source)
+            # Imported by a bundle, or served from node_modules by path.
+            self.assertTrue('from "%s"' % name in source or "node_modules/%s/" % name in source, name)
             self.assertIn('%s@%s' % (name, version), (ROOT / "yarn.lock").read_text())
 
 
@@ -170,6 +204,7 @@ class TestPreviewApi(unittest.TestCase):
         frappe._ = lambda s: s
         frappe.whitelist = lambda *a, **k: (lambda f: f)
         row = types.SimpleNamespace(version=1, file="/private/files/a.dxf", checked_in_by="eng")
+        self.row = row
         frappe.get_doc = lambda *a: types.SimpleNamespace(
             name="D1", version=1, versions=[row], check_permission=lambda p: None)
         guard = types.ModuleType("chatnext_plm.api.guard")
@@ -193,6 +228,15 @@ class TestPreviewApi(unittest.TestCase):
         self.assertEqual(self.api.get_preview("D1")["drawing"], self.data.decode())
         self.data = _dxf([0, "3DFACE", 10, 0, 20, 0, 11, 1, 21, 0, 12, 0, 22, 1])
         self.assertNotIn("drawing", self.api.get_preview("D1"))
+
+    def test_3d_formats_return_the_file_for_the_browser(self):
+        stl = b"\0" * 80 + struct.pack("<I", 1) + struct.pack("<12fH", 0, 0, 1, *TRI, 0)
+        row = self.row
+        for name, data in (("a.stl", stl), ("a.step", STEP), ("a.glb", _glb({}))):
+            row.file, self.data = "/private/files/" + name, data
+            self.assertEqual(base64.b64decode(self.api.get_preview("D1")["model"]), data)
+        row.file, self.data = "/private/files/a.obj", b"v 0 0 0\nv 1 0 0\nl 1 2"
+        self.assertNotIn("model", self.api.get_preview("D1"))
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")

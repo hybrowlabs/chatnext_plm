@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """CAD preview for PLM Document versions. Access follows the document."""
+import base64
+
 import frappe
 from frappe import _
 
@@ -14,7 +16,8 @@ from chatnext_plm.logic import cad
 def get_preview(document, version=None):
     """Summary and display geometry of a version (default: the current one).
 
-    Flat DXF files also return their source as `drawing`, for the browser renderer.
+    Flat DXF files also return their source as `drawing`, and STL, STEP and GLB
+    files their content as base64 `model`, for the browser renderers.
 
     Earlier versions are work history, so they also need write access.
     """
@@ -38,4 +41,6 @@ def get_preview(document, version=None):
     # The drawing renderer only pans and zooms, so 3D faces stay in the rotating viewer.
     if preview["summary"]["format"] == "DXF" and not preview["geometry"]["triangles"]:
         preview["drawing"] = cad.drawing_text(data)
+    if preview["summary"]["format"] in ("STL", "STEP", "GLB"):
+        preview["model"] = base64.b64encode(data).decode("ascii")
     return preview

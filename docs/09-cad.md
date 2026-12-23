@@ -4,10 +4,11 @@ CAD files are checked in to a PLM Document like any other file.
 
 | Format | Parsed | Viewer |
 | --- | --- | --- |
-| STL (ASCII, binary) | triangles, bounding box | yes |
+| STL (ASCII, binary) | triangles, bounding box | yes, shaded 3D |
 | OBJ | faces, lines, object names | yes |
 | DXF (ASCII) | LINE, ARC, CIRCLE, LWPOLYLINE, POLYLINE, 3DFACE, units | yes, see below |
-| STEP (.stp, .step) | file name, schema, products, assembly quantities | no, metadata only |
+| STEP (.stp, .step) | file name, schema, products, assembly quantities | yes, shaded 3D |
+| GLB (binary glTF 2) | triangle count, mesh names | yes, shaded 3D |
 
 - On check-in a summary (format, counts, size, units) is stored on the version row
   (`cad_summary`). Part names and assembly structure are only returned by the preview.
@@ -17,6 +18,16 @@ CAD files are checked in to a PLM Document like any other file.
   person who checked it in, or the caller can read it.
 - Limits: 25 MB per file and 1,000,000 triangles or lines; the preview samples
   large models.
+
+## 3D models
+
+STL, STEP and GLB are drawn with `three` (MIT) from `public/js/cad_3d.bundle.js`.
+STEP solids are tessellated in the browser by `occt-import-js` (LGPL-2.1), run
+unmodified in its own web worker from the app's `node_modules`, which `bench`
+serves under `/assets/chatnext_plm/`. The file is sent with the preview response,
+so the same access checks apply. GLB files that link to external files are
+rejected. If a renderer fails, STL falls back to the built-in viewer and STEP and
+GLB show the summary only.
 
 ## DXF drawings
 
@@ -32,9 +43,9 @@ The stored summary still counts only the entities in the table above. The 25 MB
 limit applies, but a small file with deeply nested blocks can expand enough to
 slow the browser tab.
 
-Not supported: STEP solid rendering (needs a geometry kernel), native formats of
+Not supported: native formats of
 proprietary CAD systems, binary DXF, and creating Items or BOMs from a STEP assembly.
 
-Still to verify on a real bench: `yarn install` and `bench build` of the DXF bundle,
+Still to verify on a real bench: `yarn install` and `bench build` of both bundles, the STEP worker URL,
 asset serving of the viewer, the dialog, File
 permissions, and parsing time for large files inside a web request.
