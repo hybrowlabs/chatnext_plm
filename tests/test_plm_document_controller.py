@@ -28,6 +28,18 @@ def _install_stub(roles, user):
 
     frappe.throw = throw
 
+    # One File per path; "mine" decides whether the caller may read it.
+    frappe.files = {"/files/a.pdf": True, "/files/b.pdf": True, "/private/files/theirs.pdf": False}
+    frappe.get_all = lambda doctype, filters=None, pluck=None, **kw: (
+        [filters["file_url"]] if filters.get("file_url") in frappe.files else [])
+
+    def get_doc(doctype, name):
+        return types.SimpleNamespace(
+            owner="someone@example.com", attached_to_doctype=None, attached_to_name=None,
+            has_permission=lambda ptype: frappe.files[name])
+
+    frappe.get_doc = get_doc
+
     model = types.ModuleType("frappe.model")
     document = types.ModuleType("frappe.model.document")
 
@@ -57,7 +69,12 @@ def _install_stub(roles, user):
     model.document = document
     sys.modules.update({"frappe": frappe, "frappe.model": model,
                         "frappe.model.document": document, "frappe.utils": utils})
-    sys.modules.pop("chatnext_plm.integration.cad_files", None)
+    # ``from package import module`` reads the package attribute before sys.modules.
+    for name in ("cad_files", "version_files"):
+        sys.modules.pop("chatnext_plm.integration." + name, None)
+        package = sys.modules.get("chatnext_plm.integration")
+        if package and name in vars(package):
+            delattr(package, name)
     sys.modules.pop("chatnext_plm.chatnext_plm.doctype.plm_document.plm_document", None)
     return importlib.import_module("chatnext_plm.chatnext_plm.doctype.plm_document.plm_document")
 
@@ -105,6 +122,15 @@ class TestPLMDocumentController(unittest.TestCase):
         doc = self._doc(mod, checked_out_by="eng@example.com")
         self.assertEqual(doc.check_in("/files/a.pdf"), 1)
 
+
+    def test_check_in_needs_a_file_the_caller_may_use(self):
+        mod = _install_stub(["PLM Engineer"], "eng@example.com")
+        doc = self._doc(mod, checked_out_by="eng@example.com")
+        for url in ("/files/missing.pdf", "/private/files/theirs.pdf", "notes.pdf"):
+            with self.assertRaises(_Throw, msg=url):
+                doc.check_in(url)
+        self.assertEqual((doc.versions, doc.checked_out_by), ([], "eng@example.com"))
+        self.assertEqual(doc.check_in("https://example.com/drawing.pdf"), 1)
 
     def _guarded(self, mod, **changes):
         row = dict(version=1, file="/files/a.pdf", checked_in_by="eng@example.com")
