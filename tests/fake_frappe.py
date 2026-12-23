@@ -46,6 +46,7 @@ class Doc(Row):
     def __init__(self, frappe, doctype, values):
         super().__init__(values)
         self.__dict__["_frappe"], self.__dict__["_doctype"] = frappe, doctype
+        self.__dict__["flags"] = Row()
 
     def check_permission(self, ptype):
         self._frappe.has_permission(self._doctype, ptype, self.name, throw=True)

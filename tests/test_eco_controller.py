@@ -161,6 +161,18 @@ class TestECOGuards(unittest.TestCase):
         with self.assertRaises(_Throw):
             doc.validate()
 
+    def test_requester_cannot_remove_their_name_to_approve(self):
+        for state in ("Approved", "In Approval"):
+            doc = self._eco()
+            doc.owner = doc._before.owner = "clerk@example.com"
+            doc.requested_by = doc._before.requested_by = "a@example.com"
+            doc.requested_by, doc.state = None, state
+            with self.assertRaises(_Throw):
+                doc.validate()
+        draft = self._eco("Draft", approvers=())
+        draft.requested_by = "b@example.com"
+        draft.validate()
+
     def test_reassignment_needs_a_holder_of_the_row_role(self):
         doc = self._eco()
         doc.approvals[0].name = "row1"

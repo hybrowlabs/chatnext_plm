@@ -6,7 +6,7 @@ import copy
 import sys
 import types
 
-from tests.fake_frappe import FrappeTest, Row
+from tests.fake_frappe import NOW, FrappeTest, Row
 
 
 class _Document:
@@ -63,6 +63,24 @@ class TestReleasedDocument(_ControllerTest):
         for change in ({"description": "new"}, {"doc_number": "DOC-2"}, {"title": "U"}):
             with self.assertRaises(self.frappe.ValidationError):
                 self._save("Released", **change)
+
+
+class TestForceRelease(_ControllerTest):
+    def test_the_controller_accepts_the_document_controllers_release(self):
+        self.frappe.roles = ["PLM Document Controller"]
+        controller = self.load("chatnext_plm.doctype.plm_document.plm_document")
+        api = self.load("api.doccontrol")
+        doc = controller.PLMDocument(
+            name="DOC-1", doc_number="DOC-1", title="T", state="Draft", versions=[],
+            checked_out_by="you@example.com", checked_out_on=NOW)
+        doc._before = copy.deepcopy(doc)
+        doc.check_permission = lambda ptype: None
+        doc.add_comment = lambda kind, text: None
+        doc.save = doc.validate
+        self.frappe.get_doc = lambda *a: doc
+        api.force_release_lock("DOC-1")
+        self.assertIsNone(doc.checked_out_by)
+        self.assertIsNone(doc.checked_out_on)
 
 
 class TestSupplierShareAccess(_ControllerTest):

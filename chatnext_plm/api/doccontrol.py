@@ -30,6 +30,8 @@ def force_release_lock(document):
         frappe.throw("Document is not checked out")
     doc.add_comment("Info", "Check-out by %s released by document controller" % doc.checked_out_by)
     doc.checked_out_by = None
+    doc.checked_out_on = None
+    doc.flags.plm_internal = True
     doc.save()
     return {"document": document}
 
