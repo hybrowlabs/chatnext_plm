@@ -82,6 +82,7 @@ Naming: `ECO-.YYYY.-.#####`.
 | approvals | Table → PLM ECO Approval | |
 | impact_summary | Text (read-only) | Generated from ERPNext Work Orders and stock (see 03 §5); cleared when the affected revisions or BOMs change. |
 | effective_date | Date | |
+| submitted_on | Datetime | Set by the server when the ECO enters In Approval; approval ageing is measured from it. |
 | released_on | Datetime | |
 
 Child `PLM ECO Item`: item_revision_from (→ PLM Item Revision), item_revision_to (→ PLM Item Revision), bom_from / bom_to (→ PLM BOM), change_description (Small Text), disposition_of_stock (Select: Use as is, Rework, Scrap).

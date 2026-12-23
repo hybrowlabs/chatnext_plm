@@ -13,7 +13,7 @@ def execute(filters=None):
 	ecos = frappe.get_list(
 		"PLM ECO",
 		filters={"state": ["in", list(open_work.OPEN_ECO_STATES)]},
-		fields=["name", "title", "state", "priority", "requested_by", "modified"],
+		fields=["name", "title", "state", "priority", "requested_by", "submitted_on", "modified"],
 	)
 	data = open_work.open_eco_rows(ecos, now_datetime())
 	columns = [
