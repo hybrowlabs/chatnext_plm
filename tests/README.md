@@ -23,3 +23,4 @@ All tests here run **without a bench or site**: plain `pytest` or `unittest`.
 - Controller hooks against a database, real permission evaluation, Workflow transitions.
 - Sync into ERPNext Item/BOM, Work Order and stock queries, background jobs, scheduler.
 - Studio page import and rendering, Workspace and dashboard rendering.
+- CAD viewer in a browser, and CAD files read through the File DocType.

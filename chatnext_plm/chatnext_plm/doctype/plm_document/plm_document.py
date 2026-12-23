@@ -6,16 +6,22 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
+from chatnext_plm.integration import cad_files
 from chatnext_plm.logic import document_control as dc
 
 MANAGER_ROLES = {"PLM Manager", "PLM Administrator", "System Manager"}
 RELEASE_ROLES = {"PLM Manager", "PLM Document Controller", "PLM Administrator", "System Manager"}
 # Fields only the lifecycle methods below may change.
 PROTECTED = ("state", "checked_out_by", "checked_out_on", "version", "file")
+VERSION_FIELDS = ("version", "file", "checked_in_by", "comment", "cad_summary")
 
 
 def _is_manager(user=None):
     return bool(MANAGER_ROLES & set(frappe.get_roles(user)))
+
+
+def _version_rows(doc):
+    return [tuple(row.get(f) or None for f in VERSION_FIELDS) for row in doc.get("versions") or []]
 
 
 class PLMDocument(Document):
@@ -41,8 +47,8 @@ class PLMDocument(Document):
             if (before.get(field) or None) != (self.get(field) or None):
                 frappe.throw(_("{0} can only be changed through document control actions.").format(
                     self.meta.get_label(field)))
-        if len(before.get("versions") or []) != len(self.get("versions") or []):
-            frappe.throw(_("Versions can only be added by checking in."))
+        if _version_rows(before) != _version_rows(self):
+            frappe.throw(_("Versions can only be changed by checking in."))
         if before.state != "Draft" and (before.title != self.title or before.doc_type != self.doc_type):
             frappe.throw(_("A {0} document is read-only.").format(before.state))
 
@@ -77,6 +83,7 @@ class PLMDocument(Document):
                 file_url, comment, now, is_manager=_is_manager())
         except dc.DocumentControlError as e:
             frappe.throw(_(str(e)))
+        row["cad_summary"] = cad_files.summary_json(self.name, file_url, row["checked_in_by"])
         self.append("versions", row)
         self.version = row["version"]
         self.file = row["file"]

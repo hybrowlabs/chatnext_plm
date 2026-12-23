@@ -32,9 +32,10 @@ class TestFormScripts(unittest.TestCase):
                 self.assertIn(name, allowed, (js, name))
             for name in re.findall(r'PLM_REV \+ "\.(\w+)"', text):
                 self.assertIn(name, allowed, (js, name))
-            for name in re.findall(r'"chatnext_plm\.[\w.]+\.(\w+)"', text):
+            for module, name in re.findall(r'"(chatnext_plm\.[\w.]+)\.(\w+)"', text):
                 if name != js.stem:  # the module path constant itself
-                    self.assertIn(name, allowed, (js, name))
+                    target = DT.parent.parent.parent / (module.replace(".", "/") + ".py")
+                    self.assertIn(name, _whitelisted(target), (js, module, name))
 
 
 if __name__ == "__main__":
