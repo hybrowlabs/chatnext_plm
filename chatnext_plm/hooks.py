@@ -85,6 +85,17 @@ role_home_page = {
 }
 
 permission_query_conditions = {
+    "PLM Item Revision": "chatnext_plm.permissions.item_revision_query",
+    "PLM BOM": "chatnext_plm.permissions.bom_query",
+    "PLM Document": "chatnext_plm.permissions.document_query",
+    "PLM ECO": "chatnext_plm.permissions.eco_query",
     "PLM Supplier Share":
         "chatnext_plm.chatnext_plm.doctype.plm_supplier_share.plm_supplier_share.permission_query_conditions",
+}
+
+has_permission = {
+    "PLM Item Revision": "chatnext_plm.permissions.item_revision_has_permission",
+    "PLM BOM": "chatnext_plm.permissions.bom_has_permission",
+    "PLM Document": "chatnext_plm.permissions.document_has_permission",
+    "PLM ECO": "chatnext_plm.permissions.eco_has_permission",
 }
