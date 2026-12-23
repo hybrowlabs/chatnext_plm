@@ -87,7 +87,7 @@ class TestBomSync(unittest.TestCase):
         p = sync.plan_bom_sync(self.bom, self.mapping.get, "PN-1")
         self.assertEqual(p["action"], "create")
         self.assertEqual([i["item_code"] for i in p["payload"]["items"]], ["PN-2", "I9"])
-        self.assertEqual(p["payload"]["items"][0]["scrap"], 5.0)
+        self.assertEqual(p["payload"]["items"][0]["plm_scrap_percent"], 5.0)
         self.assertEqual(p["payload"]["is_default"], 1)
         self.assertIsNone(p["previous"])
 
@@ -165,7 +165,7 @@ class TestCustomFields(unittest.TestCase):
     def test_names_prefixed_and_read_only(self):
         for f in cf.custom_fields():
             self.assertTrue(f["fieldname"].startswith("plm_"))
-            self.assertIn(f["dt"], ("Item", "BOM"))
+            self.assertIn(f["dt"], ("Item", "BOM", "BOM Item"))
         data = [f for f in cf.custom_fields() if f["fieldtype"] != "Section Break"]
         self.assertTrue(all(f["read_only"] for f in data))
 

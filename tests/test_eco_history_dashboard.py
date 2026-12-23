@@ -57,7 +57,7 @@ class TestEcoHistory(unittest.TestCase):
 
 class TestDashboard(unittest.TestCase):
     def test_links_resolve(self):
-        d = load("dashboard", "plm_overview", "plm_overview.json")
+        d = load("chatnext_plm_dashboard", "plm_overview", "plm_overview.json")
         cards = {json.load(open(os.path.join(MOD, "number_card", x, x + ".json")))["name"]
                  for x in os.listdir(os.path.join(MOD, "number_card"))}
         charts = {json.load(open(os.path.join(MOD, "dashboard_chart", x, x + ".json")))["name"]
