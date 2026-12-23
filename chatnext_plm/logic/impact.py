@@ -7,7 +7,9 @@ Inputs are plain dicts (as returned by frappe.get_all); the Frappe-facing
 loader lives in chatnext_plm/chatnext_plm/impact.py.
 """
 
-OPEN_WORK_ORDER_STATES = ("Not Started", "In Process")
+from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
+
+OPEN_WORK_ORDER_STATES = SUBMITTED_OPEN_STATUSES
 
 
 def affected_item_codes(eco_items, resolve_item=None):

@@ -17,7 +17,7 @@ DocType names follow docs/02-data-model.md: `PLM Item Revision`, `PLM BOM`, `PLM
 |---|---|---|---|
 | PLM Item Revision (released) | Item | PLM → ERP | Creates the Item on first release; later revisions update allowed fields on the same Item (see 3). |
 | PLM BOM (released) | BOM | PLM → ERP | Creates a new submitted ERPNext BOM per released revision; older ERP BOM is deactivated (`is_active=0`), new one set `is_default=1`. |
-| PLM BOM line | BOM Item | PLM → ERP | item_code resolved via the line's linked Item; qty, uom, scrap copied. |
+| PLM BOM line | BOM Item | PLM → ERP | item_code resolved via the line's linked Item; qty and uom copied. BOM Item has no scrap field, so scrap % is recorded in `plm_scrap_percent` for reference; ERPNext quantities do not include it. |
 | PLM Document | File (attachment) | PLM → ERP | Released document's file is attached to the Item; PLM keeps the master copy. |
 | PLM ECO | none (PLM-only) | n/a | ECO drives the release; ERPNext only sees its result. |
 | Work Order | read-only reference | ERP → PLM | PLM shows "where used in open Work Orders" for impact analysis (see 5). |
@@ -51,7 +51,7 @@ Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (w
 ## 5. Read-only impact data from ERPNext
 
 For an ECO, a server-side query (no write) reports:
-- Open Work Orders (status Not Started / In Process) whose BOM or produced item is affected.
+- Open Work Orders (status Not Started / In Process / Stock Reserved / Stock Partially Reserved) whose BOM or produced item is affected.
 - On-hand quantity (Bin) of each affected item and of its components.
 - Open Purchase Orders / Sales Orders are listed as a stretch goal.
 
