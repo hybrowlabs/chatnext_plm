@@ -107,6 +107,8 @@ has_permission = {
     "PLM BOM": "chatnext_plm.permissions.bom_has_permission",
     "PLM Document": "chatnext_plm.permissions.document_has_permission",
     "PLM ECO": "chatnext_plm.permissions.eco_has_permission",
+    "PLM Supplier Share":
+        "chatnext_plm.chatnext_plm.doctype.plm_supplier_share.plm_supplier_share.has_permission",
 }
 
 # Called with the ECO document after its affected items were released.
