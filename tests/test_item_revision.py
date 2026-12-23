@@ -173,3 +173,27 @@ class TestController(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRevisionRecord(unittest.TestCase):
+    def test_variant_view_parses_fields(self):
+        from chatnext_plm.logic import revision_record as rr
+        view = rr.variant_view({"name": "T-A", "part_number": "T", "state": "Released",
+                                "is_template": 1, "attributes": "Colour\n Size \n\n",
+                                "attribute_values": None})
+        self.assertEqual(view["attributes"], ["Colour", "Size"])
+        self.assertEqual(view["attribute_values"], {})
+        self.assertTrue(view["is_template"])
+        v = rr.variant_view({"variant_of": "T", "attribute_values": '{"Colour": "Red"}'})
+        self.assertEqual(v["attribute_values"], {"Colour": "Red"})
+        with self.assertRaises(ValueError):
+            rr.parse_attribute_values("[1]")
+
+    def test_view_works_with_variant_validation(self):
+        from chatnext_plm.logic import revision_record as rr, variants
+        tmpl = rr.variant_view({"part_number": "T", "state": "Released", "is_template": 1,
+                                "attributes": "Colour"})
+        var = rr.variant_view({"name": "V-A", "variant_of": "T", "attribute_values": {"Colour": "Red"}})
+        self.assertEqual(variants.validate_variant(var, tmpl), [])
+        bad = rr.variant_view({"name": "V-A", "variant_of": "T", "attribute_values": {}})
+        self.assertTrue(variants.validate_variant(bad, tmpl))

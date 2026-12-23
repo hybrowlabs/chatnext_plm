@@ -27,6 +27,11 @@
   "eco",
   "column_break_2",
   "released_on",
+  "section_variants",
+  "is_template",
+  "variant_of",
+  "attributes",
+  "attribute_values",
   "section_documents",
   "documents",
   "section_sync",
@@ -144,6 +149,40 @@
    "label": "Released On",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "section_variants",
+   "fieldtype": "Section Break",
+   "label": "Variants",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "is_template",
+   "fieldtype": "Check",
+   "label": "Is Template",
+   "set_only_once": 1,
+   "no_copy": 1,
+   "description": "A template part declares attributes; its variants fill them in."
+  },
+  {
+   "fieldname": "variant_of",
+   "fieldtype": "Data",
+   "label": "Variant Of (template part number)",
+   "set_only_once": 1,
+   "depends_on": "eval:!doc.is_template"
+  },
+  {
+   "fieldname": "attributes",
+   "fieldtype": "Small Text",
+   "label": "Attributes",
+   "depends_on": "is_template",
+   "description": "One attribute name per line."
+  },
+  {
+   "fieldname": "attribute_values",
+   "fieldtype": "JSON",
+   "label": "Attribute Values",
+   "depends_on": "variant_of"
   },
   {
    "fieldname": "section_documents",
