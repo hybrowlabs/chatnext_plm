@@ -1,6 +1,42 @@
 // Copyright (c) 2026, Hybrowlabs and contributors
 // License: AGPL-3.0-or-later. See LICENSE.
 
+// Label and value pairs for what the file actually says.
+function cad_summary_rows(summary) {
+	const box = summary.bounding_box;
+	return [
+		[__("Format"), summary.format],
+		[__("Triangles"), summary.triangle_count || ""],
+		[__("Lines"), summary.segment_count || ""],
+		[__("Size"), box ? box.size.map((v) => Number(v.toPrecision(6))).join(" × ") : ""],
+		[__("Units"), summary.units],
+		[__("Source file"), summary.source_name],
+		[__("Schema"), summary.schema],
+		[__("Parts"), summary.parts.map((p) => p.name || p.id).join("\n")],
+		[__("Assembly"), summary.assembly.map((a) => `${a.parent} → ${a.child} × ${a.qty}`).join("\n")],
+		[__("Notes"), summary.notes.join("\n")],
+	]
+		.filter(([, value]) => value)
+		.map(([label, value]) => [label, String(value)]);
+}
+
+function cad_summary_table(summary) {
+	const table = document.createElement("table");
+	table.className = "table table-sm";
+	cad_summary_rows(summary).forEach(([label, value]) => {
+		const row = table.insertRow();
+		row.insertCell().textContent = label;
+		const cell = row.insertCell();
+		// textContent: names come from the file and must never be read as HTML.
+		cell.textContent = value;
+		cell.style.whiteSpace = "pre-line";
+	});
+	const box = document.createElement("div");
+	box.style.cssText = "max-height:240px;overflow:auto";
+	box.appendChild(table);
+	return box;
+}
+
 function show_cad(frm) {
 	frappe.call({
 		method: "chatnext_plm.api.cad.get_preview",
@@ -10,11 +46,7 @@ function show_cad(frm) {
 		const dialog = new frappe.ui.Dialog({ title: __("CAD Preview"), size: "large" });
 		const { summary, geometry, drawing, model } = message;
 		const view = document.createElement("div");
-		// textContent: names come from the file and must never be read as HTML.
-		const info = document.createElement("pre");
-		info.style.maxHeight = "240px";
-		info.textContent = JSON.stringify(summary, null, 2);
-		dialog.$body.get(0).append(view, info);
+		dialog.$body.get(0).append(view, cad_summary_table(summary));
 		// The view needs its on-screen width, so draw once the dialog is visible.
 		dialog.$wrapper.one("shown.bs.modal", () => draw_cad(dialog, view, { geometry, drawing, model, format: summary.format }));
 		dialog.show();
