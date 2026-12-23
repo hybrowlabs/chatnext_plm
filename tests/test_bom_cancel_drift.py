@@ -1,0 +1,53 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""A BOM cancelled in ERPNext waits for a manual retry and notifies the owner."""
+
+import datetime
+import importlib
+import sys
+import types
+import unittest
+from unittest import mock
+
+from chatnext_plm.logic import sync_queue
+
+
+class TestBomCancelDrift(unittest.TestCase):
+    def setUp(self):
+        self.values, self.mail = {}, []
+        frappe = types.ModuleType("frappe")
+        frappe.flags = {}
+        frappe._ = lambda s: s
+        frappe.log_error = lambda **k: None
+        frappe.sendmail = lambda **k: self.mail.append(k)
+        frappe.db = types.SimpleNamespace(
+            get_value=lambda *a: "engineer@example.com",
+            set_value=lambda dt, name, values, **k: self.values.update(values))
+        self.frappe = frappe
+        patcher = mock.patch.dict(sys.modules, {"frappe": frappe})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        sys.modules.pop("chatnext_plm.integration.guards", None)
+        self.guards = importlib.import_module("chatnext_plm.integration.guards")
+
+    def cancel(self):
+        self.guards.bom_on_cancel(types.SimpleNamespace(name="ERP-1", get=lambda f: "BOM-P-A"))
+
+    def test_not_retried_automatically_and_owner_told(self):
+        self.cancel()
+        now = datetime.datetime(2026, 1, 1)
+        self.assertFalse(sync_queue.is_due(
+            self.values["sync_status"], self.values["sync_attempts"], None, now))
+        self.assertEqual(self.mail[0]["recipients"], ["engineer@example.com"])
+
+    def test_mail_failure_does_not_block_cancel(self):
+        def broken(**kwargs):
+            raise RuntimeError("no mail account")
+
+        self.frappe.sendmail = broken
+        self.cancel()
+        self.assertEqual(self.values["sync_status"], "Failed")
+
+
+if __name__ == "__main__":
+    unittest.main()

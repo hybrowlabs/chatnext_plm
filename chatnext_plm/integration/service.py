@@ -114,7 +114,9 @@ def sync_bom(name):
         "BOM", {"item": rev.get("erpnext_item"), "is_default": 1, "docstatus": 1, "plm_bom": ["is", "set"]})
     result = plan.plan_bom_sync(
         dict(bom.as_dict(), revision=rev.revision), resolve, rev.get("erpnext_item"),
-        existing_bom=bom.get("erpnext_bom") if bom.get("erpnext_bom") and frappe.db.exists("BOM", bom.erpnext_bom) else None,
+        # A cancelled BOM (docstatus 2) does not count, so a manual retry recreates it.
+        existing_bom=bom.get("erpnext_bom") if bom.get("erpnext_bom") and frappe.db.exists(
+            "BOM", {"name": bom.erpnext_bom, "docstatus": ["<", 2]}) else None,
         previous_bom=previous,
         previous_has_open_work_orders=bool(previous and _open_work_orders(bom_no=previous)))
     if result["action"] == "blocked":
