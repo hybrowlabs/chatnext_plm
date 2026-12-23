@@ -54,7 +54,7 @@ class TestSkeleton(unittest.TestCase):
         banned = re.compile("|".join(["od" + "oo", "om" + "nia", "casc" + "adia"]), re.I)
         for path in ROOT.rglob("*"):
             rel = path.relative_to(ROOT).parts
-            if any(x.startswith(".") for x in rel) or not path.is_file() or path.name == "LICENSE":
+            if any(x.startswith(".") or x == "node_modules" for x in rel) or not path.is_file() or path.name == "LICENSE":
                 continue
             try:
                 text = path.read_text()

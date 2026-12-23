@@ -14,6 +14,8 @@ from chatnext_plm.logic import cad
 def get_preview(document, version=None):
     """Summary and display geometry of a version (default: the current one).
 
+    Flat DXF files also return their source as `drawing`, for the browser renderer.
+
     Earlier versions are work history, so they also need write access.
     """
     require_roles(*pm.ROLES)
@@ -29,6 +31,11 @@ def get_preview(document, version=None):
     if not row:
         frappe.throw(_("The document has no such version."))
     try:
-        return cad.parse(row.file, read_version_file(doc.name, row.file, row.checked_in_by))
+        data = read_version_file(doc.name, row.file, row.checked_in_by)
+        preview = cad.parse(row.file, data)
     except cad.CadError as e:
         frappe.throw(_(str(e)))
+    # The drawing renderer only pans and zooms, so 3D faces stay in the rotating viewer.
+    if preview["summary"]["format"] == "DXF" and not preview["geometry"]["triangles"]:
+        preview["drawing"] = cad.drawing_text(data)
+    return preview
