@@ -143,6 +143,10 @@ class TestECOGuards(unittest.TestCase):
         manager = importlib.import_module("chatnext_plm.api.manager")
         with self.assertRaises(_Throw):
             manager.reassign_approver("ECO-1", "row1", "c@example.com")
+        # frappe.get_roles("") answers for the session user, so blank must not reach it.
+        self.frappe.get_roles = lambda user=None: ["PLM Approver"]
+        with self.assertRaises(_Throw):
+            manager.reassign_approver("ECO-1", "row1", "")
         self.assertIsNone(doc.approvals[0].user)
         manager.reassign_approver("ECO-1", "row1", "b@example.com")
         self.assertEqual(doc.approvals[0].user, "b@example.com")
