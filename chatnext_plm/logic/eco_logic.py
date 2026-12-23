@@ -59,6 +59,22 @@ def build_approval_rows(approver_roles, existing=None):
 	return rows
 
 
+def _text(value):
+	return "" if value is None else str(value)
+
+
+def approvals_key(approvals):
+	"""The parts of the approval rows that only a recorded decision may change."""
+	return [tuple(_text(r.get(k)) for k in ("approver_role", "user", "decision", "comment")) for r in approvals]
+
+
+def content_key(eco):
+	"""What approvers sign off. Stock disposition stays editable by planners."""
+	fields = ("item_revision_from", "item_revision_to", "bom_from", "bom_to", "change_description")
+	return (_text(eco.get("eco_type")), _text(eco.get("reason")),
+		[tuple(_text(r.get(k)) for k in fields) for r in eco.get("affected_items") or []])
+
+
 def approval_status(approvals):
 	"""Summarise approvals: 'approved' (all approved, at least one), 'rejected' (any), or 'pending'."""
 	decisions = [a.get("decision") or PENDING for a in approvals]
@@ -69,11 +85,13 @@ def approval_status(approvals):
 	return "pending"
 
 
-def can_decide(user_roles, approval_row):
-	"""A user may decide a Pending row only if they hold its approver role."""
-	return (approval_row.get("decision") or PENDING) == PENDING and approval_row.get(
-		"approver_role"
-	) in set(user_roles)
+def can_decide(user_roles, approval_row, user=None):
+	"""A user may decide a Pending row if it names them, or names nobody and they hold its role."""
+	if (approval_row.get("decision") or PENDING) != PENDING:
+		return False
+	if approval_row.get("user"):
+		return approval_row["user"] == user
+	return approval_row.get("approver_role") in set(user_roles)
 
 
 def apply_decision(approvals, user_roles, decision, user=None, comment=None):
@@ -87,7 +105,7 @@ def apply_decision(approvals, user_roles, decision, user=None, comment=None):
 	if decision == DECIDED_REJECTED and not (comment or "").strip():
 		raise ValueError("A comment is required when rejecting")
 	for row in approvals:
-		if can_decide(user_roles, row):
+		if can_decide(user_roles, row, user):
 			row["decision"] = decision
 			row["user"] = user
 			row["comment"] = comment

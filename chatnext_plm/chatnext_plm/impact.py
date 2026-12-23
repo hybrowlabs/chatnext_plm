@@ -58,7 +58,7 @@ def refresh_impact(name):
 	"""Compute impact for an ECO and store the text in impact_summary."""
 	eco = frappe.get_doc("PLM ECO", name)
 	eco.check_permission("write")
-	if eco.docstatus != 0 and eco.state in ("Released", "Cancelled"):
+	if eco.state in ("Released", "Cancelled"):
 		frappe.throw(_("Impact cannot be refreshed for a closed ECO"))
 	result = collect_impact(eco)
 	text = impact_logic.format_summary(result)

@@ -49,6 +49,8 @@ def set_disposition(eco, row, disposition):
     persona.validate_disposition(disposition)
     if not frappe.db.exists("PLM ECO Item", {"name": row, "parent": eco}):
         frappe.throw("Unknown ECO line")
+    if frappe.db.get_value("PLM ECO", eco, "state") in ("Released", "Cancelled"):
+        frappe.throw("The ECO is closed")
     frappe.db.set_value("PLM ECO Item", row, "disposition_of_stock", disposition)
     return {"eco": eco, "row": row, "disposition": disposition}
 

@@ -1,0 +1,154 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""Direct writes to a PLM ECO and the approver API, against a stub ``frappe``."""
+import copy
+import importlib
+import sys
+import types
+import unittest
+
+CONTROLLER = "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco"
+STUBBED = ("frappe", "frappe.model", "frappe.model.document", "frappe.utils",
+           CONTROLLER, "chatnext_plm.api.approver", "chatnext_plm.api.guard",
+           "chatnext_plm.chatnext_plm.bom_data")
+
+
+class _Throw(Exception):
+    pass
+
+
+class _Row(dict):
+    __getattr__ = dict.get
+    __setattr__ = dict.__setitem__
+
+    def as_dict(self):
+        return self
+
+
+class TestECOGuards(unittest.TestCase):
+    def setUp(self):
+        self.saved = {name: sys.modules.pop(name, None) for name in STUBBED}
+        frappe = types.ModuleType("frappe")
+        frappe._ = lambda s: s
+        frappe.flags = {}
+
+        class _Flags(dict):
+            __setattr__ = dict.__setitem__
+
+        frappe.flags = _Flags()
+        frappe.whitelist = lambda *a, **k: (lambda f: f)
+
+        def throw(msg, *a, **k):
+            raise _Throw(msg)
+
+        frappe.throw = throw
+        frappe.get_roles = lambda: ["PLM Approver"]
+
+        class Document:
+            def __init__(self, **kw):
+                self.__dict__.update(kw)
+                self.flags = types.SimpleNamespace()
+                self._before = None
+
+            def get(self, key):
+                return getattr(self, key, None)
+
+            def as_dict(self):
+                return dict(self.__dict__)
+
+            def get_doc_before_save(self):
+                return self._before
+
+            def save(self):
+                self.validate()
+
+        model = types.ModuleType("frappe.model")
+        document = types.ModuleType("frappe.model.document")
+        document.Document = Document
+        utils = types.ModuleType("frappe.utils")
+        utils.now_datetime = lambda: "2026-01-02 00:00:00"
+        guard = types.ModuleType("chatnext_plm.api.guard")
+        guard.require_roles = lambda *r: None
+        guard.session_roles = lambda: ["PLM Approver"]
+        guard.session_user = lambda: "a@example.com"
+        guard.now = utils.now_datetime
+        sys.modules.update({"frappe": frappe, "frappe.model": model,
+                            "frappe.model.document": document, "frappe.utils": utils,
+                            guard.__name__: guard})
+        self.frappe = frappe
+        self.cls = importlib.import_module(CONTROLLER).PLMECO
+
+    def tearDown(self):
+        for name, module in self.saved.items():
+            sys.modules.pop(name, None)
+            if module:
+                sys.modules[name] = module
+
+    def _eco(self, state="In Approval", approvers=("PLM Approver",)):
+        doc = self.cls(
+            name="ECO-1", state=state, eco_type="Design Change", reason="r",
+            released_on=None, impact_summary=None,
+            affected_items=[_Row(item_revision_from="P-A", item_revision_to="P-B")],
+            approvals=[_Row(approver_role=r, decision="Pending") for r in approvers])
+        doc._before = copy.deepcopy(doc)
+        return doc
+
+    def test_forged_approval_is_rejected(self):
+        doc = self._eco()
+        doc.approvals[0].decision = "Approved"
+        with self.assertRaises(_Throw):
+            doc.validate()
+
+    def test_content_is_frozen_after_draft(self):
+        for change in (lambda d: setattr(d, "eco_type", "Deviation"),
+                       lambda d: d.affected_items[0].__setitem__("item_revision_to", "P-C")):
+            doc = self._eco("Approved")
+            change(doc)
+            with self.assertRaises(_Throw):
+                doc.validate()
+        doc = self._eco("Draft", approvers=())
+        doc.reason = "new"
+        doc.validate()
+
+    def test_server_owned_text_is_restored_and_new_ecos_start_clean(self):
+        doc = self._eco()
+        doc.impact_summary = "made up"
+        doc.validate()
+        self.assertIsNone(doc.impact_summary)
+        doc = self._eco("Draft")
+        doc._before = None
+        doc.approvals[0].decision = "Approved"
+        doc.validate()
+        self.assertEqual(doc.approvals, [])
+
+    def _decide(self, doc, decision, comment=None):
+        self.frappe.get_doc = lambda *a: doc
+        return importlib.import_module("chatnext_plm.api.approver").decide("ECO-1", decision, comment)
+
+    def test_approver_api_advances_the_state(self):
+        self.assertEqual(self._decide(self._eco(), "Approved")["state"], "Approved")
+        self.assertEqual(self._decide(self._eco(), "Rejected", "no")["state"], "Rejected")
+        two = self._eco(approvers=("PLM Approver", "PLM Quality Manager"))
+        self.assertEqual(self._decide(two, "Approved")["state"], "In Approval")
+        self.assertFalse(self.frappe.flags.get("plm_approvals_by_server"))
+
+
+class TestReadableBomStates(unittest.TestCase):
+    def test_released_only_readers_lose_draft_states(self):
+        saved = {n: sys.modules.pop(n, None) for n in ("frappe", "chatnext_plm.chatnext_plm.bom_data")}
+        frappe = sys.modules["frappe"] = types.ModuleType("frappe")
+        try:
+            data = importlib.import_module("chatnext_plm.chatnext_plm.bom_data")
+            for roles, expected in ((["PLM Viewer"], ("Released",)), (["System Manager"], data.ACTIVE_STATES),
+                                    (["PLM Engineer"], data.ACTIVE_STATES)):
+                frappe.get_roles = lambda: roles
+                self.assertEqual(data.readable(data.ACTIVE_STATES), expected)
+        finally:
+            for name, module in saved.items():
+                sys.modules.pop(name, None)
+                if module:
+                    sys.modules[name] = module
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -30,7 +30,11 @@ def reassign_approver(eco, approval_row, user):
     for row in doc.get("approvals"):
         if row.name == approval_row and row.decision == "Pending":
             row.user = user
-            doc.save()
+            frappe.flags.plm_approvals_by_server = True
+            try:
+                doc.save()
+            finally:
+                frappe.flags.plm_approvals_by_server = False
             return {"eco": eco, "row": approval_row, "user": user}
     frappe.throw("No such pending approval row")
 

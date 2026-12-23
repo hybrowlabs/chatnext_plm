@@ -84,7 +84,8 @@ def explode(name, qty=1):
 	"""Multi-level explosion of a PLM BOM (permission checked)."""
 	doc = frappe.get_doc("PLM BOM", name)
 	doc.check_permission("read")
-	structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, extra={doc.item_revision: [l.as_dict() for l in doc.lines]})
+	states = bom_data.readable(bom_data.ACTIVE_STATES)
+	structure = bom_data.load_structure(states=states, extra={doc.item_revision: [l.as_dict() for l in doc.lines]})
 	try:
 		return bom_logic.explode(structure, doc.item_revision, float(qty))
 	except bom_logic.BOMCycleError as e:

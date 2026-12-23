@@ -3,7 +3,7 @@
 import frappe
 
 from chatnext_plm.api.guard import now, require_roles, session_roles, session_user
-from chatnext_plm.logic import persona
+from chatnext_plm.logic import eco_logic, persona
 
 ROLES = ("PLM Approver", "PLM Quality Manager")
 
@@ -55,9 +55,15 @@ def decide(eco, decision, comment=None):
         if row.decision != new["decision"]:
             row.decision, row.comment = new["decision"], new["comment"]
             row.decided_on, row.user = new["decided_on"], new["user"]
+    status = eco_logic.approval_status(updated)
+    doc.state = {"approved": eco_logic.APPROVED, "rejected": eco_logic.REJECTED}.get(status, doc.state)
     doc.flags.ignore_permissions = True  # only the caller's own approval row changed
-    doc.save()
-    return {"eco": eco, "decision": decision}
+    frappe.flags.plm_approvals_by_server = True
+    try:
+        doc.save()
+    finally:
+        frappe.flags.plm_approvals_by_server = False
+    return {"eco": eco, "decision": decision, "state": doc.state}
 
 
 @frappe.whitelist()
