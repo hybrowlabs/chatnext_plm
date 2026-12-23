@@ -163,6 +163,14 @@ class TestPlannerApi(FrappeTest):
         with self.assertRaises(self.frappe.ValidationError):
             self.api.set_disposition("E1", "L1", "Rework")
 
+    def test_records_each_disposition_change_on_the_eco(self):
+        self.api.set_disposition("E1", "L1", "Scrap")
+        self.api.set_disposition("E1", "L1", "Scrap")
+        self.api.set_disposition("E1", "L1", "Rework")
+        self.assertEqual(self.frappe.comments, [
+            ("E1", "Stock disposition of P changed from not set to Scrap"),
+            ("E1", "Stock disposition of P changed from Scrap to Rework")])
+
     def test_rejects_unknown_line_and_value(self):
         with self.assertRaises(self.frappe.ValidationError):
             self.api.set_disposition("E1", "other", "Scrap")

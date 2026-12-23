@@ -47,11 +47,20 @@ def set_disposition(eco, row, disposition):
     """Planner may change only the stock disposition of an ECO line."""
     require_roles(*ROLES)
     persona.validate_disposition(disposition)
-    if not frappe.db.exists("PLM ECO Item", {"name": row, "parent": eco}):
+    line = frappe.db.get_value("PLM ECO Item", {"name": row, "parent": eco},
+                               ["item_revision_from", "disposition_of_stock"], as_dict=True)
+    if not line:
         frappe.throw("Unknown ECO line")
     if frappe.db.get_value("PLM ECO", eco, "state") in ("Released", "Cancelled"):
         frappe.throw("The ECO is closed")
-    frappe.db.set_value("PLM ECO Item", row, "disposition_of_stock", disposition)
+    before = line["disposition_of_stock"]
+    if before != disposition:
+        frappe.db.set_value("PLM ECO Item", row, "disposition_of_stock", disposition)
+        # set_value writes no Version entry, so the change is noted on the ECO.
+        part = frappe.db.get_value("PLM Item Revision", line["item_revision_from"], "part_number")
+        frappe.get_doc("PLM ECO", eco).add_comment(
+            "Info", "Stock disposition of %s changed from %s to %s"
+            % (part or row, before or "not set", disposition))
     return {"eco": eco, "row": row, "disposition": disposition}
 
 
