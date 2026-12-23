@@ -40,9 +40,10 @@ class TestReadme(unittest.TestCase):
             self.assertNotIn("git.hybrowlabs.com", text, path.name)
 
     def test_recovery_warns_against_migrating_a_half_installed_site(self):
-        text = " ".join(README.split())
-        self.assertIn("Do not run `bench migrate` first", text)
-        self.assertNotIn("--force", text)
+        for doc in (README, (ROOT / "docs" / "08-user-guide.md").read_text()):
+            text = " ".join(doc.replace("*", "").split())
+            self.assertIn("Do not run `bench migrate` first", text)
+            self.assertNotIn("--force", text)
 
     def test_dotted_paths_resolve(self):
         paths = re.findall(r"`(chatnext_plm(?:\.\w+)+)`", README)
