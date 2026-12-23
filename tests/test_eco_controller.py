@@ -173,6 +173,23 @@ class TestECOGuards(unittest.TestCase):
         draft.requested_by = "b@example.com"
         draft.validate()
 
+    def test_changing_the_affected_items_discards_the_impact_summary(self):
+        def draft():
+            doc = self._eco("Draft", approvers=())
+            doc.impact_summary = doc._before.impact_summary = "1 open work order"
+            return doc
+
+        doc = draft()
+        doc.reason = "reworded"
+        doc.affected_items[0]["disposition_of_stock"] = "Scrap"
+        doc.validate()
+        self.assertEqual(doc.impact_summary, "1 open work order")
+        for field in ("item_revision_from", "item_revision_to", "bom_from", "bom_to"):
+            doc = draft()
+            doc.affected_items[0][field] = "OTHER"
+            doc.validate()
+            self.assertIsNone(doc.impact_summary, field)
+
     def test_reassignment_needs_a_holder_of_the_row_role(self):
         doc = self._eco()
         doc.approvals[0].name = "row1"
