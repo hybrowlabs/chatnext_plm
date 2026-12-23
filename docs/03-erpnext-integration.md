@@ -9,7 +9,7 @@ DocType names follow docs/02-data-model.md: `PLM Item Revision`, `PLM BOM`, `PLM
 2. **One-directional release**: PLM pushes to ERPNext only when a PLM object reaches a *Released* state. Drafts never appear in ERPNext as active records.
 3. **Loose coupling**: PLM stores links to ERPNext records (Link fields), and ERPNext records get a small number of custom fields pointing back. PLM must be uninstallable without corrupting ERPNext data.
 4. **Idempotent sync**: every sync step can be re-run; it matches by stored link, never by name guessing.
-5. **ERPNext version**: target the current stable major (v15) first; v14/v16 are an owner decision (see 05).
+5. **ERPNext version**: target v16 (owner decision, issue #47).
 
 ## 2. Object mapping
 

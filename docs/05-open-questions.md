@@ -5,7 +5,7 @@ Each item has a **working assumption** so the team can proceed; the owner may ov
 | # | Question | Working assumption | Impact if changed |
 |---|---|---|---|
 | Q1 | **Licence** of Chatnext PLM. | Decided: AGPL-3.0 (LICENSE file, `app_license = "AGPLv3"`). All code is original and written from our own specs. | Closed. |
-| Q2 | **ERPNext/Frappe version** to target. | v15 stable first; v14 not supported. | Field names, workflow and hooks APIs may differ. |
+| Q2 | **ERPNext/Frappe version** to target. | Decided: v16 (issue #47); earlier majors not supported. | Field names, workflow and hooks APIs may differ. |
 | Q3 | **Hosting model**: self-hosted bench, Frappe Cloud, or both. | Installs as a plain Frappe app via `bench get-app`, compatible with Frappe Cloud (no system-level dependencies). | Constrains file storage, CAD viewers, background workers. |
 | Q4 | **CAD files**: store/preview only, or parse CAD metadata? | Store, version and download only; no CAD parsing in v1. | Large: a CAD connector is a separate product. |
 | Q5 | **Part numbering**: PLM-generated sequence vs. reuse ERPNext item_code. | PLM generates a configurable naming series; it becomes the ERPNext item_code. | Affects Item sync and import of existing data. |

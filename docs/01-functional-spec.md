@@ -59,4 +59,4 @@ Sources used:
 
 ## Non-functional
 
-English UI with translatable strings; role-based permissions (02); works on Frappe v15; background jobs for sync; synthetic test data only.
+English UI with translatable strings; role-based permissions (02); works on Frappe v16; background jobs for sync; synthetic test data only.
