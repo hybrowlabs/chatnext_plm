@@ -22,7 +22,7 @@ def get_summary():
     return {
         "open_ecos": _quality_ecos(["name", "title", "eco_type", "state", "modified"]),
         "released_documents": frappe.get_list(
-            "PLM Document", filters={"state": "Released"}, fields=["doc_type", "count(name) as n"],
+            "PLM Document", filters={"state": "Released"}, fields=["doc_type", {"COUNT": "name", "as": "n"}],
             group_by="doc_type"),
     }
 

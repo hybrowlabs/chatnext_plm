@@ -16,6 +16,13 @@ class TestV16Packaging(unittest.TestCase):
         for app in ("frappe", "erpnext"):
             self.assertIn('%s = ">=16.0.0,<17.0.0"' % app, block.group(1))
 
+    def test_no_sql_functions_written_as_strings(self):
+        # v16 rejects "count(name) as n" in fields; the dict form is required.
+        pattern = re.compile(r"""["'](count|sum|avg|min|max)\(""", re.I)
+        hits = [str(p.relative_to(ROOT)) for p in (ROOT / "chatnext_plm").rglob("*.py")
+                if pattern.search(p.read_text())]
+        self.assertEqual(hits, [])
+
 
 if __name__ == "__main__":
     unittest.main()
