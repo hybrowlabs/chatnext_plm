@@ -79,7 +79,7 @@ class PLMItemRevision(Document):
                        if f.fieldtype not in ("Table", "Section Break", "Column Break")
                        and f.fieldname not in SYNC_FIELDS
                        and (before.get(f.fieldname) or None) != (self.get(f.fieldname) or None)]
-            if changed or len(before.get("documents") or []) != len(self.get("documents") or []):
+            if changed or _document_links(before) != _document_links(self):
                 frappe.throw(_("A {0} revision is read-only. Create a new revision through an ECO.")
                              .format(before.state))
 
@@ -108,6 +108,11 @@ class PLMItemRevision(Document):
                 rev.check_transition(before.state, self.state)
             except ValueError as e:
                 frappe.throw(_(str(e)))
+
+
+def _document_links(doc):
+    """Linked documents and their usage, ignoring row order and fetched columns."""
+    return sorted((row.document, row.usage or "") for row in doc.get("documents") or [])
 
 
 @frappe.whitelist()

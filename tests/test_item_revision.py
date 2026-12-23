@@ -183,6 +183,20 @@ class TestController(unittest.TestCase):
         with self.assertRaises(self.fr.Throw):
             d._guard(before)
 
+    def test_state_guard_blocks_swapped_document_on_released(self):
+        def record(document, usage):
+            d = self.mod.PLMItemRevision(
+                state="Released", stock_uom="Nos", erpnext_item=None, previous_revision=None,
+                eco=None, released_on=None, revision="A",
+                documents=[_Doc(document=document, usage=usage)])
+            d.meta = types.SimpleNamespace(fields=[], get_label=lambda f: f)
+            return d
+        before = record("PLMDOC-1", "Primary")
+        for changed in (record("PLMDOC-2", "Primary"), record("PLMDOC-1", "Reference")):
+            with self.assertRaises(self.fr.Throw):
+                changed._guard(before)
+        record("PLMDOC-1", "Primary")._guard(before)
+
 
 if __name__ == "__main__":
     unittest.main()
