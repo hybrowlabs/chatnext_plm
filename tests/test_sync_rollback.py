@@ -1,0 +1,76 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""run_one undoes a failing handler's writes but keeps the Failed status and log."""
+
+import copy
+import datetime
+import importlib
+import sys
+import types
+import unittest
+
+
+class FakeDB:
+    def __init__(self):
+        self.data, self.marks = {"old_bom_active": 1}, {}
+
+    def savepoint(self, name):
+        self.marks[name] = copy.deepcopy(self.data)
+
+    def rollback(self, save_point):
+        self.data = copy.deepcopy(self.marks[save_point])
+
+    def get_value(self, *args):
+        return 0
+
+    def set_value(self, doctype, name, values, **kwargs):
+        self.data.update(values)
+
+
+class TestSyncRollback(unittest.TestCase):
+    def setUp(self):
+        self.db = FakeDB()
+        frappe = types.ModuleType("frappe")
+        frappe.db = self.db
+        frappe.whitelist = lambda *a, **k: (lambda f: f)
+        frappe.get_hooks = lambda name: [{"PLM BOM": "handler"}]
+        frappe.get_attr = lambda path: self.handler
+        frappe.log_error = lambda **k: self.db.data.update(error_log=1)
+        frappe.get_doc = lambda values: types.SimpleNamespace(
+            insert=lambda **k: self.db.data.update(sync_log=values["result"]))
+        utils = types.ModuleType("frappe.utils")
+        utils.now_datetime = lambda: datetime.datetime(2026, 1, 1)
+        stubs = {"frappe": frappe, "frappe.utils": utils}
+        names = [*stubs, "chatnext_plm.sync_jobs"]
+        self.saved = {name: sys.modules.get(name) for name in names}
+        sys.modules.update(stubs)
+        sys.modules.pop("chatnext_plm.sync_jobs", None)
+        self.jobs = importlib.import_module("chatnext_plm.sync_jobs")
+
+    def tearDown(self):
+        for name, module in self.saved.items():
+            sys.modules.pop(name, None)
+            if module:
+                sys.modules[name] = module
+
+    def test_exception_rolls_back_handler_writes(self):
+        def handler(name):
+            self.db.data["old_bom_active"] = 0
+            raise RuntimeError("submit failed")
+
+        self.handler = handler
+        self.assertEqual(self.jobs.run_one("PLM BOM", "B1"), "Failed")
+        self.assertEqual(self.db.data["old_bom_active"], 1)
+        self.assertEqual(self.db.data["sync_status"], "Failed")
+        self.assertEqual(self.db.data["sync_log"], "Failed")
+        self.assertEqual(self.db.data["error_log"], 1)
+
+    def test_success_keeps_handler_writes(self):
+        self.handler = lambda name: self.db.data.update(old_bom_active=0)
+        self.assertEqual(self.jobs.run_one("PLM BOM", "B1"), "Synced")
+        self.assertEqual(self.db.data["old_bom_active"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

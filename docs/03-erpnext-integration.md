@@ -83,6 +83,7 @@ Sync runs as a dedicated system context (`frappe.set_user` to a service user wit
 ## 8. Failure handling
 
 - Release in PLM is committed first; ERPNext sync is asynchronous. A failure leaves the PLM object *Released* with `sync_status = Failed` and visible error; it never reverts the approval.
+- Each object syncs inside a database savepoint. If its handler raises, its ERPNext writes are rolled back before the `Failed` status and Sync Log row are saved.
 - Unresolved links, locked fields, or open work orders yield *pre-release validation errors* where possible (checked synchronously at the approval step) so engineers learn before approval, not after.
 - Each sync attempt writes a `PLM Sync Log` row (object, target, attempt, result, message). (Child table or small DocType; to be added to doc 02 by worker1's owner if accepted.)
 

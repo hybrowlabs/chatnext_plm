@@ -15,6 +15,7 @@ from chatnext_plm.logic import drift, sync_queue
 
 SYNCED_DOCTYPES = {"PLM Item Revision": "Item", "PLM BOM": "BOM"}
 RETRY_BATCH = 50
+SAVEPOINT = "plm_sync"
 
 
 def _handlers():
@@ -43,6 +44,9 @@ def run_one(doctype, name):
 		return None
 	attempts = frappe.db.get_value(doctype, name, "sync_attempts") or 0
 	error = None
+	# A handler that raises part-way must not leave ERPNext half changed: the job still
+	# commits the status and log below, so undo the handler's own writes first.
+	frappe.db.savepoint(SAVEPOINT)
 	try:
 		res = frappe.get_attr(handler)(name)
 		if isinstance(res, dict) and res.get("action") == "blocked":
@@ -50,6 +54,7 @@ def run_one(doctype, name):
 			error = "; ".join(res.get("errors") or ["Sync blocked"])
 	except Exception as exc:
 		error = exc or "Sync failed"
+		frappe.db.rollback(save_point=SAVEPOINT)
 		frappe.log_error(title=f"PLM sync failed: {doctype} {name}")
 	result = sync_queue.outcome(attempts, error, now_datetime())
 	frappe.db.set_value(
