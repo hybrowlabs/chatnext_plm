@@ -1,0 +1,41 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+import frappe
+
+from chatnext_plm.api.guard import now, require_roles
+from chatnext_plm.logic import persona
+
+ROLES = ("PLM Manager",)
+AGING_DAYS = 5
+
+
+def _open_ecos():
+    return frappe.get_list(
+        "PLM ECO", filters={"state": ["in", list(persona.ECO_OPEN_STATES)]},
+        fields=["name", "title", "state", "modified"])
+
+
+@frappe.whitelist()
+def get_stuck_ecos(min_days=AGING_DAYS):
+    require_roles(*ROLES)
+    return persona.aging(_open_ecos(), now(), int(min_days))
+
+
+@frappe.whitelist()
+def reassign_approver(eco, approval_row, user):
+    """Point a Pending approval row at another user."""
+    require_roles(*ROLES)
+    doc = frappe.get_doc("PLM ECO", eco)
+    doc.check_permission("write")
+    for row in doc.get("approvals"):
+        if row.name == approval_row and row.decision == "Pending":
+            row.user = user
+            doc.save()
+            return {"eco": eco, "row": approval_row, "user": user}
+    frappe.throw("No such pending approval row")
+
+
+@frappe.whitelist()
+def card_aging_ecos(filters=None):
+    require_roles(*ROLES)
+    return {"value": len(persona.aging(_open_ecos(), now(), AGING_DAYS)), "fieldtype": "Int"}
