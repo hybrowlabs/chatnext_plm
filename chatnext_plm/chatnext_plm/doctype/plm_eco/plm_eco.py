@@ -99,8 +99,40 @@ class PLMECO(Document):
 			frappe.db.set_value("PLM Item Revision", row.item_revision_to, {"state": "Released", "eco": self.name})
 			if row.item_revision_from:
 				frappe.db.set_value("PLM Item Revision", row.item_revision_from, "state", "Obsolete")
+		self._release_affected_boms()
 		for method in frappe.get_hooks("chatnext_plm_on_eco_release"):
 			frappe.get_attr(method)(self)
+
+
+	def _release_affected_boms(self):
+		"""Release bom_to (sub-assemblies first) and obsolete bom_from."""
+		from chatnext_plm.chatnext_plm import bom_data
+		from chatnext_plm.logic import bom as bom_logic
+
+		targets = {r.bom_to for r in self.affected_items if r.bom_to}
+		if not targets:
+			return
+		rev_of = {b: frappe.db.get_value("PLM BOM", b, "item_revision") for b in targets}
+		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES)
+		by_rev = {rev: b for b, rev in rev_of.items()}
+		try:
+			order = bom_logic.release_order(structure, list(by_rev))
+		except bom_logic.BOMCycleError as e:
+			frappe.throw(str(e))
+		frappe.flags.plm_eco_release = True
+		try:
+			for rev in order:
+				bom = frappe.get_doc("PLM BOM", by_rev[rev])
+				if bom.state in ("Draft", "In Review"):
+					bom.state = "Released"
+					bom.eco = self.name
+					bom.save(ignore_permissions=True)
+		finally:
+			frappe.flags.plm_eco_release = False
+		for row in self.affected_items:
+			if row.bom_from and row.bom_from != row.bom_to:
+				if frappe.db.get_value("PLM BOM", row.bom_from, "state") == "Released":
+					frappe.db.set_value("PLM BOM", row.bom_from, "state", "Obsolete")
 
 
 @frappe.whitelist()

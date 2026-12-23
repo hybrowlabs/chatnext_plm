@@ -68,3 +68,18 @@ class TestBom(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestReleaseOrder(unittest.TestCase):
+    def test_children_first(self):
+        order = bom.release_order(S, ["A", "B", "C"])
+        self.assertLess(order.index("B"), order.index("A"))
+        self.assertLess(order.index("C"), order.index("A"))
+        self.assertEqual(set(order), {"A", "B", "C"})
+
+    def test_only_roots(self):
+        self.assertEqual(bom.release_order(S, ["A"]), ["A"])
+
+    def test_cycle(self):
+        with self.assertRaises(bom.BOMCycleError):
+            bom.release_order({"X": [L("Y")], "Y": [L("X")]}, ["X", "Y"])

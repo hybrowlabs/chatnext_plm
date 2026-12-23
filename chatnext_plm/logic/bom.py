@@ -174,3 +174,30 @@ def diff_lines(old_lines, new_lines):
         if deltas:
             changed.append({"component": c, "changes": deltas})
     return {"added": added, "removed": removed, "changed": changed}
+
+
+def release_order(structure, roots):
+    """Revisions to release, children before parents.
+
+    ``roots`` are the BOM parents being released together; only those that are
+    themselves in ``roots`` are returned (sub-assemblies already Released are
+    not touched). Raises BOMCycleError on loops.
+    """
+    wanted = set(roots)
+    order, state = [], {}
+
+    def visit(node, trail):
+        if state.get(node) == 2:
+            return
+        if state.get(node) == 1:
+            raise BOMCycleError(trail + [node])
+        state[node] = 1
+        for line in structure.get(node, ()):
+            if line["component"] in wanted:
+                visit(line["component"], trail + [node])
+        state[node] = 2
+        order.append(node)
+
+    for r in sorted(wanted):
+        visit(r, [])
+    return order

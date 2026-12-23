@@ -49,10 +49,15 @@ class PLMBOM(Document):
 			if old != "Draft" and before and self._lines_changed(before):
 				frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
 			return
-		try:
-			revision_logic.check_transition(old, self.state)
-		except ValueError as e:
-			frappe.throw(str(e))
+		# An ECO release may take a Draft/In Review BOM straight to Released.
+		eco_release = (
+			frappe.flags.get("plm_eco_release") and self.state == "Released" and old in ("Draft", "In Review")
+		)
+		if not eco_release:
+			try:
+				revision_logic.check_transition(old, self.state)
+			except ValueError as e:
+				frappe.throw(str(e))
 		if self.state == "Released":
 			self._check_components_released()
 
