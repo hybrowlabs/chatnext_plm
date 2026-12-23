@@ -9,6 +9,11 @@ app_email = "plm@example.com"
 app_license = "AGPLv3"
 required_apps = ["erpnext"]
 
+# No "route": the desk then opens the first page of the app that the user may see.
+add_to_apps_screen = [
+    {"name": "chatnext_plm", "title": "Chatnext PLM"},
+]
+
 # Fixtures are filtered by the owning module/app so exports stay reproducible.
 # Keep literal (tests parse this file); tests/test_roles_permissions.py checks it
 # against permissions_matrix.ROLES.

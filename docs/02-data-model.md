@@ -77,7 +77,7 @@ Naming: `ECO-.YYYY.-.#####`.
 | reason | Small Text | |
 | priority | Select | Low / Medium / High. |
 | requested_by | → User | |
-| state | Select | `Draft → Submitted → In Approval → Approved → Released`, plus `Rejected`, `Cancelled`. |
+| state | Select | `Draft → In Approval → Approved → Released`, plus `Rejected`, `Cancelled`. Submitting moves straight to `In Approval`: Frappe checks the workflow after the controller has run. |
 | affected_items | Table → PLM ECO Item | |
 | approvals | Table → PLM ECO Approval | |
 | impact_summary | Text (read-only) | Generated from ERPNext Work Orders and stock (see 03 §5). |

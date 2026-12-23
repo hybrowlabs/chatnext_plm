@@ -31,18 +31,28 @@ def fake_frappe(tables):
 
     def get_doc(data):
         def insert(**kw):
+            row = dict(data)
+            if row["doctype"] == "PLM Item Revision":
+                row["name"] = "%s-%s" % (row["part_number"], row["revision"])
             frappe.inserted.append(data)
-            tables.setdefault(data["doctype"], []).append(data)
+            tables.setdefault(row["doctype"], []).append(row)
+            doc.name = row.get("name")
 
-        return types.SimpleNamespace(insert=insert)
+        doc = types.SimpleNamespace(insert=insert)
+        return doc
 
     def get_value(doctype, name, field):
         return next(r.get(field) for r in tables[doctype] if r.get("name") == name)
 
     frappe.get_all, frappe.get_doc = get_all, get_doc
-    frappe.db = types.SimpleNamespace(
-        get_value=get_value,
-        set_value=lambda dt, name, values, **kw: frappe.updates.append((dt, name, values)))
+    frappe.utils = types.SimpleNamespace(now_datetime=lambda: "2026-01-01 00:00:00")
+    def set_value(doctype, name, values, **kw):
+        frappe.updates.append((doctype, name, values))
+        for row in tables.get(doctype, []):
+            if row.get("name") == name:
+                row.update(values)
+
+    frappe.db = types.SimpleNamespace(get_value=get_value, set_value=set_value)
     return frappe
 
 
@@ -80,6 +90,16 @@ class TestAdoptApi(unittest.TestCase):
         self.assertIn(("BOM", "ERP-BOM-1", {"plm_bom": "BOM-FG-A", "plm_revision_label": "A"}),
                       frappe.updates)
         self.assertFalse(any(frappe.flags.values()))
+
+    def test_revisions_are_inserted_in_the_first_workflow_state(self):
+        # Frappe rejects a new document that does not start there; the state is set afterwards.
+        frappe = fake_frappe(erp_tables())
+        self.run_adopt(frappe, dry_run=0)
+        revisions = [d for d in frappe.inserted if d["doctype"] == "PLM Item Revision"]
+        self.assertEqual({d["state"] for d in revisions}, {"Draft"})
+        states = {name: values["state"] for dt, name, values in frappe.updates
+                  if dt == "PLM Item Revision"}
+        self.assertEqual(sorted(states.values()), ["Obsolete", "Released"])
 
     def test_non_managers_are_refused(self):
         frappe = fake_frappe(erp_tables())
