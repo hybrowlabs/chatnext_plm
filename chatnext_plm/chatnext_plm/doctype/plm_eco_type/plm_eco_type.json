@@ -1,0 +1,79 @@
+{
+ "doctype": "DocType",
+ "name": "PLM ECO Type",
+ "module": "Chatnext PLM",
+ "creation": "2026-12-23 00:00:00",
+ "modified": "2026-12-23 00:00:00",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "docstatus": 0,
+ "engine": "InnoDB",
+ "editable_grid": 1,
+ "field_order": [
+  "type_name",
+  "approver_roles",
+  "requires_impact_analysis",
+  "auto_release"
+ ],
+ "fields": [
+  {
+   "fieldname": "type_name",
+   "fieldtype": "Data",
+   "label": "Type Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "approver_roles",
+   "fieldtype": "Table",
+   "label": "Approver Roles",
+   "options": "PLM ECO Type Role",
+   "reqd": 1
+  },
+  {
+   "fieldname": "requires_impact_analysis",
+   "fieldtype": "Check",
+   "label": "Requires Impact Analysis"
+  },
+  {
+   "fieldname": "auto_release",
+   "fieldtype": "Check",
+   "label": "Auto Release When Approved"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "PLM Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "PLM Engineer",
+   "read": 1
+  },
+  {
+   "role": "PLM Approver",
+   "read": 1
+  },
+  {
+   "role": "PLM Viewer",
+   "read": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "custom": 0,
+ "autoname": "field:type_name",
+ "track_changes": 1,
+ "quick_entry": 1
+}

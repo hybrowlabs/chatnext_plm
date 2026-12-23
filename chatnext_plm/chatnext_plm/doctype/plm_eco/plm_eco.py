@@ -1,0 +1,130 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPLv3. See LICENSE.
+
+import frappe
+from frappe import _
+from frappe.model.document import Document
+from frappe.utils import now_datetime
+
+from chatnext_plm.logic import eco_logic
+
+
+class PLMECO(Document):
+	"""Engineering change order. State rules live in chatnext_plm.logic.eco_logic."""
+
+	def validate(self):
+		before = self.get_doc_before_save()
+		old_state = before.state if before else eco_logic.DRAFT
+		if not self.state:
+			self.state = eco_logic.DRAFT
+		self._check_items()
+		if old_state != self.state:
+			self._on_state_change(old_state)
+
+	def _check_items(self):
+		rows = [r.as_dict() for r in self.affected_items]
+		problems = eco_logic.validate_affected_items(rows)
+		if problems:
+			frappe.throw("<br>".join(problems), title=_("Invalid affected items"))
+
+	def _on_state_change(self, old_state):
+		eco_logic.assert_transition(old_state, self.state)
+		if self.state == eco_logic.SUBMITTED:
+			self._build_approvals()
+			self.state = eco_logic.IN_APPROVAL
+		elif old_state == eco_logic.IN_APPROVAL and self.state in (
+			eco_logic.APPROVED,
+			eco_logic.REJECTED,
+		):
+			self._record_decision(
+				"Approved" if self.state == eco_logic.APPROVED else "Rejected"
+			)
+		elif self.state == eco_logic.DRAFT and old_state == eco_logic.REJECTED:
+			self.approvals = []
+		elif self.state == eco_logic.RELEASED:
+			self._check_release()
+
+	def _build_approvals(self):
+		roles = frappe.get_all(
+			"PLM ECO Type Role",
+			filters={"parent": self.eco_type, "parenttype": "PLM ECO Type"},
+			pluck="role",
+			order_by="idx",
+		)
+		if not roles:
+			frappe.throw(_("ECO Type {0} has no approver roles").format(self.eco_type))
+		existing = [r.as_dict() for r in self.approvals]
+		self.approvals = []
+		for row in eco_logic.build_approval_rows(roles, existing):
+			self.append("approvals", row)
+
+	def _record_decision(self, requested):
+		rows = [r.as_dict() for r in self.approvals]
+		comment = frappe.flags.get("plm_eco_comment") or _("Decided via workflow action")
+		view = [dict(r) for r in rows]
+		new_state = eco_logic.apply_decision(
+			view, frappe.get_roles(), requested, user=frappe.session.user, comment=comment
+		)
+		for row, done in zip(self.approvals, view):
+			if row.decision != done["decision"]:
+				row.decision = done["decision"]
+				row.user = frappe.session.user
+				row.comment = comment
+				row.decided_on = now_datetime()
+		self.state = new_state
+
+	def _check_release(self):
+		eco_type = frappe.db.get_value(
+			"PLM ECO Type", self.eco_type, "requires_impact_analysis"
+		)
+		problems = eco_logic.release_blockers(
+			eco_logic.APPROVED,
+			[r.as_dict() for r in self.approvals],
+			[r.as_dict() for r in self.affected_items],
+			requires_impact=bool(eco_type),
+			impact_summary=self.impact_summary,
+		)
+		if problems:
+			frappe.throw("<br>".join(problems), title=_("Cannot release"))
+		self.released_on = now_datetime()
+
+	def on_update(self):
+		before = self.get_doc_before_save()
+		if self.state == eco_logic.RELEASED and (not before or before.state != self.state):
+			self._release_affected_items()
+
+	def _release_affected_items(self):
+		"""Release target revisions and obsolete the revisions they replace."""
+		for row in self.affected_items:
+			frappe.db.set_value("PLM Item Revision", row.item_revision_to, {"state": "Released", "eco": self.name})
+			if row.item_revision_from:
+				frappe.db.set_value("PLM Item Revision", row.item_revision_from, "state", "Obsolete")
+		for method in frappe.get_hooks("chatnext_plm_on_eco_release"):
+			frappe.get_attr(method)(self)
+
+
+@frappe.whitelist()
+def decide(name, decision, comment=None):
+	"""Approve or reject an ECO in approval as the current user (role-checked)."""
+	if decision not in ("Approved", "Rejected"):
+		frappe.throw(_("Decision must be Approved or Rejected"))
+	doc = frappe.get_doc("PLM ECO", name)
+	doc.check_permission("write")
+	if doc.state != eco_logic.IN_APPROVAL:
+		frappe.throw(_("ECO is not in approval"))
+	frappe.flags.plm_eco_comment = comment
+	doc.state = eco_logic.APPROVED if decision == "Approved" else eco_logic.REJECTED
+	doc.save()
+	return doc.state
+
+
+@frappe.whitelist()
+def release(name):
+	"""Release an Approved ECO."""
+	doc = frappe.get_doc("PLM ECO", name)
+	doc.check_permission("write")
+	if "PLM Manager" not in frappe.get_roles() and "System Manager" not in frappe.get_roles():
+		frappe.throw(_("Only a PLM Manager can release an ECO"), frappe.PermissionError)
+	doc.state = eco_logic.RELEASED
+	doc.save()
+	return doc.state

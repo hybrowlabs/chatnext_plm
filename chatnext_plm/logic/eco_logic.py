@@ -1,0 +1,129 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPLv3. See LICENSE.
+
+"""Framework-free ECO state machine and approval routing.
+
+Controllers in the PLM ECO DocType call these functions; nothing here imports frappe.
+"""
+
+DRAFT = "Draft"
+SUBMITTED = "Submitted"
+IN_APPROVAL = "In Approval"
+APPROVED = "Approved"
+RELEASED = "Released"
+REJECTED = "Rejected"
+CANCELLED = "Cancelled"
+
+STATES = (DRAFT, SUBMITTED, IN_APPROVAL, APPROVED, RELEASED, REJECTED, CANCELLED)
+
+PENDING = "Pending"
+DECIDED_APPROVED = "Approved"
+DECIDED_REJECTED = "Rejected"
+DECISIONS = (PENDING, DECIDED_APPROVED, DECIDED_REJECTED)
+
+# state -> allowed next states
+TRANSITIONS = {
+	DRAFT: (SUBMITTED, CANCELLED),
+	SUBMITTED: (IN_APPROVAL, DRAFT, CANCELLED),
+	IN_APPROVAL: (APPROVED, REJECTED, CANCELLED),
+	APPROVED: (RELEASED, CANCELLED),
+	REJECTED: (DRAFT,),
+	RELEASED: (),
+	CANCELLED: (),
+}
+
+TERMINAL_STATES = (RELEASED, CANCELLED)
+
+
+def can_transition(current, target):
+	return target in TRANSITIONS.get(current, ())
+
+
+def assert_transition(current, target):
+	if current not in TRANSITIONS:
+		raise ValueError(f"Unknown ECO state: {current}")
+	if not can_transition(current, target):
+		raise ValueError(f"ECO cannot move from {current} to {target}")
+
+
+def build_approval_rows(approver_roles, existing=None):
+	"""Return one Pending approval row per distinct role, keeping existing decisions.
+
+	approver_roles: iterable of role names (order preserved, duplicates dropped).
+	existing: iterable of dicts with approver_role/decision to preserve.
+	"""
+	kept = {r["approver_role"]: dict(r) for r in (existing or [])}
+	rows = []
+	for role in dict.fromkeys(approver_roles):
+		rows.append(kept.get(role) or {"approver_role": role, "decision": PENDING})
+	return rows
+
+
+def approval_status(approvals):
+	"""Summarise approvals: 'approved' (all approved, at least one), 'rejected' (any), or 'pending'."""
+	decisions = [a.get("decision") or PENDING for a in approvals]
+	if any(d == DECIDED_REJECTED for d in decisions):
+		return "rejected"
+	if decisions and all(d == DECIDED_APPROVED for d in decisions):
+		return "approved"
+	return "pending"
+
+
+def can_decide(user_roles, approval_row):
+	"""A user may decide a Pending row only if they hold its approver role."""
+	return (approval_row.get("decision") or PENDING) == PENDING and approval_row.get(
+		"approver_role"
+	) in set(user_roles)
+
+
+def apply_decision(approvals, user_roles, decision, user=None, comment=None):
+	"""Record a decision on the first Pending row the user's roles permit.
+
+	Returns the new state implied by all approvals: IN_APPROVAL, APPROVED or REJECTED.
+	Rejection requires a comment. Mutates the matching row.
+	"""
+	if decision not in (DECIDED_APPROVED, DECIDED_REJECTED):
+		raise ValueError("Decision must be Approved or Rejected")
+	if decision == DECIDED_REJECTED and not (comment or "").strip():
+		raise ValueError("A comment is required when rejecting")
+	for row in approvals:
+		if can_decide(user_roles, row):
+			row["decision"] = decision
+			row["user"] = user
+			row["comment"] = comment
+			break
+	else:
+		raise PermissionError("No pending approval matches your roles")
+	status = approval_status(approvals)
+	return {"approved": APPROVED, "rejected": REJECTED}.get(status, IN_APPROVAL)
+
+
+def release_blockers(state, approvals, affected_items, requires_impact=False, impact_summary=None):
+	"""List reasons an ECO cannot be released; empty list means it can."""
+	problems = []
+	if state != APPROVED:
+		problems.append(f"ECO is {state}, not Approved")
+	if approval_status(approvals) != "approved":
+		problems.append("Not all approvals are Approved")
+	if not affected_items:
+		problems.append("No affected items")
+	if requires_impact and not (impact_summary or "").strip():
+		problems.append("Impact analysis is required for this ECO type")
+	return problems
+
+
+def validate_affected_items(items):
+	"""Each row needs a target revision; from/to must differ; no duplicate targets."""
+	problems = []
+	seen = set()
+	for idx, row in enumerate(items, start=1):
+		to_rev = row.get("item_revision_to")
+		if not to_rev:
+			problems.append(f"Row {idx}: target revision is required")
+			continue
+		if to_rev == row.get("item_revision_from"):
+			problems.append(f"Row {idx}: from and to revision are the same")
+		if to_rev in seen:
+			problems.append(f"Row {idx}: duplicate target revision {to_rev}")
+		seen.add(to_rev)
+	return problems
