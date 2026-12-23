@@ -71,6 +71,7 @@ class TestECOGuards(unittest.TestCase):
         document.Document = Document
         utils = types.ModuleType("frappe.utils")
         utils.now_datetime = lambda: "2026-01-02 00:00:00"
+        utils.getdate = lambda value=None: value
         guard = types.ModuleType("chatnext_plm.api.guard")
         guard.require_roles = lambda *r: None
         guard.session_roles = lambda: ["PLM Approver"]
