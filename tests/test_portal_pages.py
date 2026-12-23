@@ -1,0 +1,138 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""Persona home pages: quick actions, phone layout and acting without leaving the page."""
+
+import glob
+import json
+import re
+import unittest
+
+from chatnext_plm.logic import persona, studio_pages
+from tests.fake_frappe import FrappeTest
+from tests.test_studio_app import blocks, pages, scripts
+
+
+def page_of(key):
+    home = persona.BY_KEY[key].home_page
+    return next(p for p in pages().values() if p["page_name"] == home)
+
+
+def named(page, component):
+    return [b for b in blocks(page) if b["componentName"] == component]
+
+
+def labels(page):
+    return [b["componentProps"].get("label") for b in named(page, "Button")]
+
+
+class TestPhoneLayout(unittest.TestCase):
+    def test_no_fixed_column_tables(self):
+        for page in pages().values():
+            self.assertFalse(named(page, "List"), page["page_name"])
+
+    def test_every_page_tightens_its_gutters_on_a_phone(self):
+        for page in pages().values():
+            self.assertTrue([b for b in blocks(page) if b.get("mobileStyles")], page["page_name"])
+
+    def test_every_page_says_what_it_is_for(self):
+        for who in persona.PERSONAS:
+            texts = [b["componentProps"]["text"] for b in named(page_of(who.key), "TextBlock")]
+            self.assertIn(studio_pages.SPECS[who.key]["hint"], texts, who.key)
+
+
+class TestQuickActions(unittest.TestCase):
+    def test_engineer_starts_new_work_in_one_tap(self):
+        opened = " ".join(scripts(page_of("engineer")))
+        for slug in ("plm-item-revision", "plm-bom", "plm-eco", "plm-document"):
+            self.assertIn("/desk/%s/new" % slug, opened)
+
+    def test_new_buttons_only_where_the_role_may_create(self):
+        creatable = {}
+        for path in glob.glob("chatnext_plm/chatnext_plm/doctype/*/*.json"):
+            with open(path) as handle:
+                record = json.load(handle)
+            if record.get("doctype") == "DocType":
+                creatable[record["name"].lower().replace(" ", "-")] = {
+                    p["role"] for p in record.get("permissions", []) if p.get("create")}
+        for who in persona.PERSONAS:
+            for slug in re.findall(r"/desk/([a-z-]+)/new", " ".join(scripts(page_of(who.key)))):
+                self.assertIn(who.role, creatable[slug], (who.key, slug))
+
+
+class TestActingOnThePage(unittest.TestCase):
+    def check(self, key, label, method):
+        page = page_of(key)
+        self.assertIn(label, labels(page))
+        self.assertIn("chatnext_plm.api." + method, " ".join(scripts(page)))
+
+    def test_approver_decides(self):
+        for label in ("Review", "Approve", "Reject"):
+            self.check("approver", label, "approver.decide")
+        self.assertTrue(named(page_of("approver"), "Textarea"))
+
+    def test_planner_sets_disposition(self):
+        for label in ("Use as is", "Rework", "Scrap"):
+            self.check("planner", label, "planner.set_disposition")
+
+    def test_controller_releases_a_lock_after_confirming(self):
+        self.check("doccontrol", "Release lock", "doccontrol.force_release_lock")
+        self.assertIn("window.confirm", " ".join(scripts(page_of("doccontrol"))))
+
+    def test_admin_retries_a_sync(self):
+        self.check("admin", "Retry", "admin.retry_sync")
+
+    def test_supplier_downloads_and_signs_out(self):
+        self.assertIn("window.open", " ".join(scripts(page_of("supplier"))))
+        self.assertIn("Sign out", labels(page_of("supplier")))
+
+    def test_an_action_refreshes_the_page_data(self):
+        for who in persona.PERSONAS:
+            page = page_of(who.key)
+            for script in scripts(page):
+                if "call('chatnext_plm." in script:
+                    for resource in page["resources"]:
+                        self.assertIn("%s.reload()" % resource["resource_name"], script, who.key)
+
+
+class TestPortalData(FrappeTest):
+    def test_approver_queue_carries_what_is_needed_to_decide(self):
+        self.frappe.roles = ["PLM Approver"]
+        self.frappe.tables.update({
+            "PLM ECO": [{"name": "E1", "state": "In Approval", "modified": "2026-01-01 00:00:00",
+                         "reason": "Cracks", "impact_summary": "2 work orders"}],
+            "PLM ECO Approval": [{"parent": "E1", "parenttype": "PLM ECO", "decision": "Pending",
+                                  "approver_role": "PLM Approver", "user": None}],
+            "PLM ECO Item": [{"parent": "E1", "parenttype": "PLM ECO", "item_revision_from": "P-A",
+                              "item_revision_to": "P-B", "change_description": "Thicker"}]})
+        row = self.load("api.approver").get_queue()[0]
+        self.assertEqual((row["reason"], row["impact_summary"]), ("Cracks", "2 work orders"))
+        self.assertEqual(row["changes"], "P-A → P-B: Thicker")
+
+    def test_supplier_gets_the_file_of_a_shared_document(self):
+        self.frappe.roles = ["PLM Supplier"]
+        self.frappe.tables.update({
+            "PLM Supplier Share": [{"name": "S1", "user": "me@example.com", "item_revision": "A",
+                                    "acknowledged": 0}],
+            "PLM Item Revision": [{"name": "A", "state": "Released"}],
+            "PLM Document Link": [{"parent": "A", "parenttype": "PLM Item Revision", "document": d}
+                                  for d in ("open", "internal")],
+            "PLM Document": [
+                {"name": "open", "title": "Drawing", "file": "/private/files/a.pdf",
+                 "state": "Released", "external_visible": 1},
+                {"name": "internal", "title": "Notes", "file": "/private/files/n.pdf",
+                 "state": "Released", "external_visible": 0}]})
+        documents = self.load("api.supplier").get_shared_parts()[0]["documents"]
+        self.assertEqual(documents, [
+            {"document": "open", "title": "Drawing", "file": "/private/files/a.pdf"}])
+
+    def test_admin_failures_name_the_object_to_retry(self):
+        self.frappe.roles = ["PLM Administrator"]
+        self.frappe.tables["PLM Sync Log"] = [
+            {"name": "L1", "result": "Failed", "source_doctype": "PLM BOM", "source": "B1"}]
+        row = self.load("api.admin").get_health()["sync_failures"][0]
+        self.assertEqual((row.get("source_doctype"), row.get("source")), ("PLM BOM", "B1"))
+
+
+if __name__ == "__main__":
+    unittest.main()

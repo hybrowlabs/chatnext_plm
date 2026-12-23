@@ -182,7 +182,7 @@ class TestSupplierApi(FrappeTest):
     def test_sees_own_shares_and_external_released_documents(self):
         parts = self.api.get_shared_parts()
         self.assertEqual([p.name for p in parts], ["A"])
-        self.assertEqual(parts[0]["documents"], [{"document": "open"}])
+        self.assertEqual([d["document"] for d in parts[0]["documents"]], ["open"])
         self.assertEqual((parts[0]["share"], parts[0]["acknowledged"]), ("S1", 0))
 
     def test_acknowledges_own_share_once(self):

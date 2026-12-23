@@ -10,7 +10,13 @@ The UI is a set of persona-specific experiences. Each persona gets: a Role (fixt
 - Editing pages: change `chatnext_plm/logic/studio_pages.py`, bump `MODIFIED` there, run `python scripts/build_studio.py` and commit the result. A test fails if the files and the definitions differ. Pages edited in Studio's editor are overwritten by the next build, so copy such changes back into the definitions.
 - Landing: hook `role_home_page = {"PLM Engineer": "/plm/engineer", ...}`, one `/plm/<persona key>` route per role. Frappe takes the first matching role; `chatnext_plm.api.common.get_my_home` returns the route by the priority below. A user's default workspace or a `home_page` set on a Role takes precedence over the hook.
 - Desk menu: one `Sidebar` record (`chatnext_plm/chatnext_plm/sidebar/`) groups the module's entries into Parts and BOMs, Changes, Documents, ERPNext, Reports and Setup, each with an icon. Entries a user may not open are not shown. Persona workspaces stay in the app's dock.
-- Page layout: a header with the persona title and at most one solid button, then number cards and lists in one column (max 896px). Every list has an empty message and a load-error message. Colours are theme tokens, so dark mode follows.
+- Page layout, one column (max 896px) built for a phone first:
+  1. the persona title and a one-line hint of what the page is for;
+  2. large quick-action buttons (two per row on a phone), the first one solid;
+  3. number cards, then lists. Each list entry is a card with its own buttons, not a table row, so nothing is squeezed on a narrow screen.
+  Every list has loading, empty and load-error messages. Colours are theme tokens, so dark mode follows.
+- Work that can be finished on the page: approve or reject a change (approver, quality), set the stock decision (planner), release a stuck check-out after a confirmation (document controller), retry a failed sync (administrator), download shared files, acknowledge and sign out (supplier).
+- The wireframes below are the design targets. Where they show more than the page layout above lists (charts, calendars, reassigning from the page), the pages do not have it yet.
 - Pages for personas with desk access open records in the desk (`/desk/...`). The supplier page has no desk links.
 - **Unverified until run on a real site:** the files follow the v16 export format (checked by reading Frappe's source and by structure tests), but import, rendering, event scripts and landing have not been exercised on a bench.
 - No-code means configurable in Studio/Workspace/Number Card using list/report data sources. "API" means it needs a whitelisted method. "Client script" means a DocType form script.
