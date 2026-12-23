@@ -58,6 +58,14 @@ class TestPersonaApis(FrappeTest):
             {"name": "c", "part_number": "PN-2", "state": "Released"}]
         self.assertEqual([r.name for r in self.load("api.viewer").search_parts("pn-1")], ["a"])
 
+    def test_viewer_finds_released_parts_by_title_too(self):
+        self.frappe.roles = ["PLM Viewer"]
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": "a", "part_number": "PN-1", "title": "Alloy Gasket", "state": "Released"},
+            {"name": "b", "part_number": "PN-2", "title": "Old Gasket", "state": "Obsolete"},
+            {"name": "c", "part_number": "PN-3", "title": "Plate", "state": "Released"}]
+        self.assertEqual([r.name for r in self.load("api.viewer").search_parts("gasket")], ["a"])
+
     def test_quality_counts_open_quality_ecos(self):
         self.frappe.roles = ["PLM Quality Manager"]
         self.frappe.tables["PLM ECO"] = [

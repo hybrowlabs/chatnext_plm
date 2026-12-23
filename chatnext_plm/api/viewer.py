@@ -11,9 +11,8 @@ ROLES = ("PLM Viewer",)
 def search_parts(text=""):
     """Released revisions only, no cost or internal fields."""
     require_roles(*ROLES)
-    filters = {"state": "Released"}
-    if text:
-        filters["part_number"] = ["like", "%" + text + "%"]
-    return frappe.get_list("PLM Item Revision", filters=filters,
+    like = ["like", "%" + text + "%"]
+    return frappe.get_list("PLM Item Revision", filters={"state": "Released"},
+                           or_filters={"part_number": like, "title": like} if text else None,
                            fields=["name", "part_number", "revision", "title", "released_on"],
                            order_by="released_on desc", limit=50)
