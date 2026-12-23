@@ -81,8 +81,10 @@ flowchart LR
 
 To update: pull the app, then `bench --site <site> migrate` and `bench build --app chatnext_plm`.
 
-If an install stopped half way, a fresh site is the safest retry. On an existing one,
-`bench --site <site> install-app chatnext_plm --force` runs the install again.
+If an install stopped half way, update the app and run
+`bench --site <site> install-app chatnext_plm` again. **Do not run `bench migrate` first:** on a
+half-installed site it deletes the app's DocTypes (installing again restores them). This was tested
+on a local v16 bench, not on Frappe Cloud.
 
 ## Quickstart
 
