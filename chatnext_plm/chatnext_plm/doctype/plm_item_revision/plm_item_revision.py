@@ -142,7 +142,8 @@ def new_revision(source):
     if not ok:
         frappe.throw(_(message))
     doc = frappe.new_doc("PLM Item Revision")
-    for field in ("part_number", "title", "description", "item_group", "stock_uom", "revision_scheme"):
+    for field in ("part_number", "title", "description", "item_group", "stock_uom", "revision_scheme",
+                  "is_template", "variant_of", "attributes", "attribute_values"):
         doc.set(field, src.get(field))
     existing = frappe.get_all("PLM Item Revision", filters={"part_number": src.part_number},
                               pluck="revision")

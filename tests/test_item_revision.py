@@ -192,6 +192,16 @@ class TestController(unittest.TestCase):
         self.assertEqual(new.previous_revision, "PN-7-A")
         self.assertEqual(new.documents[0].document, "PLMDOC-1")
 
+    def test_new_revision_keeps_template_and_variant_setup(self):
+        setup = dict(is_template=0, variant_of="PN-1", attributes=None,
+                     attribute_values='{"Colour": "Red"}')
+        src = _Doc(part_number="PN-7", state="Released", revision="A", name="PN-7-A",
+                   revision_scheme="alpha", check_permission=lambda p: None, **setup)
+        self.fr.get_doc = lambda dt, n: src
+        self.fr.get_all = lambda dt, filters=None, pluck=None, **k: ["Released"] if pluck == "state" else ["A"]
+        self.mod.new_revision("PN-7-A")
+        self.assertEqual({f: self.inserted[0].get(f) for f in setup}, setup)
+
     def test_state_guard_blocks_edit_of_released(self):
         before = _Doc(state="Released", stock_uom="Nos", erpnext_item=None, title="a", documents=[],
                       previous_revision=None, eco=None, released_on=None, revision="A")
