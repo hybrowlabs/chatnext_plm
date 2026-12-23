@@ -65,7 +65,9 @@ def on_state_change(doc, method=None):
         if doc.doctype == REVISION:
             queue_release_sync(items=[doc.name])
         else:
-            parent = frappe.db.get_value(REVISION, doc.item_revision, "erpnext_item")
-            queue_release_sync(items=[] if parent else [doc.item_revision], boms=[doc.name])
+            parent = frappe.db.get_value(REVISION, doc.item_revision, ["erpnext_item", "state"], as_dict=True)
+            # An unreleased parent syncs when it is released; the BOM retries until then.
+            missing = not parent.erpnext_item and parent.state == "Released"
+            queue_release_sync(items=[doc.item_revision] if missing else [], boms=[doc.name])
     elif action == "obsolete" and doc.doctype == REVISION:
         queue_release_sync(obsolete=[doc.name])

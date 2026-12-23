@@ -4,7 +4,7 @@
 """A small stand-in for ``frappe`` so APIs and reports run without a site.
 
 ``tables`` maps a DocType to row dicts. ``get_all`` and ``get_list`` apply the
-``=``, ``in``, ``like`` and ``is set`` filters; ordering and limits are ignored.
+``=``, ``!=``, ``<``, ``in``, ``like`` and ``is set`` filters; ordering and limits are ignored.
 Real permission evaluation is not imitated: ``denied`` lists refused checks.
 """
 
@@ -29,6 +29,10 @@ def _matches(row, field, wanted):
     if not isinstance(wanted, (list, tuple)):
         return value == wanted
     op, arg = wanted
+    if op == "!=":
+        return value != arg
+    if op == "<":
+        return (value or 0) < arg
     if op == "in":
         return value in arg
     if op == "like":
@@ -88,7 +92,7 @@ class FakeFrappe(types.ModuleType):
     def get_doc(self, doctype, name):
         return Doc(self, doctype, self._select(doctype, name)[0])
 
-    def _get_value(self, doctype, name, field, as_dict=False):
+    def _get_value(self, doctype, name, field="name", as_dict=False):
         rows = self._select(doctype, name)
         if not rows:
             return None
