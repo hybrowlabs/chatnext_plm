@@ -32,6 +32,13 @@ class TestReadme(unittest.TestCase):
         for path in (APP / "chatnext_plm" / "report").glob("*/*.json"):
             self.assertIn(json.loads(path.read_text())["name"], README)
 
+    def test_install_uses_the_published_repository(self):
+        published = "https://github.com/hybrowlabs/chatnext_plm"
+        for path in (ROOT / "README.md", ROOT / "docs" / "08-user-guide.md"):
+            text = path.read_text()
+            self.assertIn("get-app " + published, text, path.name)
+            self.assertNotIn("git.hybrowlabs.com", text, path.name)
+
     def test_dotted_paths_resolve(self):
         paths = re.findall(r"`(chatnext_plm(?:\.\w+)+)`", README)
         self.assertTrue(paths)
