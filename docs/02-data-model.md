@@ -1,0 +1,116 @@
+# 02 – Data model
+
+Proposed Frappe DocTypes. Names use the `PLM ` prefix. Field types use Frappe terms. "→" means Link field. All data synthetic.
+
+## Lifecycle states (shared)
+
+Item Revision / BOM: `Draft → In Review → Released → Obsolete` (and `Draft`/`In Review` → `Cancelled`).
+Released records are read-only; edits happen by creating a new revision through an ECO.
+
+## PLM Item Revision
+
+Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
+
+| Field | Type | Notes |
+|---|---|---|
+| part_number | Data, reqd | Generated from a naming series; becomes ERPNext item_code. |
+| revision | Data, reqd | A, B, C… or numeric; next value computed on "New revision". |
+| title | Data | |
+| description | Text Editor | |
+| item_group | → Item Group | |
+| stock_uom | → UOM | Locked after first sync. |
+| state | Select | Lifecycle states above (workflow state). |
+| previous_revision | → PLM Item Revision | |
+| eco | → PLM ECO | ECO that created/released it. |
+| erpnext_item | → Item | Set on sync. |
+| sync_status | Select | Not Synced / Queued / Synced / Failed. |
+| sync_error | Small Text | |
+| released_on | Datetime | |
+| documents | Table → PLM Document Link | Attached controlled documents. |
+
+Rules: unique (part_number, revision); only one *Released* revision per part number (previous becomes Obsolete on release).
+
+## PLM Document
+
+| Field | Type | Notes |
+|---|---|---|
+| doc_number | Data | Naming series. |
+| title | Data | |
+| doc_type | Select | Drawing, Specification, Procedure, Other. |
+| version | Int | Auto-incremented on check-in. |
+| file | Attach | Current file; prior versions kept in `versions`. |
+| state | Select | Draft / Released / Obsolete. |
+| checked_out_by | → User | Empty if not checked out. |
+| versions | Table → PLM Document Version | version, file, checked_in_by, checked_in_on, comment (all read-only). |
+
+Child `PLM Document Link`: document (→ PLM Document), usage (Select: Primary, Reference).
+
+## PLM BOM
+
+Naming: `BOM-{part_number}-{revision}`.
+
+| Field | Type | Notes |
+|---|---|---|
+| item_revision | → PLM Item Revision, reqd | The parent assembly. |
+| bom_type | Select | Manufacturing / Engineering. |
+| quantity | Float | Default 1. |
+| state | Select | Lifecycle states. |
+| lines | Table → PLM BOM Line | |
+| erpnext_bom | → BOM | Set on sync. |
+| sync_status, sync_error | as above | |
+| eco | → PLM ECO | |
+
+Child `PLM BOM Line`: component (→ PLM Item Revision, or → Item for non-PLM parts), qty (Float), uom (→ UOM), scrap_percent (Float), reference_designator (Data), sequence (Int), is_phantom (Check), notes (Small Text).
+
+Rules: no cycles in the structure; a component must be Released before its parent BOM can be released.
+
+## PLM ECO
+
+Naming: `ECO-.YYYY.-.#####`.
+
+| Field | Type | Notes |
+|---|---|---|
+| title | Data, reqd | |
+| eco_type | → PLM ECO Type | |
+| reason | Small Text | |
+| priority | Select | Low / Medium / High. |
+| requested_by | → User | |
+| state | Select | `Draft → Submitted → In Approval → Approved → Released`, plus `Rejected`, `Cancelled`. |
+| affected_items | Table → PLM ECO Item | |
+| approvals | Table → PLM ECO Approval | |
+| impact_summary | Text (read-only) | Generated from ERPNext Work Orders and stock (see 03 §5). |
+| effective_date | Date | |
+| released_on | Datetime | |
+
+Child `PLM ECO Item`: item_revision_from (→ PLM Item Revision), item_revision_to (→ PLM Item Revision), bom_from / bom_to (→ PLM BOM), change_description (Small Text), disposition_of_stock (Select: Use as is, Rework, Scrap).
+
+Child `PLM ECO Approval`: approver_role (→ Role), user (→ User), decision (Select: Pending / Approved / Rejected), comment (Small Text), decided_on (Datetime).
+
+`PLM ECO Type` (master): name, approver_roles (table of Role), requires_impact_analysis (Check), auto_release (Check).
+
+## PLM Sync Log
+
+object_type (Select: Item / BOM), source (Dynamic Link), target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Created by the sync job; read-only.
+
+## Links to ERPNext DocTypes
+
+| PLM field | ERPNext DocType |
+|---|---|
+| PLM Item Revision.erpnext_item | Item |
+| PLM Item Revision.item_group / stock_uom | Item Group / UOM |
+| PLM BOM.erpnext_bom | BOM |
+| PLM BOM Line.component (non-PLM parts) | Item |
+| Reverse custom fields on Item/BOM | `plm_item_revision`, `plm_bom` (see 03 §2) |
+| ECO impact (read-only queries) | Work Order, Bin, Stock Ledger Entry |
+
+## Workflows
+
+Frappe Workflow records are shipped as fixtures: one for Item Revision and BOM (states above) and one for ECO. Transitions are guarded by role: Engineer submits for review; Approver role(s) approve; PLM Manager can force-obsolete. ECO release is a system transition triggered when all required approvals are `Approved`; it releases the affected revisions/BOMs and enqueues the sync (03 §6).
+
+## Permissions
+
+Engineer: create/read/write drafts. Approver: read plus approve action on ECO. PLM Manager: all, including config. Viewer: read on Released only. PLM Sync: write on `sync_*` and ERPNext link fields.
+
+## Audit
+
+`track_changes` enabled on all PLM DocTypes; Frappe Version log is the audit trail.
