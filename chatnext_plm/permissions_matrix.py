@@ -121,7 +121,7 @@ PERMLEVEL1: dict[str, dict[str, tuple[str, ...]]] = {
                     APPROVER: ("read",), QUALITY: ("read",), PLANNER: ("read",)},
     BOM: {SYNC: ("read", "write"), MANAGER: ("read", "write"),
           ADMIN: ("read", "write"), ENGINEER: ("read",), APPROVER: ("read",),
-          PLANNER: ("read",)},
+          QUALITY: ("read",), PLANNER: ("read",)},
 }
 
 #: Child tables carry no permissions of their own (they inherit the parent).

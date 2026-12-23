@@ -8,6 +8,7 @@ import pathlib
 import sys
 import types
 
+from chatnext_plm import permissions_matrix as pm
 from tests.fake_frappe import FrappeTest, Row
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -118,3 +119,7 @@ class TestBomWrites(FrappeTest):
                      "last_sync_attempt"):
             self.assertEqual(fields[name].get("permlevel"), 1, name)
         self.assertEqual(fields["item_revision"].get("set_only_once"), 1)
+
+    def test_whoever_reads_revision_sync_fields_reads_bom_sync_fields(self):
+        for role in pm.PERMLEVEL1[pm.ITEM_REVISION]:
+            self.assertTrue(pm.can([role], pm.BOM, "read", permlevel=1), role)
