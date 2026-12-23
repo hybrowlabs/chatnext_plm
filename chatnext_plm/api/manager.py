@@ -3,7 +3,7 @@
 import frappe
 
 from chatnext_plm.api.guard import now, require_roles
-from chatnext_plm.logic import persona
+from chatnext_plm.logic import eco_logic, persona
 
 ROLES = ("PLM Manager",)
 AGING_DAYS = 5
@@ -31,6 +31,8 @@ def reassign_approver(eco, approval_row, user):
         if row.name == approval_row and row.decision == "Pending":
             if not user or row.approver_role not in frappe.get_roles(user):
                 frappe.throw("The new approver must hold the role " + row.approver_role)
+            if eco_logic.is_own_eco(user, doc.get("owner"), doc.get("requested_by")):
+                frappe.throw("The creator or requester of an ECO cannot approve it")
             row.user = user
             frappe.flags.plm_approvals_by_server = True
             try:
