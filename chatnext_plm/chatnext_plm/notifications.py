@@ -31,6 +31,11 @@ def on_eco_update(doc, method=None):
 	old = before.state if before else None
 	if old == doc.state:
 		return
+	if old == "In Approval":
+		from frappe.desk.form.assign_to import close_all_assignments
+
+		# Open ToDos would also stop Frappe notifying the same approver on a resubmission.
+		close_all_assignments(doc.doctype, doc.name, ignore_permissions=True)
 	if doc.state == "In Approval":
 		rows = [r.as_dict() for r in doc.approvals]
 		users = notify.pending_approvers(rows, _users_by_role(r.get("approver_role") for r in rows))
