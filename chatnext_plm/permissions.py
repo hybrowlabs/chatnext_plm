@@ -44,6 +44,25 @@ def _filter_fields(doctype):
                 yield field, value
 
 
+def _shared_only(user):
+    """True when the user reads documents only through PLM Supplier."""
+    user = user or frappe.session.user
+    return user not in BYPASS_USERS and bool(pm.extra_filters(_roles(user), pm.DOCUMENT))
+
+
+def _shared_documents(user):
+    """Names of documents linked from Released revisions shared with *user*."""
+    shared = frappe.get_all("PLM Supplier Share", filters={"user": user}, pluck="item_revision")
+    if not shared:
+        return []
+    released = frappe.get_all("PLM Item Revision", pluck="name",
+                              filters={"name": ["in", shared], "state": pm.RELEASED})
+    if not released:
+        return []
+    return frappe.get_all("PLM Document Link", pluck="document",
+                          filters={"parenttype": "PLM Item Revision", "parent": ["in", released]})
+
+
 def item_revision_query(user=None):
     return _condition(pm.ITEM_REVISION, user)
 
@@ -53,7 +72,14 @@ def bom_query(user=None):
 
 
 def document_query(user=None):
-    return _condition(pm.DOCUMENT, user)
+    user = user or frappe.session.user
+    condition = _condition(pm.DOCUMENT, user)
+    if not _shared_only(user):
+        return condition
+    names = ", ".join(frappe.db.escape(n) for n in _shared_documents(user))
+    if not names:
+        return "1=0"
+    return "%s and `tabPLM Document`.`name` in (%s)" % (condition, names)
 
 
 def eco_query(user=None):
@@ -69,7 +95,12 @@ def bom_has_permission(doc, ptype=None, user=None):
 
 
 def document_has_permission(doc, ptype=None, user=None):
-    return _allowed(doc, pm.DOCUMENT, user) or ptype == "create" and doc.is_new()
+    user = user or frappe.session.user
+    if ptype == "create" and doc.is_new():
+        return True
+    if not _allowed(doc, pm.DOCUMENT, user):
+        return False
+    return not _shared_only(user) or doc.get("name") in _shared_documents(user)
 
 
 def eco_has_permission(doc, ptype=None, user=None):
