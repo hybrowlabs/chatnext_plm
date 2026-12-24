@@ -23,11 +23,13 @@ runs the lint step, then the suite with the coverage floor.
 ## Real bench check
 
 `scripts/bench_check.sh` runs on a bench, on a new site that it drops afterwards: ERPNext
-and setup, install, migrate twice, asset build, demo data twice, every shipped record
+and setup, install (or, with `UPGRADE_FROM=<commit>`, install that commit, make demo data and
+migrate to the one under test), migrate twice, asset build, demo data twice, every shipped record
 present, release and sync of a part and its BOM through a worker, a repeated sync, an STL
 preview, a browser check, uninstall. The browser check (`scripts/viewer_check.py`) serves the
 site, opens **View CAD** in the desk until the 3D renderer draws, downloads a 50 MB STL and
-looks for both download log rows. It needs Playwright in `env/`; without it the PASS line
+looks for both download log rows. Before that it opens, as Administrator, every persona page whose
+address needs no record, and fails on a page error or a call that fails or is missing. It needs Playwright in `env/`; without it the PASS line
 ends with `(browser check skipped)`. It stops at the first failure and ends with `bench check PASS: <commit>`.
 
     DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
@@ -39,7 +41,8 @@ check required on `main`.
 
 ## Needs a real bench (not covered here)
 
-The browser check opens one desk form only: no Studio page, and no STEP, GLB or DXF file.
+The browser check opens one desk form and the Studio pages with a fixed address, as Administrator
+only: no page of one record, no per-role permissions, no button, and no STEP, GLB or DXF file.
 
 - Installing the app (`bench get-app`, `bench install-app`), migrate, fixtures import.
 - Controller hooks against a database, real permission evaluation, Workflow transitions.
