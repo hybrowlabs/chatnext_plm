@@ -486,8 +486,6 @@
         "flexDirection": "column",
         "flexShrink": 0,
         "gap": "24px",
-        "margin": "0 auto",
-        "maxWidth": "1200px",
         "padding": "24px 20px 48px",
         "width": "100%"
        },
@@ -838,7 +836,7 @@
                      "mobileStyles": {
                       "display": "block"
                      },
-                     "visibilityCondition": "[String(item.timestamp).slice(0, 16)].some((v) => v || v === 0)"
+                     "visibilityCondition": "[item.tried].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -848,7 +846,7 @@
                      "componentName": "TextBlock",
                      "componentProps": {
                       "fontSize": "text-sm",
-                      "text": "{{ String(item.timestamp).slice(0, 16) }}"
+                      "text": "{{ item.tried }}"
                      }
                     }
                    ],
@@ -1057,7 +1055,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:04.854030",
+ "modified": "2027-02-28 00:00:06.727509",
  "name": "administrator_home",
  "page_name": "plm-admin-home",
  "page_title": "Administrator home",

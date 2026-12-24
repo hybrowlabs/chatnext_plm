@@ -3,7 +3,8 @@
 import frappe
 
 from chatnext_plm import sync_jobs
-from chatnext_plm.api.guard import require_roles
+from chatnext_plm.api.guard import require_roles, today_date
+from chatnext_plm.logic import persona
 
 ROLES = ("PLM Administrator",)
 
@@ -26,6 +27,9 @@ def _open_failures():
         key = (row.get("source_doctype"), row.get("source"))
         if key in failed:
             latest.setdefault(key, row)
+    today = today_date()
+    for row in latest.values():
+        row["tried"] = persona.short_time(row.get("timestamp"), today)
     return list(latest.values())[:20]
 
 
@@ -48,8 +52,9 @@ def get_sync_log():
         fields=["name", "object_type", "source_doctype", "source", "result", "message",
                 "timestamp"],
         order_by="timestamp desc", limit=200)
+    today = today_date()
     for row in rows:
-        row["when"] = str(row["timestamp"] or "")[:16]
+        row["when"] = persona.short_time(row["timestamp"], today)
     return rows
 
 

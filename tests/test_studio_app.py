@@ -253,7 +253,7 @@ class TestStudioApp(unittest.TestCase):
         for path, page in pages().items():
             found = list(blocks(page))
             headers = [b for b in found if b["componentName"] == "header"]
-            bodies = [b for b in found if b.get("baseStyles", {}).get("maxWidth") == "1200px"]
+            bodies = [b for b in found if b.get("blockName") == "content"]
             self.assertTrue(headers and bodies, path)
             for block in headers + bodies:
                 self.assertEqual(block["baseStyles"].get("flexShrink"), 0, path)

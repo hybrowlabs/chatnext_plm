@@ -179,7 +179,7 @@ class TestSupplierHome(unittest.TestCase):
         heads = [c["children"][0]["componentProps"]["text"] for c in table["children"][0]["children"]]
         self.assertEqual(heads, ["Part", "Rev", "State", "Shared"])
         self.assertIn("a.acknowledged - b.acknowledged", table["children"][1]["componentProps"]["items"])
-        self.assertIn("selected.value = parts.data?.find((p) => !p.acknowledged).name", scripts(page))
+        self.assertIn("picked.value = parts.data?.find((p) => !p.acknowledged).name", scripts(page))
 
 
 class TestSupplierPartScreen(unittest.TestCase):
@@ -188,12 +188,12 @@ class TestSupplierPartScreen(unittest.TestCase):
 
     def test_a_row_opens_the_part_and_back_returns(self):
         found = scripts(self.page)
-        self.assertIn("selected.value = item.name", found)
-        self.assertIn("selected.value = ''", found)
+        self.assertIn("picked.value = item.name", found)
+        self.assertIn("picked.value = ''", found)
         conditions = [b.get("visibilityCondition") for b in blocks(self.page)]
-        self.assertIn("selected", conditions)
-        self.assertIn("!selected", conditions)
-        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["selected"])
+        self.assertIn("picked", conditions)
+        self.assertIn("!picked", conditions)
+        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["picked"])
 
     def test_every_confirm_button_names_the_revision(self):
         confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")
@@ -241,10 +241,9 @@ class TestCardText(unittest.TestCase):
         return [b["componentProps"]["text"] for b in named(page_of(key), "TextBlock")]
 
     def test_release_dates_are_shown_without_the_time(self):
-        shown = [t for t in self.texts("supplier") if "released_on" in t]
-        self.assertTrue(shown)
-        for text in shown:
-            self.assertIn("String(dataItem.released_on || '').slice(0, 10)", text)
+        shown = self.texts("supplier")
+        self.assertIn("{{ dataItem.title }} · released {{ dataItem.released }}", shown)
+        self.assertFalse([t for t in shown if "released_on" in t])
 
 
 class TestRevisionNotice(FrappeTest):

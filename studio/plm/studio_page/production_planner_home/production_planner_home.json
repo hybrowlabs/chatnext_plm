@@ -468,8 +468,6 @@
         "flexDirection": "column",
         "flexShrink": 0,
         "gap": "24px",
-        "margin": "0 auto",
-        "maxWidth": "1200px",
         "padding": "24px 20px 48px",
         "width": "100%"
        },
@@ -808,19 +806,14 @@
                      },
                      "children": [
                       {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "window.location.assign('/plm/impact/' + encodeURIComponent(item.eco))"
-                        }
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "Button-22",
-                       "componentName": "Button",
+                       "componentId": "TextBlock-22",
+                       "componentName": "TextBlock",
                        "componentProps": {
-                        "label": "{{ item.eco }} {{ item.title }}",
-                        "size": "sm",
-                        "variant": "ghost"
+                        "fontSize": "text-sm",
+                        "text": "{{ item.eco }} {{ item.title }}"
                        }
                       }
                      ],
@@ -967,6 +960,13 @@
                    "componentName": "ListCell"
                   }
                  ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/plm/impact/' + encodeURIComponent(item.eco))"
+                  }
+                 },
                  "componentId": "ListRow-36",
                  "componentName": "ListRow",
                  "componentProps": {
@@ -1182,19 +1182,14 @@
                      },
                      "children": [
                       {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "window.location.assign('/plm/impact/' + encodeURIComponent(item.name))"
-                        }
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "Button-52",
-                       "componentName": "Button",
+                       "componentId": "TextBlock-52",
+                       "componentName": "TextBlock",
                        "componentProps": {
-                        "label": "{{ item.title }}",
-                        "size": "sm",
-                        "variant": "ghost"
+                        "fontSize": "text-sm",
+                        "text": "{{ item.title }}"
                        }
                       }
                      ],
@@ -1230,7 +1225,7 @@
                      "mobileStyles": {
                       "display": "block"
                      },
-                     "visibilityCondition": "[item.effective_date].some((v) => v || v === 0)"
+                     "visibilityCondition": "[item.effective].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1240,7 +1235,7 @@
                      "componentName": "TextBlock",
                      "componentProps": {
                       "fontSize": "text-sm",
-                      "text": "{{ item.effective_date }}"
+                      "text": "{{ item.effective }}"
                      }
                     }
                    ],
@@ -1267,6 +1262,13 @@
                    "componentName": "ListCell"
                   }
                  ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/plm/impact/' + encodeURIComponent(item.name))"
+                  }
+                 },
                  "componentId": "ListRow-60",
                  "componentName": "ListRow",
                  "componentProps": {
@@ -1379,7 +1381,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:05.852576",
+ "modified": "2027-02-28 00:00:08.174144",
  "name": "production_planner_home",
  "page_name": "plm-planner-home",
  "page_title": "Production planner home",
