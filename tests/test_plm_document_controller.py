@@ -116,8 +116,9 @@ class TestPLMDocumentController(unittest.TestCase):
         calls = (("check_out", ()), ("check_in", ("/files/a.pdf",)), ("undo_check_out", ()))
         for action, args in calls:
             stored["checked_out_by"] = None if action == "check_out" else "eng@example.com"
-            doc = self._doc(mod, **forged)
+            doc = self._doc(mod, __islocal=1, **forged)
             getattr(doc, action)(*args)
+            self.assertNotIn("__islocal", vars(doc), action)
             self.assertEqual((doc.state, doc.external_visible), ("Draft", 0), action)
             self.assertNotIn(9, [v.version for v in doc.versions], action)
 

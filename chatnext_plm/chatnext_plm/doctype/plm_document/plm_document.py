@@ -78,6 +78,9 @@ class PLMDocument(Document):
         self.flags.for_update = True
         self.reload()
         self.flags.for_update = False
+        # reload keeps keys that are not columns; this one would turn the save into an insert.
+        self.__dict__.pop("__islocal", None)
+
     def _save_internal(self):
         self.flags.plm_internal = True
         self.save()
