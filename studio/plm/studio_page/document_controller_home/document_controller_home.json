@@ -163,7 +163,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-1",
+           "componentId": "TextBlock-31",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-xl",
@@ -174,7 +174,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-6)"
            },
-           "componentId": "TextBlock-2",
+           "componentId": "TextBlock-32",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-sm",
@@ -182,7 +182,7 @@
            }
           }
          ],
-         "componentId": "div-3",
+         "componentId": "div-33",
          "componentName": "div",
          "originalElement": "div"
         },
@@ -194,7 +194,7 @@
            "script": "call('logout').then(() => window.location.assign('/login'))"
           }
          },
-         "componentId": "Button-4",
+         "componentId": "Button-34",
          "componentName": "Button",
          "componentProps": {
           "label": "Sign out",
@@ -238,7 +238,7 @@
              "script": "window.location.assign('/desk/plm-document')"
             }
            },
-           "componentId": "Button-5",
+           "componentId": "Button-1",
            "componentName": "Button",
            "componentProps": {
             "label": "Open documents",
@@ -254,7 +254,7 @@
              "script": "window.location.assign('/desk/plm-document/new')"
             }
            },
-           "componentId": "Button-6",
+           "componentId": "Button-2",
            "componentName": "Button",
            "componentProps": {
             "label": "New document",
@@ -263,7 +263,7 @@
            }
           }
          ],
-         "componentId": "div-7",
+         "componentId": "div-3",
          "componentName": "div",
          "mobileStyles": {
           "gridTemplateColumns": "1fr 1fr"
@@ -283,7 +283,7 @@
            "baseStyles": {
             "flex": "1 1 140px"
            },
-           "componentId": "NumberCard-8",
+           "componentId": "NumberCard-4",
            "componentName": "NumberCard",
            "componentProps": {
             "title": "Stale check-outs",
@@ -292,7 +292,7 @@
            "visibilityCondition": "stale.fetched"
           }
          ],
-         "componentId": "div-9",
+         "componentId": "div-5",
          "componentName": "div",
          "originalElement": "div"
         },
@@ -309,7 +309,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-10",
+           "componentId": "TextBlock-6",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-lg",
@@ -320,7 +320,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-11",
+           "componentId": "TextBlock-7",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -355,7 +355,7 @@
                 "color": "var(--ink-gray-8)",
                 "fontWeight": "600"
                },
-               "componentId": "TextBlock-12",
+               "componentId": "TextBlock-8",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-lg",
@@ -366,7 +366,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-6)"
                },
-               "componentId": "TextBlock-13",
+               "componentId": "TextBlock-9",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-sm",
@@ -390,7 +390,7 @@
                    "script": "if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + '?')) { call('chatnext_plm.api.doccontrol.force_release_lock', {document: dataItem.name}).then(() => { toast.success('Check-out released'); stale.reload(); checkouts.reload(); unlinked.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
                   }
                  },
-                 "componentId": "Button-14",
+                 "componentId": "Button-10",
                  "componentName": "Button",
                  "componentProps": {
                   "label": "Release lock",
@@ -406,7 +406,7 @@
                    "script": "window.location.assign('/desk/plm-document/' + encodeURIComponent(dataItem.name))"
                   }
                  },
-                 "componentId": "Button-15",
+                 "componentId": "Button-11",
                  "componentName": "Button",
                  "componentProps": {
                   "label": "Open",
@@ -415,17 +415,17 @@
                  }
                 }
                ],
-               "componentId": "div-16",
+               "componentId": "div-12",
                "componentName": "div",
                "originalElement": "div"
               }
              ],
-             "componentId": "div-17",
+             "componentId": "div-13",
              "componentName": "div",
              "originalElement": "div"
             }
            ],
-           "componentId": "Repeater-18",
+           "componentId": "Repeater-14",
            "componentName": "Repeater",
            "componentProps": {
             "data": "{{ checkouts.data || [] }}",
@@ -437,7 +437,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-19",
+           "componentId": "TextBlock-15",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -449,7 +449,7 @@
            "baseStyles": {
             "color": "var(--ink-red-5)"
            },
-           "componentId": "TextBlock-20",
+           "componentId": "TextBlock-16",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -465,7 +465,7 @@
              "script": "checkouts.reload()"
             }
            },
-           "componentId": "Button-21",
+           "componentId": "Button-17",
            "componentName": "Button",
            "componentProps": {
             "label": "Try again",
@@ -475,7 +475,7 @@
            "visibilityCondition": "checkouts.error"
           }
          ],
-         "componentId": "div-22",
+         "componentId": "div-18",
          "componentName": "div",
          "originalElement": "div"
         },
@@ -492,7 +492,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-23",
+           "componentId": "TextBlock-19",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-lg",
@@ -503,7 +503,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-24",
+           "componentId": "TextBlock-20",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -538,7 +538,7 @@
                 "color": "var(--ink-gray-8)",
                 "fontWeight": "600"
                },
-               "componentId": "TextBlock-25",
+               "componentId": "TextBlock-21",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-lg",
@@ -549,7 +549,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-6)"
                },
-               "componentId": "TextBlock-26",
+               "componentId": "TextBlock-22",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-sm",
@@ -573,7 +573,7 @@
                    "script": "window.location.assign('/desk/plm-document/' + encodeURIComponent(dataItem.name))"
                   }
                  },
-                 "componentId": "Button-27",
+                 "componentId": "Button-23",
                  "componentName": "Button",
                  "componentProps": {
                   "label": "Open",
@@ -582,17 +582,17 @@
                  }
                 }
                ],
-               "componentId": "div-28",
+               "componentId": "div-24",
                "componentName": "div",
                "originalElement": "div"
               }
              ],
-             "componentId": "div-29",
+             "componentId": "div-25",
              "componentName": "div",
              "originalElement": "div"
             }
            ],
-           "componentId": "Repeater-30",
+           "componentId": "Repeater-26",
            "componentName": "Repeater",
            "componentProps": {
             "data": "{{ unlinked.data || [] }}",
@@ -604,7 +604,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-31",
+           "componentId": "TextBlock-27",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -616,7 +616,7 @@
            "baseStyles": {
             "color": "var(--ink-red-5)"
            },
-           "componentId": "TextBlock-32",
+           "componentId": "TextBlock-28",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -632,7 +632,7 @@
              "script": "unlinked.reload()"
             }
            },
-           "componentId": "Button-33",
+           "componentId": "Button-29",
            "componentName": "Button",
            "componentProps": {
             "label": "Try again",
@@ -642,7 +642,7 @@
            "visibilityCondition": "unlinked.error"
           }
          ],
-         "componentId": "div-34",
+         "componentId": "div-30",
          "componentName": "div",
          "originalElement": "div"
         }
@@ -674,7 +674,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-31 01:00:00.000000",
+ "modified": "2026-12-31 02:00:00.000000",
  "name": "document_controller_home",
  "page_name": "plm-doccontrol-home",
  "page_title": "Document controller home",

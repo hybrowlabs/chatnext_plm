@@ -10,7 +10,7 @@ from tests.fake_frappe import FrappeTest
 
 def pages():
     records = (json.loads(c) for c in studio_pages.files().values())
-    return {r["route"].strip("/"): r for r in records if r["doctype"] == "Studio Page"}
+    return {r["route"].split("/")[1]: r for r in records if r["doctype"] == "Studio Page"}
 
 
 def blocks(block):
