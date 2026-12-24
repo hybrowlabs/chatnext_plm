@@ -79,6 +79,8 @@ class TestManagerApi(ECOControllerCase):
         self.frappe.get_doc = lambda doctype, name: doc
         self.assertEqual(self.api.get_approvers(doc.name, "row1"),
                          [{"user": "kiran", "full_name": "Kiran"}])
+        doc.approvals[0].user = "kiran"  # already holds it
+        self.assertEqual(self.api.get_approvers(doc.name, "row1"), [])
         with self.assertRaises(self.frappe.ValidationError):
             self.api.get_approvers(doc.name, "nope")
 

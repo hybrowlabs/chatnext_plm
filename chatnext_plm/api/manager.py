@@ -183,7 +183,7 @@ def get_approvers(eco, approval_row):
     holders = notifications.users_by_role([row.approver_role, *eco_logic.DECIDER_ROLES])
     deciders = {u for role in eco_logic.DECIDER_ROLES for u in holders.get(role, [])}
     users = [u for u in holders.get(row.approver_role, [])
-             if u in deciders and not eco_logic.is_own_eco(u, doc.get("owner"), doc.get("requested_by"))]
+             if u in deciders and u != row.get("user") and not eco_logic.is_own_eco(u, doc.get("owner"), doc.get("requested_by"))]
     names = _names(users)
     return [{"user": u, "full_name": names[u]} for u in sorted(users, key=lambda u: names[u])]
 
