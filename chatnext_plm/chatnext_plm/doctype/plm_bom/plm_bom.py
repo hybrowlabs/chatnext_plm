@@ -43,6 +43,9 @@ class PLMBOM(Document):
 			if not frappe.flags.get("plm_adopting"):
 				self.state = "Draft"
 				self.eco = None
+				# A duplicated record carries these over and would never sync its own BOM.
+				self.erpnext_bom = self.sync_error = self.last_sync_attempt = None
+				self.sync_status, self.sync_attempts = "Not Synced", 0
 			return
 		before = self.get_doc_before_save()
 		old = before.state if before else "Draft"
