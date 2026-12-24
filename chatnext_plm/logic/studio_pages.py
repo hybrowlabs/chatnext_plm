@@ -205,9 +205,13 @@ DOC_DATA = ("stale", "documents", "outdated", "checkouts", "unconfirmed", "unlin
 RELEASE_LOCK = ("if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + "
                 "'?')) { %s }" % _call("doccontrol.force_release_lock", "{document: dataItem.name}",
                                        "Check-out released", DOC_DATA))
-RELEASE_DOCUMENT = ("if (window.confirm('Release ' + dataItem.title + '?')) { %s }"
-                    % _call("doccontrol.release", "{document: dataItem.name}", "Released",
-                            DOC_DATA))
+OPEN_DOCUMENT_RELEASE = ("window.location.assign('/%s/document-release/' + "
+                         "encodeURIComponent(dataItem.name))" % APP)
+RELEASE_DOCUMENT = ("if (window.confirm('Release ' + subject.data.title + '?')) { "
+                    "call('%sdoccontrol.release', {document: route.params.name})"
+                    ".then(() => window.location.assign('/%s/doccontrol'))"
+                    ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+                    % (API, APP))
 SHARE_CURRENT = ("if (window.confirm('Share ' + dataItem.current_revision + ' with ' + "
                  "dataItem.user + '?')) { %s }"
                  % _call("doccontrol.share",
@@ -307,8 +311,8 @@ SPECS = {
         lists=[_listing("documents", "To release", "documents.data", "name",
                         "{{ dataItem.title }}",
                         "{{ dataItem.doc_type }} · version {{ dataItem.version }}",
-                        "No draft is ready to release", "plm-document",
-                        buttons=[("Release", "subtle", RELEASE_DOCUMENT, None)]),
+                        "No draft is ready to release",
+                        buttons=[("Review and release", "subtle", OPEN_DOCUMENT_RELEASE, None)]),
                _listing("outdated", "Suppliers holding an older revision", "outdated.data", "row",
                         "{{ dataItem.part_number }} · {{ dataItem.title }}",
                         "{{ dataItem.user }} has {{ dataItem.shared_revision }}",
@@ -906,6 +910,33 @@ class _Page:
             "{{ dataItem.ok ? 'OK' : 'Open' }}", "No checks"))
         return [actions, head, blockers, changes, checks]
 
+    def document_release_body(self):
+        def fact(text, condition, size="text-sm", color=MUTED):
+            return self.text(text, size, color, visibilityCondition=condition)
+
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        failed = self.load_error(
+            "subject", "Could not load this document. It may not exist, or you may not see it.")
+        head = fact("{{ subject.data?.title }}, version {{ subject.data?.version }} · "
+                    "{{ subject.data?.state }}", "subject.data", "text-lg", INK)
+        part = fact("{{ subject.data?.part }}", "subject.data?.part")
+        file = self.box([
+            fact("{{ subject.data?.file_name }}", "subject.data", "text-base", INK),
+            fact("{{ Math.ceil((subject.data?.size_bytes || 0) / 1024) }} KB, checked in by "
+                 "{{ subject.data?.checked_in_by }}", "subject.data?.checked_in_by"),
+            self.box([self.button(
+                "Open file", "outline",
+                "window.open(encodeURI(subject.data.file).replaceAll('#', '%23'))")],
+                direction="row"),
+        ], gap="4px", extra={"visibilityCondition": "subject.data?.file"})
+        # Our own component, studio/plm/components/CadView.vue: models and drawings only.
+        model = self.block("CadView", {"documents": (
+            "{{ subject.data ? [{name: subject.data.document, title: subject.data.title, "
+            "file: subject.data.file}] : [] }}")}, isCustomVueComponent=True)
+        seen = fact("Visible to suppliers: {{ subject.data?.external_visible ? 'Yes' : 'No' }}",
+                    "subject.data")
+        return [back, failed, head, part, file, model, seen]
+
     def approver_choices(self):
         """Who can take the approval of the card that was opened."""
         choose = self.button("{{ dataItem.full_name }}", "outline", REASSIGN)
@@ -1134,6 +1165,18 @@ def _request_record():
         [("reason", "String", "")])
 
 
+def _document_release_record():
+    page = _Page()
+    release = page.button("Release", "solid", RELEASE_DOCUMENT,
+                          visibilityCondition="subject.data?.state === 'Draft'")
+    blocks = page.shell("doccontrol", "Release document", "Check the file before it is released.",
+                        page.document_release_body(), [release])
+    return _record(
+        "Document release", "plm-document-release", "/document-release/:name", blocks,
+        {"subject": ("doccontrol.get_release_document", {"document": "{{ route.params.name }}"})},
+        [])
+
+
 def _new_change_record():
     page = _Page()
     blocks = page.shell("engineer", "Raise change", "Say what has to change and why.",
@@ -1213,7 +1256,7 @@ def files():
     for page in [_page_record(who) for who in persona.PERSONAS] + [
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(),
-            _request_record()] + [
+            _request_record(), _document_release_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}

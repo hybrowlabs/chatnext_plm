@@ -18,6 +18,10 @@ def page_of(key):
     return next(p for p in pages().values() if p["page_name"] == home)
 
 
+def named_page(name):
+    return next(p for p in pages().values() if p["page_name"] == name)
+
+
 def named(page, component):
     return [b for b in blocks(page) if b["componentName"] == component]
 
@@ -65,8 +69,11 @@ class TestDocumentControllerHome(unittest.TestCase):
         self.scripts = " ".join(scripts(self.page))
 
     def test_releases_a_waiting_document_after_confirming(self):
-        self.assertIn("Release", labels(self.page))
-        self.assertIn("chatnext_plm.api.doccontrol.release'", self.scripts)
+        self.assertIn("/plm/document-release/", self.scripts)
+        page = named_page("plm-document-release")
+        self.assertIn("Release", labels(page))
+        (release,) = [s for s in scripts(page) if "chatnext_plm.api.doccontrol.release'" in s]
+        self.assertIn("window.confirm", release)
 
     def test_shares_the_current_revision_with_a_supplier_left_behind(self):
         self.assertIn("chatnext_plm.api.doccontrol.share'", self.scripts)
