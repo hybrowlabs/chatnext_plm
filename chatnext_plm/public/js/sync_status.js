@@ -31,7 +31,8 @@
 		refresh(frm) {
 			add_retry(frm);
 			if (frm.doc.sync_status === "Failed" && frm.doc.sync_error) {
-				frm.dashboard.set_headline(__("Sync failed: {0}", [frappe.utils.escape_html(frm.doc.sync_error)]));
+				// Without a tag the desk inserts this as text and the entities would show.
+				frm.dashboard.set_headline(`<div>${__("Sync failed: {0}", [frappe.utils.escape_html(frm.doc.sync_error)])}</div>`);
 			}
 		},
 	});

@@ -17,6 +17,9 @@ DOCTYPES = ("PLM Item Revision", "PLM BOM")
 # Loads the script with a stubbed desk, runs refresh for one DocType and clicks what it added.
 HARNESS = r"""
 const [script, scenario] = process.argv.slice(1);
+// The desk puts a headline without any tag in as plain text, so entities would show literally.
+const shown = (h) => /<[a-z][^>]*>/i.test(h)
+  ? h.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">") : h;
 const { doctype, status, dirty = false, roles = [] } = JSON.parse(scenario);
 const seen = { buttons: [], calls: [], headlines: [], messages: [], reloads: 0 };
 const handlers = {};
@@ -30,10 +33,10 @@ global.frappe = {
 };
 const clicks = [];
 const frm = {
-  doctype, doc: { name: "X-1", sync_status: status, sync_error: "No <group>" },
+  doctype, fields_dict: {}, set_query: () => {}, set_df_property: () => {}, doc: { name: "X-1", sync_status: status, sync_error: "No <group>" },
   is_new: () => false, is_dirty: () => dirty,
   reload_doc: () => { seen.reloads += 1; },
-  dashboard: { set_headline: (h) => seen.headlines.push(h) },
+  dashboard: { set_headline: (h) => seen.headlines.push(shown(h)) },
   add_custom_button: (label, fn) => { seen.buttons.push(label); clicks.push(fn); },
 };
 require(script);
@@ -44,8 +47,8 @@ Promise.all(clicks.map((fn) => fn())).then(() => console.log(JSON.stringify(seen
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class TestSyncForm(unittest.TestCase):
-    def run_form(self, **scenario):
-        script = APP / hooks.doctype_js[scenario["doctype"]]
+    def run_form(self, script=None, **scenario):
+        script = APP / (script or hooks.doctype_js[scenario["doctype"]])
         out = subprocess.run(["node", "-e", HARNESS, str(script), json.dumps(scenario)],
                              capture_output=True, text=True, check=True).stdout
         return json.loads(out)
@@ -70,8 +73,13 @@ class TestSyncForm(unittest.TestCase):
 
     def test_bom_shows_why_it_failed(self):
         # The part form already has its own headline.
-        for doctype, expected in (("PLM BOM", ["Sync failed: No &lt;group>"]), ("PLM Item Revision", [])):
+        for doctype, expected in (("PLM BOM", ["Sync failed: No <group>"]), ("PLM Item Revision", [])):
             self.assertEqual(self.run_form(doctype=doctype, status="Failed")["headlines"], expected)
+
+    def test_part_shows_why_it_failed(self):
+        script = "chatnext_plm/doctype/plm_item_revision/plm_item_revision.js"
+        seen = self.run_form(script, doctype="PLM Item Revision", status="Failed")
+        self.assertEqual(seen["headlines"], ["Sync failed: No <group>"])
 
 
 if __name__ == "__main__":
