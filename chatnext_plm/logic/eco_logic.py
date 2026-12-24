@@ -5,6 +5,7 @@
 
 Controllers in the PLM ECO DocType call these functions; nothing here imports frappe.
 """
+from chatnext_plm.logic.effectivity import order_key
 
 DRAFT = "Draft"
 SUBMITTED = "Submitted"
@@ -105,8 +106,9 @@ def effectivity_errors(eco):
 		start, end = EFFECTIVITY_RANGES[mode]
 		if not eco.get(start):
 			problems.append(f"{mode} effectivity needs a start")
-		elif mode == "Date" and eco.get(end) and str(eco[end]) < str(eco[start]):
-			problems.append("Effective To cannot be before Effective From")
+		elif eco.get(end) and order_key(eco[end]) < order_key(eco[start]):
+			label = "Effective" if mode == "Date" else mode
+			problems.append(f"{label} To cannot be before {label} From")
 	return problems
 
 
