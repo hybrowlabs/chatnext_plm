@@ -16,7 +16,9 @@ READERS = ROLES + ("PLM Approver", "PLM Quality Manager", "PLM Planner", "PLM Do
 UNFINISHED = tuple(s for s in eco_logic.STATES
                    if s not in (eco_logic.RELEASED, eco_logic.CANCELLED))
 # What an engineer types on a part; everything else is set by the server.
-PART_FIELDS = ("title", "description", "item_group", "stock_uom")
+PART_FIELDS = ("title", "description", "item_group", "stock_uom", "part_class", "class_attributes",
+               "lifecycle_phase", "iteration", "source_type", "company", "mass_kg", "material_spec",
+               "finish", "metadata_json")
 NEW_PART_FIELDS = ("part_number", "revision_scheme")
 
 

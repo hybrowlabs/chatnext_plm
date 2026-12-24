@@ -186,12 +186,47 @@ def get_approvers(eco, approval_row):
                 if r.name == approval_row and r.decision == eco_logic.PENDING), None)
     if not row:
         frappe.throw(_("No such pending approval row"))
-    holders = notifications.users_by_role([row.approver_role, *eco_logic.DECIDER_ROLES])
-    deciders = {u for role in eco_logic.DECIDER_ROLES for u in holders.get(role, [])}
-    users = [u for u in holders.get(row.approver_role, [])
-             if u in deciders and u != row.get("user") and not eco_logic.is_own_eco(u, doc.get("owner"), doc.get("requested_by"))]
+    users = _eligible(row.approver_role, row.get("user"), doc.get("owner"), doc.get("requested_by"))
+    return [{"user": u, "full_name": name} for u, name in users]
+
+
+def _eligible(role, current, owner, requested_by):
+    """(user, full name) of everyone a pending approval of ``role`` can be moved to."""
+    holders = notifications.users_by_role([role, *eco_logic.DECIDER_ROLES])
+    deciders = {u for r in eco_logic.DECIDER_ROLES for u in holders.get(r, [])}
+    users = [u for u in holders.get(role, [])
+             if u in deciders and u != current and not eco_logic.is_own_eco(u, owner, requested_by)]
     names = _names(users)
-    return [{"user": u, "full_name": names[u]} for u in sorted(users, key=lambda u: names[u])]
+    return sorted(((u, names[u]) for u in users), key=lambda pair: pair[1])
+
+
+@frappe.whitelist()
+def get_pending_approvals():
+    """The open approvals of changes that have waited too long, each with who could take it."""
+    require_roles(*ROLES)
+    stuck = {e["name"]: e for e in persona.aging(_open_ecos(), now(), AGING_DAYS)
+             if e["state"] == "In Approval"}
+    authors = {e["name"]: e for e in frappe.get_all(
+        "PLM ECO", filters={"name": ["in", list(stuck) or [""]]},
+        fields=["name", "owner", "requested_by"])}
+    rows = []
+    for row in frappe.get_all(
+            "PLM ECO Approval",
+            filters={"parent": ["in", list(stuck) or [""]], "parenttype": "PLM ECO"},
+            fields=["name", "parent", "approver_role", "user", "decision"]):
+        if (row.get("decision") or eco_logic.PENDING) != eco_logic.PENDING:
+            continue
+        eco, author = row["parent"], authors.get(row["parent"], {})
+        users = _eligible(row["approver_role"], row.get("user"), author.get("owner"),
+                          author.get("requested_by"))
+        current = row.get("user")
+        rows.append({
+            "eco": eco, "row": row["name"], "title": stuck[eco]["title"],
+            "days_waiting": stuck[eco]["days_waiting"], "role": row["approver_role"],
+            "waiting_on": _names([current]).get(current, row["approver_role"]),
+            "approvers": [{"eco": eco, "row": row["name"], "user": u, "full_name": name}
+                          for u, name in users]})
+    return sorted(rows, key=lambda r: -r["days_waiting"])
 
 
 @frappe.whitelist()

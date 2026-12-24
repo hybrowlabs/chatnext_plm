@@ -67,6 +67,26 @@ class TestManagerApi(ECOControllerCase):
         self.assertEqual([(r["name"], r["by"]) for r in today["in_review"]], [("F-A", "Asha")])
         self.assertEqual(today["counts"], {"ready": 1, "stuck": 0, "failed_syncs": 1})
 
+    def test_pending_approvals_of_stuck_changes_list_who_can_take_them(self):
+        self.frappe.tables["Has Role"] = [
+            {"role": role, "parent": user, "parenttype": "User"} for role, user in
+            (("Design Lead", "asha"), ("Design Lead", "kiran"), ("Design Lead", "meera"),
+             ("PLM Approver", "asha"), ("PLM Approver", "kiran"), ("PLM Approver", "meera"))]
+        old, fresh = NOW.replace(year=NOW.year - 1), NOW
+        self.frappe.tables["PLM ECO"] = [
+            {"name": name, "title": name, "state": "In Approval", "submitted_on": when,
+             "modified": when, "owner": "asha", "requested_by": "asha"}
+            for name, when in (("E1", old), ("E2", fresh))]
+        self.frappe.tables["PLM ECO Approval"] = [
+            {"name": parent + "-r", "parent": parent, "parenttype": "PLM ECO",
+             "approver_role": "Design Lead", "user": "kiran", "decision": "Pending"}
+            for parent in ("E1", "E2")]
+        rows = self.api.get_pending_approvals()
+        self.assertEqual([(r["eco"], r["row"], r["waiting_on"]) for r in rows],
+                         [("E1", "E1-r", "Kiran")])
+        self.assertEqual(rows[0]["approvers"],
+                         [{"eco": "E1", "row": "E1-r", "user": "meera", "full_name": "Meera"}])
+
     def test_approvers_must_hold_the_role_be_able_to_decide_and_not_be_the_author(self):
         self.frappe.tables["Has Role"] = [
             {"role": role, "parent": user, "parenttype": "User"} for role, user in
