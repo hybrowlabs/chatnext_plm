@@ -311,6 +311,14 @@ def remind_aging_approvals():
 	if days <= 0:
 		return
 	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval"}, fields=["name", "title", "state", "submitted_on", "modified"])
+	approvals = {}
+	for a in frappe.get_all(
+		"PLM ECO Approval",
+		filters={"parent": ["in", [r["name"] for r in rows] or [""]], "parenttype": "PLM ECO"},
+		fields=["parent", "approver_role", "decision", "stage", "decided_on"]):
+		approvals.setdefault(a["parent"], []).append(a)
+	for r in rows:
+		r["asked_on"] = eco_logic.asked_on(r, approvals.get(r["name"], []))
 	for r in notify.aging_approvals(rows, now_datetime(), days):
 		eco = frappe.get_doc("PLM ECO", r["name"])
 		users = _who_can_decide(eco)

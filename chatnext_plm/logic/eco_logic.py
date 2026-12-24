@@ -215,6 +215,18 @@ def validate_affected_items(items):
 	return problems
 
 
+def asked_on(eco, approvals):
+    """When the approvers who can decide now were asked: at the last decision of an
+    earlier stage, else at submission. Decisions from before a resubmission do not count."""
+    since = waiting_since(eco)
+    current = current_rows(approvals)
+    if not current:
+        return since
+    return max([since, *(r["decided_on"] for r in approvals
+                         if _stage(r) < _stage(current[0]) and r.get("decided_on")
+                         and r["decided_on"] > since)])
+
+
 def waiting_since(record):
     """When the current wait began. An ECO in approval has waited since it was
     submitted: each decision saves it, so ``modified`` would restart the clock."""

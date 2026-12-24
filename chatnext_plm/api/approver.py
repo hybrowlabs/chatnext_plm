@@ -20,8 +20,9 @@ def _waiting_ecos(user, roles):
             continue
         rows = frappe.get_all(
             "PLM ECO Approval", filters={"parent": eco["name"], "parenttype": "PLM ECO"},
-            fields=["approver_role", "user", "decision", "stage"])
+            fields=["approver_role", "user", "decision", "stage", "decided_on"])
         if persona.pending_rows_for(rows, user, roles):
+            eco["asked_on"] = eco_logic.asked_on(eco, rows)
             names.append(eco)
     return names
 
@@ -52,7 +53,8 @@ def _changes(eco):
 @frappe.whitelist()
 def get_queue():
     require_roles(*ROLES)
-    rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0)
+    rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0,
+                         since_field="asked_on")
     for eco in rows:
         eco["changes"] = _changes(eco["name"])
     return rows
@@ -158,5 +160,6 @@ def card_waiting_for_me(filters=None):
 @frappe.whitelist()
 def card_oldest_waiting_days(filters=None):
     require_roles(*ROLES)
-    rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0)
+    rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0,
+                         since_field="asked_on")
     return {"value": rows[0]["days_waiting"] if rows else 0, "fieldtype": "Int"}
