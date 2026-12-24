@@ -571,7 +571,8 @@ def _once(script, done):
             "toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }" % (script, done))
 
 
-CREATE_PART = _once(
+# The server's own refusal for a missing title names the DocType, so the field says it first.
+CREATE_PART = "if (!title.value.trim()) { tried.value = '1' } else { %s }" % _once(
     "call('%sengineer.save_part', {values: {part_number: part_number.value, title: title.value, "
     "stock_uom: stock_uom.value, item_group: item_group.value, description: description.value}})"
     % API,
@@ -1152,7 +1153,8 @@ class _Page:
 
     def new_part_body(self):
         form = self.box([
-            self.field("TextInput", "title", label="Title", size="lg"),
+            self.field("TextInput", "title", label="Title", size="lg", required=True,
+                       error="{{ tried && !title.trim() ? 'Enter a title' : '' }}"),
             self.field("TextInput", "part_number",
                        label="Part number (leave empty to number it for you)", size="lg"),
             self.field("Select", "stock_uom", label="Unit",
@@ -2102,7 +2104,8 @@ def _new_part_record():
         "New part", "plm-new-part", "/new-part", blocks,
         {"options": ("engineer.get_new_part_options", None)},
         [(name, "String", "Nos" if name == "stock_uom" else "")
-         for name in ("title", "part_number", "stock_uom", "item_group", "description", "saving")])
+         for name in ("title", "part_number", "stock_uom", "item_group", "description", "saving",
+                      "tried")])
 
 
 def _bom_editor_record():
