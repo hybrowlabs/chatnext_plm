@@ -157,7 +157,7 @@
              "componentId": "SidebarItem-68",
              "componentName": "SidebarItem",
              "componentProps": {
-              "active": "{{ dataItem.key === 'engineer' }}",
+              "active": "{{ dataItem.key === 'plm-document' }}",
               "icon": "{{ dataItem.icon }}",
               "label": "{{ dataItem.label }}",
               "suffix": "{{ counts.data?.[dataItem.key] > 99 ? '99+' : String(counts.data?.[dataItem.key] || '') }}"
@@ -330,7 +330,7 @@
             },
             {
              "baseStyles": {
-              "color": "{{ dataItem.key === 'engineer' || dataItem.covers?.includes('engineer') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
+              "color": "{{ dataItem.key === 'plm-document' || dataItem.covers?.includes('plm-document') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
               "whiteSpace": "nowrap"
              },
              "componentId": "TextBlock-80",
@@ -417,7 +417,7 @@
          "componentId": "Breadcrumbs-3",
          "componentName": "Breadcrumbs",
          "componentProps": {
-          "items": "{{ [{ label: 'Parts', route: '/parts' }, { label: document.data?.title || route.params.name, route: route.path }] }}"
+          "items": "{{ [{ label: 'Documents', route: '/documents' }, { label: document.data?.title || route.params.name, route: route.path }] }}"
          }
         },
         {
@@ -1297,7 +1297,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:16.767755",
+ "modified": "2027-02-28 00:00:17.136332",
  "name": "document_check_in",
  "page_name": "plm-document-check-in",
  "page_title": "Document check-in",

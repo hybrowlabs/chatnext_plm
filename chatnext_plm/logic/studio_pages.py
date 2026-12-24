@@ -1356,7 +1356,8 @@ class _Page:
                            visibilityCondition="document.data?.can_check_out")
         cancel = self.button("Cancel check-out", "subtle", _document_call("undo_check_out"),
                              visibilityCondition="document.data?.can_check_in")
-        return (self.crumbs(PARTS_CRUMB, ("document.data?.title || route.params.name", "route.path")),
+        return (self.crumbs(("'Documents'", "'/documents'"),
+                            ("document.data?.title || route.params.name", "route.path")),
                 [cancel, take])
 
     def document_body(self):
@@ -2058,8 +2059,12 @@ class _Page:
                           menu=actions[1:])
 
     def shell(self, current, heading, body, actions=(), title=None, menu=()):
-        """Side bar, then the page header with the page's actions above the body."""
+        """Side bar, then the page header with the page's actions above the body.
+
+        current is the key of the menu entry to mark: a record's page marks its list.
+        """
         narrow = {"mobileStyles": {"padding": "16px 12px"}}
+        is_list = title is None and current in LIBRARY_PAGES
         title = title or self.text(heading, "text-xl", styles={"fontWeight": "600"})
         # On phones the main action is at the foot and the others are in a menu.
         # An action already hidden there is one the page places for phones itself.
@@ -2079,7 +2084,7 @@ class _Page:
                          direction="row", alignItems="center", width="auto",
                          extra={"mobileStyles": {"margin": "0 0 0 auto"}})
         header = [title, buttons, menus]
-        if current in LIBRARY_PAGES:
+        if is_list:
             body = [self.library_row(current), *body]
         main = [
             self.block("header", children=header, mobileStyles={"padding": "8px 12px"}, styles={
@@ -2121,7 +2126,7 @@ def _page_record(who):
 def _part_record():
     page = _Page()
     crumbs, actions = page.part_header()
-    blocks = page.shell("part", "Part", page.part_body(), actions, crumbs)
+    blocks = page.shell("plm-item-revision", "Part", page.part_body(), actions, crumbs)
     return _record(
         "Part", "plm-part", "/part/:name", blocks,
         {"part": ("engineer.get_part", {"name": "{{ route.params.name }}"}),
@@ -2132,7 +2137,7 @@ def _part_record():
 def _compare_record():
     page = _Page()
     crumbs = page.crumbs(PARTS_CRUMB, _part_crumb("route.params.name"), ("'Compare BOM'", "route.path"))
-    blocks = page.shell("part", "Compare BOM", page.compare_body(), title=crumbs)
+    blocks = page.shell("plm-item-revision", "Compare BOM", page.compare_body(), title=crumbs)
     return _record(
         "Compare", "plm-compare", "/compare/:name", blocks,
         {"compare": ("engineer.get_compare", {"item_revision": "{{ route.params.name }}"})},
@@ -2254,7 +2259,7 @@ def _work_orders_record():
 def _new_change_record():
     page = _Page()
     crumbs, actions = page.new_change_header()
-    blocks = page.shell("engineer", "Raise change",
+    blocks = page.shell("plm-eco", "Raise change",
                         page.new_change_body(), actions, crumbs)
     return _record(
         "New change", "plm-new-change", "/new-change/:name", blocks,
@@ -2277,7 +2282,7 @@ def _parts_record():
 def _new_part_record():
     page = _Page()
     crumbs, actions = page.new_part_header()
-    blocks = page.shell("engineer", "New part",
+    blocks = page.shell("plm-item-revision", "New part",
                         page.new_part_body(), actions, crumbs)
     return _record(
         "New part", "plm-new-part", "/new-part", blocks,
@@ -2292,7 +2297,7 @@ def _bom_editor_record():
     crumbs = page.crumbs(PARTS_CRUMB,
                          _part_crumb("part.data?.part?.part_number || route.params.name"),
                          ("'BOM'", "route.path"))
-    blocks = page.shell("engineer", "Edit BOM",
+    blocks = page.shell("plm-item-revision", "Edit BOM",
                         page.bom_editor_body(), title=crumbs)
     return _record(
         "BOM editor", "plm-bom-editor", "/bom/:name", blocks,
@@ -2307,7 +2312,7 @@ def _bom_editor_record():
 def _document_record():
     page = _Page()
     crumbs, actions = page.document_header()
-    blocks = page.shell("engineer", "Check-in",
+    blocks = page.shell("plm-document", "Check-in",
                         page.document_body(), actions, crumbs)
     return _record(
         "Document check-in", "plm-document-check-in", "/document/:name", blocks,
@@ -2317,7 +2322,7 @@ def _document_record():
 def _edit_part_record():
     page = _Page()
     crumbs, actions = page.edit_part_header()
-    blocks = page.shell("engineer", "Edit part",
+    blocks = page.shell("plm-item-revision", "Edit part",
                         page.edit_part_body(), actions, crumbs)
     return _record("Edit part", "plm-edit-part", "/edit-part/:name", blocks, {}, [])
 
@@ -2325,7 +2330,7 @@ def _edit_part_record():
 def _add_document_record():
     page = _Page()
     crumbs, actions = page.add_document_header()
-    blocks = page.shell("engineer", "Add document",
+    blocks = page.shell("plm-item-revision", "Add document",
                         page.add_document_body(), actions, crumbs)
     return _record(
         "Add document", "plm-add-document", "/add-document/:name", blocks, {},
@@ -2336,7 +2341,7 @@ def _add_document_record():
 def _change_record():
     page = _Page()
     crumbs, actions = page.change_header()
-    blocks = page.shell("engineer", "Change",
+    blocks = page.shell("plm-eco", "Change",
                         page.change_body(), actions, crumbs)
     return _record(
         "Change", "plm-change", "/change/:name", blocks,
