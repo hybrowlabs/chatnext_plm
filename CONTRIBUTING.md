@@ -17,8 +17,8 @@ Say in the PR what failed before the change.
 
 ## Roadmap
 
-Every PR adds a line under "Progress log" in `docs/04-roadmap.md` and updates the milestone and
-backlog statuses it changes. If two branches add lines, keep both when merging `main`.
+Every PR adds `docs/progress/<issue>.md`, one line `M<n>: what changed`, and updates the milestone
+and backlog statuses it changes in `docs/04-roadmap.md`. One file per issue avoids merge conflicts.
 
 ## Before opening a PR
 

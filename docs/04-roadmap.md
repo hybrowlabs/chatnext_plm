@@ -52,6 +52,4 @@ B1 precedes everything. B4 → B7 → B10 → B14/B15. B2 precedes B11. B16 prec
 
 ## Progress log
 
-Every pull request adds one line at the end, `- M<n> (#<issue>): what changed`, and updates the statuses above when they change. A test fails if a change adds no line.
-
-- M6 (#303): milestone and backlog statuses added to this page.
+Every pull request adds `docs/progress/<issue>.md`, one line `M<n>: what changed`, and updates the statuses above when they change. A test fails if a change brings no such file. See [docs/progress](progress/).

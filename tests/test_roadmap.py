@@ -22,13 +22,9 @@ def rows(text, first_cell):
     return out
 
 
-def log_lines(text):
-    return [l for l in text.partition("## Progress log")[2].splitlines() if l.startswith("- ")]
-
-
-def needs_update(changed, old, new):
-    """True when files changed but the roadmap gained no progress line."""
-    return bool(changed) and not set(log_lines(new)) - set(log_lines(old))
+def needs_update(changed, added):
+    """True when files changed but no progress file came with them."""
+    return bool(changed) and not any(re.fullmatch(r"docs/progress/\d+\.md", p) for p in added)
 
 
 def git(*args):
@@ -60,21 +56,23 @@ class TestStatuses(unittest.TestCase):
             self.assertEqual(status, expected, name)
             self.assertEqual(remaining == "—", status == "Done", "%s: say what remains" % name)
 
-    def test_every_progress_line_names_a_milestone(self):
+    def test_every_progress_file_names_a_milestone(self):
         names = {r[0] for r in self.milestones}
-        self.assertTrue(log_lines(self.text))
-        for line in log_lines(self.text):
-            found = re.match(r"- (M\d+) \(#\d+\): \S", line)
-            self.assertTrue(found and found.group(1) in names, line)
+        files = sorted((ROOT / "docs/progress").glob("*.md"))
+        self.assertTrue(files)
+        for path in files:
+            found = re.fullmatch(r"(M\d+): \S.*\n?", path.read_text())
+            self.assertRegex(path.name, r"^\d+\.md$")
+            self.assertTrue(found and found.group(1) in names,
+                            "%s: one line, 'M<n>: what changed'" % path.name)
 
 
 class TestEveryChangeUpdatesTheRoadmap(unittest.TestCase):
     def test_rule(self):
-        old, new = "## Progress log\n- M1 (#1): a\n", "## Progress log\n- M1 (#1): a\n- M1 (#2): b\n"
-        self.assertFalse(needs_update([], old, old))
-        self.assertTrue(needs_update(["x.py"], old, old))
-        self.assertTrue(needs_update([ROADMAP], old, old.replace("## ", "note\n## ")))
-        self.assertFalse(needs_update(["x.py", ROADMAP], old, new))
+        self.assertFalse(needs_update([], []))
+        self.assertTrue(needs_update(["x.py"], []))
+        self.assertTrue(needs_update(["x.py", ROADMAP], ["docs/progress/notes.md"]))
+        self.assertFalse(needs_update(["x.py"], ["docs/progress/12.md"]))
 
     def test_this_change(self):
         base_ref = os.environ.get("GITHUB_BASE_REF")
@@ -83,10 +81,11 @@ class TestEveryChangeUpdatesTheRoadmap(unittest.TestCase):
             # CI must not pass by failing to look; a copy without history has nothing to compare.
             self.assertFalse(base_ref, "cannot compare with %s; see scripts/check.sh" % base_ref)
             self.skipTest("no origin/main to compare with")
-        changed = (git("diff", "--name-only", base) + git("ls-files", "--others", "--exclude-standard")).split()
-        old = git("show", "%s:%s" % (base, ROADMAP)) or ""
-        self.assertFalse(needs_update(changed, old, (ROOT / ROADMAP).read_text()),
-                         "add a line under 'Progress log' in %s and update the statuses" % ROADMAP)
+        untracked = git("ls-files", "--others", "--exclude-standard").split()
+        changed = git("diff", "--name-only", base).split() + untracked
+        added = git("diff", "--name-only", "--diff-filter=AM", base).split() + untracked
+        self.assertFalse(needs_update(changed, added),
+                         "add docs/progress/<issue>.md and update the statuses in %s" % ROADMAP)
 
 
 if __name__ == "__main__":
