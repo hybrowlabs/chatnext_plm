@@ -21,12 +21,18 @@ def _send(**message):
 		frappe.log_error(title="PLM notification failed: %s" % message.get("reference_name"))
 
 
+def linked(text, doctype, name):
+	"""A mail body: the text, then a link to the record."""
+	return '%s<br><a href="%s">%s</a>' % (
+		escape(text), escape(frappe.utils.get_url_to_form(doctype, name)), escape(name))
+
+
 def tell_holder(document, title, holder):
 	"""Say that someone else ended this user's check-out of a PLM Document."""
 	if not holder or holder == frappe.session.user:
 		return
 	subject = notify.check_out_ended_subject(document, title, frappe.session.user)
-	_send(recipients=[holder], subject=subject, message=subject,
+	_send(recipients=[holder], subject=subject, message=linked(subject, "PLM Document", document),
 		reference_doctype="PLM Document", reference_name=document)
 
 
@@ -172,7 +178,7 @@ def remind_aging_approvals():
 			_send(
 				recipients=users,
 				subject="Reminder: " + notify.approval_subject(eco.name, eco.title),
-				message=notify.approval_subject(eco.name, eco.title),
+				message=linked(notify.approval_subject(eco.name, eco.title), eco.doctype, eco.name),
 				reference_doctype=eco.doctype,
 				reference_name=eco.name,
 			)
@@ -200,7 +206,7 @@ def remind_stale_checkouts():
 			recipients=[r["checked_out_by"]],
 			cc=[m for m in managers if m != r["checked_out_by"]],
 			subject=subject,
-			message=subject,
+			message=linked(subject, "PLM Document", r["name"]),
 			reference_doctype="PLM Document",
 			reference_name=r["name"],
 		)
