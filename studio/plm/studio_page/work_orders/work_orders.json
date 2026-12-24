@@ -655,7 +655,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.production_item].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -710,7 +711,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.qty].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -746,7 +748,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.planned].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -905,7 +908,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:00.000000",
+ "modified": "2027-02-28 00:00:01.878468",
  "name": "work_orders",
  "page_name": "plm-work-orders",
  "page_title": "Work orders",

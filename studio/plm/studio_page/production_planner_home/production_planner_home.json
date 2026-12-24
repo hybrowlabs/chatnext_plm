@@ -800,7 +800,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.item_code].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -836,7 +837,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.open_work_orders].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -872,7 +874,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.on_hand, item.uom].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1198,7 +1201,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.effective_date].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1374,7 +1378,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:00.000000",
+ "modified": "2027-02-28 00:00:01.660864",
  "name": "production_planner_home",
  "page_name": "plm-planner-home",
  "page_title": "Production planner home",
