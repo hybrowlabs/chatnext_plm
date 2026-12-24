@@ -140,7 +140,7 @@
              "componentId": "SidebarItem-186",
              "componentName": "SidebarItem",
              "componentProps": {
-              "active": "{{ dataItem.key === 'part' }}",
+              "active": "{{ dataItem.key === 'plm-item-revision' }}",
               "icon": "{{ dataItem.icon }}",
               "label": "{{ dataItem.label }}",
               "suffix": "{{ counts.data?.[dataItem.key] > 99 ? '99+' : String(counts.data?.[dataItem.key] || '') }}"
@@ -313,7 +313,7 @@
             },
             {
              "baseStyles": {
-              "color": "{{ dataItem.key === 'part' || dataItem.covers?.includes('part') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
+              "color": "{{ dataItem.key === 'plm-item-revision' || dataItem.covers?.includes('plm-item-revision') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
               "whiteSpace": "nowrap"
              },
              "componentId": "TextBlock-197",
@@ -2825,7 +2825,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:16.369322",
+ "modified": "2027-02-28 00:00:17.316910",
  "name": "part",
  "page_name": "plm-part",
  "page_title": "Part",

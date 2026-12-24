@@ -140,7 +140,7 @@
              "componentId": "SidebarItem-57",
              "componentName": "SidebarItem",
              "componentProps": {
-              "active": "{{ dataItem.key === 'part' }}",
+              "active": "{{ dataItem.key === 'plm-item-revision' }}",
               "icon": "{{ dataItem.icon }}",
               "label": "{{ dataItem.label }}",
               "suffix": "{{ counts.data?.[dataItem.key] > 99 ? '99+' : String(counts.data?.[dataItem.key] || '') }}"
@@ -313,7 +313,7 @@
             },
             {
              "baseStyles": {
-              "color": "{{ dataItem.key === 'part' || dataItem.covers?.includes('part') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
+              "color": "{{ dataItem.key === 'plm-item-revision' || dataItem.covers?.includes('plm-item-revision') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
               "whiteSpace": "nowrap"
              },
              "componentId": "TextBlock-68",
@@ -1084,7 +1084,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-03-06 00:00:12.724926",
+ "modified": "2027-03-06 00:00:13.803436",
  "name": "compare",
  "page_name": "plm-compare",
  "page_title": "Compare",

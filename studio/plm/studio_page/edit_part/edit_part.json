@@ -140,7 +140,7 @@
              "componentId": "SidebarItem-17",
              "componentName": "SidebarItem",
              "componentProps": {
-              "active": "{{ dataItem.key === 'engineer' }}",
+              "active": "{{ dataItem.key === 'plm-item-revision' }}",
               "icon": "{{ dataItem.icon }}",
               "label": "{{ dataItem.label }}",
               "suffix": "{{ counts.data?.[dataItem.key] > 99 ? '99+' : String(counts.data?.[dataItem.key] || '') }}"
@@ -313,7 +313,7 @@
             },
             {
              "baseStyles": {
-              "color": "{{ dataItem.key === 'engineer' || dataItem.covers?.includes('engineer') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
+              "color": "{{ dataItem.key === 'plm-item-revision' || dataItem.covers?.includes('plm-item-revision') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
               "whiteSpace": "nowrap"
              },
              "componentId": "TextBlock-28",
@@ -581,7 +581,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:11.385293",
+ "modified": "2027-02-28 00:00:12.294948",
  "name": "edit_part",
  "page_name": "plm-edit-part",
  "page_title": "Edit part",

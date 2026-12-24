@@ -39,22 +39,47 @@ class TestNavigationOnThePages(unittest.TestCase):
                         and "'library'" not in b["componentProps"]["data"]]
                 self.assertEqual(len(menu), 2)  # the side bar, and the tabs on phones
                 item, = named(menu[0], "SidebarItem")
-                # A screen reached from a persona's home keeps that persona marked.
-                current = {k: "manager" for k in ("release", "stuck", "schedule", "sync", "request")}
-                current["review"] = "approver"
-                current.update({k: "doccontrol" for k in ("document-release", "share", "checkouts")})
-                current.update({k: "planner" for k in ("impact", "work-orders")})
-                current.update({k: "engineer" for k in ("change", "new-change", "parts", "new-part", "bom",
-                                                        "document", "edit-part", "add-document")})
-                current["compare"] = "part"
-                current.update({"changes": "plm-eco", "sync-log": "admin"})
-                current.update({k: k for links in persona.NAV_PAGES.values() for k, _ in links})
-                current.update({"parts": "plm-item-revision", "documents": "plm-document"})
+                # A record's screen marks the list it belongs to, like its breadcrumb.
+                current = {k: "plm-item-revision" for k in ("parts", "part", "new-part", "edit-part",
+                                                            "bom", "compare", "add-document")}
+                current.update({k: "plm-eco" for k in ("changes", "change", "new-change")})
+                current.update({k: "plm-document" for k in ("documents", "document")})
+                # A task reached from a persona's home keeps that persona marked.
+                current.update({"release": "manager", "request": "manager", "review": "approver",
+                                "document-release": "doccontrol", "share": "doccontrol",
+                                "impact": "planner", "sync-log": "admin"})
                 current = current.get(key, key)
                 self.assertEqual(item["componentProps"]["active"],
                                  "{{ dataItem.key === '%s' }}" % current)
                 self.assertIn("chatnext_plm.api.common.get_navigation",
                               [r["url"] for r in page["resources"]])
+
+
+    def test_every_page_marks_an_entry_of_the_menu(self):
+        roles = [p.role for p in persona.PERSONAS]
+        keys = {i["key"] for i in persona.navigation(roles, [d for _, d in persona.NAV_LISTS])}
+        for key, page in pages().items():
+            item = [i for i in named(page["blocks"][0], "SidebarItem")
+                    if "active" in i["componentProps"]][0]
+            marked = item["componentProps"]["active"].split("'")[1]
+            self.assertIn(marked, keys, key)
+
+    def test_a_record_page_starts_its_breadcrumb_at_the_marked_list(self):
+        first = {"plm-item-revision": "/parts", "plm-eco": "/changes", "plm-document": "/documents"}
+        for key, page in pages().items():
+            block = page["blocks"][0]
+            item = [i for i in named(block, "SidebarItem") if "active" in i["componentProps"]][0]
+            route = first.get(item["componentProps"]["active"].split("'")[1])
+            if key == "new-change":
+                route = "/parts"  # it is raised from a part, and the way back leads there
+            for crumbs in named(block, "Breadcrumbs") if route else ():
+                self.assertEqual(crumbs["componentProps"]["items"].split("route: ")[1].split(" ")[0],
+                                 "'%s'" % route, key)
+
+    def test_only_the_lists_show_the_phone_row_of_lists(self):
+        shown = {key for key, page in pages().items()
+                 if any(b.get("blockName") == "library" for b in blocks(page["blocks"][0]))}
+        self.assertEqual(shown, {"parts", "changes", "documents"})
 
 
 class TestSidebar(unittest.TestCase):
