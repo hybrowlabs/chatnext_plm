@@ -12,6 +12,7 @@ import frappe
 from frappe.utils import now_datetime
 
 from chatnext_plm import extensions
+from chatnext_plm.api.guard import require_names
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.integration import bom_drift
 from chatnext_plm.logic import drift, sync, sync_queue
@@ -114,6 +115,7 @@ def retry_sync(doctype, name):
 	"""Manager action: queue a failed or never-synced release and run it in the background."""
 	if doctype not in SYNCED_DOCTYPES:
 		frappe.throw(frappe._("Not a synced DocType"))
+	require_names(name)
 	frappe.has_permission(doctype, "write", name, throw=True)
 	row = frappe.db.get_value(doctype, name, ["sync_status", "state"], as_dict=True)
 	values = sync_queue.manual_retry(row.sync_status, frappe.get_roles(), row.state)

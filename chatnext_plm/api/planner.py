@@ -4,7 +4,7 @@ import datetime
 
 import frappe
 
-from chatnext_plm.api.guard import require_roles
+from chatnext_plm.api.guard import require_names, require_roles
 from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
     plm_superseded_bom_work_orders as old_bom_report,
 )
@@ -133,6 +133,7 @@ def get_old_bom_work_orders():
 def set_disposition(eco, row, disposition):
     """Planner may change only the stock disposition of an ECO line."""
     require_roles(*ROLES)
+    require_names(eco, row)
     persona.validate_disposition(disposition)
     line = frappe.db.get_value("PLM ECO Item", {"name": row, "parent": eco},
                                ["item_revision_from", "disposition_of_stock"], as_dict=True)

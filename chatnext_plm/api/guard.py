@@ -27,6 +27,14 @@ def require_roles(*allowed, roles=None):
     raise PermissionError("Not permitted")
 
 
+def require_names(*values):
+    """A request can send a filter where a name is expected, and a write would follow it."""
+    if not all(isinstance(value, str) and value for value in values):
+        import frappe
+
+        frappe.throw(frappe._("Expected a record name"))
+
+
 def session_user():
     import frappe
 

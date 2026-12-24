@@ -48,6 +48,11 @@ class TestAdminApi(FrappeTest):
         self.assertEqual(self.bom["sync_status"], "Queued")
         self.assertEqual(self.frappe.enqueued[0]["name"], "B1")
 
+    def test_retry_takes_one_name_not_a_filter(self):
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.retry_sync("PLM BOM", {"name": ["like", "%"]})
+        self.assertEqual(self.bom["sync_status"], "Failed")
+
     def test_only_administrators_and_managers(self):
         self.frappe.roles = ["PLM Engineer"]
         with self.assertRaises(self.frappe.PermissionError):
@@ -290,6 +295,13 @@ class TestPlannerApi(FrappeTest):
             ("E1", "Stock disposition of P changed from not set to Scrap"),
             ("E1", "Stock disposition of P changed from Scrap to Rework")])
 
+    def test_a_filter_is_not_accepted_as_a_line_or_an_eco(self):
+        anything = ["like", "%"]
+        for eco, row in (("E1", anything), (anything, "L1")):
+            with self.assertRaises(self.frappe.ValidationError):
+                self.api.set_disposition(eco, row, "Scrap")
+        self.assertIsNone(self.line["disposition_of_stock"])
+
     def test_rejects_unknown_line_and_value(self):
         with self.assertRaises(self.frappe.ValidationError):
             self.api.set_disposition("E1", "other", "Scrap")
@@ -325,6 +337,12 @@ class TestSupplierApi(FrappeTest):
         for share in ("S1", "S2"):
             with self.assertRaises(self.frappe.PermissionError):
                 self.api.acknowledge(share)
+
+    def test_a_filter_is_not_accepted_as_a_share(self):
+        for share in ({"name": ["like", "%"]}, {"user": ["!=", ""]}, ["!=", ""], "", None):
+            with self.assertRaises(self.frappe.ValidationError, msg=share):
+                self.api.acknowledge(share)
+        self.assertEqual([s["acknowledged"] for s in self.frappe.tables["PLM Supplier Share"]], [0, 0])
 
     def test_cannot_acknowledge_a_part_that_is_not_shown(self):
         for state in ("Draft", "Obsolete"):
