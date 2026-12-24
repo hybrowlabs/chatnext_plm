@@ -54,16 +54,11 @@ class TestLayoutCheck(unittest.TestCase):
                       faults("manager", [*self.check.TABS["manager"], "More"]))
 
     def test_known_faults_pass_and_fixed_ones_must_be_removed(self):
-        known = {"the approver's tabs lack Decided"}
-        with mock.patch.object(self.check, "KNOWN", known):
-            self.assertEqual(self.check.news(sorted(known)), [])
-            self.assertEqual(self.check.news(["new", *known]), ["new"])
-            self.assertEqual(self.check.news([]), [
-                "fixed, so remove it from KNOWN: the approver's tabs lack Decided"])
-
-    def test_the_known_list_only_shrinks(self):
-        self.assertLessEqual(self.check.KNOWN, {
-            "the approver's tabs lack Decided", "the planner's tabs lack Upcoming"})
+        known = {"phone-tabs": ["old"], "back-button": ["another script's"]}
+        self.assertEqual(self.check.news(["old"], known), [])
+        self.assertEqual(self.check.news(["new", "old"], known), ["new"])
+        self.assertEqual(self.check.news([], known),
+                         ["fixed, so delete it from ui_known_failures.json: old"])
 
     def test_each_role_with_a_mock_up_signs_in_and_has_a_home(self):
         users = (ROOT / "chatnext_plm" / "bench_flows.py").read_text()

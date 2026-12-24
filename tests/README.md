@@ -42,8 +42,8 @@ With `BROWSER_CHECKS=1`, as the release job sets it every 15 pull requests, it a
 answers an error, sideways scrolling or an empty page. It also fails on the layout faults in
 `scripts/layout_check.py`: text or controls that overlap, a cut-off title or button, a header on two
 lines, and a raw date. A second run with `--roles` opens each role's home as a user with that role
-and compares the phone's tabs with the mock-up. Faults that were already there are in `KNOWN` in
-that file; remove a line when you fix it. `PAGE_SHOTS_DIR=<directory>` keeps one
+and compares the phone's tabs with the mock-up. Tabs that are still missing are listed under
+`phone-tabs` in `scripts/ui_known_failures.json`; delete a line when you fix it. `PAGE_SHOTS_DIR=<directory>` keeps one
 picture of each. Compare them with
 `docs/design/mockups/screens` before merging a UI change. Against a site that is already served:
 

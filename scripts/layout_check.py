@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """What page_shots.py looks for on a rendered page besides plain breakage (#572)."""
+import ui_rules
 
 #: Layout faults a person would report, in words. Run once the whole page is in the window, so
 #: that a bar kept at the bottom does not lie over the page.
@@ -103,13 +104,6 @@ TABS = {
     "supplier": [],
 }
 
-#: Faults that were there when the check was added. Only ever remove lines: a line that no longer
-#: matches fails the run too.
-KNOWN = {
-    "the approver's tabs lack Decided",
-    "the planner's tabs lack Upcoming",
-}
-
 
 def check_samples(page):
     """Fail unless LAYOUT finds the fault of every sample, and nothing on the good one."""
@@ -130,7 +124,9 @@ def tab_faults(who, tabs):
     return found
 
 
-def news(found):
-    """What to fail on: faults not in KNOWN, and lines of KNOWN that are fixed."""
-    return [f for f in found if f not in KNOWN] + [
-        "fixed, so remove it from KNOWN: " + k for k in sorted(KNOWN - set(found))]
+def news(found, known=None):
+    """What to fail on: faults not in ui_known_failures.json, and lines there that are fixed."""
+    known = ui_rules.load_known() if known is None else known
+    new, fixed = ui_rules.compare([("phone-tabs", f) for f in found], known, ("phone-tabs",))
+    return [what for _rule, what in new] + [
+        "fixed, so delete it from %s: %s" % (ui_rules.KNOWN.name, what) for _rule, what in fixed]
