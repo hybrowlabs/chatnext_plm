@@ -1,0 +1,62 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""The warning on a Work Order built from a superseded BOM (docs/03 section 6)."""
+
+import unittest
+
+from tests.fake_frappe import FrappeTest, Row
+
+
+class TestWorkOrderWarning(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.messages = []
+        self.frappe.msgprint = lambda message, **k: self.messages.append(message)
+        self.frappe.tables.update({
+            "BOM": [{"name": "BOM-ERP-A", "plm_bom": "BOM-P-A"},
+                    {"name": "BOM-ERP-HAND", "plm_bom": None}],
+            "PLM BOM": [{"name": "BOM-P-A", "state": "Obsolete", "item_revision": "P-A"},
+                        {"name": "BOM-P-B", "state": "Released", "item_revision": "P-B",
+                         "erpnext_bom": "BOM-ERP-B"}],
+            "PLM Item Revision": [{"name": "P-A", "part_number": "P", "state": "Obsolete"},
+                                  {"name": "P-B", "part_number": "P", "state": "Released"}],
+        })
+        self.guards = self.load("integration.guards")
+
+    def save(self, bom_no):
+        self.guards.work_order_warning(Row(bom_no=bom_no))
+        return self.messages
+
+    def test_superseded_bom_warns_and_names_the_replacement(self):
+        [message] = self.save("BOM-ERP-A")
+        for part in ("BOM-ERP-A", "P-B", "BOM-ERP-B"):
+            self.assertIn(part, message)
+
+    def test_old_revision_warns_even_if_its_bom_was_not_replaced(self):
+        self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-A", "state": "Released",
+                                          "item_revision": "P-A"}]
+        [message] = self.save("BOM-ERP-A")
+        self.assertIn("P-B", message)
+
+    def test_current_and_unmanaged_boms_are_quiet(self):
+        self.assertEqual(self.save("BOM-ERP-HAND"), [])
+        self.assertEqual(self.save(None), [])
+        self.frappe.tables["PLM BOM"][0]["state"] = "Released"
+        self.frappe.tables["PLM Item Revision"][0]["state"] = "Released"
+        self.assertEqual(self.save("BOM-ERP-A"), [])
+
+    def test_no_warning_without_a_released_successor(self):
+        self.frappe.tables["PLM Item Revision"][1]["state"] = "Draft"
+        self.assertEqual(self.save("BOM-ERP-A"), [])
+
+    def test_the_hook_is_registered(self):
+        hooks = self.load("hooks")
+        # ERPNext's own validate rejects a deactivated BOM, so the warning must run first
+        # for the user to learn which revision replaced it.
+        self.assertEqual(hooks.doc_events["Work Order"],
+                         {"before_validate": "chatnext_plm.integration.guards.work_order_warning"})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 
-"""doc_events handlers on ERPNext Item and BOM (docs/03 section 6)."""
+"""doc_events handlers on ERPNext Item, BOM and Work Order (docs/03 section 6)."""
 
 import frappe
 from frappe import _
@@ -30,6 +30,30 @@ def item_on_trash(doc, method=None):
     errors = plan.guard_item_delete(bool(doc.get("plm_item_revision")))
     if errors:
         frappe.throw(_(errors[0]), title=_("Controlled by PLM"))
+
+
+def work_order_warning(doc, method=None):
+    """Warn, never block, when the selected BOM belongs to a superseded PLM revision."""
+    bom_no = doc.get("bom_no")
+    plm_bom = bom_no and frappe.db.get_value("BOM", bom_no, "plm_bom")
+    if not plm_bom:
+        return
+    bom = frappe.db.get_value("PLM BOM", plm_bom, ["state", "item_revision"], as_dict=True)
+    if not bom:
+        return
+    revision = frappe.db.get_value("PLM Item Revision", bom.item_revision,
+                                   ["state", "part_number"], as_dict=True)
+    if not revision or "Obsolete" not in (bom.state, revision.state):
+        return
+    newer = frappe.db.get_value(
+        "PLM Item Revision", {"part_number": revision.part_number, "state": "Released"}, "name")
+    if not newer:
+        return
+    message = _("{0} is superseded: revision {1} is now released.").format(bom_no, newer)
+    erp_bom = frappe.db.get_value("PLM BOM", {"item_revision": newer, "state": "Released"}, "erpnext_bom")
+    if erp_bom:
+        message += " " + _("Its BOM is {0}.").format(erp_bom)
+    frappe.msgprint(message, title=_("Superseded BOM"), indicator="orange")
 
 
 def bom_on_cancel(doc, method=None):
