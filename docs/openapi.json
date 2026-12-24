@@ -860,6 +860,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.engineer.get_new_part_options": {
+   "post": {
+    "operationId": "chatnext_plm.api.engineer.get_new_part_options",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Choices of the new part form.",
+    "tags": [
+     "api.engineer"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.engineer.get_part": {
    "post": {
     "operationId": "chatnext_plm.api.engineer.get_part",

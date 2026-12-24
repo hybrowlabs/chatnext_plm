@@ -69,6 +69,8 @@ No-code: cards, lists, quick-action buttons that open forms. API: `chatnext_plm.
 
 `/plm/new-change/<revision>` raises a change from a Draft revision (title, change type, reason, optional effective date) as a draft or straight into approval. A revision already on an open change links to it instead; a second one is refused. `/plm/change/<change>` shows its state, affected items and decisions, why it was rejected, and Submit while it is a draft. A draft offers Raise change on the home page and the part page. Neither page has been checked on a site.
 
+`/plm/parts` searches every revision, drafts included, by number or title; a row opens the part page. `/plm/new-part` creates a Draft part (title, part number, unit, item group, description) and opens it; classification and attributes are edited on the part afterwards. The home page links to both instead of a desk form. Neither page has been checked on a site.
+
 ## 2. PLM manager
 
 **Goal:** oversee throughput, unblock approvals, configure lifecycle and ECO types.
