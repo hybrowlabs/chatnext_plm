@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 
 from chatnext_plm.api.guard import (SUPERVISORS, require_names, require_roles, session_user,
-                                     with_release_dates)
+                                     with_release_dates, today_date)
 from chatnext_plm.chatnext_plm import bom_data, part_classes
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import bom as bom_logic
@@ -223,7 +223,7 @@ def get_bom(item_revision):
     name = _bom_of(item_revision)
     bom = _read("PLM BOM", name) if name else None
     lines = [{f: row.get(f) for f in bom_logic.LINE_FIELDS} for row in (bom.lines if bom else [])]
-    titles = _component_titles(lines)
+    titles = bom_data.component_titles(lines)
     for line in lines:
         line["title"] = titles.get(line["component"])
     previous = _bom_of(revision.get("previous_revision"), bom)
@@ -235,20 +235,6 @@ def get_bom(item_revision):
             "bom_type": bom.bom_type if bom else None, "lines": lines,
             "previous": previous, "changes": changes,
             "modified": str(bom.modified) if bom else ""}
-
-
-def _component_titles(lines):
-    """Name of each component on BOM lines the caller may read."""
-    revisions = [l.get("component") for l in lines if l.get("component_type") != "Item"]
-    items = [l.get("component") for l in lines if l.get("component_type") == "Item"]
-    titles = {r["name"]: r["title"] for r in frappe.get_list(
-        "PLM Item Revision", filters={"name": ["in", revisions or [""]]},
-        fields=["name", "title"])}
-    # get_all: PLM roles have no Item permission. Only the name is read, and only for
-    # codes on a BOM this user may read, which already shows the code.
-    titles.update({r["name"]: r["item_name"] for r in frappe.get_all(
-        "Item", filters={"name": ["in", items or [""]]}, fields=["name", "item_name"])})
-    return titles
 
 
 @frappe.whitelist()
@@ -269,7 +255,7 @@ def get_compare(item_revision):
         missing = "There is no BOM you can read on both revisions."
     else:
         rows = bom_logic.comparison_rows(bom_data.lines_of(old_name), bom_data.lines_of(name))
-        titles = _component_titles([*old.lines, *bom.lines])
+        titles = bom_data.component_titles([*old.lines, *bom.lines])
         for row in rows:
             row["title"] = titles.get(row["component"])
     shown = [r for r in (revision, previous) if r]
@@ -385,9 +371,21 @@ def get_document(name):
         "version": doc.version, "checked_out_by": doc.checked_out_by,
         "can_check_out": draft and not doc.checked_out_by,
         "can_check_in": draft and doc.checked_out_by == session_user(),
-        "versions": [{f: v.get(f) for f in ("version", "file", "comment", "checked_in_by",
-                                            "checked_in_on")}
-                     for v in reversed(doc.get("versions") or [])]}
+        "versions": _version_rows(doc)}
+
+
+def _version_rows(doc):
+    """Newest first, with who checked each version in by name and on which day."""
+    today = today_date()
+    return [dict({f: v.get(f) for f in ("version", "file", "comment", "checked_in_by",
+                                        "checked_in_on")},
+                 by=_full_name(v.get("checked_in_by")),
+                 date=persona.short_date(v.get("checked_in_on"), today))
+            for v in reversed(doc.get("versions") or [])]
+
+
+def _full_name(user):
+    return user and (frappe.db.get_value("User", user, "full_name") or user)
 
 
 # The document's own methods check write permission and the check-out rules.

@@ -28,11 +28,26 @@ class TestReviewPage(unittest.TestCase):
                                                '{"eco": "{{ route.params.name }}"}'))
 
     def test_it_shows_differences_impact_and_approvals(self):
-        for field in ("reason", "impact_summary", "bom_changes", "documents", "change_description",
+        for field in ("reason", "impact_summary", "documents", "change_description",
                       "decision", "comment"):
             self.assertIn(field, self.shown)
         self.assertIn("review.data?.items", repeaters(self.page))
         self.assertIn("review.data?.approvals", repeaters(self.page))
+
+    def test_the_header_keeps_its_height_when_the_actions_wrap(self):
+        header = next(b for b in blocks(self.page) if b.get("componentName") == "header")
+        self.assertEqual(header["baseStyles"]["flexShrink"], 0)
+
+    def test_the_phone_tab_bar_is_not_see_through(self):
+        # --surface-white is not a token of the theme: the page showed through the bar.
+        self.assertNotIn("--surface-white", str(self.page["blocks"]))
+
+    def test_bom_changes_are_a_table_that_can_be_filtered(self):
+        self.assertIn("review.data?.bom_rows?.filter((r) => show === 'All' || r.status === show)",
+                      repeaters(self.page))
+        self.assertIn({"variable_name": "show", "variable_type": "String", "initial_value": '"All"'},
+                      [{k: v[k] for k in ("variable_name", "variable_type", "initial_value")}
+                       for v in self.page["variables"]])
 
     def test_it_shows_the_terms_being_signed_off(self):
         self.assertIn("review.data?.eco?.terms", self.shown)

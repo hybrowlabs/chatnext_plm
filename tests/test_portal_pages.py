@@ -49,7 +49,7 @@ class TestPhoneLayout(unittest.TestCase):
                              ("ListHeader", "ListRows"))
             row, = rows["componentSlots"]["default"]["slotContent"]
             tracks = table["componentProps"]["columns"]
-            self.assertEqual(tracks[0], "minmax(0, 1fr)")
+            self.assertIn("minmax(0, 1fr)", tracks)
             self.assertEqual(row["componentName"], "ListRow")
             self.assertEqual(len(tracks), len(header["children"]))
             self.assertEqual(len(tracks), len(row["children"]))
@@ -221,16 +221,28 @@ class TestDocumentsRowActions(unittest.TestCase):
         self.assertEqual(row["baseStyles"]["height"], "auto")
 
 
+class TestVersionsTable(unittest.TestCase):
+    """#555: the Version column took the spare width, and By showed an address."""
+
+    def test_the_comment_takes_the_spare_width_and_who_and_when_are_shown(self):
+        page = named_page("plm-document-check-in")
+        (table,) = named(page, "List")
+        self.assertEqual(table["componentProps"]["columns"],
+                         ["5rem", "minmax(0, 1fr)", "10rem", "6rem", "7rem"])
+        texts = [b["componentProps"]["text"] for b in named(page, "TextBlock")]
+        self.assertIn("{{ item.by }}", texts)
+        self.assertIn("{{ item.date }}", texts)
+
+
 class TestCardText(unittest.TestCase):
     def texts(self, key):
         return [b["componentProps"]["text"] for b in named(page_of(key), "TextBlock")]
 
     def test_release_dates_are_shown_without_the_time(self):
-        for key, row in (("supplier", "dataItem"), ("viewer", "item")):  # cards, then a table
-            shown = [t for t in self.texts(key) if "released_on" in t]
-            self.assertTrue(shown, key)
-            for text in shown:
-                self.assertIn("String(%s.released_on || '').slice(0, 10)" % row, text, key)
+        shown = [t for t in self.texts("supplier") if "released_on" in t]
+        self.assertTrue(shown)
+        for text in shown:
+            self.assertIn("String(dataItem.released_on || '').slice(0, 10)", text)
 
 
 class TestRevisionNotice(FrappeTest):

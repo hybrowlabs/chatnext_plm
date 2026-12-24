@@ -86,6 +86,20 @@ def lines_of(bom_name):
 	return bom_logic.per_unit([dict(r) for r in rows], quantity)
 
 
+def component_titles(lines):
+	"""Name of each component on BOM lines the caller may read."""
+	revisions = [l.get("component") for l in lines if l.get("component_type") != "Item"]
+	items = [l.get("component") for l in lines if l.get("component_type") == "Item"]
+	titles = {r["name"]: r["title"] for r in frappe.get_list(
+		"PLM Item Revision", filters={"name": ["in", revisions or [""]]},
+		fields=["name", "title"])}
+	# get_all: PLM roles have no Item permission. Only the name is read, and only for
+	# codes on a BOM this user may read, which already shows the code.
+	titles.update({r["name"]: r["item_name"] for r in frappe.get_all(
+		"Item", filters={"name": ["in", items or [""]]}, fields=["name", "item_name"])})
+	return titles
+
+
 def superseded(names):
 	"""Which of these PLM BOMs a Work Order should no longer use."""
 	boms = names and frappe.get_all("PLM BOM", filters={"name": ["in", names]},
