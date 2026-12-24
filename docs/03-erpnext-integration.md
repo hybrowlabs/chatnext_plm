@@ -67,6 +67,10 @@ All are declared in `chatnext_plm/hooks.py`.
 |---|---|
 | `doc_events` on `Item`: `validate` | Block direct edits to `plm_*` fields and to PLM-controlled fields of a PLM-managed Item (unless the change comes from the sync service flag). |
 | `doc_events` on `Item`: `on_trash` | Prevent deletion of an Item linked to a PLM revision. |
+| `doc_events` on `BOM`: `before_validate`, `before_update_after_submit` | Only a Manufacturing PLM BOM may be marked default. |
+| `doc_events` on `BOM`: `on_submit`, `on_update_after_submit`, `on_cancel` | Take back a default that ERPNext gave to a BOM of another type. |
+| `doc_events` on `File`: `before_validate`, `on_trash` | The files behind document versions cannot be changed or removed. |
+| `doc_events` on `Version`: `before_insert` | Keep private fields out of the change history. |
 | `doc_events` on `BOM`: `on_cancel` | If a PLM-managed BOM is cancelled in ERPNext, mark the PLM BOM `sync_status = Failed` with a drift note and notify the owner. It is not retried automatically; a manual retry recreates the ERPNext BOM. |
 | `doc_events` on `Work Order`: `before_validate` | Warn if the selected BOM is superseded and a newer released revision exists. |
 | `doc_events` on `PLM Item Revision` / `PLM BOM`: `on_update` | Queue the sync when a record becomes Released or Obsolete from its form. |
