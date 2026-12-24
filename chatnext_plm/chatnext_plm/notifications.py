@@ -110,6 +110,27 @@ def on_eco_update(doc, method=None):
 		)
 
 
+def on_review_update(doc, method=None):
+	"""doc_events hook: only managers can release, so tell them what was submitted."""
+	before = doc.get_doc_before_save()
+	if doc.state != "In Review" or (before and before.state == doc.state):
+		return
+	by = frappe.session.user
+	managers = [u for u in users_by_role(["PLM Manager"]).get("PLM Manager", []) if u != by]
+	if not managers:
+		return
+	subject = notify.review_subject(doc.name, by)
+	_send(
+		recipients=managers,
+		subject=subject,
+		message='%s<br><a href="%s">%s</a>' % (
+			escape(subject), escape(frappe.utils.get_url_to_form(doc.doctype, doc.name)), escape(doc.name)),
+		reference_doctype=doc.doctype,
+		reference_name=doc.name,
+		now=False,
+	)
+
+
 def on_share_update(doc, method=None):
 	"""doc_events hook: tell a supplier about a part newly shared with them.
 
