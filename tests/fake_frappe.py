@@ -51,6 +51,15 @@ class Doc(Row):
         self.__dict__["_frappe"], self.__dict__["_doctype"] = frappe, doctype
         self.__dict__["flags"] = Row()
 
+    def __getitem__(self, key):
+        raise TypeError("'%s' object is not subscriptable" % self._doctype)
+
+    def __setitem__(self, key, value):
+        raise TypeError("'%s' object does not support item assignment" % self._doctype)
+
+    def __setattr__(self, key, value):
+        dict.__setitem__(self, key, value)
+
     def check_permission(self, ptype):
         self._frappe.has_permission(self._doctype, ptype, self.name, throw=True)
 
