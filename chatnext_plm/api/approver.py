@@ -3,7 +3,7 @@
 import frappe
 
 from chatnext_plm.api.guard import now, require_roles, session_roles, session_user, today_date
-from chatnext_plm.chatnext_plm import bom_data
+from chatnext_plm.chatnext_plm import approvals, bom_data
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, persona, revision_diff
 from chatnext_plm.logic import impact as impact_logic
@@ -116,13 +116,11 @@ def get_eco_review(eco):
     items = [r.as_dict() for r in doc.get("affected_items")]
     for item in items:
         item["documents"] = _document_changes(item.get("item_revision_from"), item.get("item_revision_to"))
-    approvals = frappe.get_all(
-        "PLM ECO Approval", filters={"parent": doc.name, "parenttype": "PLM ECO"},
-        fields=["name", "approver_role", "user", "decision", "comment", "decided_on", "stage"], order_by="idx")
+    asked = approvals.of_change(doc.name)
     user = session_user()
     can_decide = (doc.state == "In Approval"
                   and not eco_logic.is_own_eco(user, doc.get("owner"), doc.get("requested_by"))
-                  and bool(persona.pending_rows_for(approvals, user, session_roles())))
+                  and bool(persona.pending_rows_for(asked, user, session_roles())))
     return {
         "eco": dict({k: doc.get(k) for k in ("name", "title", "eco_type", "reason", "priority", "state",
                                               "impact_summary", "effective_date")},
@@ -132,7 +130,7 @@ def get_eco_review(eco):
         "items": items,
         "bom_rows": _bom_rows(items),
         "impact": impact_logic.impact_table(doc.get("impact_json")),
-        "approvals": approvals,
+        "approvals": asked,
         "can_decide": can_decide,
     }
 

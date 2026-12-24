@@ -83,9 +83,21 @@ class TestSidebar(unittest.TestCase):
                               [r["url"] for r in page["resources"]])
                 label, = named(bar, "SidebarLabel")
                 self.assertEqual(label["visibilityCondition"], "dataItem.heading")
+                self.assertEqual(label["baseStyles"]["marginTop"], "12px")
                 self.assertFalse(named(bar, "Button"))
                 if key not in ("parts", "changes", "documents"):  # they have the library row
                     self.assertNotIn("nav.data", json.dumps(main))
+
+    def test_the_header_has_a_near_black_mark_and_a_menu(self):
+        for key in self.pages:
+            with self.subTest(page=key):
+                header, = named(self.parts(key)[1], "SidebarHeader")
+                mark, = header["componentSlots"]["prefix"]["slotContent"]
+                self.assertEqual(mark["baseStyles"]["backgroundColor"], "var(--surface-gray-10)")
+                # The component draws its chevron only when it has a menu to open.
+                menu = header["componentProps"]["menuItems"]
+                self.assertIn("label: 'Sign out'", menu)
+                self.assertIn("call('logout')", menu)
 
     def test_the_page_title_is_in_a_header_element(self):
         for key in self.pages:
