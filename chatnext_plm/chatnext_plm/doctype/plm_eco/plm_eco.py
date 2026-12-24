@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 
+import json
 from html import escape
 
 import frappe
@@ -30,6 +31,7 @@ class PLMECO(Document):
 		self._guard_content(before)
 		self._check_items(before)
 		self._check_source(before)
+		self._check_effectivity(before)
 		if old_state != self.state:
 			self._on_state_change(old_state)
 
@@ -40,14 +42,17 @@ class PLMECO(Document):
 			self.released_on = None
 			self.submitted_on = None
 			self.impact_summary = None
+			self.impact_json = None
 			return
 		# Written by submission, refresh_impact and release, never by a save payload.
 		self.released_on = before.released_on
 		self.submitted_on = before.get("submitted_on")
 		self.impact_summary = before.impact_summary
+		self.impact_json = before.get("impact_json")
 		if eco_logic.impact_key(self.as_dict().get("affected_items")) != eco_logic.impact_key(
 				before.as_dict().get("affected_items")):
 			self.impact_summary = None
+			self.impact_json = None
 		if not frappe.flags.get("plm_approvals_by_server"):
 			old = [r.as_dict() for r in before.approvals]
 			if eco_logic.approvals_key([r.as_dict() for r in self.approvals]) != eco_logic.approvals_key(old):
@@ -55,7 +60,7 @@ class PLMECO(Document):
 			for row, saved in zip(self.approvals, before.approvals):
 				row.decided_on = saved.decided_on
 		if before.state != eco_logic.DRAFT and eco_logic.content_key(self.as_dict()) != eco_logic.content_key(before.as_dict()):
-			frappe.throw(_("The type, reason, requester, change request and affected items can only be changed while the ECO is a Draft"))
+			frappe.throw(_("The type, reason, requester, change request, class, effectivity and affected items can only be changed while the ECO is a Draft"))
 
 	def _check_source(self, before):
 		"""An ECO answers an Approved change request, and a request has one live ECO."""
@@ -96,7 +101,7 @@ class PLMECO(Document):
 		picked = [r.get(f) for r in rows for f in ("bom_from", "bom_to") if r.get(f)]
 		boms = frappe.get_all(
 			"PLM BOM", or_filters={"item_revision": ["in", sorted(names)], "name": ["in", picked or [""]]},
-			fields=["name", "item_revision", "state", "bom_type"],
+			fields=["name", "item_revision", "state", "bom_type", "plant"],
 		)
 		for row, (bom_from, bom_to) in zip(self.affected_items, eco_release.affected_boms(rows, boms)):
 			row.bom_from, row.bom_to = bom_from, bom_to
@@ -117,6 +122,13 @@ class PLMECO(Document):
 		if problems:
 			frappe.throw("<br>".join(problems), title=_("Invalid affected items"))
 
+	def _check_effectivity(self, before):
+		if not self._editable(before) or self.state == eco_logic.CANCELLED:
+			return
+		problems = eco_logic.effectivity_errors(self.as_dict())
+		if problems:
+			frappe.throw("<br>".join(_(p) for p in problems), title=_("Invalid effectivity"))
+
 	def _on_state_change(self, old_state):
 		eco_logic.assert_transition(old_state, self.state)
 		if self.state == eco_logic.SUBMITTED or (old_state, self.state) == (eco_logic.DRAFT, eco_logic.IN_APPROVAL):
@@ -124,7 +136,9 @@ class PLMECO(Document):
 			self.state = eco_logic.IN_APPROVAL
 			self.submitted_on = now_datetime()
 			# What the approvers decide on; refresh_impact will not overwrite it.
-			self.impact_summary = impact_logic.format_summary(impact.collect_impact(self))
+			collected = impact.collect_impact(self)
+			self.impact_summary = impact_logic.format_summary(collected)
+			self.impact_json = json.dumps(collected, default=str)
 		elif old_state == eco_logic.IN_APPROVAL and self.state in (
 			eco_logic.APPROVED,
 			eco_logic.REJECTED,
@@ -152,17 +166,19 @@ class PLMECO(Document):
 			self.add_comment("Comment", _("Returned to Draft after rejection:") + "<br>" + "<br>".join(lines))
 
 	def _build_approvals(self):
-		roles = frappe.get_all(
+		configured = frappe.get_all(
 			"PLM ECO Type Role",
 			filters={"parent": self.eco_type, "parenttype": "PLM ECO Type"},
-			pluck="role",
+			fields=["role", "stage"],
 			order_by="idx",
 		)
+		roles = [r.role for r in configured]
 		if not roles:
 			frappe.throw(_("ECO Type {0} has no approver roles").format(self.eco_type))
 		existing = [r.as_dict() for r in self.approvals]
 		self.approvals = []
-		for row in eco_logic.build_approval_rows(roles, existing):
+		stages = {r.role: r.stage for r in configured}
+		for row in eco_logic.build_approval_rows(roles, existing, stages):
 			self.append("approvals", row)
 		self._warn_undecidable()
 
@@ -261,7 +277,7 @@ class PLMECO(Document):
 		boms = {
 			b.name: dict(b)
 			for b in frappe.get_all(
-				"PLM BOM", filters={"name": ["in", list(bom_names)]}, fields=["name", "state", "bom_type"])
+				"PLM BOM", filters={"name": ["in", list(bom_names)]}, fields=["name", "state", "bom_type", "plant"])
 		}
 		return rows, eco_release.plan_release(self.name, rows, revisions, boms)
 
@@ -292,8 +308,6 @@ class PLMECO(Document):
 		from chatnext_plm.logic import bom as bom_logic
 
 		targets = {r.bom_to for r in self.affected_items if r.bom_to}
-		if not targets:
-			return
 		rev_of = {b: frappe.db.get_value("PLM BOM", b, "item_revision") for b in targets}
 		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, every_type=True)
 		by_rev = {}

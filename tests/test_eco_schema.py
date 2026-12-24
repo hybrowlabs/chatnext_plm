@@ -11,7 +11,8 @@ import unittest
 from chatnext_plm.logic import eco_logic
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "chatnext_plm", "chatnext_plm")
-DT = ["plm_eco", "plm_eco_type", "plm_eco_type_role", "plm_eco_item", "plm_eco_approval"]
+DT = ["plm_eco", "plm_eco_type", "plm_eco_type_role", "plm_eco_item", "plm_eco_approval",
+	"plm_eco_task"]
 
 
 def load(folder):
@@ -44,7 +45,7 @@ class TestEcoSchema(unittest.TestCase):
 					self.assertIn(f["options"], names)
 
 	def test_child_tables_flagged(self):
-		for d in ("plm_eco_type_role", "plm_eco_item", "plm_eco_approval"):
+		for d in ("plm_eco_type_role", "plm_eco_item", "plm_eco_approval", "plm_eco_task"):
 			self.assertEqual(load(d)["istable"], 1)
 
 	def test_state_options_match_logic(self):
