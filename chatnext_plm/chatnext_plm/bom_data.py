@@ -8,7 +8,7 @@ import frappe
 from chatnext_plm import extensions
 from chatnext_plm import permissions_matrix as pm
 from chatnext_plm.logic import bom as bom_logic
-from chatnext_plm.logic import bom_types
+from chatnext_plm.logic import bom_types, open_work
 
 ACTIVE_STATES = ("Draft", "In Review", "Released")
 
@@ -18,12 +18,12 @@ def load_structure(states=("Released",), extra=None, every_type=False):
 
 	``extra`` is an optional {item_revision: lines} overlay (the document being
 	validated), which replaces the stored BOM of the same revision. A revision is
-	represented by its Manufacturing BOM if it has one; ``every_type`` takes the
+	represented by its Manufacturing BOM for all plants if it has one; ``every_type`` takes the
 	lines of all its BOMs, for cycle checks and release order.
 	"""
 	boms = frappe.get_all(
 		"PLM BOM", filters={"state": ["in", list(states)]},
-		fields=["name", "item_revision", "bom_type", "quantity"])
+		fields=["name", "item_revision", "bom_type", "plant", "quantity"])
 	if not every_type:
 		by_revision = {}
 		for b in boms:
@@ -56,7 +56,8 @@ def readable(states):
 
 def retire_replaced_boms(item_revision):
 	"""Obsolete the Released BOMs of the part's Obsolete revisions once a newer one has its BOM
-	of the same type.
+	of the same type and
+	plant.
 
 	Until then the old BOM stays, so a part is never left without one.
 	"""
@@ -65,10 +66,10 @@ def retire_replaced_boms(item_revision):
 		"PLM Item Revision", filters={"part_number": part}, fields=["name", "state"])}
 	boms = frappe.get_all(
 		"PLM BOM", filters={"item_revision": ["in", list(states)], "state": "Released"},
-		fields=["name", "item_revision", "bom_type"])
-	current = {bom_types.kind(b.bom_type) for b in boms if states[b.item_revision] == "Released"}
+		fields=["name", "item_revision", "bom_type", "plant"])
+	current = {bom_types.key(b) for b in boms if states[b.item_revision] == "Released"}
 	for b in boms:
-		if states[b.item_revision] == "Obsolete" and bom_types.kind(b.bom_type) in current:
+		if states[b.item_revision] == "Obsolete" and bom_types.key(b) in current:
 			frappe.db.set_value("PLM BOM", b.name, "state", "Obsolete")
 			extensions.state_written("PLM BOM", b.name, "Released", "Obsolete")
 
@@ -78,8 +79,21 @@ def lines_of(bom_name):
 	rows = frappe.get_all(
 		"PLM BOM Line",
 		filters={"parenttype": "PLM BOM", "parent": bom_name},
-		fields=["component", "qty", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number"],
+		fields=["component", "qty", *bom_logic.COMPARED_FIELDS],
 		order_by="idx",
 	)
 	quantity = frappe.db.get_value("PLM BOM", bom_name, "quantity")
 	return bom_logic.per_unit([dict(r) for r in rows], quantity)
+
+
+def superseded(names):
+	"""Which of these PLM BOMs a Work Order should no longer use."""
+	boms = names and frappe.get_all("PLM BOM", filters={"name": ["in", names]},
+		fields=["name", "state", "item_revision"])
+	if not boms:
+		return set()
+	parts = frappe.get_all("PLM Item Revision",
+		filters={"name": ["in", [b.get("item_revision") for b in boms]]}, pluck="part_number")
+	revisions = frappe.get_all("PLM Item Revision", filters={"part_number": ["in", parts]},
+		fields=["name", "part_number", "state"])
+	return open_work.superseded_boms(boms, revisions)

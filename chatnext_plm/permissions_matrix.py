@@ -76,9 +76,12 @@ DOCUMENT = "PLM Document"
 BOM = "PLM BOM"
 ECO = "PLM ECO"
 ECO_TYPE = "PLM ECO Type"
+ECR = "PLM ECR"
 SYNC_LOG = "PLM Sync Log"
 DOWNLOAD_LOG = "PLM Document Download Log"
 SETTINGS = "PLM Settings"
+PART_CLASS = "PLM Part Class"
+REGISTRY = "PLM Extension Registry"
 
 R = ("read", "report", "print")
 RW = ("read", "write", "report", "print", "email", "share", "export")
@@ -103,9 +106,18 @@ MATRIX: dict[str, dict[str, tuple[str, ...]]] = {
         ENGINEER: RWC, APPROVER: RW, MANAGER: ALL, PLANNER: R, QUALITY: RW,
         VIEWER: R, ADMIN: ALL, DOC_CONTROLLER: R,
     },
+    ECR: {
+        ENGINEER: RWC, APPROVER: R, MANAGER: ALL, PLANNER: RWC, QUALITY: RWC,
+        ADMIN: ALL, DOC_CONTROLLER: R,
+    },
     ECO_TYPE: {
         MANAGER: ALL, ADMIN: ALL, ENGINEER: ("read",), APPROVER: ("read",),
         QUALITY: ("read",),
+    },
+    PART_CLASS: {
+        MANAGER: ALL, ADMIN: ALL,
+        **{role: R for role in (ENGINEER, APPROVER, VIEWER, PLANNER, QUALITY, DOC_CONTROLLER)},
+        SYNC: ("read",),
     },
     SYNC_LOG: {
         MANAGER: ("read", "report", "export"), ADMIN: ALL,
@@ -113,6 +125,8 @@ MATRIX: dict[str, dict[str, tuple[str, ...]]] = {
     },
     # Audit trail: rows are inserted by the server only.
     DOWNLOAD_LOG: {role: ("read", "report", "export") for role in (MANAGER, DOC_CONTROLLER, ADMIN)},
+    # Holds outbound endpoints and their secrets.
+    REGISTRY: {ADMIN: ("read", "write", "create"), MANAGER: ("read",)},
     SETTINGS: {ADMIN: ("read", "write", "create"), MANAGER: ("read",)},
 }
 
@@ -130,8 +144,10 @@ PERMLEVEL1: dict[str, dict[str, tuple[str, ...]]] = {
 
 #: Child tables carry no permissions of their own (they inherit the parent).
 CHILD_DOCTYPES = frozenset({
-    "PLM BOM Line", "PLM ECO Item", "PLM ECO Approval", "PLM Document Link",
-    "PLM Document Version", "PLM ECO Type Approver",
+    "PLM BOM Line", "PLM ECO Item", "PLM ECO Approval", "PLM ECO Task",
+    "PLM Document Link",
+    "PLM Document Version", "PLM ECO Type Approver", "PLM Part Class Attribute",
+    "PLM Extension", "PLM Webhook Endpoint",
 })
 
 #: Document state that restricted roles are limited to.

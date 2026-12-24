@@ -1,0 +1,467 @@
+<!doctype html>
+<!-- Copyright (c) 2026, Hybrowlabs and contributors. License: AGPL-3.0-or-later. See LICENSE. -->
+<!-- Design mockup only: not part of the app. All names and numbers are made up. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chatnext PLM: screen mockups</title>
+<style>
+/* Colours, type sizes, radii and control heights follow the Frappe UI design tokens. */
+:root{--white:#fff;--g1:oklch(.979 0 0);--g2:oklch(.964 0 0);--g3:oklch(.946 0 0);--g4:oklch(.913 0 0);
+--ink4:oklch(.683 0 0);--ink5:oklch(.586 0 0);--ink6:oklch(.439 0 0);--ink8:oklch(.341 0 0);--ink9:oklch(.205 0 0);
+--green:oklch(.53 .122 156);--greens:oklch(.965 .03 156);--amber:oklch(.541 .14 55);--ambers:oklch(.967 .045 91);
+--red:oklch(.497 .185 27);--reds:oklch(.947 .026 17);--blue:oklch(.561 .168 252);--blues:oklch(.96 .021 241)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--white);color:var(--ink8);font:420 13px/1.5 "Inter Variable",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none}
+a:focus-visible,select:focus-visible{outline:2px solid var(--ink4);outline-offset:1px}
+b,h2,h3{font-weight:500;color:var(--ink9)}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.proto{display:flex;flex-wrap:wrap;gap:12px;align-items:center;height:36px;padding:0 12px;background:var(--ink9);color:var(--g4);font-size:12px;overflow:hidden}
+.proto select{font:inherit;max-width:150px}
+.proto .step{margin-left:auto}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 36px)}
+nav{background:var(--g1);border-right:1px solid var(--g3);padding:8px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow:auto;color:var(--ink6)}
+.who{display:flex;align-items:center;gap:8px;padding:6px;margin-bottom:8px}
+.who em{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--ink9);color:var(--white);flex:none}
+.who b{display:block;line-height:1.3}.who small{display:block;font-size:12px;color:var(--ink5);line-height:1.3}
+.who>svg{margin-left:auto}
+nav a.item{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:8px}
+nav a.item:hover{background:var(--g3)}
+nav a.item.on{background:var(--white);color:var(--ink9);box-shadow:0 0 1px #0003,0 1px 3px #0002}
+.count{margin-left:auto;color:var(--ink4);font-size:12px}
+.group{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px;margin-top:12px;color:var(--ink5)}
+.foot{margin-top:auto}
+button.item{display:flex;align-items:center;gap:8px;flex:none;height:28px;padding:0 8px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer}
+button.item:hover{background:var(--g3)}
+button.item:focus-visible{outline:2px solid var(--ink4)}
+nav a.item{flex:none}
+@media (min-width:721px){
+ .app.mini{grid-template-columns:48px minmax(0,1fr)}
+ .mini .who{padding:6px 0}.mini .who div,.mini .who>svg,.mini nav .item span:not(.count){display:none}
+ .mini nav .item{justify-content:center;padding:0;position:relative}
+ .mini nav .count{position:absolute;top:2px;right:2px;width:6px;height:6px;margin:0;border-radius:50%;background:var(--ink9);font-size:0}
+ .mini .group{height:9px;margin:4px 6px;padding:0;overflow:hidden;font-size:0;border-top:1px solid var(--g4)}
+ .mini .group svg{display:none}
+}
+nav a.phone-only{display:none}
+.page{min-width:0}
+.ph{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border-bottom:1px solid var(--g3);position:sticky;top:0;background:var(--white);z-index:2}
+.crumbs{display:flex;align-items:center;gap:6px;min-width:0;font-size:16px;font-weight:600;color:var(--ink9);white-space:nowrap}
+.crumbs a{color:var(--ink5);font-weight:500}.crumbs i{font-style:normal;color:var(--ink4)}
+.crumbs span{overflow:hidden;text-overflow:ellipsis}
+.ph .acts{margin-left:auto;display:flex;gap:8px}
+.back,.ph .me{display:none}
+main{padding:16px 20px 40px;max-width:1060px}
+.sub{color:var(--ink5);margin:0 0 16px;font-size:14px}
+h2{font-size:14px;margin:24px 0 8px}
+main>h2:first-child,.cols>div>h2:first-child{margin-top:0}
+.cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px;align-items:start}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;background:var(--g2);color:var(--ink8);font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--g3)}
+.btn.main{background:var(--ink9);color:var(--white)}
+.btn.bad{background:var(--reds);color:var(--red)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.figs{display:flex;flex-wrap:wrap;border:1px solid var(--g4);border-radius:10px;margin-bottom:20px}
+.figs div{flex:1 1 150px;display:flex;align-items:baseline;gap:8px;padding:12px 16px;border-left:1px solid var(--g4);margin-left:-1px}
+.figs strong{font-size:20px;font-weight:600;color:var(--ink9)}
+.figs span{display:flex;align-items:center;gap:6px;color:var(--ink5)}
+.figs svg.i{align-self:center;color:var(--ink5)}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:99px;background:var(--g2);color:var(--ink6);font-size:12px;white-space:nowrap}
+.tag.ok{background:var(--greens);color:var(--green)}.tag.warn{background:var(--ambers);color:var(--amber)}.tag.bad{background:var(--reds);color:var(--red)}.tag.info{background:var(--blues);color:var(--blue)}
+.list{border-bottom:1px solid var(--g3);margin-bottom:8px}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid var(--g3)}
+.lead{display:flex;align-items:center;gap:10px;min-width:0}
+.lead>svg{color:var(--ink5)}
+.mute{color:var(--ink5)}
+table{width:100%;border-collapse:collapse;margin-bottom:8px}
+th{text-align:left;font-weight:420;color:var(--ink5);background:var(--g2);padding:6px 8px}
+th:first-child{border-radius:8px 0 0 8px}th:last-child{border-radius:0 8px 8px 0}
+td{padding:9px 8px;border-bottom:1px solid var(--g3);vertical-align:middle}
+tbody tr:hover{background:var(--g1)}
+td a{color:var(--ink9);font-weight:500}
+.note{display:flex;gap:8px;align-items:flex-start;border-radius:8px;padding:10px 12px;margin-bottom:12px;background:var(--ambers);color:var(--amber)}
+.note.ok{background:var(--greens);color:var(--green)}
+.note svg{margin-top:2px}
+.field{display:block;margin-bottom:12px}
+.field span{display:block;font-size:12px;color:var(--ink5);margin-bottom:4px}
+.field div{background:var(--g2);border-radius:8px;padding:0 10px;min-height:32px;display:flex;align-items:center;gap:8px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;padding:0;list-style:none}
+.steps li{display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:99px;border:1px solid var(--g4);color:var(--ink5);font-size:12px}
+.steps li.done{background:var(--g2);border-color:var(--g2);color:var(--ink9)}
+.steps svg.i{width:13px;height:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:10px;background:var(--g2)}
+.seg a{display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:8px;color:var(--ink6)}
+.seg a.on{background:var(--white);color:var(--ink9);box-shadow:0 0 1px #0003,0 1px 3px #0002}
+.bar .btn{margin-left:auto}
+.bar.lib{display:none}
+.gantt{border:1px solid var(--g4);border-radius:10px;overflow:hidden}
+.gr{display:grid;grid-template-columns:240px minmax(0,1fr);border-top:1px solid var(--g3)}
+.gr:first-child{border-top:0;background:var(--g1);color:var(--ink5)}
+.gr>div:first-child{padding:8px 12px;border-right:1px solid var(--g3);min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.track{position:relative;min-height:36px}
+.track em{min-width:max-content;position:absolute;top:8px;height:20px;border-radius:6px;background:var(--g4);color:var(--ink8);font-style:normal;font-size:11px;line-height:20px;padding:0 6px;white-space:nowrap}
+.track em.ok{background:var(--greens);color:var(--green)}.track em.warn{background:var(--ambers);color:var(--amber)}.track em.bad{background:var(--reds);color:var(--red)}.track em.info{background:var(--blues);color:var(--blue)}
+.track s{position:absolute;top:0;bottom:0;width:1px;background:var(--ink9);opacity:.45}
+.track .wk{position:absolute;top:8px;white-space:nowrap;font-size:12px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--g4);border-radius:10px;overflow:hidden}
+.cal>div{min-height:84px;padding:4px 6px;border-right:1px solid var(--g3);border-top:1px solid var(--g3)}
+.cal>div:nth-child(7n){border-right:0}
+.cal>.dow{min-height:0;border-top:0;background:var(--g1);color:var(--ink5);font-size:12px}
+.cal .off{color:var(--ink4);background:var(--g1)}
+.cal .today>span{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--ink9);color:var(--white)}
+.ev{display:block;margin-top:3px;padding:1px 5px;border-radius:5px;background:var(--g3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev.ok{background:var(--greens);color:var(--green)}.ev.warn{background:var(--ambers);color:var(--amber)}.ev.bad{background:var(--reds);color:var(--red)}.ev.info{background:var(--blues);color:var(--blue)}
+.agenda{display:none}
+.viewer{border:1px solid var(--g4);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.viewer .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px;border-bottom:1px solid var(--g3)}
+.viewer .tools .mute{margin-left:auto;padding-right:6px}
+.m3d{display:block;width:100%;height:280px;background:var(--g1);touch-action:pan-y;cursor:grab}
+.legend{display:flex;flex-wrap:wrap;gap:12px;padding:8px 12px;border-top:1px solid var(--g3);color:var(--ink5);font-size:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+button.btn,button.chip,.seg button,button.line{font:inherit;letter-spacing:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink4);outline-offset:1px}
+button.btn.on{background:var(--ink9);color:var(--white)}
+.seg button{display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:8px;background:none;color:var(--ink6)}
+.seg button.on{background:var(--white);color:var(--ink9);box-shadow:0 0 1px #0003,0 1px 3px #0002}
+button.chip{height:26px;padding:0 10px;border-radius:99px;background:var(--g2);color:var(--ink6)}
+button.chip.on{background:var(--ink9);color:var(--white)}
+button.line{display:grid;grid-template-columns:minmax(0,1fr) 90px 96px 18px;gap:8px;align-items:center;width:100%;text-align:left;padding:10px 6px;background:none;color:var(--ink8);border-top:1px solid var(--g3)}
+button.line:hover{background:var(--g1)}
+button.line.on{background:var(--g2)}
+button.line .tag{justify-self:start}
+.detail{padding:8px 12px 12px;background:var(--g1);display:flex;flex-wrap:wrap;gap:16px;color:var(--ink5)}
+.detail b{display:block}
+@media (max-width:720px){
+ body{font-size:14px}
+ .app{display:block;padding-bottom:128px}
+ nav{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;background:var(--white);border:0;border-top:1px solid var(--g4);padding:0;gap:0;z-index:3}
+ nav.one{display:none}
+ .who,.group,.foot,nav .collapse,nav a.item.lib,nav a.item.aux{display:none}
+ nav a.item,nav a.phone-only{display:flex;flex:1;flex-direction:column;justify-content:center;align-items:center;gap:4px;height:56px;padding:0 2px;font-size:11px;font-weight:500;color:var(--ink5);border-radius:0;text-align:center;position:relative}
+ nav a.item:hover{background:none}
+ nav a.item.on,nav a.phone-only.on{background:none;box-shadow:none;color:var(--ink9)}
+ nav svg.i{width:22px;height:22px}
+ nav .count{position:absolute;top:4px;left:calc(50% + 7px);min-width:16px;border-radius:99px;background:var(--ink9);color:var(--white);font-size:10px;line-height:16px;text-align:center}
+ .ph{min-height:52px;padding:0 12px}
+ .crumbs a,.crumbs i{display:none}
+ .back{display:flex;padding:6px 4px 6px 0}
+ .ph .me{display:grid;margin-left:auto;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--g3);font-size:11px;font-weight:600;flex:none}
+ .ph .acts{position:fixed;left:0;right:0;bottom:56px;padding:8px 12px;background:var(--white);border-top:1px solid var(--g3);margin:0}
+ .one~.page .ph .acts{bottom:0}
+ .ph .acts .btn{flex:1;height:40px}
+ main{padding:12px 12px 24px}
+ .cols{display:block}
+ .btn{height:36px}
+ .actions .btn{flex:1 1 100%;height:40px}
+ .row{flex-wrap:wrap;padding:12px 2px}
+ .figs div{flex:1 1 33%;display:block;padding:10px 12px;border-top:1px solid var(--g4);margin-top:-1px}
+ .figs strong{display:block}
+ .figs svg.i{display:none}
+ table,tbody{display:block}
+ tr:first-child{display:none}
+ tr{display:flex;flex-wrap:wrap;column-gap:14px;row-gap:4px;border:1px solid var(--g4);border-radius:10px;margin-bottom:8px;padding:12px}
+ td{display:flex;align-items:center;gap:5px;padding:0;border:0;color:var(--ink8)}
+ td::before{content:attr(data-l);color:var(--ink5)}
+ td:first-child{flex:1 0 100%;font-size:15px;font-weight:500}
+ td:first-child::before,td.st::before{content:none}
+ .seg{display:flex;flex:1}.seg a{flex:1;justify-content:center;height:34px}
+ .bar .btn{flex:1 0 100%}
+ .bar.lib{display:flex}
+ .field div{min-height:40px}
+ .gr{display:block}
+ .gr:first-child>div:first-child{display:none}
+ .gr>div:first-child{border-right:0;padding-bottom:0;white-space:normal}
+ .cal>div{min-height:44px;padding:4px;text-align:center}
+ .cal .ev{display:inline-block;width:6px;height:6px;padding:0;margin:0 1px;border-radius:50%;font-size:0;background:var(--ink6)}
+ .cal .ev.ok{background:var(--green)}.cal .ev.warn{background:var(--amber)}.cal .ev.bad{background:var(--red)}.cal .ev.info{background:var(--blue)}
+ .agenda{display:block;margin-top:12px}
+ .m3d{height:230px}
+ .viewer .tools .seg{flex:1 0 100%}.seg button{flex:1;justify-content:center;white-space:nowrap}
+ .viewer .tools .mute{display:none}
+ button.chip,.seg button{height:34px}
+ button.line{grid-template-columns:minmax(0,1fr) 64px 84px 14px}
+}
+</style>
+</head>
+<body>
+<div class="proto">
+ <label>Role <select id="role"></select></label>
+ <label>Screen <select id="screen"></select></label>
+ <span class="step" id="step"></span>
+</div>
+<div class="app" id="app"><nav id="nav"></nav><div class="page"><header class="ph" id="top"></header><main id="main"></main></div></div>
+<script>
+const PATHS={
+ cube:"M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9",
+ change:"M5 8h13l-3-3 M19 16H6l3 3",
+ file:"M7 3h7l4 4v14H7z M14 3v4h4 M9.5 13h6 M9.5 17h6",
+ home:"M4 11l8-7 8 7 M6 10v10h12V10",
+ check:"M5 13l4 4 10-11",
+ x:"M6 6l12 12 M18 6L6 18",
+ clock:"M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 8v4l3 2",
+ alert:"M12 4l9 16H3z M12 10v4 M12 17v.5",
+ sync:"M19 8a8 8 0 0 0-14 2 M5 16a8 8 0 0 0 14-2 M19 4v4h-4 M5 20v-4h4",
+ lock:"M7 11h10v9H7z M9 11V8a3 3 0 0 1 6 0v3",
+ share:"M4 12l16-8-6 16-3-6z",
+ gear:"M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6 M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.600 5.600l2 2 M16.400 16.400l2 2 M18.400 5.600l-2 2 M7.600 16.400l-2 2",
+ calendar:"M5 6h14v14H5z M5 10h14 M9 3v4 M15 3v4",
+ search:"M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M16 16l4 4",
+ plus:"M12 5v14 M5 12h14",
+ down:"M12 4v12 M7 11l5 5 5-5 M5 20h14",
+ out:"M10 4H5v16h5 M14 8l4 4-4 4 M18 12H9",
+ back:"M15 6l-6 6 6 6",
+ next:"M5 12h14 M13 6l6 6-6 6",
+ layers:"M12 4l9 5-9 5-9-5z M3 14l9 5 9-5",
+ panel:"M4 5h16v14H4z M10 5v14",
+ rotl:"M5 9a8 8 0 1 1-1 6 M4 4v5h5",
+ rotr:"M19 9a8 8 0 1 0 1 6 M20 4v5h-5",
+ list:"M9 6h11 M9 12h11 M9 18h11 M4 6h.5 M4 12h.5 M4 18h.5",
+ gantt:"M4 4v16h16 M8 8h7 M11 12h7 M9 16h5",
+ bell:"M6 17V11a6 6 0 0 1 12 0v6 M4 17h16 M10 20h4",
+ chevron:"M8 10l4 4 4-4",
+ more:"M5 12h.5 M12 12h.5 M19 12h.5",
+ user:"M12 5a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7 M5 20c1-4 4-5 7-5s6 1 7 5"
+};
+const icon=(n)=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
+const pick=(text,rules,other)=>(rules.find(([re])=>re.test(text))||[0,other])[1];
+const BUTTONS=[[/^Next:/,"next"],[/Reject/,"x"],[/Approve|Check in|Confirm|Release now|Save|^Release$/,"check"],[/lock/i,"lock"],[/New|Add|Raise/,"plus"],[/Download/,"down"],[/Share/,"share"],[/Reassign/,"user"],[/levels/,"layers"],[/change|resubmit|Submit/i,"change"],[/release/i,"check"],[/BOM/,"layers"]];
+const ROWS=[[/^(ECO-|Impact|Approvals)/,"change"],[/drawing|artwork|\.pdf/i,"file"],[/^WO-/,"gear"],[/approver|^You$|Quality|Planner|Stock decision/,"user"],[/BOM|lines/,"layers"],[/bends/,"alert"]];
+const FIGS=[[/Waiting|Oldest|week|Stale|checked out/i,"clock"],[/failed|old BOM/i,"alert"],[/release/i,"check"],[/share/i,"share"],[/change|decision/i,"change"],[/revision/i,"cube"]];
+const tag=(t,k="")=>`<span class="tag ${k}">${t}</span>`;
+const btn=(t,to,k="")=>`<a class="btn ${k}" href="#${to}">${icon(pick(t,BUTTONS,"next"))}${t}</a>`;
+const acts=(...b)=>`<div class="actions">${b.join("")}</div>`;
+// A line in a short list; the whole line opens its page.
+const item=(title,sub,right="",to="")=>{const c=`<div class="row"><div class="lead">${icon(pick(title,ROWS,"cube"))}<div><b>${title}</b><div class="mute">${sub}</div></div></div>${right}</div>`;return to?`<a href="#${to}">${c}</a>`:c};
+const list=(...r)=>`<div class="list">${r.join("")}</div>`;
+const figs=(...s)=>`<div class="figs">${s.map(([n,l])=>`<div><strong>${n}</strong><span>${icon(pick(l,FIGS,"cube"))}${l}</span></div>`).join("")}</div>`;
+const h=(t)=>`<h2>${t}</h2>`;
+const table=(cols,rows)=>`<table><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map((v,i)=>`<td data-l="${cols[i]}" ${/^(State|Priority|Decision|Change)$/.test(cols[i])&&/^<span class="tag/.test(v)?'class="st"':""}>${v}</td>`).join("")}</tr>`).join("")}</table>`;
+const to=(t,u)=>`<a href="#${u}">${t}</a>`;
+const field=(l,v,i="")=>`<label class="field"><span>${l}</span><div>${i?icon(i):""}${v}</div></label>`;
+const note=(t,k="")=>`<div class="note ${k}">${icon(k==="ok"?"check":"alert")}<div>${t}</div></div>`;
+const steps=(n)=>`<ol class="steps">${["Draft","In approval","Approved","Released"].map((s,i)=>`<li class="${i<n?"done":""}">${i<n?icon("check"):""}${s}</li>`).join("")}</ol>`;
+const two=(a,b)=>`<div class="cols"><div>${a}</div><div>${b}</div></div>`;
+const page=(title,sub,body,opt={})=>({title,sub,body,...opt});
+
+// Table, Gantt and Calendar of the same records. Dates are days from 1 December 2026.
+const VIEWS={table:["Table","list"],gantt:["Gantt","gantt"],calendar:["Calendar","calendar"]};
+const seg=(base,names,on)=>`<div class="seg">${names.map(n=>`<a class="${n===on?"on":""}" href="#${base}${n==="table"?"":"/"+n}">${icon(VIEWS[n][1])}${VIEWS[n][0]}</a>`).join("")}</div>`;
+const TODAY=23, SPAN=42;
+const day=(d)=>d<31?`${d+1} Dec`:`${d-30} Jan`;
+const pct=(d)=>(d/SPAN*100).toFixed(2)+"%";
+const gantt=(rows)=>`<div class="gantt"><div class="gr"><div>Record</div><div class="track">${[0,7,14,21,28,35].map(d=>`<span class="wk" style="left:calc(${pct(d)} + 4px)">${day(d)}</span>`).join("")}</div></div>${rows.map(([t,from,end,k])=>`<div class="gr"><div><b>${t}</b></div><div class="track"><s style="left:${pct(TODAY)}"></s><em class="${k}" style="left:${pct(from)};width:${pct(end-from+1)}">${day(from)}${end>from?" to "+day(end):""}</em></div></div>`).join("")}</div>`;
+const calendar=(events)=>{
+ const cells=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="dow">${d}</div>`);
+ for(let i=-1;i<41;i++){const d=i, out=d<0||d>30, n=d<0?30:d>30?d-30:d+1;
+  cells.push(`<div class="${out?"off":""} ${d===TODAY?"today":""}"><span>${n}</span>${events.filter(e=>e[1]===d).map(([t,,k])=>`<span class="ev ${k}">${t}</span>`).join("")}</div>`)}
+ return `<h2>December 2026</h2><div class="cal">${cells.join("")}</div><div class="agenda">${list(...[...events].sort((a,b)=>a[1]-b[1]).map(([t,d])=>item(t,day(d))))}</div>`;
+};
+
+// [id, title, state, tone, raised by, submitted, end (decision or effective date)]
+const ECOS=[
+ ["ECO-0031","Cover screws","Rejected","bad","A. Rao",9,11],
+ ["ECO-0036","Fastener finish","In approval","warn","M. Jose",17,23],
+ ["ECO-0038","Seal material","In approval","warn","M. Jose",14,23],
+ ["ECO-0040","Label artwork","Approved","ok","M. Jose",20,22],
+ ["ECO-0042","Bracket: thicker plate","In approval","warn","A. Rao",23,27],
+ ["ECO-0044","Housing gasket","Approved","ok","A. Rao",7,34]];
+const changesView=(base,view,rows)=>{
+ const link=base.split("/")[0]+"/"+({engineer:"change-status",reviewer:"review",manager:"release",planner:"impact"}[base.split("/")[0]]||"home");
+ const bar=`<div class="bar">${seg(base,["table","gantt","calendar"],view)}</div>`;
+ if(view==="gantt") return bar+gantt(rows.map(e=>[e[0]+" "+e[1],e[5],e[6],e[3]]));
+ if(view==="calendar") return bar+calendar(rows.map(e=>[e[0]+" "+e[1],e[6],e[3]]));
+ return bar+table(["Change","State","Raised by","Submitted","Decision or effective"],rows.map(e=>[to(e[0]+" "+e[1],link),tag(e[2],e[3]),e[4],day(e[5]),day(e[6])]));
+};
+// [id, quantity, state, tone, start, end] for Work Orders still on a replaced BOM.
+const WOS=[["WO-00981","80 Nos","Not started","",28,33],["WO-00977","40 Nos","In process","info",19,26]];
+
+const bomChanges=()=>table(["Component","Was","Now","Change"],[
+ ["M6 flange bolt","4","6",tag("Quantity","warn")],["Steel plate 3 mm","1","0",tag("Removed","bad")],["Steel plate 4 mm","0","1",tag("Added","ok")]]);
+const partRows=(u)=>[[to("PN-00042 Mounting bracket",u),"C",tag("Released","ok"),"Nos","24 Dec"],[to("PN-00057 Bracket spacer",u),"A",tag("Released","ok"),"Nos","3 Nov"],[to("PN-00012 Sensor assembly",u),"D",tag("Released","ok"),"Nos","18 Oct"]];
+const PARTCOLS=["Part","Rev","State","Unit","Released"];
+
+
+// A small 3D sketch of the bracket, standing in for a STEP model. Drag to turn it.
+const ui={yaw:35,pitch:28,view:"changes",hl:"",filter:"all"};
+function set(k,v){ui[k]=v;render(true);}
+function look(yaw,pitch){ui.yaw=yaw;ui.pitch=pitch;render(true);}
+function pickLine(id){ui.hl=ui.hl===id?"":id;render(true);}
+const box=(x0,x1,y0,y1,z0,z1)=>{const P=(x,y,z)=>[x,y,z];return[
+ [[0,1,0],[P(x0,y1,z0),P(x0,y1,z1),P(x1,y1,z1),P(x1,y1,z0)]],[[0,-1,0],[P(x0,y0,z0),P(x1,y0,z0),P(x1,y0,z1),P(x0,y0,z1)]],
+ [[1,0,0],[P(x1,y0,z0),P(x1,y1,z0),P(x1,y1,z1),P(x1,y0,z1)]],[[-1,0,0],[P(x0,y0,z0),P(x0,y0,z1),P(x0,y1,z1),P(x0,y1,z0)]],
+ [[0,0,1],[P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)]],[[0,0,-1],[P(x0,y0,z0),P(x0,y1,z0),P(x1,y1,z0),P(x1,y0,z0)]]]};
+const disc=(x,z,r,y0,y1,n)=>{const ring=[...Array(n)].map((_,i)=>[x+r*Math.cos(2*Math.PI*i/n),z+r*Math.sin(2*Math.PI*i/n)]);
+ return[[[0,1,0],ring.map(([a,b])=>[a,y1,b]).reverse()],...ring.map(([a,b],i)=>{const[c,d]=ring[(i+1)%n],m=Math.PI*(2*i+1)/n;return[[Math.cos(m),0,Math.sin(m)],[[a,y0,b],[c,y0,d],[c,y1,d],[a,y1,b]]]})]};
+const HOLES6=[-22,12,46].flatMap(x=>[[x,-15],[x,15]]), HOLES4=[-12,36].flatMap(x=>[[x,-15],[x,15]]);
+const TINT={same:[220,6,72],added:[140,45,58],removed:[4,65,62],qty:[38,85,58],hl:[215,85,55]};
+function solids(mode){
+ const rev=mode==="B"?"B":"C", t=rev==="B"?9:13, diff=mode==="changes";
+ const plate=rev==="B"?"plate3":"plate4";
+ const out=[{id:plate,kind:diff?"added":"same",faces:box(-60,60,0,t,-32,32),layer:0},
+  {id:plate,kind:diff?"added":"same",faces:box(-60,-60+t,t,62,-32,32),layer:1,wall:true}];
+ HOLES6.forEach(([x,z])=>out.push({id:"washer",kind:"same",faces:disc(x,z,9,t,t+2,14),layer:2}));
+ (rev==="B"?HOLES4:HOLES6).forEach(([x,z])=>out.push({id:"bolt",kind:diff?"qty":"same",faces:disc(x,z,6,t+2,t+10,6),layer:3}));
+ return out;
+}
+function model(mode){
+ const a=ui.yaw*Math.PI/180, b=ui.pitch*Math.PI/180;
+ const turn=([x,y,z])=>{const X=x*Math.cos(a)-z*Math.sin(a), Z=x*Math.sin(a)+z*Math.cos(a);return[X,y*Math.cos(b)-Z*Math.sin(b),y*Math.sin(b)+Z*Math.cos(b)]};
+ const faces=[], behind=turn([1,0,0])[2]<0; // seen from the wall's side, the wall is drawn last
+ solids(mode).forEach(o=>o.faces.forEach(([n,pts])=>{
+  const N=turn(n); if(N[2]<=0.001) return;
+  const q=pts.map(p=>turn([p[0],p[1]-22,p[2]])), depth=q.reduce((s,p)=>s+p[2],0)/q.length;
+  const [hu,sa,li]=TINT[ui.hl===o.id?"hl":o.kind], light=li-16+22*Math.max(0,0.3*N[0]+0.6*N[1]+0.7*N[2]);
+  faces.push({layer:o.wall&&behind?4:o.layer,depth,d:`<polygon points="${q.map(p=>p[0].toFixed(1)+","+(-p[1]).toFixed(1)).join(" ")}" fill="hsl(${hu} ${sa}% ${light.toFixed(0)}%)" stroke="hsl(${hu} ${sa}% 30%)" stroke-width=".5"/>`});
+ }));
+ faces.sort((x,y)=>x.layer-y.layer||x.depth-y.depth);
+ return `<svg class="m3d" data-mode="${mode}" viewBox="-85 -68 170 136" role="img" aria-label="3D model of the bracket">${faces.map(f=>f.d).join("")}</svg>`;
+}
+const VIEWPOINTS=[["Iso",35,28],["Front",0,8],["Top",0,90],["Side",90,8]];
+const viewer=(mode,file,extra="")=>`<div class="viewer"><div class="tools">${extra}${VIEWPOINTS.map(([t,y,p])=>`<button type="button" class="btn ${ui.yaw===y&&ui.pitch===p?"on":""}" onclick="look(${y},${p})">${t}</button>`).join("")}<button type="button" class="btn" title="Turn left" onclick="look(ui.yaw-20,ui.pitch)">${icon("rotl")}</button><button type="button" class="btn" title="Turn right" onclick="look(ui.yaw+20,ui.pitch)">${icon("rotr")}</button><span class="mute">${file}</span></div>${model(mode)}${mode==="changes"?`<div class="legend"><span><i style="background:hsl(140 45% 58%)"></i>Added</span><span><i style="background:hsl(38 85% 58%)"></i>Quantity changed</span><span><i style="background:hsl(215 85% 55%)"></i>Selected</span><span>Removed parts show in Rev B</span></div>`:""}</div>`;
+
+// BOM comparison: filter the lines, pick one to see its detail and light it up on the model.
+const LINES=[["bolt","M6 flange bolt","4 to 6","qty","Quantity","warn",[["Scrap","2%"],["Also used in","PN-00057"]]],
+ ["plate3","Steel plate 3 mm","1 to 0","removed","Removed","bad",[["Replaced by","Steel plate 4 mm"],["On hand","340 Nos of rev B"]]],
+ ["plate4","Steel plate 4 mm","0 to 1","added","Added","ok",[["Scrap","5%"],["Replaces","Steel plate 3 mm"]]],
+ ["washer","Washer M6","6","same","Same","",[["Scrap","0%"],["Also used in","PN-00012"]]]];
+const FILTERS=[["all","All"],["changed","Changed"],["added","Added"],["removed","Removed"],["qty","Quantity"]];
+const bomDiff=()=>{
+ const mode=ui.hl==="plate3"?"B":ui.view;
+ const shown=LINES.filter(l=>ui.filter==="all"||(ui.filter==="changed"?l[3]!=="same":l[3]===ui.filter));
+ const sw=`<div class="seg">${[["B","Rev B"],["C","Rev C"],["changes","Changes"]].map(([k,t])=>`<button type="button" class="${mode===k?"on":""}" onclick="ui.hl='';set('view','${k}')">${t}</button>`).join("")}</div>`;
+ return viewer(mode,mode==="B"?"bracket-b.step":"bracket-c.step",sw)
+  +`<div class="bar">${FILTERS.map(([k,t])=>`<button type="button" class="chip ${ui.filter===k?"on":""}" onclick="set('filter','${k}')">${t}</button>`).join("")}</div>`
+  +`<div class="list">${shown.map(([id,name,qty,,label,tone,more])=>`<button type="button" class="line ${ui.hl===id?"on":""}" aria-expanded="${ui.hl===id}" onclick="pickLine('${id}')"><b>${name}</b><span>${qty}</span>${tag(label,tone)}${icon("chevron")}</button>`+(ui.hl===id?`<div class="detail">${more.map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join("")}</div>`:"")).join("")||`<p class="mute">No lines of this kind.</p>`}</div>`;
+};
+
+// One Released part page for every role that may read it; only the main action differs.
+const PARTACTION={engineer:["New revision","engineer/part","main"],controller:["Share with supplier","controller/share","main"],planner:["Work Orders","planner/orders","main"],manager:["Change history","manager/lib-changes",""]};
+const partPage=(r)=>page("PN-00042",tag("Released","ok")+" Mounting bracket, rev C",two(
+  viewer("C","bracket-c.step")+h("Components")+table(["Component","Qty","Unit"],[["M6 flange bolt","6","Nos"],["Steel plate 4 mm","1","Nos"],["Washer M6","6","Nos"]]),
+  h("Documents")+list(item("Bracket drawing","Version 4, PDF",btn("Open",r+"/"+(r==="viewer"?"part":"lib-part"))),item("Bracket model","Version 4, STEP",btn("Download",r+"/"+(r==="viewer"?"part":"lib-part"))))+h("Used in")+list(item("PN-00012 Sensor assembly","Rev D"))+h("Revisions")+list(item("Rev C","24 Dec 2026",tag("Released","ok")),item("Rev B","3 Nov 2026",tag("Obsolete")))),
+ {crumbs:[r==="viewer"?["Search","viewer/home"]:["Parts",r+"/lib-parts"]],...(PARTACTION[r]?{actions:[PARTACTION[r]]}:{})});
+
+const ROLES={
+engineer:{name:"Design engineer",nav:[["My work","home"],["Parts","parts"],["Changes","change-status"]],screens:{
+ home:["My work","1",()=>page("My work","Drafts, check-outs and change orders that are yours",figs([2,"Draft revisions"],[1,"Checked out by you"],[1,"Change orders open"])
+  +two(h("Continue")+table(["Part","Rev","State","Waiting on"],[[to("PN-00042 Mounting bracket","engineer/part"),"C",tag("Draft"),"Check in the drawing"],[to("PN-00061 Sensor cover","engineer/part"),"A",tag("Draft"),"Add a BOM"]]),
+  h("Sent back to you")+list(item("ECO-0031 Cover screws","“Torque value missing” (quality)",tag("Rejected","bad"),"engineer/change"))),{actions:[["New part","engineer/part","main"]]})],
+ parts:["Find a part","1",()=>page("Parts","Search by number or title",field("Search","bracket","search")+table(PARTCOLS,[[to("PN-00042 Mounting bracket","engineer/part"),"C",tag("Draft"),"Nos","Not yet"],...partRows("engineer/lib-part").slice(1)]))],
+ part:["Part","2",()=>page("PN-00042 Mounting bracket",tag("Draft")+" Rev C replaces rev B",two(
+  h("Details")+field("Title","Mounting bracket")+field("Description","Bracket, 4 mm steel")+field("Unit (fixed: the part is in ERPNext)","Nos","lock")+h("Model")+viewer("C","bracket-c.step")+h("Documents")+list(item("Bracket drawing","Version 3 · checked out by you",btn("Check in","engineer/document")))+h("Bill of materials")+list(item("3 lines, 2 changed from rev B","",btn("Edit BOM","engineer/bom")))+acts(btn("Compare BOM with rev B","engineer/compare")),
+  h("Next step")+note("Check in the drawing, then raise the change order.")+h("History")+list(item("Rev B","3 Nov 2026",tag("Released","ok")),item("Rev A","12 Aug 2026",tag("Obsolete")))),{crumbs:[["Parts","engineer/parts"]],actions:[["Raise change order","engineer/change","main"]]})],
+ compare:["Compare BOM","2",()=>page("Compare BOM","PN-00042, rev B with rev C",bomDiff(),{crumbs:[["PN-00042","engineer/part"]]})],
+ bom:["Edit BOM","2",()=>page("BOM, rev C","Copied from rev B",table(["Component","Qty","Unit","Scrap %","Compared with B"],[["M6 flange bolt","6","Nos","2",tag("Quantity","warn")],["Steel plate 4 mm","1","Nos","5",tag("Added","ok")],["Washer M6","6","Nos","0",tag("Same")]])+note("Removed since rev B: Steel plate 3 mm")+acts(btn("Add component","engineer/bom"),btn("Show all levels","engineer/bom"),btn("Compare in 3D","engineer/compare")),{crumbs:[["PN-00042","engineer/part"]],actions:[["Save","engineer/part","main"]]})],
+ document:["Check in","3",()=>page("Check in drawing","You hold this document; others cannot replace it",field("New file","bracket-c.pdf · 214 KB","file")+field("What changed","Plate thickness 3 to 4 mm"),{crumbs:[["PN-00042","engineer/part"]],actions:[["Release lock","engineer/part",""],["Check in","engineer/change","main"]]})],
+ change:["Raise change","4",()=>page("New change order","Filled in from the Draft revision",steps(1)+field("Title","Bracket: thicker plate")+field("Type","Design change · approvals: ECO approver, quality")+field("Reason","Plate bends under load test")+h("Affected parts")+list(item("PN-00042 Mounting bracket","Rev B to rev C, BOM included")),{crumbs:[["PN-00042","engineer/part"]],actions:[["Save draft","engineer/home",""],["Submit for approval","engineer/change-status","main"]]})],
+ "change-status":["Change status","4",()=>page("ECO-0042","Bracket: thicker plate, submitted today",steps(2)+note("Waiting for 2 approvals. You are mailed the decision.")+list(item("ECO approver","R. Menon",tag("Pending","warn")),item("Quality","S. Iyer",tag("Pending","warn"))),{crumbs:[["My work","engineer/home"]],actions:[["Next: review as approver","reviewer/home","main"]]})]}},
+reviewer:{name:"ECO approver / quality",nav:[["To review","home"],["Decided","decided"]],screens:{
+ home:["Review queue","5",()=>page("To review","Oldest first; quality managers see the types they approve",figs([2,"Waiting for you"],["3 d","Oldest"])+table(["Change","Priority","What changes","Waiting"],[[to("ECO-0040 Label artwork","reviewer/review"),tag("Normal"),"Documents only","3 days"],[to("ECO-0042 Bracket: thicker plate","reviewer/review"),tag("High","warn"),"1 part, 3 BOM lines","today"]]),{actions:[["Review next","reviewer/review","main"]]})],
+ review:["Review","5",()=>page("ECO-0042","Bracket: thicker plate. Design change raised by A. Rao",two(
+  h("Why")+list(item("Plate bends under load test",""))+h("BOM changes, rev B to C")+bomDiff()+h("Documents")+list(item("Bracket drawing","Version 3 to 4: “Plate thickness 3 to 4 mm”",btn("View","reviewer/review"))),
+  h("Impact at submission")+list(item("2 open Work Orders","120 units still on rev B"),item("Stock of rev B","340 Nos on hand"))+h("Approvals")+list(item("You","Comment optional to approve",tag("Pending","warn")))),{crumbs:[["To review","reviewer/home"]],actions:[["Reject","reviewer/reject","bad"],["Approve","reviewer/decided","main"]]})],
+ reject:["Reject","5",()=>page("Reject ECO-0042","The engineer sees your reason",field("Reason (required)","Load test report is not attached"),{crumbs:[["ECO-0042","reviewer/review"]],actions:[["Keep reviewing","reviewer/review",""],["Reject change","engineer/home","bad"]]})],
+ decided:["Decided","5",()=>page("Decided","Your past decisions",note("Approved ECO-0042. Both approvals are in; the PLM manager is mailed.","ok")+table(["Change","Decision","When","Your comment"],[["ECO-0042 Bracket: thicker plate",tag("Approved","ok"),"today","None"],["ECO-0031 Cover screws",tag("Rejected","bad"),"12 Dec","Torque value missing"]]),{actions:[["Next: release as PLM manager","manager/home","main"]]})]}},
+manager:{name:"PLM manager",nav:[["Today","home"],["Stuck","stuck"],["Schedule","schedule"],["Sync","sync"]],screens:{
+ home:["Manager home","6",()=>page("Today","What only you can move",figs([1,"Ready to release"],[2,"Waiting too long"],[0,"Failed syncs"])+h("Ready to release")+table(["Change","State","Approvals","Effective"],[[to("ECO-0042 Bracket: thicker plate","manager/release"),tag("Approved","ok"),"2 of 2","28 Dec"]])+h("Submitted for review, no change order (first revision)")+table(["Part","State","By"],[[to("PN-00061 Sensor cover rev A","manager/release"),tag("In review","info"),"A. Rao"]]),{actions:[["Check and release","manager/release","main"]]})],
+ release:["Release","6",()=>page("Release ECO-0042","Read this before it goes to ERPNext",steps(3)+two(
+  h("What will happen")+table(["Item","Now","After release"],[["PN-00042 rev B",tag("Released","ok"),tag("Obsolete")],["PN-00042 rev C",tag("Draft"),tag("Released","ok")],["BOM of rev C",tag("Draft"),tag("Released, default","ok")]]),
+  h("Checks")+list(item("Approvals complete","",tag("OK","ok")),item("Impact analysed","",tag("OK","ok")),item("Stock decision","Planner has not set it",tag("Open","warn")))),{crumbs:[["Today","manager/home"]],actions:[["Ask planner first","planner/home",""],["Release now","manager/sync","main"]]})],
+ stuck:["Stuck changes","6",()=>page("Waiting too long","More than five days in approval",table(["Change","Waiting on","For","Action"],[["ECO-0038 Seal material","R. Menon","9 days",btn("Reassign","manager/reassign")],["ECO-0036 Fastener finish","S. Iyer","6 days",btn("Reassign","manager/reassign")]]))],
+ reassign:["Reassign","6",()=>page("Reassign approver","ECO-0038, ECO approver row",field("New approver","K. Das (holds PLM Approver)","user"),{crumbs:[["Stuck","manager/stuck"]],actions:[["Reassign","manager/stuck","main"]]})],
+ schedule:["Change schedule","6",(v)=>page("Schedule","Every change, from submission to decision or effective date",changesView("manager/schedule",v,ECOS))],
+ sync:["Sync","7",()=>page("ERPNext sync","After a release",note("ECO-0042 released. Item and BOM are up to date in ERPNext.","ok")+table(["Record","What happened","State"],[["PN-00042 rev C","Item updated",tag("Synced","ok")],["BOM of rev C","Now the default BOM",tag("Synced","ok")]]),{actions:[["Next: documents","controller/home","main"]]})]}},
+controller:{name:"Document controller",nav:[["Documents","home"],["Shares","shares"],["Check-outs","checkouts"]],screens:{
+ home:["Controller home","8",()=>page("Documents","Release, share and keep files unlocked",figs([1,"To release"],[1,"To re-share"],[1,"Stale check-outs"])+h("To release")+table(["Document","Part","State","Checked in by"],[[to("Bracket drawing, version 4","controller/release"),"PN-00042 rev C",tag("Draft"),"A. Rao"]])+h("Suppliers holding an older revision")+table(["Part","Supplier","Has","Action"],[["PN-00042 Mounting bracket","Metalworks Ltd","rev B",btn("Share rev C","controller/share")]]),{actions:[["Check and release","controller/release","main"]]})],
+ release:["Release document","8",()=>page("Release drawing","Bracket drawing, version 4",list(item("bracket-c.pdf","214 KB, checked in by A. Rao",btn("Open","controller/release")))+viewer("C","bracket-c.step")+field("Visible to suppliers","Yes"),{crumbs:[["Documents","controller/home"]],actions:[["Release","controller/share","main"]]})],
+ share:["Share","9",()=>page("Share PN-00042 rev C","Only Released documents marked visible go out",field("Supplier user","buyer@metalworks.example","user")+field("Note","Please quote for the 4 mm plate")+h("They will receive")+list(item("Bracket drawing","Version 4, PDF")),{crumbs:[["Documents","controller/home"]],actions:[["Share and mail","controller/shares","main"]]})],
+ shares:["Shares","9",()=>page("Shares","Who has confirmed what",note("Shared. Metalworks Ltd has been mailed.","ok")+table(["Part","Supplier","Shared","State"],[["PN-00042 rev C","Metalworks Ltd","today",tag("Not confirmed","warn")],["PN-00057 rev A","Metalworks Ltd","2 Dec",tag("Confirmed","ok")]]),{actions:[["Next: stock decision","planner/home","main"]]})],
+ checkouts:["Check-outs","8",()=>page("Check-outs","Unlock only when the holder cannot",table(["Document","Held by","For","Action"],[["Cover drawing","A. Rao","12 days",btn("Release lock","controller/checkouts","bad")]]))]}},
+planner:{name:"Production planner",nav:[["Changes","home"],["Work Orders","orders"],["Upcoming","upcoming"]],screens:{
+ home:["Planner home","10",()=>page("Changes","Those that touch production",figs([1,"Need a stock decision"],[2,"Work Orders on an old BOM"],[1,"Releases due this week"])+table(["Change","Stock decision","On hand","Open Work Orders"],[[to("ECO-0042 Bracket: thicker plate","planner/impact"),tag("Not set","warn"),"340 Nos","2"]]),{actions:[["Decide","planner/impact","main"]]})],
+ impact:["Impact","10",()=>page("ECO-0042 impact","Refreshed at submission",two(
+  h("PN-00042 rev B")+table(["Where","Quantity","Detail"],[["Stores","340 Nos","on hand"],["WO-00981","80 Nos","not started"],["WO-00977","40 Nos","in process"]]),
+  h("Stock decision")+field("Disposition","Use as is")+note("Or choose Rework or Scrap.")),{crumbs:[["Changes","planner/home"]],actions:[["Save decision","planner/orders","main"]]})],
+ orders:["Work Orders","11",(v)=>page("Work Orders","Still on a replaced BOM. Nothing is changed for you",note("Decision saved and noted on ECO-0042.","ok")+`<div class="bar">${seg("planner/orders",["table","gantt","calendar"],v)}</div>`+(v==="gantt"?gantt(WOS.map(w=>[w[0]+" · "+w[1],w[4],w[5],w[3]])):v==="calendar"?calendar(WOS.map(w=>[w[0]+" starts",w[4],w[3]])):table(["Work Order","State","Quantity","Planned","Action"],WOS.map(w=>[w[0],tag(w[2],w[3]),w[1],day(w[4])+" to "+day(w[5]),btn("Open in ERPNext","planner/orders")]))),{actions:[["Next: supplier","supplier/home","main"]]})],
+ upcoming:["Upcoming","10",(v)=>page("Upcoming releases","Approved, with a future effective date",changesView("planner/upcoming",v,ECOS.filter(e=>e[2]==="Approved"&&e[6]>TODAY)))]}},
+supplier:{name:"Supplier (external)",nav:[["My parts","home"]],screens:{
+ home:["Supplier home","12",()=>page("Shared with you","Confirm once you have the current files",table(["Part","Rev","State","Shared"],[[to("PN-00042 Mounting bracket","supplier/part"),"C, replaces B",tag("Confirm","warn"),"today"],[to("PN-00057 Bracket spacer","supplier/part"),"A",tag("Confirmed","ok"),"2 Dec"]]),{actions:[["Open PN-00042","supplier/part","main"]]})],
+ part:["Part","12",()=>page("PN-00042 rev C","Mounting bracket",note("Rev C replaces rev B. Stop using rev B files.")+viewer("C","bracket-c.step")+list(item("Bracket drawing","PDF, 214 KB",btn("Download","supplier/part")),item("Bracket model","STEP, 1.2 MB",btn("Download","supplier/part"))),{crumbs:[["My parts","supplier/home"]],actions:[["Confirm I have rev C","supplier/done","main"]]})],
+ done:["Confirmed","12",()=>page("Confirmed","You are up to date",note("Rev C confirmed. The person who shared it is mailed.","ok"),{crumbs:[["My parts","supplier/home"]],actions:[["Next: look it up","viewer/home","main"]]})]}},
+viewer:{name:"Read-only stakeholder",nav:[["Search","home"]],screens:{
+ home:["Search","13",()=>page("Released parts","Drafts and change orders are not shown",field("Search","bracket","search")+table(PARTCOLS,partRows("viewer/part")))],
+ part:["Part","13",()=>partPage("viewer")]}}
+};
+
+const LIBRARY=[["Parts","lib-parts","cube"],["Changes","lib-changes","change"],["Documents","lib-docs","file"]];
+const tabs=(on,r)=>r==="engineer"?"":`<div class="bar lib"><div class="seg">${LIBRARY.map(([t,k,i])=>`<a class="${k===on?"on":""}" href="#${r}/${k}">${icon(i)}${t}</a>`).join("")}</div></div>`;
+const libSub="Everything you may read, the same for every role";
+const libFor=(r)=>({
+ "lib-part":["Library: one part","-",()=>partPage(r)],
+ "lib-parts":["Library: parts","-",()=>page("Parts",libSub,tabs("lib-parts",r)+field("Search","Number or title","search")+table(PARTCOLS,partRows(r+"/lib-part")))],
+ "lib-changes":["Library: changes","-",(v)=>page("Changes",libSub,tabs("lib-changes",r)+changesView(r+"/lib-changes",v,ECOS))],
+ "lib-docs":["Library: documents","-",()=>page("Documents",libSub,tabs("lib-docs",r)+table(["Document","Version","State","Checked out by"],[["Bracket drawing","4",tag("Released","ok"),"Nobody"],["Cover drawing","2",tag("Draft"),"A. Rao"],["Label artwork","1",tag("Released","ok"),"Nobody"]]))]});
+const INTERNAL=["engineer","reviewer","manager","controller","planner"];
+INTERNAL.forEach(r=>Object.assign(ROLES[r].screens,libFor(r)));
+const WHO={engineer:["A. Rao","AR"],reviewer:["R. Menon","RM"],manager:["P. Shah","PS"],controller:["L. Dias","LD"],planner:["N. Paul","NP"],supplier:["Metalworks Ltd","ML"],viewer:["T. Sen","TS"]};
+const NAVICON={"My work":"home","Parts":"cube","Changes":"change","To review":"check","Decided":"clock","Today":"home","Stuck":"alert","Schedule":"calendar","Sync":"sync","Documents":"file","Shares":"share","Check-outs":"lock","Work Orders":"gear","Upcoming":"calendar","My parts":"cube","Search":"search"};
+const COUNTS={"engineer/home":1,"reviewer/home":2,"manager/home":1,"manager/stuck":2,"controller/home":1,"controller/checkouts":1,"planner/home":1,"planner/orders":2,"supplier/home":1};
+// Detail screens light up the section they belong to.
+const PARENT={engineer:{parts:"lib-parts",part:"lib-parts",bom:"lib-parts",compare:"lib-parts","lib-part":"lib-parts",document:"lib-docs",change:"lib-changes","change-status":"lib-changes"},
+ reviewer:{review:"home",reject:"home","lib-part":"lib-parts"},manager:{release:"home",reassign:"stuck","lib-part":"lib-parts"},controller:{release:"home",share:"home","lib-part":"lib-parts"},planner:{impact:"home","lib-part":"lib-parts"},supplier:{part:"home",done:"home"},viewer:{part:"home"}};
+// The choice is remembered between visits where the browser allows it.
+let mini=false;
+try{mini=localStorage.getItem("plm-mini")==="1"}catch(e){}
+function toggleNav(){mini=!mini;try{localStorage.setItem("plm-mini",mini?"1":"0")}catch(e){}render();document.querySelector("nav .collapse").focus();}
+// The role's own pages first; the engineer's pages for parts and changes live in the library.
+function sidebar(r,s){
+ const role=ROLES[r], inside=INTERNAL.includes(r), engineer=r==="engineer";
+ const at=(PARENT[r]||{})[s]||s;
+ const link=(t,k,i,cls="")=>`<a class="item ${cls} ${k===at?"on":""}" href="#${r}/${k}" title="${t}">${icon(i)}<span>${t}</span>${COUNTS[r+"/"+k]?`<span class="count">${COUNTS[r+"/"+k]}</span>`:""}</a>`;
+ const own=role.nav.filter(([t])=>!(engineer&&t!=="My work"));
+ return `<div class="who"><em>${icon("layers")}</em><div><b>Chatnext PLM</b><small>${WHO[r][0]}</small></div>${icon("chevron")}</div>`
+  +(inside?`<a class="item aux" href="#${r}/lib-parts" title="Search">${icon("search")}<span>Search</span></a><a class="item aux" href="#${r}/home" title="Notifications">${icon("bell")}<span>Notifications</span><span class="count">3</span></a><div class="group">${role.name}</div>`:`<div class="group">${role.name}</div>`)
+  +own.map(([t,k])=>link(t,k,NAVICON[t])).join("")
+  +(inside?`<div class="group">Library ${icon("chevron")}</div>`+LIBRARY.map(([t,k,i])=>link(t,k,i,engineer?"":"lib")).join("")+(engineer?"":`<a class="phone-only ${at.startsWith("lib-")?"on":""}" href="#${r}/lib-parts">${icon("layers")}<span>Library</span></a>`):"")
+  +`<a class="item aux foot" href="#${r}/home" title="Sign out">${icon("out")}<span>Sign out</span></a>`
+  +`<button class="item collapse" type="button" onclick="toggleNav()" title="${mini?"Expand":"Collapse"} sidebar" aria-expanded="${!mini}">${icon("panel")}<span>Collapse</span></button>`;
+}
+const header=(r,p)=>{
+ const crumbs=p.crumbs||[];
+ return (crumbs.length?`<a class="back" href="#${crumbs[0][1]}">${icon("back")}</a>`:"")
+  +`<div class="crumbs">${crumbs.map(([t,u])=>`<a href="#${u}">${t}</a><i>/</i>`).join("")}<span>${p.title}</span></div>`
+  +`<span class="me">${WHO[r][1]}</span>`
+  +(p.actions?`<div class="acts">${p.actions.map(([t,u,k])=>btn(t,u,k)).join("")}</div>`:"");
+};
+
+function render(keep){
+ let [r,s,v]=location.hash.slice(1).split("/");
+ if(!ROLES[r]) r="engineer";
+ const role=ROLES[r]; if(!role.screens[s]) s="home";
+ const [,step,view]=role.screens[s];
+ const p=view(VIEWS[v]?v:"table");
+ const opt=(o,t,cur)=>`<option value="${o}" ${o===cur?"selected":""}>${t}</option>`;
+ document.getElementById("role").innerHTML=Object.entries(ROLES).map(([k,x])=>opt(k,x.name,r)).join("");
+ document.getElementById("screen").innerHTML=Object.entries(role.screens).map(([k,x])=>opt(k,x[0],s)).join("");
+ document.getElementById("step").textContent=step==="-"?"Library":`Step ${step} of 13`;
+ document.getElementById("app").className=mini?"app mini":"app";
+ document.getElementById("nav").innerHTML=sidebar(r,s);
+ document.getElementById("nav").className=role.nav.length<2&&!INTERNAL.includes(r)?"one":"";
+ document.getElementById("top").innerHTML=header(r,p);
+ document.getElementById("main").innerHTML=`<p class="sub">${p.sub}</p>${p.body}`;
+ if(keep!==true) window.scrollTo(0,0);
+}
+document.getElementById("role").onchange=e=>location.hash=`${e.target.value}/home`;
+document.getElementById("screen").onchange=e=>location.hash=`${location.hash.slice(1).split("/")[0]||"engineer"}/${e.target.value}`;
+window.addEventListener("hashchange",()=>{ui.hl="";ui.view="changes";ui.filter="all";render()}); render();
+let drag=null;
+window.addEventListener("pointerdown",e=>{const m=e.target.closest&&e.target.closest("svg.m3d");if(m){drag={x:e.clientX,y:e.clientY,yaw:ui.yaw,pitch:ui.pitch,m};e.preventDefault()}});
+window.addEventListener("pointermove",e=>{if(!drag)return;ui.yaw=drag.yaw+(e.clientX-drag.x)*.6;ui.pitch=Math.min(90,Math.max(8,drag.pitch+(e.clientY-drag.y)*.4));
+ const t=document.createElement("div");t.innerHTML=model(drag.m.dataset.mode);drag.m.innerHTML=t.firstChild.innerHTML;});
+["pointerup","pointercancel"].forEach(n=>window.addEventListener(n,()=>{drag=null}));
+</script>
+</body>
+</html>

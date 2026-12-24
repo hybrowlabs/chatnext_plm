@@ -14,7 +14,7 @@ from frappe import _
 from chatnext_plm.integration import item_files
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.logic import revision_record, variants
-from chatnext_plm.logic.bom_types import is_manufacturing, kind
+from chatnext_plm.logic.bom_types import key, takes_default
 from chatnext_plm.logic import sync as plan
 from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
 
@@ -124,6 +124,18 @@ def obsolete_item_revision(name):
     return result
 
 
+def resolve_component(component):
+    """The Item code a BOM line component stands for, or None."""
+    if frappe.db.exists(REVISION, component):
+        return frappe.db.get_value(REVISION, component, "erpnext_item")
+    return component if frappe.db.exists("Item", component) else None
+
+
+def takes_whole_numbers(uom, item_code):
+    uom = uom or frappe.db.get_value("Item", item_code, "stock_uom")
+    return bool(frappe.db.get_value("UOM", uom, "must_be_whole_number"))
+
+
 def sync_bom(name):
     """Create the ERPNext BOM for a Released PLM BOM and switch the default."""
     bom = frappe.get_doc(BOM, name)
@@ -132,23 +144,14 @@ def sync_bom(name):
         return obsolete_bom(bom)
     rev = frappe.get_doc(REVISION, bom.item_revision)
 
-    def resolve(component):
-        if frappe.db.exists(REVISION, component):
-            return frappe.db.get_value(REVISION, component, "erpnext_item")
-        return component if frappe.db.exists("Item", component) else None
-
-    def whole_number(uom, item_code):
-        uom = uom or frappe.db.get_value("Item", item_code, "stock_uom")
-        return bool(frappe.db.get_value("UOM", uom, "must_be_whole_number"))
-
     previous = _replaced_erp_bom(rev.get("erpnext_item"), bom)
     result = plan.plan_bom_sync(
-        dict(bom.as_dict(), revision=rev.revision), resolve, rev.get("erpnext_item"),
+        dict(bom.as_dict(), revision=rev.revision), resolve_component, rev.get("erpnext_item"),
         # A cancelled BOM (docstatus 2) does not count, so a manual retry recreates it.
         existing_bom=bom.get("erpnext_bom") if bom.get("erpnext_bom") and frappe.db.exists(
             "BOM", {"name": bom.erpnext_bom, "docstatus": ["<", 2]}) else None,
         scrap_sync_mode=frappe.db.get_single_value("PLM Settings", "scrap_sync_mode") or plan.REFERENCE_ONLY,
-        whole_number=whole_number,
+        whole_number=takes_whole_numbers,
         previous_bom=previous,
         previous_has_open_work_orders=bool(previous and _open_work_orders(bom_no=previous)))
     if result["action"] == "blocked":
@@ -176,20 +179,21 @@ def sync_bom(name):
 
 
 def _replaced_erp_bom(item, bom):
-    """The ERPNext BOM a release of ``bom`` replaces: PLM-made, of the same type.
+    """The ERPNext BOM a release of ``bom`` replaces: PLM-made, of the same type and plant.
 
-    Manufacturing replaces the current default; other types are never the default,
-    so theirs is the latest one still active.
+    Manufacturing for all plants replaces the current default; others are never the
+    default, so theirs is the latest one still active.
     """
     if not item:
         return None
-    manufacturing = is_manufacturing(bom.get("bom_type"))
+    default = takes_default(bom)
     filters = {"item": item, "docstatus": 1, "plm_bom": ["is", "set"],
-               "is_default" if manufacturing else "is_active": 1}
+               "is_default" if default else "is_active": 1}
     for erp in frappe.get_all("BOM", filters=filters, fields=["name", "plm_bom"], order_by="creation desc"):
         if erp.name == bom.get("erpnext_bom"):
             continue
-        if kind(frappe.db.get_value("PLM BOM", erp.plm_bom, "bom_type")) == kind(bom.get("bom_type")):
+        other = frappe.db.get_value("PLM BOM", erp.plm_bom, ["bom_type", "plant"], as_dict=True)
+        if key(other or {}) == key(bom):
             return erp.name
     return None
 

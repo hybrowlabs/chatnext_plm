@@ -3,7 +3,7 @@
  "name": "PLM ECO",
  "module": "Chatnext PLM",
  "creation": "2026-12-23 00:00:00",
- "modified": "2026-12-24 12:00:00.000000",
+ "modified": "2026-12-24 17:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "docstatus": 0,
@@ -12,19 +12,33 @@
  "field_order": [
   "title",
   "eco_type",
+  "source_ecr",
   "priority",
   "column_break_1",
   "state",
   "requested_by",
   "effective_date",
+  "change_class",
   "submitted_on",
   "released_on",
+  "section_effectivity",
+  "effectivity_mode",
+  "effective_from",
+  "serial_from",
+  "lot_from",
+  "column_break_effectivity",
+  "effective_to",
+  "serial_to",
+  "lot_to",
   "section_reason",
   "reason",
   "section_items",
   "affected_items",
   "section_impact",
   "impact_summary",
+  "impact_json",
+  "section_tasks",
+  "tasks",
   "section_approvals",
   "approvals"
  ],
@@ -43,6 +57,14 @@
    "options": "PLM ECO Type",
    "reqd": 1,
    "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "source_ecr",
+   "fieldtype": "Link",
+   "label": "Change Request",
+   "options": "PLM ECR",
+   "no_copy": 1,
    "in_standard_filter": 1
   },
   {
@@ -84,6 +106,13 @@
    "label": "Effective Date"
   },
   {
+   "fieldname": "change_class",
+   "fieldtype": "Select",
+   "label": "Change Class",
+   "options": "\nMinor\nMajor\nEmergency",
+   "in_standard_filter": 1
+  },
+  {
    "fieldname": "submitted_on",
    "fieldtype": "Datetime",
    "label": "Submitted On",
@@ -96,6 +125,57 @@
    "label": "Released On",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "section_effectivity",
+   "fieldtype": "Section Break",
+   "label": "Effectivity"
+  },
+  {
+   "fieldname": "effectivity_mode",
+   "fieldtype": "Select",
+   "label": "Effectivity Mode",
+   "options": "\nDate\nSerial\nLot"
+  },
+  {
+   "fieldname": "effective_from",
+   "fieldtype": "Date",
+   "label": "Effective From",
+   "depends_on": "eval:doc.effectivity_mode=='Date'"
+  },
+  {
+   "fieldname": "serial_from",
+   "fieldtype": "Data",
+   "label": "Serial From",
+   "depends_on": "eval:doc.effectivity_mode=='Serial'"
+  },
+  {
+   "fieldname": "lot_from",
+   "fieldtype": "Data",
+   "label": "Lot From",
+   "depends_on": "eval:doc.effectivity_mode=='Lot'"
+  },
+  {
+   "fieldname": "column_break_effectivity",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "effective_to",
+   "fieldtype": "Date",
+   "label": "Effective To",
+   "depends_on": "eval:doc.effectivity_mode=='Date'"
+  },
+  {
+   "fieldname": "serial_to",
+   "fieldtype": "Data",
+   "label": "Serial To",
+   "depends_on": "eval:doc.effectivity_mode=='Serial'"
+  },
+  {
+   "fieldname": "lot_to",
+   "fieldtype": "Data",
+   "label": "Lot To",
+   "depends_on": "eval:doc.effectivity_mode=='Lot'"
   },
   {
    "fieldname": "section_reason",
@@ -130,6 +210,27 @@
    "fieldtype": "Text",
    "label": "Impact Summary",
    "read_only": 1
+  },
+  {
+   "fieldname": "impact_json",
+   "fieldtype": "JSON",
+   "label": "Impact Data",
+   "permlevel": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "section_tasks",
+   "fieldtype": "Section Break",
+   "label": "Tasks"
+  },
+  {
+   "fieldname": "tasks",
+   "fieldtype": "Table",
+   "label": "Tasks",
+   "options": "PLM ECO Task",
+   "no_copy": 1
   },
   {
    "fieldname": "section_approvals",

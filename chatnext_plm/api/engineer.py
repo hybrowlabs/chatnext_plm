@@ -7,7 +7,7 @@ from chatnext_plm.api.guard import require_roles, session_user
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import bom as bom_logic
-from chatnext_plm.logic import eco_logic, revision_diff
+from chatnext_plm.logic import eco_logic, persona, revision_diff
 
 ROLES = ("PLM Engineer",)
 # The part page is shared; what each of them sees is up to the document permissions.
@@ -16,7 +16,9 @@ READERS = ROLES + ("PLM Approver", "PLM Quality Manager", "PLM Planner", "PLM Do
 UNFINISHED = tuple(s for s in eco_logic.STATES
                    if s not in (eco_logic.RELEASED, eco_logic.CANCELLED))
 # What an engineer types on a part; everything else is set by the server.
-PART_FIELDS = ("title", "description", "item_group", "stock_uom")
+PART_FIELDS = ("title", "description", "item_group", "stock_uom", "part_class", "class_attributes",
+               "lifecycle_phase", "iteration", "source_type", "company", "mass_kg", "material_spec",
+               "finish", "metadata_json")
 NEW_PART_FIELDS = ("part_number", "revision_scheme")
 
 
@@ -47,18 +49,18 @@ def _read(doctype, name):
     return doc
 
 
-def _bom_of(item_revision, bom_type=None):
+def _bom_of(item_revision, like=None):
     """Name of the revision's BOM, if the caller may see one.
 
-    Of ``bom_type`` when given, else the Manufacturing one if there is one.
+    Of the type and plant of ``like`` when given, else the preferred one.
     """
     if not (item_revision and frappe.has_permission("PLM BOM", "read")):
         return None
     boms = frappe.get_list(
         "PLM BOM", filters={"item_revision": item_revision, "state": ["!=", "Cancelled"]},
-        fields=["name", "bom_type"])
-    if bom_type:
-        boms = [b for b in boms if bom_types.kind(b.get("bom_type")) == bom_types.kind(bom_type)]
+        fields=["name", "bom_type", "plant"])
+    if like:
+        boms = [b for b in boms if bom_types.key(b) == bom_types.key(like)]
     found = bom_types.preferred(boms)
     return found["name"] if found else None
 
@@ -108,6 +110,7 @@ def get_part(name):
         fields=["name", "revision", "title", "state", "released_on", "eco", "previous_revision"])
     part = {k: doc.get(k) for k in ("name", "part_number", "revision", "state", "previous_revision",
                                     "eco", "released_on", "revision_scheme", *PART_FIELDS)}
+    part["description_text"] = persona.plain_text(part["description"])
     return {"part": part, "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
             "history": revision_diff.order_history(history)}
 
@@ -142,9 +145,15 @@ def get_bom(item_revision):
     titles = {r["name"]: r["title"] for r in frappe.get_list(
         "PLM Item Revision", filters={"name": ["in", [l["component"] for l in lines] or [""]]},
         fields=["name", "title"])}
+    items = [l["component"] for l in lines if l["component_type"] == "Item"]
+    # get_all: PLM roles have no Item permission. Only the name is read, and only for
+    # codes on a BOM this user may read, which already shows the code.
+    names = {r["name"]: r["item_name"] for r in frappe.get_all(
+        "Item", filters={"name": ["in", items or [""]]}, fields=["name", "item_name"])}
     for line in lines:
-        line["title"] = titles.get(line["component"])
-    previous = _bom_of(revision.get("previous_revision"), bom and bom.bom_type)
+        source = names if line["component_type"] == "Item" else titles
+        line["title"] = source.get(line["component"])
+    previous = _bom_of(revision.get("previous_revision"), bom)
     changes = []
     if name and previous:
         changes = bom_logic.describe_diff(
@@ -162,11 +171,11 @@ def save_bom(item_revision, lines, quantity=None):
     _read("PLM Item Revision", item_revision)
     # The BOM the screen shows: the Manufacturing one if there is one.
     found = bom_types.preferred(frappe.get_all(
-        "PLM BOM", filters={"item_revision": item_revision}, fields=["name", "bom_type", "state"]))
+        "PLM BOM", filters={"item_revision": item_revision}, fields=["name", "bom_type", "plant", "state"]))
     name = found and found["name"]
     if found and found.get("state") == "Cancelled":
         # It keeps the name of its type, and engineers cannot delete it.
-        if bom_types.is_manufacturing(found.get("bom_type")):
+        if bom_types.takes_default(found):
             frappe.throw(_("{0} is Cancelled. Ask a PLM Manager to delete it, then save again.").format(name))
         name = None
     if name:
@@ -209,7 +218,7 @@ def search_components(text="", item_revision=None):
 def _approvals(eco):
     return frappe.get_all(
         "PLM ECO Approval", filters={"parent": eco, "parenttype": "PLM ECO"},
-        fields=["approver_role", "user", "decision", "comment", "decided_on"], order_by="idx")
+        fields=["approver_role", "user", "decision", "comment", "decided_on", "stage"], order_by="idx")
 
 
 def _rejection(approvals):

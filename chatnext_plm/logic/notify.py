@@ -5,16 +5,14 @@
 
 from html import escape
 
-from chatnext_plm.logic.eco_logic import waiting_since
+from chatnext_plm.logic.eco_logic import current_rows, waiting_since
 
 
 def pending_approvers(approvals, users_by_role):
     """Users to notify: explicit user on a Pending row, else every user holding
     the row's approver_role. Returns an ordered, de-duplicated list."""
     out = []
-    for row in approvals:
-        if (row.get("decision") or "Pending") != "Pending":
-            continue
+    for row in current_rows(approvals):
         users = [row["user"]] if row.get("user") else users_by_role.get(row.get("approver_role"), [])
         for u in users:
             if u not in out:
@@ -50,9 +48,9 @@ def review_subject(name, by):
 
 def aging_approvals(rows, now, max_age_days=3):
     """rows: [{name, state, submitted_on, modified (datetimes)}]; returns ECOs In Approval
-    older than max_age_days."""
+    older than max_age_days. A row's asked_on, when its current stage was asked, counts first."""
     return [r for r in rows if r.get("state") == "In Approval"
-            and (now - waiting_since(r)).total_seconds() > max_age_days * 86400]
+            and (now - (r.get("asked_on") or waiting_since(r))).total_seconds() > max_age_days * 86400]
 
 
 def stale_checkouts(rows, now, max_age_days=7):

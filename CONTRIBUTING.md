@@ -15,9 +15,21 @@ Say in the PR what failed before the change.
 - The stub does not imitate real permissions, the database or Workflow. List what
   still needs a bench in the PR; see `tests/README.md`.
 
+## Roadmap
+
+Every PR adds `docs/progress/<issue>.md`, one line `M<n>: what changed`, and updates the milestone
+and backlog statuses it changes in `docs/04-roadmap.md`. One file per issue avoids merge conflicts.
+
 ## Before opening a PR
 
     pip install -r requirements-dev.txt
     sh scripts/check.sh
 
-It runs the suite and fails if line coverage drops below 70%.
+It lints for errors with ruff, runs the suite and fails if line coverage drops below 70%.
+
+## Screenshots in the README
+
+If a change alters a screen, retake its picture on a test site with synthetic data, replace the
+file in `docs/images/`, run `python3 scripts/readme_screens.py docs/images/<name>.png` and remove
+the older-screen note under it. Without a site, add that note instead; the tests print the exact
+line. A new page or form script needs a picture or an entry in `docs/images/screens.json`.

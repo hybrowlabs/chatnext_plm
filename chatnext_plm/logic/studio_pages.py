@@ -12,7 +12,7 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-02 00:00:00.000000"
+MODIFIED = "2027-01-15 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -29,6 +29,22 @@ def _go(path, field=None):
     return "window.location.assign(%s)" % target
 
 
+# In place of a desk list name: open the record on the shared part page.
+PART = "part"
+
+
+def _open_part(field):
+    return "window.location.assign('/%s/part/' + encodeURIComponent(dataItem.%s))" % (APP, field)
+
+
+OPEN_RELEASE = ("window.location.assign('/%s/release/' + encodeURIComponent(dataItem.name))"
+                % APP)
+
+
+def _open_review(field):
+    return "window.location.assign('/%s/review/' + encodeURIComponent(dataItem.%s))" % (APP, field)
+
+
 def _new(label, doctype):
     return (label, _go("%s/new" % doctype))
 
@@ -38,7 +54,8 @@ def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
     """A list of cards. buttons are (label, variant, script, visibility) per card."""
     buttons = list(buttons)
     if open_doctype:
-        buttons.append(("Open", "ghost", _go(open_doctype, open_field), None))
+        script = _open_part(open_field) if open_doctype == PART else _go(open_doctype, open_field)
+        buttons.append(("Open", "ghost", script, None))
     return dict(source=source, title=title, items=items, key=key, heading=heading, meta=meta,
                 empty=empty, buttons=buttons, extra=extra, note=note)
 
@@ -78,17 +95,21 @@ QUEUE = ("waiting", "oldest", "queue")
 CLOSE = "; selected.value = ''; comment.value = ''"
 
 
-def _decide(decision, done, reload):
+def _decide(decision, done, reload, eco="dataItem.name", close=CLOSE):
     script = _call("approver.decide",
-                   "{eco: dataItem.name, decision: '%s', comment: comment.value}" % decision,
+                   "{eco: %s, decision: '%s', comment: comment.value}" % (eco, decision),
                    done, reload)
-    return script.replace("toast.success('%s')" % done, "toast.success('%s')%s" % (done, CLOSE))
+    return script.replace("toast.success('%s')" % done, "toast.success('%s')%s" % (done, close))
+
+
+def _reject(script):
+    return "if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { %s }" % script
 
 
 def _approval_queue(reload):
     """The caller's pending approvals, decided without leaving the page."""
-    reject = ("if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { %s }"
-              % _decide("Rejected", "Rejected", reload))
+    reload = reload + ("decided",)
+    reject = _reject(_decide("Rejected", "Rejected", reload))
     opened = "selected === dataItem.name"
     toggle = ("selected.value = selected.value === dataItem.name ? '' : dataItem.name; "
               "comment.value = ''")
@@ -96,9 +117,18 @@ def _approval_queue(reload):
         "queue", "Waiting for your decision", "queue.data", "name", "{{ dataItem.title }}",
         "{{ dataItem.eco_type }} · {{ dataItem.priority }} priority · "
         "{{ dataItem.days_waiting }} days waiting",
-        "Nothing is waiting for your decision", "plm-eco",
-        buttons=[("Review", "subtle", toggle, None)],
+        "Nothing is waiting for your decision",
+        buttons=[("Review", "subtle", toggle, None),
+                 ("All details", "ghost", _open_review("name"), None)],
         extra=("review", opened, reject, _decide("Approved", "Approved", reload)))
+
+
+def _decided():
+    return _listing(
+        "decided", "Decided by you", "decided.data", "row", "{{ dataItem.title }}",
+        "{{ dataItem.decision }} on {{ String(dataItem.decided_on || '').slice(0, 10) }} · "
+        "now {{ dataItem.state }}", "You have not decided a change yet",
+        buttons=[("Details", "ghost", _open_review("eco"), None)])
 
 
 def _variables_for_queue():
@@ -114,10 +144,18 @@ DISPOSE = [
 
 ACKNOWLEDGE = _call("supplier.acknowledge", "{share: dataItem.share}", "Receipt acknowledged",
                     ("parts",))
+DOC_DATA = ("stale", "documents", "outdated", "checkouts", "unconfirmed", "unlinked", "shares")
 RELEASE_LOCK = ("if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + "
                 "'?')) { %s }" % _call("doccontrol.force_release_lock", "{document: dataItem.name}",
-                                       "Check-out released",
-                                       ("stale", "checkouts", "unlinked", "unconfirmed")))
+                                       "Check-out released", DOC_DATA))
+RELEASE_DOCUMENT = ("if (window.confirm('Release ' + dataItem.title + '?')) { %s }"
+                    % _call("doccontrol.release", "{document: dataItem.name}", "Released",
+                            DOC_DATA))
+SHARE_CURRENT = ("if (window.confirm('Share ' + dataItem.current_revision + ' with ' + "
+                 "dataItem.user + '?')) { %s }"
+                 % _call("doccontrol.share",
+                         "{item_revision: dataItem.current_revision, user: dataItem.user}",
+                         "Shared", DOC_DATA))
 RETRY = _call("admin.retry_sync",
               "{doctype: dataItem.source_doctype, name: dataItem.source}", "Retry started",
               ("health",))
@@ -141,12 +179,31 @@ SPECS = {
                         "No failed syncs", "plm-sync-log",
                         buttons=[("Retry", "subtle", RETRY, "dataItem.source")])]),
     "manager": dict(
-        hint="Unblock change orders that have waited too long.",
-        resources={"aging": ("manager.card_aging_ecos", None),
+        hint="What only you can move: releases, stuck changes and failed syncs.",
+        resources={"today": ("manager.get_today", None),
                    "stuck": ("manager.get_stuck_ecos", None)},
-        actions=[("Open change orders", _go("plm-eco")), _new("New change", "plm-eco")],
-        cards=[_card("Aging change orders", "aging", "aging.data?.value")],
-        lists=[_listing("stuck", "Waiting too long", "stuck.data", "name", "{{ dataItem.title }}",
+        actions=[("Stuck changes", "window.location.assign('/%s/stuck')" % APP),
+                 ("Schedule", "window.location.assign('/%s/schedule')" % APP),
+                 ("ERPNext sync", "window.location.assign('/%s/sync')" % APP),
+                 _new("New change", "plm-eco")],
+        cards=[_card("Ready to release", "today", "today.data?.counts?.ready"),
+               _card("Waiting too long", "today", "today.data?.counts?.stuck"),
+               _card("Failed syncs", "today", "today.data?.counts?.failed_syncs")],
+        lists=[_listing("today", "Ready to release", "today.data?.ready", "name",
+                        "{{ dataItem.title }}",
+                        "{{ dataItem.approved }} of {{ dataItem.approvals }} approvals"
+                        "{{ dataItem.effective_date ? ' · effective ' + dataItem.effective_date : '' }}",
+                        "No change is waiting for release",
+                        buttons=[("Check and release", "solid", OPEN_RELEASE, None)]),
+               _listing("today", "Submitted for review, no change order",
+                        "today.data?.in_review", "name",
+                        "{{ dataItem.name }} · {{ dataItem.title }}", "By {{ dataItem.by }}",
+                        "Nothing is waiting without a change order",
+                        buttons=[("Open part", "ghost", _open_part("name"),
+                                  "dataItem.doctype === 'PLM Item Revision'"),
+                                 ("Open BOM", "ghost", _go("plm-bom", "name"),
+                                  "dataItem.doctype === 'PLM BOM'")]),
+               _listing("stuck", "Waiting too long", "stuck.data", "name", "{{ dataItem.title }}",
                         "{{ dataItem.state }} · {{ dataItem.days_waiting }} days"
                         "{{ dataItem.waiting_on ? ' · waiting on ' + dataItem.waiting_on : '' }}",
                         "No change order is stuck", "plm-eco")]),
@@ -154,12 +211,13 @@ SPECS = {
         hint="Review a change, then approve or reject it right here.",
         resources={"waiting": ("approver.card_waiting_for_me", None),
                    "oldest": ("approver.card_oldest_waiting_days", None),
-                   "queue": ("approver.get_queue", None)},
+                   "queue": ("approver.get_queue", None),
+                   "decided": ("approver.get_decisions", None)},
         variables=_variables_for_queue(),
         actions=[("All change orders", _go("plm-eco"))],
         cards=[_card("Waiting for me", "waiting", "waiting.data?.value"),
                _card("Oldest, in days", "oldest", "oldest.data?.value")],
-        lists=[_approval_queue(QUEUE)]),
+        lists=[_approval_queue(QUEUE), _decided()]),
     "engineer": dict(
         hint="Start something new or pick up where you left off.",
         resources={"work": ("engineer.get_workbench", None)},
@@ -170,7 +228,7 @@ SPECS = {
                _card("Checked out", "work", "work.data?.checked_out?.length")],
         lists=[_listing("work", "My drafts", "work.data?.drafts", "name",
                         "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        "{{ dataItem.title }}", "You have no drafts", "plm-item-revision"),
+                        "{{ dataItem.title }}", "You have no drafts", PART),
                _listing("work", "My change orders", "work.data?.ecos", "name",
                         "{{ dataItem.title }}", "{{ dataItem.state }}",
                         "You have no open change orders", "plm-eco"),
@@ -178,26 +236,48 @@ SPECS = {
                         "{{ dataItem.title }}", "Version {{ dataItem.version }}",
                         "You hold no documents", "plm-document")]),
     "doccontrol": dict(
-        hint="Free locked documents and chase suppliers who have not confirmed.",
+        hint="Release, share and keep files unlocked.",
         resources={"stale": ("doccontrol.card_stale_checkouts", None),
+                   "documents": ("doccontrol.get_documents_to_release", None),
+                   "outdated": ("doccontrol.get_outdated_shares", None),
                    "checkouts": ("doccontrol.get_checkouts", None),
+                   "unconfirmed": ("doccontrol.get_unconfirmed_shares", None),
                    "unlinked": ("doccontrol.get_unlinked_documents", None),
-                   "unconfirmed": ("doccontrol.get_unconfirmed_shares", None)},
+                   "shares": ("doccontrol.get_shares", None)},
         actions=[("Open documents", _go("plm-document")),
-                 _new("New document", "plm-document")],
-        cards=[_card("Stale check-outs", "stale", "stale.data?.value")],
-        lists=[_listing("checkouts", "Checked-out documents", "checkouts.data", "name",
+                 _new("New document", "plm-document"),
+                 _new("Share a part", "plm-supplier-share")],
+        cards=[_card("To release", "documents", "documents.data?.length"),
+               _card("To re-share", "outdated", "outdated.data?.length"),
+               _card("Stale check-outs", "stale", "stale.data?.value")],
+        lists=[_listing("documents", "To release", "documents.data", "name",
+                        "{{ dataItem.title }}",
+                        "{{ dataItem.doc_type }} · version {{ dataItem.version }}",
+                        "No draft is ready to release", "plm-document",
+                        buttons=[("Release", "subtle", RELEASE_DOCUMENT, None)]),
+               _listing("outdated", "Suppliers holding an older revision", "outdated.data", "row",
+                        "{{ dataItem.part_number }} · {{ dataItem.title }}",
+                        "{{ dataItem.user }} has {{ dataItem.shared_revision }}",
+                        "Every supplier has the current revision", PART, "current_revision",
+                        buttons=[("Share {{ dataItem.current_revision }}", "subtle",
+                                  SHARE_CURRENT, None)]),
+               _listing("checkouts", "Checked-out documents", "checkouts.data", "name",
                         "{{ dataItem.title }}",
                         "{{ dataItem.checked_out_by }} · {{ dataItem.days_waiting }} days",
                         "No document is checked out", "plm-document",
                         buttons=[("Release lock", "subtle", RELEASE_LOCK, None)]),
-               _listing("unlinked", "Not linked to a part", "unlinked.data", "name",
-                        "{{ dataItem.title }}", "{{ dataItem.doc_type }} · {{ dataItem.state }}",
-                        "Every current document is linked to a part", "plm-document"),
                _listing("unconfirmed", "Waiting for supplier confirmation", "unconfirmed.data",
                         "name", "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
                         "{{ dataItem.user }} · {{ dataItem.days_waiting }} days",
-                        "Every supplier has confirmed", "plm-supplier-share")]),
+                        "Every supplier has confirmed", "plm-supplier-share"),
+               _listing("unlinked", "Not linked to a part", "unlinked.data", "name",
+                        "{{ dataItem.title }}", "{{ dataItem.doc_type }} · {{ dataItem.state }}",
+                        "Every current document is linked to a part", "plm-document"),
+               _listing("shares", "All shares", "shares.data", "name",
+                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
+                        "{{ dataItem.user }} · "
+                        "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
+                        "No part is shared with a supplier", "plm-supplier-share")]),
     "planner": dict(
         hint="Decide what happens to stock hit by a pending change.",
         resources={"affected": ("planner.card_ecos_with_open_wos", None),
@@ -219,7 +299,8 @@ SPECS = {
         hint="Decide quality changes and check what is released.",
         resources={"open": ("quality.card_open_quality_ecos", None),
                    "queue": ("approver.get_queue", None),
-                   "summary": ("quality.get_summary", None)},
+                   "summary": ("quality.get_summary", None),
+                   "decided": ("approver.get_decisions", None)},
         variables=_variables_for_queue(),
         actions=[("Open change orders", _go("plm-eco"))],
         cards=[_card("Open quality changes", "open", "open.data?.value")],
@@ -230,7 +311,8 @@ SPECS = {
                         "No quality change is open", "plm-eco"),
                _listing("summary", "Released documents", "summary.data?.released_documents",
                         "doc_type", "{{ dataItem.doc_type }}", "{{ dataItem.n }} released",
-                        "No document is released yet")]),
+                        "No document is released yet"),
+               _decided()]),
     "supplier": dict(
         hint="Download the files shared with you and confirm you received them.",
         resources={"parts": ("supplier.get_shared_parts", None)},
@@ -257,8 +339,100 @@ SPECS = {
         lists=[_listing("parts", "Released parts", "parts.data", "name",
                         "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
                         RELEASED_LINE,
-                        "No released part matches", "plm-item-revision")]),
+                        "No released part matches", PART)]),
 }
+
+
+# The part page: one tab per section, shared by every role that may read parts.
+RELEASE = ("if (window.confirm('Release ' + route.params.name + '? This goes to ERPNext.')) "
+           "{ call('frappe.model.workflow.apply_workflow', "
+           "{doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'})"
+           ".then(() => { toast.success('Released'); preview.reload() })"
+           ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }")
+CHECK_NAME = ("{{ dataItem.check === 'approvals' ? 'Approvals complete' : "
+              "dataItem.check === 'impact' ? 'Impact analysed' : 'Stock decision' }}")
+REASSIGN = _call("manager.reassign_approver",
+                 "{eco: dataItem.eco, approval_row: dataItem.row, user: dataItem.user}",
+                 "Approver changed", ("stuck", "pending"))
+RETRY_RELEASE = ("call('chatnext_plm.sync_jobs.retry_sync', "
+                 "{doctype: dataItem.doctype, name: dataItem.name})"
+                 ".then(() => { toast.success('Retry started'); sync.reload() })"
+                 ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))")
+
+
+def _day(field, label):
+    return "{{ dataItem.%s ? ' · %s ' + String(dataItem.%s).slice(0, 10) : '' }}" % (field, label, field)
+
+
+# The PLM manager's further screens: heading, hint, resources, variables and lists.
+MANAGER_SCREENS = {
+    "stuck": dict(
+        heading="Stuck", hint="Changes waiting too long, and who else could approve them.",
+        resources={"stuck": ("manager.get_stuck_ecos", None),
+                   "pending": ("manager.get_pending_approvals", None)},
+        variables=[("selected", "String", "")],
+        lists=[_listing("stuck", "Waiting too long", "stuck.data", "name", "{{ dataItem.title }}",
+                        "{{ dataItem.state }} · {{ dataItem.days_waiting }} days",
+                        "No change order is stuck", "plm-eco"),
+               _listing("pending", "Pending approvals", "pending.data", "row",
+                        "{{ dataItem.title }}",
+                        "{{ dataItem.role }} · waiting on {{ dataItem.waiting_on }} · "
+                        "{{ dataItem.days_waiting }} days",
+                        "No approval is overdue",
+                        buttons=[("Give to someone else", "subtle",
+                                  "selected.value = selected.value === dataItem.row ? '' : dataItem.row",
+                                  None)],
+                        extra=("reassign",))]),
+    "schedule": dict(
+        heading="Schedule", hint="Every change and its dates.",
+        resources={"schedule": ("manager.get_schedule", None)},
+        lists=[_listing("schedule", "Changes", "schedule.data", "name", "{{ dataItem.title }}",
+                        "{{ dataItem.state }}" + _day("submitted_on", "submitted")
+                        + _day("effective_date", "effective") + _day("released_on", "released")
+                        + "{{ dataItem.requested_by_name ? ' · ' + dataItem.requested_by_name : '' }}",
+                        "No change order yet", "plm-eco")]),
+    "sync": dict(
+        heading="ERPNext sync", hint="Releases that did not reach ERPNext.",
+        resources={"sync": ("manager.get_release_sync", None)},
+        lists=[_listing("sync", "Failed syncs", "sync.data", "name", "{{ dataItem.name }}",
+                        "{{ dataItem.sync_error }}", "Nothing failed to sync",
+                        buttons=[("Retry", "solid", RETRY_RELEASE, None)])]),
+}
+PART_TABS = ("BOM", "Changes", "Documents", "History", "Used in")
+CHANGE_FILTERS = ("All", "Added", "Removed", "Changed")
+
+
+def _part_sections():
+    lines = _listing(
+        "bom", "Components", "bom.data?.lines", "component",
+        "{{ dataItem.component }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}",
+        "Qty {{ dataItem.qty }} {{ dataItem.uom }}"
+        "{{ dataItem.reference_designator ? ' · ' + dataItem.reference_designator : '' }}",
+        "This revision has no BOM lines",
+        buttons=[("Open", "ghost", _open_part("component"),
+                  "dataItem.component_type === 'PLM Item Revision'")])
+    changes = _listing(
+        "bom", "Since the previous revision",
+        "bom.data?.changes?.filter((c) => change === 'All' || c.startsWith(change))"
+        ".map((c) => ({ text: c }))", "text", "{{ dataItem.text }}", "", "Nothing to show here")
+    documents = _listing(
+        "part", "Documents", "part.data?.documents", "name", "{{ dataItem.title }}",
+        "{{ dataItem.doc_type }} · {{ dataItem.usage }} · {{ dataItem.state }} · "
+        "version {{ dataItem.version }}", "No document is linked",
+        buttons=[("Download", "outline",
+                  "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file")])
+    history = _listing(
+        "part", "Revisions", "part.data?.history", "name",
+        "Rev {{ dataItem.revision }} · {{ dataItem.state }}",
+        "{{ dataItem.title }}{{ dataItem.released_on ? ' · released ' + "
+        "String(dataItem.released_on).slice(0, 10) : '' }}",
+        "No revision to show", PART)
+    used = _listing(
+        "part", "Assemblies that use it", "part.data?.where_used", "parent",
+        "{{ dataItem.parent }} · {{ dataItem.title }}",
+        "{{ dataItem.state }} · {{ dataItem.level === 1 ? 'uses it directly' : "
+        "'level ' + dataItem.level }}", "No assembly uses this revision", PART, "parent")
+    return dict(zip(PART_TABS, (lines, changes, documents, history, used)))
 
 
 class _Page:
@@ -340,14 +514,72 @@ class _Page:
                              styles={"whiteSpace": "pre-line"},
                              visibilityCondition="dataItem.%s" % field)
 
+        return self.box([line("reason"), line("changes", MUTED), line("impact_summary", MUTED),
+                         *self.decision(reject, approve)], extra={"visibilityCondition": opened})
+
+    def decision(self, reject, approve):
         comment = self.block(
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}}, {"width": "100%"})
-        decide = self.box([self.button("Approve", "solid", approve),
-                           self.button("Reject", "subtle", reject)],
-                          direction="row", flexWrap="wrap")
-        return self.box([line("reason"), line("changes", MUTED), line("impact_summary", MUTED),
-                         comment, decide], extra={"visibilityCondition": opened})
+        buttons = self.box([self.button("Approve", "solid", approve),
+                            self.button("Reject", "subtle", reject)],
+                           direction="row", flexWrap="wrap")
+        return [comment, buttons]
+
+    def review_body(self):
+        def fact(text, condition, size="text-sm", color=MUTED):
+            return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
+                             visibilityCondition=condition)
+
+        actions = self.box([
+            self.button("Back", "ghost", "window.history.back()"),
+            self.button("Open in desk", "outline",
+                        "window.location.assign('/desk/plm-eco/' + "
+                        "encodeURIComponent(route.params.name))"),
+        ], direction="row", flexWrap="wrap")
+        failed = self.box([
+            fact("Could not load this change. It may not exist, or you may not see it.",
+                 "review.error", color="var(--ink-red-5)"),
+            self.button("Try again", "outline", "review.reload()"),
+        ], extra={"visibilityCondition": "review.error"})
+        head = self.box([
+            fact("{{ review.data?.eco?.title }}", "review.data", "text-lg", INK),
+            fact("{{ review.data?.eco?.eco_type }} · {{ review.data?.eco?.priority }} priority · "
+                 "{{ review.data?.eco?.state }}", "review.data"),
+            fact("Effective {{ review.data?.eco?.effective_date }}",
+                 "review.data?.eco?.effective_date"),
+            fact("{{ review.data?.eco?.reason }}", "review.data?.eco?.reason", "text-base", INK),
+            fact("{{ review.data?.eco?.impact_summary }}", "review.data?.eco?.impact_summary"),
+        ], gap="4px")
+        items = self.listing(_listing(
+            "review", "What changes", "review.data?.items", "name",
+            "{{ [dataItem.item_revision_from || dataItem.bom_from, "
+            "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}",
+            "{{ dataItem.change_description }}", "No item is affected",
+            buttons=[("Open part", "ghost", _open_part("item_revision_to"),
+                      "dataItem.item_revision_to")],
+            extra=("differences",)))
+        approvals = self.listing(_listing(
+            "review", "Approvals", "review.data?.approvals", "name",
+            "{{ dataItem.user || dataItem.approver_role }}",
+            "{{ dataItem.decision }}{{ dataItem.comment ? ' · ' + dataItem.comment : '' }}",
+            "No approval was asked for"))
+        send = [_decide(value, value, ("review",), "route.params.name", "; comment.value = ''")
+                for value in ("Approved", "Rejected")]
+        decide = self.box(self.decision(_reject(send[1]), send[0]),
+                          extra={"visibilityCondition": "review.data?.can_decide"})
+        return [actions, failed, head, items, approvals, decide]
+
+    def differences(self):
+        """BOM line and document differences of one affected item."""
+        return [
+            self.text("{{ dataItem.bom_changes?.join('\\n') }}", "text-sm",
+                      styles={"whiteSpace": "pre-line"},
+                      visibilityCondition="dataItem.bom_changes?.length"),
+            self.text("{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join('\\n') }}",
+                      "text-sm", MUTED, styles={"whiteSpace": "pre-line"},
+                      visibilityCondition="dataItem.documents?.length"),
+        ]
 
     def part(self):
         """Files with type and size, then the confirmation at the bottom."""
@@ -375,17 +607,100 @@ class _Page:
         return self.repeater("dataItem.documents", "document", download,
                              visibilityCondition="dataItem.documents?.length")
 
+    def tabs(self, variable, values):
+        return self.block("TabButtons", {
+            "options": [{"label": v, "value": v} for v in values],
+            "modelValue": {"$type": "variable", "name": variable}})
+
+    def part_body(self):
+        def fact(text, condition=None, size="text-sm", color=MUTED, **styles):
+            extra = {"visibilityCondition": condition} if condition else {}
+            return self.text(text, size, color, styles=styles, **extra)
+
+        no_bom = "part.fetched && part.data?.where_used === null"
+        head = self.box([
+            fact("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}",
+                 size="text-2xl", color=INK, fontWeight="600"),
+            fact("{{ part.data?.part?.title }}", size="text-lg", color=INK),
+            fact("{{ part.data?.part?.state }} · {{ part.data?.part?.item_group }} · "
+                 "{{ part.data?.part?.stock_uom }}"),
+            fact("{{ part.data?.part?.description_text }}", "part.data?.part?.description_text",
+                 whiteSpace="pre-line"),
+        ], gap="4px", extra={"visibilityCondition": "part.data?.part"})
+        failed = self.box([
+            fact("Could not load this part. It may not exist, or you may not see it.",
+                 color="var(--ink-red-5)"),
+            self.button("Try again", "outline", "part.reload()"),
+        ], extra={"visibilityCondition": "part.error"})
+        sections = []
+        for tab, spec in _part_sections().items():
+            parts = [self.listing(spec)]
+            if tab == "Documents":
+                # Our own component, studio/plm/components/CadView.vue.
+                parts.insert(0, self.block(
+                    "CadView", {"documents": "{{ part.data?.documents || [] }}"},
+                    isCustomVueComponent=True))
+            if tab == "Changes":
+                parts.insert(0, self.tabs("change", CHANGE_FILTERS))
+            if tab in ("BOM", "Changes", "Used in"):
+                hidden = fact("Your role does not include BOMs.", no_bom)
+                shown = self.box(parts, extra={"visibilityCondition": "!(%s)" % no_bom})
+                parts = [hidden, shown]
+            sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
+        actions = self.box([
+            self.button("Back", "ghost", "window.history.back()"),
+            self.button("Open in desk", "outline",
+                        "window.location.assign('/desk/plm-item-revision/' + "
+                        "encodeURIComponent(route.params.name))"),
+        ], direction="row", flexWrap="wrap")
+        return [actions, failed, head, self.tabs("tab", PART_TABS)] + sections
+
+    def release_body(self):
+        actions = self.box([
+            self.button("Back", "ghost", "window.history.back()"),
+            self.button("Release now", "solid", RELEASE,
+                        visibilityCondition="preview.data?.can_release"),
+            self.button("Open in desk", "outline",
+                        "window.location.assign('/desk/plm-eco/' + "
+                        "encodeURIComponent(route.params.name))"),
+        ], direction="row", flexWrap="wrap")
+        head = self.text("{{ preview.data?.title }} · {{ preview.data?.state }}", "text-lg",
+                         visibilityCondition="preview.data")
+        blockers = self.text(
+            "{{ preview.data?.blockers?.join('\\n') }}", color="var(--ink-red-5)",
+            styles={"whiteSpace": "pre-line"},
+            visibilityCondition="preview.data?.blockers?.length && "
+                                "preview.data?.state !== 'Released'")
+        changes = self.listing(_listing(
+            "preview", "What will happen", "preview.data?.changes", "name", "{{ dataItem.name }}",
+            "{{ dataItem.now }} → {{ dataItem.after }}", "This release changes nothing"))
+        checks = self.listing(_listing(
+            "preview", "Checks", "preview.data?.checks", "check", CHECK_NAME,
+            "{{ dataItem.ok ? 'OK' : 'Open' }}", "No checks"))
+        return [actions, head, blockers, changes, checks]
+
+    def approver_choices(self):
+        """Who can take the approval of the card that was opened."""
+        choose = self.button("{{ dataItem.full_name }}", "outline", REASSIGN)
+        return self.box([
+            self.repeater("dataItem.approvers", "user", choose,
+                          visibilityCondition="dataItem.approvers?.length"),
+            self.text("Nobody else can approve this.", "text-sm", MUTED,
+                      visibilityCondition="!dataItem.approvers?.length"),
+        ], extra={"visibilityCondition": "selected === dataItem.row"})
+
     def card(self, spec):
-        parts = [
-            self.text(spec["heading"], "text-lg", styles={"fontWeight": "600"}),
-            self.text(spec["meta"], "text-sm", MUTED),
-        ]
+        parts = [self.text(spec["heading"], "text-lg", styles={"fontWeight": "600"})]
+        if spec["meta"]:
+            parts.append(self.text(spec["meta"], "text-sm", MUTED))
         extra = spec["extra"]
         if spec["note"]:
             text, condition, color = spec["note"]
             parts.append(self.text(text, "text-sm", color, visibilityCondition=condition))
         if extra and extra[0] == "files":
             parts.append(self.files())
+        if extra and extra[0] == "differences":
+            parts.extend(self.differences())
         if extra and extra[0] == "part":
             parts.extend(self.part())
         if spec["buttons"]:
@@ -394,6 +709,8 @@ class _Page:
                             **({"visibilityCondition": condition} if condition else {}))
                 for label, variant, script, condition in spec["buttons"]],
                 direction="row", flexWrap="wrap"))
+        if extra and extra[0] == "reassign":
+            parts.append(self.approver_choices())
         if extra and extra[0] == "review":
             parts.append(self.review(*extra[1:]))
         return self.box(parts, padding="12px", borderWidth="1px", borderStyle="solid",
@@ -416,10 +733,6 @@ class _Page:
         ])
 
     def tree(self, key, heading, spec):
-        narrow = {"mobileStyles": {"padding": "16px 12px"}}
-        title = [self.text(heading, "text-xl", styles={"fontWeight": "600"}),
-                 self.text(spec["hint"], "text-sm", MUTED)]
-        header = [self.box(title, gap="4px"), self.button("Sign out", "ghost", SIGN_OUT)]
         body = []
         if spec["actions"]:
             body.append(self.box(
@@ -446,6 +759,14 @@ class _Page:
                                  extra={"visibilityCondition": "selected"}))
         else:
             body.extend(lists)
+        return self.shell(key, heading, spec["hint"], body)
+
+    def shell(self, current, heading, hint, body):
+        """Side bar, then the page header above the body."""
+        narrow = {"mobileStyles": {"padding": "16px 12px"}}
+        title = [self.text(heading, "text-xl", styles={"fontWeight": "600"}),
+                 self.text(hint, "text-sm", MUTED)]
+        header = [self.box(title, gap="4px"), self.button("Sign out", "ghost", SIGN_OUT)]
         main = [
             self.box(header, direction="row", justifyContent="space-between", alignItems="center",
                      extra=narrow, padding="12px 20px", borderBottomWidth="1px",
@@ -455,7 +776,7 @@ class _Page:
                      padding="24px 20px 48px"),
         ]
         children = [
-            self.sidebar(key),
+            self.sidebar(current),
             # The room at the bottom keeps the phone's bar off the last card.
             self.box(main, gap="0px", extra={"mobileStyles": {"paddingBottom": "64px"}},
                      flex="1 1 0", minWidth="0px", height="100%", overflowY="auto"),
@@ -472,32 +793,76 @@ class _Page:
 
 def _page_record(who):
     spec = SPECS[who.key]
-    title = "%s home" % who.title
+    return _record(
+        "%s home" % who.title, who.home_page, "/" + who.key,
+        _Page().tree(who.key, who.title, spec), spec["resources"], spec.get("variables", []))
+
+
+def _part_record():
+    page = _Page()
+    blocks = page.shell("part", "Part", "One revision: what it is made of, its files and where it "
+                        "is used.", page.part_body())
+    return _record(
+        "Part", "plm-part", "/part/:name", blocks,
+        {"part": ("engineer.get_part", {"name": "{{ route.params.name }}"}),
+         "bom": ("engineer.get_bom", {"item_revision": "{{ route.params.name }}"})},
+        [("tab", "String", PART_TABS[0]), ("change", "String", CHANGE_FILTERS[0])])
+
+
+def _release_record():
+    page = _Page()
+    blocks = page.shell("manager", "Release", "Read this before it goes to ERPNext.",
+                        page.release_body())
+    return _record(
+        "Release", "plm-release", "/release/:name", blocks,
+        {"preview": ("manager.get_release_preview", {"eco": "{{ route.params.name }}"})}, [])
+
+
+def _review_record():
+    page = _Page()
+    blocks = page.shell("approver", "Review", "What changes, who has decided, and your decision.",
+                        page.review_body())
+    return _record(
+        "Review", "plm-review", "/review/:name", blocks,
+        {"review": ("approver.get_eco_review", {"eco": "{{ route.params.name }}"})},
+        [("comment", "String", "")])
+
+
+def _manager_record(key, spec):
+    page = _Page()
+    back = page.button("Back", "ghost", "window.location.assign('/%s/manager')" % APP)
+    body = [page.box([back], direction="row")] + [page.listing(item) for item in spec["lists"]]
+    blocks = page.shell("manager", spec["heading"], spec["hint"], body)
+    return _record(spec["heading"].replace("ERPNext ", ""), "plm-" + key, "/" + key, blocks,
+                   spec["resources"], spec.get("variables", []))
+
+
+def _record(title, page_name, route, tree, resources, variables):
     return {
         "doctype": "Studio Page",
         "name": title.replace(" ", "_").replace("-", "_").lower(),
-        "page_name": who.home_page,
+        "page_name": page_name,
         "page_title": title,
-        "route": "/" + who.key,
+        "route": route,
         "studio_app": APP,
         "published": 1,
         "allow_guest": 0,
         "is_standard": 1,
         "frappe_app": "chatnext_plm",
         "modified": MODIFIED,
-        "blocks": [_Page().tree(who.key, who.title, spec)],
+        "blocks": [tree],
         "resources": [
             {"doctype": "Studio Page Resource", "idx": i, "resource_name": name,
              "resource_type": "API Resource", "url": API + method, "method": "GET",
              "params": json.dumps(params) if params else None, "auto": 1}
             for i, (name, (method, params)) in enumerate(
-                dict(spec["resources"], nav=("common.get_navigation", None)).items(), 1)],
+                dict(resources, nav=("common.get_navigation", None)).items(), 1)],
         "variables": [
             {"doctype": "Studio Page Variable", "idx": i, "variable_name": name,
              "variable_type": kind,
              "initial_value": json.dumps(value) if kind == "String" else value}
             for i, (name, kind, value) in enumerate(
-                spec.get("variables", []) + [("mini", "String", "")], 1)],
+                variables + [("mini", "String", "")], 1)],
     }
 
 
@@ -519,8 +884,9 @@ def files():
         "frappe_app": "chatnext_plm", "show_on_desktop": 1, "modified": MODIFIED,
     }
     records = {"studio/%s/%s.json" % (APP, APP): app}
-    for who in persona.PERSONAS:
-        page = _page_record(who)
+    for page in [_page_record(who) for who in persona.PERSONAS] + [
+            _part_record(), _release_record(), _review_record()] + [
+            _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}
     written["studio/%s/icon_classes.js" % APP] = _icon_classes()

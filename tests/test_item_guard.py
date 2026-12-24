@@ -47,6 +47,21 @@ class TestItemGuard(FrappeTest):
             with self.assertRaises(Exception):
                 self.validate(LINKED, plm_item_revision=empty)
 
+    def test_a_managed_item_cannot_be_renamed_or_merged_away(self):
+        managed = Item(dict(LINKED), dict(LINKED))
+        for merge in (False, True):
+            with self.assertRaisesRegex(Exception, "cannot be renamed"):
+                self.guards.item_before_rename(managed, "before_rename", "PN-1", "PN-2", merge)
+
+    def test_unmanaged_item_can_be_renamed(self):
+        self.guards.item_before_rename(Item({"item_name": "Bolt"}, {}), "before_rename", "B", "C", False)
+
+    def test_rename_is_guarded_by_a_hook(self):
+        from chatnext_plm import hooks
+
+        self.assertEqual(hooks.doc_events["Item"]["before_rename"],
+                         "chatnext_plm.integration.guards.item_before_rename")
+
     def test_unmanaged_item_stays_editable(self):
         self.validate({"item_name": "Bolt"}, item_name="Nut")
 

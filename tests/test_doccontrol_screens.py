@@ -59,10 +59,21 @@ class TestDocControlScreens(FrappeTest):
             self.api.share("P1-A", "s@example.com")
         self.assertEqual(self.inserted, [])
 
+    def test_releases_through_the_document_so_its_checks_run(self):
+        released = []
+        document = Row(name="ready", release=lambda: released.append("ready"))
+        self.frappe.get_doc = lambda doctype, name: document
+        self.assertEqual(self.api.release("ready"), {"document": "ready"})
+        self.assertEqual(released, ["ready"])
+
+    def test_outdated_rows_have_a_unique_key(self):
+        self.assertEqual([r["row"] for r in self.api.get_outdated_shares()], ["s@example.com P1"])
+
     def test_other_roles_are_refused(self):
         self.frappe.roles = ["PLM Viewer"]
         for call in (self.api.get_documents_to_release, self.api.get_outdated_shares,
-                     self.api.get_shares, lambda: self.api.share("P1-B", "s@example.com")):
+                     self.api.get_shares, lambda: self.api.share("P1-B", "s@example.com"),
+                     lambda: self.api.release("ready")):
             with self.assertRaises(self.frappe.PermissionError):
                 call()
 

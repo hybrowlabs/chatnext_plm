@@ -32,6 +32,18 @@
   "revision_scheme",
   "section_description",
   "description",
+  "section_classification",
+  "part_class",
+  "lifecycle_phase",
+  "iteration",
+  "source_type",
+  "company",
+  "column_break_classification",
+  "mass_kg",
+  "material_spec",
+  "finish",
+  "class_attributes",
+  "metadata_json",
   "section_lineage",
   "previous_revision",
   "eco",
@@ -129,6 +141,77 @@
    "fieldname": "description",
    "fieldtype": "Text Editor",
    "label": "Description"
+  },
+  {
+   "fieldname": "section_classification",
+   "fieldtype": "Section Break",
+   "label": "Classification and Material"
+  },
+  {
+   "fieldname": "part_class",
+   "fieldtype": "Link",
+   "label": "Part Class",
+   "options": "PLM Part Class",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "lifecycle_phase",
+   "fieldtype": "Select",
+   "label": "Lifecycle Phase",
+   "options": "\nConcept\nPrototype\nPilot\nProduction\nService\nEnd of Life",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "iteration",
+   "fieldtype": "Int",
+   "label": "Iteration",
+   "default": "1",
+   "non_negative": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "source_type",
+   "fieldtype": "Select",
+   "label": "Source Type",
+   "options": "\nMake\nBuy\nSubcontract\nCustomer Supplied"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  },
+  {
+   "fieldname": "column_break_classification",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "mass_kg",
+   "fieldtype": "Float",
+   "label": "Mass (kg)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "material_spec",
+   "fieldtype": "Data",
+   "label": "Material Specification"
+  },
+  {
+   "fieldname": "finish",
+   "fieldtype": "Data",
+   "label": "Finish"
+  },
+  {
+   "fieldname": "class_attributes",
+   "fieldtype": "JSON",
+   "label": "Class Attributes",
+   "depends_on": "part_class"
+  },
+  {
+   "fieldname": "metadata_json",
+   "fieldtype": "JSON",
+   "label": "Metadata"
   },
   {
    "fieldname": "section_lineage",
@@ -406,5 +489,6 @@
    "write": 1
   }
  ],
- "states": []
+ "states": [],
+ "modified": "2026-12-24 12:00:00"
 }

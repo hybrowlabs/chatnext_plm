@@ -87,16 +87,19 @@ def download(document):
     """Send the current file of a document on a revision shared with the caller."""
     require_roles(*ROLES)
     user = session_user()
-    _revs, allowed = _released_shared(user, _shares(user))
+    shares = _shares(user)
+    _revs, allowed = _released_shared(user, shares)
     for revision in allowed:
         for d in _visible_documents(revision["name"]):
             if d["name"] == document and _stored_here(d.get("file")):
                 stored = frappe.get_all("File", filters={"file_url": d["file"]}, pluck="name")
                 if stored:
                     filename = d["file"].rsplit("/", 1)[-1]
-                    content = frappe.get_doc("File", stored[0]).get_content(encodings=[])  # bytes as stored
-                    content = extensions.transform_download(document, filename, content)
-                    download_log.record(document, d.get("version"), d["file"], len(content))
+                    original = frappe.get_doc("File", stored[0]).get_content(encodings=[])  # bytes as stored
+                    content = extensions.transform_download(document, filename, original)
+                    share = next(s["name"] for s in shares if s["item_revision"] == revision["name"])
+                    download_log.record(document, d.get("version"), d["file"], len(content),
+                                        share=share, watermarked=content != original)
                     frappe.local.response.filename = filename
                     frappe.local.response.filecontent = content
                     frappe.local.response.type = "download"
@@ -108,8 +111,11 @@ def download(document):
 def acknowledge(share):
     require_roles(*ROLES)
     user = session_user()
-    row = frappe.db.get_value("PLM Supplier Share", share, ["name", "user", "acknowledged"], as_dict=True)
-    if not row or not persona.can_supplier_acknowledge(row, user):
+    row = frappe.db.get_value("PLM Supplier Share", share,
+                              ["name", "user", "item_revision", "acknowledged"], as_dict=True)
+    # Only what the supplier's page lists can be confirmed.
+    if (not row or not persona.can_supplier_acknowledge(row, user)
+            or frappe.db.get_value("PLM Item Revision", row["item_revision"], "state") != "Released"):
         frappe.throw("Not permitted", frappe.PermissionError)
     frappe.db.set_value("PLM Supplier Share", share, {"acknowledged": 1, "acknowledged_on": now()})
     from chatnext_plm.chatnext_plm import notifications

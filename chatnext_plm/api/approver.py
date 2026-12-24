@@ -20,8 +20,9 @@ def _waiting_ecos(user, roles):
             continue
         rows = frappe.get_all(
             "PLM ECO Approval", filters={"parent": eco["name"], "parenttype": "PLM ECO"},
-            fields=["approver_role", "user", "decision"])
+            fields=["approver_role", "user", "decision", "stage", "decided_on"])
         if persona.pending_rows_for(rows, user, roles):
+            eco["asked_on"] = eco_logic.asked_on(eco, rows)
             names.append(eco)
     return names
 
@@ -52,7 +53,8 @@ def _changes(eco):
 @frappe.whitelist()
 def get_queue():
     require_roles(*ROLES)
-    rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0)
+    rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0,
+                         since_field="asked_on")
     for eco in rows:
         eco["changes"] = _changes(eco["name"])
     return rows
@@ -90,13 +92,19 @@ def get_eco_review(eco):
     for item in items:
         item["bom_changes"] = _bom_changes(item.get("bom_from"), item.get("bom_to"))
         item["documents"] = _document_changes(item.get("item_revision_from"), item.get("item_revision_to"))
+    approvals = frappe.get_all(
+        "PLM ECO Approval", filters={"parent": doc.name, "parenttype": "PLM ECO"},
+        fields=["name", "approver_role", "user", "decision", "comment", "decided_on", "stage"], order_by="idx")
+    user = session_user()
+    can_decide = (doc.state == "In Approval"
+                  and not eco_logic.is_own_eco(user, doc.get("owner"), doc.get("requested_by"))
+                  and bool(persona.pending_rows_for(approvals, user, session_roles())))
     return {
         "eco": {k: doc.get(k) for k in ("name", "title", "eco_type", "reason", "priority", "state",
                                          "impact_summary", "effective_date")},
         "items": items,
-        "approvals": frappe.get_all(
-            "PLM ECO Approval", filters={"parent": doc.name, "parenttype": "PLM ECO"},
-            fields=["approver_role", "user", "decision", "comment", "decided_on"], order_by="idx"),
+        "approvals": approvals,
+        "can_decide": can_decide,
     }
 
 
@@ -111,12 +119,12 @@ def get_decisions():
     rows = frappe.get_all(
         "PLM ECO Approval",
         filters={"parenttype": "PLM ECO", "user": session_user(), "decision": ["in", list(persona.DECISIONS)]},
-        fields=["parent", "decision", "comment", "decided_on"], order_by="decided_on desc")
+        fields=["name", "parent", "decision", "comment", "decided_on"], order_by="decided_on desc")
     ecos = {e["name"]: e for e in frappe.get_list(
         "PLM ECO", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
         fields=["name", "title", "state"], limit_page_length=0)}
     rows = sorted(rows, key=lambda r: str(r.get("decided_on") or ""), reverse=True)
-    return [{"eco": r["parent"], "title": ecos[r["parent"]]["title"], "state": ecos[r["parent"]]["state"],
+    return [{"row": r.get("name"), "eco": r["parent"], "title": ecos[r["parent"]]["title"], "state": ecos[r["parent"]]["state"],
              "decision": r["decision"], "comment": r.get("comment"), "decided_on": r.get("decided_on")}
             for r in rows if r["parent"] in ecos][:100]
 
@@ -158,5 +166,6 @@ def card_waiting_for_me(filters=None):
 @frappe.whitelist()
 def card_oldest_waiting_days(filters=None):
     require_roles(*ROLES)
-    rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0)
+    rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0,
+                         since_field="asked_on")
     return {"value": rows[0]["days_waiting"] if rows else 0, "fieldtype": "Int"}

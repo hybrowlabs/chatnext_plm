@@ -28,6 +28,16 @@ class TestReports(FrappeTest):
         with self.assertRaises(self.frappe.ValidationError):
             self.report("plm_where_used").execute({})
 
+    def test_where_used_takes_an_erpnext_item(self):
+        self._boms()
+        self.frappe.tables["PLM BOM Line"].append(
+            {"parent": "B2", "parenttype": "PLM BOM", "component": "SCREW", "component_type": "Item", "qty": 4})
+        _, data = self.report("plm_where_used").execute({"item": "SCREW", "multi_level": 1})
+        self.assertEqual([(r["parent"], r["level"]) for r in data], [("SUB", 1), ("TOP", 2)])
+        # PART is a revision on those lines, not an ERPNext Item.
+        _, data = self.report("plm_where_used").execute({"item": "PART", "multi_level": 1})
+        self.assertEqual(data, [])
+
     def test_bom_compare_reports_changes_and_checks_access(self):
         self._boms()
         report = self.report("plm_bom_compare")
@@ -67,6 +77,20 @@ class TestReports(FrappeTest):
                            {"name": "W2", "bom_no": "BOM-2", "status": "In Process"}],
             "BOM": [{"name": "BOM-1", "plm_bom": "B1"}, {"name": "BOM-2", "plm_bom": "B2"}],
             "PLM BOM": [{"name": "B1", "state": "Obsolete"}, {"name": "B2", "state": "Released"}]})
+        _, data = self.report("plm_superseded_bom_work_orders").execute()
+        self.assertEqual([r["work_order"] for r in data], ["W1"])
+
+    def test_superseded_work_orders_include_the_other_boms_of_a_replaced_revision(self):
+        self.frappe.tables.update({
+            "Work Order": [{"name": "W1", "bom_no": "BOM-1", "status": "In Process"},
+                           {"name": "W2", "bom_no": "BOM-2", "status": "In Process"}],
+            "BOM": [{"name": "BOM-1", "plm_bom": "PLANT"}, {"name": "BOM-2", "plm_bom": "RETIRED"}],
+            # Both stay Released; only P has a newer revision to move to.
+            "PLM BOM": [{"name": "PLANT", "state": "Released", "item_revision": "P-A"},
+                        {"name": "RETIRED", "state": "Released", "item_revision": "Q-A"}],
+            "PLM Item Revision": [{"name": "P-A", "part_number": "P", "state": "Obsolete"},
+                                  {"name": "P-B", "part_number": "P", "state": "Released"},
+                                  {"name": "Q-A", "part_number": "Q", "state": "Obsolete"}]})
         _, data = self.report("plm_superseded_bom_work_orders").execute()
         self.assertEqual([r["work_order"] for r in data], ["W1"])
 

@@ -30,7 +30,7 @@ class TestOpenWork(unittest.TestCase):
             {"name": "W4", "bom_no": "B-9", "status": "Not Started"},
         ]
         rows = open_work.superseded_work_orders(
-            wos, {"B-1": "P1", "B-2": "P2"}, {"P1": "Obsolete", "P2": "Released"})
+            wos, {"B-1": "P1", "B-2": "P2"}, {"P1"})
         self.assertEqual([r["work_order"] for r in rows], ["W1"])
 
 

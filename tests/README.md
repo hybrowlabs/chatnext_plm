@@ -18,7 +18,7 @@ All tests here run **without a bench or site**: plain `pytest` or `unittest`.
   also checks that no banned product names appear anywhere in the repository.
 
 `fake_frappe.py` stands in for `frappe` when testing APIs and reports. `sh scripts/check.sh`
-runs the suite with the coverage floor.
+runs the lint step, then the suite with the coverage floor.
 
 ## Real bench check
 

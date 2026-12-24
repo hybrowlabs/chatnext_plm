@@ -11,7 +11,7 @@ makes the sync idempotent and testable without a site (docs/03 sections 3, 4).
 
 import math
 
-from chatnext_plm.logic.bom_types import is_manufacturing
+from chatnext_plm.logic.bom_types import takes_default
 from chatnext_plm.logic.bom import BOMCycleError
 
 SYNC_STATUSES = ("Not Synced", "Queued", "Synced", "Failed")
@@ -30,7 +30,10 @@ PLM_CONTROLLED_ITEM_FIELDS = ITEM_PLM_FIELDS + UPDATABLE_ITEM_FIELDS + ("stock_u
 
 def item_values_from_revision(rev, disabled=0):
     """Item field values derived from a PLM Item Revision dict."""
+    # A revision without a mass says nothing about the Item's weight.
+    weight = {"weight_per_unit": rev["mass_kg"], "weight_uom": "Kg"} if rev.get("mass_kg") else {}
     return {
+        **weight,
         "item_code": rev["part_number"],
         "item_name": rev.get("title") or rev["part_number"],
         "description": rev.get("description") or rev.get("title") or rev["part_number"],
@@ -69,6 +72,7 @@ def plan_item_sync(rev, item=None, has_stock=False):
         return {"action": "blocked", "values": {}, "errors": errors}
 
     fields = UPDATABLE_ITEM_FIELDS + ITEM_PLM_FIELDS + ("disabled",)
+    fields += tuple(f for f in ("weight_per_unit", "weight_uom") if f in wanted)
     changes = {f: wanted[f] for f in fields if item.get(f) != wanted[f]}
     return {"action": "update" if changes else "noop", "values": changes, "errors": []}
 
@@ -148,7 +152,7 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
                 "errors": ["BOM has no lines."]}
     payload = {
         "item": parent_item, "quantity": float(plm_bom.get("quantity", 1) or 1),
-        "is_active": 1, "is_default": int(is_manufacturing(plm_bom.get("bom_type"))),
+        "is_active": 1, "is_default": int(takes_default(plm_bom)),
         "items": items,
         "plm_bom": plm_bom["name"], "plm_revision_label": plm_bom.get("revision"),
     }
@@ -217,6 +221,11 @@ def guard_item_delete(plm_managed):
     return ["This Item is linked to a PLM revision and cannot be deleted."] if plm_managed else []
 
 
+def guard_item_rename(plm_managed):
+    """The next release finds the Item by the part number, and would create a second one."""
+    return ["This Item is linked to a PLM revision and cannot be renamed or merged."] if plm_managed else []
+
+
 def bom_cancel_effect(plm_bom_name):
     """What to do on the PLM side when a PLM-managed ERPNext BOM is cancelled."""
     if not plm_bom_name:
@@ -241,7 +250,8 @@ def release_jobs(affected_rows):
 
     Returns ``{"items": [...], "boms": [...], "obsolete": [...]}`` with
     de-duplicated names in a stable order: new revisions are synced before
-    their BOMs, and replaced revisions are obsoleted last.
+    their BOMs, and replaced revisions are obsoleted last. A ``bom_from`` with no
+    ``bom_to`` is synced too, which retires its ERPNext BOM.
     """
     out = {"items": [], "boms": [], "obsolete": []}
 
@@ -252,6 +262,8 @@ def release_jobs(affected_rows):
     for row in affected_rows:
         add("items", row.get("item_revision_to"))
         add("boms", row.get("bom_to"))
+        if not row.get("bom_to"):
+            add("boms", row.get("bom_from"))  # retired with no replacement to take over its default
     for row in affected_rows:
         old = row.get("item_revision_from")
         if old and old not in out["items"]:

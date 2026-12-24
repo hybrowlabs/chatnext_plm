@@ -73,10 +73,11 @@ class TestDrift(unittest.TestCase):
 		self.assertEqual(drift.diff_fields({"a": 2.0}, {"a": 2}, {"a": "a"}), [])
 
 	def test_bom_diff(self):
-		d = drift.diff_bom_lines({"A": 1, "B": 2, "C": 3}, {"A": 1, "B": 5, "D": 1})
-		self.assertEqual(d, {"missing": ["C"], "extra": ["D"], "changed": ["B"]})
-		self.assertTrue(drift.bom_has_drift(d))
-		self.assertFalse(drift.bom_has_drift(drift.diff_bom_lines({"A": 1}, {"A": 1.0})))
+		wanted = {"quantity": 1, "items": [{"item_code": "A", "qty": 1}, {"item_code": "A", "qty": 2}]}
+		found = {"quantity": 1.0, "items": [{"item_code": "A", "qty": 2.0, "uom": "Nos"}, {"item_code": "A", "qty": 1}]}
+		self.assertEqual(drift.diff_bom(wanted, found, ("quantity",), 1e-9), [])
+		found["items"].pop()
+		self.assertEqual(drift.summarize(drift.diff_bom(wanted, found, ("quantity",), 1e-9)), "missing A")
 
 
 class TestSyncWiring(unittest.TestCase):

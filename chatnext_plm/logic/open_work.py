@@ -3,7 +3,7 @@
 
 """Framework-free row builders for the open-ECO and superseded-BOM reports."""
 
-from chatnext_plm.logic.eco_logic import waiting_since
+from chatnext_plm.logic.eco_logic import asked_on, current_rows, waiting_since
 
 OPEN_ECO_STATES = ("Draft", "Submitted", "In Approval", "Approved")
 #: Submitted Work Orders that still have production to do. ERPNext moves a
@@ -28,19 +28,32 @@ def open_eco_rows(ecos, now):
     return sorted(rows, key=lambda r: (-r["age_days"], r["eco"]))
 
 
-def superseded_work_orders(work_orders, erp_bom_to_plm, plm_bom_state):
-    """Open Work Orders built from an ERPNext BOM whose PLM BOM is Obsolete.
+def superseded_boms(boms, revisions):
+    """Names of the PLM BOMs that are Obsolete, or whose revision has been replaced.
+
+    boms: [{name, state, item_revision}]
+    revisions: every revision of their parts, [{name, part_number, state}]
+    """
+    released = {r["part_number"] for r in revisions if r["state"] == "Released"}
+    replaced = {r["name"] for r in revisions
+                if r["state"] == "Obsolete" and r["part_number"] in released}
+    return {b["name"] for b in boms
+            if b["state"] == "Obsolete" or b.get("item_revision") in replaced}
+
+
+def superseded_work_orders(work_orders, erp_bom_to_plm, superseded):
+    """Open Work Orders built from the ERPNext BOM of a superseded PLM BOM.
 
     work_orders: [{name, production_item, bom_no, status, qty}]
     erp_bom_to_plm: {erpnext BOM name: PLM BOM name}
-    plm_bom_state: {PLM BOM name: state}
+    superseded: names of PLM BOMs, see superseded_boms
     """
     rows = []
     for wo in work_orders:
         if wo.get("status") not in OPEN_WORK_ORDER_STATUSES:
             continue
         plm = erp_bom_to_plm.get(wo.get("bom_no"))
-        if plm and plm_bom_state.get(plm) == "Obsolete":
+        if plm in superseded:
             rows.append({"work_order": wo["name"], "production_item": wo.get("production_item"),
                          "bom_no": wo["bom_no"], "plm_bom": plm, "status": wo["status"],
                          "qty": wo.get("qty")})
@@ -51,25 +64,25 @@ def aging_approval_rows(ecos, approvals, now, min_days=0):
     """One row per Pending approval of an ECO in approval, longest wait first.
 
     ecos: [{name, title, eco_type, priority, state, submitted_on, modified}]
-    approvals: [{parent, approver_role, user, decision}]
+    approvals: [{parent, approver_role, user, decision, stage, decided_on}]
     """
-    waiting = {}
-    for e in ecos:
-        if e.get("state") != "In Approval":
-            continue
-        days = max(0, int((now - waiting_since(e)).total_seconds() // 86400))
-        if days >= min_days:
-            waiting[e["name"]] = (e, days)
-    rows = []
+    by_eco = {}
     for a in approvals:
-        if a["parent"] not in waiting or (a.get("decision") or "Pending") != "Pending":
+        by_eco.setdefault(a["parent"], []).append(a)
+    rows = []
+    for eco in ecos:
+        if eco.get("state") != "In Approval":
             continue
-        eco, days = waiting[a["parent"]]
-        rows.append({
-            "eco": eco["name"], "title": eco.get("title"), "eco_type": eco.get("eco_type"),
-            "priority": eco.get("priority"), "approver_role": a.get("approver_role"),
-            "user": a.get("user"), "submitted_on": eco.get("submitted_on"), "days_waiting": days,
-        })
+        found = by_eco.get(eco["name"], [])
+        days = max(0, int((now - asked_on(eco, found)).total_seconds() // 86400))
+        if days < min_days:
+            continue
+        for a in current_rows(found):
+            rows.append({
+                "eco": eco["name"], "title": eco.get("title"), "eco_type": eco.get("eco_type"),
+                "priority": eco.get("priority"), "approver_role": a.get("approver_role"),
+                "user": a.get("user"), "submitted_on": eco.get("submitted_on"), "days_waiting": days,
+            })
     return sorted(rows, key=lambda r: (-r["days_waiting"], r["eco"]))
 
 
