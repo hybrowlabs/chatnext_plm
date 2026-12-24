@@ -136,4 +136,6 @@ jobs:
           FC_API_KEY: ${{ secrets.FC_API_KEY }}
           FC_API_SECRET: ${{ secrets.FC_API_SECRET }}
           FC_TEAM: ${{ secrets.FC_TEAM }}
+          PILOT_TOKEN: ${{ secrets.PILOT_TOKEN }}
+          FC_SOURCE_REPO: https://github.com/hybrowlabs/chatnext_plm.git
         run: python3 scripts/deploy_frappe_cloud.py
