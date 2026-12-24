@@ -61,6 +61,18 @@ class TestPlannerScreens(FrappeTest):
         self.assertEqual([(r["work_order"], r["plm_bom"]) for r in orders["rows"]], [("WO-1", "PB")])
         self.assertEqual(orders["rows"][0]["planned"], "25 Jan 2001 to 3 Feb 2001")
 
+    def test_a_work_order_has_what_the_gantt_and_calendar_draw(self):
+        orders = self.frappe.tables["Work Order"]
+        orders.append(dict(orders[0], name="WO-3", status="Not Started", planned_end_date=None))
+        orders.append(dict(orders[0], name="WO-4", planned_start_date=None, planned_end_date=None))
+        rows = {r["name"]: r for r in self.api.get_old_bom_work_orders()["rows"]}
+        self.assertEqual({n: (r["title"], r["starts_on"], r["lands_on"], r["theme"])
+                          for n, r in rows.items()}, {
+            "WO-1": ("WO-1 · 40 Nos", "2001-01-25", "2001-02-03", "blue"),
+            # Not planned to an end: drawn on its first day, not up to today.
+            "WO-3": ("WO-3 · 40 Nos", "2001-01-25", "2001-01-25", "gray"),
+            "WO-4": ("WO-4 · 40 Nos", None, None, "blue")})
+
     def test_work_orders_stay_hidden_without_permission_to_read_them(self):
         self.frappe.denied.add(("Work Order", "read"))
         self.assertEqual(self.api.get_old_bom_work_orders(),

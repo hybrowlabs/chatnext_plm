@@ -140,10 +140,11 @@ class TestSchedule(Screen):
         script = self.one("Calendar")["componentEvents"]["click"]["script"]
         self.assertIn("eventArgs[0].calendarEvent.id", script)
         self.assertNotIn("isCustomVueComponent", self.one("Calendar"))
-        gantt = self.one("ChangeGantt")
+        gantt = self.one("GanttChart")
         # Studio builds the .vue file only for blocks carrying this flag.
         self.assertTrue(gantt["isCustomVueComponent"])
-        self.assertEqual(gantt["componentProps"], {"rows": "{{ schedule.data }}"})
+        self.assertEqual(gantt["componentProps"], {"rows": "{{ schedule.data || [] }}",
+                                                   "route": "/plm/change/"})
 
     def test_the_calendar_offers_only_the_month_view(self):
         # A second view button pushes the calendar's toolbar off a phone screen.

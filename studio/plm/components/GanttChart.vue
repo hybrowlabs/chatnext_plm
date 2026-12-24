@@ -1,11 +1,15 @@
 <!-- Copyright (c) 2026, Hybrowlabs and contributors -->
 <!-- License: GNU Affero General Public License v3.0 or later. See LICENSE. -->
-<!-- Changes as a Gantt chart, one bar a change. frappe-ui has no Gantt component. -->
+<!-- Records as a Gantt chart, one bar a record. frappe-ui has no Gantt component.
+     A row has name, title, theme, starts_on and lands_on; route is where a name opens. -->
 <script setup>
 import { computed } from "vue"
 import { between, span, weeks } from "./dates"
 
-const props = defineProps({ rows: { type: Array, default: () => [] } })
+const props = defineProps({
+	rows: { type: Array, default: () => [] },
+	route: { type: String, required: true },
+})
 
 const COLOURS = { red: "red", gray: "gray", orange: "amber", green: "green", blue: "blue" }
 
@@ -23,7 +27,7 @@ const short = (day) =>
 		year: day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
 		timeZone: "UTC",
 	})
-const open = (row) => window.location.assign("/plm/change/" + encodeURIComponent(row.name))
+const open = (row) => window.location.assign(props.route + encodeURIComponent(row.name))
 
 const dated = computed(() =>
 	(props.rows || []).map((row) => ({ row, dates: span(row, today) })).filter((r) => r.dates),

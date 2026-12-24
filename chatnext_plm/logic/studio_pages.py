@@ -789,7 +789,7 @@ MANAGER_SCREENS = {
         resources={"schedule": ("manager.get_schedule", None)},
         lists=[],
         variables=[("view", "String", "Table")],
-        date_views="schedule"),
+        schedule=True),
     "sync": dict(
         heading="ERPNext sync",
         resources={"sync": ("manager.get_release_sync", None),
@@ -1817,16 +1817,19 @@ class _Page:
             "Your role cannot read Work Orders. Ask an administrator for an ERPNext "
             "manufacturing role.", color=MUTED,
             visibilityCondition="orders.data && !orders.data.can_read_work_orders")
-        table = _table(
-            "orders", "Still on a replaced BOM", "orders.data?.rows",
-            [("Work Order", "10rem", [_cell("link", "{{ dataItem.work_order }}",
-                                            _go("work-order", "work_order"))]),
-             ("Item", "8rem", [_cell("text", "{{ dataItem.production_item }}")]),
-             ("State", "7rem", [_cell("badge", "{{ dataItem.status }}", "blue")]),
-             ("Quantity", "5rem", [_cell("text", "{{ dataItem.qty }}")]),
-             ("Planned", "11rem", [_cell("text", "{{ dataItem.planned }}")])],
-            "No open work order uses a replaced BOM")
-        return [unseen, self.listing(dict(table, key="work_order"))]
+        heading = self.text("Still on a replaced BOM", "text-lg", styles={"fontWeight": "600"},
+                            visibilityCondition="orders.data?.rows?.length")
+        columns = [
+            ("Work Order", "10rem", [_cell("text", "{{ dataItem.work_order }}")]),
+            ("Item", "8rem", [_cell("text", "{{ dataItem.production_item }}")]),
+            ("State", "7rem", [_cell("badge", "{{ dataItem.status }}", "{{ dataItem.theme }}")]),
+            ("Quantity", "5rem", [_cell("text", "{{ dataItem.qty }}")]),
+            ("Planned", "11rem", [_cell("text", "{{ dataItem.planned }}")])]
+        return [unseen, heading, *self.date_views(
+            "orders", "orders.data?.rows", columns, "/desk/work-order/", "starts_on",
+            "r.name + ' starts'",
+            ("No open Work Order uses a replaced BOM", "Orders to move to the new BOM show here."),
+            loaded="orders.data?.can_read_work_orders")]
 
     def approver_choices(self):
         """Who can take the approval of the card that was opened."""
@@ -1918,47 +1921,61 @@ class _Page:
                 parts[0]["visibilityCondition"] = shown
         return self.block("ListCell", styles={"gap": "6px", "flexWrap": "wrap"}, children=parts)
 
-    def date_views(self, source):
-        """Records as a table, a Gantt chart or a calendar, chosen with tabs."""
+    def date_views(self, source, items, table, route, day, event, empty, loaded=None):
+        """Records as a table, a Gantt chart or a calendar, chosen with tabs.
+
+        items gives the rows, which the Gantt chart draws from starts_on to lands_on. A
+        record stands in the calendar on the field named day, under the text event gives
+        for the row r. empty is the title and the text shown when there is no row; loaded
+        is when that may be said, if not as soon as the source has answered.
+        """
         def shown(view, blocks, **styles):
-            return self.box(blocks, extra={"visibilityCondition": "%s.data?.length && view === '%s'"
-                                           % (source, view)}, **styles)
+            return self.box(blocks, extra={"visibilityCondition": "%s?.length && view === '%s'"
+                                           % (items, view)}, **styles)
 
-        def open_change(expression):
-            return "window.location.assign('/%s/change/' + encodeURIComponent(%s))" % (APP, expression)
+        def opens(expression):
+            return "window.location.assign('%s' + encodeURIComponent(%s))" % (route, expression)
 
-        table = self.table(_table(source, "", "%s.data" % source, [
-            ("Change", "18rem", [_cell("text", "{{ dataItem.name }} {{ dataItem.title }}")]),
-            ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", "{{ dataItem.theme }}")]),
-            ("Raised by", "10rem", [_cell("text", "{{ dataItem.requested_by_name }}")]),
-            ("Submitted", "6rem", [_cell("text", "{{ dataItem.submitted }}")]),
-            ("Decision or effective", "10rem", [_cell("text", "{{ dataItem.landed }}")])],
-            "", opens=open_change("item.name")))
+        table = self.table(_table(source, "", items, table, "", opens=opens("item.name")))
         # The Gantt chart is our own component: frappe-ui has none.
-        gantt = self.block("ChangeGantt", {"rows": "{{ %s.data }}" % source}, isCustomVueComponent=True)
-        events = ("{{ (%s.data || []).filter((r) => r.lands_on).map((r) => ({ id: r.name, title: r.title, "
-                  "fromDate: r.lands_on, toDate: r.lands_on, isFullDay: true, color: r.color })) }}" % source)
+        gantt = self.block("GanttChart", {"rows": "{{ %s || [] }}" % items, "route": route},
+                           isCustomVueComponent=True)
+        events = ("{{ (%s || []).filter((r) => r.%s).map((r) => ({ id: r.name, title: %s, "
+                  "fromDate: r.%s, toDate: r.%s, isFullDay: true, color: r.color })) }}"
+                  % (items, day, event, day, day))
         calendar = self.block(
             "Calendar",
             {"events": events, "config": {"defaultMode": "Month", "disableModes": ["Day", "Week", "Agenda"],
                                           "isEditMode": False, "enableShortcuts": False}},
             componentEvents={"click": {"action": "Run Script", "event": "click",
-                                       "script": open_change("eventArgs[0].calendarEvent.id")}})
+                                       "script": opens("eventArgs[0].calendarEvent.id")}})
         return [
             self.load_error(source, "Could not load this page. Reload it to try again."),
             self.block("Spinner", styles={"width": "16px", "height": "16px", "color": FAINT},
                        visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
             self.box([self.block("Icon", {"icon": "lucide-calendar"}, {"color": MUTED}),
-                      self.text("No change order yet", styles={"fontWeight": "500"}),
-                      self.text("Change orders show here with their dates.", "text-sm", MUTED)],
+                      self.text(empty[0], styles={"fontWeight": "500"}),
+                      self.text(empty[1], "text-sm", MUTED)],
                      alignItems="center", gap="8px", padding="64px 0px",
-                     extra={"visibilityCondition": "%s.fetched && !%s.data?.length" % (source, source)}),
+                     extra={"visibilityCondition": "%s && !%s?.length"
+                            % (loaded or source + ".fetched", items)}),
             self.box([self.tabs("view", DATE_VIEWS)], width="auto", alignSelf="flex-start",
-                     extra={"visibilityCondition": "%s.data?.length" % source}),
+                     extra={"visibilityCondition": "%s?.length" % items}),
             shown("Table", [table]),
             shown("Gantt", [gantt]),
             shown("Calendar", [calendar], height="640px"),
         ]
+
+    def schedule(self):
+        columns = [
+            ("Change", "18rem", [_cell("text", "{{ dataItem.name }} {{ dataItem.title }}")]),
+            ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", "{{ dataItem.theme }}")]),
+            ("Raised by", "10rem", [_cell("text", "{{ dataItem.requested_by_name }}")]),
+            ("Submitted", "6rem", [_cell("text", "{{ dataItem.submitted }}")]),
+            ("Decision or effective", "10rem", [_cell("text", "{{ dataItem.landed }}")])]
+        return self.date_views(
+            "schedule", "schedule.data", columns, "/%s/change/" % APP, "lands_on", "r.title",
+            ("No change order yet", "Change orders show here with their dates."))
 
     def listing(self, spec):
         source, items = spec["source"], spec["items"]
@@ -2235,7 +2252,8 @@ def _work_orders_record():
                         page.work_orders_body(),
                         title=page.crumbs(("'Changes'", "'/planner'"), ("'Work Orders'", "route.path")))
     return _record("Work orders", "plm-work-orders", "/work-orders", blocks,
-                   {"orders": ("planner.get_old_bom_work_orders", None)}, [])
+                   {"orders": ("planner.get_old_bom_work_orders", None)},
+                   [("view", "String", "Table")])
 
 
 def _new_change_record():
@@ -2368,8 +2386,8 @@ def _sync_log_record():
 def _manager_record(key, spec):
     page = _Page()
     body = [page.listing(item) for item in spec["lists"]]
-    if spec.get("date_views"):
-        body.extend(page.date_views(spec["date_views"]))
+    if spec.get("schedule"):
+        body.extend(page.schedule())
     crumbs = page.crumbs(("'Today'", "'/manager'"), ("'%s'" % spec["heading"], "route.path"))
     blocks = page.shell(key, spec["heading"], body, title=crumbs)
     return _record(spec["heading"].replace("ERPNext ", ""), "plm-" + key, "/" + key, blocks,

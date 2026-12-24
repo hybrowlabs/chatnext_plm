@@ -9,7 +9,7 @@ from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
     plm_superseded_bom_work_orders as old_bom_report,
 )
 from chatnext_plm.logic import persona
-from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
+from chatnext_plm.logic.open_work import IN_PROCESS, SUBMITTED_OPEN_STATUSES
 
 ROLES = ("PLM Planner",)
 
@@ -147,9 +147,20 @@ def get_old_bom_work_orders():
     planned = {w["name"]: w for w in frappe.get_list(
         "Work Order", filters={"name": ["in", [r["work_order"] for r in rows] or [""]]},
         fields=["name", "planned_start_date", "planned_end_date"], limit_page_length=0)}
+    units = {i["name"]: i["stock_uom"] for i in frappe.get_all(
+        "Item", filters={"name": ["in", [r["production_item"] for r in rows] or [""]]},
+        fields=["name", "stock_uom"])}
     today = today_date()
     for row in rows:
         dates = planned.get(row["work_order"], {})
+        start, end = (str(dates[f])[:10] if dates.get(f) else None
+                      for f in ("planned_start_date", "planned_end_date"))
+        row["name"] = row["work_order"]
+        row["title"] = "%s · %g %s" % (row["work_order"], row["qty"] or 0,
+                                       units.get(row["production_item"]) or "")
+        # Without a planned end it stands on its first day.
+        row["starts_on"], row["lands_on"] = start or end, end or start
+        row["theme"], row["color"] = ("blue" if row["status"] == IN_PROCESS else "gray"), "blue"
         row["planned"] = " to ".join(
             persona.short_date(dates[f], today)
             for f in ("planned_start_date", "planned_end_date") if dates.get(f))

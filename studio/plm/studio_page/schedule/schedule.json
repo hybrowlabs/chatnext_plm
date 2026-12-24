@@ -1030,10 +1030,11 @@
          },
          "children": [
           {
-           "componentId": "ChangeGantt-29",
-           "componentName": "ChangeGantt",
+           "componentId": "GanttChart-29",
+           "componentName": "GanttChart",
            "componentProps": {
-            "rows": "{{ schedule.data }}"
+            "route": "/plm/change/",
+            "rows": "{{ schedule.data || [] }}"
            },
            "isCustomVueComponent": true
           }
@@ -1110,7 +1111,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:14.890107",
+ "modified": "2027-02-28 00:00:15.708284",
  "name": "schedule",
  "page_name": "plm-schedule",
  "page_title": "Schedule",

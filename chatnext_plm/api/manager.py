@@ -312,6 +312,7 @@ def get_schedule():
         landed = eco["decided_on"] if eco["state"] == "Rejected" else (
             eco.get("effective_date") or eco.get("released_on") or eco["decided_on"])
         eco["lands_on"] = str(landed)[:10] if landed else None
+        eco["starts_on"] = str(eco["submitted_on"])[:10] if eco.get("submitted_on") else None
         eco["submitted"] = persona.short_date(eco.get("submitted_on"), today)
         eco["landed"] = persona.short_date(eco["lands_on"], today)
         eco["theme"], eco["color"] = STATE_COLOURS.get(eco["state"], ("blue", "blue"))
