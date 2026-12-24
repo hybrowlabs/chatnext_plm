@@ -61,7 +61,10 @@ def _new(label, doctype):
 
 def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
              open_field="name", buttons=(), extra=None, note=None):
-    """A list of cards. buttons are (label, variant, script, visibility) per card."""
+    """A list of cards. buttons are (label, variant, script, visibility) per card.
+
+    Without an empty message, the whole section is hidden while it has no rows.
+    """
     buttons = list(buttons)
     if open_doctype:
         if open_doctype == PART:
@@ -785,7 +788,7 @@ MANAGER_SCREENS = {
         resources={"sync": ("manager.get_release_sync", None),
                    "recent": ("manager.get_recent_syncs", None)},
         lists=[_listing("sync", "Failed syncs", "sync.data", "name", "{{ dataItem.name }}",
-                        "{{ dataItem.sync_error }}", "Nothing failed to sync",
+                        "{{ dataItem.sync_error }}", None,
                         buttons=[("Retry", "solid", RETRY_RELEASE, None)]),
                _recent_syncs()]),
 }
@@ -1748,6 +1751,7 @@ class _Page:
              **({"height": "auto"} if spec.get("grow") else {})},
             children=[self.list_cell(i, *column) for i, column in enumerate(spec["columns"])],
             mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
+                          "rowGap": "6px", "marginBottom": "8px",
                           "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
                           "borderColor": "var(--outline-gray-1)", "height": "auto"})
         if spec.get("opens"):
@@ -1825,6 +1829,9 @@ class _Page:
             body = [self.repeater(items, spec["key"], self.card(spec),
                                   visibilityCondition="%s?.length" % items)]
         heading = [self.text(spec["title"], "text-lg", styles={"fontWeight": "600"})] if spec["title"] else []
+        if not spec["empty"]:
+            return self.box([*heading, *body, self.list_error(source)], extra={
+                "visibilityCondition": "%s.error || %s?.length" % (source, items)})
         return self.box([
             *heading,
             self.block("Spinner", styles={"width": "16px", "height": "16px", "color": FAINT},
