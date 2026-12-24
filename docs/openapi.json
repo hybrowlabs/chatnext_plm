@@ -402,6 +402,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.common.get_requests": {
+   "post": {
+    "operationId": "chatnext_plm.api.common.get_requests",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The change requests the caller may read, the most recently changed first.",
+    "tags": [
+     "api.common"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.doccontrol.card_stale_checkouts": {
    "post": {
     "operationId": "chatnext_plm.api.doccontrol.card_stale_checkouts",
