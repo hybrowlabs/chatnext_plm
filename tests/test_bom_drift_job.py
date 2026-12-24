@@ -94,6 +94,14 @@ class TestBomDriftJob(FrappeTest):
                                            erpnext_bom="BOM-P-002"))
         self.assertEqual(self.check(), "")
 
+    def test_a_later_bom_of_another_plant_replaces_nothing(self):
+        self.erp["is_default"] = 0
+        self.frappe.tables["BOM"].append(dict(self.erp, name="BOM-P-002", plm_bom="BOM-P-A-Stores",
+                                              creation="2026-02-01"))
+        self.frappe.tables[BOM].append(Row(self.plm, name="BOM-P-A-Stores", plant="Stores",
+                                           state="Draft", erpnext_bom="BOM-P-002"))
+        self.assertIn("is_default", self.check())
+
     def test_an_adopted_bom_need_not_be_the_default(self):
         self.frappe.tables["PLM Item Revision"][0]["adopted"] = 1
         self.erp["is_default"] = 0

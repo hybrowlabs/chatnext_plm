@@ -7,7 +7,7 @@ import frappe
 
 from chatnext_plm.integration.service import resolve_component, takes_whole_numbers
 from chatnext_plm.logic import drift, sync
-from chatnext_plm.logic.bom_types import kind
+from chatnext_plm.logic.bom_types import key
 
 BOM = "PLM BOM"
 REVISION = "PLM Item Revision"
@@ -71,15 +71,16 @@ def _modes():
 
 
 def _current_erp_boms():
-    """The latest ERPNext BOM PLM made for each item and BOM type."""
+    """The latest ERPNext BOM PLM made for each item, BOM type and plant."""
     erp = frappe.get_all(
         "BOM", filters={"plm_bom": ["is", "set"], "docstatus": 1},
         fields=["name", "item", "plm_bom", "creation"])
-    types = {
-        b.name: kind(b.bom_type)
+    keys = {
+        b.name: key(b)
         for b in frappe.get_all(
-            BOM, filters={"name": ["in", [e.plm_bom for e in erp] or [""]]}, fields=["name", "bom_type"])}
+            BOM, filters={"name": ["in", [e.plm_bom for e in erp] or [""]]},
+            fields=["name", "bom_type", "plant"])}
     latest = {}
     for row in sorted(erp, key=lambda e: str(e.creation)):
-        latest[(row.item, types.get(row.plm_bom))] = row.name
+        latest[(row.item, keys.get(row.plm_bom))] = row.name
     return set(latest.values())
