@@ -46,6 +46,15 @@ class TestChangesTable(unittest.TestCase):
         self.assertEqual(named_in(table, "Button"), [])
 
 
+class TestPhoneRows(unittest.TestCase):
+    def test_the_cards_do_not_touch(self):
+        rows = [row for page in pages().values() for row in named(page, "ListRow")]
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertEqual(row["mobileStyles"]["marginBottom"], "8px")
+            self.assertEqual(row["mobileStyles"]["rowGap"], "6px")
+
+
 class TestRoleHomes(unittest.TestCase):
     """#562: the whole row opens the record, a lone count is not a full-width box."""
 

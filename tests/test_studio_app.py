@@ -190,8 +190,10 @@ class TestStudioApp(unittest.TestCase):
                 source = sources([block])[0].strip("{}( ").split(".")[0]
                 if source == "dataItem":  # nested in a card; the outer list has the states
                     continue
-                self.assertIn("%s.fetched" % source, conditions, page["page_name"])
                 self.assertIn("%s.error" % source, conditions, page["page_name"])
+                if (page["page_name"], source) == ("plm-sync", "sync"):
+                    continue  # #563: the failures are hidden while there are none
+                self.assertIn("%s.fetched" % source, conditions, page["page_name"])
 
     def test_personas_without_desk_access_get_no_desk_links(self):
         roles = load(os.path.join(ROOT, "chatnext_plm", "fixtures", "role.json"))

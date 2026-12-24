@@ -154,6 +154,12 @@ class TestSync(Screen):
         items = [b["componentProps"]["items"] for b in self.all if b["componentName"] == "ListRows"]
         self.assertEqual(items, ["{{ recent.data || [] }}"])
 
+    def test_the_failures_show_only_when_there_are_some(self):
+        (section,) = [b for b in self.all if "Failed syncs" in
+                      [(c.get("componentProps") or {}).get("text") for c in b.get("children") or []]]
+        self.assertEqual(section["visibilityCondition"], "sync.error || sync.data?.length")
+        self.assertNotIn("Nothing failed to sync", str(self.page))
+
     def test_a_failed_sync_can_be_retried(self):
         self.assertEqual(self.resources["sync"][0], "chatnext_plm.api.manager.get_release_sync")
         script = self.button("Retry")["componentEvents"]["click"]["script"]
