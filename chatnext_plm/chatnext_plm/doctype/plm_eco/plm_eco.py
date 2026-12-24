@@ -103,7 +103,10 @@ class PLMECO(Document):
 		if eco_logic.is_own_eco(frappe.session.user, self.get("owner"), self.get("requested_by")):
 			frappe.throw(_("You cannot approve or reject your own ECO"))
 		rows = [r.as_dict() for r in self.approvals]
-		comment = frappe.flags.get("plm_eco_comment") or _("Decided via workflow action")
+		comment = (frappe.flags.get("plm_eco_comment") or "").strip()
+		if requested == "Rejected" and not comment:
+			frappe.throw(_("Give a reason for rejecting; use Reject on the ECO form"))
+		comment = comment or _("Decided via workflow action")
 		view = [dict(r) for r in rows]
 		new_state = eco_logic.apply_decision(
 			view, frappe.get_roles(), requested, user=frappe.session.user, comment=comment

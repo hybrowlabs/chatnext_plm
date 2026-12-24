@@ -143,6 +143,16 @@ class TestECOGuards(unittest.TestCase):
         self.assertEqual(self._decide(two, "Approved")["state"], "In Approval")
         self.assertFalse(self.frappe.flags.get("plm_approvals_by_server"))
 
+    def test_the_workflow_cannot_reject_without_a_reason(self):
+        self.frappe.get_roles = lambda user=None: ["PLM Approver"]
+        for comment in (None, "  "):
+            self.frappe.flags["plm_eco_comment"] = comment
+            doc = self._eco()
+            doc.state = "Rejected"
+            with self.assertRaises(_Throw):
+                doc.validate()
+            self.assertEqual(doc.approvals[0].decision, "Pending")
+
     def test_creator_cannot_record_an_approval_on_their_own_eco(self):
         # The workflow only checks self-approval when the state changes, so a
         # decision that leaves other rows pending has to be refused by the app.
