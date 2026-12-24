@@ -67,6 +67,19 @@ class TestManagerApi(ECOControllerCase):
         self.assertEqual([(r["name"], r["by"]) for r in today["in_review"]], [("F-A", "Asha")])
         self.assertEqual(today["counts"], {"ready": 1, "stuck": 0, "failed_syncs": 1})
 
+    def test_today_lists_change_requests_that_wait(self):
+        self.frappe.tables["PLM ECR"] = [
+            {"name": name, "title": name, "severity": "High", "state": state, "owner": owner,
+             "linked_eco": eco}
+            for name, state, owner, eco in (
+                ("R1", "Submitted", "asha", None), ("R2", "Submitted", "me@example.com", None),
+                ("R3", "Approved", "me@example.com", None), ("R4", "Approved", "asha", "E1"),
+                ("R5", "Draft", "asha", None))]
+        rows = self.api.get_today()["change_requests"]
+        self.assertEqual([(r["name"], r["next"], r["by"]) for r in rows],
+                         [("R1", "To decide", "Asha"),
+                          ("R3", "Approved, needs a change order", "me@example.com")])
+
     def test_pending_approvals_of_stuck_changes_list_who_can_take_them(self):
         self.frappe.tables["Has Role"] = [
             {"role": role, "parent": user, "parenttype": "User"} for role, user in
