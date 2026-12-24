@@ -73,8 +73,10 @@ function release_object(object) {
 	});
 }
 
-async function mount(container, format, base64) {
-	const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+async function mount(container, format, url) {
+	const response = await fetch(url, { credentials: "same-origin" });
+	if (!response.ok) throw new Error("The model could not be downloaded.");
+	const bytes = new Uint8Array(await response.arrayBuffer());
 	const model = await load(format, bytes);
 	const box = new Box3().setFromObject(model);
 	if (box.isEmpty()) throw new Error("The model has nothing to draw.");

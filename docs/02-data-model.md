@@ -96,6 +96,10 @@ Child `PLM ECO Approval`: approver_role (→ Role), user (→ User), decision (S
 
 object_type (Select: Item / BOM), source_doctype + source (Dynamic Link), target_doctype + target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Auto-increment naming. Created by the sync job; read-only.
 
+## PLM Document Download Log
+
+One row per model file served by `api.cad`: document, version, file, file_size, user, downloaded_on. Written by the server only; no role may edit or delete it, and rows remain after a draft document is deleted. PLM Manager, Document Controller and Administrator can read it.
+
 ## PLM Supplier Share
 
 One record per (supplier user, Item Revision) share: user (→ User), item_revision (→ PLM Item Revision), shared_on, notes, acknowledged, acknowledged_on. Suppliers read only their own rows (`permission_query_conditions`) and only see Released revisions through `chatnext_plm.api.supplier`. See docs/07.

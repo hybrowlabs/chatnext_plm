@@ -15,7 +15,8 @@ import math
 import re
 import struct
 
-MAX_BYTES = 25 * 1024 * 1024
+MAX_BYTES = 50 * 1024 * 1024  # hard cap; PLM Settings chooses a limit up to this
+DEFAULT_MB = 25
 MAX_TRIANGLES = 40000
 MAX_SEGMENTS = 40000
 MAX_LISTED = 200
@@ -78,6 +79,12 @@ class _Shapes:
 
     def flat(self):
         return [value for shape in self.kept for value in shape]
+
+
+def size_limit(setting_mb):
+    """Largest model file in bytes for a PLM Settings value in MB."""
+    mb = int(setting_mb or 0)
+    return min((mb if mb > 0 else DEFAULT_MB) * 1024 * 1024, MAX_BYTES)
 
 
 def parse(filename, data, extra=None):

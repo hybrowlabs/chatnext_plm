@@ -13,10 +13,19 @@ CAD files are checked in to a PLM Document like any other file.
 - On check-in a summary (format, counts, size, units) is stored on the version row
   (`cad_summary`). Part names and assembly structure are only returned by the preview.
 - **View CAD** on the document form calls `chatnext_plm.api.cad.get_preview`.
+  For 3D files the answer carries the address of `download_model`, which checks
+  the same permissions and streams the file in 64 KB chunks.
+- PLM Settings **Largest CAD File (MB)** (default 25, at most 50) limits preview
+  and download. Uploading a large file also needs the site's own upload limit.
+- Each file that leaves the server (a download, or the source of a flat DXF) adds
+  a **PLM Document Download Log** row: document, version, user, time, size. No
+  role can edit or delete rows. The 3D preview's own geometry (up to 40,000
+  triangles, which is all of a small model) is not logged. Downloading the attachment itself from the desk's
+  file list goes through Frappe's own file handling and is not logged.
   Read access on the document is required; earlier versions also need write access.
 - A file is parsed only if it is attached to the document, was uploaded by the
   person who checked it in, or the caller can read it.
-- Limits: 25 MB per file and 1,000,000 triangles or lines; the preview samples
+- Limits: the size set in PLM Settings per file and 1,000,000 triangles or lines; the preview samples
   large models.
 
 ## 3D models
@@ -24,8 +33,8 @@ CAD files are checked in to a PLM Document like any other file.
 STL, STEP and GLB are drawn with `three` (MIT) from `public/js/cad_3d.bundle.js`.
 STEP solids are tessellated in the browser by `occt-import-js` (LGPL-2.1), run
 unmodified in its own web worker from the app's `node_modules`, which `bench`
-serves under `/assets/chatnext_plm/`. The file is sent with the preview response,
-so the same access checks apply. GLB files that link to external files are
+serves under `/assets/chatnext_plm/`. The browser fetches the file from
+`download_model`, which applies the same access checks as the preview. GLB files that link to external files are
 rejected. If a renderer fails, STL falls back to the built-in viewer and STEP and
 GLB show the summary only.
 
@@ -39,7 +48,7 @@ together. The code is loaded only when a drawing is opened
 (`public/js/cad_dxf.bundle.js`). DXF files with 3D faces, and any drawing the
 renderer fails on, use the built-in viewer instead.
 
-The stored summary still counts only the entities in the table above. The 25 MB
+The stored summary still counts only the entities in the table above. The file size
 limit applies, but a small file with deeply nested blocks can expand enough to
 slow the browser tab.
 
