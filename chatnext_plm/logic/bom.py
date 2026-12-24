@@ -138,6 +138,11 @@ def where_used(structure, target, multi_level=True):
     return rows
 
 
+# What an author sets on a BOM line.
+LINE_FIELDS = ("sequence", "find_number", "bom_line_id", "component_type", "component", "qty", "uom", "scrap_percent",
+               "reference_designator", "is_phantom", "notes")
+
+
 def diff_lines(old_lines, new_lines):
     """Compare two line lists keyed by component. Returns dict with
     added, removed, changed (each change lists field deltas).
