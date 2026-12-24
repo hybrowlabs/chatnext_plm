@@ -726,7 +726,7 @@
                      "componentName": "TextBlock",
                      "componentProps": {
                       "fontSize": "text-sm",
-                      "text": "{{ item.released_on ? String(item.released_on).slice(0, 10) : 'Not yet' }}"
+                      "text": "{{ item.released || 'Not yet' }}"
                      }
                     }
                    ],

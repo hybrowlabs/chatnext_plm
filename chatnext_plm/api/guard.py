@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 """Role guard shared by the persona APIs. frappe is imported lazily."""
+from datetime import date
+
 from chatnext_plm.logic import persona
 
 SUPERVISORS = persona.SUPERVISORS
@@ -47,3 +49,17 @@ def now():
     import frappe
 
     return frappe.utils.now_datetime()
+
+
+def today_date():
+    """The site's date, which decides whether a shown date needs its year."""
+    import frappe
+
+    return date.fromisoformat(str(frappe.utils.nowdate()))
+
+
+def with_release_dates(revisions):
+    today = today_date()
+    for revision in revisions:
+        revision["released"] = persona.short_date(revision["released_on"], today)
+    return revisions

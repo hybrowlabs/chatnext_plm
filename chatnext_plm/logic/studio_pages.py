@@ -530,9 +530,7 @@ def _found_parts():
          ("Rev", "3rem", [_cell("text", "{{ dataItem.revision }}")]),
          ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Unit", "4rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
-         ("Released", "7rem", [_cell(
-             "text", "{{ dataItem.released_on ? String(dataItem.released_on).slice(0, 10) "
-                     ": 'Not yet' }}")])],
+         ("Released", "7rem", [_cell("text", "{{ dataItem.released || 'Not yet' }}")])],
         "No part matches")
 
 

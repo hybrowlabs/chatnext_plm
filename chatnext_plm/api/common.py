@@ -1,11 +1,9 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
-from datetime import date
-
 import frappe
 
 from chatnext_plm.api import engineer
-from chatnext_plm.api.guard import require_roles
+from chatnext_plm.api.guard import require_roles, today_date
 from chatnext_plm.logic import persona
 
 CHANGES_SHOWN = 200
@@ -47,7 +45,7 @@ def get_changes():
         order_by="modified desc", limit=CHANGES_SHOWN)
     users = [change["requested_by"] or change["owner"] for change in changes]
     names = _full_names(users)
-    today = date.fromisoformat(frappe.utils.nowdate())
+    today = today_date()
     for change, user in zip(changes, users):
         change["raised_by"] = names.get(user) or user
         change["submitted"] = persona.short_date(change["submitted_on"], today)
