@@ -21,6 +21,36 @@ def _erp_bom(plm_bom):
 	return frappe.db.get_value("PLM BOM", plm_bom, "erpnext_bom") if plm_bom else None
 
 
+def _order_lines(doctype, done_field, states, codes):
+	"""Lines for these items on the orders of one kind that are still open."""
+	if not codes:
+		return []
+	lines = frappe.get_all(
+		doctype + " Item",
+		filters={"item_code": ["in", codes], "docstatus": 1},
+		fields=["parent", "item_code", "qty", done_field, "conversion_factor"],
+	)
+	if not lines:
+		return []
+	parents = list({line.parent for line in lines})
+	still_open = set(frappe.get_all(
+		doctype, filters={"name": ["in", parents], "status": ["in", list(states)]}, pluck="name"))
+	return [line for line in lines if line.parent in still_open]
+
+
+def _name_rows(rows):
+	"""The item's name and unit as they were when the impact was recorded."""
+	if not rows:
+		return
+	items = frappe.get_all(
+		"Item", filters={"name": ["in", [r["item"] for r in rows]]}, fields=["name", "item_name", "stock_uom"])
+	found = {item.name: item for item in items}
+	for row in rows:
+		item = found.get(row["item"])
+		if item:
+			row.update(title=item.item_name, uom=item.stock_uom)
+
+
 def collect_impact(eco):
 	"""Return the impact dict for an ECO document (no writes)."""
 	rows = [r.as_dict() for r in eco.affected_items]
@@ -53,7 +83,12 @@ def collect_impact(eco):
 		if all_codes
 		else []
 	)
-	result = impact_logic.build_impact(codes, work_orders, bins, components, boms)
+	result = impact_logic.build_impact(
+		codes, work_orders, bins, components, boms,
+		_order_lines("Purchase Order", "received_qty", impact_logic.OPEN_PURCHASE_ORDER_STATES, all_codes),
+		_order_lines("Sales Order", "delivered_qty", impact_logic.OPEN_SALES_ORDER_STATES, all_codes),
+	)
+	_name_rows(result["rows"])
 	result["item_count"] = len(rows)  # a new part has no ERPNext item code to count yet
 	result["extensions"] = extensions.impact_sections(eco)
 	return result
