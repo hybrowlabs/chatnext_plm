@@ -93,6 +93,69 @@
      "baseStyles": {
       "display": "flex",
       "flexDirection": "column",
+      "gap": "8px",
+      "padding": "8px 20px",
+      "width": "100%"
+     },
+     "children": [
+      {
+       "baseStyles": {
+        "display": "flex",
+        "flexDirection": "row",
+        "flexWrap": "wrap",
+        "gap": "4px",
+        "width": "100%"
+       },
+       "children": [
+        {
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "window.location.assign(dataItem.route)"
+          }
+         },
+         "componentId": "Button-57",
+         "componentName": "Button",
+         "componentProps": {
+          "label": "{{ dataItem.label }}",
+          "size": "md",
+          "variant": "{{ dataItem.key === 'supplier' ? 'solid' : 'ghost' }}"
+         }
+        }
+       ],
+       "componentId": "Repeater-58",
+       "componentName": "Repeater",
+       "componentProps": {
+        "data": "{{ nav.data || [] }}",
+        "dataKey": "key"
+       }
+      },
+      {
+       "baseStyles": {
+        "color": "var(--ink-red-5)"
+       },
+       "componentId": "TextBlock-59",
+       "componentName": "TextBlock",
+       "componentProps": {
+        "fontSize": "text-sm",
+        "text": "Could not load the menu. Reload the page to try again."
+       },
+       "visibilityCondition": "nav.error"
+      }
+     ],
+     "componentId": "div-60",
+     "componentName": "div",
+     "mobileStyles": {
+      "padding": "8px 12px"
+     },
+     "originalElement": "div",
+     "visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)"
+    },
+    {
+     "baseStyles": {
+      "display": "flex",
+      "flexDirection": "column",
       "gap": "24px",
       "margin": "0 auto",
       "maxWidth": "896px",
@@ -832,7 +895,7 @@
        "visibilityCondition": "selected"
       }
      ],
-     "componentId": "div-57",
+     "componentId": "div-61",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -848,7 +911,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-30 00:00:00.000000",
+ "modified": "2026-12-31 00:00:00.000000",
  "name": "supplier_collaborator_home",
  "page_name": "plm-supplier-home",
  "page_title": "Supplier collaborator home",
@@ -863,6 +926,16 @@
    "resource_name": "parts",
    "resource_type": "API Resource",
    "url": "chatnext_plm.api.supplier.get_shared_parts"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 2,
+   "method": "GET",
+   "params": null,
+   "resource_name": "nav",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.common.get_navigation"
   }
  ],
  "route": "/supplier",
