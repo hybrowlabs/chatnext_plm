@@ -115,6 +115,19 @@ class TestHooks(unittest.TestCase):
             self.assertEqual(hooks.doc_events["BOM"][event], "chatnext_plm.integration.guards.bom_refuse_default")
 
 
+class TestPatch(FrappeTest):
+    def test_only_engineering_defaults_are_taken_back(self):
+        self.frappe.tables = {
+            "PLM BOM": [{"name": "PE", "bom_type": "Engineering"}, {"name": "PM", "bom_type": "Manufacturing"}],
+            "BOM": [{"name": "E1", "item": "I", "plm_bom": "PE", "docstatus": 1, "is_default": 1},
+                    {"name": "M2", "item": "J", "plm_bom": "PM", "docstatus": 1, "is_default": 1}],
+            "Item": [{"name": "I", "default_bom": "E1"}, {"name": "J", "default_bom": "M2"}],
+        }
+        self.load("patches.drop_engineering_defaults").execute()
+        self.assertEqual([b["is_default"] for b in self.frappe.tables["BOM"]], [0, 1])
+        self.assertEqual([i["default_bom"] for i in self.frappe.tables["Item"]], [None, "M2"])
+
+
 class TestController(FrappeTest):
     def setUp(self):
         super().setUp()
