@@ -37,6 +37,8 @@ class TestPhoneLayout(unittest.TestCase):
                 header, rows = table["children"]
                 row, = rows["componentSlots"]["default"]["slotContent"]
                 self.assertEqual(header["mobileStyles"]["display"], "none", page["page_name"])
+                if "preview.data?.checks" in rows["componentProps"]["items"]:
+                    continue  # the release checks are plain lines, not cards
                 self.assertEqual((row["mobileStyles"]["display"], row["mobileStyles"]["flexWrap"]),
                                  ("flex", "wrap"), page["page_name"])
 

@@ -60,14 +60,18 @@ def glb(solids, title="Model"):
     return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
 
 
-def bracket_glb(title="Bracket"):
+def bracket_glb(title="Bracket", names=("Plate", "Upright", "Washer", "Bolt")):
     """An angle bracket with six bolts and washers. Give each file its own title:
-    Frappe stores files with equal content once, under the first one's name."""
-    solids = [("Plate", extrude(rectangle(0, 0, 120, 70), 0, 8)),
-              ("Upright", extrude(rectangle(0, 0, 8, 70), 8, 60))]
+    Frappe stores files with equal content once, under the first one's name.
+
+    names are those of the four kinds of part; a kind without a name is left out.
+    """
+    plate, upright, washer, bolt = (*names[:4], *[None] * (4 - len(names)))
+    solids = [(plate, extrude(rectangle(0, 0, 120, 70), 0, 8)),
+              (upright, extrude(rectangle(0, 0, 8, 70), 8, 60))]
     for number, (x, z) in enumerate(((x, z) for x in (35, 65, 95) for z in (20, 50)), 1):
-        solids += [("Washer %d" % number, extrude(polygon(x, z, 9, 24), 8, 10)),
-                   ("Bolt %d" % number, extrude(polygon(x, z, 6, 6), 10, 17))]
+        solids += [(washer and "%s:%d" % (washer, number), extrude(polygon(x, z, 9, 24), 8, 10)),
+                   (bolt and "%s:%d" % (bolt, number), extrude(polygon(x, z, 6, 6), 10, 17))]
     # Drawn in millimetres; GLB files are in metres.
     return glb([(name, ([tuple(v / 1000 for v in p) for p in points], faces))
-                for name, (points, faces) in solids], title)
+                for name, (points, faces) in solids if name], title)
