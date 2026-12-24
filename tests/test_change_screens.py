@@ -42,6 +42,13 @@ class TestRaiseChangePage(unittest.TestCase):
         self.assertTrue(any(STATUS % "options.data.open_change" in s for s in scripts(self.page)))
 
 
+    def test_without_a_change_type_it_says_so_above_the_form(self):
+        texts = {b.get("componentProps", {}).get("text"): b.get("visibilityCondition")
+                 for b in blocks(self.page)}
+        self.assertEqual(texts["No change type exists. Ask a PLM Manager to add one."],
+                         "options.data?.can_raise && !options.data.types.length")
+
+
 class TestChangePage(unittest.TestCase):
     def setUp(self):
         self.page = page_of("plm-change")
@@ -61,6 +68,11 @@ class TestChangePage(unittest.TestCase):
     def test_a_draft_can_be_submitted(self):
         self.assertIn("change.data?.can_submit", conditions(self.page))
         self.assertTrue(any("engineer.submit_change" in s for s in scripts(self.page)))
+
+
+    def test_a_change_that_does_not_load_says_so_once(self):
+        lists = [b for b in blocks(self.page) if b.get("visibilityCondition") == "!change.error"]
+        self.assertEqual(len(lists), 2)
 
 
 class TestWayIn(unittest.TestCase):

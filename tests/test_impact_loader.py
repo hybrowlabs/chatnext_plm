@@ -50,6 +50,13 @@ class TestImpactLoader(FrappeTest):
         self.assertIn("6 remaining", self.eco.impact_summary)
         self.assertIn("open_work_orders", json.loads(self.eco.impact_json))
 
+    def test_a_new_part_without_an_erpnext_item_still_counts(self):
+        row = Row(item_revision_to="P-B")  # P-B has never been released
+        row.__dict__["as_dict"] = lambda: dict(row)
+        self.eco.affected_items = [row]
+        self.impact.refresh_impact("ECO-1")
+        self.assertIn("Affected items: 1", self.eco.impact_summary)
+
     def test_a_closed_eco_keeps_its_summary(self):
         self.eco.state = "Released"
         with self.assertRaises(self.frappe.ValidationError):
