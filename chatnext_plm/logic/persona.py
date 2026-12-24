@@ -49,7 +49,17 @@ def role_home_page_map():
 NAV_LABELS = {"admin": "Admin", "manager": "Manage", "approver": "Approvals", "engineer": "Design",
               "doccontrol": "Document control", "planner": "Planning", "quality": "Quality",
               "supplier": "Shared with me", "viewer": "Find parts"}
-NAV_ICONS = {"admin": "lucide-settings", "manager": "lucide-chart-gantt",
+# A user with one role sees its home under the name of that page.
+HOME_LABELS = {"manager": "Today", "approver": "To review", "engineer": "My work",
+               "doccontrol": "Documents", "planner": "Changes", "supplier": "My parts",
+               "viewer": "Search"}
+# A role's other pages, listed under its home: (page route, label).
+NAV_PAGES = {"manager": (("stuck", "Stuck"), ("schedule", "Schedule"), ("sync", "Sync")),
+             "doccontrol": (("checkouts", "Check-outs"),),
+             "planner": (("work-orders", "Work orders"),)}
+NAV_ICONS = {"stuck": "lucide-triangle-alert", "schedule": "lucide-calendar-days",
+             "sync": "lucide-refresh-cw", "checkouts": "lucide-lock", "work-orders": "lucide-cog",
+             "admin": "lucide-settings", "manager": "lucide-chart-gantt",
              "approver": "lucide-circle-check", "engineer": "lucide-pencil-ruler",
              "doccontrol": "lucide-files", "planner": "lucide-calendar", "quality": "lucide-shield-check",
              "supplier": "lucide-share-2", "viewer": "lucide-search",
@@ -64,20 +74,26 @@ APP_LISTS = {"PLM ECO": "/%s/changes" % STUDIO_APP_ROUTE}
 
 
 def navigation(roles, desk_doctypes):
-    """The app menu: the persona pages the roles give, then the lists in desk_doctypes."""
+    """The app menu: the pages the roles give, then the lists in desk_doctypes."""
     own = sorted((BY_ROLE[r] for r in set(roles) if r in BY_ROLE), key=lambda p: (p.priority, p.key))
-    items = [{"key": p.key, "label": NAV_LABELS[p.key], "route": page_route(p),
-              "icon": NAV_ICONS[p.key]} for p in own]
+    items = []
+    for p in own:
+        label = HOME_LABELS.get(p.key) if len(own) == 1 else None
+        items.append({"key": p.key, "label": label or NAV_LABELS[p.key], "route": page_route(p),
+                      "icon": NAV_ICONS[p.key]})
+        items += [{"key": key, "label": label, "route": "/%s/%s" % (STUDIO_APP_ROUTE, key),
+                   "icon": NAV_ICONS[key]} for key, label in NAV_PAGES.get(p.key, ())]
     if own:
         items[0]["heading"] = own[0].title if len(own) == 1 else "My pages"
+    pages_listed = len(items)
     for label, doctype in NAV_LISTS:
         if doctype in desk_doctypes:
             slug = doctype.lower().replace(" ", "-")
             items.append({"key": slug, "label": label,
                           "route": APP_LISTS.get(doctype, "/desk/" + slug),
                           "icon": NAV_ICONS[doctype]})
-    if len(items) > len(own):
-        items[len(own)]["heading"] = "Library"
+    if len(items) > pages_listed:
+        items[pages_listed]["heading"] = "Library"
     return items
 
 
