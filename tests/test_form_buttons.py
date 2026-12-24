@@ -11,7 +11,7 @@ DOCTYPES = pathlib.Path(__file__).resolve().parents[1] / "chatnext_plm/chatnext_
 
 HARNESS = r"""
 const [script, scenario] = process.argv.slice(1);
-const { doc, write = false, create = false, roles = [], press } = JSON.parse(scenario);
+const { doc, write = false, create = false, roles = [], press, fields } = JSON.parse(scenario);
 const buttons = [];
 const actions = {};
 const opened = [];
@@ -36,7 +36,8 @@ handlers.refresh({ doc, is_new: () => false,
                    add_custom_button: (label, action) => { buttons.push(label); actions[label] = action; },
                    dashboard: { set_headline() {} } });
 if (press) actions[press]();
-console.log(JSON.stringify(press ? opened.map((d) => [d.doctype, d.affected_items]) : buttons));
+const seen = (d) => fields ? fields.map((f) => d[f]) : [d.doctype, d.affected_items];
+console.log(JSON.stringify(press ? opened.map(seen) : buttons));
 """
 
 
@@ -56,6 +57,13 @@ class TestFormButtons(unittest.TestCase):
         doc = {"state": "Released", "part_number": "PN-1"}
         self.assertEqual(self.buttons("plm_item_revision", doc=doc), ["Revision History"])
         self.assertIn("New Revision", self.buttons("plm_item_revision", doc=doc, create=True))
+
+    def test_the_change_order_of_a_request_stays_linked_to_it(self):
+        # frappe.new_doc leaves out no_copy fields from its options, so the form sets them itself.
+        doc = {"name": "ECR-1", "state": "Approved", "title": "Thicker", "problem_statement": "Bends"}
+        prefill = self.press("Create Change Order", "plm_ecr", doc=doc, create=True,
+                             fields=["doctype", "source_ecr", "title", "reason"])
+        self.assertEqual(prefill, [["PLM ECO", "ECR-1", "Thicker", "Bends"]])
 
     def test_a_change_order_starts_from_a_draft_revision(self):
         doc = {"state": "Draft", "part_number": "PN-1", "previous_revision": "PN-1-A"}
