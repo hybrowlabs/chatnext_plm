@@ -130,7 +130,7 @@ def _engineer_tables():
     held = _table(
         "work", "Checked out by you", "work.data?.checked_out",
         [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
-                                      _go("plm-document", "name"))]),
+                                      _page_url("document", "dataItem.name"))]),
          ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")])],
         "You hold no documents")
     return [drafts, changes, held], [rejected]
@@ -465,6 +465,12 @@ def _components():
         "Nothing matches")
 
 
+def _document_call(method):
+    return ("call('%sengineer.%s', {name: route.params.name}).then(() => document.reload())"
+            ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+            % (API, method))
+
+
 def _raise_change(submit):
     return ("if (!title.value.trim() || !eco_type.value || !reason.value.trim()) "
             "{ toast.error('Give a title, a change type and a reason') } else { "
@@ -557,7 +563,9 @@ def _part_sections():
         "{{ dataItem.doc_type }} · {{ dataItem.usage }} · {{ dataItem.state }} · "
         "version {{ dataItem.version }}", "No document is linked",
         buttons=[("Download", "outline",
-                  "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file")])
+                  "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file"),
+                 ("Check in or out", "ghost", _page_url("document", "dataItem.name"),
+                  "part.data?.is_engineer")])
     history = _listing(
         "part", "Revisions", "part.data?.history", "name",
         "Rev {{ dataItem.revision }} · {{ dataItem.state }}",
@@ -797,6 +805,37 @@ class _Page:
             self.listing(_components()),
         ], extra={"visibilityCondition": EDITABLE})
         return [back, head, locked, self.listing(_bom_lines()), quantity, add]
+
+    def document_body(self):
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        head = self.box([
+            self.text("{{ document.data?.title }}", "text-lg", styles={"fontWeight": "600"}),
+            self.text("{{ document.data?.doc_type }} · {{ document.data?.state }} · "
+                      "version {{ document.data?.version }}", "text-sm", MUTED),
+            self.text("Checked out by {{ document.data?.checked_out_by }}", "text-sm", MUTED,
+                      visibilityCondition="document.data?.checked_out_by"),
+        ], gap="4px", extra={"visibilityCondition": "document.data"})
+        take = self.box([self.button("Check out", "solid", _document_call("check_out"))],
+                        direction="row", extra={"visibilityCondition": "document.data?.can_check_out"})
+        # Our own component, studio/plm/components/CheckInFile.vue.
+        upload = self.block("CheckInFile", {"document": "{{ route.params.name }}"},
+                            {"width": "100%"}, isCustomVueComponent=True,
+                            visibilityCondition="document.data?.can_check_in")
+        cancel = self.box(
+            [self.button("Cancel check-out", "outline", _document_call("undo_check_out"))],
+            direction="row", extra={"visibilityCondition": "document.data?.can_check_in"})
+        versions = self.listing(_table(
+            "document", "Versions", "document.data?.versions",
+            [("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
+             ("Comment", "16rem", [_cell("text", "{{ dataItem.comment }}")]),
+             ("By", "12rem", [_cell("text", "{{ dataItem.checked_in_by }}")]),
+             ("", "6rem", [_cell(
+                 "link", "Download",
+                 "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file")])],
+            "Nothing was checked in yet"))
+        failed = self.load_error(
+            "document", "Could not load this document. It may not exist, or you may not see it.")
+        return [back, failed, head, take, upload, cancel, versions]
 
     def change_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -1217,6 +1256,15 @@ def _bom_editor_record():
          ("line_qty", "String", "")])
 
 
+def _document_record():
+    page = _Page()
+    blocks = page.shell("engineer", "Check-in", "Check a document out, change it, check it in.",
+                        page.document_body())
+    return _record(
+        "Document check-in", "plm-document-check-in", "/document/:name", blocks,
+        {"document": ("engineer.get_document", {"name": "{{ route.params.name }}"})}, [])
+
+
 def _change_record():
     page = _Page()
     blocks = page.shell("engineer", "Change", "Where it is and who has decided.",
@@ -1285,7 +1333,7 @@ def files():
     for page in [_page_record(who) for who in persona.PERSONAS] + [
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
-            _bom_editor_record()] + [
+            _bom_editor_record(), _document_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}

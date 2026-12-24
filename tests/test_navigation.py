@@ -33,7 +33,8 @@ class TestNavigationOnThePages(unittest.TestCase):
                 current["review"] = "approver"
                 current.update({"change": "engineer", "new-change": "engineer",
                                 "parts": "engineer", "new-part": "engineer",
-                                "bom": "engineer"})
+                                "bom": "engineer",
+                                "document": "engineer"})
                 current = current.get(key, key)
                 self.assertIn("=== '%s'" % current, button["componentProps"]["variant"])
                 self.assertIn("Sign out", [b.get("componentProps", {}).get("label") for b in found])
