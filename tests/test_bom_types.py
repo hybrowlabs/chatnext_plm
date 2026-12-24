@@ -127,5 +127,15 @@ class TestController(FrappeTest):
         self.bom("Engineering", "BOM-A-ENG")._check_only_of_type()
 
 
+class TestEngineerScreens(FrappeTest):
+    def test_the_manufacturing_bom_stands_for_a_revision_with_two(self):
+        self.frappe.tables = {"PLM BOM": [
+            {"name": "E", "item_revision": "A", "bom_type": "Engineering", "state": "Draft"},
+            {"name": "M", "item_revision": "A", "bom_type": "Manufacturing", "state": "Draft"}]}
+        api = self.load("api.engineer")
+        self.assertEqual(api._bom_of("A"), "M")
+        self.assertEqual(api._bom_of("A", "Engineering"), "E")
+
+
 if __name__ == "__main__":
     unittest.main()
