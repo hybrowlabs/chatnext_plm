@@ -853,9 +853,8 @@ def _part_history():
     """The other revisions, in the narrow column beside the part."""
     return _table(
         "part", "History", "part.data?.history",
-        [("Revision", "6rem", [
-            _cell("link", "Rev {{ dataItem.revision }}", _open_part("name")),
-            _cell("text", "{{ dataItem.released }}")]),
+        [("Revision", "4rem", [_cell("link", "Rev {{ dataItem.revision }}", _open_part("name"))]),
+         ("Released", "6rem", [_cell("text", "{{ dataItem.released }}")]),
          _state_column("dataItem.state")],
         "No revision to show")
 
