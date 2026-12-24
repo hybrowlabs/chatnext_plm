@@ -15,8 +15,17 @@ def pages():
 
 def blocks(block):
     yield block
-    for child in block.get("children", []):
+    slots = [s for slot in block.get("componentSlots", {}).values() for s in slot["slotContent"]]
+    for child in block.get("children", []) + slots:
         yield from blocks(child)
+
+
+def named(block, name):
+    return [b for b in blocks(block) if b["componentName"] == name]
+
+
+def click(block):
+    return block["componentEvents"]["click"]["script"]
 
 
 class TestNavigationOnThePages(unittest.TestCase):
@@ -26,66 +35,88 @@ class TestNavigationOnThePages(unittest.TestCase):
                 found = list(blocks(page["blocks"][0]))
                 menu = [b for b in found if b["componentName"] == "Repeater"
                         and "nav.data" in b["componentProps"]["data"]]
-                self.assertEqual(len(menu), 1)
-                button = menu[0]["children"][0]["children"][1]
+                self.assertEqual(len(menu), 2)  # the side bar, and the tabs on phones
+                item, = named(menu[0], "SidebarItem")
                 # A screen reached from a persona's home keeps that persona marked.
-                current = {k: "manager" for k in ("release", "stuck", "schedule", "sync")}
+                current = {k: "manager" for k in ("release", "stuck", "schedule", "sync", "request")}
                 current["review"] = "approver"
-                current.update({"change": "engineer", "new-change": "engineer", "parts": "engineer", "new-part": "engineer", "compare": "part", "bom": "engineer", "document": "engineer", "edit-part": "engineer", "add-document": "engineer", "changes": "plm-eco", "sync-log": "admin"})
+                current.update({k: "doccontrol" for k in ("document-release", "share", "checkouts")})
+                current.update({k: "planner" for k in ("impact", "work-orders")})
+                current.update({k: "engineer" for k in ("change", "new-change", "parts", "new-part", "bom",
+                                                        "document", "edit-part", "add-document")})
+                current["compare"] = "part"
+                current.update({"changes": "plm-eco", "sync-log": "admin"})
                 current = current.get(key, key)
-                self.assertIn("=== '%s'" % current, button["componentProps"]["variant"])
-                self.assertIn("Sign out", [b.get("componentProps", {}).get("label") for b in found])
-                self.assertIn("Chatnext PLM", [b.get("componentProps", {}).get("text") for b in found])
+                self.assertEqual(item["componentProps"]["active"],
+                                 "{{ dataItem.key === '%s' }}" % current)
                 self.assertIn("chatnext_plm.api.common.get_navigation",
                               [r["url"] for r in page["resources"]])
 
 
 class TestSidebar(unittest.TestCase):
-    """The menu is a side bar that collapses to icons; on phones it is a bottom bar."""
+    """The menu is Studio's Sidebar; on phones it is a bar of tabs at the bottom."""
 
     def setUp(self):
         self.pages = pages()
 
     def parts(self, key):
         root = self.pages[key]["blocks"][0]
-        bar, main = root["children"]
-        return root, bar, main
+        bar, phone, main = root["children"]
+        return root, bar, phone, main
 
-    def test_the_bar_sits_beside_the_page_and_holds_the_menu(self):
-        for key in self.pages:
-            with self.subTest(page=key):
-                root, bar, main = self.parts(key)
-                self.assertEqual(root["baseStyles"]["flexDirection"], "row")
-                self.assertEqual(root["mobileStyles"]["flexDirection"], "column")
-                self.assertTrue(any(b["componentName"] == "Repeater" for b in blocks(bar)))
-                self.assertNotIn("nav.data", json.dumps(main))
-                self.assertIn("Sign out", json.dumps(main))
-
-    def test_it_collapses_to_icons(self):
+    def test_the_bar_is_built_from_the_sidebar_components(self):
         for key, page in self.pages.items():
             with self.subTest(page=key):
-                _, bar, _ = self.parts(key)
-                self.assertIn(("mini", '""'), [(v["variable_name"], v["initial_value"])
-                                               for v in page["variables"]])
-                # A fixed column for labels, or as narrow as the icons.
-                self.assertEqual(bar["baseStyles"]["width"], "{{ mini ? 'auto' : '220px' }}")
-                buttons = [b for b in blocks(bar) if b["componentName"] == "Button"]
-                item, toggle = buttons
-                self.assertEqual(item["componentProps"]["icon"], "{{ mini ? dataItem.icon : '' }}")
-                self.assertEqual(item["componentProps"]["iconLeft"], "{{ mini ? '' : dataItem.icon }}")
-                self.assertEqual(item["componentProps"]["label"], "{{ dataItem.label }}")
-                self.assertEqual(toggle["componentEvents"]["click"]["script"],
-                                 "mini.value = mini.value ? '' : '1'")
+                root, bar, _, main = self.parts(key)
+                self.assertEqual(root["baseStyles"]["flexDirection"], "row")
+                self.assertEqual(bar["componentName"], "Sidebar")
+                self.assertEqual(bar["mobileStyles"]["display"], "none")
+                header, = named(bar, "SidebarHeader")
+                self.assertEqual(header["componentProps"]["title"], "Chatnext PLM")
+                self.assertEqual(header["componentProps"]["subtitle"],
+                                 "{{ whoami.data?.full_name || '' }}")
+                self.assertIn("chatnext_plm.api.common.get_user_name",
+                              [r["url"] for r in page["resources"]])
+                label, = named(bar, "SidebarLabel")
+                self.assertEqual(label["visibilityCondition"], "dataItem.heading")
+                self.assertFalse(named(bar, "Button"))
+                self.assertNotIn("nav.data", json.dumps(main))
 
-    def test_on_phones_it_is_a_bottom_bar_that_covers_nothing(self):
+    def test_the_page_title_is_in_a_header_element(self):
         for key in self.pages:
             with self.subTest(page=key):
-                _, bar, main = self.parts(key)
-                self.assertEqual((bar["mobileStyles"]["position"], bar["mobileStyles"]["bottom"]),
-                                 ("fixed", "0px"))
-                self.assertEqual(bar["mobileStyles"]["width"], "100%")
-                toggle = [b for b in blocks(bar) if b["componentName"] == "Button"][1]
-                self.assertEqual(toggle["mobileStyles"]["display"], "none")
+                header = self.parts(key)[-1]["children"][0]
+                self.assertEqual((header["componentName"], header["originalElement"]),
+                                 ("header", "header"))
+                self.assertEqual(header["baseStyles"]["minHeight"], "48px")
+
+    def test_sign_out_and_collapse_are_at_the_foot(self):
+        for key in self.pages:
+            with self.subTest(page=key):
+                _, bar, _, main = self.parts(key)
+                foot = bar["children"][-1]
+                self.assertEqual(foot["baseStyles"]["marginTop"], "auto")
+                sign_out, toggle = foot["children"]
+                self.assertEqual(sign_out["componentProps"]["label"], "Sign out")
+                self.assertIn("call('logout')", click(sign_out))
+                self.assertEqual(toggle["componentName"], "SidebarCollapseToggle")
+                # The side bar is off on phones, so the page heading signs out there.
+                phone_only, = [b for b in named(main, "Button")
+                               if b["componentProps"]["label"] == "Sign out"]
+                self.assertEqual(phone_only["baseStyles"]["display"], "none")
+                self.assertNotEqual(phone_only["mobileStyles"]["display"], "none")
+
+    def test_on_phones_it_is_a_bottom_bar_that_covers_nothing(self):
+        for key, page in self.pages.items():
+            with self.subTest(page=key):
+                root, _, phone, main = self.parts(key)
+                self.assertEqual(root["mobileStyles"]["flexDirection"], "column")
+                self.assertEqual(phone["baseStyles"]["display"], "none")
+                self.assertEqual((phone["mobileStyles"]["display"], phone["mobileStyles"]["position"],
+                                  phone["mobileStyles"]["bottom"]), ("flex", "fixed", "0px"))
+                tab, = named(phone, "Button")
+                self.assertEqual(click(tab), "window.location.assign(dataItem.route)")
+                self.assertEqual(tab["baseStyles"]["flexDirection"], "column")
                 self.assertIn("paddingBottom", main["mobileStyles"])
 
 
@@ -114,6 +145,18 @@ class TestNavigationItems(FrappeTest):
         self.assertEqual(len(items), len(persona.PERSONAS) + len(persona.NAV_LISTS))
         for item in items:
             self.assertTrue(item["icon"].startswith("lucide-"), item)
+
+    def test_sections_are_headed_by_the_role_and_the_library(self):
+        items = self.menu(["PLM Document Controller"], readable=("PLM Item Revision", "PLM BOM"))
+        self.assertEqual([i.get("heading") for i in items], ["Document controller", "Library", None])
+
+    def test_several_roles_share_a_neutral_heading(self):
+        items = self.menu(["PLM Approver", "PLM Engineer"])
+        self.assertEqual([i.get("heading") for i in items], ["My pages", None])
+
+    def test_the_header_names_the_signed_in_user(self):
+        self.frappe.tables["User"] = [{"name": self.frappe.session.user, "full_name": "L. Dias"}]
+        self.assertEqual(self.load("api.common").get_user_name(), {"full_name": "L. Dias"})
 
     def test_every_persona_has_a_menu_label(self):
         for who in persona.PERSONAS:
