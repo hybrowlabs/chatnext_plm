@@ -55,7 +55,7 @@ Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (w
 For an ECO, a server-side query (no write) reports:
 - Open Work Orders (status Not Started / In Process / Stock Reserved / Stock Partially Reserved) whose BOM or produced item is affected.
 - On-hand quantity (Bin) of each affected item and of its components.
-- Open Purchase Orders and Sales Orders are not included.
+- Quantities still to receive on open Purchase Orders, and still to deliver on open Sales Orders (status To Receive / To Deliver, billed or not, or On Hold), in the stock unit, for the affected items and their components.
 
 This is the ECO's Impact Summary. Submitting records it for the approvers.
 

@@ -18,6 +18,7 @@ export default [
   "lucide-pencil-ruler",
   "lucide-refresh-cw",
   "lucide-search",
+  "lucide-send",
   "lucide-settings",
   "lucide-share-2",
   "lucide-shield-check",

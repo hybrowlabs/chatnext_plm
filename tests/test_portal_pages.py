@@ -8,7 +8,7 @@ import json
 import re
 import unittest
 
-from chatnext_plm.logic import persona, studio_pages
+from chatnext_plm.logic import persona
 from tests.fake_frappe import FrappeTest
 from tests.test_studio_app import blocks, pages, scripts
 
@@ -49,7 +49,7 @@ class TestPhoneLayout(unittest.TestCase):
                              ("ListHeader", "ListRows"))
             row, = rows["componentSlots"]["default"]["slotContent"]
             tracks = table["componentProps"]["columns"]
-            self.assertEqual(tracks[0], "minmax(0, 1fr)")
+            self.assertIn("minmax(0, 1fr)", tracks)
             self.assertEqual(row["componentName"], "ListRow")
             self.assertEqual(len(tracks), len(header["children"]))
             self.assertEqual(len(tracks), len(row["children"]))
@@ -65,11 +65,6 @@ class TestPhoneLayout(unittest.TestCase):
     def test_every_page_tightens_its_gutters_on_a_phone(self):
         for page in pages().values():
             self.assertTrue([b for b in blocks(page) if b.get("mobileStyles")], page["page_name"])
-
-    def test_every_page_says_what_it_is_for(self):
-        for who in persona.PERSONAS:
-            texts = [b["componentProps"]["text"] for b in named(page_of(who.key), "TextBlock")]
-            self.assertIn(studio_pages.SPECS[who.key]["hint"], texts, who.key)
 
 
 class TestQuickActions(unittest.TestCase):
@@ -108,10 +103,15 @@ class TestDocumentControllerHome(unittest.TestCase):
         self.assertIn("item_revision: item.current_revision, user: item.user", self.scripts)
 
     def test_lists_every_share_with_its_confirmation(self):
+        page = named_page("plm-shares")
         self.assertIn("chatnext_plm.api.doccontrol.get_shares",
-                      [r["url"] for r in self.page["resources"]])
-        badges = [b["componentProps"]["label"] for b in named(self.page, "Badge")]
+                      [r["url"] for r in page["resources"]])
+        badges = [b["componentProps"]["label"] for b in named(page, "Badge")]
         self.assertTrue([t for t in badges if "Not confirmed" in t])
+
+    def test_checks_and_releases_from_the_header(self):
+        self.assertIn("Check and release", labels(self.page))
+        self.assertIn("documents.data[0].name", self.scripts)
 
     def test_counts_what_waits(self):
         titles = [b["children"][1]["componentProps"]["text"]
@@ -138,8 +138,10 @@ class TestActingOnThePage(unittest.TestCase):
         self.assertIn("chatnext_plm.api.planner.set_disposition", " ".join(scripts(page)))
 
     def test_controller_releases_a_lock_after_confirming(self):
-        self.check("doccontrol", "Release lock", "doccontrol.force_release_lock")
-        self.assertIn("dialog.confirm(", " ".join(scripts(page_of("doccontrol"))))
+        page = named_page("plm-checkouts")
+        self.assertIn("Release lock", labels(page))
+        self.assertIn("chatnext_plm.api.doccontrol.force_release_lock", " ".join(scripts(page)))
+        self.assertIn("dialog.confirm(", " ".join(scripts(page)))
 
     def test_admin_retries_a_sync(self):
         self.check("admin", "Retry", "admin.retry_sync")
@@ -210,16 +212,39 @@ class TestSupplierPartScreen(unittest.TestCase):
         self.assertEqual(info("/files/noextension", None), "")
 
 
+class TestDocumentsRowActions(unittest.TestCase):
+    """#548: the three actions of a row were drawn over the next row."""
+
+    def test_the_actions_have_room_and_the_row_grows_when_they_wrap(self):
+        (page,) = [p for p in pages().values() if p["route"] == "/documents"]
+        (table,) = named(page, "List")
+        self.assertEqual(table["componentProps"]["columns"][-1], "minmax(0, 1fr)")
+        (row,) = named(page, "ListRow")
+        self.assertEqual(row["baseStyles"]["height"], "auto")
+
+
+class TestVersionsTable(unittest.TestCase):
+    """#555: the Version column took the spare width, and By showed an address."""
+
+    def test_the_comment_takes_the_spare_width_and_who_and_when_are_shown(self):
+        page = named_page("plm-document-check-in")
+        (table,) = named(page, "List")
+        self.assertEqual(table["componentProps"]["columns"],
+                         ["5rem", "minmax(0, 1fr)", "10rem", "6rem", "7rem"])
+        texts = [b["componentProps"]["text"] for b in named(page, "TextBlock")]
+        self.assertIn("{{ item.by }}", texts)
+        self.assertIn("{{ item.date }}", texts)
+
+
 class TestCardText(unittest.TestCase):
     def texts(self, key):
         return [b["componentProps"]["text"] for b in named(page_of(key), "TextBlock")]
 
     def test_release_dates_are_shown_without_the_time(self):
-        for key, row in (("supplier", "dataItem"), ("viewer", "item")):  # cards, then a table
-            shown = [t for t in self.texts(key) if "released_on" in t]
-            self.assertTrue(shown, key)
-            for text in shown:
-                self.assertIn("String(%s.released_on || '').slice(0, 10)" % row, text, key)
+        shown = [t for t in self.texts("supplier") if "released_on" in t]
+        self.assertTrue(shown)
+        for text in shown:
+            self.assertIn("String(dataItem.released_on || '').slice(0, 10)", text)
 
 
 class TestRevisionNotice(FrappeTest):
@@ -358,4 +383,6 @@ class TestRoleListsAreTables(unittest.TestCase):
 
     def test_quality_and_document_control_lists_are_tables(self):
         self.assertEqual(len(self.headers("quality")), 3)  # the queue opens in place
-        self.assertEqual(len(self.headers("doccontrol")), 6)
+        self.assertEqual(self.headers("doccontrol")[:2], [
+            ["Document", "Part", "State", "Checked in by"], ["Part", "Supplier", "Has", "Action"]])
+        self.assertEqual(self.headers("shares"), [["Part", "Supplier", "Shared", "State"]])

@@ -22,8 +22,12 @@ def reachable(home_page, role):
     """The persona's home page and every detail page it links to, as page JSON text."""
     texts = {page["route"].split("/:")[0].strip("/"): (page["page_name"], str(page))
              for page in pages().values()}
-    detail = re.compile(r"/plm/(part|review|impact|work-orders|share|checkouts|document-release|release|stuck|schedule|sync-log|sync|new-change|changes|change|request|parts|new-part|compare|bom|documents|document|edit-part|add-document)\b")
+    detail = re.compile(r"/plm/(part|review|impact|work-orders|shares|share|checkouts|document-release|release|stuck|schedule|sync-log|sync|new-change|changes|change|request|parts|new-part|compare|bom|documents|document|edit-part|add-document)\b")
     todo = [route for route, (name, _) in texts.items() if name == home_page]
+    # and the role's other pages, which the menu lists under its home
+    todo += [key for key, _ in persona.NAV_PAGES.get(persona.BY_ROLE[role].key, ())]
+    if role != "PLM Supplier":  # desk users also reach the document list from the Library
+        todo.append("documents")
     seen = []
     while todo:
         route = todo.pop()
