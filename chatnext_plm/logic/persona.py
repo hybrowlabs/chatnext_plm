@@ -6,6 +6,7 @@ Nothing here imports frappe; the whitelisted API modules feed it plain dicts.
 """
 from collections import namedtuple
 from datetime import datetime
+from html.parser import HTMLParser
 
 from chatnext_plm.logic.eco_logic import waiting_since
 
@@ -219,3 +220,26 @@ def file_info(url, size):
         else:
             parts.append("%.1f MB" % (size / (1024 * 1024)))
     return " · ".join(parts)
+
+
+class _Text(HTMLParser):
+    BLOCKS = ("br", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "p", "pre", "tr")
+
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.BLOCKS:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+
+def plain_text(markup):
+    """A rich-text value as lines of text, for a page that shows text only."""
+    parser = _Text()
+    parser.feed(markup or "")
+    parser.close()
+    return "\n".join(line.strip() for line in "".join(parser.parts).split("\n") if line.strip())
