@@ -347,7 +347,7 @@ RETRY = _call("admin.retry_sync",
 REPLACED = ("New revision: you confirmed rev {{ dataItem.previous_revision }}",
             "dataItem.previous_revision", "var(--ink-amber-6)")
 CONFIRM = "Confirm I have rev {{ dataItem.revision }}"
-TO_CONFIRM = "parts.data?.find((p) => !p.acknowledged)"
+TO_CONFIRM = "parts.data?.find((p) => p.to_confirm)"
 SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
 
 OPEN_FIRST_READY = ("window.location.assign('/%s/release/' + "
@@ -394,15 +394,16 @@ def _manager_tables():
 def _supplier_table():
     """Every part shared with the supplier, the ones still to confirm first."""
     return _table(
-        "parts", "Your parts", "parts.data?.slice().sort((a, b) => a.acknowledged - b.acknowledged)",
+        "parts", "Your parts", "parts.data?.slice().sort((a, b) => b.to_confirm - a.to_confirm)",
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
                                   "selected.value = dataItem.name")]),
          ("Rev", "9rem",
           [_cell("text", "{{ dataItem.revision }}{{ dataItem.previous_revision "
                          "? ', replaces ' + dataItem.previous_revision : '' }}")]),
          ("State", "8rem",
-          [_cell("badge", "{{ dataItem.acknowledged ? 'Confirmed' : 'Confirm' }}",
-                 "{{ dataItem.acknowledged ? 'green' : 'amber' }}")]),
+          [_cell("badge", "{{ dataItem.acknowledged ? 'Confirmed' : "
+                          "dataItem.to_confirm ? 'Confirm' : 'No file yet' }}",
+                 "{{ dataItem.acknowledged ? 'green' : dataItem.to_confirm ? 'amber' : 'gray' }}")]),
          ("Shared", "8rem", [_cell("text", "{{ dataItem.shared_on }}")])],
         "Nothing is shared with you yet")
 
@@ -1330,13 +1331,14 @@ class _Page:
         """Files with type and size, then the confirmation at the bottom."""
         full = {"baseStyles": {"width": "100%"}}
         confirm = self.button(CONFIRM, "solid", ACKNOWLEDGE, size="lg",
-                              visibilityCondition="!dataItem.acknowledged", **full)
+                              visibilityCondition="dataItem.to_confirm", **full)
         return [
             self.text("Download the new files before you make more parts.", "text-sm", MUTED,
-                      visibilityCondition="dataItem.previous_revision"),
+                      visibilityCondition="dataItem.previous_revision "
+                                          "&& dataItem.documents?.some((d) => d.file)"),
             self.files("{{ dataItem.title }}{{ dataItem.info ? ' · ' + dataItem.info : '' }}"),
-            self.text("No files are shared for this part.", color=FAINT,
-                      visibilityCondition="!dataItem.documents?.length"),
+            self.text("There is no file for this revision yet.", color=FAINT,
+                      visibilityCondition="!dataItem.documents?.some((d) => d.file)"),
             self.text("Confirmed on {{ dataItem.confirmed_on }}. You are up to date.", "text-sm",
                       visibilityCondition="dataItem.acknowledged"),
             confirm,

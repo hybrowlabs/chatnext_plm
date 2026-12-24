@@ -373,17 +373,17 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "selected.value = parts.data?.find((p) => !p.acknowledged).name"
+             "script": "selected.value = parts.data?.find((p) => p.to_confirm).name"
             }
            },
            "componentId": "Button-1",
            "componentName": "Button",
            "componentProps": {
-            "label": "Open {{ parts.data?.find((p) => !p.acknowledged)?.part_number }}",
+            "label": "Open {{ parts.data?.find((p) => p.to_confirm)?.part_number }}",
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "!selected && parts.data?.find((p) => !p.acknowledged)"
+           "visibilityCondition": "!selected && parts.data?.find((p) => p.to_confirm)"
           }
          ],
          "componentId": "div-57",
@@ -550,7 +550,7 @@
                "componentId": "ListRows-23",
                "componentName": "ListRows",
                "componentProps": {
-                "items": "{{ parts.data?.slice().sort((a, b) => a.acknowledged - b.acknowledged) || [] }}",
+                "items": "{{ parts.data?.slice().sort((a, b) => b.to_confirm - a.to_confirm) || [] }}",
                 "rowKey": "name"
                },
                "componentSlots": {
@@ -650,8 +650,8 @@
                        "componentId": "Badge-17",
                        "componentName": "Badge",
                        "componentProps": {
-                        "label": "{{ item.acknowledged ? 'Confirmed' : 'Confirm' }}",
-                        "theme": "{{ item.acknowledged ? 'green' : 'amber' }}",
+                        "label": "{{ item.acknowledged ? 'Confirmed' : item.to_confirm ? 'Confirm' : 'No file yet' }}",
+                        "theme": "{{ item.acknowledged ? 'green' : item.to_confirm ? 'amber' : 'gray' }}",
                         "variant": "subtle"
                        }
                       }
@@ -730,7 +730,7 @@
               ],
               "rowHeight": 40
              },
-             "visibilityCondition": "parts.data?.slice().sort((a, b) => a.acknowledged - b.acknowledged)?.length"
+             "visibilityCondition": "parts.data?.slice().sort((a, b) => b.to_confirm - a.to_confirm)?.length"
             },
             {
              "baseStyles": {
@@ -769,7 +769,7 @@
              "componentId": "div-29",
              "componentName": "div",
              "originalElement": "div",
-             "visibilityCondition": "parts.fetched && !parts.data?.slice().sort((a, b) => a.acknowledged - b.acknowledged)?.length"
+             "visibilityCondition": "parts.fetched && !parts.data?.slice().sort((a, b) => b.to_confirm - a.to_confirm)?.length"
             },
             {
              "componentId": "Alert-31",
@@ -936,7 +936,7 @@
                   "fontSize": "text-sm",
                   "text": "Download the new files before you make more parts."
                  },
-                 "visibilityCondition": "dataItem.previous_revision"
+                 "visibilityCondition": "dataItem.previous_revision && dataItem.documents?.some((d) => d.file)"
                 },
                 {
                  "baseStyles": {
@@ -982,9 +982,9 @@
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-base",
-                  "text": "No files are shared for this part."
+                  "text": "There is no file for this revision yet."
                  },
-                 "visibilityCondition": "!dataItem.documents?.length"
+                 "visibilityCondition": "!dataItem.documents?.some((d) => d.file)"
                 },
                 {
                  "baseStyles": {
@@ -1016,7 +1016,7 @@
                   "size": "lg",
                   "variant": "solid"
                  },
-                 "visibilityCondition": "!dataItem.acknowledged"
+                 "visibilityCondition": "dataItem.to_confirm"
                 }
                ],
                "componentId": "div-44",
@@ -1143,7 +1143,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:02.799629",
+ "modified": "2027-02-28 00:00:03.661426",
  "name": "supplier_collaborator_home",
  "page_name": "plm-supplier-home",
  "page_title": "Supplier collaborator home",
