@@ -21,6 +21,7 @@ def _install_stub(roles, user):
     frappe.PermissionError = PermissionError
     frappe.get_roles = lambda u=None: roles
     frappe.whitelist = lambda *a, **k: (lambda fn: fn)
+    frappe.get_hooks = lambda name: []
     frappe._ = lambda s: s
 
     def throw(msg, exc=None):
@@ -75,6 +76,8 @@ def _install_stub(roles, user):
                         "frappe.model.document": document, "frappe.utils": utils})
     # ``from package import module`` reads the package attribute before sys.modules.
     sys.modules.pop("chatnext_plm.notifications", None)
+    sys.modules.pop("chatnext_plm.extensions", None)
+    vars(sys.modules.get("chatnext_plm", frappe)).pop("extensions", None)
     sys.modules.pop("chatnext_plm.chatnext_plm.notifications", None)
     for name in ("cad_files", "version_files"):
         sys.modules.pop("chatnext_plm.integration." + name, None)

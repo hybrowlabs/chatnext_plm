@@ -32,6 +32,8 @@ def _matches(row, field, wanted):
     op, arg = wanted
     if op == "!=":
         return value != arg
+    if op == ">":
+        return (value or 0) > arg
     if op == "<":
         return (value or 0) < arg
     if op == "in":
@@ -130,6 +132,9 @@ class FakeFrappe(types.ModuleType):
     def whitelist(self, *args, **kwargs):
         return lambda function: function
 
+    def get_hooks(self, name):
+        return []
+
     def enqueue(self, method, **kwargs):
         self.enqueued.append(kwargs)
 
@@ -145,7 +150,8 @@ class FakeFrappe(types.ModuleType):
 
 def _fresh(name):
     return name.startswith(("chatnext_plm.api", "chatnext_plm.sync_jobs", "chatnext_plm.chatnext_plm.",
-                            "chatnext_plm.root_redirect"))
+                            "chatnext_plm.extensions", "chatnext_plm.permissions",
+                            "chatnext_plm.root_redirect")) and name != "chatnext_plm.permissions_matrix"
 
 
 def _forget_app_modules():
