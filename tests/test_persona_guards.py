@@ -1,0 +1,70 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+"""Each persona passes the role guard of every method its pages call (#428)."""
+import inspect
+import re
+
+from chatnext_plm.logic import persona
+from tests.fake_frappe import FrappeTest
+from tests.test_studio_app import pages
+
+#: Filter the answer by the caller, or check the document permission in place of a role.
+NO_ROLE_GUARD = {"chatnext_plm.api.common.get_navigation", "chatnext_plm.sync_jobs.retry_sync"}
+METHOD = re.compile(r"chatnext_plm\.(?:api\.\w+|sync_jobs)\.\w+")
+
+
+class Passed(Exception):
+    pass
+
+
+def reachable(home_page):
+    """The persona's home page and every detail page it links to, as page JSON text."""
+    texts = {page["route"].split("/:")[0].strip("/"): (page["page_name"], str(page))
+             for page in pages().values()}
+    detail = re.compile(r"/plm/(part|review|release|stuck|schedule|sync)\b")
+    todo = [route for route, (name, _) in texts.items() if name == home_page]
+    seen = []
+    while todo:
+        route = todo.pop()
+        if route not in seen:
+            seen.append(route)
+            todo.extend(detail.findall(texts[route][1]))
+    return {route: texts[route][1] for route in seen}
+
+
+class TestPersonaGuards(FrappeTest):
+    def refusal(self, method, role):
+        """True when the role guard of ``method`` refuses a user who holds only ``role``."""
+        module_name, name = method[len("chatnext_plm."):].rsplit(".", 1)
+        module = self.load(module_name)
+        guard = self.load("api.guard").require_roles
+
+        def stop_after_guard(*allowed):
+            guard(*allowed)
+            raise Passed
+
+        module.require_roles = stop_after_guard
+        function = getattr(module, name)
+        arguments = [None for p in inspect.signature(function).parameters.values() if p.default is p.empty]
+        self.frappe.roles = [role]
+        try:
+            function(*arguments)
+        except Passed:
+            return False
+        except self.frappe.PermissionError:
+            return True
+        self.fail(method + " has no role guard")
+
+    def test_every_persona_may_call_what_its_pages_call(self):
+        refused = []
+        for who in persona.PERSONAS:
+            found = reachable(who.home_page)
+            self.assertTrue(found, who.home_page)
+            for route, text in found.items():
+                for method in sorted(set(METHOD.findall(text)) - NO_ROLE_GUARD):
+                    if self.refusal(method, who.role):
+                        refused.append((who.key, route, method))
+        self.assertEqual(refused, [])
+
+    def test_the_check_sees_a_refusal(self):
+        self.assertTrue(self.refusal("chatnext_plm.api.admin.get_health", "PLM Supplier"))
