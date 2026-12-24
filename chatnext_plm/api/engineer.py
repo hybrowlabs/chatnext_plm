@@ -1,9 +1,11 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
+from frappe import _
 
 from chatnext_plm.api.guard import require_roles, session_user
 from chatnext_plm.chatnext_plm import bom_data
+from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, persona, revision_diff
 
@@ -45,20 +47,27 @@ def _read(doctype, name):
     return doc
 
 
-def _bom_of(item_revision):
-    """Name of the revision's BOM, if the caller may see one."""
+def _bom_of(item_revision, bom_type=None):
+    """Name of the revision's BOM, if the caller may see one.
+
+    Of ``bom_type`` when given, else the Manufacturing one if there is one.
+    """
     if not (item_revision and frappe.has_permission("PLM BOM", "read")):
         return None
-    names = frappe.get_list(
-        "PLM BOM", filters={"item_revision": item_revision, "state": ["!=", "Cancelled"]}, pluck="name")
-    return names[0] if names else None
+    boms = frappe.get_list(
+        "PLM BOM", filters={"item_revision": item_revision, "state": ["!=", "Cancelled"]},
+        fields=["name", "bom_type"])
+    if bom_type:
+        boms = [b for b in boms if bom_types.kind(b.get("bom_type")) == bom_types.kind(bom_type)]
+    found = bom_types.preferred(boms)
+    return found["name"] if found else None
 
 
 def _where_used(name):
     """Assemblies holding this revision, direct or not; None without BOM access."""
     if not frappe.has_permission("PLM BOM", "read"):
         return None
-    structure = bom_data.load_structure(states=bom_data.readable(bom_data.ACTIVE_STATES))
+    structure = bom_data.load_structure(states=bom_data.readable(bom_data.ACTIVE_STATES), every_type=True)
     rows = bom_logic.where_used(structure, name)
     parents = {p["name"]: p for p in frappe.get_list(
         "PLM Item Revision", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
@@ -136,7 +145,7 @@ def get_bom(item_revision):
         fields=["name", "title"])}
     for line in lines:
         line["title"] = titles.get(line["component"])
-    previous = _bom_of(revision.get("previous_revision"))
+    previous = _bom_of(revision.get("previous_revision"), bom and bom.bom_type)
     changes = []
     if name and previous:
         changes = bom_logic.describe_diff(
@@ -152,7 +161,15 @@ def save_bom(item_revision, lines, quantity=None):
     require_roles(*ROLES)
     lines = frappe.parse_json(lines)
     _read("PLM Item Revision", item_revision)
-    name = frappe.db.get_value("PLM BOM", {"item_revision": item_revision}, "name")
+    # The BOM the screen shows: the Manufacturing one if there is one.
+    found = bom_types.preferred(frappe.get_all(
+        "PLM BOM", filters={"item_revision": item_revision}, fields=["name", "bom_type", "state"]))
+    name = found and found["name"]
+    if found and found.get("state") == "Cancelled":
+        # It keeps the name of its type, and engineers cannot delete it.
+        if bom_types.is_manufacturing(found.get("bom_type")):
+            frappe.throw(_("{0} is Cancelled. Ask a PLM Manager to delete it, then save again.").format(name))
+        name = None
     if name:
         doc = frappe.get_doc("PLM BOM", name)
         doc.check_permission("write")

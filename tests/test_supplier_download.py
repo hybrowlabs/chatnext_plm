@@ -4,16 +4,17 @@
 import types
 import unittest
 
-from tests.fake_frappe import FrappeTest
+from tests.fake_frappe import FrappeTest, Row
 
 
 class TestSupplierDownload(FrappeTest):
     def setUp(self):
         super().setUp()
         self.frappe.roles = ["PLM Supplier"]
-        self.frappe.local = types.SimpleNamespace(response=types.SimpleNamespace())
+        self.frappe.local = types.SimpleNamespace(response=types.SimpleNamespace(), flags=Row())
+        self.logged = []
         self.document = {"name": "D1", "state": "Released", "external_visible": 1,
-                         "file": "/private/files/drawing-b.pdf"}
+                         "file": "/private/files/drawing-b.pdf", "version": 2}
         self.frappe.tables.update({
             "PLM Supplier Share": [{"name": "S1", "user": "me@example.com", "item_revision": "A",
                                     "acknowledged": 0}],
@@ -23,7 +24,12 @@ class TestSupplierDownload(FrappeTest):
                                    "document": "D1"}],
             "PLM Document": [self.document],
             "File": [{"name": "F1", "file_url": "/private/files/drawing-b.pdf"}]})
-        self.frappe.get_doc = lambda dt, name: types.SimpleNamespace(get_content=lambda encodings=None: b"current")
+        def get_doc(doctype, name=None):
+            if isinstance(doctype, dict):
+                return types.SimpleNamespace(insert=lambda **kwargs: self.logged.append(doctype))
+            return types.SimpleNamespace(get_content=lambda encodings=None: b"current")
+
+        self.frappe.get_doc = get_doc
         self.api = self.load("api.supplier")
 
     def test_the_page_links_to_the_guarded_download(self):
@@ -37,10 +43,20 @@ class TestSupplierDownload(FrappeTest):
         self.assertEqual((response.type, response.filename, response.filecontent),
                          ("download", "drawing-b.pdf", b"current"))
 
+    def test_each_download_is_logged_and_kept_even_for_a_get_request(self):
+        self.api.download("D1")
+        [row] = self.logged
+        self.assertEqual(
+            {k: row[k] for k in ("doctype", "document", "version", "file", "file_size", "user")},
+            {"doctype": "PLM Document Download Log", "document": "D1", "version": 2,
+             "file": "/private/files/drawing-b.pdf", "file_size": 7, "user": "me@example.com"})
+        self.assertTrue(self.frappe.local.flags.commit)
+
     def refused(self, document="D1"):
         with self.assertRaises(self.frappe.PermissionError):
             self.api.download(document)
         self.assertFalse(vars(self.frappe.local.response))
+        self.assertEqual(self.logged, [])
 
     def test_refuses_what_is_not_shared_released_and_visible(self):
         for change in ({"state": "Draft"}, {"state": "Obsolete"}, {"external_visible": 0},

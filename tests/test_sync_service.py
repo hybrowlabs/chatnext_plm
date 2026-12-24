@@ -123,6 +123,13 @@ class TestSyncService(FrappeTest):
                          [("RM", 2.0, 5.0)])
         self.assertEqual(self.store[BOM][0]["erpnext_bom"], bom["name"])
 
+    def test_adjust_qty_rounds_up_for_whole_number_units(self):
+        self.store["UOM"] = [{"name": "Nos", "must_be_whole_number": 1}]
+        self.frappe.singles[("PLM Settings", "scrap_sync_mode")] = "Adjust Qty"
+        self.service.sync_item_revision("FG-A")
+        self.service.sync_bom("B1")
+        self.assertEqual(self.store["BOM"][0]["items"][0]["qty"], 3.0)
+
     def test_a_new_bom_retires_the_previous_default(self):
         self.service.sync_item_revision("FG-A")
         self.store["BOM"].append({"name": "OLD", "item": "FG", "is_default": 1, "is_active": 1,

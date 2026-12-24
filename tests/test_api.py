@@ -42,6 +42,12 @@ class TestAdminApi(FrappeTest):
         with self.assertRaises(ValueError):
             self.api.retry_sync("PLM BOM", "B1")
 
+    def test_a_release_made_while_sync_was_off_can_be_synced(self):
+        self.bom.update(sync_status="Not Synced", sync_attempts=0, state="Released")
+        self.api.retry_sync("PLM BOM", "B1")
+        self.assertEqual(self.bom["sync_status"], "Queued")
+        self.assertEqual(self.frappe.enqueued[0]["name"], "B1")
+
     def test_only_administrators_and_managers(self):
         self.frappe.roles = ["PLM Engineer"]
         with self.assertRaises(self.frappe.PermissionError):
@@ -183,7 +189,9 @@ class TestManagerApi(FrappeTest):
             name="r1", decision="Pending", approver_role="PLM Approver", user=None)
         self.frappe.tables.update({
             "PLM ECO": [{"name": "E1", "state": "In Approval", "modified": OLD, "approvals": [self.row]}],
-            "roles": {"good@example.com": ["PLM Approver"], "bad@example.com": ["PLM Viewer"]}})
+            "User": [{"name": "good@example.com", "enabled": 1}, {"name": "gone@example.com", "enabled": 0}],
+            "roles": {"good@example.com": ["PLM Approver"], "bad@example.com": ["PLM Viewer"],
+                      "gone@example.com": ["PLM Approver"], "plain@example.com": ["Finance"]}})
         self.api = self.load("api.manager")
 
     def test_stuck_ecos_are_aged(self):
@@ -212,6 +220,17 @@ class TestManagerApi(FrappeTest):
     def test_refuses_a_user_without_the_role(self):
         with self.assertRaises(self.frappe.ValidationError):
             self.api.reassign_approver("E1", "r1", "bad@example.com")
+        self.assertIsNone(self.row.user)
+
+    def test_refuses_a_disabled_user(self):
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.reassign_approver("E1", "r1", "gone@example.com")
+        self.assertIsNone(self.row.user)
+
+    def test_refuses_a_user_who_is_never_offered_a_decision(self):
+        self.row.approver_role = "Finance"
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.reassign_approver("E1", "r1", "plain@example.com")
         self.assertIsNone(self.row.user)
 
     def test_refuses_the_people_who_could_not_decide(self):

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import random
 
+from chatnext_plm.logic.bom_types import bom_name
 from chatnext_plm.logic.revision import make_name, next_revision
 
 USERS = {
@@ -69,11 +70,11 @@ def build_dataset(seed: int = 1, assemblies: int = 3, parts_per_assembly: int = 
         a_a = revision(apn, atitle, "A", "Obsolete")
         a_b = revision(apn, atitle, next_revision("A"), "Released", prev=a_a)
         data["PLM BOM"].append({
-            "name": "BOM-%s-B" % apn, "item_revision": a_b, "bom_type": "Manufacturing",
+            "name": bom_name(a_b, "Manufacturing"), "item_revision": a_b, "bom_type": "Manufacturing",
             "quantity": 1.0, "state": "Released", "lines": lines})
         a_c = revision(apn, atitle, next_revision("B"), "Draft", prev=a_b)
         data["PLM BOM"].append({
-            "name": "BOM-%s-C" % apn, "item_revision": a_c, "bom_type": "Manufacturing",
+            "name": bom_name(a_c, "Manufacturing"), "item_revision": a_c, "bom_type": "Manufacturing",
             "quantity": 1.0, "state": "Draft",
             "lines": [dict(l, qty=l["qty"] + 1) if i == 0 else dict(l)
                       for i, l in enumerate(lines[:-1])]})
@@ -109,6 +110,10 @@ def load(frappe, data: dict | None = None) -> dict:
             elif doctype in NATURAL_KEYS:
                 key = NATURAL_KEYS[doctype]
                 existing = frappe.db.exists(doctype, {key: rec[key]})
+            elif doctype == "PLM BOM":
+                # By what it is for: earlier demo BOMs are named without a type code.
+                existing = frappe.db.exists(doctype, {"item_revision": rec["item_revision"],
+                                                      "bom_type": rec["bom_type"]})
             else:
                 existing = frappe.db.exists(doctype, rec["name"])
             if existing:
