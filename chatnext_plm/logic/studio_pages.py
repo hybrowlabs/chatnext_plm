@@ -1114,6 +1114,15 @@ class _Page:
         retry = self.button("Try again", "outline", "%s.reload()" % source)
         return self.alert(message, "red", "%s.error" % source, [retry])
 
+    def form_errors(self):
+        """Why a form's options did not load: a refusal gets a way out, a failure a retry."""
+        refused = "options.error?.exc_type === 'PermissionError'"
+        # The role_home_page hook decides where "/" leads.
+        home = self.button("Go to my home page", "outline", "window.location.assign('/')")
+        failed = self.load_error("options", "Could not load the form.")
+        failed["visibilityCondition"] = "options.error && !(%s)" % refused
+        return [self.alert("You do not have access to this page.", "red", refused, [home]), failed]
+
     def field(self, component, variable, **props):
         props["modelValue"] = {"$type": "variable", "name": variable}
         return self.block(component, props, {"width": "100%"})
@@ -1159,7 +1168,8 @@ class _Page:
 
     def new_part_header(self):
         return (self.crumbs(PARTS_CRUMB, ("'New part'", "'/new-part'")),
-                [self.button("Create part", "solid", CREATE_PART)])
+                [self.button("Create part", "solid", CREATE_PART,
+                             visibilityCondition="options.data")])
 
     def new_part_body(self):
         form = self.box([
@@ -1172,9 +1182,8 @@ class _Page:
             self.field("Select", "item_group", label="Item group (optional)",
                        options="{{ options.data?.item_groups || [] }}"),
             self.field("Textarea", "description", label="Description (optional)"),
-        ], gap="16px")
-        failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
-        return [failed, form]
+        ], gap="16px", extra={"visibilityCondition": "options.data"})
+        return [*self.form_errors(), form]
 
     def bom_editor_body(self):
         head = self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
@@ -1625,7 +1634,6 @@ class _Page:
         def choose(label, variable, options):
             return self.field("Select", variable, label=label, options=options)
 
-        failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
         form = self.box([
             choose("Released part", "item_revision", "{{ options.data?.parts || [] }}"),
             choose("Supplier user", "supplier", "{{ options.data?.suppliers || [] }}"),
@@ -1642,7 +1650,7 @@ class _Page:
             "{{ dataItem.title }}", "Version {{ dataItem.version }} · {{ dataItem.file_name }}",
             "No document of this part goes to suppliers"))
         receive["visibilityCondition"] = "preview.data"
-        return [failed, form, nobody, holders, receive]
+        return [*self.form_errors(), form, nobody, holders, receive]
 
     def impact_body(self):
         failed = self.load_error(
@@ -2007,7 +2015,7 @@ def _document_release_record():
 
 def _share_record():
     page = _Page()
-    share = page.button("Share", "solid", SHARE_PART)
+    share = page.button("Share", "solid", SHARE_PART, visibilityCondition="options.data")
     blocks = page.shell("doccontrol", "Share a part",
                         "Only Released documents marked visible to suppliers go out.",
                         page.share_body(), [share],
