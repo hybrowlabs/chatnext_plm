@@ -1,0 +1,71 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+"""The document controller's custom screens (docs/12): release, share, shares."""
+import unittest
+
+from tests.fake_frappe import FrappeTest, Row
+
+
+class NewShare(Row):
+    name = "SHARE-1"
+
+    def __init__(self, inserted):
+        super().__init__()
+        self.__dict__["_inserted"] = inserted
+
+    def insert(self):
+        self.__dict__["_inserted"].append(dict(self))
+
+
+class TestDocControlScreens(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.frappe.roles = ["PLM Document Controller"]
+        part = {"part_number": "P1", "title": "Bracket"}
+        self.frappe.tables.update({
+            "PLM Document": [
+                {"name": "ready", "state": "Draft", "version": 2, "checked_out_by": None},
+                {"name": "empty", "state": "Draft", "version": 0, "checked_out_by": None},
+                {"name": "held", "state": "Draft", "version": 1, "checked_out_by": "a@example.com"},
+                {"name": "done", "state": "Released", "version": 1, "checked_out_by": None}],
+            "PLM Item Revision": [
+                dict(part, name="P1-A", revision="A", state="Obsolete"),
+                dict(part, name="P1-B", revision="B", state="Released")],
+            "PLM Supplier Share": [
+                {"name": "s1", "user": "s@example.com", "item_revision": "P1-A", "acknowledged": 1}]})
+        self.inserted = []
+        self.frappe.new_doc = lambda doctype: NewShare(self.inserted)
+        self.api = self.load("api.doccontrol")
+
+    def test_lists_drafts_that_have_a_file_version_and_no_check_out(self):
+        self.assertEqual([d["name"] for d in self.api.get_documents_to_release()], ["ready"])
+
+    def test_lists_suppliers_left_on_a_replaced_revision(self):
+        rows = self.api.get_outdated_shares()
+        self.assertEqual([(r["user"], r["current_revision"]) for r in rows], [("s@example.com", "P1-B")])
+
+    def test_lists_every_share_with_its_part_and_confirmation(self):
+        row, = self.api.get_shares()
+        self.assertEqual((row["part_number"], row["revision"], row["title"], row["acknowledged"]),
+                         ("P1", "A", "Bracket", 1))
+
+    def test_shares_a_released_revision_through_the_record_so_its_checks_run(self):
+        self.assertEqual(self.api.share("P1-B", "s@example.com", "new holes"), {"share": "SHARE-1"})
+        self.assertEqual(self.inserted, [
+            {"item_revision": "P1-B", "user": "s@example.com", "notes": "new holes"}])
+
+    def test_refuses_to_share_a_revision_that_is_not_released(self):
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.share("P1-A", "s@example.com")
+        self.assertEqual(self.inserted, [])
+
+    def test_other_roles_are_refused(self):
+        self.frappe.roles = ["PLM Viewer"]
+        for call in (self.api.get_documents_to_release, self.api.get_outdated_shares,
+                     self.api.get_shares, lambda: self.api.share("P1-B", "s@example.com")):
+            with self.assertRaises(self.frappe.PermissionError):
+                call()
+
+
+if __name__ == "__main__":
+    unittest.main()
