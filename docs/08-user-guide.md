@@ -28,6 +28,8 @@ PLM ECO History (audit), PLM Open ECOs, PLM Aging Approvals (one line per pendin
 
 PLM Superseded BOM Work Orders reads ERPNext Work Orders, so the user also needs an ERPNext role that can read them (for example Manufacturing User).
 
+To find the assemblies that use a bought-in part with no PLM revision, open **PLM Where Used** and set **ERPNext Item** instead of **Component**. Choosing an Item needs a role that can read Items.
+
 Saving a Work Order whose BOM belongs to a superseded revision shows a warning naming the newer revision. The warning itself does not block the save; if the old ERPNext BOM has been deactivated, ERPNext refuses the Work Order.
 
 ## Sync problems
