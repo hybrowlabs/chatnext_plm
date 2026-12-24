@@ -1425,22 +1425,26 @@ class _Page:
                 [desk, submit])
 
     def status_steps(self, state, loaded):
-        """A badge for each step on the way to release, filled and ticked once it is reached.
+        """A badge for each step on the way to release: ticked when finished, filled when current.
 
-        A rejected or cancelled change is off that way, so it shows none.
+        Approved and Released are finished as soon as they are reached. A rejected or
+        cancelled change is off that way, so it shows none.
         """
-        reached = ("({ Draft: 0, Submitted: 1, 'In Approval': 1, Approved: 2, Released: 3 })"
-                   "[%s] >= %d")
+        at = ("({ Draft: 0, Submitted: 1, 'In Approval': 1, Approved: 2, Released: 3 })[%s]" % state)
+
+        def badge(step, variant, condition, **extra):
+            return self.block("Badge", {"label": step, "size": "lg", "variant": variant},
+                              visibilityCondition=condition, **extra)
+
         def badges(i, step):
-            done = reached % (state, i)
             tick = self.block("Icon", {"icon": "lucide-check"}, {"width": "12px", "height": "12px"})
-            # Two badges, because an empty prefix slot still takes up room.
-            return [
-                self.block("Badge", {"label": step, "size": "lg", "variant": "subtle"},
-                           componentSlots={"prefix": {"slotName": "prefix", "slotContent": [tick]}},
-                           visibilityCondition=done),
-                self.block("Badge", {"label": step, "size": "lg", "variant": "outline"},
-                           visibilityCondition="!(%s)" % done)]
+            takes_time = step in ("Draft", "In Approval")
+            # A badge for each look, because an empty prefix slot still takes up room.
+            shown = [badge(step, "subtle", "%s >= %d" % (at, i + takes_time), componentSlots={
+                "prefix": {"slotName": "prefix", "slotContent": [tick]}})]
+            if takes_time:
+                shown.append(badge(step, "subtle", "%s === %d" % (at, i)))
+            return shown + [badge(step, "outline", "!(%s >= %d)" % (at, i))]
 
         steps = ("Draft", "In Approval", "Approved", "Released")
         return self.box(
@@ -1747,7 +1751,7 @@ class _Page:
             [("Check", "12rem", [
                 _cell("text", CHECK_NAME),
                 _cell("text", "{{ dataItem.asked ? 'The planner has been asked' : "
-                              "'The planner has not decided' }}",
+                              "'Not decided for every item' }}",
                       condition="dataItem.check === 'stock_decision' && !dataItem.ok")]),
              ("Result", "5rem", [_cell("badge", "{{ dataItem.ok ? 'OK' : 'Open' }}",
                                        "{{ dataItem.ok ? 'green' : 'amber' }}")])],
