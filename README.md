@@ -104,8 +104,8 @@ on a local v16 bench, not on Frappe Cloud.
 1. Give users their PLM roles (table below).
 2. Create a **PLM ECO Type** and list its approver roles. An ECO cannot be submitted without one.
 3. Create a **PLM Item Revision** and submit it for review. A PLM Manager other than its creator releases it.
-4. To change it, create the next revision, raise a **PLM ECO**, use **Refresh Impact**
-   on its form, collect approvals and release. Nobody can approve their own ECO.
+4. To change it, create the next revision, raise a **PLM ECO**, submit it (this records the
+   impact; **Refresh Impact** previews it in Draft), collect approvals and release. Nobody can approve their own ECO.
 
 To try it with synthetic data instead, on a test site only:
 

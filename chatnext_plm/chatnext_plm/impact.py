@@ -60,6 +60,8 @@ def refresh_impact(name):
 	eco.check_permission("write")
 	if eco.state in ("Released", "Cancelled"):
 		frappe.throw(_("Impact cannot be refreshed for a closed ECO"))
+	if eco.state not in ("Draft", "Submitted") and eco.impact_summary:
+		frappe.throw(_("The impact was recorded when the ECO was submitted and cannot be changed"))
 	result = collect_impact(eco)
 	text = impact_logic.format_summary(result)
 	eco.db_set("impact_summary", text, update_modified=False)
