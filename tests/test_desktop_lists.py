@@ -48,7 +48,10 @@ class TestChangesTable(unittest.TestCase):
 
 class TestPhoneRows(unittest.TestCase):
     def test_the_cards_do_not_touch(self):
-        rows = [row for page in pages().values() for row in named(page, "ListRow")]
+        # The release checks are plain lines on a phone, see test_manager_screens.
+        rows = [row for page in pages().values() for table in named(page, "ListRows")
+                if table["componentProps"]["items"] != "{{ preview.data?.checks || [] }}"
+                for row in named_in(table, "ListRow")]
         self.assertTrue(rows)
         for row in rows:
             self.assertEqual(row["mobileStyles"]["marginBottom"], "8px")

@@ -1404,16 +1404,30 @@ class _Page:
                 [desk, submit])
 
     def status_steps(self, state, loaded):
-        """A badge for each step on the way to release, filled once the change has reached it.
+        """A badge for each step on the way to release: ticked when finished, filled when current.
 
-        A rejected or cancelled change is off that way, so it shows none.
+        Approved and Released are finished as soon as they are reached. A rejected or
+        cancelled change is off that way, so it shows none.
         """
-        reached = ("({ Draft: 0, Submitted: 1, 'In Approval': 1, Approved: 2, Released: 3 })"
-                   "[%s] >= %d")
+        at = ("({ Draft: 0, Submitted: 1, 'In Approval': 1, Approved: 2, Released: 3 })[%s]" % state)
+
+        def badge(step, variant, condition, **extra):
+            return self.block("Badge", {"label": step, "size": "lg", "variant": variant},
+                              visibilityCondition=condition, **extra)
+
+        def badges(i, step):
+            tick = self.block("Icon", {"icon": "lucide-check"}, {"width": "12px", "height": "12px"})
+            takes_time = step in ("Draft", "In Approval")
+            # A badge for each look, because an empty prefix slot still takes up room.
+            shown = [badge(step, "subtle", "%s >= %d" % (at, i + takes_time), componentSlots={
+                "prefix": {"slotName": "prefix", "slotContent": [tick]}})]
+            if takes_time:
+                shown.append(badge(step, "subtle", "%s === %d" % (at, i)))
+            return shown + [badge(step, "outline", "!(%s >= %d)" % (at, i))]
+
+        steps = ("Draft", "In Approval", "Approved", "Released")
         return self.box(
-            [self.block("Badge", {"label": step, "size": "lg", "variant":
-                                  "{{ %s ? 'subtle' : 'outline' }}" % (reached % (state, i))})
-             for i, step in enumerate(("Draft", "In Approval", "Approved", "Released"))],
+            [badge for i, step in enumerate(steps) for badge in badges(i, step)],
             direction="row", flexWrap="wrap", extra={
                 "blockName": "steps", "visibilityCondition":
                 "%s && !['Rejected', 'Cancelled'].includes(%s)" % (loaded, state)})
@@ -1711,10 +1725,13 @@ class _Page:
             "No record of what this release changed", "preview.data?.state === 'Released'")
         checks = self.listing(dict(_table(
             "preview", "Checks", "preview.data?.checks",
-            [("Check", "12rem", [_cell("text", CHECK_NAME)]),
+            [("Check", "12rem", [
+                _cell("text", CHECK_NAME),
+                _cell("text", "Not decided for every item",
+                      condition="dataItem.check === 'stock_decision' && !dataItem.ok")]),
              ("Result", "5rem", [_cell("badge", "{{ dataItem.ok ? 'OK' : 'Open' }}",
                                        "{{ dataItem.ok ? 'green' : 'amber' }}")])],
-            "No checks"), key="check"))
+            "No checks", grow=True), key="check", lines=True, padding="8px"))
         steps = self.status_steps("preview.data?.state", "preview.data")
         # Above the tab bar, with room under the checks so the last one can be scrolled to.
         full = self.release_button()
@@ -1884,17 +1901,22 @@ class _Page:
             children=[self.block("ListHeaderCell", children=[self.text(label, "text-sm", MUTED)])
                       for label, _, _ in spec["columns"]],
             mobileStyles={"display": "none"})
+        phone = {"display": "flex", "flexWrap": "wrap", "padding": "12px",
+                 "rowGap": "6px", "marginBottom": "8px",
+                 "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
+                 "borderColor": "var(--outline-gray-1)", "height": "auto"}
+        if spec.get("lines"):  # a short list keeps its columns on phones, without cards
+            phone = {"padding": "8px 0px"}
+        # One badge explains itself, but two states side by side need their column names.
+        named = sum(cells[0][0] == "badge" for _, _, cells in spec["columns"][1:]) > 1
+        cells = [self.list_cell(i, *column, named=named) for i, column in enumerate(spec["columns"])]
         row = self.block(
             "ListRow", {"value": "{{ value }}"},
             {"padding": spec.get("padding", "0px 8px"), "minHeight": "40px",
              **({"height": "auto"} if spec.get("grow") else {}),
              **({"backgroundColor": "{{ %s ? 'var(--surface-blue-1)' : '' }}" % spec["picked"]}
                 if spec.get("picked") else {})},
-            children=[self.list_cell(i, *column) for i, column in enumerate(spec["columns"])],
-            mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
-                          "rowGap": "6px", "marginBottom": "8px",
-                          "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
-                          "borderColor": "var(--outline-gray-1)", "height": "auto"})
+            children=cells, mobileStyles=phone)
         if spec.get("opens"):
             row["componentEvents"] = {"click": {"action": "Run Script", "event": "click",
                                                 "script": spec["opens"]}}
@@ -1906,13 +1928,13 @@ class _Page:
         return self.block("List", {"columns": tracks, "rowHeight": 40}, {"width": "100%"},
                           [header, rows], visibilityCondition="%s?.length" % spec["items"])
 
-    def list_cell(self, index, label, width, cells):
+    def list_cell(self, index, label, width, cells, named=False):
         parts = [self.cell(*cell) for cell in cells]
         if not index:
             parts = self.box(parts, gap="2px", alignItems="flex-start", minWidth="0px")
             return self.block("ListCell", children=[parts],
                               mobileStyles={"flex": "0 0 100%", "width": "100%"})
-        if cells[0][0] != "badge":  # the header is hidden on phones
+        if named or cells[0][0] != "badge":  # the header is hidden on phones
             parts.insert(0, self.text(label, "text-sm", FAINT, styles={"display": "none"},
                                       mobileStyles={"display": "block"}))
             shown = _has_content(cells)
