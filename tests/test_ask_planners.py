@@ -36,9 +36,11 @@ class TestAskPlanners(FrappeTest):
 
     def assign(self, args):
         self.assertEqual((args["doctype"], args["name"]), ("PLM ECO", "E1"))
+        # Like Frappe, skip a user who has any open assignment on the record.
+        users = [u for u in args["assign_to"] if u not in self.asked()]
         self.frappe.tables["ToDo"] += [
             {"name": "T-" + u, "reference_type": "PLM ECO", "reference_name": "E1", "allocated_to": u,
-             "status": "Open", "description": args["description"]} for u in args["assign_to"]]
+             "status": "Open", "description": args["description"]} for u in users]
 
     def set_status(self, doctype, name, todo=None, assign_to=None, status=None, ignore_permissions=False):
         self.assertTrue(ignore_permissions)
@@ -61,6 +63,21 @@ class TestAskPlanners(FrappeTest):
         self.frappe.tables["Has Role"] = []
         with self.assertRaisesRegex(self.frappe.ValidationError, "no planner"):
             self.manager.ask_planners("E1")
+
+    def assign_by_hand(self, *users):
+        self.assign({"doctype": "PLM ECO", "name": "E1", "assign_to": users,
+                     "description": "Please check the drawing"})
+
+    def test_says_so_when_every_planner_has_another_assignment(self):
+        self.assign_by_hand(*PLANNERS)
+        with self.assertRaisesRegex(self.frappe.ValidationError, "another open assignment"):
+            self.manager.ask_planners("E1")
+
+    def test_a_planner_without_another_assignment_is_asked(self):
+        self.assign_by_hand(PLANNERS[0])
+        self.manager.ask_planners("E1")
+        self.assertTrue(self.load("chatnext_plm.notifications").planners_asked("E1"))
+        self.assertEqual(self.asked(), list(PLANNERS))
 
     def test_only_an_approved_change_without_a_decision_asks(self):
         self.change["state"] = "Released"
@@ -103,8 +120,7 @@ class TestAskPlanners(FrappeTest):
         self.assertEqual(self.asked(), [])
 
     def test_an_assignment_made_by_hand_stays_open(self):
-        self.assign({"doctype": "PLM ECO", "name": "E1", "assign_to": ["p@example.com"],
-                     "description": "Please check the drawing"})
+        self.assign_by_hand("p@example.com")
         self.assertFalse(self.load("chatnext_plm.notifications").planners_asked("E1"))
         before = Row(state="Approved", approvals=[])
         self.on_update(Row(self.change, state="Cancelled", doctype="PLM ECO",

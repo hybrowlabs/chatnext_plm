@@ -231,8 +231,13 @@ def ask_planners(eco):
     doc.check_permission("read")
     if not _needs_planners(doc):
         frappe.throw(_("This change does not wait for a stock decision"))
-    if not notifications.planners_asked(eco) and not notifications.ask_planners(eco):
+    if notifications.planners_asked(eco):
+        return
+    if not notifications.ask_planners(eco):
         frappe.throw(_("There is no planner who may read this change"))
+    # Frappe skips a user who already has any open assignment on the record.
+    if not notifications.planners_asked(eco):
+        frappe.throw(_("Not asked: every planner already has another open assignment on this change"))
     return {"eco": eco}
 
 
