@@ -74,7 +74,7 @@ def problems(record):
     found = []
     for low, high in RANGES:
         start, end = record.get(low), record.get(high)
-        if start and end and _key(start) > _key(end):
+        if start and end and order_key(start) > order_key(end):
             found.append("%s is after %s" % (low, high))
     try:
         if record.get("condition_expr"):
@@ -88,10 +88,10 @@ def problems(record):
 
 
 def _within(value, low, high):
-    return (not low or _key(low) <= _key(value)) and (not high or _key(value) <= _key(high))
+    return (not low or order_key(low) <= order_key(value)) and (not high or order_key(value) <= order_key(high))
 
 
-def _key(value):
+def order_key(value):
     """Sorts digits as numbers, so SN9 comes before SN10; works for ISO dates too."""
     return [(0, int(part), "") if part.isdigit() else (1, 0, part.upper())
             for part in re.split(r"(\d+)", str(value).strip()) if part]
