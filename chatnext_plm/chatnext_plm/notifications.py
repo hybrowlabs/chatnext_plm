@@ -386,6 +386,32 @@ def remind_stale_checkouts():
 		)
 
 
+def remind_documents_to_release():
+	"""Daily scheduler job: tell Document Controllers which drafts were checked in the day before."""
+	drafts = frappe.get_all(
+		"PLM Document",
+		filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"]},
+		fields=["name", "title", "version"],
+	)
+	versions = frappe.get_all(
+		"PLM Document Version",
+		filters={"parent": ["in", [d["name"] for d in drafts] or [""]], "parenttype": "PLM Document"},
+		fields=["parent", "version", "checked_in_on"],
+	)
+	waiting = notify.checked_in_the_day_before(drafts, versions, now_datetime())
+	if not waiting:
+		return
+	holders = users_by_role(["PLM Document Controller", "PLM Manager"])
+	users = holders.get("PLM Document Controller") or holders.get("PLM Manager")
+	if users:
+		_send(
+			recipients=users,
+			subject=notify.waiting_for_release_subject(len(waiting)),
+			message="<br>".join(
+				linked("%s - %s" % (d["name"], d["title"]), "PLM Document", d["name"]) for d in waiting),
+		)
+
+
 def tell_release_failed(eco):
 	"""The daily job does not retry a failed automatic release, so a manager must act."""
 	managers = users_by_role(["PLM Manager"])["PLM Manager"]

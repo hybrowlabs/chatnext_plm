@@ -3,6 +3,7 @@
 
 """Framework-free notification recipient and message logic for ECO approvals."""
 
+from datetime import timedelta
 from html import escape
 
 from chatnext_plm.logic.eco_logic import current_rows, waiting_since
@@ -62,6 +63,25 @@ def stale_checkouts(rows, now, max_age_days=7):
     out = [r for r in rows if r.get("checked_out_by") and r.get("checked_out_on")
            and (now - r["checked_out_on"]).total_seconds() > max_age_days * 86400]
     return sorted(out, key=lambda r: r["checked_out_on"])
+
+
+def checked_in_the_day_before(documents, versions, now):
+    """The documents whose current version was checked in on the calendar day before now.
+
+    A daily job then names each check-in once.
+    """
+    yesterday = now.date() - timedelta(days=1)
+    checked_in = {(v["parent"], v["version"]): v["checked_in_on"] for v in versions}
+    out = []
+    for document in documents:
+        on = checked_in.get((document["name"], document["version"]))
+        if on and on.date() == yesterday:
+            out.append(document)
+    return sorted(out, key=lambda d: d["name"])
+
+
+def waiting_for_release_subject(count):
+    return "Waiting for release: %d document%s checked in yesterday" % (count, "" if count == 1 else "s")
 
 
 def check_out_ended_subject(name, title, by):
