@@ -35,19 +35,30 @@ jobs:
           $SUDO apt-get install -y libmariadb-dev mariadb-client pkg-config redis-server cron
           npm install -g yarn
           pip install frappe-bench
+      # bench refuses to run as root, and job containers here run as root.
+      - name: Unprivileged user
+        run: |
+          id frappe >/dev/null 2>&1 || useradd -m -s /bin/bash frappe
+          mkdir -p /home/frappe/ci
+          cp -a "$GITHUB_WORKSPACE/chatnext_plm" /home/frappe/ci/chatnext_plm
+          chown -R frappe:frappe /home/frappe
       - name: Bench
         run: |
+          runuser -u frappe -- env HOME=/home/frappe PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" bash -e <<'EOF'
+          cd /home/frappe/ci
           bench init --frappe-branch version-16 --python "$(which python)" --skip-redis-config-generation frappe-bench
           cd frappe-bench
           bench set-config -g db_host mariadb
           bench set-config -g redis_cache redis://redis:6379
           bench set-config -g redis_queue redis://redis:6379
           bench get-app --branch version-16 erpnext
-          bench get-app "$GITHUB_WORKSPACE/chatnext_plm"
+          bench get-app /home/frappe/ci/chatnext_plm
+          EOF
       - name: Check
         env:
           DB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}
           NEW_SITE_ARGS: --mariadb-user-host-login-scope=%
         run: |
-          cd frappe-bench
-          sh apps/chatnext_plm/scripts/bench_check.sh
+          runuser -u frappe -- env HOME=/home/frappe PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
+            DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" NEW_SITE_ARGS="$NEW_SITE_ARGS" \
+            sh -c 'cd /home/frappe/ci/frappe-bench && sh apps/chatnext_plm/scripts/bench_check.sh'
