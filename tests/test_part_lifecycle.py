@@ -31,6 +31,9 @@ class TestPartPage(unittest.TestCase):
     def test_an_empty_bom_can_start_from_the_previous_one(self):
         editor = " ".join(scripts(page_of("plm-bom-editor")))
         self.assertIn("plm_bom.copy_previous", editor)
+        button = next(b for b in blocks(page_of("plm-bom-editor"))
+                      if b.get("blockName") == "copy-bom")
+        self.assertIn("part.data?.can_raise_change", button["visibilityCondition"])
 
 
 class TestApi(FrappeTest):

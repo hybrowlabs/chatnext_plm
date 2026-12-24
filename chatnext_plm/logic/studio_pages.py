@@ -845,7 +845,9 @@ class _Page:
         ], extra={"visibilityCondition": EDITABLE})
         copy = self.box(
             [self.button("Copy previous BOM", "outline", COPY_BOM)], direction="row",
-            extra={"visibilityCondition": "bom.fetched && !bom.data?.name && bom.data?.previous"})
+            extra={"blockName": "copy-bom", "visibilityCondition":
+                   "part.data?.can_raise_change && bom.fetched && !bom.data?.name "
+                   "&& bom.data?.previous"})
         return [back, head, locked, copy, self.listing(_bom_lines()), quantity, add]
 
     def document_body(self):

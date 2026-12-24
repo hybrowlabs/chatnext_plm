@@ -333,6 +333,7 @@
           "gap": "8px",
           "width": "100%"
          },
+         "blockName": "copy-bom",
          "children": [
           {
            "componentEvents": {
@@ -354,7 +355,7 @@
          "componentId": "div-45",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "bom.fetched && !bom.data?.name && bom.data?.previous"
+         "visibilityCondition": "part.data?.can_raise_change && bom.fetched && !bom.data?.name && bom.data?.previous"
         },
         {
          "baseStyles": {
