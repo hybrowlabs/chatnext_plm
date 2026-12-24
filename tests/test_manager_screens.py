@@ -89,9 +89,31 @@ class TestRelease(Screen):
 
     def test_shows_the_steps_to_release(self):
         steps, = [b for b in self.all if b.get("blockName") == "steps"]
-        self.assertEqual([b["componentProps"]["label"] for b in steps["children"]],
-                         ["Draft", "In Approval", "Approved", "Released"])
+        ticked = [b for b in steps["children"] if "componentSlots" in b]
+        plain = [b for b in steps["children"] if "componentSlots" not in b]
+        for badges in (ticked, plain):
+            self.assertEqual([b["componentProps"]["label"] for b in badges],
+                             ["Draft", "In Approval", "Approved", "Released"])
+        for reached, ahead in zip(ticked, plain):  # exactly one of the two shows
+            self.assertEqual(ahead["visibilityCondition"],
+                             "!(%s)" % reached["visibilityCondition"])
         self.assertIn("preview.data?.state", steps["visibilityCondition"])
+
+    def row_of(self, items):
+        # The changes are listed twice: what will happen comes before what happened.
+        rows = next(b for b in self.all if b.get("componentName") == "ListRows"
+                    and b["componentProps"]["items"] == "{{ %s || [] }}" % items)
+        return rows["componentSlots"]["default"]["slotContent"][0]
+
+    def test_a_phone_names_the_state_before_and_after(self):
+        cells = self.row_of("preview.data?.changes")["children"][1:]
+        self.assertEqual([c["children"][0]["componentProps"]["text"] for c in cells],
+                         ["Now", "After release"])
+
+    def test_the_checks_are_plain_lines_on_a_phone(self):
+        row = self.row_of("preview.data?.checks")
+        self.assertNotIn("borderWidth", row["mobileStyles"])
+        self.assertIn("The planner has not decided", str(row))
 
     def test_release_is_at_the_foot_on_a_phone(self):
         header, foot = [b for b in self.all if b.get("componentName") == "Button"
