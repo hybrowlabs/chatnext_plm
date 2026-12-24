@@ -6,7 +6,7 @@ Seven roles get their own screens; the Administrator stays on the Desk. The jour
 
 **Try it:** download `design/mockups/index.html` and open it in a browser. Pick a role, or follow the main buttons; narrow the window to see the phone layout.
 
-Common to all screens: a side bar on desktop that becomes a bottom bar on phones, one main action per screen, tables that become cards on phones, and the next step said in words.
+Common to all screens: a side bar on desktop (the role's own pages with counts of what waits, then the shared Library of parts, changes and documents, then who is signed in) that becomes a bottom icon bar on phones, icons on navigation, actions, lists and figures, one main action per screen, tables that become cards on phones, and the next step said in words.
 
 "Already there" is what the app has on main. "New" is what building the screen would add; each new method needs its own permission check and tests.
 
@@ -268,3 +268,13 @@ Search released parts and open one.
 | Desktop | Phone |
 |---|---|
 | <img src="design/mockups/screens/desktop-viewer-part.png" alt="Components, documents, where used, desktop" width="640"> | <img src="design/mockups/screens/phone-viewer-part.png" alt="Components, documents, where used, phone" width="200"> |
+
+## Shared library
+
+The same three lists for every internal role, limited by that role's permissions. The supplier and the viewer do not get it.
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-engineer-lib-parts.png" alt="Library parts, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-lib-parts.png" alt="Library parts, phone" width="200"> |
+| <img src="design/mockups/screens/desktop-engineer-lib-changes.png" alt="Library changes, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-lib-changes.png" alt="Library changes, phone" width="200"> |
+| <img src="design/mockups/screens/desktop-engineer-lib-docs.png" alt="Library docs, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-lib-docs.png" alt="Library docs, phone" width="200"> |

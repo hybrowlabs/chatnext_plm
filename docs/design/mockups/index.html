@@ -15,12 +15,32 @@ a{color:inherit;text-decoration:none}
 .proto{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 16px;background:#20242b;color:#fff;font-size:13px}
 .proto select{font:inherit;padding:4px;max-width:100%}
 .proto .step{margin-left:auto;color:#c9d1dd}
-.app{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:calc(100vh - 46px)}
-nav{background:var(--card);border-right:1px solid var(--line);padding:16px 10px}
-nav b{display:block;padding:0 10px 14px}
-nav a{display:flex;justify-content:space-between;gap:6px;padding:9px 10px;border-radius:8px;color:var(--mute)}
-nav a.on{background:var(--soft);color:var(--brand);font-weight:600}
-nav .out{margin-top:18px;border-top:1px solid var(--line);border-radius:0}
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:calc(100vh - 46px)}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav{background:#111a2e;color:#aab4c8;padding:16px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;font-size:15px;padding:0 6px 14px}
+.brand em{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--brand)}
+.find{display:flex;align-items:center;gap:8px;border:1px solid #2a3654;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:6px}
+.group{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#6f7b96;padding:14px 10px 6px}
+nav a.item{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:8px}
+nav a.item:hover{background:#1a2540;color:#fff}
+nav a.item.on{background:var(--brand);color:#fff;font-weight:600}
+.count{margin-left:auto;min-width:20px;padding:0 6px;border-radius:99px;background:#27334f;color:#fff;font-size:12px;text-align:center}
+.on .count{background:#fff;color:var(--brand)}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;border-top:1px solid #2a3654;padding:12px 4px 0;font-size:13px}
+.me b{display:block;color:#fff}.me small{display:block;font-size:12px}
+.me>a{margin-left:auto;padding:6px}
+.avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#2a3654;color:#fff;font-weight:700;font-size:12px;flex:none}
+.topbar,nav a.phone-only{display:none}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs a{display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mute);font-weight:600}
+.tabs a.on{background:var(--soft);border-color:var(--soft);color:var(--brand)}
+.ico{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--soft);color:var(--brand);flex:none}
+.lead{display:flex;align-items:center;gap:12px;min-width:0}
+.stat{display:flex;align-items:center;gap:12px}
+.btn{gap:8px}
+.crumb{display:inline-flex;align-items:center;gap:4px}
+.note{display:flex;gap:10px;align-items:flex-start}
 main{padding:24px 28px 40px;max-width:1040px;width:100%}
 h1{font-size:22px;margin:0 0 2px}
 h2{font-size:15px;margin:22px 0 8px}
@@ -43,7 +63,6 @@ h2{font-size:15px;margin:22px 0 8px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600;white-space:nowrap}
 .btn.main{background:var(--brand);border-color:var(--brand);color:#fff}
 .btn.bad{color:var(--bad)}
-.signout{display:none}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 th,td{text-align:left;padding:9px 12px;border-top:1px solid var(--line);vertical-align:top}
@@ -56,11 +75,19 @@ th{border-top:0;font-size:12px;color:var(--mute);font-weight:600}
 .steps li.done{border-color:var(--brand);color:var(--ink)}
 @media (max-width:720px){
  .app{display:block;padding-bottom:64px}
- nav{position:fixed;bottom:0;left:0;right:0;display:flex;border:0;border-top:1px solid var(--line);padding:4px;z-index:2}
- nav b,nav .out{display:none}
- nav a{flex:1;flex-direction:column;align-items:center;justify-content:center;min-height:52px;font-size:12px;text-align:center;padding:2px;gap:0}
- main{padding:16px 14px 28px}
- .signout{display:block;text-align:right;color:var(--mute);font-size:13px}
+  nav{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;background:var(--card);color:var(--mute);border-top:1px solid var(--line);padding:4px;gap:0;z-index:2}
+ .brand,.find,.group,.me{display:none}
+ nav a.item,nav a.phone-only{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:2px;font-size:11px;text-align:center;border-radius:10px;position:relative}
+ nav a.item.lib{display:none}
+ nav a.item:hover{background:none;color:var(--mute)}
+ nav a.item.on{background:var(--soft);color:var(--brand)}
+ .count{position:absolute;top:3px;left:calc(50% + 6px);background:var(--bad);color:#fff;font-size:11px;min-width:17px}
+ .on .count{background:var(--bad);color:#fff}
+ .topbar{display:flex;align-items:center;gap:10px;background:#111a2e;color:#fff;padding:10px 14px;font-weight:700}
+ .topbar .avatar{margin-left:auto}
+ .topbar a{display:flex;padding:4px}
+ .tabs a{flex:1;justify-content:center;padding:8px 4px}
+main{padding:16px 14px 28px}
  .cols{display:block}
  .actions .btn{flex:1 1 100%}
  .row.wrap{flex-wrap:wrap}.row.wrap .btn{width:100%}
@@ -78,18 +105,46 @@ th{border-top:0;font-size:12px;color:var(--mute);font-weight:600}
  <label>Screen <select id="screen"></select></label>
  <span class="step" id="step"></span>
 </div>
-<div class="app"><nav id="nav"></nav><main id="main"></main></div>
+<div class="app"><nav id="nav"></nav><div><header class="topbar" id="top"></header><main id="main"></main></div></div>
 <script>
+const PATHS={
+ cube:"M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9",
+ change:"M5 8h13l-3-3 M19 16H6l3 3",
+ file:"M7 3h7l4 4v14H7z M14 3v4h4 M9.5 13h6 M9.5 17h6",
+ home:"M4 11l8-7 8 7 M6 10v10h12V10",
+ check:"M5 13l4 4 10-11",
+ x:"M6 6l12 12 M18 6L6 18",
+ clock:"M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 8v4l3 2",
+ alert:"M12 4l9 16H3z M12 10v4 M12 17v.5",
+ sync:"M19 8a8 8 0 0 0-14 2 M5 16a8 8 0 0 0 14-2 M19 4v4h-4 M5 20v-4h4",
+ lock:"M7 11h10v9H7z M9 11V8a3 3 0 0 1 6 0v3",
+ share:"M4 12l16-8-6 16-3-6z",
+ gear:"M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6 M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.600 5.600l2 2 M16.400 16.400l2 2 M18.400 5.600l-2 2 M7.600 16.400l-2 2",
+ calendar:"M5 6h14v14H5z M5 10h14 M9 3v4 M15 3v4",
+ search:"M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M16 16l4 4",
+ plus:"M12 5v14 M5 12h14",
+ down:"M12 4v12 M7 11l5 5 5-5 M5 20h14",
+ out:"M10 4H5v16h5 M14 8l4 4-4 4 M18 12H9",
+ back:"M15 6l-6 6 6 6",
+ next:"M5 12h14 M13 6l6 6-6 6",
+ layers:"M12 4l9 5-9 5-9-5z M3 14l9 5 9-5",
+ user:"M12 5a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7 M5 20c1-4 4-5 7-5s6 1 7 5"
+};
+const icon=(n)=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
+const pick=(text,rules,other)=>(rules.find(([re])=>re.test(text))||[0,other])[1];
+const BUTTONS=[[/^Next:/,"next"],[/Reject/,"x"],[/Approve|Check in|Confirm|Release now|Save|^Release$/,"check"],[/lock/i,"lock"],[/Find/,"search"],[/New part|Add/,"plus"],[/Download/,"down"],[/Share/,"share"],[/Reassign/,"user"],[/levels/,"layers"],[/change|resubmit|Submit/i,"change"],[/release/i,"check"],[/BOM/,"layers"],[/Open|View|Review|Decide|Keep|Ask/,"next"]];
+const CARDS=[[/^(ECO-|Impact|Approvals)/,"change"],[/drawing|artwork|\.pdf/i,"file"],[/^WO-/,"gear"],[/approver|^You$|Quality|Planner|Stock decision/,"user"],[/BOM|lines/,"layers"],[/Stock of/,"cube"],[/bends/,"alert"]];
+const STATS=[[/Waiting|Oldest|week|Stale|checked out|Checked out/i,"clock"],[/failed|old BOM/i,"alert"],[/release/i,"check"],[/share/i,"share"],[/change|decision/i,"change"],[/revision/i,"cube"]];
 const tag=(t,k="")=>`<span class="tag ${k}">${t}</span>`;
-const btn=(t,to,k="")=>`<a class="btn ${k}" href="#${to}">${t}</a>`;
+const btn=(t,to,k="")=>`<a class="btn ${k}" href="#${to}">${icon(pick(t,BUTTONS,"next"))}${t}</a>`;
 const acts=(...b)=>`<div class="actions">${b.join("")}</div>`;
-const card=(title,sub,right="",to="")=>{const c=`<div class="card"><div class="row wrap"><div><b>${title}</b><div class="mute">${sub}</div></div>${right}</div></div>`;return to?`<a href="#${to}">${c}</a>`:c};
-const stats=(...s)=>`<div class="stats">${s.map(([n,l])=>`<div class="stat"><strong>${n}</strong><span>${l}</span></div>`).join("")}</div>`;
+const card=(title,sub,right="",to="")=>{const c=`<div class="card"><div class="row wrap"><div class="lead"><span class="ico">${icon(pick(title,CARDS,"cube"))}</span><div><b>${title}</b><div class="mute">${sub}</div></div></div>${right}</div></div>`;return to?`<a href="#${to}">${c}</a>`:c};
+const stats=(...s)=>`<div class="stats">${s.map(([n,l])=>`<div class="stat"><span class="ico">${icon(pick(l,STATS,"cube"))}</span><div><strong>${n}</strong><span>${l}</span></div></div>`).join("")}</div>`;
 const h=(t)=>`<h2>${t}</h2>`;
-const head=(t,s,back)=>`${back?`<a class="crumb" href="#${back[1]}">‹ ${back[0]}</a>`:""}<h1>${t}</h1><p class="sub">${s}</p>`;
+const head=(t,s,back)=>`${back?`<a class="crumb" href="#${back[1]}">${icon("back")}${back[0]}</a>`:""}<h1>${t}</h1><p class="sub">${s}</p>`;
 const table=(cols,rows)=>`<table><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map((v,i)=>`<td data-l="${cols[i]}">${v}</td>`).join("")}</tr>`).join("")}</table>`;
 const field=(l,v)=>`<label class="field"><span>${l}</span><div>${v}</div></label>`;
-const note=(t,k="")=>`<div class="note ${k}">${t}</div>`;
+const note=(t,k="")=>`<div class="note ${k}">${icon(k==="ok"?"check":"alert")}<div>${t}</div></div>`;
 const steps=(n)=>`<ol class="steps">${["Draft","In approval","Approved","Released"].map((s,i)=>`<li class="${i<n?"done":""}">${s}</li>`).join("")}</ol>`;
 const two=(a,b)=>`<div class="cols"><div>${a}</div><div>${b}</div></div>`;
 
@@ -148,6 +203,34 @@ viewer:{name:"Read-only stakeholder",nav:[["Search","home"]],screens:{
   h("Documents")+card("Bracket drawing","Version 4 · PDF",btn("Open","viewer/part"))+h("Used in")+card("PN-00012 Sensor assembly","Rev D"))]}}
 };
 
+const LIBRARY=[["Parts","lib-parts","cube"],["Changes","lib-changes","change"],["Documents","lib-docs","file"]];
+const tabs=(on)=>`<div class="tabs">${LIBRARY.map(([t,k,i])=>`<a class="${k===on?"on":""}" href="#${location.hash.slice(1).split("/")[0]}/${k}">${icon(i)}${t}</a>`).join("")}</div>`;
+const LIB={
+ "lib-parts":["Library: parts","-",()=>head("Library","Everything you may read, the same for every role")+tabs("lib-parts")+field("Search","Number or title")+card("PN-00042 Mounting bracket","Rev C "+tag("Released","ok"))+card("PN-00057 Bracket spacer","Rev A "+tag("Released","ok"))+card("PN-00012 Sensor assembly","Rev D "+tag("Released","ok"))],
+ "lib-changes":["Library: changes","-",()=>head("Library","Everything you may read, the same for every role")+tabs("lib-changes")+card("ECO-0042 Bracket: thicker plate","Raised by A. Rao",tag("In approval","warn"))+card("ECO-0040 Label artwork","Raised by M. Jose",tag("Approved","ok"))+card("ECO-0031 Cover screws","Raised by A. Rao",tag("Rejected","bad"))],
+ "lib-docs":["Library: documents","-",()=>head("Library","Everything you may read, the same for every role")+tabs("lib-docs")+card("Bracket drawing","Version 4",tag("Released","ok"))+card("Cover drawing","Version 2 · checked out by A. Rao",tag("Draft"))+card("Label artwork","Version 1",tag("Released","ok"))]};
+const INTERNAL=["engineer","reviewer","manager","controller","planner"];
+INTERNAL.forEach(r=>Object.assign(ROLES[r].screens,LIB));
+const WHO={engineer:["A. Rao","AR"],reviewer:["R. Menon","RM"],manager:["P. Shah","PS"],controller:["L. Dias","LD"],planner:["N. Paul","NP"],supplier:["Metalworks Ltd","ML"],viewer:["T. Sen","TS"]};
+const NAVICON={"My work":"home","Parts":"cube","Changes":"change","To review":"check","Decided":"clock","Today":"home","Stuck":"alert","Sync":"sync","Documents":"file","Shares":"share","Check-outs":"lock","Work Orders":"gear","Upcoming":"calendar","My parts":"cube","Search":"search"};
+const COUNTS={"engineer/home":1,"reviewer/home":2,"manager/home":1,"manager/stuck":2,"controller/home":1,"controller/checkouts":1,"planner/home":1,"planner/orders":2,"supplier/home":1};
+// Detail screens light up the section they belong to.
+const PARENT={engineer:{parts:"lib-parts",part:"lib-parts",bom:"lib-parts",document:"lib-docs",change:"lib-changes","change-status":"lib-changes"},
+ reviewer:{review:"home",reject:"home"},manager:{release:"home",reassign:"stuck"},controller:{release:"home",share:"home"},planner:{impact:"home"},supplier:{part:"home",done:"home"},viewer:{part:"home"}};
+// The role's own group first; the engineer's pages for parts and changes live in the library.
+function sidebar(r,s){
+ const role=ROLES[r], inside=INTERNAL.includes(r), engineer=r==="engineer";
+ const at=(PARENT[r]||{})[s]||s;
+ const item=(t,k,i,cls="")=>`<a class="item ${cls} ${k===at?"on":""}" href="#${r}/${k}">${icon(i)}<span>${t}</span>${COUNTS[r+"/"+k]?`<span class="count">${COUNTS[r+"/"+k]}</span>`:""}</a>`;
+ const own=role.nav.filter(([t])=>!(r==="engineer"&&t!=="My work"));
+ return `<div class="brand"><em>${icon("layers")}</em>Chatnext PLM</div>`
+  +(inside?`<a class="find" href="#${r}/lib-parts">${icon("search")}Search parts and changes</a>`:"")
+  +`<div class="group">${role.name}</div>`+own.map(([t,k])=>item(t,k,NAVICON[t])).join("")
+  +(inside?`<div class="group">Library</div>`+LIBRARY.map(([t,k,i])=>item(t,k,i,engineer?"":"lib")).join("")+(engineer?"":`<a class="phone-only ${at.startsWith("lib-")?"on":""}" href="#${r}/lib-parts">${icon("layers")}<span>Library</span></a>`):"")
+  +`<div class="me"><span class="avatar">${WHO[r][1]}</span><div><b>${WHO[r][0]}</b><small>${role.name}</small></div><a href="#${r}/home" title="Sign out">${icon("out")}</a></div>`;
+}
+const topbar=(r)=>`${icon("layers")}Chatnext PLM<span class="avatar">${WHO[r][1]}</span><a href="#${r}/home" title="Sign out">${icon("out")}</a>`;
+
 function render(){
  let [r,s]=location.hash.slice(1).split("/");
  if(!ROLES[r]) r="engineer";
@@ -156,9 +239,10 @@ function render(){
  const opt=(v,t,cur)=>`<option value="${v}" ${v===cur?"selected":""}>${t}</option>`;
  document.getElementById("role").innerHTML=Object.entries(ROLES).map(([k,v])=>opt(k,v.name,r)).join("");
  document.getElementById("screen").innerHTML=Object.entries(role.screens).map(([k,v])=>opt(k,v[0],s)).join("");
- document.getElementById("step").textContent=`Journey step ${step} of 13`;
- document.getElementById("nav").innerHTML=`<b>Chatnext PLM</b>`+role.nav.map(([t,k])=>`<a class="${k===s?"on":""}" href="#${r}/${k}">${t}</a>`).join("")+`<a class="out" href="#${r}/home">Sign out</a>`;
- document.getElementById("main").innerHTML=`<a class="signout" href="#${r}/home">Sign out</a>`+view();
+ document.getElementById("step").textContent=step==="-"?"Library":`Journey step ${step} of 13`;
+ document.getElementById("nav").innerHTML=sidebar(r,s);
+ document.getElementById("top").innerHTML=topbar(r);
+ document.getElementById("main").innerHTML=view();
  window.scrollTo(0,0);
 }
 document.getElementById("role").onchange=e=>location.hash=`${e.target.value}/home`;
