@@ -14,5 +14,6 @@ def search_parts(text=""):
     like = ["like", "%" + text + "%"]
     return frappe.get_list("PLM Item Revision", filters={"state": "Released"},
                            or_filters={"part_number": like, "title": like} if text else None,
-                           fields=["name", "part_number", "revision", "title", "released_on"],
+                           fields=["name", "part_number", "revision", "title", "state",
+                                   "stock_uom", "released_on"],
                            order_by="released_on desc", limit=50)
