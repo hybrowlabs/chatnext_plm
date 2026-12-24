@@ -186,7 +186,7 @@ Reads: Released PLM Item Revision, PLM BOM, PLM Document, PLM ECO (title, state)
 | Sync log (latest failures)  [Retry]                          |
 +--------------------------------------------------------------+
 ```
-Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configuration DocTypes, retry action. API: `chatnext_plm.api.admin.get_health`, `retry_sync`. Mostly no-code shortcuts.
+Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configuration DocTypes, retry action. API: `chatnext_plm.api.admin.get_health` (latest failure of each record that is still Failed), `retry_sync`. Mostly no-code shortcuts.
 
 ## Permission matrix summary
 
