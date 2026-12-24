@@ -1199,15 +1199,16 @@ class _Page:
         upload = self.block("CheckInFile", {"document": "{{ route.params.name }}"},
                             {"width": "100%"}, isCustomVueComponent=True,
                             visibilityCondition="document.data?.can_check_in")
-        versions = self.listing(_table(
+        versions = self.listing(dict(_table(
             "document", "Versions", "document.data?.versions",
-            [("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
+            [("Version", "5rem", [_cell("text", "v{{ dataItem.version }}")]),
              ("Comment", "16rem", [_cell("text", "{{ dataItem.comment }}")]),
-             ("By", "12rem", [_cell("text", "{{ dataItem.checked_in_by }}")]),
-             ("", "6rem", [_cell(
+             ("By", "10rem", [_cell("text", "{{ dataItem.by }}")]),
+             ("Date", "6rem", [_cell("text", "{{ dataItem.date }}")]),
+             ("", "7rem", [_cell(
                  "link", "Download",
                  "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file")])],
-            "Nothing was checked in yet"))
+            "Nothing was checked in yet"), stretch=1))  # the comment takes the spare width
         failed = self.load_error(
             "document", "Could not load this document. It may not exist, or you may not see it.")
         return [failed, head, held, upload, versions]
@@ -1692,7 +1693,8 @@ class _Page:
         rows = self.block(
             "ListRows", {"items": "{{ %s || [] }}" % spec["items"], "rowKey": spec["key"]},
             componentSlots={"default": {"slotName": "default", "slotContent": [_as_item(row)]}})
-        tracks = ["minmax(0, 1fr)"] + [width for _, width, _ in spec["columns"][1:]]
+        tracks = [width for _, width, _ in spec["columns"]]
+        tracks[spec.get("stretch", 0)] = "minmax(0, 1fr)"
         return self.block("List", {"columns": tracks, "rowHeight": 40}, {"width": "100%"},
                           [header, rows], visibilityCondition="%s?.length" % spec["items"])
 
