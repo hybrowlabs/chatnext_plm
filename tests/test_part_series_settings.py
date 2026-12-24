@@ -41,6 +41,12 @@ class TestPartNumberSeriesSetting(FrappeTest):
         with self.assertRaises(ValueError):
             self.settings(part_number_series="A!.##").validate()
 
+    def test_field_placeholders_are_refused(self):
+        # An empty or unknown field renders as nothing, giving numbers like "-001".
+        for series in (".{nofield}.-.###", "{title}.###", "PN-}.##"):
+            with self.assertRaises(self.frappe.ValidationError, msg=series):
+                self.settings(part_number_series=series).validate()
+
     def test_an_empty_series_is_allowed(self):
         self.settings(part_number_series="").validate()
         self.assertEqual(self.checked, [])
