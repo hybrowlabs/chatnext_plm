@@ -60,6 +60,25 @@ class TestDeploy(unittest.TestCase):
         self.assertEqual(request.get_header("X-press-team"), "team-1")
         self.assertEqual(json.loads(request.data), {"name": "bench-1"})
 
+    def test_a_pilot_token_is_sent_as_a_bearer(self):
+        env = {"FC_DEPLOY_URL": ENV["FC_DEPLOY_URL"], "PILOT_TOKEN": "pilot-1"}
+        self.assertEqual(self.run_main(env), 0)
+        request, = self.sent
+        self.assertEqual(request.get_header("Authorization"), "Bearer pilot-1")
+
+    def test_nothing_is_sent_while_the_source_repository_lags(self):
+        env = dict(ENV, FC_SOURCE_REPO="https://example.com/r.git", GITHUB_SHA="abc")
+        with contextlib.redirect_stderr(io.StringIO()):
+            code = self.deploy.main(env, self.sent.append, lambda source, commit: False)
+        self.assertEqual(code, 1)
+        self.assertEqual(self.sent, [])
+
+    def test_the_wait_ends_when_the_commit_arrives(self):
+        answers = iter([False, True])
+        wait = self.deploy.mirrored
+        self.assertTrue(wait("source", "abc", lambda s, c: next(answers), lambda s: None))
+        self.assertFalse(wait("source", "abc", lambda s, c: False, lambda s: None, 2))
+
     def test_a_refusal_fails_the_job(self):
         for status in (302, 401, 500):
             self.assertEqual(self.run_main(ENV, status), 1, status)
