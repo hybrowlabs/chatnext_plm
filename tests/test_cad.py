@@ -201,6 +201,16 @@ class TestFileAccess(unittest.TestCase):
             self._file(**kwargs)
             self.assertEqual(self.mod.read_version_file("D1", "/a.stl", "eng"), b"data")
 
+    def test_a_copy_on_another_record_is_not_asked_about(self):
+        # Asking about a File the caller cannot read leaves a permission message for them.
+        asked = []
+        for name, owner, attached in (("item", "other", None), ("own", "other", "D1")):
+            self._file(owner=owner, attached=attached)
+            self.files[name] = self.files.pop("f")
+            self.files[name].has_permission = lambda p, name=name: asked.append(name)
+        self.assertIs(self.mod.version_file("D1", "/a.stl", "eng"), self.files["own"])
+        self.assertEqual(asked, [])
+
     def test_binary_content_is_not_transcoded(self):
         raw = bytes(range(0x80, 0x100))
         self._file(owner="eng")

@@ -46,6 +46,11 @@ class TestModelView(unittest.TestCase):
     def test_the_canvas_viewer_is_found_however_it_was_bundled(self):
         self.assertIn("window.chatnext_plm_cad || module.default", source())
 
+    def test_it_shows_the_error_that_was_raised_as_text(self):
+        # Earlier server messages can precede it, and they carry HTML.
+        self.assertIn("e.messages?.filter(Boolean).at(-1)", source())
+        self.assertIn('.replace(/<[^>]*>/g, "")', source())
+
     def test_it_releases_the_drawing_context(self):
         self.assertIn("onBeforeUnmount", source())
 

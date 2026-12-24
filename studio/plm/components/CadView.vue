@@ -61,7 +61,10 @@ async function view(doc) {
 		if (mine !== latest) return done?.()
 		release = done
 	} catch (e) {
-		if (mine === latest) error.value = e.messages?.[0] || e.message || "The model could not be shown."
+		if (mine !== latest) return
+		// The raised error is the last message; any before it are notices, and they carry HTML.
+		const message = e.messages?.filter(Boolean).at(-1) || e.message || "The model could not be shown."
+		error.value = message.replace(/<[^>]*>/g, "")
 	} finally {
 		if (mine === latest) busy.value = false
 	}
