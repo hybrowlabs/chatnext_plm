@@ -368,7 +368,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.engineer.save_part', {values: {part_number: part_number.value, title: title.value, stock_uom: stock_uom.value, item_group: item_group.value, description: description.value}}).then((name) => { window.location.assign('/plm/part/' + encodeURIComponent(name)) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
+             "script": "if (!title.value.trim()) { tried.value = '1' } else { if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.engineer.save_part', {values: {part_number: part_number.value, title: title.value, stock_uom: stock_uom.value, item_group: item_group.value, description: description.value}}).then((name) => { window.location.assign('/plm/part/' + encodeURIComponent(name)) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) } }"
             }
            },
            "componentId": "Button-2",
@@ -453,11 +453,13 @@
            "componentId": "TextInput-3",
            "componentName": "TextInput",
            "componentProps": {
+            "error": "{{ tried && !title.trim() ? 'Enter a title' : '' }}",
             "label": "Title",
             "modelValue": {
              "$type": "variable",
              "name": "title"
             },
+            "required": true,
             "size": "lg"
            }
           },
@@ -553,7 +555,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:04.189017",
+ "modified": "2027-02-28 00:00:05.226476",
  "name": "new_part",
  "page_name": "plm-new-part",
  "page_title": "New part",
@@ -633,6 +635,13 @@
    "idx": 6,
    "initial_value": "\"\"",
    "variable_name": "saving",
+   "variable_type": "String"
+  },
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 7,
+   "initial_value": "\"\"",
+   "variable_name": "tried",
    "variable_type": "String"
   }
  ]
