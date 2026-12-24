@@ -251,7 +251,18 @@ class TestRevisionNotice(FrappeTest):
         self.assertIsNone(parts["P-C"]["confirmed_on"])
         self.assertIn("shared_on", parts["P-C"])
         self.assertIsNone(parts["Q-A"]["previous_revision"])
-        self.assertEqual(parts["Q-A"]["confirmed_on"], "2026-01-05")
+        self.assertEqual(parts["Q-A"]["confirmed_on"], "5 Jan")
+
+    def test_shows_share_dates_as_the_table_prints_them(self):
+        self.frappe.roles = ["PLM Supplier"]
+        self.frappe.tables.update({
+            "PLM Supplier Share": [{"name": "S", "user": "me@example.com", "item_revision": "Q-A",
+                                    "acknowledged": 0, "shared_on": "2025-12-02 09:00:00"}],
+            "PLM Item Revision": [{"name": "Q-A", "part_number": "Q", "revision": "A",
+                                   "state": "Released"}],
+            "PLM Document Link": [], "PLM Document": []})
+        part = self.load("api.supplier").get_shared_parts()[0]
+        self.assertEqual(part["shared_on"], "2 Dec 2025")
 
     def test_ignores_unconfirmed_and_other_suppliers_confirmations(self):
         parts = self.parts([("P-A", "other@example.com", "2026-01-02 09:00:00"),

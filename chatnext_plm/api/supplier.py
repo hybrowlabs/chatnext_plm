@@ -5,6 +5,7 @@
 The supplier role has no read on PLM Document: reading the record would also give its
 earlier versions and their files. Only the current file is served, by ``download``.
 """
+from datetime import date
 from urllib.parse import urlencode
 
 import frappe
@@ -68,13 +69,14 @@ def get_shared_parts():
     user = session_user()
     shares = _shares(user)
     revs, allowed = _released_shared(user, shares)
+    today = date.fromisoformat(frappe.utils.nowdate())
     for r in allowed:
         mine = [s for s in shares if s["item_revision"] == r["name"]]
         share = min(mine, key=lambda s: bool(s["acknowledged"]))  # an open one first
         r["share"], r["acknowledged"] = share["name"], share["acknowledged"]
         confirmed = share.get("acknowledged_on") if share["acknowledged"] else None
-        r["confirmed_on"] = str(confirmed)[:10] if confirmed else None
-        r["shared_on"] = str(share["shared_on"])[:10] if share.get("shared_on") else None
+        r["confirmed_on"] = persona.short_date(confirmed, today) or None
+        r["shared_on"] = persona.short_date(share.get("shared_on"), today) or None
         r["previous_revision"] = persona.previous_confirmed_revision(r, revs, shares, user)
         r["documents"] = [
             {"document": d["name"], "title": d.get("title") or d["name"], "file": _download_path(d),
