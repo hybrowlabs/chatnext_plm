@@ -82,5 +82,4 @@ def lines_of(bom_name):
 		order_by="idx",
 	)
 	quantity = frappe.db.get_value("PLM BOM", bom_name, "quantity")
-	# rounded so that float division does not show as a difference between two BOMs
-	return [dict(line, qty=round(line["qty"], 9)) for line in bom_logic.per_unit([dict(r) for r in rows], quantity)]
+	return bom_logic.per_unit([dict(r) for r in rows], quantity)

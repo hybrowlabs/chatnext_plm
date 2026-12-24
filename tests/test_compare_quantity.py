@@ -32,6 +32,13 @@ class TestCompareQuantity(FrappeTest):
     def test_a_bom_without_a_quantity_makes_one_unit(self):
         self.assertEqual(self.compare((None, 2), (0, 2)), [])
 
+    def test_a_component_on_several_lines_is_rounded_after_adding_up(self):
+        self.frappe.tables["PLM BOM"] = [{"name": "A", "quantity": 3}, {"name": "B", "quantity": 1}]
+        self.frappe.tables["PLM BOM Line"] = [
+            {"parent": parent, "parenttype": "PLM BOM", "component": "P", "qty": 1, "idx": idx}
+            for parent, idx in (("A", 1), ("A", 2), ("A", 3), ("B", 1))]
+        self.assertEqual(self.report.compare("A", "B"), [])
+
 
 if __name__ == "__main__":
     unittest.main()
