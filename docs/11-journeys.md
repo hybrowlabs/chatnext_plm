@@ -2,6 +2,8 @@
 
 One part, from first design to the supplier's confirmation: who does each step, where, and how the next person finds out. "Told" means the app mails or assigns them (mail needs an outgoing email account on the site); "looks" means they only see it if they open the page or report. Page routes are under `/plm`.
 
+Proposed screens for this journey: [12-custom-ui-mockups.md](12-custom-ui-mockups.md). "Next:" buttons there only move between roles.
+
 ## A new part
 
 | Step | Who | Where | How the next person finds out |
