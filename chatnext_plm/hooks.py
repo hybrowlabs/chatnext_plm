@@ -119,6 +119,7 @@ scheduler_events = {
     "daily": [
         "chatnext_plm.chatnext_plm.notifications.remind_aging_approvals",
         "chatnext_plm.chatnext_plm.notifications.remind_stale_checkouts",
+        "chatnext_plm.chatnext_plm.notifications.remind_documents_to_release",
         "chatnext_plm.sync_jobs.daily_drift_check",
         "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.release_due_ecos",
     ],
