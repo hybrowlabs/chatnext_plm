@@ -8,7 +8,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
-from chatnext_plm.chatnext_plm import impact
+from chatnext_plm.chatnext_plm import impact, notifications
 from chatnext_plm.logic import eco_logic, eco_release
 from chatnext_plm.logic import impact as impact_logic
 
@@ -114,6 +114,23 @@ class PLMECO(Document):
 		self.approvals = []
 		for row in eco_logic.build_approval_rows(roles, existing):
 			self.append("approvals", row)
+		self._warn_undecidable()
+
+	def _warn_undecidable(self):
+		"""Not an error: the role can still be granted while the ECO waits."""
+		roles = [r.approver_role for r in self.approvals if r.decision == eco_logic.PENDING]
+		missing = eco_logic.roles_without_decider(
+			roles,
+			notifications.users_by_role([*roles, *eco_logic.DECIDER_ROLES]),
+			[self.get("owner"), self.get("requested_by")],
+		)
+		if missing:
+			frappe.msgprint(
+				_("No user can decide the approval for: {0}. A user needs that role and the "
+				  "PLM Approver, PLM Quality Manager or PLM Manager role, and must not have "
+				  "created or requested this ECO.").format(", ".join(missing)),
+				indicator="orange",
+			)
 
 	def _record_decision(self, requested):
 		if eco_logic.is_own_eco(frappe.session.user, self.get("owner"), self.get("requested_by")):
