@@ -141,9 +141,9 @@ def decide(eco, decision, comment=None):
     user, roles = session_user(), session_roles()
     doc = frappe.get_doc("PLM ECO", eco)
     if doc.state != "In Approval":
-        frappe.throw("ECO is not in approval")
+        frappe.throw(frappe._("ECO is not in approval"))
     if eco_logic.is_own_eco(user, doc.get("owner"), doc.get("requested_by")):
-        frappe.throw("You cannot approve or reject your own ECO")
+        frappe.throw(frappe._("You cannot approve or reject your own ECO"))
     rows = [r.as_dict() for r in doc.get("approvals")]
     updated = persona.apply_decision(rows, user, roles, decision, comment, now())
     for row, new in zip(doc.get("approvals"), updated):

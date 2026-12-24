@@ -10,5 +10,6 @@ if [ -n "$GITHUB_BASE_REF" ]; then
   git fetch -q origin "+refs/heads/$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
 fi
 "${PYTHON:-python3}" -m ruff check --no-cache .
+"${PYTHON:-python3}" scripts/quality_gate.py
 "${PYTHON:-python3}" -m coverage run --source=chatnext_plm -m pytest -q
 "${PYTHON:-python3}" -m coverage report --skip-covered --fail-under=70
