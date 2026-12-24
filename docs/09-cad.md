@@ -32,8 +32,8 @@ CAD files are checked in to a PLM Document like any other file.
 STL, STEP and GLB are drawn with `three` (MIT) from `public/js/cad_3d.bundle.js`.
 STEP solids are tessellated in the browser by `occt-import-js` (LGPL-2.1), run
 unmodified in its own web worker from the app's `node_modules`, which `bench`
-serves under `/assets/chatnext_plm/`. The file is sent with the preview response,
-so the same access checks apply. GLB files that link to external files are
+serves under `/assets/chatnext_plm/`. The browser fetches the file from
+`download_model`, which applies the same access checks as the preview. GLB files that link to external files are
 rejected. If a renderer fails, STL falls back to the built-in viewer and STEP and
 GLB show the summary only.
 
