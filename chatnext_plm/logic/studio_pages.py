@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-09 00:00:00.000000"
+MODIFIED = "2027-02-23 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -722,8 +722,8 @@ class _Page:
     def block(self, name, props=None, styles=None, children=None, **extra):
         self.count += 1
         out = {"componentId": "%s-%d" % (name, self.count), "componentName": name}
-        if name == "div":
-            out["originalElement"] = "div"
+        if name in ("div", "header"):  # plain HTML elements, not components
+            out["originalElement"] = name
         if props:
             out["componentProps"] = props
         if styles:
@@ -745,8 +745,10 @@ class _Page:
     def button(self, label, variant, script, size="md", **extra):
         return self.block(
             "Button", {"label": label, "variant": variant, "size": size},
-            componentEvents={"click": {"action": "Run Script", "event": "click", "script": script}},
-            **extra)
+            componentEvents=self.on_click(script), **extra)
+
+    def on_click(self, script):
+        return {"click": {"action": "Run Script", "event": "click", "script": script}}
 
     def repeater(self, items, key, template, **extra):
         return self.block(
@@ -755,43 +757,58 @@ class _Page:
              "width": "100%"}, [template], **extra)
 
     def sidebar(self, current):
-        """The same side bar on every page: collapses to icons, a bottom bar on phones.
-
-        Hidden when this page is all the user has.
-        """
-        item = self.button("{{ dataItem.label }}",
-                           "{{ dataItem.key === '%s' ? 'subtle' : 'ghost' }}" % current,
-                           "window.location.assign(dataItem.route)")
-        item["componentProps"].update(icon="{{ mini ? dataItem.icon : '' }}",
-                                      iconLeft="{{ mini ? '' : dataItem.icon }}")
-        group = self.text("{{ dataItem.heading }}", "text-sm", FAINT,
-                          styles={"padding": "12px 8px 4px"}, mobileStyles={"display": "none"},
-                          visibilityCondition="dataItem.heading && !mini")
-        links = self.repeater("nav.data", "key", self.box(
-            [group, item], gap="2px", extra={"mobileStyles": {"width": "auto", "flex": "1 0 auto"}}))
-        links["baseStyles"].update(gap="2px", flex="1 1 auto", overflowY="auto")
-        links["mobileStyles"] = {"flexDirection": "row", "overflowX": "auto"}
+        """The same side bar on every page, built from Studio's Sidebar components."""
+        mark = self.box(
+            [self.block("Icon", {"icon": "lucide-layers"}, {"width": "16px", "height": "16px"})],
+            justifyContent="center", alignItems="center", height="100%",
+            backgroundColor="var(--surface-gray-7)", color="var(--ink-base)")
+        header = self.block(
+            "SidebarHeader",
+            {"title": "Chatnext PLM", "subtitle": "{{ whoami.data?.full_name || '' }}"},
+            componentSlots={"prefix": {"slotName": "prefix", "slotContent": [mark]}})
+        heading = self.block(
+            "SidebarLabel", children=[self.text("{{ dataItem.heading }}", color=FAINT)],
+            visibilityCondition="dataItem.heading")
+        item = self.block(
+            "SidebarItem",
+            {"label": "{{ dataItem.label }}", "icon": "{{ dataItem.icon }}",
+             "active": "{{ dataItem.key === '%s' }}" % current},
+            componentEvents=self.on_click("window.location.assign(dataItem.route)"))
+        links = self.repeater("nav.data", "key", self.box([heading, item], gap="2px"),
+                              visibilityCondition="nav.fetched")
+        links["baseStyles"]["gap"] = "2px"
         error = self.text("Could not load the menu. Reload the page to try again.", "text-sm",
                           "var(--ink-red-5)", visibilityCondition="nav.error")
-        toggle = self.button("{{ mini ? 'Expand sidebar' : 'Collapse' }}", "ghost",
-                             "mini.value = mini.value ? '' : '1'",
-                             mobileStyles={"display": "none"})
-        toggle["componentProps"].update(
-            icon="{{ mini ? 'lucide-panel-left-open' : '' }}",
-            iconLeft="{{ mini ? '' : 'lucide-panel-left-close' }}")
-        brand = self.text("Chatnext PLM", "text-base",
-                          styles={"fontWeight": "600", "padding": "4px 8px 12px"},
-                          mobileStyles={"display": "none"}, visibilityCondition="!mini")
-        phone = {"position": "fixed", "bottom": "0px", "left": "0px", "width": "100%",
-                 "height": "auto", "maxWidth": "100%", "padding": "6px 8px", "zIndex": 10,
-                 "borderRightWidth": "0px", "borderTopWidth": "1px"}
+        scroll = self.box([links, error], gap="2px", flex="1 1 0", minHeight="0px",
+                          overflowY="auto", overflowX="hidden", padding="4px 8px")
+        sign_out = self.block("SidebarItem", {"label": "Sign out", "icon": "lucide-log-out"},
+                              componentEvents=self.on_click(SIGN_OUT))
+        foot = self.box([sign_out, self.block("SidebarCollapseToggle")], gap="2px",
+                        marginTop="auto", padding="0px 8px 8px")
+        return self.block("Sidebar", {"width": "220px"}, {"height": "100%"}, [header, scroll, foot],
+                          mobileStyles={"display": "none"})
+
+    def tab_bar(self, current):
+        """On phones the menu is a row of tabs, icon over label, fixed to the bottom."""
+        icon = self.block("Icon", {"icon": "{{ dataItem.icon }}"},
+                          {"width": "20px", "height": "20px"})
+        label = self.text("{{ dataItem.label }}", "text-xs",
+                          "{{ dataItem.key === '%s' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}"
+                          % current, styles={"whiteSpace": "nowrap"})
+        tab = self.button("{{ dataItem.label }}", "ghost", "window.location.assign(dataItem.route)")
+        tab["children"] = [icon, label]
+        tab["baseStyles"] = {"display": "flex", "flexDirection": "column", "height": "auto",
+                             "gap": "4px", "padding": "6px 8px", "flex": "1 0 auto"}
+        tabs = self.repeater("nav.data", "key", tab)
+        tabs["baseStyles"].update(flexDirection="row", gap="0px", overflowX="auto",
+                                  overflowY="hidden")
         return self.box(
-            [brand, links, error, toggle],
-            extra={"visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)",
-                   "mobileStyles": phone},
-            width="{{ mini ? 'auto' : '220px' }}", maxWidth="220px", flexShrink=0, height="100%", padding="12px 8px",
-            borderStyle="solid", borderWidth="0px", borderRightWidth="1px",
-            borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-gray-1)")
+            [tabs], extra={
+                "visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)",
+                "mobileStyles": {"display": "flex", "position": "fixed", "bottom": "0px",
+                                 "left": "0px", "zIndex": 10}},
+            display="none", borderStyle="solid", borderWidth="0px", borderTopWidth="1px",
+            borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-base)")
 
     def review(self, opened, reject, approve):
         def line(field, color=INK):
@@ -1445,21 +1462,29 @@ class _Page:
         """Side bar, then the page header with the page's actions above the body."""
         narrow = {"mobileStyles": {"padding": "16px 12px"}}
         title = self.text(heading, "text-xl", styles={"fontWeight": "600"})
-        buttons = self.box([self.button("Sign out", "ghost", SIGN_OUT), *actions],
+        # On phones the side bar is off, and this is the way out.
+        sign_out = self.button("Sign out", "ghost", SIGN_OUT, baseStyles={"display": "none"},
+                               mobileStyles={"display": "inline-flex"})
+        buttons = self.box([sign_out, *actions],
                            direction="row", flexWrap="wrap", justifyContent="flex-end",
-                           width="auto")
+                           width="auto", margin="0 0 0 auto")
         header = [title, buttons]
         body = [self.text(hint, "text-sm", MUTED), *body]
         main = [
-            self.box(header, direction="row", justifyContent="space-between", alignItems="center",
-                     extra=narrow, padding="12px 20px", borderBottomWidth="1px",
-                     borderStyle="solid", borderTopWidth="0px", borderLeftWidth="0px",
-                     borderRightWidth="0px", borderColor="var(--outline-gray-1)"),
+            self.block("header", children=header, mobileStyles={"padding": "8px 12px"}, styles={
+                "display": "flex", "flexDirection": "row", "justifyContent": "space-between",
+                "alignItems": "center", "gap": "8px", "width": "100%", "minHeight": "48px",
+                # The column scrolls: without these the header is squeezed and its buttons
+                # spill over the hint. On a phone they wrap below the title instead.
+                "flexShrink": 0, "flexWrap": "wrap",
+                "padding": "8px 20px", "borderStyle": "solid", "borderWidth": "0px 0px 1px 0px",
+                "borderColor": "var(--outline-gray-1)"}),
             self.box(body, gap="24px", extra=narrow, maxWidth="1200px", margin="0 auto",
-                     padding="24px 20px 48px"),
+                     padding="24px 20px 48px", flexShrink=0),
         ]
         children = [
             self.sidebar(current),
+            self.tab_bar(current),
             # The room at the bottom keeps the phone's bar off the last card.
             self.box(main, gap="0px", extra={"mobileStyles": {"paddingBottom": "64px"}},
                      flex="1 1 0", minWidth="0px", height="100%", overflowY="auto"),
@@ -1716,20 +1741,22 @@ def _record(title, page_name, route, tree, resources, variables):
              "resource_type": "API Resource", "url": API + method, "method": "GET",
              "params": json.dumps(params) if params else None, "auto": 1}
             for i, (name, (method, params)) in enumerate(
-                dict(resources, nav=("common.get_navigation", None)).items(), 1)],
+                dict(resources, nav=("common.get_navigation", None),
+                     whoami=("common.get_user_name", None)).items(), 1)],
         "variables": [
             {"doctype": "Studio Page Variable", "idx": i, "variable_name": name,
              "variable_type": kind,
              "initial_value": json.dumps(value) if kind == "String" else value}
             for i, (name, kind, value) in enumerate(
-                variables + [("mini", "String", "")], 1)],
+                variables, 1)],
     }
 
 
 def _icon_classes():
     """Studio's Tailwind build makes CSS only for class names it reads under studio/,
     and the side bar gets its icon names from the API at run time."""
-    names = "".join('  "%s",\n' % name for name in sorted(set(persona.NAV_ICONS.values())))
+    icons = set(persona.NAV_ICONS.values()) | {"lucide-layers", "lucide-log-out"}
+    names = "".join('  "%s",\n' % name for name in sorted(icons))
     return ("// Copyright (c) 2026, Hybrowlabs and contributors\n"
             "// License: GNU Affero General Public License v3.0 or later. See LICENSE.\n"
             "// Generated by scripts/build_studio.py. Tailwind reads this list; nothing imports it.\n"

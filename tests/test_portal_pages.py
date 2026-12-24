@@ -127,7 +127,7 @@ class TestActingOnThePage(unittest.TestCase):
             for script in scripts(page):
                 if "call('chatnext_plm." in script:
                     for resource in page["resources"]:
-                        if resource["resource_name"] == "nav":  # no action changes the menu
+                        if resource["resource_name"] in ("nav", "whoami"):  # no action changes the side bar
                             continue
                         self.assertIn("%s.reload()" % resource["resource_name"], script, who.key)
 
@@ -156,7 +156,7 @@ class TestSupplierPartScreen(unittest.TestCase):
         conditions = [b.get("visibilityCondition") for b in blocks(self.page)]
         self.assertIn("selected", conditions)
         self.assertIn("!selected", conditions)
-        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["selected", "mini"])
+        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["selected"])
 
     def test_every_confirm_button_names_the_revision(self):
         confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")
