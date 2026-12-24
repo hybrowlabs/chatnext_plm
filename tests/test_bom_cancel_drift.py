@@ -14,20 +14,24 @@ from chatnext_plm.logic import sync_queue
 
 class TestBomCancelDrift(unittest.TestCase):
     def setUp(self):
-        self.values, self.mail = {}, []
+        self.values, self.mail, self.cleared = {}, [], []
         frappe = types.ModuleType("frappe")
         frappe.flags = {}
         frappe._ = lambda s: s
         frappe.log_error = lambda **k: None
+        frappe.clear_last_message = lambda: self.cleared.append(True)
+        frappe.utils = types.ModuleType("frappe.utils")
+        frappe.utils.now_datetime = datetime.datetime.now
         frappe.sendmail = lambda **k: self.mail.append(k)
         frappe.db = types.SimpleNamespace(
             get_value=lambda *a: "engineer@example.com",
             set_value=lambda dt, name, values, **k: self.values.update(values))
         self.frappe = frappe
-        patcher = mock.patch.dict(sys.modules, {"frappe": frappe})
+        patcher = mock.patch.dict(sys.modules, {"frappe": frappe, "frappe.utils": frappe.utils})
         patcher.start()
         self.addCleanup(patcher.stop)
         sys.modules.pop("chatnext_plm.integration.guards", None)
+        sys.modules.pop("chatnext_plm.chatnext_plm.notifications", None)
         self.guards = importlib.import_module("chatnext_plm.integration.guards")
 
     def cancel(self):
@@ -47,6 +51,8 @@ class TestBomCancelDrift(unittest.TestCase):
         self.frappe.sendmail = broken
         self.cancel()
         self.assertEqual(self.values["sync_status"], "Failed")
+        # The framework queues a "set up an Email Account" popup before raising.
+        self.assertEqual(self.cleared, [True])
 
 
 if __name__ == "__main__":
