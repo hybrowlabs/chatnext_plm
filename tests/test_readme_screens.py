@@ -54,7 +54,8 @@ class TestReadmeScreens(unittest.TestCase):
         waiting = set(self.manifest["not_pictured"])
         self.assertEqual(sorted(set(screens.ui_files()) - pictured - waiting), [],
                          "new UI: add a screenshot, or list it in not_pictured")
-        self.assertEqual(sorted((pictured | waiting) - set(screens.ui_files())), [], "file is gone")
+        # not_pictured may name a screen whose pull request has not merged yet.
+        self.assertEqual(sorted(pictured - set(screens.ui_files())), [], "file is gone")
         self.assertEqual(sorted(pictured & waiting), [])
 
     def test_a_changed_screen_is_reported_until_noted_or_retaken(self):
