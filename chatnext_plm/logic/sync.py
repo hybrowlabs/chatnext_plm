@@ -86,18 +86,22 @@ def plan_item_obsolete(item, newer_released_exists, open_work_orders=0, stock_qt
     return {"action": "update", "values": {"disabled": 1, "plm_lifecycle_state": "Obsolete"}, "blockers": []}
 
 
+REFERENCE_ONLY, ADJUST_QTY = "Reference Only", "Adjust Qty"
+
+
 def _num(v):
     return ("%g" % v)
 
 
 def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previous_bom=None,
-                  previous_has_open_work_orders=False):
+                  previous_has_open_work_orders=False, scrap_sync_mode=REFERENCE_ONLY):
     """Plan the ERPNext BOM created for a Released PLM BOM.
 
     ``resolve_item(component)`` returns an Item code or ``None``. If a BOM is
     already linked (``existing_bom``) the plan is ``noop`` so retries are safe.
     The previous PLM-created BOM is deactivated unless open Work Orders use it,
-    in which case only its default flag moves (docs/03 section 4).
+    in which case only its default flag moves (docs/03 section 4). Lines follow
+    ``sequence``; with ``scrap_sync_mode`` "Adjust Qty" the quantity includes scrap.
     """
     if plm_bom.get("state") != "Released":
         return {"action": "blocked", "payload": None, "previous": None,
@@ -109,14 +113,25 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
                 "errors": ["Parent item has not been synced."]}
 
     unresolved, items = [], []
-    for i, line in enumerate(plm_bom.get("lines") or [], 1):
+    # Unnumbered lines keep their order after the numbered ones.
+    ordered = sorted(plm_bom.get("lines") or [],
+                     key=lambda l: (not l.get("sequence"), l.get("sequence") or 0))
+    for i, line in enumerate(ordered, 1):
         code = resolve_item(line["component"])
         if not code:
             unresolved.append(line["component"])
             continue
-        items.append({"item_code": code, "qty": float(line.get("qty", 1) or 0),
-                      "uom": line.get("uom"), "plm_scrap_percent": float(line.get("scrap_percent", 0) or 0),
-                      "idx": i})
+        qty = float(line.get("qty", 1) or 0)
+        scrap = float(line.get("scrap_percent", 0) or 0)
+        if scrap_sync_mode == ADJUST_QTY:
+            qty = round(qty * (1 + scrap / 100.0), 9)
+        items.append({"item_code": code, "qty": qty, "uom": line.get("uom"), "idx": i,
+                      "plm_scrap_percent": scrap,
+                      "plm_reference_designator": line.get("reference_designator"),
+                      "plm_is_phantom": 1 if line.get("is_phantom") else 0,
+                      "plm_find_number": line.get("find_number"),
+                      "plm_notes": line.get("notes"),
+                      "plm_bom_line_id": line.get("bom_line_id")})
     if unresolved:
         return {"action": "blocked", "payload": None, "previous": None,
                 "errors": ["Unresolved component(s): " + ", ".join(sorted(set(unresolved)))]}

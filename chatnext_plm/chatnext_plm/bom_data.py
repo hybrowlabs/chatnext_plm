@@ -23,7 +23,7 @@ def load_structure(states=("Released",), extra=None):
 		lines = frappe.get_all(
 			"PLM BOM Line",
 			filters={"parenttype": "PLM BOM", "parent": ["in", list(names)]},
-			fields=["parent", "component", "component_type", "qty", "uom", "scrap_percent", "reference_designator", "is_phantom"],
+			fields=["parent", "component", "component_type", "qty", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number"],
 			order_by="parent, idx",
 		)
 		for l in lines:
@@ -63,7 +63,7 @@ def lines_of(bom_name):
 	rows = frappe.get_all(
 		"PLM BOM Line",
 		filters={"parenttype": "PLM BOM", "parent": bom_name},
-		fields=["component", "qty", "uom", "scrap_percent", "reference_designator", "is_phantom"],
+		fields=["component", "qty", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number"],
 		order_by="idx",
 	)
 	return [dict(r) for r in rows]

@@ -72,6 +72,12 @@ class TestBomWrites(FrappeTest):
                          ("In Review", "Cancelled"), ("Released", "Obsolete")):
             self._refused(self._bom(old, state=new))
 
+    def test_order_find_number_and_notes_are_frozen_with_the_content(self):
+        for change in ({"sequence": 20}, {"find_number": "7"}, {"notes": "other"}):
+            doc = self._bom("Released")
+            doc.lines[0].__dict__.update(change)
+            self._refused(doc)
+
     def test_the_bom_of_a_superseded_revision_cannot_be_released(self):
         self.frappe.roles = ["PLM Manager"]
         parent = {"name": "PN-1-A", "state": "Released"}

@@ -14,6 +14,8 @@ class PLMBOM(Document):
 	"""Engineering/manufacturing BOM for one item revision."""
 
 	def validate(self):
+		before = None if self.is_new() else self.get_doc_before_save()
+		assign_line_ids(self.lines, before.lines if before else ())
 		self._check_lines()
 		self._check_cycle()
 		self._check_state()
@@ -94,7 +96,8 @@ class PLMBOM(Document):
 			frappe.throw(_("Only a Draft or Cancelled BOM can be deleted"))
 
 	def _lines_changed(self, before):
-		keys = ("component_type", "component", "qty", "uom", "scrap_percent", "is_phantom", "reference_designator")
+		keys = ("sequence", "find_number", "component_type", "component", "qty", "uom", "scrap_percent",
+				"is_phantom", "reference_designator", "notes")
 		a = [tuple(l.get(k) or None for k in keys) for l in before.lines]
 		b = [tuple(l.get(k) or None for k in keys) for l in self.lines]
 		return a != b
@@ -117,7 +120,23 @@ class PLMBOM(Document):
 			frappe.throw(_("Components must be Released first: {0}").format(", ".join(bad)))
 
 
-LINE_FIELDS = ("sequence", "component_type", "component", "qty", "uom", "scrap_percent",
+def assign_line_ids(lines, before):
+	"""Give every line an id that stays with it, also into copies for later revisions.
+
+	A stored line keeps its own id whatever is sent; a duplicated row gets a new one.
+	"""
+	stored = {l.get("name"): l.get("bom_line_id") for l in before if l.get("bom_line_id")}
+	taken = {stored[l.get("name")] for l in lines if l.get("name") in stored}
+	for line in lines:
+		if line.get("name") in stored:
+			line.bom_line_id = stored[line.get("name")]
+			continue
+		if not line.get("bom_line_id") or line.get("bom_line_id") in taken:
+			line.bom_line_id = frappe.generate_hash(length=10)
+		taken.add(line.bom_line_id)
+
+
+LINE_FIELDS = ("find_number", "bom_line_id", "sequence", "component_type", "component", "qty", "uom", "scrap_percent",
 			   "reference_designator", "is_phantom", "notes")
 
 

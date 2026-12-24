@@ -17,7 +17,7 @@ DocType names follow docs/02-data-model.md: `PLM Item Revision`, `PLM BOM`, `PLM
 |---|---|---|---|
 | PLM Item Revision (released) | Item | PLM → ERP | Creates the Item on first release; later revisions update allowed fields on the same Item (see 3). |
 | PLM BOM (released) | BOM | PLM → ERP | Creates a new submitted ERPNext BOM per released revision; older ERP BOM is deactivated (`is_active=0`), new one set `is_default=1`. |
-| PLM BOM line | BOM Item | PLM → ERP | item_code resolved via the line's linked Item; qty and uom copied. BOM Item has no scrap field, so scrap % is recorded in `plm_scrap_percent` for reference; ERPNext quantities do not include it. |
+| PLM BOM line | BOM Item | PLM → ERP | item_code resolved via the line's linked Item; qty and uom copied; `sequence` sets the row order (`idx`), unnumbered lines last. Reference designator, phantom, find number, notes, scrap % and the line id are kept in read-only `plm_*` fields. BOM Item has no scrap field, so ERPNext quantities include scrap only when PLM Settings `scrap_sync_mode` is Adjust Qty (default Reference Only); it applies to BOMs synced from then on. |
 | PLM Document | File (attachment) | PLM → ERP | Files of the Released documents linked to the Released revision are attached to the Item (after a part syncs, and when a linked document is released or made obsolete); PLM keeps the master copy. Anyone who can read the Item can read them. Upgrading attaches them to parts synced earlier (patch `attach_released_documents`). |
 | PLM ECO | none (PLM-only) | n/a | ECO drives the release; ERPNext only sees its result. |
 | Work Order | read-only reference | ERP → PLM | PLM shows "where used in open Work Orders" for impact analysis (see 5). |
@@ -27,6 +27,7 @@ DocType names follow docs/02-data-model.md: `PLM Item Revision`, `PLM BOM`, `PLM
 
 - Item: `plm_item_revision` (Link → PLM Item Revision), `plm_revision_label` (Data, read-only), `plm_lifecycle_state` (Data, read-only).
 - BOM: `plm_bom` (Link → PLM BOM), `plm_revision_label` (Data, read-only).
+- BOM Item (read-only): `plm_scrap_percent`, `plm_find_number`, `plm_reference_designator`, `plm_is_phantom`, `plm_notes`, `plm_bom_line_id`.
 
 All are read-only in the ERPNext form to prevent drift; edits go through PLM.
 

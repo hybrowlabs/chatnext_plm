@@ -143,7 +143,7 @@ def diff_lines(old_lines, new_lines):
     added, removed, changed (each change lists field deltas).
     Duplicate components are summed by qty and otherwise first-wins.
     """
-    fields = ("qty", "uom", "scrap_percent", "reference_designator", "is_phantom")
+    fields = ("qty", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number")
 
     def index(lines):
         out = {}
