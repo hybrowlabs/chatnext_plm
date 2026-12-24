@@ -59,8 +59,12 @@ NAV_ICONS = {"admin": "lucide-settings", "manager": "lucide-chart-gantt",
 NAV_LISTS = (("Parts", "PLM Item Revision"), ("BOMs", "PLM BOM"), ("Changes", "PLM ECO"),
              ("Documents", "PLM Document"))
 
-# The lists that have a page of their own in the app.
-APP_LISTS = {"PLM ECO": "/%s/changes" % STUDIO_APP_ROUTE}
+# Pass every role guard.
+SUPERVISORS = ("PLM Administrator", "PLM Manager", "System Manager")
+
+# The lists that have a page of their own in the app, and the roles it serves (None: everyone).
+APP_LISTS = {"PLM ECO": ("/%s/changes" % STUDIO_APP_ROUTE, None),
+             "PLM Item Revision": ("/%s/parts" % STUDIO_APP_ROUTE, ("PLM Engineer",) + SUPERVISORS)}
 
 
 def navigation(roles, desk_doctypes):
@@ -73,12 +77,18 @@ def navigation(roles, desk_doctypes):
     for label, doctype in NAV_LISTS:
         if doctype in desk_doctypes:
             slug = doctype.lower().replace(" ", "-")
-            items.append({"key": slug, "label": label,
-                          "route": APP_LISTS.get(doctype, "/desk/" + slug),
+            items.append({"key": slug, "label": label, "route": _list_route(roles, doctype, slug),
                           "icon": NAV_ICONS[doctype]})
     if len(items) > len(own):
         items[len(own)]["heading"] = "Library"
     return items
+
+
+def _list_route(roles, doctype, slug):
+    route, served = APP_LISTS.get(doctype, (None, None))
+    if route and (served is None or has_any_role(roles, served)):
+        return route
+    return "/desk/" + slug
 
 
 def resolve_persona(roles):
