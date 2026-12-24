@@ -97,6 +97,18 @@ def is_own_eco(user, *authors):
 	return user in authors and user != "Administrator"
 
 
+# Roles that are offered Approve and Reject on an ECO.
+DECIDER_ROLES = ("PLM Approver", "PLM Quality Manager", "PLM Manager")
+
+
+def roles_without_decider(approver_roles, users_by_role, authors):
+	"""Approver roles that no user can decide: a decision needs a holder of the
+	row's role who also holds a decider role and is not an author of the ECO."""
+	deciders = {u for r in DECIDER_ROLES for u in users_by_role.get(r, [])}
+	deciders -= set(authors)
+	return [r for r in approver_roles if not deciders.intersection(users_by_role.get(r, []))]
+
+
 def can_decide(user_roles, approval_row, user=None):
 	"""A user may decide a Pending row if it names them, or names nobody and they hold its role."""
 	if (approval_row.get("decision") or PENDING) != PENDING:

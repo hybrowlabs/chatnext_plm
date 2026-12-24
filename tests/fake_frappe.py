@@ -123,6 +123,9 @@ class FakeFrappe(types.ModuleType):
     def throw(self, message, exc=None, **kwargs):
         raise (exc or self.ValidationError)(message)
 
+    def msgprint(self, message, **kwargs):
+        pass
+
     def whitelist(self, *args, **kwargs):
         return lambda function: function
 

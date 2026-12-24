@@ -19,7 +19,7 @@ def _send(**message):
 		frappe.log_error(title="PLM notification failed: %s" % message.get("reference_name"))
 
 
-def _users_by_role(roles):
+def users_by_role(roles):
 	out = {}
 	for role in {r for r in roles if r}:
 		out[role] = frappe.get_all(
@@ -39,7 +39,7 @@ def _approvers(doc):
 	if not doc or doc.state != "In Approval":
 		return []
 	rows = [r.as_dict() for r in doc.approvals]
-	return notify.pending_approvers(rows, _users_by_role(r.get("approver_role") for r in rows))
+	return notify.pending_approvers(rows, users_by_role(r.get("approver_role") for r in rows))
 
 
 def _sync_assignments(doc, before):
@@ -106,7 +106,7 @@ def remind_aging_approvals():
 	for r in notify.aging_approvals(rows, now_datetime(), days):
 		eco = frappe.get_doc("PLM ECO", r["name"])
 		approvals = [a.as_dict() for a in eco.approvals]
-		users = notify.pending_approvers(approvals, _users_by_role(a.get("approver_role") for a in approvals))
+		users = notify.pending_approvers(approvals, users_by_role(a.get("approver_role") for a in approvals))
 		if users:
 			_send(
 				recipients=users,
@@ -131,7 +131,7 @@ def remind_stale_checkouts():
 	)
 	now = now_datetime()
 	copy_managers = frappe.db.get_single_value("PLM Settings", "notify_manager_on_stale")
-	managers = _users_by_role(["PLM Manager"]).get("PLM Manager", []) if copy_managers else []
+	managers = users_by_role(["PLM Manager"]).get("PLM Manager", []) if copy_managers else []
 	for r in notify.stale_checkouts(rows, now, days):
 		age = int((now - r["checked_out_on"]).total_seconds() // 86400)
 		subject = notify.stale_checkout_subject(r["name"], r["title"], r["checked_out_by"], age)
