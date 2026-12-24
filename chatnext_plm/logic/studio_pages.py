@@ -106,8 +106,9 @@ def _cell(kind, value, argument=None, condition=None):
     return (kind, value, argument, condition)
 
 
-STATE_THEME = ("{{ dataItem.state === 'Rejected' ? 'red' : "
-               "dataItem.state === 'Draft' ? 'gray' : 'blue' }}")
+STATE_THEME = ("{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', "
+               "'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })"
+               "[dataItem.state] || 'gray' }}")
 
 
 def _as_item(row):

@@ -2,9 +2,11 @@
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 """The change-order list every internal role opens inside the app (#463)."""
 import json
+import re
 import unittest
+from datetime import date
 
-from chatnext_plm.logic import persona
+from chatnext_plm.logic import persona, studio_pages
 from tests.fake_frappe import FrappeTest
 from tests.test_studio_app import pages
 
@@ -112,6 +114,7 @@ class TestChangeList(FrappeTest):
             "PLM ECO Approval": [],
             "User": [{"name": "eng@example.com", "full_name": "Asha Rao"}]})
         self.common = self.load("api.common")
+        self.frappe.utils.nowdate = lambda: "2026-04-01"
 
     def test_every_internal_role_gets_the_list(self):
         for role in INTERNAL:
@@ -119,7 +122,7 @@ class TestChangeList(FrappeTest):
             (row,) = self.common.get_changes()
             self.assertEqual(
                 (row["raised_by"], row["submitted"], row["due"]),
-                ("Asha Rao", "2026-03-01", "2026-03-09"), role)
+                ("Asha Rao", "1 Mar", "9 Mar"), role)
 
     def test_names_are_read_once_for_the_whole_list(self):
         self.frappe.roles = ["PLM Viewer"]
@@ -158,6 +161,26 @@ class TestChangeList(FrappeTest):
         change = next(p for p in pages().values() if p["route"] == "/change/:name")
         (button,) = desk_buttons(change["blocks"][0])
         self.assertEqual(button["visibilityCondition"], "change.data?.can_submit")
+
+
+class TestDates(unittest.TestCase):
+    def test_the_year_is_shown_only_when_it_is_not_this_one(self):
+        today = date(2026, 4, 1)
+        self.assertEqual(persona.short_date("2026-03-01 10:00:00", today), "1 Mar")
+        self.assertEqual(persona.short_date(date(2025, 12, 24), today), "24 Dec 2025")
+        self.assertEqual(persona.short_date(None, today), "")
+
+
+class TestStateBadges(unittest.TestCase):
+    def test_each_state_has_the_colour_of_the_mock_ups(self):
+        colours = dict(re.findall(r"'([^']+)': '(\w+)'", studio_pages.STATE_THEME))
+        for theme, states in (("green", ("Released", "Approved")), ("red", ("Rejected",)),
+                              ("amber", ("Submitted", "In Review", "In Approval"))):
+            for state in states:
+                self.assertEqual(colours.get(state), theme, state)
+        for state in ("Draft", "Obsolete", "Cancelled"):
+            self.assertNotIn(state, colours)
+        self.assertIn("|| 'gray'", studio_pages.STATE_THEME)
 
 
 if __name__ == "__main__":

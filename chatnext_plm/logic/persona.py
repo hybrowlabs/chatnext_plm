@@ -5,7 +5,7 @@
 Nothing here imports frappe; the whitelisted API modules feed it plain dicts.
 """
 from collections import namedtuple
-from datetime import datetime
+from datetime import date, datetime
 from html.parser import HTMLParser
 
 from chatnext_plm.logic.eco_logic import current_rows, waiting_since
@@ -35,6 +35,8 @@ BY_ROLE = {p.role: p for p in PERSONAS}
 
 ECO_OPEN_STATES = ("Submitted", "In Approval", "Approved")
 DECISIONS = ("Approved", "Rejected")
+# Not strftime: its month names follow the server's locale.
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
 def page_route(p):
@@ -156,6 +158,15 @@ def _dt(v):
     if isinstance(v, datetime):
         return v
     return datetime.fromisoformat(str(v).replace(" ", "T"))
+
+
+def short_date(value, today):
+    """"24 Dec" for a stored date or time, with the year when it is not today's."""
+    if not value:
+        return ""
+    day = date.fromisoformat(str(value)[:10])
+    text = "%d %s" % (day.day, MONTHS[day.month - 1])
+    return text if day.year == today.year else "%s %d" % (text, day.year)
 
 
 def days_between(since, now):
