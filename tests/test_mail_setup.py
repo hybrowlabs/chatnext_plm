@@ -20,6 +20,7 @@ class TestMailFailure(FrappeTest):
         self.frappe.log_error = lambda title=None, **kwargs: self.logged.append(title)
         self.frappe.clear_last_message = lambda: None
         self.frappe.utils.now_datetime = lambda: NOW
+        self.frappe.utils.get_url_to_form = lambda doctype, name: "https://site/eco/" + name
         self.module = self.load("chatnext_plm.notifications")
 
     def test_a_decision_is_not_blocked(self):

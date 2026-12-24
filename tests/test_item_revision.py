@@ -108,7 +108,15 @@ class TestController(unittest.TestCase):
         document = types.ModuleType("frappe.model.document")
         document.Document = _Doc
         naming = types.ModuleType("frappe.model.naming")
-        naming.make_autoname = lambda series: "PN-00001"
+        self.series_used, self.numbers, self.taken, self.setting = [], ["PN-00001"], set(), None
+
+        def make_autoname(series, doc=None):
+            self.series_used.append(series)
+            return self.numbers.pop(0)
+        naming.make_autoname = make_autoname
+        fr.db = types.SimpleNamespace(
+            get_single_value=lambda dt, field: self.setting,
+            exists=lambda dt, f: (dt, f["part_number"] if isinstance(f, dict) else f) in self.taken)
         utils = types.ModuleType("frappe.utils")
         utils.now_datetime = lambda: "now"
         self.mods = {"frappe": fr, "frappe.model": model, "frappe.model.document": document,
@@ -132,6 +140,29 @@ class TestController(unittest.TestCase):
         d.doctype = "PLM Item Revision"
         d.autoname()
         self.assertEqual(d.name, "PN-00001-A")
+
+    def generate(self):
+        d = self.mod.PLMItemRevision(part_number=None, revision=None, revision_scheme="alpha")
+        d.doctype = "PLM Item Revision"
+        d.autoname()
+        return d
+
+    def test_the_part_number_series_comes_from_settings(self):
+        self.generate()
+        self.setting, self.numbers = "ACME-.####", ["ACME-0001"]
+        self.assertEqual(self.generate().name, "ACME-0001-A")
+        self.assertEqual(self.series_used, ["PN-.#####", "ACME-.####"])
+
+    def test_generated_numbers_skip_existing_parts_and_erpnext_items(self):
+        self.numbers = ["PN-00001", "PN-00002", "PN-00003"]
+        self.taken = {("PLM Item Revision", "PN-00001"), ("Item", "PN-00002")}
+        self.assertEqual(self.generate().name, "PN-00003-A")
+
+    def test_generating_gives_up_instead_of_looping_forever(self):
+        self.numbers = ["PN-1"] * 2000
+        self.taken = {("Item", "PN-1")}
+        with self.assertRaises(self.fr.Throw):
+            self.generate()
 
     def test_autoname_next_revision(self):
         self.existing = ["A", "B"]

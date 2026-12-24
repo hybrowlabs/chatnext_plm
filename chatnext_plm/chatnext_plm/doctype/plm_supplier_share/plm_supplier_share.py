@@ -15,7 +15,12 @@ class PLMSupplierShare(Document):
         # of someone who has since lost the role can still be edited.
         if (not before or before.user != self.user) and "PLM Supplier" not in frappe.get_roles(self.user):
             frappe.throw(frappe._("{0} does not have the PLM Supplier role").format(self.user))
-        if before and (before.user, before.item_revision) == (self.user, self.item_revision):
+        unchanged = before and (before.user, before.item_revision) == (self.user, self.item_revision)
+        # One record per supplier and part, or the acknowledgements would disagree.
+        if not unchanged and frappe.db.exists("PLM Supplier Share", {
+                "user": self.user, "item_revision": self.item_revision, "name": ["!=", self.name]}):
+            frappe.throw(frappe._("{0} is already shared with {1}").format(self.item_revision, self.user))
+        if unchanged:
             self.acknowledged, self.acknowledged_on = before.acknowledged, before.acknowledged_on
             self.shared_on = before.shared_on
         else:
