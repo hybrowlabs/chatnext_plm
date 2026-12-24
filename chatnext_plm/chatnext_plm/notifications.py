@@ -206,6 +206,44 @@ def on_share_update(doc, method=None):
 	)
 
 
+def tell_reshare(revision):
+	"""Ask Document Controllers to share a released revision with holders of an earlier one."""
+	rev = frappe.db.get_value("PLM Item Revision", revision, ["part_number", "revision", "state"], as_dict=True)
+	if not rev or rev.state != "Released":
+		return
+	names = frappe.get_all("PLM Item Revision", filters={"part_number": rev.part_number}, pluck="name")
+	shares = frappe.get_all("PLM Supplier Share", filters={"item_revision": ["in", names]},
+			fields=["user", "item_revision"])
+	missing = {s.user for s in shares} - {s.user for s in shares if s.item_revision == revision}
+	controllers = missing and users_by_role(["PLM Document Controller"])["PLM Document Controller"]
+	if not controllers:
+		return
+	subject = "%s revision %s is released: %d suppliers hold an earlier revision" % (
+		rev.part_number, rev.revision, len(missing))
+	_send(
+		recipients=controllers,
+		subject=subject,
+		message='%s<br><a href="%s">Open the report</a>' % (
+			escape(subject), escape(frappe.utils.get_url_to_report("PLM Outdated Supplier Shares"))),
+		reference_doctype="PLM Item Revision",
+		reference_name=revision,
+		now=False,
+	)
+
+
+def on_revision_update(doc, method=None):
+	"""doc_events hook: a revision released from its form."""
+	before = doc.get_doc_before_save()
+	if doc.state == "Released" and not (before and before.state == "Released"):
+		tell_reshare(doc.name)
+
+
+def tell_reshare_after_eco(eco):
+	"""chatnext_plm_on_eco_release hook: the ECO writes states without saving each revision."""
+	for revision in sorted({r.item_revision_to for r in eco.affected_items if r.item_revision_to}):
+		tell_reshare(revision)
+
+
 def remind_aging_approvals():
 	"""Daily scheduler job: remind pending approvers of ECOs waiting too long."""
 	days = frappe.db.get_single_value("PLM Settings", "approval_reminder_days")
