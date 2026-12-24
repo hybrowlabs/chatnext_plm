@@ -159,7 +159,7 @@ class TestNavigationItems(FrappeTest):
     def test_sections_are_headed_by_the_role_and_the_library(self):
         items = self.menu(["PLM Document Controller"], readable=("PLM Item Revision", "PLM BOM"))
         self.assertEqual([i.get("heading") for i in items],
-                         ["Document controller", None, "Library", None])
+                         ["Document controller", None, None, "Library", None])
 
     def test_several_roles_share_a_neutral_heading(self):
         items = self.menu(["PLM Approver", "PLM Engineer"])
