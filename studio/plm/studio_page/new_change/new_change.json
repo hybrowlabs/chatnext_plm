@@ -48,7 +48,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-28",
+         "componentId": "Button-29",
          "componentName": "Button",
          "componentProps": {
           "icon": "{{ mini ? dataItem.icon : '' }}",
@@ -59,7 +59,7 @@
          }
         }
        ],
-       "componentId": "Repeater-29",
+       "componentId": "Repeater-30",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -74,7 +74,7 @@
        "baseStyles": {
         "color": "var(--ink-red-5)"
        },
-       "componentId": "TextBlock-30",
+       "componentId": "TextBlock-31",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-sm",
@@ -90,7 +90,7 @@
          "script": "mini.value = mini.value ? '' : '1'"
         }
        },
-       "componentId": "Button-31",
+       "componentId": "Button-32",
        "componentName": "Button",
        "componentProps": {
         "icon": "{{ mini ? 'lucide-panel-left-open' : '' }}",
@@ -104,7 +104,7 @@
        }
       }
      ],
-     "componentId": "div-32",
+     "componentId": "div-33",
      "componentName": "div",
      "mobileStyles": {
       "borderRightWidth": "0px",
@@ -182,28 +182,41 @@
            }
           }
          ],
-         "componentId": "div-24",
+         "componentId": "div-25",
          "componentName": "div",
          "originalElement": "div"
         },
         {
-         "componentEvents": {
-          "click": {
-           "action": "Run Script",
-           "event": "click",
-           "script": "call('logout').then(() => window.location.assign('/login'))"
-          }
+         "baseStyles": {
+          "display": "flex",
+          "flexDirection": "row",
+          "gap": "8px",
+          "width": "auto"
          },
-         "componentId": "Button-25",
-         "componentName": "Button",
-         "componentProps": {
-          "label": "Sign out",
-          "size": "md",
-          "variant": "ghost"
-         }
+         "children": [
+          {
+           "componentEvents": {
+            "click": {
+             "action": "Run Script",
+             "event": "click",
+             "script": "call('logout').then(() => window.location.assign('/login'))"
+            }
+           },
+           "componentId": "Button-24",
+           "componentName": "Button",
+           "componentProps": {
+            "label": "Sign out",
+            "size": "md",
+            "variant": "ghost"
+           }
+          }
+         ],
+         "componentId": "div-26",
+         "componentName": "div",
+         "originalElement": "div"
         }
        ],
-       "componentId": "div-26",
+       "componentId": "div-27",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -506,7 +519,7 @@
          "visibilityCondition": "options.data?.can_raise"
         }
        ],
-       "componentId": "div-27",
+       "componentId": "div-28",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -514,7 +527,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-33",
+     "componentId": "div-34",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -533,7 +546,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-01-20 00:00:00.000000",
+ "modified": "2027-01-21 00:00:00.000000",
  "name": "new_change",
  "page_name": "plm-new-change",
  "page_title": "New change",

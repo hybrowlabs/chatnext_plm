@@ -7,12 +7,12 @@ under studio/ on install and migrate. Nothing here imports frappe.
 """
 import json
 
-from chatnext_plm.logic import persona
+from chatnext_plm.logic import next_step, persona
 
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-20 00:00:00.000000"
+MODIFIED = "2027-01-21 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -62,6 +62,12 @@ def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
         buttons.append(("Open", "ghost", script, None))
     return dict(source=source, title=title, items=items, key=key, heading=heading, meta=meta,
                 empty=empty, buttons=buttons, extra=extra, note=note)
+
+
+def _table(source, title, items, empty, columns, open_script):
+    """Rows under one header; columns are (label, template, flex). Tapping a row opens it."""
+    return dict(source=source, title=title, items=items, key="name", empty=empty,
+                columns=columns, open=open_script)
 
 
 def _supplier_parts(title, keep, empty, note, buttons=()):
@@ -228,23 +234,36 @@ SPECS = {
                _card("Oldest, in days", "oldest", "oldest.data?.value")],
         lists=[_approval_queue(QUEUE), _decided()]),
     "engineer": dict(
-        hint="Start something new or pick up where you left off.",
+        heading="My work", hint="Drafts, check-outs and change orders that are yours",
         resources={"work": ("engineer.get_workbench", None)},
-        actions=[_new("New part", "plm-item-revision"), _new("New BOM", "plm-bom"),
-                 _new("New change", "plm-eco"), _new("New document", "plm-document")],
-        cards=[_card("Draft parts", "work", "work.data?.drafts?.length"),
-               _card("My open changes", "work", "work.data?.ecos?.length"),
-               _card("Checked out", "work", "work.data?.checked_out?.length")],
-        lists=[_listing("work", "My drafts", "work.data?.drafts", "name",
-                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        "{{ dataItem.title }}", "You have no drafts", PART,
-                        buttons=[("Raise change", "subtle",
-                                  _page_url("new-change", "dataItem.name"), None)]),
-               _listing("work", "My change orders", "work.data?.ecos", "name",
+        primary=_new("New part", "plm-item-revision"),
+        actions=[],
+        # Quiet ones beside the lists; the header keeps the one action of the mock-up.
+        others=[_new("New BOM", "plm-bom"), _new("New change", "plm-eco"),
+                _new("New document", "plm-document")],
+        cards=[_card("Draft revisions", "work", "work.data?.drafts?.length"),
+               _card("Checked out by you", "work", "work.data?.checked_out?.length"),
+               _card("Change orders open", "work",
+                     "work.data?.ecos?.filter((e) => e.state !== 'Rejected').length")],
+        lists=[_table("work", "Continue", "work.data?.drafts", "You have no drafts",
+                      [("Part", "{{ dataItem.part_number }} {{ dataItem.title }}", "2 1 0px"),
+                       ("Rev", "{{ dataItem.revision }}", "0 0 48px"),
+                       ("State", "{{ dataItem.state }}", "0 0 72px"),
+                       ("Waiting on", "{{ dataItem.waiting_on }}", "1 1 0px")],
+                      "if (dataItem.waiting_on === '%s') { %s } else { %s }" % (
+                          next_step.RAISE, _page_url("new-change", "dataItem.name"),
+                          _open_part("name")))],
+        aside=[_listing("work", "Sent back to you",
+                        "work.data?.ecos?.filter((e) => e.state === 'Rejected')", "name",
+                        "{{ dataItem.title }}", "{{ dataItem.rejection }}",
+                        "Nothing was sent back to you",
+                        buttons=[("Open", "ghost", _page_url("change", "dataItem.name"), None)]),
+               _listing("work", "Change orders in progress",
+                        "work.data?.ecos?.filter((e) => e.state !== 'Rejected')", "name",
                         "{{ dataItem.title }}", "{{ dataItem.state }}",
                         "You have no open change orders",
                         buttons=[("Open", "ghost", _page_url("change", "dataItem.name"), None)]),
-               _listing("work", "Checked out by me", "work.data?.checked_out", "name",
+               _listing("work", "Checked out by you", "work.data?.checked_out", "name",
                         "{{ dataItem.title }}", "Version {{ dataItem.version }}",
                         "You hold no documents", "plm-document")]),
     "doccontrol": dict(
@@ -830,14 +849,39 @@ class _Page:
         return self.box(parts, padding="12px", borderWidth="1px", borderStyle="solid",
                         borderColor="var(--outline-gray-1)", borderRadius="12px")
 
+    def line(self, spec, part, color, **extra):
+        """The columns side by side: part 0 gives the labels, part 1 the values."""
+        cells = [self.text(column[part], "text-sm", color, styles={"flex": column[2]})
+                 for column in spec["columns"]]
+        return self.box(cells, direction="row", gap="12px", padding="8px 12px", alignItems="center",
+                        extra=extra)
+
+    def table(self, spec):
+        """A header over one tappable line per record."""
+        header = self.line(spec, 0, MUTED)
+        header["baseStyles"]["backgroundColor"] = "var(--surface-gray-2)"
+        header["visibilityCondition"] = "%s?.length" % spec["items"]
+        record = self.line(spec, 1, INK, componentEvents={
+            "click": {"action": "Run Script", "event": "click", "script": spec["open"]}})
+        record["baseStyles"].update(cursor="pointer", borderStyle="solid", borderWidth="0px",
+                                    borderBottomWidth="1px", borderColor="var(--outline-gray-1)")
+        rows = self.repeater(spec["items"], spec["key"], record,
+                             visibilityCondition="%s?.length" % spec["items"])
+        rows["baseStyles"]["gap"] = "0px"
+        return [header, rows]
+
     def listing(self, spec):
         source, items = spec["source"], spec["items"]
+        if "columns" in spec:
+            entries = self.table(spec)
+        else:
+            entries = [self.repeater(items, spec["key"], self.card(spec),
+                                     visibilityCondition="%s?.length" % items)]
         return self.box([
             self.text(spec["title"], "text-lg", styles={"fontWeight": "600"}),
             self.text("Loading…", color=FAINT,
                       visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
-            self.repeater(items, spec["key"], self.card(spec),
-                          visibilityCondition="%s?.length" % items),
+            *entries,
             self.text(spec["empty"], color=FAINT,
                       visibilityCondition="%s.fetched && !%s?.length" % (source, items)),
             self.text("Could not load this list. Reload the page to try again.",
@@ -846,7 +890,36 @@ class _Page:
                         visibilityCondition="%s.error" % source),
         ])
 
+    def strip(self, cards):
+        """One bordered bar of counts, a cell each."""
+        cells = [self.box(
+            [self.text("{{ %s ?? 0 }}" % c["value"], "text-2xl", styles={"fontWeight": "600"}),
+             self.text(c["title"], "text-sm", MUTED)],
+            direction="row", gap="8px", alignItems="center", padding="14px 16px", flex="1 1 160px",
+            borderStyle="solid", borderWidth="0px", borderRightWidth="1px",
+            borderColor="var(--outline-gray-1)",
+            extra={"visibilityCondition": "%s.fetched" % c["source"]}) for c in cards]
+        return self.box(cells, direction="row", gap="0px", flexWrap="wrap", borderStyle="solid",
+                        borderWidth="1px", borderColor="var(--outline-gray-1)", borderRadius="8px")
+
+    def columns(self, spec):
+        """The main lists beside a narrower column; one column on a phone."""
+        stack = {"mobileStyles": {"flex": "1 1 auto"}}
+        main = self.box([self.listing(item) for item in spec["lists"]], gap="24px", flex="2 1 0px",
+                        minWidth="0px", extra=stack)
+        others = self.box([self.button(label, "ghost", script) for label, script in spec["others"]],
+                          direction="row", flexWrap="wrap")
+        aside = self.box([self.listing(item) for item in spec["aside"]] + [others], gap="24px", flex="1 1 0px",
+                         minWidth="0px", extra=stack)
+        return self.box([main, aside], direction="row", gap="28px", alignItems="flex-start",
+                        extra={"mobileStyles": {"flexDirection": "column"}})
+
     def tree(self, key, heading, spec):
+        heading = spec.get("heading", heading)
+        if "aside" in spec:
+            return self.shell(key, heading, spec["hint"],
+                              [self.strip(spec["cards"]), self.columns(spec)],
+                              primary=spec["primary"], width="1100px")
         body = []
         if spec["actions"]:
             body.append(self.box(
@@ -875,18 +948,21 @@ class _Page:
             body.extend(lists)
         return self.shell(key, heading, spec["hint"], body)
 
-    def shell(self, current, heading, hint, body):
+    def shell(self, current, heading, hint, body, primary=None, width="896px"):
         """Side bar, then the page header above the body."""
         narrow = {"mobileStyles": {"padding": "16px 12px"}}
         title = [self.text(heading, "text-xl", styles={"fontWeight": "600"}),
                  self.text(hint, "text-sm", MUTED)]
-        header = [self.box(title, gap="4px"), self.button("Sign out", "ghost", SIGN_OUT)]
+        actions = [self.button("Sign out", "ghost", SIGN_OUT)]
+        if primary:
+            actions.append(self.button(primary[0], "solid", primary[1]))
+        header = [self.box(title, gap="4px"), self.box(actions, direction="row", width="auto")]
         main = [
             self.box(header, direction="row", justifyContent="space-between", alignItems="center",
                      extra=narrow, padding="12px 20px", borderBottomWidth="1px",
                      borderStyle="solid", borderTopWidth="0px", borderLeftWidth="0px",
                      borderRightWidth="0px", borderColor="var(--outline-gray-1)"),
-            self.box(body, gap="24px", extra=narrow, maxWidth="896px", margin="0 auto",
+            self.box(body, gap="24px", extra=narrow, maxWidth=width, margin="0 auto",
                      padding="24px 20px 48px"),
         ]
         children = [

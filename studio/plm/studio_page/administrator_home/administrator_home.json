@@ -48,7 +48,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-25",
+         "componentId": "Button-26",
          "componentName": "Button",
          "componentProps": {
           "icon": "{{ mini ? dataItem.icon : '' }}",
@@ -59,7 +59,7 @@
          }
         }
        ],
-       "componentId": "Repeater-26",
+       "componentId": "Repeater-27",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -74,7 +74,7 @@
        "baseStyles": {
         "color": "var(--ink-red-5)"
        },
-       "componentId": "TextBlock-27",
+       "componentId": "TextBlock-28",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-sm",
@@ -90,7 +90,7 @@
          "script": "mini.value = mini.value ? '' : '1'"
         }
        },
-       "componentId": "Button-28",
+       "componentId": "Button-29",
        "componentName": "Button",
        "componentProps": {
         "icon": "{{ mini ? 'lucide-panel-left-open' : '' }}",
@@ -104,7 +104,7 @@
        }
       }
      ],
-     "componentId": "div-29",
+     "componentId": "div-30",
      "componentName": "div",
      "mobileStyles": {
       "borderRightWidth": "0px",
@@ -182,28 +182,41 @@
            }
           }
          ],
-         "componentId": "div-21",
+         "componentId": "div-22",
          "componentName": "div",
          "originalElement": "div"
         },
         {
-         "componentEvents": {
-          "click": {
-           "action": "Run Script",
-           "event": "click",
-           "script": "call('logout').then(() => window.location.assign('/login'))"
-          }
+         "baseStyles": {
+          "display": "flex",
+          "flexDirection": "row",
+          "gap": "8px",
+          "width": "auto"
          },
-         "componentId": "Button-22",
-         "componentName": "Button",
-         "componentProps": {
-          "label": "Sign out",
-          "size": "md",
-          "variant": "ghost"
-         }
+         "children": [
+          {
+           "componentEvents": {
+            "click": {
+             "action": "Run Script",
+             "event": "click",
+             "script": "call('logout').then(() => window.location.assign('/login'))"
+            }
+           },
+           "componentId": "Button-21",
+           "componentName": "Button",
+           "componentProps": {
+            "label": "Sign out",
+            "size": "md",
+            "variant": "ghost"
+           }
+          }
+         ],
+         "componentId": "div-23",
+         "componentName": "div",
+         "originalElement": "div"
         }
        ],
-       "componentId": "div-23",
+       "componentId": "div-24",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -305,7 +318,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-6",
+           "componentId": "TextBlock-13",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-lg",
@@ -316,7 +329,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-7",
+           "componentId": "TextBlock-14",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -351,7 +364,7 @@
                 "color": "var(--ink-gray-8)",
                 "fontWeight": "600"
                },
-               "componentId": "TextBlock-8",
+               "componentId": "TextBlock-6",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-lg",
@@ -362,7 +375,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-6)"
                },
-               "componentId": "TextBlock-9",
+               "componentId": "TextBlock-7",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-sm",
@@ -386,7 +399,7 @@
                    "script": "call('chatnext_plm.api.admin.retry_sync', {doctype: dataItem.source_doctype, name: dataItem.source}).then(() => { toast.success('Retry started'); health.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                   }
                  },
-                 "componentId": "Button-10",
+                 "componentId": "Button-8",
                  "componentName": "Button",
                  "componentProps": {
                   "label": "Retry",
@@ -403,7 +416,7 @@
                    "script": "window.location.assign('/desk/plm-sync-log/' + encodeURIComponent(dataItem.name))"
                   }
                  },
-                 "componentId": "Button-11",
+                 "componentId": "Button-9",
                  "componentName": "Button",
                  "componentProps": {
                   "label": "Open",
@@ -412,17 +425,17 @@
                  }
                 }
                ],
-               "componentId": "div-12",
+               "componentId": "div-10",
                "componentName": "div",
                "originalElement": "div"
               }
              ],
-             "componentId": "div-13",
+             "componentId": "div-11",
              "componentName": "div",
              "originalElement": "div"
             }
            ],
-           "componentId": "Repeater-14",
+           "componentId": "Repeater-12",
            "componentName": "Repeater",
            "componentProps": {
             "data": "{{ health.data?.sync_failures || [] }}",
@@ -477,7 +490,7 @@
          "originalElement": "div"
         }
        ],
-       "componentId": "div-24",
+       "componentId": "div-25",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -485,7 +498,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-30",
+     "componentId": "div-31",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -504,7 +517,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-01-20 00:00:00.000000",
+ "modified": "2027-01-21 00:00:00.000000",
  "name": "administrator_home",
  "page_name": "plm-admin-home",
  "page_title": "Administrator home",
