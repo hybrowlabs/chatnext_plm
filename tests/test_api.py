@@ -289,6 +289,25 @@ class TestSupplierApi(FrappeTest):
             with self.assertRaises(self.frappe.PermissionError):
                 self.api.acknowledge(share)
 
+    def confirm(self, **user):
+        sent = []
+        self.frappe.sendmail = lambda **m: sent.append(m)
+        self.frappe.utils.get_url_to_form = lambda doctype, name: "http://site/%s" % name
+        self.share["owner"] = "dc@example.com"
+        self.frappe.tables["User"] = [dict({"name": "dc@example.com", "enabled": 1}, **user)]
+        self.frappe.tables["PLM Item Revision"][0].update(part_number="PN-1", revision="B")
+        self.api.acknowledge("S1")
+        return sent
+
+    def test_the_person_who_shared_is_told_of_the_confirmation(self):
+        (mail,) = self.confirm()
+        self.assertEqual(mail["recipients"], ["dc@example.com"])
+        self.assertEqual(mail["subject"], "me@example.com confirmed receipt of PN-1 revision B")
+        self.assertIn("http://site/S1", mail["message"])
+
+    def test_a_disabled_sharer_is_not_mailed(self):
+        self.assertEqual(self.confirm(enabled=0), [])
+
 
 if __name__ == "__main__":
     unittest.main()

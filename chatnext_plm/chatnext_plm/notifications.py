@@ -135,6 +135,24 @@ def on_share_update(doc, method=None):
 	)
 
 
+def tell_sharer(share):
+	"""Say that the supplier confirmed a share, to whoever made it."""
+	row = frappe.db.get_value("PLM Supplier Share", share, ["owner", "user", "item_revision"], as_dict=True)
+	if row.owner in (None, "Administrator", row.user) or not frappe.db.get_value("User", row.owner, "enabled"):
+		return
+	part = frappe.db.get_value("PLM Item Revision", row.item_revision, ["part_number", "revision"], as_dict=True)
+	subject = "%s confirmed receipt of %s revision %s" % (row.user, part.part_number, part.revision)
+	_send(
+		recipients=[row.owner],
+		subject=subject,
+		message='%s<br><a href="%s">Open the share</a>' % (
+			escape(subject), escape(frappe.utils.get_url_to_form("PLM Supplier Share", share))),
+		reference_doctype="PLM Supplier Share",
+		reference_name=share,
+		now=False,
+	)
+
+
 def remind_aging_approvals():
 	"""Daily scheduler job: remind pending approvers of ECOs waiting too long."""
 	days = frappe.db.get_single_value("PLM Settings", "approval_reminder_days")

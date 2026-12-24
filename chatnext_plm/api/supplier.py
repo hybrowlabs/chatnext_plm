@@ -106,6 +106,9 @@ def acknowledge(share):
     if not row or not persona.can_supplier_acknowledge(row, user):
         frappe.throw("Not permitted", frappe.PermissionError)
     frappe.db.set_value("PLM Supplier Share", share, {"acknowledged": 1, "acknowledged_on": now()})
+    from chatnext_plm.chatnext_plm.notifications import tell_sharer
+
+    tell_sharer(share)
     return {"share": share}
 
 
