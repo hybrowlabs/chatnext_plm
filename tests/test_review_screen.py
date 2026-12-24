@@ -41,6 +41,10 @@ class TestReviewPage(unittest.TestCase):
                       [{k: v[k] for k in ("variable_name", "variable_type", "initial_value")}
                        for v in self.page["variables"]])
 
+    def test_the_header_keeps_its_height_when_the_actions_wrap(self):
+        header = next(b for b in blocks(self.page) if b.get("componentName") == "header")
+        self.assertEqual(header["baseStyles"]["flexShrink"], 0)
+
     def test_it_shows_the_terms_being_signed_off(self):
         self.assertIn("review.data?.eco?.terms", self.shown)
         for key in ("approver", "quality"):
