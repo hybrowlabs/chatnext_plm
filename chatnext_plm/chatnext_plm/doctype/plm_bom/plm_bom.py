@@ -105,10 +105,10 @@ class PLMBOM(Document):
 			self._check_components_released()
 
 	def _check_only_one(self):
-		"""The name alone does not cover BOMs named before types were in it."""
+		"""For a new BOM. Its name is already set, so it equals that of a BOM it duplicates."""
 		for other in frappe.get_all(
 			"PLM BOM", filters={"item_revision": self.item_revision}, fields=["name", "bom_type", "plant"]):
-			if other.name != self.name and bom_types.key(other) == bom_types.key(self):
+			if bom_types.key(other) == bom_types.key(self):
 				kind, plant = bom_types.key(self)
 				frappe.throw(_("{0} already has a {1} BOM for {2}: {3}").format(
 					self.item_revision, _(kind), plant or _("all plants"), other.name))
