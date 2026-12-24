@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Hybrowlabs and contributors
 // License: AGPL-3.0-or-later. See LICENSE.
 
-// Roles of the PLM Where Used report.
-const WHERE_USED_ROLES = [
+// Roles of the PLM Where Used and PLM BOM Compare reports.
+const REPORT_ROLES = [
 	"PLM Administrator", "PLM Manager", "PLM Engineer", "PLM Planner", "PLM Quality Manager", "PLM Viewer",
 ];
 
@@ -16,7 +16,7 @@ const STATE_ACTIONS = {
 	],
 	"In Review": [
 		["Release", "Released", []],
-		["Return to Draft", "Draft", ["PLM Approver"]],
+		["Return to Draft", "Draft", []],
 		["Cancel BOM", "Cancelled", []],
 	],
 	Released: [["Make Obsolete", "Obsolete", []]],
@@ -74,15 +74,28 @@ function explode(frm) {
 		});
 }
 
+// A part revision has one BOM, so the previous BOM is that of the previous revision.
+async function compare_with_previous(frm) {
+	const revision = await frappe.db.get_value("PLM Item Revision", frm.doc.item_revision, "previous_revision");
+	const previous = revision.message && revision.message.previous_revision;
+	const bom = previous && (await frappe.db.get_value("PLM BOM", { item_revision: previous }, "name")).message;
+	if (!bom || !bom.name) {
+		frappe.msgprint(__("There is no BOM of a previous revision that you can compare with."));
+		return;
+	}
+	frappe.set_route("query-report", "PLM BOM Compare", { bom_a: bom.name, bom_b: frm.doc.name });
+}
+
 frappe.ui.form.on("PLM BOM", {
 	refresh(frm) {
 		if (frm.is_new()) return;
 		add_state_buttons(frm);
 		frm.add_custom_button(__("Explode"), () => explode(frm));
-		if (frappe.user.has_role(WHERE_USED_ROLES)) {
+		if (frappe.user.has_role(REPORT_ROLES)) {
 			frm.add_custom_button(__("Where Used"), () =>
 				frappe.set_route("query-report", "PLM Where Used", { component: frm.doc.item_revision })
 			);
+			frm.add_custom_button(__("Compare with Previous"), () => compare_with_previous(frm));
 		}
 	},
 });

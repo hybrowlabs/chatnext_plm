@@ -63,11 +63,36 @@ const ITEM_PICKERS = {
 	item_revision_to: ["Draft", "In Review"],
 };
 
+// A workflow action cannot carry a comment, so the rejection is recorded here instead and the
+// plain action is stopped by never settling the promise it waits on (a rejection is uncaught).
+function reject_with_reason(frm) {
+	// The desk froze the page before asking us, which would cover the dialog.
+	frappe.dom.unfreeze();
+	return new Promise(() => {
+		frappe.prompt(
+			[{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason"), reqd: 1 }],
+			({ reason }) =>
+				frappe
+					.call({
+						method: "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.decide",
+						args: { name: frm.doc.name, decision: "Rejected", comment: reason },
+						freeze: true,
+					})
+					.then(() => frm.reload_doc()),
+			__("Reject {0}", [frm.doc.name]),
+			__("Reject")
+		);
+	});
+}
+
 frappe.ui.form.on("PLM ECO", {
 	setup(frm) {
 		for (const [field, states] of Object.entries(ITEM_PICKERS)) {
 			frm.set_query(field, "affected_items", () => ({ filters: { state: ["in", states] } }));
 		}
+	},
+	before_workflow_action(frm) {
+		if (frm.selected_workflow_action === "Reject") return reject_with_reason(frm);
 	},
 	refresh(frm) {
 		const pending = (frm.doc.approvals || []).filter((row) => (row.decision || "Pending") === "Pending");
