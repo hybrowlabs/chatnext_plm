@@ -36,9 +36,13 @@ The home page of a read-only stakeholder:
 
 ![Read-only page listing released parts](docs/images/persona-read-only.png)
 
+*Older screen: it has changed since this picture was taken.*
+
 **View CAD** on a PLM Document, here with a GLB box:
 
 ![CAD preview of a GLB box on a PLM Document](docs/images/view-cad.png)
+
+*Older screen: it has changed since this picture was taken.*
 
 ## Features
 
