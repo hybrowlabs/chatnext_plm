@@ -103,8 +103,11 @@ class TestActingOnThePage(unittest.TestCase):
         self.assertTrue(named(page_of("approver"), "Textarea"))
 
     def test_planner_sets_disposition(self):
+        self.assertIn("/plm/impact/", " ".join(scripts(page_of("planner"))))
+        page = named_page("plm-impact")
         for label in ("Use as is", "Rework", "Scrap"):
-            self.check("planner", label, "planner.set_disposition")
+            self.assertIn(label, labels(page))
+        self.assertIn("chatnext_plm.api.planner.set_disposition", " ".join(scripts(page)))
 
     def test_controller_releases_a_lock_after_confirming(self):
         self.check("doccontrol", "Release lock", "doccontrol.force_release_lock")
