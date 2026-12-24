@@ -30,13 +30,18 @@ def version_file(document, file_url, checked_in_by):
     checked it in, or be readable by the caller.
     """
     names = frappe.get_all("File", filters={"file_url": file_url}, pluck="name")
-    for name in names:
-        file_doc = frappe.get_doc("File", name)
-        attached = (file_doc.attached_to_doctype == "PLM Document"
-                    and file_doc.attached_to_name == document)
-        if attached or file_doc.owner == checked_in_by or file_doc.has_permission("read"):
-            check_size(file_doc.file_size or 0)
-            return file_doc
+    files = [frappe.get_doc("File", name) for name in names]
+
+    def ours(file_doc):
+        return file_doc.owner == checked_in_by or (
+            file_doc.attached_to_doctype == "PLM Document" and file_doc.attached_to_name == document)
+
+    # Asking about a File the caller cannot read leaves a permission message, so ask last.
+    file_doc = (next((f for f in files if ours(f)), None)
+                or next((f for f in files if f.has_permission("read")), None))
+    if file_doc:
+        check_size(file_doc.file_size or 0)
+        return file_doc
     frappe.throw(_("You are not permitted to read this file."), frappe.PermissionError)
 
 

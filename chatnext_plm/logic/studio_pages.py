@@ -12,7 +12,7 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-13 00:00:00.000000"
+MODIFIED = "2027-01-15 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -557,6 +557,11 @@ class _Page:
         sections = []
         for tab, spec in _part_sections().items():
             parts = [self.listing(spec)]
+            if tab == "Documents":
+                # Our own component, studio/plm/components/CadView.vue.
+                parts.insert(0, self.block(
+                    "CadView", {"documents": "{{ part.data?.documents || [] }}"},
+                    isCustomVueComponent=True))
             if tab == "Changes":
                 parts.insert(0, self.tabs("change", CHANGE_FILTERS))
             if tab in ("BOM", "Changes", "Used in"):
