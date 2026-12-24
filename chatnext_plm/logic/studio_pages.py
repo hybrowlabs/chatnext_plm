@@ -500,9 +500,6 @@ SPECS = {
         resources={"today": ("manager.get_today", None),
                    "stuck": ("manager.get_stuck_ecos", None)},
         actions=[("Check and release", OPEN_FIRST_READY, "today.data?.ready?.length"),
-                 ("Stuck changes", "window.location.assign('/%s/stuck')" % APP),
-                 ("Schedule", "window.location.assign('/%s/schedule')" % APP),
-                 ("ERPNext sync", "window.location.assign('/%s/sync')" % APP),
                  _new("New change", "plm-eco")],
         cards=[_card("Ready to release", "today", "today.data?.counts?.ready"),
                _card("Waiting too long", "today", "today.data?.counts?.stuck"),
@@ -515,7 +512,7 @@ SPECS = {
                    "queue": ("approver.get_queue", None),
                    "decided": ("approver.get_decisions", None)},
         variables=_variables_for_queue(),
-        actions=[("All change orders", OPEN_CHANGES)],
+        actions=[],
         cards=[_card("Waiting for me", "waiting", "waiting.data?.value"),
                _card("Oldest, in days", "oldest", "oldest.data?.value")],
         lists=[_approval_queue(QUEUE), _decided()]),
@@ -523,8 +520,7 @@ SPECS = {
         heading="My work",
         hint="Drafts, check-outs and change orders that are yours",
         resources={"work": ("engineer.get_workbench", None)},
-        actions=[("New part", "window.location.assign('/%s/new-part')" % APP),
-                 ("Find a part", "window.location.assign('/%s/parts')" % APP)],
+        actions=[("New part", "window.location.assign('/%s/new-part')" % APP)],
         cards=[_card("Draft revisions", "work", "work.data?.drafts?.length"),
                _card("Checked out by you", "work", "work.data?.checked_out?.length"),
                _card("Change orders open", "work", "work.data?.ecos?.length")],
@@ -538,10 +534,8 @@ SPECS = {
                    "unconfirmed": ("doccontrol.get_unconfirmed_shares", None),
                    "unlinked": ("doccontrol.get_unlinked_documents", None),
                    "shares": ("doccontrol.get_shares", None)},
-        actions=[("Open documents", OPEN_DOCUMENTS),
-                 _new("New document", "plm-document"),
-                 ("Share a part", "window.location.assign('/%s/share')" % APP),
-                 ("Check-outs", "window.location.assign('/%s/checkouts')" % APP)],
+        actions=[_new("New document", "plm-document"),
+                 ("Share a part", "window.location.assign('/%s/share')" % APP)],
         cards=[_card("To release", "documents", "documents.data?.length"),
                _card("To re-share", "outdated", "outdated.data?.length"),
                _card("Stale check-outs", "stale", "stale.data?.value")],
@@ -550,7 +544,7 @@ SPECS = {
         hint="Decide what happens to stock hit by a pending change.",
         resources={"planner": ("planner.get_planner_home", None),
                    "upcoming": ("planner.get_upcoming_releases", None)},
-        actions=[("Work orders on old BOMs", OPEN_WORK_ORDERS)],
+        actions=[],
         cards=[_card("Need a decision", "planner", "planner.data?.needs_decision"),
                _card("Orders on a replaced BOM", "planner", "planner.data?.on_old_bom"),
                _card("Due in seven days", "planner", "planner.data?.due_this_week")],
@@ -562,7 +556,7 @@ SPECS = {
                    "summary": ("quality.get_summary", None),
                    "decided": ("approver.get_decisions", None)},
         variables=_variables_for_queue(),
-        actions=[("All change orders", OPEN_CHANGES)],
+        actions=[],
         cards=[_card("Open quality changes", "open", "open.data?.value")],
         lists=[_approval_queue(("open", "queue", "summary")),
                *_quality_tables(),
@@ -995,7 +989,7 @@ class _Page:
         copy["blockName"] = PHONE_COPY
         return copy
 
-    def popover(self, name, trigger, items):
+    def popover(self, name, trigger, items, everywhere=False):
         menu = self.box(items, gap="4px", padding="8px", width="14rem",
                         backgroundColor="var(--surface-base)", borderStyle="solid",
                         borderWidth="1px", borderColor="var(--outline-gray-2)",
@@ -1003,7 +997,8 @@ class _Page:
         block = self.block("Popover", {"side": "bottom", "align": "end"}, componentSlots={
             "trigger": {"slotName": "trigger", "slotContent": [trigger]},
             "default": {"slotName": "default", "slotContent": [menu]}})
-        return self.phone_only(self.box([block], width="auto", extra={"blockName": name}))
+        box = self.box([block], width="auto", extra={"blockName": name})
+        return box if everywhere else self.phone_only(box)
 
     def library_row(self, current):
         """On phones, switches between the lists behind the Library tab."""
@@ -1024,10 +1019,13 @@ class _Page:
         return self.popover("account", trigger,
                             [self.button("Sign out", "ghost", SIGN_OUT)])
 
-    def more_menu(self, actions):
+    def more_menu(self, actions, everywhere=False):
+        """The header actions that are not the main one; on phones unless everywhere."""
         trigger = self.block("Button", {"icon": "lucide-ellipsis", "variant": "ghost",
                                         "label": "More actions"})
-        menu = self.popover("more", trigger, [self.copied(a, width="100%") for a in actions])
+        for action in actions:
+            action.setdefault("baseStyles", {})["width"] = "100%"
+        menu = self.popover("more", trigger, actions, everywhere)
         return _shown_with_any(menu, actions)
 
     def foot_bar(self, actions):
@@ -1875,9 +1873,10 @@ class _Page:
             body.append(self.split(lists, [self.listing(item) for item in spec["aside"]]))
         else:
             body.extend(lists)
-        return self.shell(key, spec.get("heading", heading), spec["hint"], body, actions)
+        return self.shell(key, spec.get("heading", heading), spec["hint"], body, actions[:1],
+                          menu=actions[1:])
 
-    def shell(self, current, heading, hint, body, actions=(), title=None):
+    def shell(self, current, heading, hint, body, actions=(), title=None, menu=()):
         """Side bar, then the page header with the page's actions above the body."""
         narrow = {"mobileStyles": {"padding": "16px 12px"}}
         title = title or self.text(heading, "text-xl", styles={"fontWeight": "600"})
@@ -1888,7 +1887,12 @@ class _Page:
         buttons = self.box(list(actions), direction="row", flexWrap="wrap",
                            justifyContent="flex-end", width="auto", margin="0 0 0 auto",
                            extra={"blockName": "actions", "mobileStyles": {"display": "none"}})
-        menus = self.box([*([self.more_menu(others)] if others else []), self.account_menu()],
+        more = []
+        if menu:
+            more = [self.more_menu(list(menu), everywhere=True)]
+        elif others:
+            more = [self.more_menu([self.copied(a) for a in others])]
+        menus = self.box([*more, self.account_menu()],
                          direction="row", alignItems="center", width="auto",
                          extra={"mobileStyles": {"margin": "0 0 0 auto"}})
         header = [title, buttons, menus]

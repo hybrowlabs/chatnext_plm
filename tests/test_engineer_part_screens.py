@@ -3,6 +3,7 @@
 """The engineer finds and creates parts on their own screens, without the desk."""
 import unittest
 
+from chatnext_plm.logic import persona
 from tests.fake_frappe import FrappeTest
 from tests.test_change_screens import blocks, page_of, resources, scripts
 
@@ -48,7 +49,8 @@ class TestHomeLeadsThere(unittest.TestCase):
     def test_no_desk_form_to_start_or_find_a_part(self):
         opened = " ".join(scripts(page_of("plm-engineer-home")))
         self.assertIn("/plm/new-part", opened)
-        self.assertIn("/plm/parts", opened)
+        menu = persona.navigation(["PLM Engineer"], ["PLM Item Revision"])
+        self.assertIn("/plm/parts", [i["route"] for i in menu])  # the side bar finds a part
         self.assertNotIn("/desk/plm-item-revision", opened)
 
 

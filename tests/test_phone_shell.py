@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """On phones: main action at the foot, the rest in a menu, Sign out in an account menu."""
+from chatnext_plm.logic import persona
 from tests.fake_frappe import FrappeTest
 from tests.test_navigation import blocks, click, named, pages
 import unittest
@@ -104,6 +105,8 @@ class TestPhoneHeader(unittest.TestCase):
                 originals = [behaviour(b) for b in named(header, "Button")] if header else []
                 for name in ("foot", "more"):
                     copies = named_block(main, name)
+                    if name == "more" and copies and "display" not in copies.get("mobileStyles", {}):
+                        continue  # a home's menu: the only place these actions are (#567)
                     if name == "more" and copies:
                         copies = menu_of(copies["children"][0])
                     for button in named(copies, "Button") if copies else []:
@@ -115,6 +118,36 @@ class TestPhoneHeader(unittest.TestCase):
             with self.subTest(page=key):
                 ids = [b["componentId"] for b in blocks(page["blocks"][0])]
                 self.assertEqual(len(ids), len(set(ids)))
+
+
+class TestHomeHeader(unittest.TestCase):
+    """One primary action in a home's header; the rest, if real, in a menu (#567)."""
+
+    def test_a_home_header_holds_at_most_one_button(self):
+        for who in persona.PERSONAS:
+            page = next(p for p in pages().values() if p["page_name"] == who.home_page)
+            header = named_block(page["blocks"][0]["children"][-1], "actions")
+            with self.subTest(home=who.key):
+                self.assertLessEqual(len(named(header, "Button")), 1)
+
+    def test_other_real_actions_are_in_a_menu_on_every_screen(self):
+        page = next(p for p in pages().values() if p["page_name"] == "plm-manager-home")
+        more = named_block(page["blocks"][0]["children"][-1], "more")
+        self.assertNotIn("display", more.get("mobileStyles", {}))
+        self.assertNotEqual(more["baseStyles"].get("display"), "none")
+        self.assertEqual(labels(menu_of(more["children"][0])), ["New change"])
+
+    def test_no_home_button_only_repeats_the_side_bar(self):
+        linked = ["'/plm/%s'" % key for links in persona.NAV_PAGES.values() for key, _ in links]
+        linked += ["'%s'" % route for route, _ in persona.APP_LISTS.values()]
+        for who in persona.PERSONAS:
+            page = next(p for p in pages().values() if p["page_name"] == who.home_page)
+            header = page["blocks"][0]["children"][-1]["children"][0]
+            for button in named(header, "Button"):
+                script = button.get("componentEvents", {}).get("click", {}).get("script", "")
+                for route in linked:
+                    with self.subTest(home=who.key, route=route):
+                        self.assertNotEqual(script, "window.location.assign(%s)" % route)
 
 
 class TestPhoneTabs(FrappeTest):

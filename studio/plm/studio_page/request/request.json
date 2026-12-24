@@ -455,7 +455,7 @@
                      "script": "dialog.confirm({title: 'Return to Draft', message: 'Return to Draft this change request?', confirmLabel: 'Return to Draft', onConfirm: () => call('frappe.model.workflow.apply_workflow', {doc: {doctype: 'PLM ECR', name: route.params.name}, action: 'Return to Draft'}).then(() => { toast.success('Done'); request.reload() })})"
                     }
                    },
-                   "componentId": "Button-25",
+                   "componentId": "Button-24",
                    "componentName": "Button",
                    "componentProps": {
                     "label": "Return to Draft",
@@ -475,7 +475,7 @@
               "trigger": {
                "slotContent": [
                 {
-                 "componentId": "Button-24",
+                 "componentId": "Button-25",
                  "componentName": "Button",
                  "componentProps": {
                   "icon": "lucide-ellipsis",
@@ -968,7 +968,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:03.061995",
+ "modified": "2027-02-28 00:00:04.515792",
  "name": "request",
  "page_name": "plm-request",
  "page_title": "Request",

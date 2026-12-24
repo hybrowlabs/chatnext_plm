@@ -438,7 +438,7 @@
                      "script": "if (!title.value.trim() || !eco_type.value || !reason.value.trim()) { toast.error('Give a title, a change type and a reason') } else { call('chatnext_plm.api.engineer.create_change', {item_revision: route.params.name, title: title.value, eco_type: eco_type.value, reason: reason.value, effective_date: effective_date.value || null, submit: 0}).then((eco) => window.location.assign('/plm/change/' + encodeURIComponent(eco))).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
                     }
                    },
-                   "componentId": "Button-19",
+                   "componentId": "Button-18",
                    "componentName": "Button",
                    "componentProps": {
                     "label": "Save as draft",
@@ -458,7 +458,7 @@
               "trigger": {
                "slotContent": [
                 {
-                 "componentId": "Button-18",
+                 "componentId": "Button-19",
                  "componentName": "Button",
                  "componentProps": {
                   "icon": "lucide-ellipsis",
@@ -864,7 +864,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:03.154215",
+ "modified": "2027-02-28 00:00:04.407197",
  "name": "new_change",
  "page_name": "plm-new-change",
  "page_title": "New change",
