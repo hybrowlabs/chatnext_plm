@@ -8,7 +8,7 @@
     FC_DEPLOY_BODY  optional JSON object to send
     PILOT_TOKEN     a Pilot site token, sent instead of the key pair (a site on a Pilot bench)
     FC_SOURCE_REPO  optional repository the site installs from. The call waits until its
-                    `deploy` branch matches the one here, as a mirror can lag behind
+                    `deploy` branch has GITHUB_SHA, as a mirror can lag behind
 
 Without FC_DEPLOY_URL nothing is sent. No value is printed.
 """
@@ -44,16 +44,19 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None  # a redirect would carry the key to another address
 
 
-def deploy_head(remote):
-    line = subprocess.run(["git", "ls-remote", remote, "refs/heads/deploy"], check=True,
-                          capture_output=True, text=True, timeout=60).stdout
-    return line.split()[0]
+def deploy_has(source, commit):
+    """Whether the source repository's `deploy` branch contains the commit."""
+    fetch = subprocess.run(["git", "fetch", "-q", source, "deploy"], timeout=120)
+    if fetch.returncode:
+        return False
+    check = ["git", "merge-base", "--is-ancestor", commit, "FETCH_HEAD"]
+    return subprocess.run(check, stderr=subprocess.DEVNULL).returncode == 0
 
 
-def mirrored(source, head=deploy_head, sleep=time.sleep, tries=40):
-    """Wait up to 20 minutes for the source repository's `deploy` to match ours."""
+def mirrored(source, commit, has=deploy_has, sleep=time.sleep, tries=40):
+    """Wait up to 20 minutes for the released commit to reach the source repository."""
     for _ in range(tries):
-        if head(source) == head("origin"):
+        if has(source, commit):
             return True
         sleep(30)
     return False
@@ -64,7 +67,7 @@ def main(env=os.environ, send=urllib.request.build_opener(_NoRedirect).open, wai
         print("FC_DEPLOY_URL is not set: no deployment started")
         return 0
     request = build_request(env)
-    if env.get("FC_SOURCE_REPO") and not wait(env["FC_SOURCE_REPO"]):
+    if env.get("FC_SOURCE_REPO") and not wait(env["FC_SOURCE_REPO"], env["GITHUB_SHA"]):
         print("The source repository has not caught up: no deployment started", file=sys.stderr)
         return 1
     try:

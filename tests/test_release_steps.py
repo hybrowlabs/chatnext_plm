@@ -67,15 +67,17 @@ class TestDeploy(unittest.TestCase):
         self.assertEqual(request.get_header("Authorization"), "Bearer pilot-1")
 
     def test_nothing_is_sent_while_the_source_repository_lags(self):
-        env = dict(ENV, FC_SOURCE_REPO="https://example.com/r.git")
+        env = dict(ENV, FC_SOURCE_REPO="https://example.com/r.git", GITHUB_SHA="abc")
         with contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(self.deploy.main(env, self.sent.append, lambda source: False), 1)
+            code = self.deploy.main(env, self.sent.append, lambda source, commit: False)
+        self.assertEqual(code, 1)
         self.assertEqual(self.sent, [])
 
-    def test_the_wait_ends_when_both_deploy_branches_match(self):
-        heads = iter(["old", "new", "new", "new"])
-        self.assertTrue(self.deploy.mirrored("source", lambda remote: next(heads), lambda s: None))
-        self.assertFalse(self.deploy.mirrored("source", lambda remote: remote, lambda s: None, 2))
+    def test_the_wait_ends_when_the_commit_arrives(self):
+        answers = iter([False, True])
+        wait = self.deploy.mirrored
+        self.assertTrue(wait("source", "abc", lambda s, c: next(answers), lambda s: None))
+        self.assertFalse(wait("source", "abc", lambda s, c: False, lambda s: None, 2))
 
     def test_a_refusal_fails_the_job(self):
         for status in (302, 401, 500):
