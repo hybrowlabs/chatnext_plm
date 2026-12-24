@@ -1,0 +1,53 @@
+# Real Frappe/ERPNext v16 bench check (#324). Jobs run in containers on this runner,
+# so MariaDB and Redis are reached by service name.
+# Needs the repository secret DB_ROOT_PASSWORD (any value: the database is thrown away).
+name: agensh bench
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}
+      redis:
+        image: redis:7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: chatnext_plm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: System packages
+        run: |
+          SUDO=$(command -v sudo || true)
+          $SUDO apt-get update
+          $SUDO apt-get install -y libmariadb-dev mariadb-client pkg-config redis-server cron
+          npm install -g yarn
+          pip install frappe-bench
+      - name: Bench
+        run: |
+          bench init --frappe-branch version-16 --python "$(which python)" --skip-redis-config-generation frappe-bench
+          cd frappe-bench
+          bench set-config -g db_host mariadb
+          bench set-config -g redis_cache redis://redis:6379
+          bench set-config -g redis_queue redis://redis:6379
+          bench get-app --branch version-16 erpnext
+          bench get-app "$GITHUB_WORKSPACE/chatnext_plm"
+      - name: Check
+        env:
+          DB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}
+          NEW_SITE_ARGS: --mariadb-user-host-login-scope=%
+        run: |
+          cd frappe-bench
+          sh apps/chatnext_plm/scripts/bench_check.sh
