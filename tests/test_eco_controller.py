@@ -41,6 +41,7 @@ class TestECOGuards(unittest.TestCase):
 
         frappe.flags = _Flags()
         frappe.db = types.SimpleNamespace(get_value=lambda *a, **k: None)
+        frappe.get_all = lambda *a, **k: []
         # ``from package import impact`` would otherwise reuse one bound to another stub.
         package = sys.modules.get("chatnext_plm.chatnext_plm")
         if package is not None and hasattr(package, "impact"):
@@ -222,7 +223,7 @@ class TestECOGuards(unittest.TestCase):
                    if t["allowed"] == "PLM Engineer"}
         requested = [t["next_state"] for t in workflow["transitions"]
                      if t["action"] == "Submit for Approval"]
-        self.frappe.get_all = lambda *a, **k: ["PLM Approver"]
+        self.frappe.get_all = lambda dt, *a, **k: ["PLM Approver"] if dt == "PLM ECO Type Role" else []
         for target in requested + ["Submitted"]:
             doc = self._eco("Draft", approvers=())
             doc.state = target

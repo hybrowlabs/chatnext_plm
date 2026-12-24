@@ -57,7 +57,18 @@ function reassign_approver(frm, pending) {
 	);
 }
 
+// The states release accepts; the server also checks that both belong to one part.
+const ITEM_PICKERS = {
+	item_revision_from: ["Released", "Obsolete"],
+	item_revision_to: ["Draft", "In Review"],
+};
+
 frappe.ui.form.on("PLM ECO", {
+	setup(frm) {
+		for (const [field, states] of Object.entries(ITEM_PICKERS)) {
+			frm.set_query(field, "affected_items", () => ({ filters: { state: ["in", states] } }));
+		}
+	},
 	refresh(frm) {
 		const pending = (frm.doc.approvals || []).filter((row) => (row.decision || "Pending") === "Pending");
 		if (
