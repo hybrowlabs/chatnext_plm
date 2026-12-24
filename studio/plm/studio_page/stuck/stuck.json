@@ -645,7 +645,7 @@
                   "click": {
                    "action": "Run Script",
                    "event": "click",
-                   "script": "selected.value = selected.value === dataItem.row ? '' : dataItem.row"
+                   "script": "picked.value = picked.value === dataItem.row ? '' : dataItem.row"
                   }
                  },
                  "componentId": "Button-15",
@@ -719,7 +719,7 @@
                "componentId": "div-20",
                "componentName": "div",
                "originalElement": "div",
-               "visibilityCondition": "selected === dataItem.row"
+               "visibilityCondition": "picked === dataItem.row"
               }
              ],
              "componentId": "div-21",
@@ -813,7 +813,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:04.009539",
+ "modified": "2027-02-28 00:00:04.126063",
  "name": "stuck",
  "page_name": "plm-stuck",
  "page_title": "Stuck",
@@ -867,7 +867,7 @@
    "doctype": "Studio Page Variable",
    "idx": 1,
    "initial_value": "\"\"",
-   "variable_name": "selected",
+   "variable_name": "picked",
    "variable_type": "String"
   }
  ]
