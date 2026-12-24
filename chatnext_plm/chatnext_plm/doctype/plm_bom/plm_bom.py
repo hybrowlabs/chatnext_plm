@@ -17,6 +17,10 @@ class PLMBOM(Document):
 		self._check_lines()
 		self._check_cycle()
 		self._check_state()
+		before = self.get_doc_before_save()
+		# Released content is frozen, so data released before this rule must still save.
+		if self.state in bom_data.ACTIVE_STATES and not (before and before.state == "Released"):
+			self._check_whole_quantities()
 
 	def on_update(self):
 		before = self.get_doc_before_save()
@@ -34,6 +38,16 @@ class PLMBOM(Document):
 				frappe.throw(_("Row {0}: quantity must be greater than zero").format(l.idx))
 			if l.component_type == "PLM Item Revision" and l.component == self.item_revision:
 				frappe.throw(_("Row {0}: a BOM cannot contain its own item revision").format(l.idx))
+
+	def _check_whole_quantities(self):
+		"""ERPNext refuses these, so a released BOM with one would never sync."""
+		for l in self.lines:
+			doctype = "Item" if l.component_type == "Item" else "PLM Item Revision"
+			uom = l.uom or frappe.db.get_value(doctype, l.component, "stock_uom")
+			if float(l.qty) == round(float(l.qty)):
+				continue
+			if uom and frappe.db.get_value("UOM", uom, "must_be_whole_number"):
+				frappe.throw(_("Row {0}: quantity {1} must be a whole number for {2}").format(l.idx, l.qty, uom))
 
 	def _check_cycle(self):
 		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, extra={self.item_revision: self._line_dicts()})
