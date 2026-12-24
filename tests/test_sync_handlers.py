@@ -9,7 +9,7 @@ from tests.fake_frappe import FrappeTest
 class TestSyncHandlers(FrappeTest):
     def handlers(self, hooked):
         # Frappe merges a dict hook into {key: [value from each app]}.
-        self.frappe.get_hooks = lambda hook: hooked
+        self.frappe.get_hooks = lambda hook: hooked if hook == "plm_sync_handlers" else []
         return self.load("sync_jobs")._handlers()
 
     def test_the_last_installed_app_wins(self):

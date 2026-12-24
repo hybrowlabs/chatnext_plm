@@ -6,6 +6,7 @@ import base64
 import frappe
 from frappe import _
 
+from chatnext_plm import extensions
 from chatnext_plm import permissions_matrix as pm
 from chatnext_plm.api.guard import require_roles
 from chatnext_plm.integration.cad_files import read_version_file
@@ -35,7 +36,9 @@ def get_preview(document, version=None):
         frappe.throw(_("The document has no such version."))
     try:
         data = read_version_file(doc.name, row.file, row.checked_in_by)
-        preview = cad.parse(row.file, data)
+        # Everything shown comes from the transformed bytes, the parsed geometry included.
+        data = extensions.transform_download(doc.name, row.file, data)
+        preview = cad.parse(row.file, data, extensions.cad_parsers())
     except cad.CadError as e:
         frappe.throw(_(str(e)))
     # The drawing renderer only pans and zooms, so 3D faces stay in the rotating viewer.

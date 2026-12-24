@@ -149,6 +149,14 @@ class TestParsers(unittest.TestCase):
         self.assertLessEqual(len(out["geometry"]["triangles"]) // 9, cad.MAX_TRIANGLES)
 
 
+def _forget_extensions():
+    """It binds ``frappe`` on import, so a copy from another test's stub must go."""
+    sys.modules.pop("chatnext_plm.extensions", None)
+    package = sys.modules.get("chatnext_plm")
+    if package:
+        vars(package).pop("extensions", None)
+
+
 class TestFileAccess(unittest.TestCase):
     def setUp(self):
         self.files = {}
@@ -163,6 +171,9 @@ class TestFileAccess(unittest.TestCase):
         frappe.get_all = lambda dt, filters, pluck: [n for n in self.files]
         frappe.get_doc = lambda dt, name: self.files[name]
         frappe.log_error = lambda **k: None
+        frappe.whitelist = lambda *a, **k: (lambda f: f)
+        frappe.get_hooks = lambda name: []
+        _forget_extensions()
         self.saved = sys.modules.get("frappe")
         sys.modules["frappe"] = frappe
         sys.modules.pop("chatnext_plm.integration.cad_files", None)
@@ -227,6 +238,8 @@ class TestPreviewApi(unittest.TestCase):
         self.row = row
         frappe.get_doc = lambda *a: types.SimpleNamespace(
             name="D1", version=1, versions=[row], check_permission=lambda p: None)
+        frappe.get_hooks = lambda name: []
+        _forget_extensions()
         guard = types.ModuleType("chatnext_plm.api.guard")
         guard.require_roles = lambda *roles: None
         files = types.ModuleType("chatnext_plm.integration.cad_files")

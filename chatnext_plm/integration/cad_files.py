@@ -8,6 +8,7 @@ import json
 import frappe
 from frappe import _
 
+from chatnext_plm import extensions
 from chatnext_plm.logic import cad
 
 
@@ -34,11 +35,12 @@ def read_version_file(document, file_url, checked_in_by):
 
 def summary_json(document, file_url, checked_in_by):
     """Parsed summary to store on a new version, or None. Never blocks check-in."""
-    if not cad.format_of(file_url):
-        return None
     try:
+        extra = extensions.cad_parsers()
+        if not cad.format_of(file_url, extra):
+            return None
         data = read_version_file(document, file_url, checked_in_by)
-        summary = cad.parse(file_url, data)["summary"]
+        summary = cad.parse(file_url, data, extra)["summary"]
         # Every reader of the document sees all version rows, so names taken from
         # inside the file are left to get_preview, which checks access per version.
         for key in ("parts", "assembly", "source_name"):

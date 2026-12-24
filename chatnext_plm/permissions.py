@@ -11,6 +11,7 @@ on PLM records: ``chatnext_plm.api.supplier`` serves what is shared with them.
 
 import frappe
 
+from chatnext_plm import extensions
 from chatnext_plm import permissions_matrix as pm
 
 BYPASS_USERS = ("Administrator",)
@@ -34,6 +35,13 @@ def _allowed(doc, doctype, user):
     return pm.record_visible(_roles(user), doctype, doc.get("state"))
 
 
+def _record(doc, doctype, ptype, user):
+    if not (_allowed(doc, doctype, user) or ptype == "create" and doc.is_new()):
+        return False
+    user = user or frappe.session.user
+    return user in BYPASS_USERS or extensions.allows(doc, ptype, user)
+
+
 def item_revision_query(user=None):
     return _condition(pm.ITEM_REVISION, user)
 
@@ -51,16 +59,16 @@ def eco_query(user=None):
 
 
 def item_revision_has_permission(doc, ptype=None, user=None):
-    return _allowed(doc, pm.ITEM_REVISION, user) or ptype == "create" and doc.is_new()
+    return _record(doc, pm.ITEM_REVISION, ptype, user)
 
 
 def bom_has_permission(doc, ptype=None, user=None):
-    return _allowed(doc, pm.BOM, user) or ptype == "create" and doc.is_new()
+    return _record(doc, pm.BOM, ptype, user)
 
 
 def document_has_permission(doc, ptype=None, user=None):
-    return _allowed(doc, pm.DOCUMENT, user) or ptype == "create" and doc.is_new()
+    return _record(doc, pm.DOCUMENT, ptype, user)
 
 
 def eco_has_permission(doc, ptype=None, user=None):
-    return _allowed(doc, pm.ECO, user) or ptype == "create" and doc.is_new()
+    return _record(doc, pm.ECO, ptype, user)

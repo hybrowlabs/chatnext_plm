@@ -34,7 +34,7 @@ class TestSyncRollback(unittest.TestCase):
         frappe = types.ModuleType("frappe")
         frappe.db = self.db
         frappe.whitelist = lambda *a, **k: (lambda f: f)
-        frappe.get_hooks = lambda name: {"PLM BOM": ["handler"]}
+        frappe.get_hooks = lambda name: {"PLM BOM": ["handler"]} if name == "plm_sync_handlers" else []
         frappe.get_attr = lambda path: self.handler
         frappe.log_error = lambda **k: self.db.data.update(error_log=1)
         frappe.get_doc = lambda values: types.SimpleNamespace(

@@ -16,7 +16,12 @@ def _load(roles, user="u@example.com"):
     fr.session = types.SimpleNamespace(user=user)
     fr.get_roles = lambda u=None: list(roles)
     fr.db = types.SimpleNamespace(escape=lambda v: "'%s'" % str(v).replace("'", "''"))
+    fr._ = lambda s: s
+    fr.whitelist = lambda *a, **k: (lambda fn: fn)
+    fr.get_hooks = lambda name: []
     sys.modules["frappe"] = fr
+    sys.modules.pop("chatnext_plm.extensions", None)
+    vars(sys.modules["chatnext_plm"]).pop("extensions", None)
     sys.modules.pop("chatnext_plm.permissions", None)
     return importlib.import_module("chatnext_plm.permissions")
 

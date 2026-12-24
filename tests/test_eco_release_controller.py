@@ -53,7 +53,7 @@ class ECOControllerCase(FrappeTest):
         document.Document = Document
         sys.modules.update({"frappe.model": model, "frappe.model.document": document})
         self.released = []
-        self.frappe.get_hooks = lambda name: ["app.after_release"]
+        self.frappe.get_hooks = lambda name: ["app.after_release"] if name == "chatnext_plm_on_eco_release" else []
         self.frappe.get_attr = lambda path: lambda doc: self.released.append(doc.name)
         self.controller = self.load(CONTROLLER)
         self.frappe.tables["PLM ECO Type"] = [{"name": "Change", "requires_impact_analysis": 0}]

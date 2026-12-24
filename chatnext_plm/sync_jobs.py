@@ -11,10 +11,12 @@ name and raises on failure. Policy lives in chatnext_plm.logic.sync_queue / drif
 import frappe
 from frappe.utils import now_datetime
 
+from chatnext_plm import extensions
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.logic import drift, sync, sync_queue
 
 SYNCED_DOCTYPES = {"PLM Item Revision": "Item", "PLM BOM": "BOM"}
+TARGET_FIELDS = {"PLM Item Revision": "erpnext_item", "PLM BOM": "erpnext_bom"}
 RETRY_BATCH = 50
 SAVEPOINT = "plm_sync"
 
@@ -55,6 +57,8 @@ def run_one(doctype, name):
 		if isinstance(res, dict) and res.get("action") == "blocked":
 			# Handlers report blocked plans by return value rather than raising.
 			error = "; ".join(res.get("errors") or ["Sync blocked"])
+		else:
+			extensions.after_sync(doctype, name, frappe.db.get_value(doctype, name, TARGET_FIELDS[doctype]))
 	except Exception as exc:
 		error = exc or "Sync failed"
 		frappe.db.rollback(save_point=SAVEPOINT)
