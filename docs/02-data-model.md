@@ -37,7 +37,7 @@ Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
 | company | → Company | |
 | metadata_json | JSON | Any JSON object, for integrations. |
 
-Like the other fields, these are fixed once a revision is Released.
+Like the other fields, these are fixed once a revision is Released. The one exception: a PLM Manager or Administrator can change lifecycle_phase of a Released revision.
 
 ## PLM Part Class
 
