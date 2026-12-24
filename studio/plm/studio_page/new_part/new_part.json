@@ -18,7 +18,7 @@
      },
      "children": [
       {
-       "componentId": "SidebarHeader-18",
+       "componentId": "SidebarHeader-17",
        "componentName": "SidebarHeader",
        "componentProps": {
         "subtitle": "{{ whoami.data?.full_name || '' }}",
@@ -45,14 +45,14 @@
               "height": "16px",
               "width": "16px"
              },
-             "componentId": "Icon-16",
+             "componentId": "Icon-15",
              "componentName": "Icon",
              "componentProps": {
               "icon": "lucide-layers"
              }
             }
            ],
-           "componentId": "div-17",
+           "componentId": "div-16",
            "componentName": "div",
            "originalElement": "div"
           }
@@ -97,7 +97,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-5)"
                },
-               "componentId": "TextBlock-19",
+               "componentId": "TextBlock-18",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-base",
@@ -105,7 +105,7 @@
                }
               }
              ],
-             "componentId": "SidebarLabel-20",
+             "componentId": "SidebarLabel-19",
              "componentName": "SidebarLabel",
              "visibilityCondition": "dataItem.heading"
             },
@@ -117,7 +117,7 @@
                "script": "window.location.assign(dataItem.route)"
               }
              },
-             "componentId": "SidebarItem-21",
+             "componentId": "SidebarItem-20",
              "componentName": "SidebarItem",
              "componentProps": {
               "active": "{{ dataItem.key === 'engineer' }}",
@@ -126,12 +126,12 @@
              }
             }
            ],
-           "componentId": "div-22",
+           "componentId": "div-21",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "Repeater-23",
+         "componentId": "Repeater-22",
          "componentName": "Repeater",
          "componentProps": {
           "data": "{{ nav.data || [] }}",
@@ -143,7 +143,7 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-24",
+         "componentId": "TextBlock-23",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -152,7 +152,7 @@
          "visibilityCondition": "nav.error"
         }
        ],
-       "componentId": "div-25",
+       "componentId": "div-24",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -174,7 +174,7 @@
            "script": "call('logout').then(() => window.location.assign('/login'))"
           }
          },
-         "componentId": "SidebarItem-26",
+         "componentId": "SidebarItem-25",
          "componentName": "SidebarItem",
          "componentProps": {
           "icon": "lucide-log-out",
@@ -182,16 +182,16 @@
          }
         },
         {
-         "componentId": "SidebarCollapseToggle-27",
+         "componentId": "SidebarCollapseToggle-26",
          "componentName": "SidebarCollapseToggle"
         }
        ],
-       "componentId": "div-28",
+       "componentId": "div-27",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "Sidebar-29",
+     "componentId": "Sidebar-28",
      "componentName": "Sidebar",
      "componentProps": {
       "width": "220px"
@@ -239,7 +239,7 @@
             "height": "20px",
             "width": "20px"
            },
-           "componentId": "Icon-30",
+           "componentId": "Icon-29",
            "componentName": "Icon",
            "componentProps": {
             "icon": "{{ dataItem.icon }}"
@@ -250,7 +250,7 @@
             "color": "{{ dataItem.key === 'engineer' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
             "whiteSpace": "nowrap"
            },
-           "componentId": "TextBlock-31",
+           "componentId": "TextBlock-30",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-xs",
@@ -265,7 +265,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-32",
+         "componentId": "Button-31",
          "componentName": "Button",
          "componentProps": {
           "label": "{{ dataItem.label }}",
@@ -274,7 +274,7 @@
          }
         }
        ],
-       "componentId": "Repeater-33",
+       "componentId": "Repeater-32",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -282,7 +282,7 @@
        }
       }
      ],
-     "componentId": "div-34",
+     "componentId": "div-33",
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
@@ -385,7 +385,7 @@
          "originalElement": "div"
         }
        ],
-       "componentId": "header-14",
+       "componentId": "header-13",
        "componentName": "header",
        "mobileStyles": {
         "padding": "8px 12px"
@@ -398,23 +398,11 @@
         "flexDirection": "column",
         "flexShrink": 0,
         "gap": "24px",
-        "margin": "0 auto",
-        "maxWidth": "1200px",
         "padding": "24px 20px 48px",
         "width": "100%"
        },
+       "blockName": "content",
        "children": [
-        {
-         "baseStyles": {
-          "color": "var(--ink-gray-6)"
-         },
-         "componentId": "TextBlock-13",
-         "componentName": "TextBlock",
-         "componentProps": {
-          "fontSize": "text-sm",
-          "text": "It starts as a Draft, revision A."
-         }
-        },
         {
          "baseStyles": {
           "width": "100%"
@@ -540,7 +528,7 @@
          "originalElement": "div"
         }
        ],
-       "componentId": "div-15",
+       "componentId": "div-14",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -548,7 +536,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-35",
+     "componentId": "div-34",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -567,7 +555,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:03.183799",
+ "modified": "2027-02-28 00:00:05.226476",
  "name": "new_part",
  "page_name": "plm-new-part",
  "page_title": "New part",

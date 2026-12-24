@@ -17,7 +17,12 @@ const tint = (row) => {
 	return { background: `var(--surface-${colour}-2)`, color: `var(--ink-${colour}-${colour === "gray" ? 7 : 6})` }
 }
 const short = (day) =>
-	new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
+	new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", {
+		day: "numeric",
+		month: "short",
+		year: day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
+		timeZone: "UTC",
+	})
 const open = (row) => window.location.assign("/plm/change/" + encodeURIComponent(row.name))
 
 const dated = computed(() =>

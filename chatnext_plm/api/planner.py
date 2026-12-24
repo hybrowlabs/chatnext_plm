@@ -4,7 +4,7 @@ import datetime
 
 import frappe
 
-from chatnext_plm.api.guard import require_names, require_roles
+from chatnext_plm.api.guard import require_names, require_roles, today_date
 from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
     plm_superseded_bom_work_orders as old_bom_report,
 )
@@ -55,6 +55,9 @@ def get_upcoming_releases():
         "PLM ECO", filters={"state": ["in", list(persona.ECO_OPEN_STATES)],
                             "effective_date": ["is", "set"]},
         fields=["name", "title", "state", "effective_date"])
+    today = today_date()
+    for eco in ecos:
+        eco["effective"] = persona.short_date(eco["effective_date"], today)
     return sorted(ecos, key=lambda e: str(e["effective_date"]))
 
 
@@ -144,10 +147,12 @@ def get_old_bom_work_orders():
     planned = {w["name"]: w for w in frappe.get_list(
         "Work Order", filters={"name": ["in", [r["work_order"] for r in rows] or [""]]},
         fields=["name", "planned_start_date", "planned_end_date"], limit_page_length=0)}
+    today = today_date()
     for row in rows:
         dates = planned.get(row["work_order"], {})
         row["planned"] = " to ".join(
-            str(dates[f])[:10] for f in ("planned_start_date", "planned_end_date") if dates.get(f))
+            persona.short_date(dates[f], today)
+            for f in ("planned_start_date", "planned_end_date") if dates.get(f))
     return {"can_read_work_orders": True, "rows": rows}
 
 
