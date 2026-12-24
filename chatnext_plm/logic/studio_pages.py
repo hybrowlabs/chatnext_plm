@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-21 00:00:00.000000"
+MODIFIED = "2027-01-28 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -29,8 +29,8 @@ def _go(path, field=None):
     return "window.location.assign(%s)" % target
 
 
-# In place of a desk list name: open the record on the shared part page.
-PART = "part"
+# In place of a desk list name: open the record on the shared part or change page.
+PART, CHANGE = "part", "change"
 
 
 def _open_part(field):
@@ -43,6 +43,9 @@ OPEN_RELEASE = ("window.location.assign('/%s/release/' + encodeURIComponent(data
 
 def _open_review(field):
     return "window.location.assign('/%s/review/' + encodeURIComponent(dataItem.%s))" % (APP, field)
+
+
+OPEN_CHANGES = "window.location.assign('/%s/changes')" % APP
 
 
 def _page_url(path, value):
@@ -58,7 +61,12 @@ def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
     """A list of cards. buttons are (label, variant, script, visibility) per card."""
     buttons = list(buttons)
     if open_doctype:
-        script = _open_part(open_field) if open_doctype == PART else _go(open_doctype, open_field)
+        if open_doctype == PART:
+            script = _open_part(open_field)
+        elif open_doctype == CHANGE:
+            script = _page_url("change", "dataItem." + open_field)
+        else:
+            script = _go(open_doctype, open_field)
         buttons.append(("Open", "ghost", script, None))
     return dict(source=source, title=title, items=items, key=key, heading=heading, meta=meta,
                 empty=empty, buttons=buttons, extra=extra, note=note)
@@ -134,6 +142,18 @@ def _engineer_tables():
          ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")])],
         "You hold no documents")
     return [drafts, changes, held], [rejected]
+
+
+def _change_table():
+    return _table(
+        "changes", "Change orders", "changes.data",
+        [("Change", "18rem", [_cell("link", "{{ dataItem.name }} {{ dataItem.title }}",
+                                    _page_url("change", "dataItem.name"))]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
+         ("Raised by", "8rem", [_cell("text", "{{ dataItem.raised_by }}")]),
+         ("Submitted", "6rem", [_cell("text", "{{ dataItem.submitted }}")]),
+         ("Released or effective", "9rem", [_cell("text", "{{ dataItem.due }}")])],
+        "No change order to show")
 
 
 def _card(title, source, value):
@@ -276,7 +296,7 @@ SPECS = {
                    "queue": ("approver.get_queue", None),
                    "decided": ("approver.get_decisions", None)},
         variables=_variables_for_queue(),
-        actions=[("All change orders", _go("plm-eco"))],
+        actions=[("All change orders", OPEN_CHANGES)],
         cards=[_card("Waiting for me", "waiting", "waiting.data?.value"),
                _card("Oldest, in days", "oldest", "oldest.data?.value")],
         lists=[_approval_queue(QUEUE), _decided()]),
@@ -357,13 +377,13 @@ SPECS = {
                    "summary": ("quality.get_summary", None),
                    "decided": ("approver.get_decisions", None)},
         variables=_variables_for_queue(),
-        actions=[("Open change orders", _go("plm-eco"))],
+        actions=[("All change orders", OPEN_CHANGES)],
         cards=[_card("Open quality changes", "open", "open.data?.value")],
         lists=[_approval_queue(("open", "queue", "summary")),
                _listing("summary", "Open quality changes", "summary.data?.open_ecos", "name",
                         "{{ dataItem.title }}",
                         "{{ dataItem.eco_type }} · {{ dataItem.state }}",
-                        "No quality change is open", "plm-eco"),
+                        "No quality change is open", CHANGE),
                _listing("summary", "Released documents", "summary.data?.released_documents",
                         "doc_type", "{{ dataItem.doc_type }}", "{{ dataItem.n }} released",
                         "No document is released yet"),
@@ -682,12 +702,8 @@ class _Page:
             return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
                              visibilityCondition=condition)
 
-        actions = self.box([
-            self.button("Back", "ghost", "window.history.back()"),
-            self.button("Open in desk", "outline",
-                        "window.location.assign('/desk/plm-eco/' + "
-                        "encodeURIComponent(route.params.name))"),
-        ], direction="row", flexWrap="wrap")
+        actions = self.box([self.button("Back", "ghost", "window.history.back()")],
+                           direction="row", flexWrap="wrap")
         failed = self.box([
             fact("Could not load this change. It may not exist, or you may not see it.",
                  "review.error", color="var(--ink-red-5)"),
@@ -1234,6 +1250,14 @@ def _change_record():
         {"change": ("engineer.get_change", {"eco": "{{ route.params.name }}"})}, [])
 
 
+def _changes_record():
+    page = _Page()
+    blocks = page.shell("plm-eco", "Changes", "The change orders you may read, "
+                        "the most recently changed first.", [page.listing(_change_table())])
+    return _record("Changes", "plm-changes", "/changes", blocks,
+                   {"changes": ("common.get_changes", None)}, [])
+
+
 def _manager_record(key, spec):
     page = _Page()
     back = page.button("Back", "ghost", "window.location.assign('/%s/manager')" % APP)
@@ -1293,7 +1317,7 @@ def files():
     for page in [_page_record(who) for who in persona.PERSONAS] + [
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
-            _bom_editor_record()] + [
+            _bom_editor_record(), _changes_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}
