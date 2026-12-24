@@ -41,6 +41,13 @@ def blocks(page):
         yield from walk(root)
 
 
+def sources(found):
+    """What each Repeater and ListRows among these blocks loops over."""
+    keys = {"Repeater": "data", "ListRows": "items"}
+    return [b["componentProps"][keys[b["componentName"]]] for b in found
+            if b["componentName"] in keys]
+
+
 def scripts(page):
     for block in blocks(page):
         for event in block.get("componentEvents", {}).values():
@@ -97,7 +104,7 @@ class TestStudioApp(unittest.TestCase):
             self.assertEqual(len(ids), len(set(ids)), page["page_name"])
             for block in blocks(page):
                 self.assertEqual(block.get("originalElement") is not None,
-                                 block["componentName"] == "div", block["componentId"])
+                                 block["componentName"] in ("div", "header"), block["componentId"])
 
     def test_resources_call_whitelisted_methods(self):
         for page in pages().values():
@@ -133,9 +140,9 @@ class TestStudioApp(unittest.TestCase):
         for page in pages().values():
             conditions = " ".join(b.get("visibilityCondition", "") for b in blocks(page))
             for block in blocks(page):
-                if block["componentName"] != "Repeater":
+                if not sources([block]):
                     continue
-                source = block["componentProps"]["data"].strip("{} ").split(".")[0]
+                source = sources([block])[0].strip("{}( ").split(".")[0]
                 if source == "dataItem":  # nested in a card; the outer list has the states
                     continue
                 self.assertIn("%s.fetched" % source, conditions, page["page_name"])
@@ -166,7 +173,14 @@ class TestStudioApp(unittest.TestCase):
         for relative, content in studio_pages.files().items():
             with open(os.path.join(ROOT, relative)) as handle:
                 self.assertEqual(handle.read(), content, "run scripts/build_studio.py")
-        self.assertEqual(len(pages()) + 2, len(studio_pages.files()))
+        scripted = [p for p in pages().values() if any("dialog.confirm(" in s for s in scripts(p))]
+        self.assertEqual(len(pages()) + len(scripted) + 2, len(studio_pages.files()))
+
+    def test_no_browser_dialogs_and_every_dialog_has_its_page_script(self):
+        for path, page in pages().items():
+            found = " ".join(scripts(page))
+            self.assertNotIn("window.confirm", found, path)
+            self.assertEqual("dialog.confirm(" in found, os.path.exists(path[:-len("json")] + "ts"), path)
 
     def test_every_side_bar_icon_is_where_tailwind_reads(self):
         sources = ""
@@ -182,6 +196,23 @@ class TestStudioApp(unittest.TestCase):
             for script in scripts(page):
                 unknown = set(re.findall(r"\b(\w+)\.reload\(\)", script)) - declared
                 self.assertEqual(unknown, set(), (path, script))
+
+    def test_colour_tokens_that_no_longer_exist_are_not_used(self):
+        # Without them a background is transparent: page content showed through the phone tabs.
+        for relative, content in studio_pages.files().items():
+            for token in ("--surface-white", "--ink-white"):
+                self.assertNotIn(token, content, relative)
+
+    def test_header_and_body_keep_their_height_in_the_scrolling_column(self):
+        # A shrunk header spills its buttons over the hint; a shrunk body loses its bottom space.
+        for path, page in pages().items():
+            found = list(blocks(page))
+            headers = [b for b in found if b["componentName"] == "header"]
+            bodies = [b for b in found if b.get("baseStyles", {}).get("maxWidth") == "1200px"]
+            self.assertTrue(headers and bodies, path)
+            for block in headers + bodies:
+                self.assertEqual(block["baseStyles"].get("flexShrink"), 0, path)
+            self.assertEqual(headers[0]["baseStyles"].get("flexWrap"), "wrap", path)
 
     def test_old_fixture_is_gone(self):
         self.assertFalse(os.path.exists(

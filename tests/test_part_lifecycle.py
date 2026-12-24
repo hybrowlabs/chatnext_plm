@@ -17,7 +17,7 @@ class TestPartPage(unittest.TestCase):
     def test_offers_the_workflow_actions_and_asks_before_the_final_ones(self):
         apply = next(s for s in scripts(self.page) if "engineer.apply_part_action" in s)
         self.assertIn("action: dataItem.action", apply)
-        self.assertIn("window.confirm", apply)
+        self.assertIn("dialog.confirm(", apply)
         self.assertIn("part.reload()", apply)
 
     def test_starts_a_new_revision_and_opens_it(self):

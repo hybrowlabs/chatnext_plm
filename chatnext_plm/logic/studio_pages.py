@@ -6,13 +6,14 @@ Edit the specs here, then run scripts/build_studio.py. Frappe imports the files
 under studio/ on install and migrate. Nothing here imports frappe.
 """
 import json
+import re
 
 from chatnext_plm.logic import next_step, persona
 
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-09 00:00:00.000000"
+MODIFIED = "2027-02-28 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -108,6 +109,21 @@ STATE_THEME = ("{{ dataItem.state === 'Rejected' ? 'red' : "
                "dataItem.state === 'Draft' ? 'gray' : 'blue' }}")
 
 
+def _sync_failures():
+    return _table(
+        "health", "Recent sync failures", "health.data?.sync_failures",
+        [("Record", "16rem", [_cell("text", "{{ dataItem.object_type }} {{ dataItem.source }}")]),
+         ("What went wrong", "minmax(0, 24rem)", [_cell("text", "{{ dataItem.message }}")]),
+         ("Last tried", "10rem", [_cell("text", "{{ String(dataItem.timestamp).slice(0, 16) }}")]),
+         ("Action", "5rem", [_cell("link", "Retry", RETRY)])],
+        "No failed syncs")
+
+
+def _as_item(row):
+    """The row template with ListRows' names: it calls the current row `item`."""
+    return json.loads(re.sub(r"\bdataItem\b", "item", json.dumps(row)))
+
+
 def _engineer_tables():
     state = ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])
     drafts = _table(
@@ -158,6 +174,16 @@ def _change_table():
 
 def _card(title, source, value):
     return dict(title=title, source=source, value=value)
+
+
+def _confirm(title, message, label, run):
+    """Script asking in a frappe-ui dialog before ``run``, a JS expression giving a promise.
+
+    ``title`` and ``message`` are JS expressions. The dialog shows a refusal itself. The page
+    needs ``dialog`` from its script, see ``_page_script``.
+    """
+    return ("dialog.confirm({title: %s, message: %s, confirmLabel: %s, onConfirm: () => %s})"
+            % (title, message, label, run))
 
 
 def _call(method, args, done, reload):
@@ -230,7 +256,7 @@ def _planner_tables():
          ("Work orders", "6rem", [_cell("text", "{{ dataItem.open_work_orders }}")]),
          ("On hand", "6rem", [_cell("text", "{{ dataItem.on_hand }} {{ dataItem.uom }}")]),
          ("Decision", "7rem", [_cell("badge", "{{ dataItem.disposition || 'Not decided' }}",
-                                     "{{ dataItem.disposition ? 'gray' : 'orange' }}")])],
+                                     "{{ dataItem.disposition ? 'gray' : 'amber' }}")])],
         "No pending change affects stock or production")
     upcoming = _table(
         "upcoming", "Upcoming releases", "upcoming.data",
@@ -248,32 +274,34 @@ DOC_DATA = ("stale", "documents", "outdated", "checkouts", "unconfirmed", "unlin
 
 def _release_lock(reload):
     """Script releasing a check-out after a confirmation. ``reload`` names this page's data."""
-    return ("if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + "
-            "'?')) { %s }" % _call("doccontrol.force_release_lock", "{document: dataItem.name}",
-                                   "Check-out released", reload))
+    return _confirm(
+        "'Release lock'", "'Release the check-out held by ' + dataItem.checked_out_by + '?'",
+        "'Release lock'",
+        "call('%sdoccontrol.force_release_lock', {document: dataItem.name})"
+        ".then(() => { toast.success('Check-out released')%s })"
+        % (API, "".join("; %s.reload()" % name for name in reload)))
 
 
 OPEN_DOCUMENT_RELEASE = ("window.location.assign('/%s/document-release/' + "
                          "encodeURIComponent(dataItem.name))" % APP)
-RELEASE_DOCUMENT = ("if (window.confirm('Release ' + subject.data.title + '?')) { "
-                    "call('%sdoccontrol.release', {document: route.params.name})"
-                    ".then(() => window.location.assign('/%s/doccontrol'))"
-                    ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
-                    % (API, APP))
-SHARE_CURRENT = ("if (window.confirm('Share ' + dataItem.current_revision + ' with ' + "
-                 "dataItem.user + '?')) { %s }"
-                 % _call("doccontrol.share",
-                         "{item_revision: dataItem.current_revision, user: dataItem.user}",
-                         "Shared", DOC_DATA))
+RELEASE_DOCUMENT = _confirm(
+    "'Release document'", "'Release ' + subject.data.title + '?'", "'Release'",
+    "call('%sdoccontrol.release', {document: route.params.name})"
+    ".then(() => window.location.assign('/%s/doccontrol'))" % (API, APP))
+SHARE_CURRENT = _confirm(
+    "'Share revision'",
+    "'Share ' + dataItem.current_revision + ' with ' + dataItem.user + '?'", "'Share'",
+    "call('%sdoccontrol.share', {item_revision: dataItem.current_revision, user: dataItem.user})"
+    ".then(() => { toast.success('Shared')%s })"
+    % (API, "".join("; %s.reload()" % name for name in DOC_DATA)))
 SHARE_PART = (
     "if (!item_revision.value || !supplier.value) "
-    "{ toast.error('Choose a part and a supplier') } else if "
-    "(window.confirm('Share this revision with ' + supplier.value + '?')) "
-    "{ call('%sdoccontrol.share', "
-    "{item_revision: item_revision.value, user: supplier.value, notes: notes.value}) "
-    ".then(() => { toast.success('Shared'); supplier.value = ''; notes.value = ''; "
-    "preview.reload() }) "
-    ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }" % API)
+    "{ toast.error('Choose a part and a supplier') } else { %s }" % _confirm(
+        "'Share this revision'", "'Share this revision with ' + supplier.value + '?'", "'Share'",
+        "call('%sdoccontrol.share', "
+        "{item_revision: item_revision.value, user: supplier.value, notes: notes.value})"
+        ".then(() => { toast.success('Shared'); supplier.value = ''; notes.value = ''; "
+        "preview.reload() })" % API))
 RETRY = _call("admin.retry_sync",
               "{doctype: dataItem.source_doctype, name: dataItem.source}", "Retry started",
               ("health",))
@@ -330,11 +358,7 @@ SPECS = {
         actions=[("Open sync log", "window.location.assign('/%s/sync-log')" % APP)],
         cards=[_card("Failed item syncs", "health", "health.data?.failed_item_syncs"),
                _card("Failed BOM syncs", "health", "health.data?.failed_bom_syncs")],
-        lists=[_listing("health", "Recent sync failures", "health.data?.sync_failures", "name",
-                        "{{ dataItem.object_type }} {{ dataItem.source }}",
-                        "{{ dataItem.message }} · {{ dataItem.timestamp }}",
-                        "No failed syncs",
-                        buttons=[("Retry", "subtle", RETRY, "dataItem.source")])]),
+        lists=[_sync_failures()]),
     "manager": dict(
         heading="Today",
         hint="What only you can move: releases, stuck changes and failed syncs.",
@@ -567,11 +591,13 @@ DOCUMENT_TYPES = ("Drawing", "Specification", "Procedure", "Other")
 
 FAILED = "toast.error(e.messages?.[0] || 'That did not work. Try again.')"
 # Nothing brings a revision back from these.
-PART_ACTION = (
-    "if (!['Cancel', 'Obsolete'].includes(dataItem.action) || "
-    "window.confirm(dataItem.action + ' this revision? This cannot be undone.')) { "
+APPLY_PART_ACTION = (
     "call('%sengineer.apply_part_action', {name: route.params.name, action: dataItem.action})"
-    ".then(() => part.reload()).catch((e) => %s) }" % (API, FAILED))
+    ".then(() => part.reload())" % API)
+PART_ACTION = (
+    "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { %s } else { %s.catch((e) => %s) }"
+    % (_confirm("dataItem.action + ' this revision?'", "'This cannot be undone.'",
+                "dataItem.action", APPLY_PART_ACTION), APPLY_PART_ACTION, FAILED))
 NEW_REVISION = (
     "call('chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision.new_revision', "
     "{source: route.params.name})"
@@ -598,11 +624,11 @@ SUBMIT_CHANGE = _call("engineer.submit_change", "{eco: route.params.name}", "Sen
 
 
 # The part page: one tab per section, shared by every role that may read parts.
-RELEASE = ("if (window.confirm('Release ' + route.params.name + '? This goes to ERPNext.')) "
-           "{ call('frappe.model.workflow.apply_workflow', "
-           "{doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'})"
-           ".then(() => { toast.success('Released'); preview.reload() })"
-           ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }")
+RELEASE = _confirm(
+    "'Release change'", "'Release ' + route.params.name + '? This goes to ERPNext.'", "'Release'",
+    "call('frappe.model.workflow.apply_workflow', "
+    "{doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'})"
+    ".then(() => { toast.success('Released'); preview.reload() })")
 CHECK_NAME = ("{{ dataItem.check === 'approvals' ? 'Approvals complete' : "
               "dataItem.check === 'impact' ? 'Impact analysed' : 'Stock decision' }}")
 REASSIGN = _call("manager.reassign_approver",
@@ -616,12 +642,11 @@ RETRY_RELEASE = ("call('chatnext_plm.sync_jobs.retry_sync', "
 
 def _move_request(action):
     """Script taking one workflow action on the request the page shows, after a confirmation."""
-    return ("if (window.confirm('%s this change request?')) "
-            "{ call('frappe.model.workflow.apply_workflow', "
-            "{doc: {doctype: 'PLM ECR', name: route.params.name}, action: '%s'})"
-            ".then(() => { toast.success('Done'); request.reload() })"
-            ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
-            % (action, action))
+    return _confirm(
+        "'%s'" % action, "'%s this change request?'" % action, "'%s'" % action,
+        "call('frappe.model.workflow.apply_workflow', "
+        "{doc: {doctype: 'PLM ECR', name: route.params.name}, action: '%s'})"
+        ".then(() => { toast.success('Done'); request.reload() })" % action)
 
 
 REJECT_REQUEST = (
@@ -722,8 +747,8 @@ class _Page:
     def block(self, name, props=None, styles=None, children=None, **extra):
         self.count += 1
         out = {"componentId": "%s-%d" % (name, self.count), "componentName": name}
-        if name == "div":
-            out["originalElement"] = "div"
+        if name in ("div", "header"):  # plain HTML elements, not components
+            out["originalElement"] = name
         if props:
             out["componentProps"] = props
         if styles:
@@ -745,8 +770,10 @@ class _Page:
     def button(self, label, variant, script, size="md", **extra):
         return self.block(
             "Button", {"label": label, "variant": variant, "size": size},
-            componentEvents={"click": {"action": "Run Script", "event": "click", "script": script}},
-            **extra)
+            componentEvents=self.on_click(script), **extra)
+
+    def on_click(self, script):
+        return {"click": {"action": "Run Script", "event": "click", "script": script}}
 
     def repeater(self, items, key, template, **extra):
         return self.block(
@@ -755,43 +782,58 @@ class _Page:
              "width": "100%"}, [template], **extra)
 
     def sidebar(self, current):
-        """The same side bar on every page: collapses to icons, a bottom bar on phones.
-
-        Hidden when this page is all the user has.
-        """
-        item = self.button("{{ dataItem.label }}",
-                           "{{ dataItem.key === '%s' ? 'subtle' : 'ghost' }}" % current,
-                           "window.location.assign(dataItem.route)")
-        item["componentProps"].update(icon="{{ mini ? dataItem.icon : '' }}",
-                                      iconLeft="{{ mini ? '' : dataItem.icon }}")
-        group = self.text("{{ dataItem.heading }}", "text-sm", FAINT,
-                          styles={"padding": "12px 8px 4px"}, mobileStyles={"display": "none"},
-                          visibilityCondition="dataItem.heading && !mini")
-        links = self.repeater("nav.data", "key", self.box(
-            [group, item], gap="2px", extra={"mobileStyles": {"width": "auto", "flex": "1 0 auto"}}))
-        links["baseStyles"].update(gap="2px", flex="1 1 auto", overflowY="auto")
-        links["mobileStyles"] = {"flexDirection": "row", "overflowX": "auto"}
+        """The same side bar on every page, built from Studio's Sidebar components."""
+        mark = self.box(
+            [self.block("Icon", {"icon": "lucide-layers"}, {"width": "16px", "height": "16px"})],
+            justifyContent="center", alignItems="center", height="100%",
+            backgroundColor="var(--surface-gray-7)", color="var(--ink-base)")
+        header = self.block(
+            "SidebarHeader",
+            {"title": "Chatnext PLM", "subtitle": "{{ whoami.data?.full_name || '' }}"},
+            componentSlots={"prefix": {"slotName": "prefix", "slotContent": [mark]}})
+        heading = self.block(
+            "SidebarLabel", children=[self.text("{{ dataItem.heading }}", color=FAINT)],
+            visibilityCondition="dataItem.heading")
+        item = self.block(
+            "SidebarItem",
+            {"label": "{{ dataItem.label }}", "icon": "{{ dataItem.icon }}",
+             "active": "{{ dataItem.key === '%s' }}" % current},
+            componentEvents=self.on_click("window.location.assign(dataItem.route)"))
+        links = self.repeater("nav.data", "key", self.box([heading, item], gap="2px"),
+                              visibilityCondition="nav.fetched")
+        links["baseStyles"]["gap"] = "2px"
         error = self.text("Could not load the menu. Reload the page to try again.", "text-sm",
                           "var(--ink-red-5)", visibilityCondition="nav.error")
-        toggle = self.button("{{ mini ? 'Expand sidebar' : 'Collapse' }}", "ghost",
-                             "mini.value = mini.value ? '' : '1'",
-                             mobileStyles={"display": "none"})
-        toggle["componentProps"].update(
-            icon="{{ mini ? 'lucide-panel-left-open' : '' }}",
-            iconLeft="{{ mini ? '' : 'lucide-panel-left-close' }}")
-        brand = self.text("Chatnext PLM", "text-base",
-                          styles={"fontWeight": "600", "padding": "4px 8px 12px"},
-                          mobileStyles={"display": "none"}, visibilityCondition="!mini")
-        phone = {"position": "fixed", "bottom": "0px", "left": "0px", "width": "100%",
-                 "height": "auto", "maxWidth": "100%", "padding": "6px 8px", "zIndex": 10,
-                 "borderRightWidth": "0px", "borderTopWidth": "1px"}
+        scroll = self.box([links, error], gap="2px", flex="1 1 0", minHeight="0px",
+                          overflowY="auto", overflowX="hidden", padding="4px 8px")
+        sign_out = self.block("SidebarItem", {"label": "Sign out", "icon": "lucide-log-out"},
+                              componentEvents=self.on_click(SIGN_OUT))
+        foot = self.box([sign_out, self.block("SidebarCollapseToggle")], gap="2px",
+                        marginTop="auto", padding="0px 8px 8px")
+        return self.block("Sidebar", {"width": "220px"}, {"height": "100%"}, [header, scroll, foot],
+                          mobileStyles={"display": "none"})
+
+    def tab_bar(self, current):
+        """On phones the menu is a row of tabs, icon over label, fixed to the bottom."""
+        icon = self.block("Icon", {"icon": "{{ dataItem.icon }}"},
+                          {"width": "20px", "height": "20px"})
+        label = self.text("{{ dataItem.label }}", "text-xs",
+                          "{{ dataItem.key === '%s' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}"
+                          % current, styles={"whiteSpace": "nowrap"})
+        tab = self.button("{{ dataItem.label }}", "ghost", "window.location.assign(dataItem.route)")
+        tab["children"] = [icon, label]
+        tab["baseStyles"] = {"display": "flex", "flexDirection": "column", "height": "auto",
+                             "gap": "4px", "padding": "6px 8px", "flex": "1 0 auto"}
+        tabs = self.repeater("nav.data", "key", tab)
+        tabs["baseStyles"].update(flexDirection="row", gap="0px", overflowX="auto",
+                                  overflowY="hidden")
         return self.box(
-            [brand, links, error, toggle],
-            extra={"visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)",
-                   "mobileStyles": phone},
-            width="{{ mini ? 'auto' : '220px' }}", maxWidth="220px", flexShrink=0, height="100%", padding="12px 8px",
-            borderStyle="solid", borderWidth="0px", borderRightWidth="1px",
-            borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-gray-1)")
+            [tabs], extra={
+                "visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)",
+                "mobileStyles": {"display": "flex", "position": "fixed", "bottom": "0px",
+                                 "left": "0px", "zIndex": 10}},
+            display="none", borderStyle="solid", borderWidth="0px", borderTopWidth="1px",
+            borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-base)")
 
     def review(self, opened, reject, approve):
         def line(field, color=INK):
@@ -852,11 +894,14 @@ class _Page:
                           extra={"visibilityCondition": "review.data?.can_decide"})
         return [actions, failed, head, items, approvals, decide]
 
+    def alert(self, title, theme, condition, actions=()):
+        slots = {"actions": {"slotName": "actions", "slotContent": list(actions)}} if actions else {}
+        return self.block("Alert", {"title": title, "theme": theme}, {"width": "100%"},
+                          componentSlots=slots, visibilityCondition=condition)
+
     def load_error(self, source, message):
-        return self.box([
-            self.text(message, "text-sm", "var(--ink-red-5)"),
-            self.button("Try again", "outline", "%s.reload()" % source),
-        ], extra={"visibilityCondition": "%s.error" % source})
+        retry = self.button("Try again", "outline", "%s.reload()" % source)
+        return self.alert(message, "red", "%s.error" % source, [retry])
 
     def field(self, component, variable, **props):
         props["modelValue"] = {"$type": "variable", "name": variable}
@@ -1062,7 +1107,7 @@ class _Page:
                              _page_url("change", "request.data.linked_eco"),
                              visibilityCondition="request.data?.linked_eco")
         reject = self.box([
-            self.field("Textarea", "reason", placeholder="Why is it rejected?"),
+            self.field("Textarea", "reason", label="Reason for rejection"),
             self.box([self.button("Reject", "subtle", REJECT_REQUEST)], direction="row"),
         ], extra={"visibilityCondition": _can("Reject")})
         return [back, failed, head, *sections, change, reject]
@@ -1204,8 +1249,14 @@ class _Page:
         back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         failed = self.load_error(
             "subject", "Could not load this document. It may not exist, or you may not see it.")
-        head = fact("{{ subject.data?.title }}, version {{ subject.data?.version }} · "
-                    "{{ subject.data?.state }}", "subject.data", "text-lg", INK)
+        head = self.box([
+            fact("{{ subject.data?.title }}, version {{ subject.data?.version }}",
+                 "subject.data", "text-lg", INK),
+            self.block("Badge", {"label": "{{ subject.data?.state }}", "variant": "subtle",
+                                 "theme": "{{ subject.data?.state === 'Released' ? 'green' : "
+                                          "'gray' }}"}),
+        ], direction="row", alignItems="center", flexWrap="wrap",
+            extra={"visibilityCondition": "subject.data"})
         part = fact("{{ subject.data?.part }}", "subject.data?.part")
         file = self.box([
             fact("{{ subject.data?.file_name }}", "subject.data", "text-base", INK),
@@ -1226,21 +1277,18 @@ class _Page:
 
     def share_body(self):
         def choose(label, variable, options):
-            return [self.text(label, "text-sm", MUTED),
-                    self.block("Select", {"options": options, "modelValue": {
-                        "$type": "variable", "name": variable}}, {"width": "100%"})]
+            return self.field("Select", variable, label=label, options=options)
 
         back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
         form = self.box([
-            *choose("Released part", "item_revision", "{{ options.data?.parts || [] }}"),
-            *choose("Supplier user", "supplier", "{{ options.data?.suppliers || [] }}"),
-            self.text("Note (optional)", "text-sm", MUTED),
-            self.field("Textarea", "notes"),
-        ], extra={"visibilityCondition": "options.data"})
-        nobody = self.text(
-            "No user has the PLM Supplier role. Ask an administrator to add one.", color=MUTED,
-            visibilityCondition="options.data && !options.data.suppliers.length")
+            choose("Released part", "item_revision", "{{ options.data?.parts || [] }}"),
+            choose("Supplier user", "supplier", "{{ options.data?.suppliers || [] }}"),
+            self.field("Textarea", "notes", label="Note (optional)"),
+        ], gap="16px", maxWidth="576px", extra={"visibilityCondition": "options.data"})
+        nobody = self.alert(
+            "No user has the PLM Supplier role. Ask an administrator to add one.", "amber",
+            "options.data && !options.data.suppliers.length")
         holders = self.text("Already shared with {{ preview.data?.shared_with?.join(', ') }}",
                             "text-sm", MUTED,
                             visibilityCondition="preview.data?.shared_with?.length")
@@ -1338,61 +1386,68 @@ class _Page:
             return self.button(value, "ghost", argument, size="sm", **extra)
         return self.text(value, "text-sm", MUTED, **extra)
 
-    def columns(self, columns, filled, **extra):
-        """One line of a table. On phones the cells wrap under the first one."""
-        out = []
-        for i, (label, width, cells) in enumerate(columns):
-            if filled:
-                parts = [self.cell(*cell) for cell in cells]
-                if i and cells[0][0] != "badge":  # the header is hidden on phones
-                    parts.insert(0, self.text(label, "text-sm", FAINT, styles={"display": "none"},
-                                              mobileStyles={"display": "block"}))
-            else:
-                parts = [self.text(label, "text-sm", MUTED)]
-            first = not i
-            out.append(self.box(
-                parts, gap="2px", alignItems="flex-start",
-                direction="column" if first or not filled else "row",
-                extra={"mobileStyles": dict({"flex": "0 0 100%" if first else "0 0 auto",
-                                             "width": "100%" if first else "auto"},
-                                            **({} if first else {"alignItems": "center",
-                                                                 "gap": "6px"}))},
-                flex="%d 1 %s" % (2 if first else 1, width) if first else "0 0 %s" % width,
-                width="auto", minWidth="0px"))
-        return self.box(out, direction="row", alignItems="center", gap="12px", **extra)
-
     def table(self, spec):
-        head = self.columns(
-            spec["columns"], False, extra={"mobileStyles": {"display": "none"}},
-            padding="6px 8px", borderRadius="8px", backgroundColor="var(--surface-gray-2)")
-        row = self.columns(
-            spec["columns"], True, extra={"mobileStyles": {"flexWrap": "wrap"}},
-            padding="8px", borderStyle="solid", borderWidth="0px", borderBottomWidth="1px",
-            borderColor="var(--outline-gray-1)")
-        rows = self.repeater(spec["items"], spec["key"], row,
-                             visibilityCondition="%s?.length" % spec["items"])
-        rows["baseStyles"]["gap"] = "0px"
-        return [self.box([head], extra={"visibilityCondition": "%s?.length" % spec["items"]}), rows]
+        """Studio's List. On phones each row is a card, its cells wrapped under the first."""
+        header = self.block(
+            "ListHeader",
+            styles={"backgroundColor": "var(--surface-gray-2)", "borderRadius": "8px",
+                    "padding": "0px 8px"},
+            children=[self.block("ListHeaderCell", children=[self.text(label, "text-sm", MUTED)])
+                      for label, _, _ in spec["columns"]],
+            mobileStyles={"display": "none"})
+        row = self.block(
+            "ListRow", {"value": "{{ value }}"}, {"padding": "0px 8px", "minHeight": "40px"},
+            children=[self.list_cell(i, *column) for i, column in enumerate(spec["columns"])],
+            mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
+                          "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
+                          "borderColor": "var(--outline-gray-1)", "height": "auto"})
+        rows = self.block(
+            "ListRows", {"items": "{{ %s || [] }}" % spec["items"], "rowKey": spec["key"]},
+            componentSlots={"default": {"slotName": "default", "slotContent": [_as_item(row)]}})
+        tracks = ["minmax(0, 1fr)"] + [width for _, width, _ in spec["columns"][1:]]
+        return self.block("List", {"columns": tracks, "rowHeight": 40}, {"width": "100%"},
+                          [header, rows], visibilityCondition="%s?.length" % spec["items"])
+
+    def list_cell(self, index, label, width, cells):
+        parts = [self.cell(*cell) for cell in cells]
+        if not index:
+            parts = self.box(parts, gap="2px", alignItems="flex-start", minWidth="0px")
+            return self.block("ListCell", children=[parts],
+                              mobileStyles={"flex": "0 0 100%", "width": "100%"})
+        if cells[0][0] != "badge":  # the header is hidden on phones
+            parts.insert(0, self.text(label, "text-sm", FAINT, styles={"display": "none"},
+                                      mobileStyles={"display": "block"}))
+        return self.block("ListCell", styles={"gap": "6px", "flexWrap": "wrap"}, children=parts)
 
     def listing(self, spec):
         source, items = spec["source"], spec["items"]
         if "columns" in spec:
-            body = self.table(spec)
+            body = [self.table(spec)]
         else:
             body = [self.repeater(items, spec["key"], self.card(spec),
                                   visibilityCondition="%s?.length" % items)]
         return self.box([
             self.text(spec["title"], "text-lg", styles={"fontWeight": "600"}),
-            self.text("Loading…", color=FAINT,
-                      visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
+            self.block("Spinner", styles={"width": "16px", "height": "16px", "color": FAINT},
+                       visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
             *body,
-            self.text(spec["empty"], color=FAINT,
-                      visibilityCondition="%s.fetched && !%s?.length" % (source, items)),
-            self.text("Could not load this list. Reload the page to try again.",
-                      color="var(--ink-red-5)", visibilityCondition="%s.error" % source),
-            self.button("Try again", "outline", "%s.reload()" % source,
-                        visibilityCondition="%s.error" % source),
+            self.empty_state(spec["empty"], "%s.fetched && !%s?.length" % (source, items)),
+            self.list_error(source),
         ])
+
+    def empty_state(self, message, condition):
+        icon = self.block("Icon", {"icon": "lucide-inbox"},
+                          {"width": "20px", "height": "20px", "color": FAINT})
+        return self.box([icon, self.text(message, "text-sm", MUTED)], alignItems="center",
+                        padding="24px 0px", extra={"visibilityCondition": condition})
+
+    def list_error(self, source):
+        retry = self.button("Try again", "outline", "%s.reload()" % source)
+        return self.block(
+            "Alert", {"title": "Could not load this list. Reload the page to try again.",
+                      "theme": "red", "dismissible": False},
+            componentSlots={"actions": {"slotName": "actions", "slotContent": [retry]}},
+            visibilityCondition="%s.error" % source)
 
     def count_strip(self, cards):
         cells = []
@@ -1445,21 +1500,29 @@ class _Page:
         """Side bar, then the page header with the page's actions above the body."""
         narrow = {"mobileStyles": {"padding": "16px 12px"}}
         title = self.text(heading, "text-xl", styles={"fontWeight": "600"})
-        buttons = self.box([self.button("Sign out", "ghost", SIGN_OUT), *actions],
+        # On phones the side bar is off, and this is the way out.
+        sign_out = self.button("Sign out", "ghost", SIGN_OUT, baseStyles={"display": "none"},
+                               mobileStyles={"display": "inline-flex"})
+        buttons = self.box([sign_out, *actions],
                            direction="row", flexWrap="wrap", justifyContent="flex-end",
-                           width="auto")
+                           width="auto", margin="0 0 0 auto")
         header = [title, buttons]
         body = [self.text(hint, "text-sm", MUTED), *body]
         main = [
-            self.box(header, direction="row", justifyContent="space-between", alignItems="center",
-                     extra=narrow, padding="12px 20px", borderBottomWidth="1px",
-                     borderStyle="solid", borderTopWidth="0px", borderLeftWidth="0px",
-                     borderRightWidth="0px", borderColor="var(--outline-gray-1)"),
+            self.block("header", children=header, mobileStyles={"padding": "8px 12px"}, styles={
+                "display": "flex", "flexDirection": "row", "justifyContent": "space-between",
+                "alignItems": "center", "gap": "8px", "width": "100%", "minHeight": "48px",
+                # The column scrolls: without these the header is squeezed and its buttons
+                # spill over the hint. On a phone they wrap below the title instead.
+                "flexShrink": 0, "flexWrap": "wrap",
+                "padding": "8px 20px", "borderStyle": "solid", "borderWidth": "0px 0px 1px 0px",
+                "borderColor": "var(--outline-gray-1)"}),
             self.box(body, gap="24px", extra=narrow, maxWidth="1200px", margin="0 auto",
-                     padding="24px 20px 48px"),
+                     padding="24px 20px 48px", flexShrink=0),
         ]
         children = [
             self.sidebar(current),
+            self.tab_bar(current),
             # The room at the bottom keeps the phone's bar off the last card.
             self.box(main, gap="0px", extra={"mobileStyles": {"paddingBottom": "64px"}},
                      flex="1 1 0", minWidth="0px", height="100%", overflowY="auto"),
@@ -1716,24 +1779,37 @@ def _record(title, page_name, route, tree, resources, variables):
              "resource_type": "API Resource", "url": API + method, "method": "GET",
              "params": json.dumps(params) if params else None, "auto": 1}
             for i, (name, (method, params)) in enumerate(
-                dict(resources, nav=("common.get_navigation", None)).items(), 1)],
+                dict(resources, nav=("common.get_navigation", None),
+                     whoami=("common.get_user_name", None)).items(), 1)],
         "variables": [
             {"doctype": "Studio Page Variable", "idx": i, "variable_name": name,
              "variable_type": kind,
              "initial_value": json.dumps(value) if kind == "String" else value}
             for i, (name, kind, value) in enumerate(
-                variables + [("mini", "String", "")], 1)],
+                variables, 1)],
     }
 
 
 def _icon_classes():
     """Studio's Tailwind build makes CSS only for class names it reads under studio/,
     and the side bar gets its icon names from the API at run time."""
-    names = "".join('  "%s",\n' % name for name in sorted(set(persona.NAV_ICONS.values())))
+    icons = set(persona.NAV_ICONS.values()) | {"lucide-layers", "lucide-log-out"}
+    names = "".join('  "%s",\n' % name for name in sorted(icons))
     return ("// Copyright (c) 2026, Hybrowlabs and contributors\n"
             "// License: GNU Affero General Public License v3.0 or later. See LICENSE.\n"
             "// Generated by scripts/build_studio.py. Tailwind reads this list; nothing imports it.\n"
             "export default [\n" + names + "]\n")
+
+
+PAGE_SCRIPT = """// Copyright (c) 2026, Hybrowlabs and contributors
+// License: GNU Affero General Public License v3.0 or later. See LICENSE.
+// Generated by scripts/build_studio.py. Event scripts see only what a page script returns.
+import { dialog } from "frappe-ui"
+
+export default function setup() {
+	return { dialog }
+}
+"""
 
 
 def files():
@@ -1755,5 +1831,8 @@ def files():
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}
+    for path, record in records.items():
+        if "dialog.confirm(" in written[path]:
+            written[path[:-len("json")] + "ts"] = PAGE_SCRIPT
     written["studio/%s/icon_classes.js" % APP] = _icon_classes()
     return written

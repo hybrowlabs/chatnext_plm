@@ -4,7 +4,7 @@
 import unittest
 
 from tests.test_part_page import page_of
-from tests.test_studio_app import blocks, scripts
+from tests.test_studio_app import blocks, scripts, sources
 
 
 class Screen(unittest.TestCase):
@@ -13,7 +13,7 @@ class Screen(unittest.TestCase):
     def setUp(self):
         self.page = page_of(self.name)
         self.all = list(blocks(self.page))
-        self.data = [b["componentProps"]["data"] for b in self.all if b["componentName"] == "Repeater"]
+        self.data = sources(self.all)
         self.resources = {r["resource_name"]: (r["url"], r.get("params")) for r in self.page["resources"]}
 
     def button(self, label):
@@ -25,7 +25,7 @@ class TestToday(Screen):
     name = "plm-manager-home"
 
     def opens(self, path, field):
-        script = "'/plm/%s/' + encodeURIComponent(dataItem.%s)" % (path, field)
+        script = "'/plm/%s/' + encodeURIComponent(item.%s)" % (path, field)
         return [b for b in self.all
                 if script in str(b.get("componentEvents", {}).get("click", {}).get("script"))]
 
@@ -69,7 +69,7 @@ class TestRelease(Screen):
         button = self.button("Release now")
         self.assertEqual(button["visibilityCondition"], "preview.data?.can_release")
         script = button["componentEvents"]["click"]["script"]
-        self.assertTrue(script.startswith("if (window.confirm("))
+        self.assertTrue(script.startswith("dialog.confirm("))
         for part in ("frappe.model.workflow.apply_workflow", "doctype: 'PLM ECO'",
                      "action: 'Release'", "preview.reload()"):
             self.assertIn(part, script)

@@ -10,7 +10,7 @@ import unittest
 
 from chatnext_plm.logic import persona, studio_pages
 from tests.fake_frappe import FrappeTest
-from tests.test_studio_app import blocks, pages, scripts
+from tests.test_studio_app import blocks, pages, scripts, sources
 
 
 def page_of(key):
@@ -31,9 +31,36 @@ def labels(page):
 
 
 class TestPhoneLayout(unittest.TestCase):
-    def test_no_fixed_column_tables(self):
+    def test_a_row_is_a_card_on_a_phone(self):
         for page in pages().values():
-            self.assertFalse(named(page, "List"), page["page_name"])
+            for table in named(page, "List"):
+                header, rows = table["children"]
+                row, = rows["componentSlots"]["default"]["slotContent"]
+                self.assertEqual(header["mobileStyles"]["display"], "none", page["page_name"])
+                self.assertEqual((row["mobileStyles"]["display"], row["mobileStyles"]["flexWrap"]),
+                                 ("flex", "wrap"), page["page_name"])
+
+    def test_tables_are_studio_lists_with_a_track_for_each_cell(self):
+        tables = [t for page in pages().values() for t in named(page, "List")]
+        self.assertTrue(tables)
+        for table in tables:
+            header, rows = table["children"]
+            self.assertEqual((header["componentName"], rows["componentName"]),
+                             ("ListHeader", "ListRows"))
+            row, = rows["componentSlots"]["default"]["slotContent"]
+            tracks = table["componentProps"]["columns"]
+            self.assertEqual(tracks[0], "minmax(0, 1fr)")
+            self.assertEqual(row["componentName"], "ListRow")
+            self.assertEqual(len(tracks), len(header["children"]))
+            self.assertEqual(len(tracks), len(row["children"]))
+            self.assertEqual({c["componentName"] for c in row["children"]}, {"ListCell"})
+            # ListRows calls the row `item`; `dataItem` is only a Repeater's.
+            self.assertNotIn("dataItem", str(row))
+
+    def test_list_states_use_the_built_in_components(self):
+        page = page_of("admin")
+        self.assertTrue(named(page, "Spinner"))
+        self.assertTrue([a for a in named(page, "Alert") if a["componentProps"]["theme"] == "red"])
 
     def test_every_page_tightens_its_gutters_on_a_phone(self):
         for page in pages().values():
@@ -74,7 +101,7 @@ class TestDocumentControllerHome(unittest.TestCase):
         page = named_page("plm-document-release")
         self.assertIn("Release", labels(page))
         (release,) = [s for s in scripts(page) if "chatnext_plm.api.doccontrol.release'" in s]
-        self.assertIn("window.confirm", release)
+        self.assertIn("dialog.confirm(", release)
 
     def test_shares_the_current_revision_with_a_supplier_left_behind(self):
         self.assertIn("chatnext_plm.api.doccontrol.share'", self.scripts)
@@ -112,7 +139,7 @@ class TestActingOnThePage(unittest.TestCase):
 
     def test_controller_releases_a_lock_after_confirming(self):
         self.check("doccontrol", "Release lock", "doccontrol.force_release_lock")
-        self.assertIn("window.confirm", " ".join(scripts(page_of("doccontrol"))))
+        self.assertIn("dialog.confirm(", " ".join(scripts(page_of("doccontrol"))))
 
     def test_admin_retries_a_sync(self):
         self.check("admin", "Retry", "admin.retry_sync")
@@ -127,15 +154,26 @@ class TestActingOnThePage(unittest.TestCase):
             for script in scripts(page):
                 if "call('chatnext_plm." in script:
                     for resource in page["resources"]:
-                        if resource["resource_name"] == "nav":  # no action changes the menu
+                        if resource["resource_name"] in ("nav", "whoami"):  # no action changes the side bar
                             continue
                         self.assertIn("%s.reload()" % resource["resource_name"], script, who.key)
+
+
+class TestAdminHome(unittest.TestCase):
+    def test_failed_syncs_are_a_table_with_a_retry_on_each_row(self):
+        table, = named(page_of("admin"), "List")
+        header, rows = table["children"]
+        self.assertEqual([t["componentProps"]["text"] for t in named({"blocks": [header]}, "TextBlock")],
+                         ["Record", "What went wrong", "Last tried", "Action"])
+        retry, = named({"blocks": [rows]}, "Button")
+        self.assertEqual(retry["componentProps"]["label"], "Retry")
+        self.assertIn("admin.retry_sync", retry["componentEvents"]["click"]["script"])
 
 
 class TestSupplierGroups(unittest.TestCase):
     def test_open_parts_and_confirmed_parts_are_separate_counted_lists(self):
         page = page_of("supplier")
-        data = [b["componentProps"]["data"] for b in named(page, "Repeater")]
+        data = sources(blocks(page))
         self.assertIn("{{ parts.data?.filter((p) => !p.acknowledged) || [] }}", data)
         self.assertIn("{{ parts.data?.filter((p) => p.acknowledged) || [] }}", data)
         texts = " ".join(b["componentProps"]["text"] for b in named(page, "TextBlock"))
@@ -156,7 +194,7 @@ class TestSupplierPartScreen(unittest.TestCase):
         conditions = [b.get("visibilityCondition") for b in blocks(self.page)]
         self.assertIn("selected", conditions)
         self.assertIn("!selected", conditions)
-        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["selected", "mini"])
+        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["selected"])
 
     def test_every_confirm_button_names_the_revision(self):
         confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")
