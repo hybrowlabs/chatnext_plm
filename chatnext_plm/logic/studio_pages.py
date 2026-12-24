@@ -498,6 +498,31 @@ def _document_call(method):
             % (API, method))
 
 
+ADD_DOCUMENT = (
+    "call('%sengineer.add_document', {item_revision: route.params.name, title: title.value, "
+    "doc_type: doc_type.value, usage: usage.value})"
+    ".then((name) => { window.location.assign('/%s/document/' + encodeURIComponent(name)) })"
+    ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))" % (API, APP))
+DOCUMENT_TYPES = ("Drawing", "Specification", "Procedure", "Other")
+
+
+FAILED = "toast.error(e.messages?.[0] || 'That did not work. Try again.')"
+# Nothing brings a revision back from these.
+PART_ACTION = (
+    "if (!['Cancel', 'Obsolete'].includes(dataItem.action) || "
+    "window.confirm(dataItem.action + ' this revision? This cannot be undone.')) { "
+    "call('%sengineer.apply_part_action', {name: route.params.name, action: dataItem.action})"
+    ".then(() => part.reload()).catch((e) => %s) }" % (API, FAILED))
+NEW_REVISION = (
+    "call('chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision.new_revision', "
+    "{source: route.params.name})"
+    ".then((name) => { window.location.assign('/%s/part/' + encodeURIComponent(name)) })"
+    ".catch((e) => %s)" % (APP, FAILED))
+COPY_BOM = (
+    "call('chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom.copy_previous', "
+    "{item_revision: route.params.name}).then(() => bom.reload()).catch((e) => %s)" % FAILED)
+
+
 def _raise_change(submit):
     return ("if (!title.value.trim() || !eco_type.value || !reason.value.trim()) "
             "{ toast.error('Give a title, a change type and a reason') } else { "
@@ -828,7 +853,10 @@ class _Page:
             self.field("TextInput", "add_qty", type="number", size="lg"),
             self.listing(_components()),
         ], extra={"visibilityCondition": EDITABLE})
-        return [back, head, locked, self.listing(_bom_lines()), quantity, add]
+        copy = self.box(
+            [self.button("Copy previous BOM", "outline", COPY_BOM)], direction="row",
+            extra={"visibilityCondition": "bom.fetched && !bom.data?.name && bom.data?.previous"})
+        return [back, head, locked, copy, self.listing(_bom_lines()), quantity, add]
 
     def document_body(self):
         back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
@@ -860,6 +888,25 @@ class _Page:
         failed = self.load_error(
             "document", "Could not load this document. It may not exist, or you may not see it.")
         return [back, failed, head, take, upload, cancel, versions]
+
+    def add_document_body(self):
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        form = self.box([
+            self.field("TextInput", "title", placeholder="Title", size="lg"),
+            self.text("Type", "text-sm", MUTED), self.tabs("doc_type", DOCUMENT_TYPES),
+            self.text("Use on this part", "text-sm", MUTED),
+            self.tabs("usage", ("Primary", "Reference")),
+            self.box([self.button("Add and upload a file", "solid", ADD_DOCUMENT)],
+                     direction="row"),
+        ])
+        return [back, form]
+
+    def edit_part_body(self):
+        # Our own component, studio/plm/components/EditPartForm.vue.
+        form = self.block("EditPartForm", {"part": "{{ route.params.name }}"}, {"width": "100%"},
+                          isCustomVueComponent=True)
+        return [self.box([self.button("Back", "ghost", "window.history.back()")],
+                         direction="row"), form]
 
     def change_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -987,11 +1034,21 @@ class _Page:
                         visibilityCondition="part.data?.can_raise_change"),
             self.button("Raise change", "solid", _page_url("new-change", "route.params.name"),
                         visibilityCondition="part.data?.can_raise_change"),
-            self.button("Open in desk", "outline",
-                        "window.location.assign('/desk/plm-item-revision/' + "
-                        "encodeURIComponent(route.params.name))"),
+            self.button("Edit details", "outline", _page_url("edit-part", "route.params.name"),
+                        visibilityCondition="part.data?.can_raise_change"),
+            self.button("Add document", "outline",
+                        _page_url("add-document", "route.params.name"),
+                        visibilityCondition="part.data?.can_raise_change"),
         ], direction="row", flexWrap="wrap")
-        return [actions, failed, head, self.tabs("tab", PART_TABS)] + sections
+        moves = self.repeater("part.data?.actions?.map((a) => ({ action: a }))", "action",
+                              self.button("{{ dataItem.action }}", "outline", PART_ACTION),
+                              visibilityCondition="part.data?.actions?.length")
+        moves["baseStyles"].update(flexDirection="row", flexWrap="wrap")
+        revise = self.box([self.button("New revision", "solid", NEW_REVISION,
+                                       visibilityCondition="part.data?.can_revise")],
+                          direction="row")
+        return [actions, failed, head, moves, revise,
+                self.tabs("tab", PART_TABS)] + sections
 
     def release_body(self):
         actions = self.box([
@@ -1291,6 +1348,23 @@ def _document_record():
         {"document": ("engineer.get_document", {"name": "{{ route.params.name }}"})}, [])
 
 
+def _edit_part_record():
+    page = _Page()
+    blocks = page.shell("engineer", "Edit part", "Only a Draft revision can be changed.",
+                        page.edit_part_body())
+    return _record("Edit part", "plm-edit-part", "/edit-part/:name", blocks, {}, [])
+
+
+def _add_document_record():
+    page = _Page()
+    blocks = page.shell("engineer", "Add document", "Then upload its file and check it in.",
+                        page.add_document_body())
+    return _record(
+        "Add document", "plm-add-document", "/add-document/:name", blocks, {},
+        [("title", "String", ""), ("doc_type", "String", DOCUMENT_TYPES[0]),
+         ("usage", "String", "Primary")])
+
+
 def _change_record():
     page = _Page()
     blocks = page.shell("engineer", "Change", "Where it is and who has decided.",
@@ -1386,7 +1460,8 @@ def files():
     for page in [_page_record(who) for who in persona.PERSONAS] + [
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
-            _bom_editor_record(), _document_record(), _changes_record(), _sync_log_record()] + [
+            _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
+            _changes_record(), _sync_log_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}
