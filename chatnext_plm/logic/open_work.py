@@ -28,19 +28,32 @@ def open_eco_rows(ecos, now):
     return sorted(rows, key=lambda r: (-r["age_days"], r["eco"]))
 
 
-def superseded_work_orders(work_orders, erp_bom_to_plm, plm_bom_state):
-    """Open Work Orders built from an ERPNext BOM whose PLM BOM is Obsolete.
+def superseded_boms(boms, revisions):
+    """Names of the PLM BOMs that are Obsolete, or whose revision has been replaced.
+
+    boms: [{name, state, item_revision}]
+    revisions: every revision of their parts, [{name, part_number, state}]
+    """
+    released = {r["part_number"] for r in revisions if r["state"] == "Released"}
+    replaced = {r["name"] for r in revisions
+                if r["state"] == "Obsolete" and r["part_number"] in released}
+    return {b["name"] for b in boms
+            if b["state"] == "Obsolete" or b.get("item_revision") in replaced}
+
+
+def superseded_work_orders(work_orders, erp_bom_to_plm, superseded):
+    """Open Work Orders built from the ERPNext BOM of a superseded PLM BOM.
 
     work_orders: [{name, production_item, bom_no, status, qty}]
     erp_bom_to_plm: {erpnext BOM name: PLM BOM name}
-    plm_bom_state: {PLM BOM name: state}
+    superseded: names of PLM BOMs, see superseded_boms
     """
     rows = []
     for wo in work_orders:
         if wo.get("status") not in OPEN_WORK_ORDER_STATUSES:
             continue
         plm = erp_bom_to_plm.get(wo.get("bom_no"))
-        if plm and plm_bom_state.get(plm) == "Obsolete":
+        if plm in superseded:
             rows.append({"work_order": wo["name"], "production_item": wo.get("production_item"),
                          "bom_no": wo["bom_no"], "plm_bom": plm, "status": wo["status"],
                          "qty": wo.get("qty")})

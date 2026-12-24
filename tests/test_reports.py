@@ -70,6 +70,20 @@ class TestReports(FrappeTest):
         _, data = self.report("plm_superseded_bom_work_orders").execute()
         self.assertEqual([r["work_order"] for r in data], ["W1"])
 
+    def test_superseded_work_orders_include_the_other_boms_of_a_replaced_revision(self):
+        self.frappe.tables.update({
+            "Work Order": [{"name": "W1", "bom_no": "BOM-1", "status": "In Process"},
+                           {"name": "W2", "bom_no": "BOM-2", "status": "In Process"}],
+            "BOM": [{"name": "BOM-1", "plm_bom": "PLANT"}, {"name": "BOM-2", "plm_bom": "RETIRED"}],
+            # Both stay Released; only P has a newer revision to move to.
+            "PLM BOM": [{"name": "PLANT", "state": "Released", "item_revision": "P-A"},
+                        {"name": "RETIRED", "state": "Released", "item_revision": "Q-A"}],
+            "PLM Item Revision": [{"name": "P-A", "part_number": "P", "state": "Obsolete"},
+                                  {"name": "P-B", "part_number": "P", "state": "Released"},
+                                  {"name": "Q-A", "part_number": "Q", "state": "Obsolete"}]})
+        _, data = self.report("plm_superseded_bom_work_orders").execute()
+        self.assertEqual([r["work_order"] for r in data], ["W1"])
+
 
 if __name__ == "__main__":
     unittest.main()
