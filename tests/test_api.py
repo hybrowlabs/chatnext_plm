@@ -42,6 +42,12 @@ class TestAdminApi(FrappeTest):
         with self.assertRaises(ValueError):
             self.api.retry_sync("PLM BOM", "B1")
 
+    def test_a_release_made_while_sync_was_off_can_be_synced(self):
+        self.bom.update(sync_status="Not Synced", sync_attempts=0, state="Released")
+        self.api.retry_sync("PLM BOM", "B1")
+        self.assertEqual(self.bom["sync_status"], "Queued")
+        self.assertEqual(self.frappe.enqueued[0]["name"], "B1")
+
     def test_only_administrators_and_managers(self):
         self.frappe.roles = ["PLM Engineer"]
         with self.assertRaises(self.frappe.PermissionError):

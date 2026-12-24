@@ -72,6 +72,12 @@ def would_create_cycle(structure, parent, component):
     return False
 
 
+def per_unit(lines, quantity):
+    """Lines of a BOM that makes ``quantity`` units, restated for one unit (0 or unset is 1)."""
+    made = float(quantity or 1)
+    return [dict(line, qty=float(line.get("qty") or 0) / made) for line in lines]
+
+
 def explode(structure, root, qty=1.0, max_depth=50):
     """Multi-level explosion. Returns rows {component, level, qty, parent}
     in depth-first order; qty is the total for the requested root quantity,
@@ -139,7 +145,7 @@ def where_used(structure, target, multi_level=True):
 
 
 # What an author sets on a BOM line.
-LINE_FIELDS = ("sequence", "component_type", "component", "qty", "uom", "scrap_percent",
+LINE_FIELDS = ("sequence", "find_number", "bom_line_id", "component_type", "component", "qty", "uom", "scrap_percent",
                "reference_designator", "is_phantom", "notes")
 
 
@@ -148,7 +154,7 @@ def diff_lines(old_lines, new_lines):
     added, removed, changed (each change lists field deltas).
     Duplicate components are summed by qty and otherwise first-wins.
     """
-    fields = ("qty", "uom", "scrap_percent", "reference_designator", "is_phantom")
+    fields = ("qty", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number")
 
     def index(lines):
         out = {}
@@ -158,6 +164,9 @@ def diff_lines(old_lines, new_lines):
                 out[c]["qty"] = float(out[c].get("qty") or 0) + float(l.get("qty") or 0)
             else:
                 out[c] = dict(l)
+        for line in out.values():
+            # rounded after adding up, so float error does not show as a difference
+            line["qty"] = round(float(line.get("qty") or 0), 9)
         return out
 
     a, b = index(old_lines), index(new_lines)
@@ -217,10 +226,10 @@ def describe_diff(diff):
             return "%.15g" % v
         return v or "none"
 
-    out = ["%s %s: qty %s" % (kind, line["component"], value(float(line.get("qty") or 0)))
+    out = ["%s %s: qty per unit %s" % (kind, line["component"], value(float(line.get("qty") or 0)))
            for kind, key in (("Added", "added"), ("Removed", "removed")) for line in diff[key]]
     for change in diff["changed"]:
-        deltas = ", ".join("%s %s → %s" % (f.replace("_", " "), value(d["from"]), value(d["to"]))
+        deltas = ", ".join("%s %s → %s" % ("qty per unit" if f == "qty" else f.replace("_", " "), value(d["from"]), value(d["to"]))
                            for f, d in change["changes"].items())
         out.append("Changed %s: %s" % (change["component"], deltas))
     return out

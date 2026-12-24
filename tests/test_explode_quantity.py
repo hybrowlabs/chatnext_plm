@@ -1,0 +1,53 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""Explode divides line quantities by the number of units each BOM makes."""
+
+import sys
+import types
+import unittest
+
+from tests.fake_frappe import FrappeTest, Row
+
+
+class Line(Row):
+    """A child row."""
+
+    def as_dict(self):
+        return Row(self)
+
+
+class TestExplodeQuantity(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        model = types.ModuleType("frappe.model")
+        document = types.ModuleType("frappe.model.document")
+        document.Document = object
+        sys.modules.update({"frappe.model": model, "frappe.model.document": document})
+        self.controller = self.load("chatnext_plm.doctype.plm_bom.plm_bom")
+        self.frappe.roles = ["PLM Engineer"]
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "BOM-A", "item_revision": "A", "bom_type": "Manufacturing", "state": "Released"},
+            {"name": "BOM-S", "item_revision": "S", "bom_type": "Manufacturing", "state": "Released"}]
+        self.frappe.tables["PLM BOM Line"] = [self.line("BOM-A", "S", 20), self.line("BOM-S", "P", 8)]
+
+    def line(self, parent, component, qty):
+        return {"parent": parent, "parenttype": "PLM BOM", "component": component, "qty": qty, "idx": 1}
+
+    def explode(self, root_quantity, sub_quantity, qty=1):
+        self.frappe.tables["PLM BOM"][1]["quantity"] = sub_quantity
+        doc = Row(item_revision="A", quantity=root_quantity, lines=[Line(self.line("BOM-A", "S", 20))],
+                  check_permission=lambda ptype: None)
+        self.frappe.get_doc = lambda doctype, name: doc
+        return [(r["component"], r["qty"]) for r in self.controller.explode("BOM-A", qty)]
+
+    def test_totals_are_per_unit_of_the_item_at_every_level(self):
+        self.assertEqual(self.explode(10, 4), [("S", 2.0), ("P", 4.0)])
+        self.assertEqual(self.explode(10, 4, qty=5), [("S", 10.0), ("P", 20.0)])
+
+    def test_a_bom_without_a_quantity_makes_one_unit(self):
+        self.assertEqual(self.explode(None, 0), [("S", 20.0), ("P", 160.0)])
+
+
+if __name__ == "__main__":
+    unittest.main()

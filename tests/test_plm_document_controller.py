@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """Exercise the PLM Document controller against a minimal stub of ``frappe``."""
+import copy
 import importlib
 import sys
 import types
@@ -21,6 +22,7 @@ def _install_stub(roles, user):
     frappe.PermissionError = PermissionError
     frappe.get_roles = lambda u=None: roles
     frappe.whitelist = lambda *a, **k: (lambda fn: fn)
+    frappe.get_hooks = lambda name: []
     frappe._ = lambda s: s
 
     def throw(msg, exc=None):
@@ -28,6 +30,7 @@ def _install_stub(roles, user):
 
     frappe.throw = throw
     frappe.mail = []
+    frappe.locked = []
     frappe.sendmail = lambda **message: frappe.mail.append(message)
 
     # One File per path; "mine" decides whether the caller may read it.
@@ -61,6 +64,13 @@ def _install_stub(roles, user):
         def check_permission(self, ptype):
             pass
 
+        def reload(self):
+            # What the database holds, for tests that pass a record the browser altered.
+            stored = getattr(frappe, "stored", {}).get(self.__dict__.get("name"), {})
+            self.__dict__.update(copy.deepcopy(stored))
+            if getattr(self.flags, "for_update", False):
+                frappe.locked.append(self.name)
+
         def save(self):
             self.saved += 1
 
@@ -75,6 +85,8 @@ def _install_stub(roles, user):
                         "frappe.model.document": document, "frappe.utils": utils})
     # ``from package import module`` reads the package attribute before sys.modules.
     sys.modules.pop("chatnext_plm.notifications", None)
+    sys.modules.pop("chatnext_plm.extensions", None)
+    vars(sys.modules.get("chatnext_plm", frappe)).pop("extensions", None)
     sys.modules.pop("chatnext_plm.chatnext_plm.notifications", None)
     for name in ("cad_files", "version_files"):
         sys.modules.pop("chatnext_plm.integration." + name, None)
@@ -94,6 +106,34 @@ class TestPLMDocumentController(unittest.TestCase):
         base = dict(name="PLMDOC-1", state="Draft", checked_out_by=None, versions=[], version=0)
         base.update(kw)
         return mod.PLMDocument(**base)
+
+    def test_actions_work_on_the_stored_record_not_the_one_the_browser_sent(self):
+        mod = _install_stub(["PLM Engineer"], "eng@example.com")
+        stored = dict(state="Draft", checked_out_by=None, versions=[], version=0,
+                      external_visible=0)
+        sys.modules["frappe"].stored = {"PLMDOC-1": stored}
+        forged = dict(state="Released", external_visible=1, versions=[_Row(version=9)], version=9)
+        calls = (("check_out", ()), ("check_in", ("/files/a.pdf",)), ("undo_check_out", ()))
+        for action, args in calls:
+            stored["checked_out_by"] = None if action == "check_out" else "eng@example.com"
+            doc = self._doc(mod, __islocal=1, **forged)
+            getattr(doc, action)(*args)
+            self.assertNotIn("__islocal", vars(doc), action)
+            self.assertEqual((doc.state, doc.external_visible), ("Draft", 0), action)
+            self.assertNotIn(9, [v.version for v in doc.versions], action)
+
+    def test_a_forged_lock_or_state_opens_no_action(self):
+        mod = _install_stub(["PLM Document Controller"], "eng@example.com")
+        sys.modules["frappe"].stored = {"PLMDOC-1": dict(
+            state="Draft", checked_out_by="other@example.com", versions=[], version=0)}
+        for action, forged in (("release", dict(checked_out_by=None, versions=[_Row(version=1)])),
+                               ("make_obsolete", dict(state="Released")),
+                               ("revise", dict(state="Released"))):
+            doc = self._doc(mod, **forged)
+            sys.modules["frappe"].has_permission = lambda *a, **k: True
+            with self.assertRaises(_Throw, msg=action):
+                getattr(doc, action)()
+            self.assertEqual(doc.saved, 0, action)
 
     def test_full_cycle(self):
         mod = _install_stub(["PLM Engineer"], "eng@example.com")

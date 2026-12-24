@@ -11,10 +11,12 @@ name and raises on failure. Policy lives in chatnext_plm.logic.sync_queue / drif
 import frappe
 from frappe.utils import now_datetime
 
+from chatnext_plm import extensions
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.logic import drift, sync, sync_queue
 
 SYNCED_DOCTYPES = {"PLM Item Revision": "Item", "PLM BOM": "BOM"}
+TARGET_FIELDS = {"PLM Item Revision": "erpnext_item", "PLM BOM": "erpnext_bom"}
 RETRY_BATCH = 50
 SAVEPOINT = "plm_sync"
 
@@ -55,6 +57,8 @@ def run_one(doctype, name):
 		if isinstance(res, dict) and res.get("action") == "blocked":
 			# Handlers report blocked plans by return value rather than raising.
 			error = "; ".join(res.get("errors") or ["Sync blocked"])
+		else:
+			extensions.after_sync(doctype, name, frappe.db.get_value(doctype, name, TARGET_FIELDS[doctype]))
 	except Exception as exc:
 		error = exc or "Sync failed"
 		frappe.db.rollback(save_point=SAVEPOINT)
@@ -100,12 +104,12 @@ def retry_due_syncs():
 
 @frappe.whitelist()
 def retry_sync(doctype, name):
-	"""Manager action: re-queue a Failed object and run it in the background."""
+	"""Manager action: queue a failed or never-synced release and run it in the background."""
 	if doctype not in SYNCED_DOCTYPES:
 		frappe.throw("Not a synced DocType")
 	frappe.has_permission(doctype, "write", name, throw=True)
-	status = frappe.db.get_value(doctype, name, "sync_status")
-	values = sync_queue.manual_retry(status, frappe.get_roles())
+	row = frappe.db.get_value(doctype, name, ["sync_status", "state"], as_dict=True)
+	values = sync_queue.manual_retry(row.sync_status, frappe.get_roles(), row.state)
 	frappe.db.set_value(doctype, name, values)
 	frappe.enqueue(run_one, doctype=doctype, name=name, enqueue_after_commit=True)
 	return values["sync_status"]

@@ -1,7 +1,6 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """CAD parsing (synthetic files), file access rules and viewer projection."""
-import base64
 import importlib
 import json
 import pathlib
@@ -149,6 +148,14 @@ class TestParsers(unittest.TestCase):
         self.assertLessEqual(len(out["geometry"]["triangles"]) // 9, cad.MAX_TRIANGLES)
 
 
+def _forget_extensions():
+    """It binds ``frappe`` on import, so a copy from another test's stub must go."""
+    sys.modules.pop("chatnext_plm.extensions", None)
+    package = sys.modules.get("chatnext_plm")
+    if package:
+        vars(package).pop("extensions", None)
+
+
 class TestFileAccess(unittest.TestCase):
     def setUp(self):
         self.files = {}
@@ -163,6 +170,10 @@ class TestFileAccess(unittest.TestCase):
         frappe.get_all = lambda dt, filters, pluck: [n for n in self.files]
         frappe.get_doc = lambda dt, name: self.files[name]
         frappe.log_error = lambda **k: None
+        frappe.db = types.SimpleNamespace(get_single_value=lambda *a: None)
+        frappe.whitelist = lambda *a, **k: (lambda f: f)
+        frappe.get_hooks = lambda name: []
+        _forget_extensions()
         self.saved = sys.modules.get("frappe")
         sys.modules["frappe"] = frappe
         sys.modules.pop("chatnext_plm.integration.cad_files", None)
@@ -225,12 +236,21 @@ class TestPreviewApi(unittest.TestCase):
         frappe.whitelist = lambda *a, **k: (lambda f: f)
         row = types.SimpleNamespace(version=1, file="/private/files/a.dxf", checked_in_by="eng")
         self.row = row
-        frappe.get_doc = lambda *a: types.SimpleNamespace(
+        document = types.SimpleNamespace(
             name="D1", version=1, versions=[row], check_permission=lambda p: None)
+        frappe.get_doc = lambda *a: types.SimpleNamespace(insert=lambda **k: None) if len(a) == 1 else document
+        frappe.session = types.SimpleNamespace(user="u@example.com")
+        frappe.local = types.SimpleNamespace(flags=types.SimpleNamespace())
+        frappe.utils = types.SimpleNamespace(now_datetime=lambda: None)
+        frappe.get_hooks = lambda name: []
+        _forget_extensions()
         guard = types.ModuleType("chatnext_plm.api.guard")
         guard.require_roles = lambda *roles: None
         files = types.ModuleType("chatnext_plm.integration.cad_files")
         files.read_version_file = lambda *a: self.data
+        package = importlib.import_module("chatnext_plm.integration")
+        self.real_files = package.__dict__.get("cad_files")
+        package.cad_files = files
         stubs = {"frappe": frappe, guard.__name__: guard, files.__name__: files}
         self.saved = {name: sys.modules.get(name) for name in [*stubs, "chatnext_plm.api.cad"]}
         sys.modules.update(stubs)
@@ -238,6 +258,11 @@ class TestPreviewApi(unittest.TestCase):
         self.api = importlib.import_module("chatnext_plm.api.cad")
 
     def tearDown(self):
+        package = sys.modules["chatnext_plm.integration"]
+        if self.real_files:
+            package.cad_files = self.real_files
+        else:
+            del package.cad_files
         for name, module in self.saved.items():
             sys.modules.pop(name, None)
             if module:
@@ -249,12 +274,13 @@ class TestPreviewApi(unittest.TestCase):
         self.data = _dxf([0, "3DFACE", 10, 0, 20, 0, 11, 1, 21, 0, 12, 0, 22, 1])
         self.assertNotIn("drawing", self.api.get_preview("D1"))
 
-    def test_3d_formats_return_the_file_for_the_browser(self):
+    def test_3d_formats_point_the_browser_at_the_download(self):
         stl = b"\0" * 80 + struct.pack("<I", 1) + struct.pack("<12fH", 0, 0, 1, *TRI, 0)
         row = self.row
         for name, data in (("a.stl", stl), ("a.step", STEP), ("a.glb", _glb({}))):
             row.file, self.data = "/private/files/" + name, data
-            self.assertEqual(base64.b64decode(self.api.get_preview("D1")["model"]), data)
+            self.assertEqual(self.api.get_preview("D1")["model"],
+                             "/api/method/chatnext_plm.api.cad.download_model?document=D1&version=1")
         row.file, self.data = "/private/files/a.obj", b"v 0 0 0\nv 1 0 0\nl 1 2"
         self.assertNotIn("model", self.api.get_preview("D1"))
 
