@@ -230,7 +230,7 @@ def _planner_tables():
          ("Work orders", "6rem", [_cell("text", "{{ dataItem.open_work_orders }}")]),
          ("On hand", "6rem", [_cell("text", "{{ dataItem.on_hand }} {{ dataItem.uom }}")]),
          ("Decision", "7rem", [_cell("badge", "{{ dataItem.disposition || 'Not decided' }}",
-                                     "{{ dataItem.disposition ? 'gray' : 'orange' }}")])],
+                                     "{{ dataItem.disposition ? 'gray' : 'amber' }}")])],
         "No pending change affects stock or production")
     upcoming = _table(
         "upcoming", "Upcoming releases", "upcoming.data",
@@ -335,7 +335,7 @@ def _supplier_table():
                          "? ', replaces ' + dataItem.previous_revision : '' }}")]),
          ("State", "8rem",
           [_cell("badge", "{{ dataItem.acknowledged ? 'Confirmed' : 'Confirm' }}",
-                 "{{ dataItem.acknowledged ? 'green' : 'orange' }}")]),
+                 "{{ dataItem.acknowledged ? 'green' : 'amber' }}")]),
          ("Shared", "8rem", [_cell("text", "{{ dataItem.shared_on }}")])],
         "Nothing is shared with you yet")
 
@@ -385,7 +385,7 @@ def _doccontrol_tables():
         [("Part", "12rem", [_cell("link", part, share)]), supplier,
          ("State", "9rem", [_cell("badge",
                                   "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
-                                  "{{ dataItem.acknowledged ? 'green' : 'orange' }}")])],
+                                  "{{ dataItem.acknowledged ? 'green' : 'amber' }}")])],
         "No part is shared with a supplier")
     return [to_release, dict(outdated, key="row"), checkouts, unconfirmed, unlinked, shares]
 
