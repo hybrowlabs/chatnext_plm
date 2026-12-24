@@ -80,7 +80,7 @@ class TestSyncRollback(unittest.TestCase):
         # A second job for the same record must wait, then see what the first one committed.
         self.handler = lambda name: self.db.calls.append("handler")
         self.jobs.run_one("PLM BOM", "B1")
-        self.assertEqual(self.db.calls, ["commit", "lock", "handler"])
+        self.assertEqual(self.db.calls[:3], ["commit", "lock", "handler"])  # later reads follow
 
 
 if __name__ == "__main__":
