@@ -1,0 +1,100 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""The daily drift check compares each synced ERPNext BOM with what the sync writes."""
+
+from tests.fake_frappe import NOW, FrappeTest, Row
+
+BOM = "PLM BOM"
+
+
+class TestBomDriftJob(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.logs = []
+        self.settings = {"scrap_sync_mode": "Reference Only", "float_precision": 3}
+        self.frappe.utils.now_datetime = lambda: NOW
+        self.frappe.db.get_single_value = lambda doctype, field: self.settings.get(field)
+
+        self.plm = Row(name="BOM-P-A", item_revision="P-A", bom_type="Manufacturing", quantity=2,
+                       state="Released", sync_status="Synced", erpnext_bom="BOM-P-001",
+                       lines=[{"component": "C-A", "qty": 3, "uom": "Nos", "scrap_percent": 10,
+                               "reference_designator": "R1", "is_phantom": 0, "sequence": 10}])
+        self.line = {"parent": "BOM-P-001", "item_code": "C", "qty": 3.0, "uom": "Nos",
+                     "plm_scrap_percent": 10.0, "plm_reference_designator": "R1", "plm_is_phantom": 0}
+        self.erp = {"name": "BOM-P-001", "item": "P", "plm_bom": "BOM-P-A", "docstatus": 1,
+                    "creation": "2026-01-01", "quantity": 2.0, "uom": "Nos", "is_active": 1,
+                    "is_default": 1, "plm_revision_label": "A"}
+        self.frappe.tables = {
+            "PLM Item Revision": [
+                {"name": "P-A", "part_number": "P", "revision": "A", "stock_uom": "Nos",
+                 "erpnext_item": "P"},
+                {"name": "C-A", "part_number": "C", "revision": "A", "erpnext_item": "C"}],
+            BOM: [self.plm], "BOM": [self.erp], "BOM Item": [self.line]}
+        self.frappe.get_doc = self.get_doc
+        self.jobs = self.load("sync_jobs")
+
+    def get_doc(self, doctype, name=None):
+        if isinstance(doctype, dict):
+            return Row(insert=lambda **kw: self.logs.append(doctype))
+        row = next(r for r in self.frappe.tables[doctype] if r["name"] == name)
+        return Row(row, as_dict=lambda: Row(row))
+
+    def check(self):
+        self.jobs.daily_drift_check()
+        return "; ".join(log["message"] for log in self.logs)
+
+    def test_a_bom_as_synced_is_not_drift(self):
+        self.assertEqual(self.check(), "")
+        self.assertEqual(self.plm["sync_status"], "Synced")
+
+    def test_every_compared_field_is_reported(self):
+        for where, field, value in [
+                (self.erp, "quantity", 1), (self.erp, "uom", "Kg"), (self.erp, "is_active", 0),
+                (self.erp, "is_default", 0), (self.erp, "plm_revision_label", "B"),
+                (self.line, "qty", 4), (self.line, "uom", "Kg"), (self.line, "plm_scrap_percent", 0),
+                (self.line, "plm_reference_designator", "R2"), (self.line, "plm_is_phantom", 1)]:
+            saved, where[field] = where[field], value
+            self.logs.clear()
+            self.plm["sync_status"] = "Synced"
+            self.assertIn(field, self.check(), field)
+            self.assertEqual(self.plm["sync_status"], "Failed", field)
+            where[field] = saved
+
+    def test_it_is_left_for_a_person_because_a_retry_cannot_repair_it(self):
+        self.erp["is_active"] = 0
+        self.check()
+        self.assertEqual(self.plm["sync_attempts"], 5)
+
+    def test_a_missing_or_extra_line_and_a_missing_bom_are_reported(self):
+        self.frappe.tables["BOM Item"] = [dict(self.line, item_code="X")]
+        message = self.check()
+        self.assertIn("missing C", message)
+        self.assertIn("extra X", message)
+        self.frappe.tables["BOM"] = []
+        self.plm["sync_status"] = "Synced"
+        self.logs.clear()
+        self.assertIn("no longer exists", self.check())
+
+    def test_a_quantity_from_either_scrap_setting_is_accepted(self):
+        for qty, mode in [(3.0, "Adjust Qty"), (3.3, "Reference Only")]:
+            self.line["qty"], self.settings["scrap_sync_mode"] = qty, mode
+            self.assertEqual(self.check(), "", mode)
+
+    def test_erpnext_rounding_is_not_drift(self):
+        self.plm["lines"][0]["qty"] = 1 / 3
+        self.line["qty"] = 0.333
+        self.assertEqual(self.check(), "")
+
+    def test_a_replaced_bom_may_lose_its_flags(self):
+        self.erp.update(is_active=0, is_default=0)
+        self.frappe.tables["BOM"].append(dict(self.erp, name="BOM-P-002", plm_bom="BOM-P-B",
+                                              creation="2026-02-01"))
+        self.frappe.tables[BOM].append(Row(self.plm, name="BOM-P-B", state="Obsolete",
+                                           erpnext_bom="BOM-P-002"))
+        self.assertEqual(self.check(), "")
+
+    def test_an_adopted_bom_need_not_be_the_default(self):
+        self.frappe.tables["PLM Item Revision"][0]["adopted"] = 1
+        self.erp["is_default"] = 0
+        self.assertEqual(self.check(), "")
