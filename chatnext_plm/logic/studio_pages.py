@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-25 00:00:00.000000"
+MODIFIED = "2027-01-26 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -154,6 +154,20 @@ def _change_table():
          ("Submitted", "6rem", [_cell("text", "{{ dataItem.submitted }}")]),
          ("Released or effective", "9rem", [_cell("text", "{{ dataItem.due }}")])],
         "No change order to show")
+
+
+def _request_table():
+    return _table(
+        "requests", "Change requests", "requests.data",
+        [("Request", "18rem", [_cell("link", "{{ dataItem.name }} {{ dataItem.title }}",
+                                     _page_url("request", "dataItem.name"))]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
+         ("Severity", "6rem", [_cell("text", "{{ dataItem.severity }}")]),
+         ("Raised by", "8rem", [_cell("text", "{{ dataItem.raised_by }}")]),
+         ("Change order", "9rem", [_cell("link", "{{ dataItem.linked_eco }}",
+                                          _page_url("change", "dataItem.linked_eco"),
+                                          "dataItem.linked_eco")])],
+        "No change request to show")
 
 
 def _card(title, source, value):
@@ -1100,10 +1114,12 @@ def _change_record():
 
 def _changes_record():
     page = _Page()
-    blocks = page.shell("plm-eco", "Changes", "The change orders you may read, "
-                        "the most recently changed first.", [page.listing(_change_table())])
+    blocks = page.shell("plm-eco", "Changes", "The change orders and requests you may read, "
+                        "the most recently changed first.",
+                        [page.listing(_change_table()), page.listing(_request_table())])
     return _record("Changes", "plm-changes", "/changes", blocks,
-                   {"changes": ("common.get_changes", None)}, [])
+                   {"changes": ("common.get_changes", None),
+                    "requests": ("common.get_requests", None)}, [])
 
 
 def _sync_log_record():
