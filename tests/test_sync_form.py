@@ -20,12 +20,12 @@ const [script, scenario] = process.argv.slice(1);
 // The desk puts a headline without any tag in as plain text, so entities would show literally.
 const shown = (h) => /<[a-z][^>]*>/i.test(h)
   ? h.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">") : h;
-const { doctype, status, dirty = false, roles = [] } = JSON.parse(scenario);
+const { doctype, status, dirty = false, roles = [], loads = 1 } = JSON.parse(scenario);
 const seen = { buttons: [], calls: [], headlines: [], messages: [], reloads: 0 };
 const handlers = {};
 global.__ = (text, args) => text.replace("{0}", args ? args[0] : "");
 global.frappe = {
-  ui: { form: { on: (dt, h) => { handlers[dt] = h; } } },
+  ui: { form: { on: (dt, h) => { (handlers[dt] ||= []).push(h); } } },
   utils: { escape_html: (s) => s.replace(/</g, "&lt;") },
   msgprint: (m) => seen.messages.push(m),
   user: { has_role: (wanted) => wanted.some((r) => roles.includes(r)) },
@@ -39,8 +39,10 @@ const frm = {
   dashboard: { set_headline: (h) => seen.headlines.push(shown(h)) },
   add_custom_button: (label, fn) => { seen.buttons.push(label); clicks.push(fn); },
 };
-require(script);
-handlers[doctype].refresh(frm);
+// The desk evaluates a hooked script again for each DocType it is hooked on.
+const source = require("fs").readFileSync(script, "utf8");
+for (let i = 0; i < loads; i++) new Function(source)();
+handlers[doctype].forEach((h) => h.refresh(frm));
 Promise.all(clicks.map((fn) => fn())).then(() => console.log(JSON.stringify(seen)));
 """
 
@@ -75,6 +77,10 @@ class TestSyncForm(unittest.TestCase):
         # The part form already has its own headline.
         for doctype, expected in (("PLM BOM", ["Sync failed: No <group>"]), ("PLM Item Revision", [])):
             self.assertEqual(self.run_form(doctype=doctype, status="Failed")["headlines"], expected)
+
+    def test_visiting_both_forms_does_not_double_up(self):
+        seen = self.run_form(doctype="PLM BOM", status="Failed", roles=["PLM Manager"], loads=2)
+        self.assertEqual((len(seen["headlines"]), len(seen["buttons"])), (1, 1))
 
     def test_part_shows_why_it_failed(self):
         script = "chatnext_plm/doctype/plm_item_revision/plm_item_revision.js"

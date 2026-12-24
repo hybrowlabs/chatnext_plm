@@ -3,6 +3,10 @@
 
 // Retry for a failed ERPNext sync, on the forms of the synced records.
 (() => {
+	// Hooked on two DocTypes, so evaluated once for each; handlers would pile up.
+	if (frappe.ui.form.plm_sync_status) return;
+	frappe.ui.form.plm_sync_status = true;
+
 	// Roles accepted by logic/sync_queue.py manual_retry.
 	const RETRY_ROLES = ["PLM Manager", "PLM Administrator", "System Manager"];
 
