@@ -304,7 +304,9 @@
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
+      "boxSizing": "border-box",
       "display": "flex",
+      "height": "56px",
       "left": "0px",
       "position": "fixed",
       "zIndex": 10
@@ -465,6 +467,7 @@
                  "componentName": "Button",
                  "componentProps": {
                   "ariaLabel": "Account",
+                  "icon": "{{ whoami.data?.full_name ? '' : 'lucide-user' }}",
                   "label": "{{ (whoami.data?.full_name || '').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase() }}",
                   "variant": "subtle"
                  }
@@ -1928,7 +1931,7 @@
      "componentId": "div-136",
      "componentName": "div",
      "mobileStyles": {
-      "paddingBottom": "64px"
+      "paddingBottom": "56px"
      },
      "originalElement": "div"
     }
@@ -1944,7 +1947,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:09.016452",
+ "modified": "2027-02-28 00:00:11.753050",
  "name": "design_engineer_home",
  "page_name": "plm-engineer-home",
  "page_title": "Design engineer home",

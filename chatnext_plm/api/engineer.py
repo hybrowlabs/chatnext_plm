@@ -5,7 +5,7 @@ from frappe import _
 
 from chatnext_plm.api.guard import (SUPERVISORS, require_names, require_roles, session_user,
                                     with_release_dates, today_date)
-from chatnext_plm.chatnext_plm import bom_data, part_classes
+from chatnext_plm.chatnext_plm import approvals, bom_data, part_classes
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import impact as impact_logic
 from chatnext_plm.logic import bom as bom_logic
@@ -39,7 +39,7 @@ def get_workbench():
     _add_next_steps(drafts, docs)
     for eco in ecos:
         if eco["state"] == eco_logic.REJECTED:
-            eco["rejection"] = _rejection(_approvals(eco["name"]))
+            eco["rejection"] = _rejection(approvals.of_change(eco["name"]))
     return {"drafts": drafts, "ecos": ecos, "checked_out": docs}
 
 
@@ -407,15 +407,9 @@ def undo_check_out(name):
     _document(name).undo_check_out()
 
 
-def _approvals(eco):
-    return frappe.get_all(
-        "PLM ECO Approval", filters={"parent": eco, "parenttype": "PLM ECO"},
-        fields=["name", "approver_role", "user", "decision", "comment", "decided_on", "stage"], order_by="idx")
-
-
-def _rejection(approvals):
-    return "; ".join("%s: %s" % (r.get("user") or r.get("approver_role"), r.get("comment") or "")
-                     for r in approvals if r.get("decision") == eco_logic.DECIDED_REJECTED)
+def _rejection(rows):
+    return "; ".join("%s: %s" % (r.get("user_name") or r.get("approver_role"), r.get("comment") or "")
+                     for r in rows if r.get("decision") == eco_logic.DECIDED_REJECTED)
 
 
 def _submit(doc):
@@ -497,7 +491,7 @@ def get_change(eco):
     doc.apply_fieldlevel_read_permissions()
     # submit_change takes the engineer's roles only.
     submitter = persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS)
-    approvals = _approvals(doc.name)
+    asked = approvals.of_change(doc.name)
     eco_fields = ("name", "title", "state", "eco_type", "reason", "requested_by", "submitted_on",
                   "effective_date", "released_on", "impact_summary")
     return {
@@ -506,8 +500,8 @@ def get_change(eco):
         "items": [{k: r.get(k) for k in ("name", "item_revision_from", "item_revision_to", "bom_from", "bom_to",
                                          "change_description", "disposition_of_stock")}
                   for r in doc.get("affected_items") or []],
-        "approvals": approvals,
-        "rejection": _rejection(approvals),
+        "approvals": asked,
+        "rejection": _rejection(asked),
         # Empty for who may not read the impact: the field is hidden from them above.
         "impact": impact_logic.impact_table(doc.get("impact_json")),
         "can_submit": submitter and doc.state == eco_logic.DRAFT
