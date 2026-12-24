@@ -111,6 +111,10 @@ def main(base, out):
         browser = playwright.chromium.launch(
             executable_path=os.environ.get("CHROMIUM") or None,
             args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        # The server may only just have been started.
+        probe = browser.new_context()
+        viewer.wait_for_server(probe.request, base)
+        probe.close()
         for width, viewport in WIDTHS.items():
             context = capture.sign_in(browser, base, "Administrator", os.environ["ADMIN_PASSWORD"])
 
