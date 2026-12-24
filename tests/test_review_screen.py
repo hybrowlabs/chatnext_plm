@@ -34,6 +34,13 @@ class TestReviewPage(unittest.TestCase):
         self.assertIn("review.data?.items", repeaters(self.page))
         self.assertIn("review.data?.approvals", repeaters(self.page))
 
+    def test_it_shows_the_terms_being_signed_off(self):
+        self.assertIn("review.data?.eco?.terms", self.shown)
+        for key in ("approver", "quality"):
+            page = page_of(persona.BY_KEY[key].home_page)
+            texts = [b.get("componentProps", {}).get("text") for b in blocks(page)]
+            self.assertIn("{{ dataItem.terms }}", texts, key)
+
     def test_only_a_pending_approver_gets_the_buttons(self):
         self.assertIn("review.data?.can_decide", self.conditions)
         decisions = [s for s in scripts(self.page) if "approver.decide" in s]
