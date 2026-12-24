@@ -187,6 +187,7 @@ def _fresh(name):
     return name.startswith(("chatnext_plm.api", "chatnext_plm.sync_jobs", "chatnext_plm.chatnext_plm.",
                             "chatnext_plm.extensions", "chatnext_plm.permissions",
                             "chatnext_plm.root_redirect", "chatnext_plm.integration.download_log",
+                            "chatnext_plm.integration.cad_files",
                             "chatnext_plm.integration.version_files", "chatnext_plm.patches.")) and name != "chatnext_plm.permissions_matrix"
 
 

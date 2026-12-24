@@ -2179,6 +2179,41 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.supplier.get_preview": {
+   "post": {
+    "operationId": "chatnext_plm.api.supplier.get_preview",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "document": {}
+        },
+        "required": [
+         "document"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Display geometry of a shared CAD file, or the address its viewer reads it from.",
+    "tags": [
+     "api.supplier"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.supplier.get_shared_parts": {
    "post": {
     "operationId": "chatnext_plm.api.supplier.get_shared_parts",
