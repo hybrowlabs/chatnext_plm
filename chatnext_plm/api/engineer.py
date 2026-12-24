@@ -478,9 +478,12 @@ def submit_change(eco):
 
 @frappe.whitelist()
 def get_change(eco):
-    """Where a change is, for the person who raised it."""
-    require_roles(*ROLES)
+    """Where a change is, for anyone who may read it."""
+    require_roles(*READERS)
     doc = _read("PLM ECO", eco)
+    doc.apply_fieldlevel_read_permissions()
+    # submit_change takes the engineer's roles only.
+    submitter = persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS)
     approvals = _approvals(doc.name)
     return {
         "eco": {k: doc.get(k) for k in ("name", "title", "state", "eco_type", "reason", "requested_by",
@@ -490,6 +493,6 @@ def get_change(eco):
                   for r in doc.get("affected_items") or []],
         "approvals": approvals,
         "rejection": _rejection(approvals),
-        "can_submit": doc.state == eco_logic.DRAFT
+        "can_submit": submitter and doc.state == eco_logic.DRAFT
         and bool(frappe.has_permission("PLM ECO", "write", doc.name)),
     }

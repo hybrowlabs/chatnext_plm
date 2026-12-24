@@ -13,6 +13,9 @@ class Doc(Row):
         super().__init__(values)
         self.__dict__["_frappe"], self.__dict__["_doctype"] = frappe, doctype
 
+    def apply_fieldlevel_read_permissions(self):
+        pass
+
     def set(self, field, value):
         self[field] = value
 
