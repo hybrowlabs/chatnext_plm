@@ -375,6 +375,8 @@ TO_CONFIRM = "parts.data?.find((p) => !p.acknowledged)"
 # What waits on the page a menu item opens, as text; empty when nothing does.
 COUNT = ("{{ counts.data?.[dataItem.key] > 99 ? '99+' : "
          "String(counts.data?.[dataItem.key] || '') }}")
+UNREAD = COUNT.replace("[dataItem.key]", "notifications")
+OPEN_NOTIFICATIONS = "window.location.assign('/%s/notifications')" % APP
 PARTS_ITEM = "nav.data?.find((i) => i.key === 'plm-item-revision')"
 SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
 
@@ -951,7 +953,11 @@ class _Page:
             visibilityCondition="%s && nav.data[0].key !== 'viewer'" % PARTS_ITEM)
         error = self.text("Could not load the menu. Reload the page to try again.", "text-sm",
                           "var(--ink-red-5)", visibilityCondition="nav.error")
-        scroll = self.box([search, links, error], gap="2px", flex="1 1 0", minHeight="0px",
+        messages = self.block(
+            "SidebarItem", {"label": "Notifications", "icon": "lucide-bell", "suffix": UNREAD,
+                            "active": current == "notifications"},
+            componentEvents=self.on_click(OPEN_NOTIFICATIONS))
+        scroll = self.box([search, messages, links, error], gap="2px", flex="1 1 0", minHeight="0px",
                           overflowY="auto", overflowX="hidden", padding="4px 8px")
         sign_out = self.block("SidebarItem", {"label": "Sign out", "icon": "lucide-log-out"},
                               componentEvents=self.on_click(SIGN_OUT))
@@ -1031,13 +1037,16 @@ class _Page:
             "visibilityCondition": "nav.data?.some((i) => i.key === 'library')"}))
 
     def account_menu(self):
-        """On phones the side bar is off, so the user's initials hold the way out."""
+        """On phones the side bar is off: the user's initials hold its head and its foot."""
         initials = ("{{ (whoami.data?.full_name || '').split(' ').map((w) => w[0]).join('')"
                     ".slice(0, 2).toUpperCase() }}")
         trigger = self.block("Button", {"label": initials, "variant": "subtle",
                                         "ariaLabel": "Account"}, {"borderRadius": "999px"})
         return self.popover("account", trigger,
-                            [self.button("Sign out", "ghost", SIGN_OUT)])
+                            [self.button("{{ 'Notifications' + (counts.data?.notifications "
+                                         "? ' (' + (%s) + ')' : '') }}" % UNREAD[3:-3],
+                                         "ghost", OPEN_NOTIFICATIONS),
+                             self.button("Sign out", "ghost", SIGN_OUT)])
 
     def more_menu(self, actions, everywhere=False):
         """The header actions that are not the main one; on phones unless everywhere."""
@@ -2289,6 +2298,27 @@ def _changes_record():
                     "requests": ("common.get_requests", None)}, [])
 
 
+def _notifications_record():
+    page = _Page()
+    read = "call('%scommon.mark_notifications_read'%%s)" % API
+    # The row opens its record even when it could not be marked.
+    table = _table(
+        "messages", "", "messages.data",
+        [("Message", "24rem", [_cell("text", "{{ dataItem.text }}")]),
+         ("When", "8rem", [_cell("text", "{{ dataItem.when }}")]),
+         ("", "5rem", [_cell("badge", "New", "blue", "dataItem.unread")])],
+        "No notifications yet", grow=True,
+        opens=read % ", {name: item.name}" + ".finally(() => { if (item.route) "
+              "{ window.location.assign(item.route) } else { messages.reload()%s } })" % _refresh(()))
+    done = page.button(
+        "Mark all as read", "outline", _call("common.mark_notifications_read", "{}",
+                                             "All marked as read", ("messages",)),
+        visibilityCondition="messages.data?.some((m) => m.unread)")
+    blocks = page.shell("notifications", "Notifications", [page.listing(table)], [done])
+    return _record("Notifications", "plm-notifications", "/notifications", blocks,
+                   {"messages": ("common.get_notifications", None)}, [])
+
+
 def _documents_record():
     page = _Page()
     blocks = page.shell("plm-document", "Documents", [page.listing(_document_table())])
@@ -2420,7 +2450,8 @@ def files():
             _share_record(), _checkouts_record(), _shares_record(),
             _impact_record(), _work_orders_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
-            _compare_record(), _changes_record(), _sync_log_record(), _documents_record()] + [
+            _compare_record(), _changes_record(), _sync_log_record(), _documents_record(),
+            _notifications_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: _stamped(path, record) for path, record in records.items()}

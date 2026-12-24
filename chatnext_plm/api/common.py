@@ -3,10 +3,14 @@
 import frappe
 
 from chatnext_plm.api import engineer
-from chatnext_plm.api.guard import require_roles, today_date
-from chatnext_plm.logic import persona
+from chatnext_plm.api.guard import require_names, require_roles, session_user, today_date
+from chatnext_plm.logic import notify, persona
 
 CHANGES_SHOWN = 200
+NOTIFICATIONS_SHOWN = 100
+# What a message can be about; the page leaves out those of other apps.
+NOTIFIED = ("PLM ECO", "PLM ECR", "PLM Item Revision", "PLM BOM", "PLM Document",
+            "PLM Supplier Share")
 
 
 @frappe.whitelist()
@@ -32,6 +36,51 @@ def get_navigation():
 def get_user_name():
     """The caller's own name, shown at the head of the side bar."""
     return {"full_name": frappe.db.get_value("User", frappe.session.user, "full_name")}
+
+
+def my_notifications(**filters):
+    """The filters of the caller's own messages about PLM records."""
+    return dict(filters, for_user=session_user(), document_type=["in", NOTIFIED])
+
+
+@frappe.whitelist()
+def get_notifications():
+    """The caller's own messages about PLM records, the newest first."""
+    rows = frappe.get_all(
+        "Notification Log", filters=my_notifications(),
+        fields=["name", "subject", "document_type", "document_name", "read", "creation"],
+        order_by="creation desc", limit=NOTIFICATIONS_SHOWN)
+    names = {doctype: [r["document_name"] for r in rows if r["document_type"] == doctype]
+             for doctype in ("PLM ECO", "PLM BOM")}
+    states = _values("PLM ECO", names["PLM ECO"], "state")
+    revisions = _values("PLM BOM", names["PLM BOM"], "item_revision")
+    roles, today = frappe.get_roles(), today_date()
+    out = []
+    for row in rows:
+        doctype, name = row["document_type"], row["document_name"]
+        if doctype == "PLM BOM":  # shown on its part's page
+            doctype, name = "PLM Item Revision", revisions.get(name)
+        out.append({"name": row["name"], "text": notify.plain(row["subject"]),
+                    "unread": not row["read"], "when": persona.short_time(row["creation"], today),
+                    "route": persona.record_route(roles, doctype, name, states.get(name))})
+    return out
+
+
+def _values(doctype, names, field):
+    if not names:
+        return {}
+    return {r["name"]: r[field] for r in frappe.get_all(
+        doctype, filters={"name": ["in", names]}, fields=["name", field])}
+
+
+@frappe.whitelist(methods=["POST"])
+def mark_notifications_read(name=None):
+    """Mark one of the caller's messages as read, or without a name all of them."""
+    filters = my_notifications(read=0)
+    if name is not None:
+        require_names(name)
+        filters["name"] = name
+    frappe.db.set_value("Notification Log", filters, "read", 1, update_modified=False)
 
 
 @frappe.whitelist()

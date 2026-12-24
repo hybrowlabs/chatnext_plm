@@ -44,7 +44,8 @@ class TestPhoneHeader(unittest.TestCase):
                 self.assertNotEqual(account["mobileStyles"]["display"], "none")
                 popover, = account["children"]
                 menu = menu_of(popover)
-                sign_out, = named(menu, "Button")
+                messages, sign_out = named(menu, "Button")
+                self.assertIn("Notifications", messages["componentProps"]["label"])
                 self.assertIn("call('logout')", click(sign_out))
 
     def test_the_main_action_is_at_the_foot_and_the_rest_in_a_menu(self):

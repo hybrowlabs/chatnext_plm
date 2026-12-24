@@ -7,6 +7,7 @@ Nothing here imports frappe; the whitelisted API modules feed it plain dicts.
 from collections import namedtuple
 from datetime import date, datetime
 from html.parser import HTMLParser
+from urllib.parse import quote
 
 from chatnext_plm.logic.eco_logic import current_rows, waiting_since
 
@@ -86,6 +87,33 @@ PART_READERS = ("PLM Engineer", "PLM Approver", "PLM Quality Manager", "PLM Plan
 APP_LISTS = {"PLM ECO": ("/%s/changes" % STUDIO_APP_ROUTE, None),
              "PLM Document": ("/%s/documents" % STUDIO_APP_ROUTE, None),
              "PLM Item Revision": ("/%s/parts" % STUDIO_APP_ROUTE, PART_READERS + SUPERVISORS)}
+
+
+def record_route(roles, doctype, name, state=None):
+    """The page where these roles see or act on a record, or None. state is a change order's."""
+    def page(key, record=None):
+        return "/%s/%s%s" % (STUDIO_APP_ROUTE, key, "/" + quote(record, safe="") if record else "")
+
+    reads_parts = has_any_role(roles, PART_READERS + SUPERVISORS)
+    controls = has_any_role(roles, ("PLM Document Controller",) + SUPERVISORS)
+    if doctype == "PLM Supplier Share":
+        return page("shares") if controls else page("supplier")
+    if doctype == "PLM Document" and not name:
+        return page("doccontrol") if controls else None
+    if not name or not reads_parts:
+        return None
+    if doctype == "PLM ECO":
+        if state == "In Approval" and has_any_role(roles, ("PLM Approver", "PLM Quality Manager")):
+            return page("review", name)
+        if state == "Approved" and has_any_role(roles, ("PLM Manager",)):
+            return page("release", name)
+        return page("change", name)
+    if doctype == "PLM Document":
+        if has_any_role(roles, ("PLM Engineer",) + SUPERVISORS):
+            return page("document", name)
+        return page("document-release", name) if controls else page("documents")
+    pages = {"PLM Item Revision": "part", "PLM ECR": "request"}
+    return page(pages[doctype], name) if doctype in pages else None
 
 
 def navigation(roles, desk_doctypes):

@@ -4,7 +4,8 @@
 """Framework-free notification recipient and message logic for ECO approvals."""
 
 from datetime import timedelta
-from html import escape
+import re
+from html import escape, unescape
 
 from chatnext_plm.logic.eco_logic import current_rows, waiting_since
 
@@ -41,6 +42,11 @@ def decision_message(eco_name, state, approvals, url):
                   for row in approvals if row.get("decision") == "Rejected"]
     lines.append('<a href="%s">%s</a>' % (escape(url), escape(eco_name)))
     return "<br>".join(lines)
+
+
+def plain(subject):
+    """The text of a stored subject, which Frappe keeps as HTML."""
+    return unescape(re.sub(r"<[^>]*>", "", subject or "")).strip()
 
 
 def review_subject(name, by):

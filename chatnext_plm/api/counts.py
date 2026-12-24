@@ -7,7 +7,7 @@ where only the number of rows matters.
 """
 import frappe
 
-from chatnext_plm.api import approver, manager, planner, supplier
+from chatnext_plm.api import approver, common, manager, planner, supplier
 from chatnext_plm.api.guard import now, session_roles, session_user
 from chatnext_plm.logic import eco_logic, persona
 
@@ -89,6 +89,10 @@ COUNTERS = {
 def get_counts():
     """{menu page key: how many things wait there}, only for the caller's own pages."""
     out = {}
+    unread = len(frappe.get_all("Notification Log", filters=common.my_notifications(read=0),
+                                pluck="name", limit=LIMIT))
+    if unread:
+        out["notifications"] = unread
     for role in session_roles():
         for key, count in COUNTERS.get(role, {}).items():
             waiting = count()

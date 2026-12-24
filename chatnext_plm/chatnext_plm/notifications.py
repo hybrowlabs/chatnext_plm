@@ -12,13 +12,33 @@ from chatnext_plm.logic import eco_logic, notify
 from chatnext_plm.logic.open_work import OPEN_WORK_ORDER_STATUSES
 
 
-def _send(**message):
-	"""Mail is a courtesy: a site that cannot send it must not block the work."""
+def _send(about=None, **message):
+	"""Mail a message and list it on the Notifications page.
+
+	Both are a courtesy: a site that cannot send must not block the work.
+	about is the DocType of a message that names several records.
+	"""
+	_list(message, about)
 	try:
 		frappe.sendmail(**message)
 	except Exception:
 		# Drop the queued "set up an Email Account" popup; the action itself succeeded.
 		frappe.clear_last_message()
+		frappe.log_error(title="PLM notification failed: %s" % message.get("reference_name"))
+
+
+def _list(message, about):
+	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
+
+	try:
+		enqueue_create_notification([*message["recipients"], *message.get("cc", [])], {
+			"type": "Alert",  # Frappe sends no mail of its own for this type
+			"subject": escape(message["subject"]),
+			"document_type": message.get("reference_doctype") or about,
+			"document_name": message.get("reference_name"),
+			"from_user": frappe.session.user,
+		})
+	except Exception:
 		frappe.log_error(title="PLM notification failed: %s" % message.get("reference_name"))
 
 
@@ -28,11 +48,16 @@ def linked(text, doctype, name):
 		escape(text), escape(frappe.utils.get_url_to_form(doctype, name)), escape(name))
 
 
+def _person(user):
+	"""How a message names a user: by full name, or by login where there is none."""
+	return frappe.db.get_value("User", user, "full_name") or user
+
+
 def tell_holder(document, title, holder):
 	"""Say that someone else ended this user's check-out of a PLM Document."""
 	if not holder or holder == frappe.session.user:
 		return
-	subject = notify.check_out_ended_subject(document, title, frappe.session.user)
+	subject = notify.check_out_ended_subject(document, title, _person(frappe.session.user))
 	_send(recipients=[holder], subject=subject, message=linked(subject, "PLM Document", document),
 		reference_doctype="PLM Document", reference_name=document)
 
@@ -44,7 +69,7 @@ def tell_sharer(share, supplier):
 		return
 	part = frappe.db.get_value("PLM Item Revision", row.item_revision,
 			["part_number", "revision"], as_dict=True)
-	subject = "%s confirmed %s revision %s" % (supplier, part.part_number, part.revision)
+	subject = "%s confirmed %s revision %s" % (_person(supplier), part.part_number, part.revision)
 	_send(
 		recipients=[row.owner],
 		subject=subject,
@@ -176,7 +201,7 @@ def on_review_update(doc, method=None):
 	managers = [u for u in users_by_role(["PLM Manager"]).get("PLM Manager", []) if u != by]
 	if not managers:
 		return
-	subject = notify.review_subject(doc.name, by)
+	subject = notify.review_subject(doc.name, _person(by))
 	_send(
 		recipients=managers,
 		subject=subject,
@@ -197,7 +222,7 @@ def on_ecr_update(doc, method=None):
 	if doc.state == "Submitted":
 		holders = users_by_role(["PLM Manager", "PLM Quality Manager"])
 		recipients = sorted({u for users in holders.values() for u in users} - {by})
-		subject = notify.review_subject(doc.name, by)
+		subject = notify.review_subject(doc.name, _person(by))
 	elif doc.state in ("Approved", "Rejected"):
 		author = doc.owner
 		told = author not in (by, "Administrator") and frappe.db.get_value("User", author, "enabled")
@@ -319,7 +344,7 @@ def _tell_owner_of_release(doc):
 	owner = doc.get("owner")
 	if owner in (None, by, "Administrator") or not frappe.db.get_value("User", owner, "enabled"):
 		return
-	subject = "%s has been released by %s" % (doc.name, by)
+	subject = "%s has been released by %s" % (doc.name, _person(by))
 	_send(recipients=[owner], subject=subject, message=linked(subject, doc.doctype, doc.name),
 		reference_doctype=doc.doctype, reference_name=doc.name)
 
@@ -375,7 +400,7 @@ def remind_stale_checkouts():
 	managers = users_by_role(["PLM Manager"]).get("PLM Manager", []) if copy_managers else []
 	for r in notify.stale_checkouts(rows, now, days):
 		age = int((now - r["checked_out_on"]).total_seconds() // 86400)
-		subject = notify.stale_checkout_subject(r["name"], r["title"], r["checked_out_by"], age)
+		subject = notify.stale_checkout_subject(r["name"], r["title"], _person(r["checked_out_by"]), age)
 		_send(
 			recipients=[r["checked_out_by"]],
 			cc=[m for m in managers if m != r["checked_out_by"]],
@@ -405,6 +430,7 @@ def remind_documents_to_release():
 	users = holders.get("PLM Document Controller") or holders.get("PLM Manager")
 	if users:
 		_send(
+			about="PLM Document",
 			recipients=users,
 			subject=notify.waiting_for_release_subject(len(waiting)),
 			message="<br>".join(
