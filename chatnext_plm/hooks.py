@@ -161,9 +161,9 @@ has_permission = {
         "chatnext_plm.chatnext_plm.doctype.plm_supplier_share.plm_supplier_share.has_permission",
 }
 
-# Called with the ECO document after its affected items were released.
 plm_release_guards = ["chatnext_plm.chatnext_plm.part_classes.release_guard"]
 
+# Called with the ECO document after its affected items were released.
 chatnext_plm_on_eco_release = [
     "chatnext_plm.integration.triggers.on_eco_release",
     "chatnext_plm.chatnext_plm.notifications.tell_planners",

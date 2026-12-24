@@ -52,7 +52,9 @@ class PLMItemRevision(Document):
     def validate(self):
         self._validate_variant()
         # A retired or released part must stay savable when its class changes later.
-        if self.is_new() or self.state in ("Draft", "In Review"):
+        # The stored state, so the save that releases is still checked.
+        stored = None if self.is_new() else self.get_doc_before_save()
+        if not stored or stored.state in ("Draft", "In Review"):
             part_classes.validate_part(self)
         if self.is_new():
             if frappe.flags.get("plm_adopting"):
@@ -129,6 +131,10 @@ class PLMItemRevision(Document):
                        # before_save validates the transition itself.
                        and f.fieldname not in SYNC_FIELDS + ("state",)
                        and (before.get(f.fieldname) or None) != (self.get(f.fieldname) or None)]
+            # A released part still moves on to Service and End of Life.
+            if (before.state == "Released" and "lifecycle_phase" in changed
+                    and {"PLM Manager", "PLM Administrator", "System Manager"} & set(frappe.get_roles())):
+                changed.remove("lifecycle_phase")
             if changed or _document_links(before) != _document_links(self):
                 frappe.throw(_("A {0} revision is read-only. Create a new revision through an ECO.")
                              .format(before.state))
