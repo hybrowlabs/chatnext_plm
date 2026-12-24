@@ -66,7 +66,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-32",
+     "componentId": "div-34",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -319,9 +319,26 @@
           "text": "Could not load this list. Reload the page to try again."
          },
          "visibilityCondition": "checkouts.error"
+        },
+        {
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "checkouts.reload()"
+          }
+         },
+         "componentId": "Button-20",
+         "componentName": "Button",
+         "componentProps": {
+          "label": "Try again",
+          "size": "md",
+          "variant": "outline"
+         },
+         "visibilityCondition": "checkouts.error"
         }
        ],
-       "componentId": "div-20",
+       "componentId": "div-21",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -338,7 +355,7 @@
           "color": "var(--ink-gray-8)",
           "fontWeight": "600"
          },
-         "componentId": "TextBlock-21",
+         "componentId": "TextBlock-22",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-lg",
@@ -349,7 +366,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-5)"
          },
-         "componentId": "TextBlock-22",
+         "componentId": "TextBlock-23",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-base",
@@ -384,7 +401,7 @@
               "color": "var(--ink-gray-8)",
               "fontWeight": "600"
              },
-             "componentId": "TextBlock-23",
+             "componentId": "TextBlock-24",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-lg",
@@ -395,7 +412,7 @@
              "baseStyles": {
               "color": "var(--ink-gray-6)"
              },
-             "componentId": "TextBlock-24",
+             "componentId": "TextBlock-25",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-sm",
@@ -419,7 +436,7 @@
                  "script": "window.location.assign('/desk/plm-document/' + encodeURIComponent(dataItem.name))"
                 }
                },
-               "componentId": "Button-25",
+               "componentId": "Button-26",
                "componentName": "Button",
                "componentProps": {
                 "label": "Open",
@@ -428,17 +445,17 @@
                }
               }
              ],
-             "componentId": "div-26",
+             "componentId": "div-27",
              "componentName": "div",
              "originalElement": "div"
             }
            ],
-           "componentId": "div-27",
+           "componentId": "div-28",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "Repeater-28",
+         "componentId": "Repeater-29",
          "componentName": "Repeater",
          "componentProps": {
           "data": "{{ unlinked.data || [] }}",
@@ -450,7 +467,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-5)"
          },
-         "componentId": "TextBlock-29",
+         "componentId": "TextBlock-30",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-base",
@@ -462,21 +479,38 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-30",
+         "componentId": "TextBlock-31",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-base",
           "text": "Could not load this list. Reload the page to try again."
          },
          "visibilityCondition": "unlinked.error"
+        },
+        {
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "unlinked.reload()"
+          }
+         },
+         "componentId": "Button-32",
+         "componentName": "Button",
+         "componentProps": {
+          "label": "Try again",
+          "size": "md",
+          "variant": "outline"
+         },
+         "visibilityCondition": "unlinked.error"
         }
        ],
-       "componentId": "div-31",
+       "componentId": "div-33",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "div-33",
+     "componentId": "div-35",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -492,7 +526,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-29 00:00:00.000000",
+ "modified": "2026-12-30 00:00:00.000000",
  "name": "document_controller_home",
  "page_name": "plm-doccontrol-home",
  "page_title": "Document controller home",

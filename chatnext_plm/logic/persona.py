@@ -178,3 +178,17 @@ def previous_confirmed_revision(record, records, shares, user):
 
 def can_supplier_acknowledge(share, user):
     return share.get("user") == user and not share.get("acknowledged")
+
+
+def file_info(url, size):
+    """"PDF · 1.2 MB" for a stored file; either part is left out when unknown."""
+    name = (url or "").rsplit("/", 1)[-1]
+    parts = [name.rsplit(".", 1)[1].upper()] if "." in name else []
+    if size:
+        if size < 1024:
+            parts.append("%d B" % size)
+        elif size < 1024 * 1024:
+            parts.append("%d KB" % round(size / 1024))
+        else:
+            parts.append("%.1f MB" % (size / (1024 * 1024)))
+    return " · ".join(parts)
