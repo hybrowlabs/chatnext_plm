@@ -4,7 +4,18 @@ from frappe.model.document import Document
 
 
 class PLMSupplierShare(Document):
-    pass
+    def validate(self):
+        """read_only is a form hint only. Acknowledging is done by the supplier API, which
+        writes directly, so a save never changes it except to reset it."""
+        import frappe.utils
+
+        before = self.get_doc_before_save()
+        if before and (before.user, before.item_revision) == (self.user, self.item_revision):
+            self.acknowledged, self.acknowledged_on = before.acknowledged, before.acknowledged_on
+            self.shared_on = before.shared_on
+        else:
+            self.acknowledged, self.acknowledged_on = 0, None
+            self.shared_on = frappe.utils.today()
 
 
 def _own_rows_only(user):

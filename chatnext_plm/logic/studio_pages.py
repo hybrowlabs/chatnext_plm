@@ -100,7 +100,7 @@ DISPOSE = [
     (value, "{{ dataItem.disposition === '%s' ? 'solid' : 'outline' }}" % value,
      _call("planner.set_disposition",
            "{eco: dataItem.eco, row: dataItem.row, disposition: '%s'}" % value,
-           "Stock decision saved", ("affected", "impact")), None)
+           "Stock decision saved", ("affected", "impact", "upcoming")), None)
     for value in ("Use as is", "Rework", "Scrap")]
 
 ACKNOWLEDGE = _call("supplier.acknowledge", "{share: dataItem.share}", "Receipt acknowledged",
@@ -178,7 +178,8 @@ SPECS = {
     "planner": dict(
         hint="Decide what happens to stock hit by a pending change.",
         resources={"affected": ("planner.card_ecos_with_open_wos", None),
-                   "impact": ("planner.get_impact_table", None)},
+                   "impact": ("planner.get_impact_table", None),
+                   "upcoming": ("planner.get_upcoming_releases", None)},
         actions=[("Open change orders", _go("plm-eco"))],
         cards=[_card("Changes with open work orders", "affected", "affected.data?.value")],
         lists=[_listing("impact", "Production impact", "impact.data", "row",
@@ -186,7 +187,11 @@ SPECS = {
                         "{{ dataItem.open_work_orders }} open work orders · "
                         "{{ dataItem.on_hand }} on hand",
                         "No pending change affects stock or production", "plm-eco", "eco",
-                        buttons=DISPOSE)]),
+                        buttons=DISPOSE),
+               _listing("upcoming", "Upcoming releases", "upcoming.data", "name",
+                        "{{ dataItem.title }}",
+                        "Effective {{ dataItem.effective_date }} · {{ dataItem.state }}",
+                        "No open change has an effective date", "plm-eco")]),
     "quality": dict(
         hint="Decide quality changes and check what is released.",
         resources={"open": ("quality.card_open_quality_ecos", None),
