@@ -59,16 +59,20 @@ NAV_ICONS = {"admin": "lucide-settings", "manager": "lucide-chart-gantt",
 NAV_LISTS = (("Parts", "PLM Item Revision"), ("BOMs", "PLM BOM"), ("Changes", "PLM ECO"),
              ("Documents", "PLM Document"))
 
+# The lists that have a page of their own in the app.
+APP_LISTS = {"PLM ECO": "/%s/changes" % STUDIO_APP_ROUTE}
+
 
 def navigation(roles, desk_doctypes):
-    """The app menu: the persona pages the roles give, then the desk lists in desk_doctypes."""
+    """The app menu: the persona pages the roles give, then the lists in desk_doctypes."""
     own = sorted((BY_ROLE[r] for r in set(roles) if r in BY_ROLE), key=lambda p: (p.priority, p.key))
     items = [{"key": p.key, "label": NAV_LABELS[p.key], "route": page_route(p),
               "icon": NAV_ICONS[p.key]} for p in own]
     for label, doctype in NAV_LISTS:
         if doctype in desk_doctypes:
             slug = doctype.lower().replace(" ", "-")
-            items.append({"key": slug, "label": label, "route": "/desk/" + slug,
+            items.append({"key": slug, "label": label,
+                          "route": APP_LISTS.get(doctype, "/desk/" + slug),
                           "icon": NAV_ICONS[doctype]})
     if len(items) > len(own):
         items[len(own)]["heading"] = "Library"

@@ -70,7 +70,7 @@ class TestStudioApp(unittest.TestCase):
         # Besides them, the part page every reader shares and the Manager's screens.
         self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-release", "plm-document-release", "plm-share", "plm-checkouts",
                                       "plm-impact", "plm-work-orders", "plm-review",
-                                      "plm-new-change", "plm-change",
+                                      "plm-new-change", "plm-change", "plm-changes", "plm-sync-log",
                                       "plm-parts", "plm-new-part",
                                       "plm-bom-editor",
                                       "plm-stuck", "plm-schedule", "plm-sync", "plm-request"})
