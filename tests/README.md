@@ -37,6 +37,10 @@ ends with `(browser check skipped)`. It stops at the first failure and ends with
 
     DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
 
+With `UPGRADE_FROM` set and a change under `studio/` or `chatnext_plm/public/` since that
+commit, it opens every page even without `BROWSER_CHECKS`, so a pull request with a broken page
+fails its bench run.
+
 With `BROWSER_CHECKS=1 PAGE_SHOTS_DIR=<directory>` it also runs `scripts/page_shots.py`: every
 page at 1280 px and 390 px, one picture each, failing on a script error, a call that answers an
 error, sideways scrolling or an empty page. Compare the pictures with

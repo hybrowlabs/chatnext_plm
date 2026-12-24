@@ -49,7 +49,7 @@ class TestPageShots(unittest.TestCase):
     def test_bench_check_takes_the_pictures_before_the_flows_change_the_records(self):
         text = SCRIPT.read_text()
         self.assertLess(text.index('scripts/page_shots.py'), text.index("bench_flows.setup"))
-        self.assertIn('[ -n "${PAGE_SHOTS_DIR:-}" ]', text)
+        self.assertIn('[ -n "${PAGE_SHOTS_DIR:-}$UI_CHANGED" ]', text)
 
 
 if __name__ == "__main__":

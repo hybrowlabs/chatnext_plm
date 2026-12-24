@@ -15,7 +15,8 @@
 # Playwright's own is not installed, PORT the web server's port (default 8899).
 # SCREENSHOTS_DIR=<directory> also retakes the README screenshots into it.
 # PAGE_SHOTS_DIR=<directory> also opens every page at desktop and phone width, saves a picture
-# of each there and fails on a broken one.
+# of each there and fails on a broken one. With UPGRADE_FROM and a change under studio/ or
+# chatnext_plm/public/ since that commit, the pages are opened even without BROWSER_CHECKS.
 # UPGRADE_FROM=<commit> installs that commit first, makes demo data, then migrates to the
 # commit under test. The clone in apps/ needs that commit in its history.
 set -eu
@@ -31,10 +32,12 @@ PORT=${PORT:-8899}
 APP=apps/chatnext_plm
 UPGRADE_FROM=${UPGRADE_FROM:-}
 HEAD_REF=
+UI_CHANGED=
 if [ -n "$UPGRADE_FROM" ]; then
     git -C "$APP" rev-parse -q --verify "$UPGRADE_FROM^{commit}" >/dev/null || {
         echo "UPGRADE_FROM $UPGRADE_FROM is not in the history of $APP" >&2; exit 2; }
     HEAD_REF=$(git -C "$APP" symbolic-ref -q --short HEAD || git -C "$APP" rev-parse HEAD)
+    git -C "$APP" diff --quiet "$UPGRADE_FROM" HEAD -- studio chatnext_plm/public || UI_CHANGED=1
 fi
 SERVER=
 ADMIN_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
@@ -94,9 +97,9 @@ if [ "${BROWSER_CHECKS:-}" = 1 ]; then
         ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/capture_screens.py \
             "http://127.0.0.1:$PORT" "$SCREENSHOTS_DIR"
     fi
-    if [ -n "${PAGE_SHOTS_DIR:-}" ]; then
+    if [ -n "${PAGE_SHOTS_DIR:-}$UI_CHANGED" ]; then
         ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/page_shots.py \
-            "http://127.0.0.1:$PORT" "$PAGE_SHOTS_DIR"
+            "http://127.0.0.1:$PORT" "${PAGE_SHOTS_DIR:-$(mktemp -d)}"
     fi
     FLOW_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
     export FLOW_PASSWORD
@@ -106,6 +109,14 @@ if [ "${BROWSER_CHECKS:-}" = 1 ]; then
     bench worker --queue default --burst
     site execute chatnext_plm.bench_flows.released
     NOTE=
+elif [ -n "$UI_CHANGED" ]; then
+    # A broken page must fail the pull request that changes it (#515).
+    "$BROWSER_PYTHON" -c "import playwright"
+    CI=1 bench --site "$SITE" serve --port "$PORT" --noreload &
+    SERVER=$!
+    ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/page_shots.py \
+        "http://127.0.0.1:$PORT" "${PAGE_SHOTS_DIR:-$(mktemp -d)}"
+    NOTE=" (UI changed: pages opened, other browser checks skipped)"
 fi
 [ -z "$HEAD_REF" ] || NOTE="$NOTE (upgraded from $UPGRADE_FROM)"
 site uninstall-app chatnext_plm --yes --no-backup
