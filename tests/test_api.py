@@ -22,6 +22,16 @@ class TestAdminApi(FrappeTest):
     def test_health_counts_failures(self):
         self.assertEqual(self.api.get_health()["failed_bom_syncs"], 1)
 
+    def test_health_lists_each_still_failed_record_once(self):
+        def log(name, doctype, source, result="Failed"):
+            return {"name": name, "source_doctype": doctype, "source": source, "result": result}
+
+        self.frappe.tables["PLM Item Revision"] = [{"name": "B1", "sync_status": "Synced"}]
+        self.frappe.tables["PLM Sync Log"] = [  # newest first
+            log("L3", "PLM BOM", "B1"), log("L2", "PLM Item Revision", "B1"),
+            log("L1", "PLM BOM", "B1"), log("L0", "PLM BOM", "gone")]
+        self.assertEqual([r["name"] for r in self.api.get_health()["sync_failures"]], ["L3"])
+
     def test_retry_of_an_exhausted_object_runs_again(self):
         self.api.retry_sync("PLM BOM", "B1")
         self.assertEqual((self.bom["sync_status"], self.bom["sync_attempts"]), ("Queued", 0))

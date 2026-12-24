@@ -8,14 +8,32 @@ from chatnext_plm.api.guard import require_roles
 ROLES = ("PLM Administrator",)
 
 
+def _open_failures():
+    """Latest log line of each record that is still Failed. The log is history: later
+    attempts may have succeeded, and only a Failed record can be retried."""
+    failed = {(doctype, name)
+              for doctype in sync_jobs.SYNCED_DOCTYPES
+              for name in frappe.get_all(doctype, filters={"sync_status": "Failed"}, pluck="name")}
+    if not failed:
+        return []
+    rows = frappe.get_list(
+        "PLM Sync Log",
+        filters={"result": "Failed", "source": ["in", sorted({name for _, name in failed})]},
+        fields=["name", "object_type", "source_doctype", "source", "message", "timestamp"],
+        order_by="timestamp desc", limit=500)
+    latest = {}
+    for row in rows:
+        key = (row.get("source_doctype"), row.get("source"))
+        if key in failed:
+            latest.setdefault(key, row)
+    return list(latest.values())[:20]
+
+
 @frappe.whitelist()
 def get_health():
     require_roles(*ROLES)
     return {
-        "sync_failures": frappe.get_list(
-            "PLM Sync Log", filters={"result": "Failed"},
-            fields=["name", "object_type", "source_doctype", "source", "message", "timestamp"],
-            order_by="timestamp desc", limit=20),
+        "sync_failures": _open_failures(),
         "failed_item_syncs": frappe.db.count("PLM Item Revision", {"sync_status": "Failed"}),
         "failed_bom_syncs": frappe.db.count("PLM BOM", {"sync_status": "Failed"}),
     }

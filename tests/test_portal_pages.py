@@ -193,6 +193,7 @@ class TestPortalData(FrappeTest):
 
     def test_admin_failures_name_the_object_to_retry(self):
         self.frappe.roles = ["PLM Administrator"]
+        self.frappe.tables["PLM BOM"] = [{"name": "B1", "sync_status": "Failed"}]
         self.frappe.tables["PLM Sync Log"] = [
             {"name": "L1", "result": "Failed", "source_doctype": "PLM BOM", "source": "B1"}]
         row = self.load("api.admin").get_health()["sync_failures"][0]
