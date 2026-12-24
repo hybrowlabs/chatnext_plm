@@ -1,0 +1,202 @@
+{
+ "doctype": "DocType",
+ "name": "PLM ECR",
+ "module": "Chatnext PLM",
+ "creation": "2026-12-24 00:00:00",
+ "modified": "2026-12-24 00:00:00",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "docstatus": 0,
+ "engine": "InnoDB",
+ "editable_grid": 1,
+ "field_order": [
+  "title",
+  "severity",
+  "state",
+  "column_break_1",
+  "source_type",
+  "source_ref_doctype",
+  "source_ref_name",
+  "linked_eco",
+  "section_problem",
+  "problem_statement",
+  "proposed_solution"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "severity",
+   "fieldtype": "Select",
+   "label": "Severity",
+   "options": "Low\nMedium\nHigh\nCritical",
+   "default": "Medium",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Select",
+   "label": "State",
+   "options": "Draft\nSubmitted\nApproved\nRejected\nCancelled",
+   "default": "Draft",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "source_type",
+   "fieldtype": "Select",
+   "label": "Source",
+   "options": "Internal\nCustomer\nSupplier\nQuality\nProduction\nOther",
+   "reqd": 1,
+   "default": "Internal",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "source_ref_doctype",
+   "fieldtype": "Link",
+   "label": "Source Record Type",
+   "options": "DocType"
+  },
+  {
+   "fieldname": "source_ref_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Source Record",
+   "options": "source_ref_doctype"
+  },
+  {
+   "fieldname": "linked_eco",
+   "fieldtype": "Link",
+   "label": "Change Order",
+   "options": "PLM ECO",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "section_problem",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "problem_statement",
+   "fieldtype": "Small Text",
+   "label": "Problem",
+   "reqd": 1
+  },
+  {
+   "fieldname": "proposed_solution",
+   "fieldtype": "Small Text",
+   "label": "Proposed Solution"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "PLM Administrator",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PLM Approver",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PLM Document Controller",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PLM Engineer",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PLM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PLM Planner",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PLM Quality Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "custom": 0,
+ "autoname": "ECR-.YYYY.-.#####",
+ "title_field": "title",
+ "track_changes": 1,
+ "search_fields": "title,severity,state"
+}

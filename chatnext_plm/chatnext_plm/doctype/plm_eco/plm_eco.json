@@ -3,7 +3,7 @@
  "name": "PLM ECO",
  "module": "Chatnext PLM",
  "creation": "2026-12-23 00:00:00",
- "modified": "2026-12-24 16:00:00.000000",
+ "modified": "2026-12-24 17:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "docstatus": 0,
@@ -12,6 +12,7 @@
  "field_order": [
   "title",
   "eco_type",
+  "source_ecr",
   "priority",
   "column_break_1",
   "state",
@@ -56,6 +57,14 @@
    "options": "PLM ECO Type",
    "reqd": 1,
    "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "source_ecr",
+   "fieldtype": "Link",
+   "label": "Change Request",
+   "options": "PLM ECR",
+   "no_copy": 1,
    "in_standard_filter": 1
   },
   {

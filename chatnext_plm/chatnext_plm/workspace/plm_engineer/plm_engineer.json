@@ -10,7 +10,7 @@
  "is_hidden": 0,
  "icon": "tool",
  "sequence_id": 40.0,
- "content": "[{\"id\": \"hplm_engineer\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Design engineer</b></span>\", \"col\": 12}}, {\"id\": \"n0\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM My Draft Revisions\", \"col\": 4}}, {\"id\": \"n1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM My ECOs In Approval\", \"col\": 4}}, {\"id\": \"n2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM My Checked Out Documents\", \"col\": 4}}, {\"id\": \"c0\", \"type\": \"chart\", \"data\": {\"chart_name\": \"PLM Revisions By State\", \"col\": 6}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM Item Revision\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM BOM\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM ECO\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM Document\", \"col\": 3}}]",
+ "content": "[{\"id\": \"hplm_engineer\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Design engineer</b></span>\", \"col\": 12}}, {\"id\": \"n0\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM My Draft Revisions\", \"col\": 4}}, {\"id\": \"n1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM My ECOs In Approval\", \"col\": 4}}, {\"id\": \"n2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"PLM My Checked Out Documents\", \"col\": 4}}, {\"id\": \"c0\", \"type\": \"chart\", \"data\": {\"chart_name\": \"PLM Revisions By State\", \"col\": 6}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM Item Revision\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM BOM\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM ECO\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PLM Document\", \"col\": 3}}, {\"id\": \"secr\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Change Requests\", \"col\": 3}}]",
  "roles": [
   {
    "role": "PLM Engineer"
@@ -40,6 +40,12 @@
    "type": "DocType",
    "link_to": "PLM Document",
    "doc_view": "List"
+  },
+  {
+   "label": "Change Requests",
+   "type": "DocType",
+   "link_to": "PLM ECR",
+   "doc_view": "List"
   }
  ],
  "number_cards": [
@@ -62,5 +68,6 @@
    "label": "PLM Revisions By State"
   }
  ],
- "links": []
+ "links": [],
+ "modified": "2026-12-24 13:00:00.000000"
 }

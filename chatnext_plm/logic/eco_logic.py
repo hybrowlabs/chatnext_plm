@@ -90,7 +90,7 @@ EFFECTIVITY_RANGES = {
 	"Serial": ("serial_from", "serial_to"),
 	"Lot": ("lot_from", "lot_to"),
 }
-SIGNED_OFF_FIELDS = ("eco_type", "reason", "requested_by", "change_class", "effectivity_mode",
+SIGNED_OFF_FIELDS = ("eco_type", "reason", "requested_by", "source_ecr", "change_class", "effectivity_mode",
 	*(f for pair in EFFECTIVITY_RANGES.values() for f in pair))
 
 
