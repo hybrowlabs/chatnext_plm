@@ -4,7 +4,7 @@
 import unittest
 
 from tests.test_part_page import page_of
-from tests.test_studio_app import blocks, scripts
+from tests.test_studio_app import blocks, scripts, sources
 
 RAISE = "'/plm/new-change/' + encodeURIComponent(%s)"
 STATUS = "'/plm/change/' + encodeURIComponent(%s)"
@@ -60,8 +60,7 @@ class TestChangePage(unittest.TestCase):
 
     def test_it_shows_who_decided_and_why_it_was_rejected(self):
         self.assertIn("change.data?.rejection", conditions(self.page))
-        data = " ".join(b["componentProps"]["data"] for b in blocks(self.page)
-                        if b["componentName"] == "Repeater")
+        data = " ".join(sources(blocks(self.page)))
         self.assertIn("change.data?.approvals", data)
         self.assertIn("change.data?.items", data)
 
@@ -78,8 +77,8 @@ class TestChangePage(unittest.TestCase):
 class TestWayIn(unittest.TestCase):
     def test_the_home_page_leads_to_both_pages(self):
         home = " ".join(scripts(page_of("plm-engineer-home")))
-        self.assertIn(RAISE % "dataItem.name", home)
-        self.assertIn(STATUS % "dataItem.name", home)
+        self.assertIn(RAISE % "item.name", home)
+        self.assertIn(STATUS % "item.name", home)
 
     def test_a_draft_part_offers_to_raise_a_change(self):
         page = page_of("plm-part")

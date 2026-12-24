@@ -33,8 +33,8 @@ class TestBomEditor(unittest.TestCase):
 
     def test_asks_in_a_dialog_before_a_second_line_of_the_same_component(self):
         (add,) = [s for s in scripts(self.page) if "Number(add_qty.value)" in s]
-        self.assertIn("l.component === dataItem.name", add)
-        self.assertIn("l.component_type === dataItem.component_type", add)
+        self.assertIn("l.component === item.name", add)
+        self.assertIn("l.component_type === item.component_type", add)
         self.assertIn("dialog.confirm({title: 'Add a second line?'", add)
         self.assertIn("onConfirm: () => Promise.resolve().then(add)", add)
         self.assertIn("} else { add() }", add)
@@ -55,7 +55,8 @@ class TestBuiltInControls(unittest.TestCase):
         self.assertEqual((labels["line_qty"], labels["add_qty"]), ("New quantity", "Quantity to add"))
 
     def test_the_locked_note_is_an_alert(self):
-        (note,) = [b for b in self.blocks if b["componentName"] == "Alert"]
+        (note,) = [b for b in self.blocks if b["componentName"] == "Alert"
+                   and b["componentProps"]["title"].startswith("This BOM")]
         self.assertIn("This BOM is {{ bom.data?.state }}", note["componentProps"]["title"])
         self.assertIn("!== 'Draft'", note["visibilityCondition"])
 
