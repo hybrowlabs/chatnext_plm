@@ -42,6 +42,14 @@ class TestReviewPage(unittest.TestCase):
         rows = [b["componentProps"]["items"] for b in blocks(self.page) if b["componentName"] == "ListRows"]
         self.assertIn("{{ review.data?.items || [] }}", rows)
 
+    def test_the_approvals_go_below_the_tables_where_both_do_not_fit(self):
+        # Studio's tablet styles do not reach an 820 px window, so the row itself has to wrap.
+        columns, = [b for b in blocks(self.page) if b.get("baseStyles", {}).get("flexWrap") == "wrap"
+                    and b["baseStyles"].get("gap") == "28px"]
+        main, aside = [c["baseStyles"]["flex"].split() for c in columns["children"]]
+        self.assertEqual((main[2], aside[2]), ("40rem", "20rem"))
+        self.assertGreater(int(main[0]), 100 * int(aside[0]))  # the main column takes the spare room
+
     def test_the_header_keeps_its_height_when_the_actions_wrap(self):
         header = next(b for b in blocks(self.page) if b.get("componentName") == "header")
         self.assertEqual(header["baseStyles"]["flexShrink"], 0)
@@ -120,16 +128,17 @@ def blocks_under(block):
 
 
 class TestReviewersHome(unittest.TestCase):
-    def test_both_deciding_roles_open_reviews_and_see_their_decisions(self):
+    def test_both_deciding_roles_open_reviews(self):
         for key in ("approver", "quality"):
             page = page_of(persona.BY_KEY[key].home_page)
             found = " ".join(scripts(page))
             self.assertIn(OPEN % "name", found, key)
-            self.assertIn("'/plm/review/' + encodeURIComponent(item.eco)", found, key)  # a table row
-            self.assertIn("decided.data", repeaters(page), key)
-            for script in scripts(page):
-                if "approver.decide" in script:
-                    self.assertIn("decided.reload()", script, key)
+            self.assertNotIn("decided.data", repeaters(page), key)  # it has its own page
+
+    def test_past_decisions_are_a_page_that_opens_the_review(self):
+        page = page_of("plm-decided")
+        self.assertIn("decided.data", repeaters(page))
+        self.assertIn("'/plm/review/' + encodeURIComponent(item.eco)", " ".join(scripts(page)))
 
 
 if __name__ == "__main__":

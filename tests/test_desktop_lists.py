@@ -48,7 +48,10 @@ class TestChangesTable(unittest.TestCase):
 
 class TestPhoneRows(unittest.TestCase):
     def test_the_cards_do_not_touch(self):
-        rows = [row for page in pages().values() for row in named(page, "ListRow")]
+        # The release checks are plain lines on a phone, see test_manager_screens.
+        rows = [row for page in pages().values() for table in named(page, "ListRows")
+                if table["componentProps"]["items"] != "{{ preview.data?.checks || [] }}"
+                for row in named_in(table, "ListRow")]
         self.assertTrue(rows)
         for row in rows:
             self.assertEqual(row["mobileStyles"]["marginBottom"], "8px")
@@ -59,9 +62,9 @@ class TestRoleHomes(unittest.TestCase):
     """#562: the whole row opens the record, a lone count is not a full-width box."""
 
     def test_a_row_with_one_link_opens_it_wherever_it_is_clicked(self):
-        for route in ("/quality", "/approver"):
+        for route in ("/quality", "/decided"):
             for table in named(page_at(route), "List"):
-                if "Decided by you" in json.dumps(table) or "eco_type" in json.dumps(table):
+                if "Your past decisions" in json.dumps(table) or "eco_type" in json.dumps(table):
                     (row,) = named_in(table, "ListRow")
                     self.assertIn("encodeURIComponent(item.",
                                   row["componentEvents"]["click"]["script"], route)
@@ -75,7 +78,7 @@ class TestRoleHomes(unittest.TestCase):
                         self.assertNotIn("componentEvents", row, page["route"])
 
     def test_the_decision_date_is_worded(self):
-        self.assertIn("{{ item.decided }}", json.dumps(named(page_at("/quality"), "List")))
+        self.assertIn("{{ item.decided }}", json.dumps(named(page_at("/decided"), "List")))
 
     def test_a_lone_count_is_only_as_wide_as_it_needs(self):
         (strip,) = [b for b in named(page_at("/quality"), "div")

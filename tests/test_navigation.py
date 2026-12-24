@@ -24,6 +24,13 @@ def named(block, name):
     return [b for b in blocks(block) if b["componentName"] == name]
 
 
+def marked(block):
+    """The key of the menu entry a page marks."""
+    active, = {i["componentProps"]["active"] for i in named(block, "SidebarItem")
+               if "dataItem" in str(i["componentProps"].get("active"))}
+    return active.split("'")[1]
+
+
 def click(block):
     return block["componentEvents"]["click"]["script"]
 
@@ -39,22 +46,43 @@ class TestNavigationOnThePages(unittest.TestCase):
                         and "'library'" not in b["componentProps"]["data"]]
                 self.assertEqual(len(menu), 2)  # the side bar, and the tabs on phones
                 item, = named(menu[0], "SidebarItem")
-                # A screen reached from a persona's home keeps that persona marked.
-                current = {k: "manager" for k in ("release", "stuck", "schedule", "sync", "request")}
-                current["review"] = "approver"
-                current.update({k: "doccontrol" for k in ("document-release", "share", "checkouts")})
-                current.update({k: "planner" for k in ("impact", "work-orders")})
-                current.update({k: "engineer" for k in ("change", "new-change", "parts", "new-part", "bom",
-                                                        "document", "edit-part", "add-document")})
-                current["compare"] = "part"
-                current.update({"changes": "plm-eco", "sync-log": "admin"})
-                current.update({k: k for links in persona.NAV_PAGES.values() for k, _ in links})
-                current.update({"parts": "plm-item-revision", "documents": "plm-document"})
+                # A record's screen marks the list it belongs to, like its breadcrumb.
+                current = {k: "plm-item-revision" for k in ("parts", "part", "new-part", "edit-part",
+                                                            "bom", "compare", "add-document")}
+                current.update({k: "plm-eco" for k in ("changes", "change", "new-change")})
+                current.update({k: "plm-document" for k in ("documents", "document")})
+                # A task reached from a persona's home keeps that persona marked.
+                current.update({"release": "manager", "request": "manager", "review": "approver",
+                                "document-release": "doccontrol", "share": "doccontrol",
+                                "impact": "planner", "sync-log": "admin"})
                 current = current.get(key, key)
                 self.assertEqual(item["componentProps"]["active"],
                                  "{{ dataItem.key === '%s' }}" % current)
                 self.assertIn("chatnext_plm.api.common.get_navigation",
                               [r["url"] for r in page["resources"]])
+
+
+    def test_every_page_marks_an_entry_of_the_menu(self):
+        roles = [p.role for p in persona.PERSONAS]
+        keys = {i["key"] for i in persona.navigation(roles, [d for _, d in persona.NAV_LISTS])}
+        for key, page in pages().items():
+            self.assertIn(marked(page["blocks"][0]), keys | {"notifications"}, key)
+
+    def test_a_record_page_starts_its_breadcrumb_at_the_marked_list(self):
+        first = {"plm-item-revision": "/parts", "plm-eco": "/changes", "plm-document": "/documents"}
+        for key, page in pages().items():
+            block = page["blocks"][0]
+            route = first.get(marked(block))
+            if key == "new-change":
+                route = "/parts"  # it is raised from a part, and the way back leads there
+            for crumbs in named(block, "Breadcrumbs") if route else ():
+                self.assertEqual(crumbs["componentProps"]["items"].split("route: ")[1].split(" ")[0],
+                                 "'%s'" % route, key)
+
+    def test_only_the_lists_show_the_phone_row_of_lists(self):
+        shown = {key for key, page in pages().items()
+                 if any(b.get("blockName") == "library" for b in blocks(page["blocks"][0]))}
+        self.assertEqual(shown, {"parts", "changes", "documents"})
 
 
 class TestSidebar(unittest.TestCase):
@@ -172,9 +200,10 @@ class TestNavigationItems(FrappeTest):
         items = side(self.menu(["PLM Approver", "PLM Engineer"],
                                readable=("PLM Item Revision", "PLM ECO")))
         self.assertEqual([(i["label"], i["route"]) for i in items],
-                         [("Approvals", "/plm/approver"), ("Design", "/plm/engineer"),
+                         [("Approvals", "/plm/approver"), ("Decided", "/plm/decided"),
+                          ("Design", "/plm/engineer"),
                           ("Parts", "/plm/parts"), ("Changes", "/plm/changes")])
-        self.assertEqual([i["key"] for i in items[:2]], ["approver", "engineer"])
+        self.assertEqual([i["key"] for i in items[:3]], ["approver", "decided", "engineer"])
 
     def test_parts_is_the_app_page_for_every_role_that_reads_parts(self):
         for role in ("PLM Engineer", "PLM Approver", "PLM Quality Manager", "PLM Planner",
@@ -196,7 +225,8 @@ class TestNavigationItems(FrappeTest):
     def test_every_item_has_an_icon(self):
         items = self.menu([p.role for p in persona.PERSONAS],
                           readable=[doctype for _, doctype in persona.NAV_LISTS])
-        own = sum(1 + len(persona.NAV_PAGES.get(p.key, ())) for p in persona.PERSONAS)
+        shared = {key for links in persona.NAV_PAGES.values() for key, _ in links}
+        own = len(persona.PERSONAS) + len(shared)
         self.assertEqual(len(side(items)), own + len(persona.NAV_LISTS))
         for item in items:
             self.assertTrue(item["icon"].startswith("lucide-"), item)
@@ -209,13 +239,20 @@ class TestNavigationItems(FrappeTest):
 
     def test_several_roles_share_a_neutral_heading(self):
         items = self.menu(["PLM Approver", "PLM Engineer"])
-        self.assertEqual([i.get("heading") for i in items], ["My pages", None])
+        self.assertEqual([i.get("heading") for i in items], ["My pages", None, None])
 
     def test_a_role_links_its_own_pages_under_its_home(self):
         items = self.menu(["PLM Manager"])
         self.assertEqual([(i["label"], i["route"]) for i in items],
                          [("Today", "/plm/manager"), ("Stuck", "/plm/stuck"),
                           ("Schedule", "/plm/schedule"), ("Sync", "/plm/sync")])
+
+    def test_both_reviewing_roles_link_their_decisions_once(self):
+        for roles in (["PLM Approver"], ["PLM Quality Manager"],
+                      ["PLM Approver", "PLM Quality Manager"]):
+            routes = [i["route"] for i in self.menu(roles)]
+            self.assertEqual(routes.count("/plm/decided"), 1, roles)
+        self.assertNotIn("/plm/decided", [i["route"] for i in self.menu(["PLM Engineer"])])
 
     def test_every_role_page_link_has_a_page(self):
         built = {page["route"] for page in pages().values()}
@@ -225,7 +262,7 @@ class TestNavigationItems(FrappeTest):
 
     def test_homes_keep_the_role_names_when_there_are_several(self):
         labels = [i["label"] for i in self.menu(["PLM Approver", "PLM Engineer"])]
-        self.assertEqual(labels, ["Approvals", "Design"])
+        self.assertEqual(labels, ["Approvals", "Decided", "Design"])
         self.assertEqual(self.menu(["PLM Engineer"])[0]["label"], "My work")
 
     def test_the_header_names_the_signed_in_user(self):

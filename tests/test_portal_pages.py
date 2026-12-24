@@ -37,6 +37,8 @@ class TestPhoneLayout(unittest.TestCase):
                 header, rows = table["children"]
                 row, = rows["componentSlots"]["default"]["slotContent"]
                 self.assertEqual(header["mobileStyles"]["display"], "none", page["page_name"])
+                if "preview.data?.checks" in rows["componentProps"]["items"]:
+                    continue  # the release checks are plain lines, not cards
                 self.assertEqual((row["mobileStyles"]["display"], row["mobileStyles"]["flexWrap"]),
                                  ("flex", "wrap"), page["page_name"])
 
@@ -385,11 +387,10 @@ class TestRoleListsAreTables(unittest.TestCase):
         self.assertEqual(self.headers("viewer"), [["Part", "Rev", "State", "Unit", "Released"]])
 
     def test_past_decisions_show_the_comment(self):
-        for key in ("approver", "quality"):
-            self.assertIn(["Change", "Decision", "When", "Your comment"], self.headers(key))
+        self.assertEqual(self.headers("decided"), [["Change", "Decision", "When", "Your comment"]])
 
     def test_quality_and_document_control_lists_are_tables(self):
-        self.assertEqual(len(self.headers("quality")), 3)  # the queue opens in place
+        self.assertEqual(len(self.headers("quality")), 2)  # the queue opens in place
         self.assertEqual(self.headers("doccontrol")[:2], [
             ["Document", "Part", "State", "Checked in by"], ["Part", "Supplier", "Has", "Action"]])
         self.assertEqual(self.headers("shares"), [["Part", "Supplier", "Shared", "State"]])

@@ -11,6 +11,9 @@ from tests.test_studio_app import pages
 #: Filter the answer by the caller, or check the document permission in place of a role.
 NO_ROLE_GUARD = {"chatnext_plm.api.common.get_navigation", "chatnext_plm.api.common.get_user_name",
                  "chatnext_plm.api.counts.get_counts",
+                 # everyone may read and mark their own messages
+                 "chatnext_plm.api.common.get_notifications",
+                 "chatnext_plm.api.common.mark_notifications_read",
                  "chatnext_plm.sync_jobs.retry_sync"}
 METHOD = re.compile(r"chatnext_plm\.(?:api\.\w+|sync_jobs)\.\w+")
 
@@ -23,7 +26,7 @@ def reachable(home_page, role):
     """The persona's home and menu pages and every page they link to, as page JSON text."""
     texts = {page["route"].split("/:")[0].strip("/"): (page["page_name"], str(page))
              for page in pages().values()}
-    detail = re.compile(r"/plm/(part|review|impact|work-orders|shares|share|checkouts|document-release|release|stuck|schedule|sync-log|sync|new-change|changes|change|request|parts|new-part|compare|bom|documents|document|edit-part|add-document)\b")
+    detail = re.compile(r"/plm/(part|review|impact|work-orders|shares|share|checkouts|decided|document-release|release|stuck|schedule|sync-log|sync|new-change|changes|change|request|parts|new-part|compare|bom|documents|document|edit-part|add-document|notifications)\b")
     todo = [route for route, (name, _) in texts.items() if name == home_page]
     lists = [] if role == "PLM Supplier" else [doctype for _, doctype in persona.NAV_LISTS]  # no desk
     menu = persona.navigation([role], lists)

@@ -100,6 +100,13 @@ def component_titles(lines):
 	return titles
 
 
+def part_numbers(components):
+	"""{revision: part number} for the components that are revisions the caller may read."""
+	return {r["name"]: r["part_number"] for r in frappe.get_list(
+		"PLM Item Revision", filters={"name": ["in", components or [""]]},
+		fields=["name", "part_number"])}
+
+
 def superseded(names):
 	"""Which of these PLM BOMs a Work Order should no longer use."""
 	boms = names and frappe.get_all("PLM BOM", filters={"name": ["in", names]},

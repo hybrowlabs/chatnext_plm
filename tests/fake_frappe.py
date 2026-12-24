@@ -204,6 +204,16 @@ def _forget_app_modules():
             del sys.modules[name]
 
 
+def notification_log(listed):
+    """Stand-ins for the module that lists messages in the app; listed gets (users, message)."""
+    path = "frappe.desk.doctype.notification_log.notification_log"
+    parts = path.split(".")
+    modules = {".".join(parts[:n]): types.ModuleType(".".join(parts[:n]))
+               for n in range(2, len(parts) + 1)}
+    modules[path].enqueue_create_notification = lambda users, doc: listed.append((users, doc))
+    return modules
+
+
 class FrappeTest(unittest.TestCase):
     """Installs a fresh FakeFrappe and imports app modules against it."""
 
@@ -211,7 +221,23 @@ class FrappeTest(unittest.TestCase):
         self.frappe = FakeFrappe()
         self._saved = dict(sys.modules)
         sys.modules.update({"frappe": self.frappe, "frappe.utils": self.frappe.utils})
+        self.listed = []
+        sys.modules.update(notification_log(self.listed))
+        sys.modules["frappe.utils.caching"] = self._caching()
         _forget_app_modules()
+
+    def _caching(self):
+        """Notes how each function is cached, in self.cached, and always calls it."""
+        self.cached = {}
+        module = types.ModuleType("frappe.utils.caching")
+
+        def redis_cache(**options):
+            def keep(function):
+                self.cached[function.__name__] = options
+                return function
+            return keep
+        module.redis_cache = redis_cache
+        return module
 
     def tearDown(self):
         for name in set(sys.modules) - set(self._saved):

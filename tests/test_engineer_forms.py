@@ -29,7 +29,7 @@ class TestEngineerForms(unittest.TestCase):
 
     def test_the_change_page_shows_its_steps_and_what_it_waits_for(self):
         steps, = [b for b in blocks(page_of("plm-change")) if b.get("blockName") == "steps"]
-        self.assertEqual([b["componentProps"]["label"] for b in steps["children"]],
+        self.assertEqual(list(dict.fromkeys(b["componentProps"]["label"] for b in steps["children"])),
                          ["Draft", "In Approval", "Approved", "Released"])
         self.assertIn("Waiting for approvals",
                       " ".join(b["componentProps"]["title"] for b in named("plm-change", "Alert")))

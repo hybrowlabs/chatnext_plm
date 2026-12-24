@@ -7,6 +7,7 @@ Nothing here imports frappe; the whitelisted API modules feed it plain dicts.
 from collections import namedtuple
 from datetime import date, datetime
 from html.parser import HTMLParser
+from urllib.parse import quote
 
 from chatnext_plm.logic.eco_logic import current_rows, waiting_since
 
@@ -61,10 +62,12 @@ HOME_ICONS = {"manager": "lucide-house", "engineer": "lucide-house",
 # A role's other pages, listed under its home: (page route, label).
 NAV_PAGES = {"manager": (("stuck", "Stuck"), ("schedule", "Schedule"), ("sync", "Sync")),
              "doccontrol": (("shares", "Shares"), ("checkouts", "Check-outs")),
-             "planner": (("work-orders", "Work orders"),)}
+             "planner": (("work-orders", "Work orders"),),
+             "approver": (("decided", "Decided"),),
+             "quality": (("decided", "Decided"),)}
 NAV_ICONS = {"stuck": "lucide-triangle-alert", "schedule": "lucide-calendar-days",
              "sync": "lucide-refresh-cw", "checkouts": "lucide-lock", "shares": "lucide-send",
-             "work-orders": "lucide-cog",
+             "work-orders": "lucide-cog", "decided": "lucide-clock",
              "admin": "lucide-settings", "manager": "lucide-chart-gantt",
              "approver": "lucide-circle-check", "engineer": "lucide-pencil-ruler",
              "doccontrol": "lucide-files", "planner": "lucide-calendar", "quality": "lucide-shield-check",
@@ -88,6 +91,33 @@ APP_LISTS = {"PLM ECO": ("/%s/changes" % STUDIO_APP_ROUTE, None),
              "PLM Item Revision": ("/%s/parts" % STUDIO_APP_ROUTE, PART_READERS + SUPERVISORS)}
 
 
+def record_route(roles, doctype, name, state=None):
+    """The page where these roles see or act on a record, or None. state is a change order's."""
+    def page(key, record=None):
+        return "/%s/%s%s" % (STUDIO_APP_ROUTE, key, "/" + quote(record, safe="") if record else "")
+
+    reads_parts = has_any_role(roles, PART_READERS + SUPERVISORS)
+    controls = has_any_role(roles, ("PLM Document Controller",) + SUPERVISORS)
+    if doctype == "PLM Supplier Share":
+        return page("shares") if controls else page("supplier")
+    if doctype == "PLM Document" and not name:
+        return page("doccontrol") if controls else None
+    if not name or not reads_parts:
+        return None
+    if doctype == "PLM ECO":
+        if state == "In Approval" and has_any_role(roles, ("PLM Approver", "PLM Quality Manager")):
+            return page("review", name)
+        if state == "Approved" and has_any_role(roles, ("PLM Manager",)):
+            return page("release", name)
+        return page("change", name)
+    if doctype == "PLM Document":
+        if has_any_role(roles, ("PLM Engineer",) + SUPERVISORS):
+            return page("document", name)
+        return page("document-release", name) if controls else page("documents")
+    pages = {"PLM Item Revision": "part", "PLM ECR": "request"}
+    return page(pages[doctype], name) if doctype in pages else None
+
+
 def navigation(roles, desk_doctypes):
     """The app menu: the pages the roles give, then the lists in desk_doctypes."""
     own = sorted((BY_ROLE[r] for r in set(roles) if r in BY_ROLE), key=lambda p: (p.priority, p.key))
@@ -97,8 +127,10 @@ def navigation(roles, desk_doctypes):
         items.append({"key": p.key, "label": label or NAV_LABELS[p.key], "route": page_route(p),
                       "icon": HOME_ICONS.get(p.key, NAV_ICONS[p.key])
                       if len(own) == 1 else NAV_ICONS[p.key]})
+        listed = [i["key"] for i in items]  # two roles can share a page
         items += [{"key": key, "label": label, "route": "/%s/%s" % (STUDIO_APP_ROUTE, key),
-                   "icon": NAV_ICONS[key]} for key, label in NAV_PAGES.get(p.key, ())]
+                   "icon": NAV_ICONS[key]} for key, label in NAV_PAGES.get(p.key, ())
+                  if key not in listed]
     if own:
         items[0]["heading"] = own[0].title if len(own) == 1 else "My pages"
     pages_listed = len(items)
