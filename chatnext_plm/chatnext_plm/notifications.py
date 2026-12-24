@@ -296,6 +296,14 @@ def tell_reshare(revision):
 	)
 
 
+def on_bom_update(doc, method=None):
+	"""doc_events hook: a BOM released from its form. An ECO release tells its requester instead."""
+	before = doc.get_doc_before_save()
+	if doc.state == "Released" and before and before.state != "Released":
+		if not frappe.flags.get("plm_eco_release"):
+			_tell_owner_of_release(doc)
+
+
 def on_revision_update(doc, method=None):
 	"""doc_events hook: a revision released from its form."""
 	before = doc.get_doc_before_save()
@@ -375,6 +383,32 @@ def remind_stale_checkouts():
 			message=linked(subject, "PLM Document", r["name"]),
 			reference_doctype="PLM Document",
 			reference_name=r["name"],
+		)
+
+
+def remind_documents_to_release():
+	"""Daily scheduler job: tell Document Controllers which drafts were checked in the day before."""
+	drafts = frappe.get_all(
+		"PLM Document",
+		filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"]},
+		fields=["name", "title", "version"],
+	)
+	versions = frappe.get_all(
+		"PLM Document Version",
+		filters={"parent": ["in", [d["name"] for d in drafts] or [""]], "parenttype": "PLM Document"},
+		fields=["parent", "version", "checked_in_on"],
+	)
+	waiting = notify.checked_in_the_day_before(drafts, versions, now_datetime())
+	if not waiting:
+		return
+	holders = users_by_role(["PLM Document Controller", "PLM Manager"])
+	users = holders.get("PLM Document Controller") or holders.get("PLM Manager")
+	if users:
+		_send(
+			recipients=users,
+			subject=notify.waiting_for_release_subject(len(waiting)),
+			message="<br>".join(
+				linked("%s - %s" % (d["name"], d["title"]), "PLM Document", d["name"]) for d in waiting),
 		)
 
 
