@@ -57,6 +57,12 @@ function reassign_approver(frm, pending) {
 	);
 }
 
+// The states release accepts; the server also checks that both belong to one part.
+const ITEM_PICKERS = {
+	item_revision_from: ["Released", "Obsolete"],
+	item_revision_to: ["Draft", "In Review"],
+};
+
 // A workflow action cannot carry a comment, so the rejection is recorded here instead and the
 // plain action is stopped by never settling the promise it waits on (a rejection is uncaught).
 function reject_with_reason(frm) {
@@ -80,6 +86,11 @@ function reject_with_reason(frm) {
 }
 
 frappe.ui.form.on("PLM ECO", {
+	setup(frm) {
+		for (const [field, states] of Object.entries(ITEM_PICKERS)) {
+			frm.set_query(field, "affected_items", () => ({ filters: { state: ["in", states] } }));
+		}
+	},
 	before_workflow_action(frm) {
 		if (frm.selected_workflow_action === "Reject") return reject_with_reason(frm);
 	},
