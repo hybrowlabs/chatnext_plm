@@ -1484,11 +1484,6 @@ class _Page:
         sections = []
         for tab, spec in _part_sections().items():
             parts = [self.listing(spec)]
-            if tab == "Documents":
-                # Our own component, studio/plm/components/CadView.vue.
-                parts.insert(0, self.block(
-                    "CadView", {"documents": "{{ part.data?.documents || [] }}"},
-                    isCustomVueComponent=True))
             if tab == "Changes":
                 parts.insert(0, self.tabs("change", CHANGE_FILTERS))
             if tab in ("BOM", "Changes", "Used in"):
@@ -1497,7 +1492,10 @@ class _Page:
                 parts = [hidden, shown]
             parts = [*self.section_actions(tab), *parts]
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
-        main = self.box([head, self.tabs("tab", PART_TABS), *sections], gap="24px",
+        # Our own component, studio/plm/components/CadView.vue: nothing without a model file.
+        model = self.block("CadView", {"documents": "{{ part.data?.documents || [] }}"},
+                           isCustomVueComponent=True)
+        main = self.box([head, model, self.tabs("tab", PART_TABS), *sections], gap="24px",
                         flex="1 1 0", minWidth="0px")
         next_up = self.block("Alert", {"title": "Next step: {{ part.data?.next_step }}",
                                        "theme": "amber"},

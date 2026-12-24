@@ -7,7 +7,8 @@ import types
 import unittest
 from types import SimpleNamespace
 
-from chatnext_plm.demo import synthetic
+from chatnext_plm.demo import model, synthetic
+from chatnext_plm.logic import cad
 
 DOCTYPES = pathlib.Path(__file__).resolve().parent.parent / "chatnext_plm" / "chatnext_plm" / "doctype"
 META = {d["name"]: d for d in (json.loads(p.read_text()) for p in DOCTYPES.glob("*/*.json"))}
@@ -31,7 +32,8 @@ class Site:
                          if dt == doctype and all(row.get(k) == v for k, v in name.items())), None)
         return name if (doctype, name) in self.rows else None
 
-    def set_value(self, doctype, name, values, **kw):
+    def set_value(self, doctype, name, values, value=None, **kw):
+        values = {values: value} if isinstance(values, str) else values
         self.rows[(doctype, name)].update(values)
 
     def get_doc(self, record):
@@ -44,18 +46,31 @@ class Site:
                 row = dict(record)
                 doctype = row["doctype"]
                 site.check(doctype, row)
-                if any(f["fieldname"] == "state" for f in META[doctype]["fields"]):
+                if any(f["fieldname"] == "state" for f in META.get(doctype, {"fields": []})["fields"]):
                     row["state"] = "Draft"
                 row.pop("previous_revision", None)  # the controller clears it on insert
+                self.doctype = doctype
+                self.file_url = "/private/files/" + row.get("file_name", "")
                 self.name = row["type_name"] if doctype == "PLM ECO Type" else \
                     "%s-%s" % (row["part_number"], row["revision"]) if doctype == "PLM Item Revision" else \
                     "BOM-" + row["item_revision"] if doctype == "PLM BOM" else \
                     "%s %d" % (doctype, len(site.rows))
                 site.rows[(doctype, self.name)] = row
+                return self
+
+            def check_out(self):
+                site.rows[(self.doctype, self.name)]["checked_out_by"] = "Administrator"
+
+            def check_in(self, file_url=None, comment=None):
+                row = site.rows[(self.doctype, self.name)]
+                assert row.pop("checked_out_by", None), "check out first"
+                row["file"] = file_url
 
         return Doc()
 
     def check(self, doctype, row):
+        if doctype not in META:  # a core DocType
+            return
         fields = {f["fieldname"]: f for f in META[doctype]["fields"]}
         for name, field in fields.items():
             value = row.get(name)
@@ -103,6 +118,39 @@ class TestLoaderOnSite(unittest.TestCase):
         count = len(site.rows)
         self.assertEqual(synthetic.load(site), {})
         self.assertEqual(len(site.rows), count)
+
+    def test_released_assemblies_get_a_model_once(self):
+        site = Site()
+        synthetic.load(site)
+        released = {b["item_revision"] for b in synthetic.build_dataset()["PLM BOM"]
+                    if b["state"] == "Released"}
+        self.assertTrue(released)
+        self.assertEqual(synthetic.attach_models(site), len(released))
+        links = {row["parent"]: row["document"] for (dt, _), row in site.rows.items()
+                 if dt == "PLM Document Link" and "parent" in row}
+        self.assertEqual(set(links), released)
+        for name in links.values():
+            row = site.rows[("PLM Document", name)]
+            self.assertEqual(row["state"], "Released")
+            self.assertTrue(row["file"].endswith(".glb"))
+        self.assertEqual(synthetic.attach_models(site), 0)
+
+
+class TestDemoModel(unittest.TestCase):
+    def test_the_bracket_is_a_readable_model_with_named_parts(self):
+        found = cad.parse("bracket.glb", model.bracket_glb())
+        self.assertEqual(len(found["summary"]["parts"]), 14)
+
+    def test_every_solid_is_closed_and_faces_outwards(self):
+        for outline in (model.rectangle(1, 2, 3, 4), model.polygon(5, 5, 2, 6)):
+            points, faces = model.extrude(outline, 1, 3)
+            edges = [(f[i], f[(i + 1) % 3]) for f in faces for i in range(3)]
+            self.assertEqual(len(edges), len(set(edges)))
+            self.assertEqual(set(edges), {(b, a) for a, b in edges})
+            volume = sum(a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+                         + a[2] * (b[0] * c[1] - b[1] * c[0])
+                         for a, b, c in ([points[i] for i in f] for f in faces))
+            self.assertGreater(volume, 0)
 
 
 if __name__ == "__main__":

@@ -138,10 +138,39 @@ def load(frappe, data: dict | None = None) -> dict:
     return created
 
 
+def attach_models(frappe, data: dict | None = None) -> int:
+    """Give each released demo assembly a checked-in 3D model; skip those that have one."""
+    from chatnext_plm.demo.model import bracket_glb
+
+    made = 0
+    for bom in (data or build_dataset())["PLM BOM"]:
+        revision = bom["item_revision"]
+        number = "CAD-%s" % revision
+        if bom["state"] != "Released" or frappe.db.exists("PLM Document", {"doc_number": number}):
+            continue
+        document = frappe.get_doc({"doctype": "PLM Document", "doc_number": number,
+                                   "title": "%s model" % revision, "doc_type": "Drawing",
+                                   "external_visible": 1}).insert()
+        file = frappe.get_doc({
+            "doctype": "File", "file_name": "%s.glb" % revision.lower(), "content": bracket_glb(),
+            "attached_to_doctype": document.doctype, "attached_to_name": document.name,
+            "is_private": 1}).insert()
+        document.check_out()
+        document.check_in(file_url=file.file_url, comment="Demo model")
+        frappe.db.set_value("PLM Document", document.name, "state", "Released")
+        # The revision is Released already, so its link is added as a row of its own.
+        frappe.get_doc({"doctype": "PLM Document Link", "parenttype": "PLM Item Revision",
+                        "parentfield": "documents", "parent": revision,
+                        "document": document.name}).insert(ignore_permissions=True)
+        made += 1
+    return made
+
+
 def generate_demo_data():
     """Bench entry: ``bench execute chatnext_plm.demo.synthetic.generate_demo_data``."""
     import frappe
 
     result = load(frappe)
+    result["3D models"] = attach_models(frappe)
     frappe.db.commit()
     return result

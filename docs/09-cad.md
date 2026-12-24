@@ -29,6 +29,13 @@ CAD files are checked in to a PLM Document like any other file.
 - Limits: the size set in PLM Settings per file and 1,000,000 triangles or lines; the preview samples
   large models.
 
+- The part page (`/plm/part/<revision>`), the BOM comparison and the document release
+  screen open the first linked model by themselves, 3D before DXF
+  (`studio/plm/components/CadView.vue`). So opening such a page with an STL, STEP, GLB or
+  flat DXF file adds one download log row, because the file leaves the server.
+- The buttons Iso, Front, Top and Side move the camera, and two more turn the model by
+  45 degrees. Dragging turns it freely. The wheel scrolls the page until the model is clicked.
+
 ## 3D models
 
 STL, STEP and GLB are drawn with `three` (MIT) from `public/js/cad_3d.bundle.js`.
@@ -37,7 +44,11 @@ unmodified in its own web worker from the app's `node_modules`, which `bench`
 serves under `/assets/chatnext_plm/`. The browser fetches the file from
 `download_model`, which applies the same access checks as the preview. GLB files that link to external files are
 rejected. If a renderer fails, STL falls back to the built-in viewer and STEP and
-GLB show the summary only.
+GLB show the summary only. That fallback is on the desk form; the pages show the error.
+
+STL and STEP files have Z up and are turned upright; GLB has Y up. Sharp edges are
+drawn as lines up to 150,000 triangle corners. Demo data gives each released
+assembly a small invented bracket (`chatnext_plm/demo/model.py`).
 
 ## DXF drawings
 
