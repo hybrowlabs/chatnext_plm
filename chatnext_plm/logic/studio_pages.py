@@ -13,7 +13,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-26 00:00:00.000000"
+MODIFIED = "2027-02-27 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -247,7 +247,7 @@ def _planner_tables():
          ("Work orders", "6rem", [_cell("text", "{{ dataItem.open_work_orders }}")]),
          ("On hand", "6rem", [_cell("text", "{{ dataItem.on_hand }} {{ dataItem.uom }}")]),
          ("Decision", "7rem", [_cell("badge", "{{ dataItem.disposition || 'Not decided' }}",
-                                     "{{ dataItem.disposition ? 'gray' : 'orange' }}")])],
+                                     "{{ dataItem.disposition ? 'gray' : 'amber' }}")])],
         "No pending change affects stock or production")
     upcoming = _table(
         "upcoming", "Upcoming releases", "upcoming.data",

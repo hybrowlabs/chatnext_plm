@@ -219,6 +219,11 @@ class TestStudioApp(unittest.TestCase):
         self.assertEqual(link["children"][0]["visibilityCondition"],
                          "[dataItem.order].some((v) => v || v === 0)")
 
+    def test_no_theme_that_a_badge_lacks(self):
+        # Studio's Badge draws these gray.
+        for relative, content in studio_pages.files().items():
+            self.assertNotRegex(content, r"'(orange|yellow)'", relative)
+
     def test_old_fixture_is_gone(self):
         self.assertFalse(os.path.exists(
             os.path.join(ROOT, "chatnext_plm", "fixtures", "studio_page.json")))
