@@ -47,6 +47,33 @@ class TestChangeRequest(FrappeTest):
         doc._before = before
         return doc
 
+    def workflow(self):
+        """Stand in for Frappe's apply_workflow, which refuses who may not take the action."""
+        self.applied = []
+
+        def apply_workflow(doc, action):
+            self.applied.append((doc.name, action, self.frappe.flags.plm_ecr_reason))
+            doc["state"] = "Rejected"
+            return doc
+
+        module = types.ModuleType("frappe.model.workflow")
+        module.apply_workflow = apply_workflow
+        sys.modules["frappe.model.workflow"] = module
+        self.frappe.tables = {"PLM ECR": [{"name": "ECR-1", "state": "Submitted"}]}
+
+    def test_a_rejection_goes_through_the_workflow_and_keeps_the_reason(self):
+        self.workflow()
+        self.assertEqual(self.controller.reject("ECR-1", " No <drawing> "), "Rejected")
+        self.assertEqual(self.applied, [("ECR-1", "Reject", "No <drawing>")])
+        self.assertEqual(self.frappe.comments, [("ECR-1", "Rejected: No &lt;drawing&gt;")])
+
+    def test_a_rejection_needs_a_reason(self):
+        self.workflow()
+        for reason in (None, "  "):
+            with self.assertRaises(self.frappe.ValidationError):
+                self.controller.reject("ECR-1", reason)
+        self.assertEqual(self.applied, [])
+
     def test_a_new_request_is_an_unlinked_draft(self):
         doc = self.request(state="Approved", linked_eco="ECO-9")
         doc.validate()

@@ -205,9 +205,14 @@ def on_ecr_update(doc, method=None):
 		subject = notify.decision_subject(doc.name, doc.state)
 	else:
 		return
-	if recipients:
-		_send(recipients=recipients, subject=subject, message=linked(subject, doc.doctype, doc.name),
-			reference_doctype=doc.doctype, reference_name=doc.name)
+	if not recipients:
+		return
+	message = linked(subject, doc.doctype, doc.name)
+	reason = frappe.flags.get("plm_ecr_reason")
+	if doc.state == "Rejected" and reason:
+		message += "<br>" + escape(reason).replace("\n", "<br>")
+	_send(recipients=recipients, subject=subject, message=message,
+		reference_doctype=doc.doctype, reference_name=doc.name)
 
 
 def on_share_update(doc, method=None):
