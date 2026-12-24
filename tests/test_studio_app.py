@@ -67,7 +67,8 @@ class TestStudioApp(unittest.TestCase):
 
     def test_one_published_page_per_persona(self):
         found = {p["page_name"]: p for p in pages().values()}
-        self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS})
+        # Besides them, the part page every reader shares.
+        self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part"})
         for who in persona.PERSONAS:
             page = found[who.home_page]
             self.assertEqual(persona.home_route_for([who.role]), "/plm" + page["route"])

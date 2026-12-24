@@ -7,7 +7,7 @@ from chatnext_plm.api.guard import require_roles, session_user
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import bom as bom_logic
-from chatnext_plm.logic import eco_logic, revision_diff
+from chatnext_plm.logic import eco_logic, persona, revision_diff
 
 ROLES = ("PLM Engineer",)
 # The part page is shared; what each of them sees is up to the document permissions.
@@ -110,6 +110,7 @@ def get_part(name):
         fields=["name", "revision", "title", "state", "released_on", "eco", "previous_revision"])
     part = {k: doc.get(k) for k in ("name", "part_number", "revision", "state", "previous_revision",
                                     "eco", "released_on", "revision_scheme", *PART_FIELDS)}
+    part["description_text"] = persona.plain_text(part["description"])
     return {"part": part, "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
             "history": revision_diff.order_history(history)}
 
