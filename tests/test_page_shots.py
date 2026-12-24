@@ -4,6 +4,7 @@
 import json
 import pathlib
 import unittest
+from unittest import mock
 
 from tests.test_bench_check import SCRIPT
 from tests.test_release_steps import script_with_siblings
@@ -45,6 +46,20 @@ class TestPageShots(unittest.TestCase):
         self.assertEqual(self.shots.problems_of(
             errors=["WebSocket connection to 'ws://x/socket.io/' failed"], answers=[],
             overflow=0, text="Parts"), [])
+
+    def test_a_console_error_names_its_address(self):
+        # Chrome's text for a refused connection has no address; without it the realtime
+        # server the check site lacks fails every page.
+        message = mock.Mock(type="error", text="Failed to load resource: net::ERR_CONNECTION_REFUSED",
+                            location={"url": "http://x:9000/socket.io/?EIO=4"})
+        page = mock.Mock()
+        page.on.side_effect = lambda event, handler: event == "console" and handler(message)
+        page.evaluate.return_value = {"overflow": 0, "hidden": 0, "text": "Parts"}
+        context = mock.Mock(**{"new_page.return_value": page})
+        self.assertEqual(self.shots.open_page(context, "u", self.shots.WIDTHS["phone"], "p.png"), [])
+        message.location = {"url": "http://x/api/method/gone"}
+        self.assertIn("/api/method/gone",
+                      self.shots.open_page(context, "u", self.shots.WIDTHS["phone"], "p.png")[0])
 
     def test_bench_check_takes_the_pictures_before_the_flows_change_the_records(self):
         text = SCRIPT.read_text()

@@ -45,6 +45,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 current.update({k: "engineer" for k in ("change", "new-change", "parts", "new-part", "bom",
                                                         "document", "edit-part", "add-document")})
                 current.update({"changes": "plm-eco", "sync-log": "admin"})
+                current.update({k: k for links in persona.NAV_PAGES.values() for k, _ in links})
                 current = current.get(key, key)
                 self.assertEqual(item["componentProps"]["active"],
                                  "{{ dataItem.key === '%s' }}" % current)
@@ -141,17 +142,36 @@ class TestNavigationItems(FrappeTest):
     def test_every_item_has_an_icon(self):
         items = self.menu([p.role for p in persona.PERSONAS],
                           readable=[doctype for _, doctype in persona.NAV_LISTS])
-        self.assertEqual(len(items), len(persona.PERSONAS) + len(persona.NAV_LISTS))
+        own = sum(1 + len(persona.NAV_PAGES.get(p.key, ())) for p in persona.PERSONAS)
+        self.assertEqual(len(items), own + len(persona.NAV_LISTS))
         for item in items:
             self.assertTrue(item["icon"].startswith("lucide-"), item)
 
     def test_sections_are_headed_by_the_role_and_the_library(self):
         items = self.menu(["PLM Document Controller"], readable=("PLM Item Revision", "PLM BOM"))
-        self.assertEqual([i.get("heading") for i in items], ["Document controller", "Library", None])
+        self.assertEqual([i.get("heading") for i in items],
+                         ["Document controller", None, "Library", None])
 
     def test_several_roles_share_a_neutral_heading(self):
         items = self.menu(["PLM Approver", "PLM Engineer"])
         self.assertEqual([i.get("heading") for i in items], ["My pages", None])
+
+    def test_a_role_links_its_own_pages_under_its_home(self):
+        items = self.menu(["PLM Manager"])
+        self.assertEqual([(i["label"], i["route"]) for i in items],
+                         [("Today", "/plm/manager"), ("Stuck", "/plm/stuck"),
+                          ("Schedule", "/plm/schedule"), ("Sync", "/plm/sync")])
+
+    def test_every_role_page_link_has_a_page(self):
+        built = {page["route"] for page in pages().values()}
+        for links in persona.NAV_PAGES.values():
+            for key, _ in links:
+                self.assertIn("/" + key, built)
+
+    def test_homes_keep_the_role_names_when_there_are_several(self):
+        labels = [i["label"] for i in self.menu(["PLM Approver", "PLM Engineer"])]
+        self.assertEqual(labels, ["Approvals", "Design"])
+        self.assertEqual(self.menu(["PLM Engineer"])[0]["label"], "My work")
 
     def test_the_header_names_the_signed_in_user(self):
         self.frappe.tables["User"] = [{"name": self.frappe.session.user, "full_name": "L. Dias"}]
