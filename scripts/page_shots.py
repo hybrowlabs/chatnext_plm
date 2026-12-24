@@ -56,6 +56,24 @@ def problems_of(errors, answers, overflow, text):
     return problems
 
 
+#: The pages clip and scroll inside their own containers, so the document never grows. Measure
+#: the page-tall containers instead. A short scroller, such as tabs or a chart, is meant to scroll.
+MEASURE = """() => {
+  const tall = [document.documentElement, ...document.querySelectorAll("body *")].filter((e) =>
+    e.clientHeight >= 0.8 * window.innerHeight &&
+    (e === document.documentElement || getComputedStyle(e).overflowX !== "visible"))
+  const scrolls = tall.filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY))
+  // The root clips too, so the content column is the widest scroller with none inside it.
+  const inner = scrolls.filter((e) => !scrolls.some((o) => o !== e && e.contains(o)))
+  const main = inner.sort((a, b) => b.clientWidth - a.clientWidth)[0] || document.body
+  return {
+    overflow: Math.max(0, ...tall.map((e) => e.scrollWidth - e.clientWidth)),
+    hidden: Math.max(0, ...scrolls.map((e) => e.scrollHeight - e.clientHeight)),
+    text: main.innerText,
+  }
+}"""
+
+
 def open_page(context, url, viewport, picture):
     page = context.new_page()
     page.set_viewport_size(viewport)
@@ -63,12 +81,22 @@ def open_page(context, url, viewport, picture):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     page.on("response", lambda r: answers.append((r.url.split("?")[0], r.status)))
-    page.goto(url)
-    page.wait_for_load_state("networkidle", timeout=viewer.MINUTE)
-    page.screenshot(path=str(picture), full_page=True)
-    overflow = page.evaluate(
-        "document.documentElement.scrollWidth - document.documentElement.clientWidth")
-    found = problems_of(errors, answers, overflow, page.inner_text("body"))
+    # One stuck page must not lose the rest of the run.
+    try:
+        page.goto(url)
+        page.wait_for_load_state("networkidle", timeout=viewer.MINUTE)
+    except Exception as error:
+        errors.append("did not finish loading: " + str(error).splitlines()[0])
+    overflow, text = 0, "unmeasured"
+    try:
+        seen = page.evaluate(MEASURE)
+        overflow, text = seen["overflow"], seen["text"]
+        # Tall enough that nothing is left to scroll, so the picture shows the whole page.
+        page.set_viewport_size(dict(viewport, height=viewport["height"] + seen["hidden"]))
+        page.screenshot(path=str(picture), full_page=True)
+    except Exception as error:
+        errors.append("could not be pictured: " + str(error).splitlines()[0])
+    found = problems_of(errors, answers, overflow, text)
     page.close()
     return found
 
