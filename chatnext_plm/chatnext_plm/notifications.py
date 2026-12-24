@@ -30,6 +30,25 @@ def tell_holder(document, title, holder):
 		reference_doctype="PLM Document", reference_name=document)
 
 
+def tell_sharer(share, supplier):
+	"""Tell whoever shared a part that the supplier has confirmed it."""
+	row = frappe.db.get_value("PLM Supplier Share", share, ["owner", "item_revision"], as_dict=True)
+	if row.owner == supplier or not frappe.db.get_value("User", row.owner, "enabled"):
+		return
+	part = frappe.db.get_value("PLM Item Revision", row.item_revision,
+			["part_number", "revision"], as_dict=True)
+	subject = "%s confirmed %s revision %s" % (supplier, part.part_number, part.revision)
+	_send(
+		recipients=[row.owner],
+		subject=subject,
+		message='%s<br><a href="%s">Open the share</a>' % (
+			escape(subject), escape(frappe.utils.get_url_to_form("PLM Supplier Share", share))),
+		reference_doctype="PLM Supplier Share",
+		reference_name=share,
+		now=False,
+	)
+
+
 def users_by_role(roles):
 	out = {}
 	for role in {r for r in roles if r}:
