@@ -67,6 +67,7 @@ def _install_stub(roles, user):
     document.Document = Document
     utils = types.ModuleType("frappe.utils")
     utils.now_datetime = lambda: "2026-01-01 00:00:00"
+    utils.get_url_to_form = lambda doctype, name: "https://site/%s" % name
     frappe.utils = utils
     frappe.model = model
     model.document = document

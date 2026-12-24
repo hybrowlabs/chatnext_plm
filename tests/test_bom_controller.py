@@ -127,9 +127,10 @@ class TestBomWrites(FrappeTest):
         doc.validate()
         self.assertEqual((doc.state, doc.eco), ("Draft", None))
 
-    def test_only_drafts_can_be_deleted(self):
-        self._bom("Draft").on_trash()
-        for state in ("In Review", "Released", "Obsolete", "Cancelled"):
+    def test_only_boms_never_released_can_be_deleted(self):
+        for state in ("Draft", "Cancelled"):
+            self._bom(state).on_trash()
+        for state in ("In Review", "Released", "Obsolete"):
             with self.assertRaises(self.frappe.ValidationError):
                 self._bom(state).on_trash()
 
