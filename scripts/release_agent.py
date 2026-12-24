@@ -77,8 +77,7 @@ def review(env, path, shown, send):
 
 def merged_titles(root):
     """Titles of the pull requests merged since the last release tag."""
-    tags = release.git("tag", "--list", "v*", "--merged", "HEAD", "--sort=-v:refname",
-                       root=root).split()
+    tags = release.git("tag", "--list", "v*", "--sort=-v:refname", root=root).split()
     since = "%s..HEAD" % tags[0] if tags else "HEAD"
     return ["%s (#%s)" % found for found in
             TITLE.findall(release.git("log", "--format=%s", since, root=root))]
