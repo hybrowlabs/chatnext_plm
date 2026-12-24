@@ -670,7 +670,7 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + '?')) { call('chatnext_plm.api.doccontrol.force_release_lock', {document: dataItem.name}).then(() => { toast.success('Check-out released'); stale.reload(); documents.reload(); outdated.reload(); checkouts.reload(); unconfirmed.reload(); unlinked.reload(); shares.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+                     "script": "dialog.confirm({title: 'Release lock', message: 'Release the check-out held by ' + dataItem.checked_out_by + '?', confirmLabel: 'Release lock', onConfirm: () => call('chatnext_plm.api.doccontrol.force_release_lock', {document: dataItem.name}).then(() => { toast.success('Check-out released'); stale.reload(); documents.reload(); outdated.reload(); checkouts.reload(); unconfirmed.reload(); unlinked.reload(); shares.reload() })})"
                     }
                    },
                    "componentId": "Button-19",
@@ -796,7 +796,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-11 00:00:00.000000",
+ "modified": "2027-02-13 00:00:00.000000",
  "name": "checkouts",
  "page_name": "plm-checkouts",
  "page_title": "Checkouts",

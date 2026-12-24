@@ -432,7 +432,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "if (window.confirm('Release ' + route.params.name + '? This goes to ERPNext.')) { call('frappe.model.workflow.apply_workflow', {doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'}).then(() => { toast.success('Released'); preview.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+             "script": "dialog.confirm({title: 'Release change', message: 'Release ' + route.params.name + '? This goes to ERPNext.', confirmLabel: 'Release', onConfirm: () => call('frappe.model.workflow.apply_workflow', {doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'}).then(() => { toast.success('Released'); preview.reload() })})"
             }
            },
            "componentId": "Button-2",
@@ -792,7 +792,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-11 00:00:00.000000",
+ "modified": "2027-02-13 00:00:00.000000",
  "name": "release",
  "page_name": "plm-release",
  "page_title": "Release",

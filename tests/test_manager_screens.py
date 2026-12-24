@@ -69,7 +69,7 @@ class TestRelease(Screen):
         button = self.button("Release now")
         self.assertEqual(button["visibilityCondition"], "preview.data?.can_release")
         script = button["componentEvents"]["click"]["script"]
-        self.assertTrue(script.startswith("if (window.confirm("))
+        self.assertTrue(script.startswith("dialog.confirm("))
         for part in ("frappe.model.workflow.apply_workflow", "doctype: 'PLM ECO'",
                      "action: 'Release'", "preview.reload()"):
             self.assertIn(part, script)

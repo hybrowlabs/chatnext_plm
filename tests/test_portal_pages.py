@@ -94,7 +94,7 @@ class TestDocumentControllerHome(unittest.TestCase):
         page = named_page("plm-document-release")
         self.assertIn("Release", labels(page))
         (release,) = [s for s in scripts(page) if "chatnext_plm.api.doccontrol.release'" in s]
-        self.assertIn("window.confirm", release)
+        self.assertIn("dialog.confirm(", release)
 
     def test_shares_the_current_revision_with_a_supplier_left_behind(self):
         self.assertIn("chatnext_plm.api.doccontrol.share'", self.scripts)
@@ -132,7 +132,7 @@ class TestActingOnThePage(unittest.TestCase):
 
     def test_controller_releases_a_lock_after_confirming(self):
         self.check("doccontrol", "Release lock", "doccontrol.force_release_lock")
-        self.assertIn("window.confirm", " ".join(scripts(page_of("doccontrol"))))
+        self.assertIn("dialog.confirm(", " ".join(scripts(page_of("doccontrol"))))
 
     def test_admin_retries_a_sync(self):
         self.check("admin", "Retry", "admin.retry_sync")

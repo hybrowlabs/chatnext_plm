@@ -166,7 +166,14 @@ class TestStudioApp(unittest.TestCase):
         for relative, content in studio_pages.files().items():
             with open(os.path.join(ROOT, relative)) as handle:
                 self.assertEqual(handle.read(), content, "run scripts/build_studio.py")
-        self.assertEqual(len(pages()) + 2, len(studio_pages.files()))
+        scripted = [p for p in pages().values() if any("dialog.confirm(" in s for s in scripts(p))]
+        self.assertEqual(len(pages()) + len(scripted) + 2, len(studio_pages.files()))
+
+    def test_no_browser_dialogs_and_every_dialog_has_its_page_script(self):
+        for path, page in pages().items():
+            found = " ".join(scripts(page))
+            self.assertNotIn("window.confirm", found, path)
+            self.assertEqual("dialog.confirm(" in found, os.path.exists(path[:-len("json")] + "ts"), path)
 
     def test_every_side_bar_icon_is_where_tailwind_reads(self):
         sources = ""
