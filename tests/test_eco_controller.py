@@ -57,6 +57,7 @@ class TestECOGuards(unittest.TestCase):
 
         frappe.throw = throw
         frappe.get_roles = lambda: ["PLM Approver"]
+        frappe.get_hooks = lambda name: []
 
         class Document:
             def __init__(self, **kw):
