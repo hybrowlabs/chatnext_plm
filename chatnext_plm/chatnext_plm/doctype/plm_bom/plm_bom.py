@@ -36,6 +36,9 @@ class PLMBOM(Document):
 	def _check_lines(self):
 		if not self.lines:
 			frappe.throw(_("A BOM needs at least one line"))
+		# A retired BOM is let through, so that an old bad value does not block retiring it.
+		if self.state not in ("Obsolete", "Cancelled") and float(self.quantity or 0) <= 0:
+			frappe.throw(_("The BOM quantity must be greater than zero"))
 		for l in self.lines:
 			if (l.qty or 0) <= 0:
 				frappe.throw(_("Row {0}: quantity must be greater than zero").format(l.idx))
