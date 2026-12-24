@@ -66,7 +66,7 @@ class TestDocumentList(FrappeTest):
     def test_the_page_lists_them_with_the_file_and_the_side_bar_opens_it(self):
         (page,) = [json.dumps(p) for p in pages().values() if p["page_name"] == "plm-documents"]
         self.assertIn("common.get_library_documents", page)
-        self.assertIn("dataItem.file", page)
+        self.assertIn("item.file", page)
         items = persona.navigation(["PLM Viewer"], ["PLM Document"])
         self.assertEqual(items[-1]["route"], "/plm/documents")
 
