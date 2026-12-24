@@ -195,7 +195,7 @@ class TestSupplierPartScreen(unittest.TestCase):
 
     def test_every_confirm_button_names_the_revision(self):
         confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")
-                   if "supplier.acknowledge" in b["componentEvents"]["click"]["script"]]
+                   if "supplier.acknowledge" in b.get("componentEvents", {}).get("click", {}).get("script", "")]
         self.assertEqual(confirm, ["Confirm I have rev {{ dataItem.revision }}"])
 
     def test_files_show_type_and_size_and_a_failed_list_can_be_retried(self):

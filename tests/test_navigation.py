@@ -34,7 +34,9 @@ class TestNavigationOnThePages(unittest.TestCase):
             with self.subTest(page=key):
                 found = list(blocks(page["blocks"][0]))
                 menu = [b for b in found if b["componentName"] == "Repeater"
-                        and "nav.data" in b["componentProps"]["data"]]
+                        and "nav.data" in b["componentProps"]["data"]
+                        # the list pages also have a row for the phone's Library tab
+                        and "'library'" not in b["componentProps"]["data"]]
                 self.assertEqual(len(menu), 2)  # the side bar, and the tabs on phones
                 item, = named(menu[0], "SidebarItem")
                 # A screen reached from a persona's home keeps that persona marked.
@@ -82,7 +84,8 @@ class TestSidebar(unittest.TestCase):
                 label, = named(bar, "SidebarLabel")
                 self.assertEqual(label["visibilityCondition"], "dataItem.heading")
                 self.assertFalse(named(bar, "Button"))
-                self.assertNotIn("nav.data", json.dumps(main))
+                if key not in ("parts", "changes", "documents"):  # they have the library row
+                    self.assertNotIn("nav.data", json.dumps(main))
 
     def test_the_page_title_is_in_a_header_element(self):
         for key in self.pages:
@@ -102,11 +105,10 @@ class TestSidebar(unittest.TestCase):
                 self.assertEqual(sign_out["componentProps"]["label"], "Sign out")
                 self.assertIn("call('logout')", click(sign_out))
                 self.assertEqual(toggle["componentName"], "SidebarCollapseToggle")
-                # The side bar is off on phones, so the page heading signs out there.
-                phone_only, = [b for b in named(main, "Button")
-                               if b["componentProps"]["label"] == "Sign out"]
-                self.assertEqual(phone_only["baseStyles"]["display"], "none")
-                self.assertNotEqual(phone_only["mobileStyles"]["display"], "none")
+                # The side bar is off on phones, so the account menu signs out there.
+                account, = [b for b in blocks(main) if b.get("blockName") == "account"]
+                self.assertIn("Sign out", [b["componentProps"]["label"]
+                                           for b in named(account, "Button")])
 
     def test_on_phones_it_is_a_bottom_bar_that_covers_nothing(self):
         for key, page in self.pages.items():
@@ -122,6 +124,11 @@ class TestSidebar(unittest.TestCase):
                 self.assertIn("paddingBottom", main["mobileStyles"])
 
 
+def side(items):
+    """What the side bar lists; the phone's Library tab is not one of them."""
+    return [i for i in items if not i.get("tab_only")]
+
+
 class TestNavigationItems(FrappeTest):
     def menu(self, roles, user_type="System User", readable=()):
         self.frappe.roles = roles
@@ -130,8 +137,8 @@ class TestNavigationItems(FrappeTest):
         return self.load("api.common").get_navigation()
 
     def test_lists_own_pages_then_what_the_user_can_read(self):
-        items = self.menu(["PLM Approver", "PLM Engineer"],
-                          readable=("PLM Item Revision", "PLM ECO"))
+        items = side(self.menu(["PLM Approver", "PLM Engineer"],
+                               readable=("PLM Item Revision", "PLM ECO")))
         self.assertEqual([(i["label"], i["route"]) for i in items],
                          [("Approvals", "/plm/approver"), ("Design", "/plm/engineer"),
                           ("Parts", "/plm/parts"), ("Changes", "/plm/changes")])
@@ -152,12 +159,13 @@ class TestNavigationItems(FrappeTest):
         items = self.menu([p.role for p in persona.PERSONAS],
                           readable=[doctype for _, doctype in persona.NAV_LISTS])
         own = sum(1 + len(persona.NAV_PAGES.get(p.key, ())) for p in persona.PERSONAS)
-        self.assertEqual(len(items), own + len(persona.NAV_LISTS))
+        self.assertEqual(len(side(items)), own + len(persona.NAV_LISTS))
         for item in items:
             self.assertTrue(item["icon"].startswith("lucide-"), item)
 
     def test_sections_are_headed_by_the_role_and_the_library(self):
-        items = self.menu(["PLM Document Controller"], readable=("PLM Item Revision", "PLM BOM"))
+        items = side(self.menu(["PLM Document Controller"],
+                               readable=("PLM Item Revision", "PLM BOM")))
         self.assertEqual([i.get("heading") for i in items],
                          ["Document controller", None, "Library", None])
 
