@@ -1986,7 +1986,7 @@ def _parts_record():
     page = _Page()
     search = page.field("TextInput", "search", placeholder="Search by part number or title",
                         size="lg")
-    blocks = page.shell("plm-item-revision", "Parts", "Search by number or title, drafts included.",
+    blocks = page.shell("plm-item-revision", "Parts", "Search by number or title.",
                         [search, page.listing(_found_parts())])
     return _record(
         "Parts", "plm-parts", "/parts", blocks,

@@ -271,6 +271,11 @@ class TestEngineerApi(FrappeTest):
         self.assertEqual(self.api.get_part("Q-A")["where_used"],
                          [{"parent": "P-B", "title": "Plate", "state": "Draft", "level": 1}])
 
+    def test_every_role_that_opens_a_part_may_search_them(self):
+        for role in self.api.READERS:
+            self.frappe.roles = [role]
+            self.assertIn("P-B", [r.name for r in self.api.search_parts("Plate")], role)
+
     def test_other_roles_are_refused(self):
         self.frappe.roles = ["PLM Supplier"]
         for call in (self.api.search_parts, lambda: self.api.get_part("P-B"),
