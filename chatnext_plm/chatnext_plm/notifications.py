@@ -188,6 +188,28 @@ def on_review_update(doc, method=None):
 	)
 
 
+def on_ecr_update(doc, method=None):
+	"""doc_events hook: tell the deciders about a new request, and its author the answer."""
+	before = doc.get_doc_before_save()
+	if not before or before.state == doc.state:
+		return
+	by = frappe.session.user
+	if doc.state == "Submitted":
+		holders = users_by_role(["PLM Manager", "PLM Quality Manager"])
+		recipients = sorted({u for users in holders.values() for u in users} - {by})
+		subject = notify.review_subject(doc.name, by)
+	elif doc.state in ("Approved", "Rejected"):
+		author = doc.owner
+		told = author not in (by, "Administrator") and frappe.db.get_value("User", author, "enabled")
+		recipients = [author] if told else []
+		subject = notify.decision_subject(doc.name, doc.state)
+	else:
+		return
+	if recipients:
+		_send(recipients=recipients, subject=subject, message=linked(subject, doc.doctype, doc.name),
+			reference_doctype=doc.doctype, reference_name=doc.name)
+
+
 def on_share_update(doc, method=None):
 	"""doc_events hook: tell a supplier about a part newly shared with them.
 
