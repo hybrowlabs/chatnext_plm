@@ -12,7 +12,7 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2026-12-31 00:00:00.000000"
+MODIFIED = "2026-12-31 01:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -296,19 +296,37 @@ class _Page:
             {"display": "flex", "flexDirection": "column", "flexWrap": "nowrap", "gap": "8px",
              "width": "100%"}, [template], **extra)
 
-    def menu(self, current):
-        """The same bar on every page; hidden when this page is all the user has."""
+    def sidebar(self, current):
+        """The same side bar on every page: collapses to icons, a bottom bar on phones.
+
+        Hidden when this page is all the user has.
+        """
         item = self.button("{{ dataItem.label }}",
-                           "{{ dataItem.key === '%s' ? 'solid' : 'ghost' }}" % current,
+                           "{{ dataItem.key === '%s' ? 'subtle' : 'ghost' }}" % current,
                            "window.location.assign(dataItem.route)")
+        item["componentProps"].update(icon="{{ mini ? dataItem.icon : '' }}",
+                                      iconLeft="{{ mini ? '' : dataItem.icon }}")
         links = self.repeater("nav.data", "key", item)
-        links["baseStyles"].update(flexDirection="row", flexWrap="wrap", gap="4px")
+        links["baseStyles"].update(gap="2px", flex="1 1 auto", overflowY="auto")
+        links["mobileStyles"] = {"flexDirection": "row", "overflowX": "auto"}
+        error = self.text("Could not load the menu. Reload the page to try again.", "text-sm",
+                          "var(--ink-red-5)", visibilityCondition="nav.error")
+        toggle = self.button("{{ mini ? 'Expand sidebar' : 'Collapse' }}", "ghost",
+                             "mini.value = mini.value ? '' : '1'",
+                             mobileStyles={"display": "none"})
+        toggle["componentProps"].update(
+            icon="{{ mini ? 'lucide-panel-left-open' : '' }}",
+            iconLeft="{{ mini ? '' : 'lucide-panel-left-close' }}")
+        phone = {"position": "fixed", "bottom": "0px", "left": "0px", "width": "100%",
+                 "height": "auto", "maxWidth": "100%", "padding": "6px 8px", "zIndex": 10,
+                 "borderRightWidth": "0px", "borderTopWidth": "1px"}
         return self.box(
-            [links, self.text("Could not load the menu. Reload the page to try again.", "text-sm",
-                              "var(--ink-red-5)", visibilityCondition="nav.error")],
+            [links, error, toggle],
             extra={"visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)",
-                   "mobileStyles": {"padding": "8px 12px"}},
-            padding="8px 20px")
+                   "mobileStyles": phone},
+            width="auto", maxWidth="220px", flexShrink=0, height="100%", padding="12px 8px",
+            borderStyle="solid", borderWidth="0px", borderRightWidth="1px",
+            borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-gray-1)")
 
     def review(self, opened, reject, approve):
         def line(field, color=INK):
@@ -422,20 +440,26 @@ class _Page:
                                  extra={"visibilityCondition": "selected"}))
         else:
             body.extend(lists)
-        children = [
+        main = [
             self.box(header, direction="row", justifyContent="space-between", alignItems="center",
                      extra=narrow, padding="12px 20px", borderBottomWidth="1px",
                      borderStyle="solid", borderTopWidth="0px", borderLeftWidth="0px",
                      borderRightWidth="0px", borderColor="var(--outline-gray-1)"),
-            self.menu(key),
             self.box(body, gap="24px", extra=narrow, maxWidth="896px", margin="0 auto",
                      padding="24px 20px 48px"),
+        ]
+        children = [
+            self.sidebar(key),
+            # The room at the bottom keeps the phone's bar off the last card.
+            self.box(main, gap="0px", extra={"mobileStyles": {"paddingBottom": "64px"}},
+                     flex="1 1 0", minWidth="0px", height="100%", overflowY="auto"),
         ]
         return {
             "componentId": "root", "componentName": "div", "blockName": "body",
             "originalElement": "body",
-            "baseStyles": {"display": "flex", "flexDirection": "column", "flexShrink": 0,
+            "baseStyles": {"display": "flex", "flexDirection": "row", "flexShrink": 0,
                            "width": "inherit", "overflowX": "hidden", "height": "100%"},
+            "mobileStyles": {"flexDirection": "column"},
             "children": children,
         }
 
@@ -466,7 +490,8 @@ def _page_record(who):
             {"doctype": "Studio Page Variable", "idx": i, "variable_name": name,
              "variable_type": kind,
              "initial_value": json.dumps(value) if kind == "String" else value}
-            for i, (name, kind, value) in enumerate(spec.get("variables", []), 1)],
+            for i, (name, kind, value) in enumerate(
+                spec.get("variables", []) + [("mini", "String", "")], 1)],
     }
 
 
