@@ -69,7 +69,7 @@ class PLMECO(Document):
 		picked = [r.get(f) for r in rows for f in ("bom_from", "bom_to") if r.get(f)]
 		boms = frappe.get_all(
 			"PLM BOM", or_filters={"item_revision": ["in", sorted(names)], "name": ["in", picked or [""]]},
-			fields=["name", "item_revision", "state"],
+			fields=["name", "item_revision", "state", "bom_type"],
 		)
 		for row, (bom_from, bom_to) in zip(self.affected_items, eco_release.affected_boms(rows, boms)):
 			row.bom_from, row.bom_to = bom_from, bom_to
@@ -231,7 +231,8 @@ class PLMECO(Document):
 		bom_names.discard(None)
 		boms = {
 			b.name: dict(b)
-			for b in frappe.get_all("PLM BOM", filters={"name": ["in", list(bom_names)]}, fields=["name", "state"])
+			for b in frappe.get_all(
+				"PLM BOM", filters={"name": ["in", list(bom_names)]}, fields=["name", "state", "bom_type"])
 		}
 		return rows, eco_release.plan_release(self.name, rows, revisions, boms)
 
@@ -260,16 +261,18 @@ class PLMECO(Document):
 		if not targets:
 			return
 		rev_of = {b: frappe.db.get_value("PLM BOM", b, "item_revision") for b in targets}
-		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES)
-		by_rev = {rev: b for b, rev in rev_of.items()}
+		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, every_type=True)
+		by_rev = {}
+		for b, rev in sorted(rev_of.items()):
+			by_rev.setdefault(rev, []).append(b)
 		try:
 			order = bom_logic.release_order(structure, list(by_rev))
 		except bom_logic.BOMCycleError as e:
 			frappe.throw(str(e))
 		frappe.flags.plm_eco_release = True
 		try:
-			for rev in order:
-				bom = frappe.get_doc("PLM BOM", by_rev[rev])
+			for name in (name for rev in order for name in by_rev[rev]):
+				bom = frappe.get_doc("PLM BOM", name)
 				if bom.state in ("Draft", "In Review"):
 					bom.state = "Released"
 					bom.eco = self.name

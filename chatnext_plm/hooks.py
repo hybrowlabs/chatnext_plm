@@ -68,7 +68,16 @@ doc_events = {
         "validate": "chatnext_plm.integration.guards.item_validate",
         "on_trash": "chatnext_plm.integration.guards.item_on_trash",
     },
-    "BOM": {"on_cancel": "chatnext_plm.integration.guards.bom_on_cancel"},
+    "BOM": {
+        # Only a Manufacturing PLM BOM may be the default; ERPNext also picks one by itself.
+        "before_validate": "chatnext_plm.integration.guards.bom_refuse_default",
+        "on_submit": "chatnext_plm.integration.guards.bom_drop_default",
+        "on_update_after_submit": "chatnext_plm.integration.guards.bom_drop_default",
+        "on_cancel": [
+            "chatnext_plm.integration.guards.bom_on_cancel",
+            "chatnext_plm.integration.guards.bom_drop_default",
+        ],
+    },
     "Version": {"before_insert": "chatnext_plm.integration.guards.version_before_insert"},
     "Work Order": {"before_validate": "chatnext_plm.integration.guards.work_order_warning"},
     "File": {

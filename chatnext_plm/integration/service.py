@@ -14,6 +14,7 @@ from frappe import _
 from chatnext_plm.integration import item_files
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.logic import revision_record, variants
+from chatnext_plm.logic.bom_types import is_manufacturing, kind
 from chatnext_plm.logic import sync as plan
 from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
 
@@ -136,8 +137,7 @@ def sync_bom(name):
             return frappe.db.get_value(REVISION, component, "erpnext_item")
         return component if frappe.db.exists("Item", component) else None
 
-    previous = frappe.db.get_value(
-        "BOM", {"item": rev.get("erpnext_item"), "is_default": 1, "docstatus": 1, "plm_bom": ["is", "set"]})
+    previous = _replaced_erp_bom(rev.get("erpnext_item"), bom)
     result = plan.plan_bom_sync(
         dict(bom.as_dict(), revision=rev.revision), resolve, rev.get("erpnext_item"),
         # A cancelled BOM (docstatus 2) does not count, so a manual retry recreates it.
@@ -167,6 +167,25 @@ def sync_bom(name):
     frappe.db.set_value(BOM, name, "erpnext_bom", doc.name, update_modified=False)
     _set_status(BOM, name, "Synced")
     return result
+
+
+def _replaced_erp_bom(item, bom):
+    """The ERPNext BOM a release of ``bom`` replaces: PLM-made, of the same type.
+
+    Manufacturing replaces the current default; other types are never the default,
+    so theirs is the latest one still active.
+    """
+    if not item:
+        return None
+    manufacturing = is_manufacturing(bom.get("bom_type"))
+    filters = {"item": item, "docstatus": 1, "plm_bom": ["is", "set"],
+               "is_default" if manufacturing else "is_active": 1}
+    for erp in frappe.get_all("BOM", filters=filters, fields=["name", "plm_bom"], order_by="creation desc"):
+        if erp.name == bom.get("erpnext_bom"):
+            continue
+        if kind(frappe.db.get_value("PLM BOM", erp.plm_bom, "bom_type")) == kind(bom.get("bom_type")):
+            return erp.name
+    return None
 
 
 def obsolete_bom(bom):
