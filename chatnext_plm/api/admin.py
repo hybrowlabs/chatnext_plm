@@ -40,6 +40,20 @@ def get_health():
 
 
 @frappe.whitelist()
+def get_sync_log():
+    """The latest attempts to reach ERPNext, newest first."""
+    require_roles(*ROLES)
+    rows = frappe.get_list(
+        "PLM Sync Log",
+        fields=["name", "object_type", "source_doctype", "source", "result", "message",
+                "timestamp"],
+        order_by="timestamp desc", limit=200)
+    for row in rows:
+        row["when"] = str(row["timestamp"] or "")[:16]
+    return rows
+
+
+@frappe.whitelist()
 def retry_sync(doctype, name):
     """Same rules as the form action, attempts reset, run in the background."""
     require_roles(*ROLES)

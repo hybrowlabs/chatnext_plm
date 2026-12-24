@@ -2,7 +2,11 @@
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
 
+from chatnext_plm.api import engineer
+from chatnext_plm.api.guard import require_roles
 from chatnext_plm.logic import persona
+
+CHANGES_SHOWN = 200
 
 
 @frappe.whitelist()
@@ -22,3 +26,22 @@ def get_navigation():
     lists = [doctype for _, doctype in persona.NAV_LISTS
              if has_desk_app_permission() and frappe.has_permission(doctype, "read")]
     return persona.navigation(frappe.get_roles(), lists)
+
+
+@frappe.whitelist()
+def get_changes():
+    """The change orders the caller may read, the most recently changed first."""
+    require_roles(*engineer.READERS)
+    changes = frappe.get_list(
+        "PLM ECO",
+        fields=["name", "title", "state", "owner", "requested_by", "submitted_on",
+                "effective_date", "released_on"],
+        order_by="modified desc", limit=CHANGES_SHOWN)
+    users = [change["requested_by"] or change["owner"] for change in changes]
+    names = {u["name"]: u["full_name"] for u in frappe.get_all(
+        "User", filters={"name": ["in", users or [""]]}, fields=["name", "full_name"])}
+    for change, user in zip(changes, users):
+        change["raised_by"] = names.get(user) or user
+        change["submitted"] = str(change["submitted_on"] or "")[:10]
+        change["due"] = str(change["released_on"] or change["effective_date"] or "")[:10]
+    return changes

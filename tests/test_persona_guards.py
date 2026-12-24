@@ -21,7 +21,7 @@ def reachable(home_page, role):
     """The persona's home page and every detail page it links to, as page JSON text."""
     texts = {page["route"].split("/:")[0].strip("/"): (page["page_name"], str(page))
              for page in pages().values()}
-    detail = re.compile(r"/plm/(part|review|release|stuck|schedule|sync|new-change|change|parts|new-part|bom|document|edit-part|add-document)\b")
+    detail = re.compile(r"/plm/(part|review|release|stuck|schedule|sync-log|sync|new-change|changes|change|parts|new-part|bom|document|edit-part|add-document)\b")
     todo = [route for route, (name, _) in texts.items() if name == home_page]
     seen = []
     while todo:
@@ -69,6 +69,7 @@ class TestPersonaGuards(FrappeTest):
                 methods = set(METHOD.findall(text)) - NO_ROLE_GUARD
                 if who.role != "PLM Engineer":
                     methods.discard("chatnext_plm.api.engineer.apply_part_action")  # no actions offered
+                    methods.discard("chatnext_plm.api.engineer.submit_change")  # hidden by can_submit
                 for method in sorted(methods):
                     checked += 1
                     if self.refusal(method, who.role):
