@@ -37,10 +37,48 @@ def get_workbench():
     docs = frappe.get_list(
         "PLM Document", filters={"checked_out_by": user},
         fields=["name", "title", "version"], limit=50)
+    _say_what_waits(drafts, docs)
     for eco in ecos:
         if eco["state"] == eco_logic.REJECTED:
             eco["rejection"] = _rejection(_approvals(eco["name"]))
     return {"drafts": drafts, "ecos": ecos, "checked_out": docs}
+
+
+def _say_what_waits(drafts, held):
+    """Set each draft's next step; empty means it is ready to be raised for change."""
+    names = [d["name"] for d in drafts]
+    if not names:
+        return
+    titles = {d["name"]: d["title"] for d in held}
+    linked = {r["parent"]: titles[r["document"]] for r in frappe.get_all(
+        "PLM Document Link", fields=["parent", "document"],
+        filters={"parenttype": "PLM Item Revision", "parent": ["in", names],
+                 "document": ["in", sorted(titles) or [""]]})}
+    made = set(frappe.get_all(
+        "PLM Item Revision", pluck="name",
+        filters={"name": ["in", names], "source_type": ["in", ["Make", "Subcontract"]]}))
+    with_bom = set(frappe.get_all(
+        "PLM BOM", pluck="item_revision",
+        filters={"item_revision": ["in", names], "state": ["!=", "Cancelled"]}))
+    items = frappe.get_all(
+        "PLM ECO Item", fields=["parent", "item_revision_to"],
+        filters={"parenttype": "PLM ECO", "item_revision_to": ["in", names]})
+    open_ecos = set(frappe.get_all(
+        "PLM ECO", pluck="name", filters={
+            "name": ["in", sorted({i["parent"] for i in items}) or [""]],
+            "state": ["in", [s for s in UNFINISHED if s != eco_logic.REJECTED]]}))
+    changing = {i["item_revision_to"]: i["parent"] for i in items if i["parent"] in open_ecos}
+    for draft in drafts:
+        name = draft["name"]
+        draft["change"] = changing.get(name)
+        if name in linked:
+            draft["waiting_on"] = _("Check in {0}").format(linked[name])
+        elif draft["change"]:
+            draft["waiting_on"] = _("Change {0}").format(draft["change"])
+        elif name in made - with_bom:
+            draft["waiting_on"] = _("Add a BOM")
+        else:
+            draft["waiting_on"] = ""
 
 
 def _read(doctype, name):

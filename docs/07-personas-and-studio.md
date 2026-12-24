@@ -10,10 +10,10 @@ The UI is a set of persona-specific experiences. Each persona gets: a Role (fixt
 - Editing pages: change `chatnext_plm/logic/studio_pages.py`, bump `MODIFIED` there, run `python scripts/build_studio.py` and commit the result. A test fails if the files and the definitions differ. Pages edited in Studio's editor are overwritten by the next build, so copy such changes back into the definitions.
 - Landing: hook `role_home_page = {"PLM Engineer": "/plm/engineer", ...}`, one `/plm/<persona key>` route per role. Frappe takes the first matching role; `chatnext_plm.api.common.get_my_home` returns the route by the priority below. A user's default workspace or a `home_page` set on a Role takes precedence over the hook. Frappe serves that page at `/` without redirecting, so a `website_path_resolver` hook (`chatnext_plm.root_redirect`) redirects `/` and `/plm` there; otherwise Studio shows the Viewer page to everyone.
 - Desk menu: one `Sidebar` record (`chatnext_plm/chatnext_plm/sidebar/`) groups the module's entries into Parts and BOMs, Changes, Documents, ERPNext, Reports and Setup, each with an icon. Entries a user may not open are not shown. Persona workspaces stay in the app's dock.
-- Page layout, one column (max 896px) built for a phone first:
-  1. the persona title and a one-line hint of what the page is for;
-  2. large quick-action buttons (two per row on a phone), the first one solid;
-  3. number cards, then lists. Each list entry is a card with its own buttons, not a table row, so nothing is squeezed on a narrow screen.
+- Page layout, beside the side bar (max 1200px), as in docs/12:
+  1. a header with the page title and its main action;
+  2. a one-line hint of what the page is for;
+  3. one bordered strip of counts, then the work. On the engineer home the work is in tables with a state badge per row; on phones each row wraps into a block. Other pages still show one card per entry and move to tables one by one.
   Every list has loading, empty and load-error messages. Colours are theme tokens, so dark mode follows.
 - Work that can be finished on the page: approve or reject a change (approver, quality), set the stock decision (planner), release a stuck check-out after a confirmation (document controller), retry a failed sync (administrator), download shared files, acknowledge and sign out (supplier). The supplier home lists parts to confirm apart from confirmed ones, and says when a new revision replaces one the supplier had confirmed.
 - The wireframes below are the design targets. Where they show more than the page layout above lists (charts, calendars, reassigning from the page), the pages do not have it yet.

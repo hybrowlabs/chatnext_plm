@@ -56,6 +56,24 @@ class TestEngineerApi(FrappeTest):
             "PLM ECO Item": [], "PLM ECO Type": [{"name": "Change"}, {"name": "Deviation"}]})
         self.api = self.load("api.engineer")
 
+    def test_workbench_says_what_each_draft_waits_on(self):
+        frappe = self.frappe
+        frappe.tables["PLM Item Revision"] += [
+            {"name": n, "part_number": n, "revision": "A", "title": n, "state": "Draft",
+             "owner": "me@example.com", "source_type": source}
+            for n, source in (("HELD", "Buy"), ("CHANGING", "Buy"), ("MADE", "Make"), ("BOUGHT", "Buy"))]
+        frappe.tables["PLM Document"] = [
+            {"name": "D1", "title": "Drawing", "checked_out_by": "me@example.com", "version": 1}]
+        frappe.tables["PLM Document Link"] = [
+            {"parent": "HELD", "parenttype": "PLM Item Revision", "document": "D1"}]
+        frappe.tables["PLM ECO"] = [{"name": "E1", "title": "t", "state": "Draft"}]
+        frappe.tables["PLM ECO Item"] = [
+            {"parent": "E1", "parenttype": "PLM ECO", "item_revision_to": "CHANGING"}]
+        drafts = self.api.get_workbench()["drafts"]
+        self.assertEqual({d["name"]: d["waiting_on"] for d in drafts},
+                         {"HELD": "Check in Drawing", "CHANGING": "Change E1",
+                          "MADE": "Add a BOM", "BOUGHT": ""})
+
     def test_parts_search_includes_drafts(self):
         self.assertEqual([r.name for r in self.api.search_parts("Plate")], ["P-A", "P-B"])
 

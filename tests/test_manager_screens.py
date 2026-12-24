@@ -29,7 +29,8 @@ class TestToday(Screen):
         for rows in ("today.data?.ready", "today.data?.in_review",
                      "today.data?.change_requests", "stuck.data"):
             self.assertIn("{{ %s || [] }}" % rows, self.data)
-        values = [b["componentProps"]["value"] for b in self.all if b["componentName"] == "NumberCard"]
+        values = [b["children"][0]["componentProps"]["text"]
+                  for b in self.all if b.get("blockName") == "count"]
         self.assertEqual(values, ["{{ today.data?.counts?.%s ?? 0 }}" % k
                                   for k in ("ready", "stuck", "failed_syncs")])
 

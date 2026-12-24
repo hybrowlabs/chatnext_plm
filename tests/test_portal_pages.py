@@ -42,10 +42,9 @@ class TestPhoneLayout(unittest.TestCase):
 
 
 class TestQuickActions(unittest.TestCase):
-    def test_engineer_starts_new_work_in_one_tap(self):
+    def test_engineer_starts_a_part_from_the_page_header(self):
         opened = " ".join(scripts(page_of("engineer")))
-        for slug in ("plm-item-revision", "plm-bom", "plm-eco", "plm-document"):
-            self.assertIn("/desk/%s/new" % slug, opened)
+        self.assertEqual(re.findall(r"/desk/([a-z-]+)/new", opened), ["plm-item-revision"])
 
     def test_new_buttons_only_where_the_role_may_create(self):
         creatable = {}
@@ -80,7 +79,8 @@ class TestDocumentControllerHome(unittest.TestCase):
         self.assertTrue([t for t in texts if "Not confirmed" in t])
 
     def test_counts_what_waits(self):
-        titles = [b["componentProps"]["title"] for b in named(self.page, "NumberCard")]
+        titles = [b["children"][1]["componentProps"]["text"]
+                  for b in blocks(self.page) if b.get("blockName") == "count"]
         self.assertEqual(titles, ["To release", "To re-share", "Stale check-outs"])
 
 
