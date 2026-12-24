@@ -160,7 +160,15 @@ class TestStudioApp(unittest.TestCase):
         for relative, content in studio_pages.files().items():
             with open(os.path.join(ROOT, relative)) as handle:
                 self.assertEqual(handle.read(), content, "run scripts/build_studio.py")
-        self.assertEqual(len(pages()) + 1, len(studio_pages.files()))
+        self.assertEqual(len(pages()) + 2, len(studio_pages.files()))
+
+    def test_every_side_bar_icon_is_where_tailwind_reads(self):
+        sources = ""
+        for path in glob.glob(os.path.join(APP_DIR, "**", "*.[jv]*"), recursive=True):
+            with open(path) as handle:
+                sources += handle.read()
+        for icon in persona.NAV_ICONS.values():
+            self.assertRegex(sources, r'"%s"' % re.escape(icon))
 
     def test_old_fixture_is_gone(self):
         self.assertFalse(os.path.exists(
