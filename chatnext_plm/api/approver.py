@@ -157,7 +157,8 @@ def get_decisions():
         "PLM ECO", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
         fields=["name", "title", "state"], limit_page_length=0)}
     rows = sorted(rows, key=lambda r: str(r.get("decided_on") or ""), reverse=True)
-    return [{"row": r.get("name"), "eco": r["parent"], "title": ecos[r["parent"]]["title"], "state": ecos[r["parent"]]["state"],
+    today = today_date()
+    return [{"decided": persona.short_date(r.get("decided_on"), today), "row": r.get("name"), "eco": r["parent"], "title": ecos[r["parent"]]["title"], "state": ecos[r["parent"]]["state"],
              "decision": r["decision"], "comment": r.get("comment"), "decided_on": r.get("decided_on")}
             for r in rows if r["parent"] in ecos][:100]
 
