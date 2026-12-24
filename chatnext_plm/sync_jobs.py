@@ -45,7 +45,11 @@ def run_one(doctype, name):
 	handler = _handlers().get(doctype)
 	if not handler:
 		return None
-	attempts = frappe.db.get_value(doctype, name, "sync_attempts") or 0
+	# The release job, the hourly retry and a manual retry can reach one record together.
+	# The row lock makes the second wait; the commit first gives it a transaction that
+	# sees what the first one made, so it does not create a second ERPNext record.
+	frappe.db.commit()
+	attempts = frappe.db.get_value(doctype, name, "sync_attempts", for_update=True) or 0
 	error = None
 	# A handler that raises part-way must not leave ERPNext half changed: the job still
 	# commits the status and log below, so undo the handler's own writes first.

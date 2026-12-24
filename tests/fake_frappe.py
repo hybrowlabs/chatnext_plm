@@ -76,7 +76,7 @@ class FakeFrappe(types.ModuleType):
         self.flags = Row()
         self.singles = {}  # {(doctype, field): value}
         self.db = types.SimpleNamespace(
-            get_value=self._get_value, set_value=self._set_value,
+            get_value=self._get_value, set_value=self._set_value, commit=lambda: None,
             get_single_value=lambda doctype, field: self.singles.get((doctype, field)),
             exists=lambda doctype, filters: bool(self._select(doctype, filters)),
             count=lambda doctype, filters=None: len(self._select(doctype, filters)))
@@ -102,7 +102,7 @@ class FakeFrappe(types.ModuleType):
     def get_doc(self, doctype, name):
         return Doc(self, doctype, self._select(doctype, name)[0])
 
-    def _get_value(self, doctype, name, field="name", as_dict=False):
+    def _get_value(self, doctype, name, field="name", as_dict=False, for_update=False):
         rows = self._select(doctype, name)
         if not rows:
             return None
