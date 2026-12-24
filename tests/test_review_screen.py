@@ -18,8 +18,8 @@ class TestReviewPage(unittest.TestCase):
     def setUp(self):
         self.page = page_of("plm-review")
         self.conditions = [b.get("visibilityCondition", "") for b in blocks(self.page)]
-        self.shown = " ".join(b["componentProps"]["text"] for b in blocks(self.page)
-                              if b["componentName"] == "TextBlock")
+        self.shown = " ".join(b["componentProps"].get("text") or b["componentProps"].get("label", "")
+                              for b in blocks(self.page) if b["componentName"] in ("TextBlock", "Badge"))
 
     def test_it_reads_the_change_named_in_the_address(self):
         self.assertEqual(self.page["route"], "/review/:name")

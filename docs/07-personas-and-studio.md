@@ -12,9 +12,8 @@ The UI is a set of persona-specific experiences. Each persona gets: a Role (fixt
 - Desk menu: one `Sidebar` record (`chatnext_plm/chatnext_plm/sidebar/`) groups the module's entries into Parts and BOMs, Changes, Documents, ERPNext, Reports and Setup, each with an icon. Entries a user may not open are not shown. Persona workspaces stay in the app's dock.
 - Page layout, beside the side bar (max 1200px), as in docs/12:
   1. a header with the page title and its main action;
-  2. a one-line hint of what the page is for;
-  3. one bordered strip of counts, then the work. On the engineer home the work is in tables with a state badge per row; on phones each row wraps into a block. Other pages still show one card per entry and move to tables one by one.
-  Every list has loading, empty and load-error messages. Colours are theme tokens, so dark mode follows.
+  2. one bordered strip of counts, then the work. On the engineer home the work is in tables with a state badge per row; on phones each row wraps into a block. Other pages still show one card per entry and move to tables one by one.
+  Every list has loading, empty and load-error messages; an empty one is a single line of text, and no sentence sits under the header. Colours are theme tokens, so dark mode follows.
 - Work that can be finished on the page: approve or reject a change (approver, quality), set the stock decision (planner), release a stuck check-out after a confirmation (document controller), retry a failed sync (administrator), download shared files, acknowledge and sign out (supplier). The supplier home lists parts to confirm apart from confirmed ones, and says when a new revision replaces one the supplier had confirmed.
 - The wireframes below are the design targets. Where they show more than the page layout above lists (charts, calendars, reassigning from the page), the pages do not have it yet.
 - Pages for personas with desk access open records in the desk (`/desk/...`). The supplier page has no desk links.
