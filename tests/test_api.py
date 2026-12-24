@@ -326,6 +326,13 @@ class TestSupplierApi(FrappeTest):
             with self.assertRaises(self.frappe.PermissionError):
                 self.api.acknowledge(share)
 
+    def test_cannot_acknowledge_a_part_that_is_not_shown(self):
+        for state in ("Draft", "Obsolete"):
+            self.frappe.tables["PLM Item Revision"][0]["state"] = state
+            with self.assertRaises(self.frappe.PermissionError):
+                self.api.acknowledge("S1")
+            self.assertEqual(self.share["acknowledged"], 0, state)
+
 
 if __name__ == "__main__":
     unittest.main()
