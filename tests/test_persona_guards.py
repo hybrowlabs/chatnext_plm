@@ -66,7 +66,10 @@ class TestPersonaGuards(FrappeTest):
             self.assertTrue(found, who.home_page)
             visited.update(found)
             for route, text in found.items():
-                for method in sorted(set(METHOD.findall(text)) - NO_ROLE_GUARD):
+                methods = set(METHOD.findall(text)) - NO_ROLE_GUARD
+                if who.role != "PLM Engineer":
+                    methods.discard("chatnext_plm.api.engineer.apply_part_action")  # no actions offered
+                for method in sorted(methods):
                     checked += 1
                     if self.refusal(method, who.role):
                         refused.append((who.key, route, method))

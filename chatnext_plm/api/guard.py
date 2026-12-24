@@ -3,6 +3,9 @@
 """Role guard shared by the persona APIs. frappe is imported lazily."""
 from chatnext_plm.logic import persona
 
+#: Pass every role guard.
+SUPERVISORS = ("PLM Administrator", "PLM Manager", "System Manager")
+
 
 def session_roles():
     import frappe
@@ -16,7 +19,7 @@ def require_roles(*allowed, roles=None):
     PLM Admin and PLM Manager always pass. roles can be injected for tests.
     """
     held = session_roles() if roles is None else roles
-    if persona.has_any_role(held, tuple(allowed) + ("PLM Administrator", "PLM Manager", "System Manager")):
+    if persona.has_any_role(held, tuple(allowed) + SUPERVISORS):
         return held
     try:
         import frappe
