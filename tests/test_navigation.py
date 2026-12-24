@@ -82,6 +82,14 @@ class TestSidebar(unittest.TestCase):
                 self.assertFalse(named(bar, "Button"))
                 self.assertNotIn("nav.data", json.dumps(main))
 
+    def test_the_page_title_is_in_a_header_element(self):
+        for key in self.pages:
+            with self.subTest(page=key):
+                header = self.parts(key)[-1]["children"][0]
+                self.assertEqual((header["componentName"], header["originalElement"]),
+                                 ("header", "header"))
+                self.assertEqual(header["baseStyles"]["minHeight"], "48px")
+
     def test_sign_out_and_collapse_are_at_the_foot(self):
         for key in self.pages:
             with self.subTest(page=key):
