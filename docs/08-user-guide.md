@@ -8,6 +8,8 @@
 4. Existing ERPNext Items and BOMs are brought under PLM control with **Adopt ERPNext Items** on PLM Settings (Manager/Administrator). It shows what would be created and what is skipped, then asks before writing. Each run adopts up to 500 new Items, so repeat it until the preview shows nothing new. PLM keeps one BOM per revision: the default (else active) ERPNext BOM is adopted and the others are listed as skipped, as are variants and part numbers PLM already holds.
 
 ## Everyday tasks
+
+- **Move around**: every home page has the same bar under its heading, with your other home pages and, for desk users, Parts, BOMs, Changes and Documents. **Sign out** is at the top right.
 - **Revise an item**: create a PLM Item Revision (next letter is assigned automatically), edit while Draft, submit for review. Only one revision per item is Released at a time. A new revision has no BOM yet: on the Draft, **Copy Previous BOM** creates a Draft BOM with the previous revision's lines for you to edit (or opens the BOM it already has). Components are copied as they were, so update any that have since been revised before releasing.
 - **Find where a part is used**: **Where Used** on the part's form lists the assemblies above it, bought-in parts included, with the title and state of each.
 - **Find what belongs to a part**: **Connections** on a part revision lists its BOM and its supplier shares, as far as your role may see them.
