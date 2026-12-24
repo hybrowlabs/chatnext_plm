@@ -120,7 +120,7 @@
              "componentId": "SidebarItem-44",
              "componentName": "SidebarItem",
              "componentProps": {
-              "active": "{{ dataItem.key === 'doccontrol' }}",
+              "active": "{{ dataItem.key === 'checkouts' }}",
               "icon": "{{ dataItem.icon }}",
               "label": "{{ dataItem.label }}"
              }
@@ -231,7 +231,7 @@
           "flexDirection": "column",
           "gap": "4px",
           "height": "auto",
-          "padding": "6px 8px"
+          "padding": "6px 4px"
          },
          "children": [
           {
@@ -247,7 +247,7 @@
           },
           {
            "baseStyles": {
-            "color": "{{ dataItem.key === 'doccontrol' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
+            "color": "{{ dataItem.key === 'checkouts' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
             "whiteSpace": "nowrap"
            },
            "componentId": "TextBlock-54",
@@ -829,7 +829,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:01.376121",
+ "modified": "2027-02-28 00:00:02.990984",
  "name": "checkouts",
  "page_name": "plm-checkouts",
  "page_title": "Checkouts",

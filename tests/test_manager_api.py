@@ -127,6 +127,17 @@ class TestManagerApi(ECOControllerCase):
             [(e["name"], e["decided_on"], e["requested_by_name"]) for e in self.api.get_schedule()],
             [("E1", "2026-01-05", "Asha")])
 
+    def test_schedule_gives_the_day_a_change_lands_and_its_colours(self):
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "E1", "state": "In Approval"},
+            {"name": "E2", "state": "Approved", "effective_date": "2027-01-04"},
+            {"name": "E3", "state": "Rejected", "effective_date": "2027-01-04"}]
+        self.frappe.tables["PLM ECO Approval"] = [
+            {"parent": "E3", "parenttype": "PLM ECO", "decided_on": "2026-12-12 10:00:00"}]
+        self.assertEqual(
+            [(e["lands_on"], e["theme"], e["color"]) for e in self.api.get_schedule()],
+            [(None, "amber", "orange"), ("2027-01-04", "green", "green"), ("2026-12-12", "red", "pink")])
+
     def test_release_sync_shows_the_eco_records_or_every_failure(self):
         self.frappe.tables["PLM Item Revision"] = [
             {"name": "P-B", "eco": "E1", "sync_status": "Synced"},

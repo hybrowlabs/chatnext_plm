@@ -120,7 +120,7 @@
              "componentId": "SidebarItem-46",
              "componentName": "SidebarItem",
              "componentProps": {
-              "active": "{{ dataItem.key === 'manager' }}",
+              "active": "{{ dataItem.key === 'stuck' }}",
               "icon": "{{ dataItem.icon }}",
               "label": "{{ dataItem.label }}"
              }
@@ -231,7 +231,7 @@
           "flexDirection": "column",
           "gap": "4px",
           "height": "auto",
-          "padding": "6px 8px"
+          "padding": "6px 4px"
          },
          "children": [
           {
@@ -247,7 +247,7 @@
           },
           {
            "baseStyles": {
-            "color": "{{ dataItem.key === 'manager' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
+            "color": "{{ dataItem.key === 'stuck' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
             "whiteSpace": "nowrap"
            },
            "componentId": "TextBlock-56",
@@ -913,7 +913,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:00.000000",
+ "modified": "2027-02-28 00:00:01.507520",
  "name": "stuck",
  "page_name": "plm-stuck",
  "page_title": "Stuck",
