@@ -71,6 +71,7 @@ class TestStudioApp(unittest.TestCase):
         self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-release", "plm-review",
                                       "plm-new-change", "plm-change",
                                       "plm-parts", "plm-new-part",
+                                      "plm-bom-editor",
                                       "plm-stuck", "plm-schedule", "plm-sync"})
         for who in persona.PERSONAS:
             page = found[who.home_page]

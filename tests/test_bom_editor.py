@@ -1,0 +1,41 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""The engineer edits a Draft revision's BOM on their own screen, without the desk."""
+import unittest
+
+from tests.test_change_screens import blocks, conditions, page_of, resources, scripts
+
+
+class TestBomEditor(unittest.TestCase):
+    def setUp(self):
+        self.page = page_of("plm-bom-editor")
+
+    def test_reads_the_bom_and_searches_components(self):
+        self.assertEqual(self.page["route"], "/bom/:name")
+        found = resources(self.page)
+        self.assertEqual(found["bom"][0], "chatnext_plm.api.engineer.get_bom")
+        self.assertEqual(found["components"][0], "chatnext_plm.api.engineer.search_components")
+
+    def test_adds_removes_and_changes_quantity(self):
+        saves = [s for s in scripts(self.page) if "engineer.save_bom" in s]
+        self.assertEqual(len(saves), 3)
+        for script in saves:
+            self.assertIn("bom.data", script)
+            self.assertIn("bom.reload()", script)
+        self.assertNotIn("/desk/", " ".join(scripts(self.page)))
+
+    def test_a_released_bom_offers_no_edits(self):
+        found = " ".join(conditions(self.page))
+        self.assertIn("!bom.data?.state || bom.data.state === 'Draft'", found)
+
+
+class TestPartPageLeadsThere(unittest.TestCase):
+    def test_edit_bom_is_on_a_draft_part(self):
+        button = next(b for b in blocks(page_of("plm-part"))
+                      if b.get("componentProps", {}).get("label") == "Edit BOM")
+        self.assertIn("/plm/bom/", button["componentEvents"]["click"]["script"])
+        self.assertEqual(button["visibilityCondition"], "part.data?.can_raise_change")
+
+
+if __name__ == "__main__":
+    unittest.main()
