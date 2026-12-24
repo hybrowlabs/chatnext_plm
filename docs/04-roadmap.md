@@ -14,7 +14,7 @@ Status is one of **Done**, **In progress** or **Not started**. Done means merged
 | M3 | Change management: PLM ECO, approval workflow, impact analysis, release | Done | — |
 | M4 | ERPNext sync: Item and BOM release sync, drift checks, retry, sync log | Done | — |
 | M5 | Polish and reporting: dashboards, adoption of existing data, variants, audit export | Done | — |
-| M6 | Custom UI: own screens for seven roles, desktop and phone | In progress | Follow-up mock-ups (3D view, BOM comparison, shared part page), APIs per role, screens |
+| M6 | Custom UI: own screens for seven roles, desktop and phone | In progress | Follow-up mock-ups (3D view, BOM comparison), APIs per role, the role screens (the side bar and shared part page are built) |
 
 ## Prioritised backlog
 
@@ -44,7 +44,7 @@ Status is one of **Done**, **In progress** or **Not started**. Done means merged
 | B22 | M5 | P2 | Export / audit report for ECO history | Done |
 | B23 | M6 | P0 | Mock-ups for the seven roles, reviewed by the owner | In progress |
 | B24 | M6 | P0 | Server APIs the role screens need | In progress |
-| B25 | M6 | P0 | Role screens, desktop and phone | Not started |
+| B25 | M6 | P0 | Role screens, desktop and phone | In progress |
 
 ## Dependencies
 
