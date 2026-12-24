@@ -13,6 +13,17 @@ frappe.ui.form.on("PLM Item Revision", {
 				})
 			);
 		}
+		if (frm.doc.state === "Draft" && frappe.model.can_create("PLM ECO")) {
+			frm.add_custom_button(__("Raise Change Order"), () =>
+				frappe.model.with_doctype("PLM ECO", () => {
+					const eco = frappe.model.get_new_doc("PLM ECO");
+					const row = frappe.model.add_child(eco, "affected_items");
+					row.item_revision_from = frm.doc.previous_revision;
+					row.item_revision_to = frm.doc.name;
+					frappe.set_route("Form", "PLM ECO", eco.name);
+				})
+			);
+		}
 		frm.add_custom_button(__("Revision History"), () =>
 			frappe.call({ method: PLM_REV + ".get_revision_history", args: { part_number: frm.doc.part_number } }).then((r) => {
 				const rows = (r.message || []).map(
@@ -30,15 +41,21 @@ frappe.ui.form.on("PLM Item Revision", {
 					method: PLM_REV + ".compare_revisions",
 					args: { old: frm.doc.previous_revision, new: frm.doc.name },
 				}).then((r) => {
-					const f = (r.message && r.message.fields) || [];
-					const rows = f.map(
-						(c) => `<tr><td>${frappe.utils.escape_html(c.field)}</td><td>${frappe.utils.escape_html(c.old || "")}</td><td>${frappe.utils.escape_html(c.new || "")}</td></tr>`
+					const { fields = [], documents = {} } = r.message || {};
+					const changes = [
+						...fields.map((c) => [c.field, c.old, c.new]),
+						...(documents.added || []).map((d) => [d, "", __("Added")]),
+						...(documents.removed || []).map((d) => [d, __("Removed"), ""]),
+						...(documents.changed || []).map((c) => [c.document, c.old, c.new]),
+					];
+					const rows = changes.map(
+						(cells) => `<tr>${cells.map((v) => `<td>${frappe.utils.escape_html(v || "")}</td>`).join("")}</tr>`
 					);
 					frappe.msgprint({
 						title: __("Changes since {0}", [frm.doc.previous_revision]),
 						message: rows.length
-							? `<table class="table table-bordered"><tr><th>${__("Field")}</th><th>${__("Old")}</th><th>${__("New")}</th></tr>${rows.join("")}</table>`
-							: __("No field changes."),
+							? `<table class="table table-bordered"><tr><th>${__("Field or Document")}</th><th>${__("Old")}</th><th>${__("New")}</th></tr>${rows.join("")}</table>`
+							: __("No changes."),
 					});
 				})
 			);

@@ -60,7 +60,7 @@ Key task flow: New part -> add documents -> build BOM -> Submit for review -> (i
 | PLM Item Revision (part_number, revision, title, state, owner), PLM BOM and lines, PLM Document (checked_out_by, version), PLM ECO (state, title) | PLM Item Revision (drafts), PLM BOM + PLM BOM Line (drafts), PLM Document (check-out/in), PLM ECO + PLM ECO Item (own drafts) |
 
 Actions: New Revision, Check out / Check in, Submit for Review, Create ECO from revision, Compare with previous revision.
-No-code: cards, lists, quick-action buttons that open forms. API: `chatnext_plm.api.engineer.get_workbench` (counts + queues, own records only), `new_revision(item_revision)`, `create_eco_from_revision`. Client script: Compare button on revision form.
+No-code: cards, lists, quick-action buttons that open forms. API: `chatnext_plm.api.engineer.get_workbench` (counts + queues, own records only), `new_revision(item_revision)`. Client script: Compare and Raise Change Order buttons on the revision form (the latter, on a Draft, opens a new ECO with both revisions filled in).
 
 ## 2. PLM manager
 
@@ -142,7 +142,7 @@ Flow: open quality ECO -> check linked procedures/specs -> decide. Reads: PLM EC
 ```
 Flow: open shared part -> download current released document -> acknowledge a change notice.
 Reads: only PLM Item Revision and PLM Document in state Released and with a `PLM Supplier Share` record (supplier user + item revision). Never sees drafts, BOM costs, ECO internals, other suppliers or sync logs. Writes: acknowledgement record only.
-Enforcement: `permission_query_conditions` and `has_permission` hooks restrict all PLM DocTypes for this role to shared Released records; the API `chatnext_plm.api.supplier.get_shared_parts` and `acknowledge(share)` re-check the share. Workspace has no desk modules other than the shared view. Studio page uses only these API methods.
+Enforcement: the role has no read on any PLM DocType except its own share rows. Everything else comes from `chatnext_plm.api.supplier` (`get_shared_parts`, `download(document)`, `acknowledge(share)`), which checks the share on each call. `download` sends only the current file, so earlier versions and check-in comments stay internal. Workspace has no desk modules other than the shared view. Studio page uses only these API methods.
 
 ## 7. Document controller
 
@@ -192,9 +192,9 @@ Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configurati
 
 | DocType | Eng | Mgr | Appr | Planner | Quality | Supplier | DocCtl | Viewer | Admin |
 |---|---|---|---|---|---|---|---|---|---|
-| PLM Item Revision | CRW draft | all | R | R released | R released | R shared released | R | R released | all |
+| PLM Item Revision | CRW draft | all | R | R released | R released | none (page API) | R | R released | all |
 | PLM BOM | CRW draft | all | R | R released | R released | none | R | R released | all |
-| PLM Document | CRW draft | all | R | R | R | R shared released | all | R released | all |
+| PLM Document | CRW draft | all | R | R | R | none (page API) | all | R released | all |
 | PLM ECO | CRW own | all | R + decide | R | R + decide | none | R | R (title, state) | all |
 | PLM ECO Type | R | all | R | none | R | none | none | none | all |
 | PLM Sync Log | none | R | none | none | none | none | none | none | all |

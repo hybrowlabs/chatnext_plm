@@ -48,7 +48,7 @@ ROLES: dict[str, dict] = {
     QUALITY: {"persona": "Quality manager", "desk_access": 1,
               "description": "Reviews changes and documents for compliance."},
     SUPPLIER: {"persona": "Purchasing / supplier collaborator", "desk_access": 0,
-               "description": "External, restricted: sees only documents shared externally."},
+               "description": "External, restricted: sees only what is shared, through the supplier page."},
     DOC_CONTROLLER: {"persona": "Document controller", "desk_access": 1,
                      "description": "Controls document release, force check-in and obsolescence."},
     ADMIN: {"persona": "Administrator", "desk_access": 1,
@@ -96,8 +96,7 @@ MATRIX: dict[str, dict[str, tuple[str, ...]]] = {
     },
     DOCUMENT: {
         ENGINEER: RWC, APPROVER: R, MANAGER: ALL, VIEWER: R, PLANNER: R,
-        QUALITY: RW, DOC_CONTROLLER: ALL, SUPPLIER: ("read", "print"),
-        ADMIN: ALL,
+        QUALITY: RW, DOC_CONTROLLER: ALL, ADMIN: ALL,
     },
     ECO: {
         ENGINEER: RWC, APPROVER: RW, MANAGER: ALL, PLANNER: R, QUALITY: RW,
@@ -137,12 +136,6 @@ RELEASED = "Released"
 STATE_RESTRICTED: dict[str, dict[str, tuple[str, ...]]] = {
     VIEWER: {ITEM_REVISION: (RELEASED,), BOM: (RELEASED,), DOCUMENT: (RELEASED,),
              ECO: ("Approved", "Released")},
-    SUPPLIER: {DOCUMENT: (RELEASED,)},
-}
-
-#: role -> doctype -> extra equality filters (field, value) always applied.
-EXTRA_FILTERS: dict[str, dict[str, tuple[tuple[str, object], ...]]] = {
-    SUPPLIER: {DOCUMENT: (("external_visible", 1),)},
 }
 
 
@@ -196,17 +189,6 @@ def visible_states(role_names, doctype: str):
     return tuple(sorted(states))
 
 
-def extra_filters(role_names, doctype: str):
-    """Equality filters that apply when *every* reading role imposes them."""
-    readers = [r for r in _effective(role_names) if "read" in MATRIX.get(doctype, {}).get(r, ())]
-    if not readers:
-        return ()
-    sets = [EXTRA_FILTERS.get(r, {}).get(doctype) for r in readers]
-    if any(s is None for s in sets):
-        return ()
-    return tuple(sets[0])
-
-
 def _quote(value: str) -> str:
     return "'" + str(value).replace("\\", "\\\\").replace("'", "''") + "'"
 
@@ -220,17 +202,13 @@ def query_condition(role_names, doctype: str, escape=_quote) -> str:
         if not states:
             return "1=0"
         parts.append("%s.`state` in (%s)" % (table, ", ".join(escape(s) for s in states)))
-    for field, value in extra_filters(role_names, doctype):
-        parts.append("%s.`%s` = %s" % (table, field, escape(value)))
     return " and ".join(parts)
 
 
-def record_visible(role_names, doctype: str, state: str, **fields) -> bool:
+def record_visible(role_names, doctype: str, state: str) -> bool:
     """Per-document counterpart of :func:`query_condition` (``has_permission``)."""
     states = visible_states(role_names, doctype)
-    if states is not None and state not in states:
-        return False
-    return all(fields.get(f) == v for f, v in extra_filters(role_names, doctype))
+    return states is None or state in states
 
 
 def role_fixture() -> list[dict]:
