@@ -141,8 +141,14 @@ def get_bom(item_revision):
     titles = {r["name"]: r["title"] for r in frappe.get_list(
         "PLM Item Revision", filters={"name": ["in", [l["component"] for l in lines] or [""]]},
         fields=["name", "title"])}
+    items = [l["component"] for l in lines if l["component_type"] == "Item"]
+    names = {}
+    if items and frappe.has_permission("Item", "read"):
+        names = {r["name"]: r["item_name"] for r in frappe.get_list(
+            "Item", filters={"name": ["in", items]}, fields=["name", "item_name"], limit_page_length=0)}
     for line in lines:
-        line["title"] = titles.get(line["component"])
+        source = names if line["component_type"] == "Item" else titles
+        line["title"] = source.get(line["component"])
     previous = _bom_of(revision.get("previous_revision"), bom and bom.bom_type)
     changes = []
     if name and previous:
