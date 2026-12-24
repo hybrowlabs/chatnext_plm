@@ -78,7 +78,7 @@ function explode(frm) {
 async function compare_with_previous(frm) {
 	const revision = await frappe.db.get_value("PLM Item Revision", frm.doc.item_revision, "previous_revision");
 	const previous = revision.message && revision.message.previous_revision;
-	const bom = previous && (await frappe.db.get_value("PLM BOM", { item_revision: previous }, "name")).message;
+	const bom = previous && (await frappe.db.get_value("PLM BOM", { item_revision: previous, bom_type: frm.doc.bom_type }, "name")).message;
 	if (!bom || !bom.name) {
 		frappe.msgprint(__("There is no BOM of a previous revision that you can compare with."));
 		return;

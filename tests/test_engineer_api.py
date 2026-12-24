@@ -94,6 +94,15 @@ class TestEngineerApi(FrappeTest):
         kind, doc = self.frappe.written[1]
         self.assertEqual((kind, doc.quantity, [l.qty for l in doc.lines]), ("save", 10, [5]))
 
+    def test_saving_what_the_screen_read_keeps_find_number_and_line_id(self):
+        line = Row(component_type="PLM Item Revision", component="Q-A", qty=2, find_number="10",
+                   bom_line_id="abc")
+        self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B", "item_revision": "P-B", "lines": [line],
+                                          "state": "Draft", "quantity": 1, "bom_type": "Manufacturing"}]
+        self.api.save_bom("P-B", self.api.get_bom("P-B")["lines"])
+        (saved,) = self.frappe.written[0][1].lines
+        self.assertEqual((saved.find_number, saved.bom_line_id), ("10", "abc"))
+
     def test_bom_is_compared_with_the_previous_revision(self):
         def line(parent, qty):
             return {"parent": parent, "parenttype": "PLM BOM", "component": "Q-A", "qty": qty,
