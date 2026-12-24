@@ -13,7 +13,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-21 00:00:00.000000"
+MODIFIED = "2027-03-02 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -107,6 +107,16 @@ def _cell(kind, value, argument=None, condition=None):
 
 STATE_THEME = ("{{ dataItem.state === 'Rejected' ? 'red' : "
                "dataItem.state === 'Draft' ? 'gray' : 'blue' }}")
+
+
+def _sync_failures():
+    return _table(
+        "health", "Recent sync failures", "health.data?.sync_failures",
+        [("Record", "16rem", [_cell("text", "{{ dataItem.object_type }} {{ dataItem.source }}")]),
+         ("What went wrong", "minmax(0, 24rem)", [_cell("text", "{{ dataItem.message }}")]),
+         ("Last tried", "10rem", [_cell("text", "{{ String(dataItem.timestamp).slice(0, 16) }}")]),
+         ("Action", "5rem", [_cell("link", "Retry", RETRY)])],
+        "No failed syncs")
 
 
 def _as_item(row):
@@ -348,11 +358,7 @@ SPECS = {
         actions=[("Open sync log", "window.location.assign('/%s/sync-log')" % APP)],
         cards=[_card("Failed item syncs", "health", "health.data?.failed_item_syncs"),
                _card("Failed BOM syncs", "health", "health.data?.failed_bom_syncs")],
-        lists=[_listing("health", "Recent sync failures", "health.data?.sync_failures", "name",
-                        "{{ dataItem.object_type }} {{ dataItem.source }}",
-                        "{{ dataItem.message }} · {{ dataItem.timestamp }}",
-                        "No failed syncs",
-                        buttons=[("Retry", "subtle", RETRY, "dataItem.source")])]),
+        lists=[_sync_failures()]),
     "manager": dict(
         heading="Today",
         hint="What only you can move: releases, stuck changes and failed syncs.",
@@ -786,7 +792,7 @@ class _Page:
         mark = self.box(
             [self.block("Icon", {"icon": "lucide-layers"}, {"width": "16px", "height": "16px"})],
             justifyContent="center", alignItems="center", height="100%",
-            backgroundColor="var(--surface-gray-7)", color="var(--ink-white)")
+            backgroundColor="var(--surface-gray-7)", color="var(--ink-base)")
         header = self.block(
             "SidebarHeader",
             {"title": "Chatnext PLM", "subtitle": "{{ whoami.data?.full_name || '' }}"},
@@ -833,7 +839,7 @@ class _Page:
                 "mobileStyles": {"display": "flex", "position": "fixed", "bottom": "0px",
                                  "left": "0px", "zIndex": 10}},
             display="none", borderStyle="solid", borderWidth="0px", borderTopWidth="1px",
-            borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-white)")
+            borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-base)")
 
     def review(self, opened, reject, approve):
         def line(field, color=INK):
@@ -1243,7 +1249,7 @@ class _Page:
              ("After", "5rem", [_cell("text", "{{ dataItem.after }}")]),
              ("What", "7rem", [_cell("badge", "{{ dataItem.status }}",
                                      "{{ dataItem.status === 'Same' ? 'gray' : "
-                                     "dataItem.status === 'Removed' ? 'red' : 'orange' }}")]),
+                                     "dataItem.status === 'Removed' ? 'red' : 'amber' }}")]),
              ("Also", "14rem", [_cell("text", "{{ dataItem.detail }}")])],
             "No line to show")
         lines = self.box([self.tabs("show", CHANGE_FILTERS),
@@ -1538,17 +1544,20 @@ class _Page:
                                mobileStyles={"display": "inline-flex"})
         buttons = self.box([sign_out, *actions],
                            direction="row", flexWrap="wrap", justifyContent="flex-end",
-                           width="auto")
+                           width="auto", margin="0 0 0 auto")
         header = [title, buttons]
         body = [self.text(hint, "text-sm", MUTED), *body]
         main = [
             self.block("header", children=header, mobileStyles={"padding": "8px 12px"}, styles={
                 "display": "flex", "flexDirection": "row", "justifyContent": "space-between",
                 "alignItems": "center", "gap": "8px", "width": "100%", "minHeight": "48px",
+                # The column scrolls: without these the header is squeezed and its buttons
+                # spill over the hint. On a phone they wrap below the title instead.
+                "flexShrink": 0, "flexWrap": "wrap",
                 "padding": "8px 20px", "borderStyle": "solid", "borderWidth": "0px 0px 1px 0px",
                 "borderColor": "var(--outline-gray-1)"}),
             self.box(body, gap="24px", extra=narrow, maxWidth="1200px", margin="0 auto",
-                     padding="24px 20px 48px"),
+                     padding="24px 20px 48px", flexShrink=0),
         ]
         children = [
             self.sidebar(current),
