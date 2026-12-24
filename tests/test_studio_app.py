@@ -41,6 +41,13 @@ def blocks(page):
         yield from walk(root)
 
 
+def sources(found):
+    """What each Repeater and ListRows among these blocks loops over."""
+    keys = {"Repeater": "data", "ListRows": "items"}
+    return [b["componentProps"][keys[b["componentName"]]] for b in found
+            if b["componentName"] in keys]
+
+
 def scripts(page):
     for block in blocks(page):
         for event in block.get("componentEvents", {}).values():
@@ -97,7 +104,7 @@ class TestStudioApp(unittest.TestCase):
             self.assertEqual(len(ids), len(set(ids)), page["page_name"])
             for block in blocks(page):
                 self.assertEqual(block.get("originalElement") is not None,
-                                 block["componentName"] == "div", block["componentId"])
+                                 block["componentName"] in ("div", "header"), block["componentId"])
 
     def test_resources_call_whitelisted_methods(self):
         for page in pages().values():
@@ -133,9 +140,9 @@ class TestStudioApp(unittest.TestCase):
         for page in pages().values():
             conditions = " ".join(b.get("visibilityCondition", "") for b in blocks(page))
             for block in blocks(page):
-                if block["componentName"] != "Repeater":
+                if not sources([block]):
                     continue
-                source = block["componentProps"]["data"].strip("{} ").split(".")[0]
+                source = sources([block])[0].strip("{}( ").split(".")[0]
                 if source == "dataItem":  # nested in a card; the outer list has the states
                     continue
                 self.assertIn("%s.fetched" % source, conditions, page["page_name"])
