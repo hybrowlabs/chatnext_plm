@@ -11,13 +11,13 @@ const props = defineProps({
 	route: { type: String, required: true },
 })
 
-const COLOURS = { red: "red", gray: "gray", orange: "amber", green: "green", blue: "blue" }
+const COLOURS = ["red", "gray", "amber", "green", "blue"]
 
 const now = new Date()
 const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 
 const tint = (row) => {
-	const colour = COLOURS[row.theme] || "blue"
+	const colour = COLOURS.includes(row.theme) ? row.theme : "blue"
 	return { background: `var(--surface-${colour}-2)`, color: `var(--ink-${colour}-${colour === "gray" ? 7 : 6})` }
 }
 const short = (day) =>
@@ -28,6 +28,7 @@ const short = (day) =>
 		timeZone: "UTC",
 	})
 const label = ({ start, end }) => (start === end ? short(start) : `${short(start)} to ${short(end)}`)
+const heading = (row) => (row.title?.startsWith(row.name) ? row.title : `${row.name} ${row.title || ""}`)
 const open = (row) => window.location.assign(props.route + encodeURIComponent(row.name))
 
 const dated = computed(() =>
@@ -54,7 +55,7 @@ const todayAt = computed(() => percent(between(columns.value[0], today) + 0.5))
 					<div class="scale"><span v-for="week in columns" :key="week">{{ short(week) }}</span></div>
 				</div>
 				<div v-for="item in dated" :key="item.row.name" class="track">
-					<a class="name" @click="open(item.row)">{{ item.row.title }}</a>
+					<a class="name" @click="open(item.row)">{{ heading(item.row) }}</a>
 					<div class="scale">
 						<i class="today" :style="{ left: todayAt }" />
 						<span class="bar" :class="{ late: late(item) }" :style="{ ...bar(item), ...tint(item.row) }">

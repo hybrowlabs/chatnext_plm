@@ -74,8 +74,11 @@ def card_aging_ecos(filters=None):
 
 
 def _names(users):
-    """Full names, looked up once each."""
-    return {u: frappe.db.get_value("User", u, "full_name") or u for u in set(users) if u}
+    """Full names, read in one query; a user without one shows as their id."""
+    users = sorted({u for u in users if u})
+    names = {u["name"]: u["full_name"] for u in frappe.get_all(
+        "User", filters={"name": ["in", users]}, fields=["name", "full_name"])} if users else {}
+    return {u: names.get(u) or u for u in users}
 
 
 def _approval_rows(ecos):
@@ -289,28 +292,32 @@ def get_pending_approvals():
 STATE_COLOURS = {
     "Draft": ("gray", "blue"), "Submitted": ("amber", "orange"), "In Approval": ("amber", "orange"),
     "Approved": ("green", "green"), "Released": ("green", "green"), "Rejected": ("red", "pink"),
+    "Cancelled": ("gray", "blue"),
 }
 
 
-def _dated_changes(filters):
+def _dated_changes(filters=None, order_by="submitted_on", limit=None):
     """The changes the caller may read, with the dates a table, Gantt or calendar needs."""
     ecos = frappe.get_list(
         "PLM ECO", filters=filters,
-        fields=["name", "title", "state", "requested_by", "submitted_on", "effective_date",
-                "released_on"],
-        order_by="submitted_on")
+        fields=["name", "title", "state", "owner", "requested_by", "submitted_on",
+                "effective_date", "released_on"],
+        order_by=order_by, limit_page_length=limit)
     approvals = _approval_rows([e["name"] for e in ecos])
-    names = _names(e.get("requested_by") for e in ecos)
+    names = _names(e.get("requested_by") or e.get("owner") for e in ecos)
     today = today_date()
     for eco in ecos:
         decided = [r["decided_on"] for r in approvals.get(eco["name"], []) if r.get("decided_on")]
         eco["decided_on"] = max(decided) if decided else None
-        eco["requested_by_name"] = names.get(eco.get("requested_by"))
+        eco["requested_by_name"] = names.get(eco.get("requested_by") or eco.get("owner"))
         # The day it was decided or takes effect; an open change without a date has none.
         landed = eco["decided_on"] if eco["state"] == "Rejected" else (
             eco.get("effective_date") or eco.get("released_on") or eco["decided_on"])
-        eco["lands_on"] = str(landed)[:10] if landed else None
-        eco["starts_on"] = str(eco["submitted_on"])[:10] if eco.get("submitted_on") else None
+        # A cancelled change never takes effect, so it stands on no chart.
+        dropped = eco["state"] == eco_logic.CANCELLED
+        eco["lands_on"] = str(landed)[:10] if landed and not dropped else None
+        eco["starts_on"] = (
+            str(eco["submitted_on"])[:10] if eco.get("submitted_on") and not dropped else None)
         eco["submitted"] = persona.short_date(eco.get("submitted_on"), today)
         eco["landed"] = persona.short_date(eco["lands_on"], today)
         eco["theme"], eco["color"] = STATE_COLOURS.get(eco["state"], ("blue", "blue"))

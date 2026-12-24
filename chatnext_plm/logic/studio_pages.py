@@ -178,17 +178,6 @@ def _engineer_tables():
     return [drafts, changes, held], [rejected]
 
 
-def _change_table():
-    return _table(
-        "changes", "Change orders", "changes.data",
-        [("Change", "18rem", [_cell("text", "{{ dataItem.name }} {{ dataItem.title }}")]),
-         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
-         ("Raised by", "8rem", [_cell("text", "{{ dataItem.raised_by }}")]),
-         ("Submitted", "6rem", [_cell("text", "{{ dataItem.submitted }}")]),
-         ("Released or effective", "9rem", [_cell("text", "{{ dataItem.due }}")])],
-        "No change order to show", opens=_page_url("change", "item.name"))
-
-
 def _request_table():
     return _table(
         "requests", "Change requests", "requests.data",
@@ -197,9 +186,7 @@ def _request_table():
          ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Severity", "6rem", [_cell("text", "{{ dataItem.severity }}")]),
          ("Raised by", "8rem", [_cell("text", "{{ dataItem.raised_by }}")]),
-         ("Change order", "9rem", [_cell("link", "{{ dataItem.linked_eco }}",
-                                          _page_url("change", "dataItem.linked_eco"),
-                                          "dataItem.linked_eco")])],
+         ("Change order", "9rem", [_cell("text", "{{ dataItem.linked_eco }}")])],
         "No change request to show")
 
 
@@ -2374,11 +2361,13 @@ def _change_record():
 
 def _changes_record():
     page = _Page()
-    blocks = page.shell("plm-eco", "Changes",
-                        [page.listing(_change_table()), page.listing(_request_table())])
+    body = page.changes_by_date(
+        "changes", "change", "Decision or effective",
+        ("No change order to show", "Change orders you may read show here."))
+    blocks = page.shell("plm-eco", "Changes", [*body, page.listing(_request_table())])
     return _record("Changes", "plm-changes", "/changes", blocks,
                    {"changes": ("common.get_changes", None),
-                    "requests": ("common.get_requests", None)}, [])
+                    "requests": ("common.get_requests", None)}, [("view", "String", "Table")])
 
 
 def _notifications_record():
