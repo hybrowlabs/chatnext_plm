@@ -6,7 +6,11 @@ Seven roles get their own screens; the Administrator stays on the Desk. The jour
 
 **Try it:** download `design/mockups/index.html` and open it in a browser. Pick a role, or follow the main buttons; narrow the window to see the phone layout.
 
-Common to all screens: a side bar on desktop (the role's own pages with counts of what waits, then the shared Library of parts, changes and documents, then who is signed in) that becomes a bottom icon bar on phones, icons on navigation, actions, lists and figures, one main action per screen, tables that become cards on phones, and the next step said in words.
+The look follows Frappe UI: its neutral palette, type sizes, Inter, a light side bar, a page header with breadcrumbs and the main action, black primary buttons, subtle status badges and segmented view switches. The HTML uses Inter if it is installed and the system font otherwise; the screenshots use Inter.
+
+Common to all screens: a side bar on desktop (search, notifications, the role's own pages with counts of what waits, then the shared Library of parts, changes and documents). On phones it becomes a bottom bar, the main action sits above it, tables become cards, and there is one main action per screen.
+
+**Table, Gantt and Calendar** are offered where records have dates: changes (Library, the manager's Schedule, the planner's Upcoming) from submission to decision or effective date, and Work Orders by their planned dates. Phones get a card list for the table, a stacked Gantt, and a month with dots plus an agenda list for the calendar.
 
 "Already there" is what the app has on main. "New" is what building the screen would add; each new method needs its own permission check and tests.
 
@@ -111,6 +115,7 @@ Release what is approved, unblock what is stuck, watch the sync.
 | release | What release will do, and checks | ECO `release` | preview of the effects |
 | stuck | Changes waiting too long | `manager.get_stuck_ecos` | - |
 | reassign | Give a pending approval to someone else | `manager.reassign_approver` | list of eligible approvers |
+| schedule | All changes as Table, Gantt or Calendar | ECO dates | list of changes with dates for the page |
 | sync | Result of the release in ERPNext | `admin.retry_sync` (administrator) | sync status and retry for the manager |
 
 ### PLM manager: home
@@ -136,6 +141,24 @@ Release what is approved, unblock what is stuck, watch the sync.
 | Desktop | Phone |
 |---|---|
 | <img src="design/mockups/screens/desktop-manager-reassign.png" alt="Give a pending approval to someone else, desktop" width="640"> | <img src="design/mockups/screens/phone-manager-reassign.png" alt="Give a pending approval to someone else, phone" width="200"> |
+
+### PLM manager: schedule
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-manager-schedule.png" alt="Change schedule as a table, desktop" width="640"> | <img src="design/mockups/screens/phone-manager-schedule.png" alt="Change schedule as a table, phone" width="200"> |
+
+### PLM manager: schedule-gantt
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-manager-schedule-gantt.png" alt="Change schedule as a Gantt, desktop" width="640"> | <img src="design/mockups/screens/phone-manager-schedule-gantt.png" alt="Change schedule as a Gantt, phone" width="200"> |
+
+### PLM manager: schedule-calendar
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-manager-schedule-calendar.png" alt="Change schedule as a calendar, desktop" width="640"> | <img src="design/mockups/screens/phone-manager-schedule-calendar.png" alt="Change schedule as a calendar, phone" width="200"> |
 
 ### PLM manager: sync
 
@@ -220,6 +243,30 @@ See what a change touches, decide on stock, follow open Work Orders.
 |---|---|
 | <img src="design/mockups/screens/desktop-planner-upcoming.png" alt="Approved changes with an effective date, desktop" width="640"> | <img src="design/mockups/screens/phone-planner-upcoming.png" alt="Approved changes with an effective date, phone" width="200"> |
 
+### Production planner: orders-gantt
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-planner-orders-gantt.png" alt="Work Orders as a Gantt, desktop" width="640"> | <img src="design/mockups/screens/phone-planner-orders-gantt.png" alt="Work Orders as a Gantt, phone" width="200"> |
+
+### Production planner: orders-calendar
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-planner-orders-calendar.png" alt="Work Orders as a calendar, desktop" width="640"> | <img src="design/mockups/screens/phone-planner-orders-calendar.png" alt="Work Orders as a calendar, phone" width="200"> |
+
+### Production planner: upcoming-gantt
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-planner-upcoming-gantt.png" alt="Upcoming releases as a Gantt, desktop" width="640"> | <img src="design/mockups/screens/phone-planner-upcoming-gantt.png" alt="Upcoming releases as a Gantt, phone" width="200"> |
+
+### Production planner: upcoming-calendar
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-planner-upcoming-calendar.png" alt="Upcoming releases as a calendar, desktop" width="640"> | <img src="design/mockups/screens/phone-planner-upcoming-calendar.png" alt="Upcoming releases as a calendar, phone" width="200"> |
+
 ## Supplier (external)
 
 Read what changed, download, confirm. Built today; mock-up shows it in the shared style.
@@ -278,3 +325,5 @@ The same three lists for every internal role, limited by that role's permissions
 | <img src="design/mockups/screens/desktop-engineer-lib-parts.png" alt="Library parts, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-lib-parts.png" alt="Library parts, phone" width="200"> |
 | <img src="design/mockups/screens/desktop-engineer-lib-changes.png" alt="Library changes, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-lib-changes.png" alt="Library changes, phone" width="200"> |
 | <img src="design/mockups/screens/desktop-engineer-lib-docs.png" alt="Library docs, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-lib-docs.png" alt="Library docs, phone" width="200"> |
+| <img src="design/mockups/screens/desktop-engineer-lib-changes-gantt.png" alt="Library changes as a gantt, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-lib-changes-gantt.png" alt="Library changes as a gantt, phone" width="200"> |
+| <img src="design/mockups/screens/desktop-engineer-lib-changes-calendar.png" alt="Library changes as a calendar, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-lib-changes-calendar.png" alt="Library changes as a calendar, phone" width="200"> |
