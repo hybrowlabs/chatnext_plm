@@ -40,6 +40,47 @@ class TestDocControlScreens(FrappeTest):
     def test_lists_drafts_that_have_a_file_version_and_no_check_out(self):
         self.assertEqual([d["name"] for d in self.api.get_documents_to_release()], ["ready"])
 
+    def _link_drawing(self):
+        self.frappe.tables.update({
+            "PLM Document Link": [{"parent": "P1-B", "parenttype": "PLM Item Revision",
+                                   "document": "ready"}],
+            "PLM Document Version": [
+                {"parent": "ready", "parenttype": "PLM Document", "version": 1,
+                 "checked_in_by": "old@example.com", "file_size_bytes": 10},
+                {"parent": "ready", "parenttype": "PLM Document", "version": 2,
+                 "checked_in_by": "a@example.com", "file_size_bytes": 214}],
+            "User": [{"name": "a@example.com", "full_name": "Asha Rao"}]})
+        self.frappe.tables["PLM Document"][0].update(
+            title="Drawing", file="/private/files/b.pdf", external_visible=1)
+
+    def test_documents_to_release_name_their_part_and_who_checked_in(self):
+        self._link_drawing()
+        row, = self.api.get_documents_to_release()
+        self.assertEqual((row["part"], row["checked_in_by"]), ("P1 rev B", "Asha Rao"))
+
+    def test_release_screen_describes_the_current_version(self):
+        self._link_drawing()
+        found = self.api.get_release_document("ready")
+        self.assertEqual(
+            (found["file_name"], found["size_bytes"], found["checked_in_by"], found["part"]),
+            ("b.pdf", 214, "Asha Rao", "P1 rev B"))
+
+    def test_release_screen_needs_read_permission_on_the_document(self):
+        self.frappe.denied.add(("PLM Document", "read"))
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_release_document("ready")
+
+    def test_share_preview_lists_only_released_documents_visible_to_suppliers(self):
+        self._link_drawing()
+        self.assertEqual(self.api.get_share_preview("P1-B")["documents"], [])
+        self.frappe.tables["PLM Document"][0]["state"] = "Released"
+        preview = self.api.get_share_preview("P1-B")
+        self.assertEqual([d["file_name"] for d in preview["documents"]], ["b.pdf"])
+
+    def test_share_preview_refuses_a_revision_that_is_not_released(self):
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.get_share_preview("P1-A")
+
     def test_lists_suppliers_left_on_a_replaced_revision(self):
         rows = self.api.get_outdated_shares()
         self.assertEqual([(r["user"], r["current_revision"]) for r in rows], [("s@example.com", "P1-B")])
@@ -73,6 +114,8 @@ class TestDocControlScreens(FrappeTest):
         self.frappe.roles = ["PLM Viewer"]
         for call in (self.api.get_documents_to_release, self.api.get_outdated_shares,
                      self.api.get_shares, lambda: self.api.share("P1-B", "s@example.com"),
+                     lambda: self.api.get_release_document("ready"),
+                     lambda: self.api.get_share_preview("P1-B"),
                      lambda: self.api.release("ready")):
             with self.assertRaises(self.frappe.PermissionError):
                 call()
