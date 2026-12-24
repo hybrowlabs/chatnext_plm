@@ -1,6 +1,12 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
-"""Supplier API. Suppliers only ever see Released revisions shared with them."""
+"""Supplier API. Suppliers only ever see Released revisions shared with them.
+
+The supplier role has no read on PLM Document: reading the record would also give its
+earlier versions and their files. Only the current file is served, by ``download``.
+"""
+from urllib.parse import urlencode
+
 import frappe
 
 from chatnext_plm.api.guard import now, require_roles, session_user
@@ -15,9 +21,35 @@ def _shares(user):
         fields=["name", "user", "item_revision", "acknowledged", "acknowledged_on", "shared_on"])
 
 
-def _download_path(url):
+def _stored_here(url):
     """Only files stored on this site are offered; anything else could be any link."""
-    return url if (url or "").startswith(("/files/", "/private/files/")) else None
+    return (url or "").startswith(("/files/", "/private/files/"))
+
+
+def _download_path(document):
+    if not _stored_here(document.get("file")):
+        return None
+    query = urlencode({"document": document["name"]})
+    return "/api/method/chatnext_plm.api.supplier.download?" + query
+
+
+def _released_shared(user, shares):
+    """(every revision shared with the user, the ones they may see)."""
+    revs = frappe.get_all(
+        "PLM Item Revision", filters={"name": ["in", [s["item_revision"] for s in shares] or [""]]},
+        fields=["name", "part_number", "revision", "title", "state", "released_on"])
+    return revs, persona.shared_released(revs, shares, user)
+
+
+def _visible_documents(revision):
+    """Released documents of a revision that are flagged for outside parties."""
+    links = frappe.get_all(
+        "PLM Document Link", filters={"parent": revision, "parenttype": "PLM Item Revision"},
+        pluck="document")
+    return frappe.get_all(
+        "PLM Document",
+        filters={"name": ["in", links or [""]], "state": "Released", "external_visible": 1},
+        fields=["name", "title", "file"])
 
 
 @frappe.whitelist()
@@ -25,10 +57,7 @@ def get_shared_parts():
     require_roles(*ROLES)
     user = session_user()
     shares = _shares(user)
-    revs = frappe.get_all(
-        "PLM Item Revision", filters={"name": ["in", [s["item_revision"] for s in shares] or [""]]},
-        fields=["name", "part_number", "revision", "title", "state", "released_on"])
-    allowed = persona.shared_released(revs, shares, user)
+    revs, allowed = _released_shared(user, shares)
     for r in allowed:
         mine = [s for s in shares if s["item_revision"] == r["name"]]
         share = min(mine, key=lambda s: bool(s["acknowledged"]))  # an open one first
@@ -36,18 +65,28 @@ def get_shared_parts():
         confirmed = share.get("acknowledged_on") if share["acknowledged"] else None
         r["confirmed_on"] = str(confirmed)[:10] if confirmed else None
         r["previous_revision"] = persona.previous_confirmed_revision(r, revs, shares, user)
-        links = frappe.get_all(
-            "PLM Document Link", filters={"parent": r["name"], "parenttype": "PLM Item Revision"},
-            pluck="document")
-        # Only Released documents flagged external_visible reach a supplier.
         r["documents"] = [
-            {"document": d["name"], "title": d.get("title") or d["name"],
-             "file": _download_path(d.get("file"))}
-            for d in frappe.get_all(
-                "PLM Document",
-                filters={"name": ["in", links or [""]], "state": "Released", "external_visible": 1},
-                fields=["name", "title", "file"])]
+            {"document": d["name"], "title": d.get("title") or d["name"], "file": _download_path(d)}
+            for d in _visible_documents(r["name"])]
     return allowed
+
+
+@frappe.whitelist()
+def download(document):
+    """Send the current file of a document on a revision shared with the caller."""
+    require_roles(*ROLES)
+    user = session_user()
+    _revs, allowed = _released_shared(user, _shares(user))
+    for revision in allowed:
+        for d in _visible_documents(revision["name"]):
+            if d["name"] == document and _stored_here(d.get("file")):
+                stored = frappe.get_all("File", filters={"file_url": d["file"]}, pluck="name")
+                if stored:
+                    frappe.local.response.filename = d["file"].rsplit("/", 1)[-1]
+                    frappe.local.response.filecontent = frappe.get_doc("File", stored[0]).get_content(encodings=[])  # bytes as stored
+                    frappe.local.response.type = "download"
+                    return
+    frappe.throw("Not permitted", frappe.PermissionError)
 
 
 @frappe.whitelist()

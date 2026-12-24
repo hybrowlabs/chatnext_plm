@@ -53,6 +53,10 @@ fixtures = [
 ]
 
 app_include_js = "/assets/chatnext_plm/js/cad_viewer.js"
+doctype_js = {
+    "PLM Item Revision": "public/js/sync_status.js",
+    "PLM BOM": "public/js/sync_status.js",
+}
 
 after_install = "chatnext_plm.install.after_install"
 before_uninstall = "chatnext_plm.install.before_uninstall"

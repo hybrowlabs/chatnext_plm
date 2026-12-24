@@ -21,6 +21,18 @@ def get_checkouts():
 
 
 @frappe.whitelist()
+def get_unlinked_documents():
+    """Current documents that no part revision links to, most recently changed first."""
+    require_roles(*ROLES)
+    linked = set(frappe.get_all("PLM Document Link", filters={"parenttype": "PLM Item Revision"},
+                                pluck="document"))
+    documents = frappe.get_list("PLM Document", filters={"state": ["!=", "Obsolete"]},
+                                fields=["name", "title", "doc_type", "state"],
+                                order_by="modified desc", limit_page_length=0)
+    return [d for d in documents if d["name"] not in linked][:50]
+
+
+@frappe.whitelist()
 def force_release_lock(document):
     """Clear a check-out held by someone else (audited through track_changes)."""
     require_roles(*ROLES)

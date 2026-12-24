@@ -11,18 +11,14 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _load(roles, user="u@example.com", tables=None):
+def _load(roles, user="u@example.com"):
     fr = types.ModuleType("frappe")
     fr.session = types.SimpleNamespace(user=user)
     fr.get_roles = lambda u=None: list(roles)
-    fr.get_all = lambda doctype, **kw: list((tables or {}).get(doctype, []))
     fr.db = types.SimpleNamespace(escape=lambda v: "'%s'" % str(v).replace("'", "''"))
     sys.modules["frappe"] = fr
     sys.modules.pop("chatnext_plm.permissions", None)
     return importlib.import_module("chatnext_plm.permissions")
-
-
-SHARED = {"PLM Supplier Share": ["P-A"], "PLM Item Revision": ["P-A"], "PLM Document Link": ["DOC-1"]}
 
 
 class Doc(dict):
@@ -54,23 +50,12 @@ class TestPermissionHooks(unittest.TestCase):
         self.assertFalse(p.item_revision_has_permission(Doc(state="Draft"), "read"))
         self.assertTrue(p.item_revision_has_permission(Doc(state="Released"), "read"))
 
-    def test_supplier_document_rules(self):
-        p = _load(["PLM Supplier"], tables=SHARED)
-        self.assertIn("`external_visible` = '1'", p.document_query())
-        self.assertIn("in ('DOC-1')", p.document_query())
-        self.assertEqual(p.bom_query(), "1=0")
-        self.assertTrue(p.document_has_permission(Doc(name="DOC-1", state="Released", external_visible=1)))
-        self.assertFalse(p.document_has_permission(Doc(name="DOC-1", state="Released", external_visible=0)))
-        self.assertFalse(p.document_has_permission(Doc(name="DOC-1", state="Draft", external_visible=1)))
-
-    def test_supplier_cannot_see_unshared_documents(self):
-        p = _load(["PLM Supplier"], tables=SHARED)
-        self.assertFalse(p.document_has_permission(Doc(name="DOC-2", state="Released", external_visible=1)))
+    def test_supplier_cannot_read_documents_directly(self):
         p = _load(["PLM Supplier"])
         self.assertEqual(p.document_query(), "1=0")
-        self.assertFalse(p.document_has_permission(Doc(name="DOC-1", state="Released", external_visible=1)))
+        self.assertFalse(p.document_has_permission(Doc(state="Released", external_visible=1), "read"))
 
-    def test_internal_reader_with_supplier_role_is_not_share_limited(self):
+    def test_internal_reader_with_supplier_role_keeps_their_access(self):
         p = _load(["PLM Supplier", "PLM Engineer"])
         self.assertEqual(p.document_query(), "")
         self.assertTrue(p.document_has_permission(Doc(name="DOC-2", state="Draft")))
