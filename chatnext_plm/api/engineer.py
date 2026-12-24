@@ -7,6 +7,7 @@ from chatnext_plm.api.guard import (SUPERVISORS, require_names, require_roles, s
                                      with_release_dates)
 from chatnext_plm.chatnext_plm import bom_data, part_classes
 from chatnext_plm.logic import bom_types
+from chatnext_plm.logic import impact as impact_logic
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, next_step, persona, revision_diff
 
@@ -494,6 +495,8 @@ def get_change(eco):
                   for r in doc.get("affected_items") or []],
         "approvals": approvals,
         "rejection": _rejection(approvals),
+        # Empty for who may not read the impact: the field is hidden from them above.
+        "impact": impact_logic.impact_table(doc.get("impact_json")),
         "can_submit": submitter and doc.state == eco_logic.DRAFT
         and bool(frappe.has_permission("PLM ECO", "write", doc.name)),
     }
