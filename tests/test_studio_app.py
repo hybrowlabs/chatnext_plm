@@ -41,6 +41,13 @@ def blocks(page):
         yield from walk(root)
 
 
+def sources(found):
+    """What each Repeater and ListRows among these blocks loops over."""
+    keys = {"Repeater": "data", "ListRows": "items"}
+    return [b["componentProps"][keys[b["componentName"]]] for b in found
+            if b["componentName"] in keys]
+
+
 def scripts(page):
     for block in blocks(page):
         for event in block.get("componentEvents", {}).values():
@@ -68,12 +75,13 @@ class TestStudioApp(unittest.TestCase):
     def test_one_published_page_per_persona(self):
         found = {p["page_name"]: p for p in pages().values()}
         # Besides them, the part page every reader shares and the Manager's screens.
-        self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-release", "plm-review",
+        self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-release", "plm-document-release", "plm-share", "plm-checkouts",
+                                      "plm-impact", "plm-work-orders", "plm-review",
                                       "plm-new-change", "plm-change", "plm-changes", "plm-sync-log",
                                       "plm-parts", "plm-new-part",
                                       "plm-bom-editor", "plm-document-check-in",
                                       "plm-edit-part", "plm-add-document",
-                                      "plm-stuck", "plm-schedule", "plm-sync"})
+                                      "plm-stuck", "plm-schedule", "plm-sync", "plm-request"})
         for who in persona.PERSONAS:
             page = found[who.home_page]
             self.assertEqual(persona.home_route_for([who.role]), "/plm" + page["route"])
@@ -96,7 +104,7 @@ class TestStudioApp(unittest.TestCase):
             self.assertEqual(len(ids), len(set(ids)), page["page_name"])
             for block in blocks(page):
                 self.assertEqual(block.get("originalElement") is not None,
-                                 block["componentName"] == "div", block["componentId"])
+                                 block["componentName"] in ("div", "header"), block["componentId"])
 
     def test_resources_call_whitelisted_methods(self):
         for page in pages().values():
@@ -132,9 +140,9 @@ class TestStudioApp(unittest.TestCase):
         for page in pages().values():
             conditions = " ".join(b.get("visibilityCondition", "") for b in blocks(page))
             for block in blocks(page):
-                if block["componentName"] != "Repeater":
+                if not sources([block]):
                     continue
-                source = block["componentProps"]["data"].strip("{} ").split(".")[0]
+                source = sources([block])[0].strip("{}( ").split(".")[0]
                 if source == "dataItem":  # nested in a card; the outer list has the states
                     continue
                 self.assertIn("%s.fetched" % source, conditions, page["page_name"])
@@ -174,6 +182,13 @@ class TestStudioApp(unittest.TestCase):
                 sources += handle.read()
         for icon in persona.NAV_ICONS.values():
             self.assertRegex(sources, r'"%s"' % re.escape(icon))
+
+    def test_scripts_reload_only_the_data_their_page_declares(self):
+        for path, page in pages().items():
+            declared = {r["resource_name"] for r in page["resources"]}
+            for script in scripts(page):
+                unknown = set(re.findall(r"\b(\w+)\.reload\(\)", script)) - declared
+                self.assertEqual(unknown, set(), (path, script))
 
     def test_old_fixture_is_gone(self):
         self.assertFalse(os.path.exists(
