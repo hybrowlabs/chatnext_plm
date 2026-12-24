@@ -144,12 +144,18 @@ class TestNavigationItems(FrappeTest):
                           ("Parts", "/plm/parts"), ("Changes", "/plm/changes")])
         self.assertEqual([i["key"] for i in items[:2]], ["approver", "engineer"])
 
-    def test_parts_is_the_desk_list_for_roles_the_parts_page_refuses(self):
-        for role, route in (("PLM Manager", "/plm/parts"), ("System Manager", "/plm/parts"),
-                            ("PLM Planner", "/desk/plm-item-revision"),
-                            ("PLM Viewer", "/desk/plm-item-revision")):
+    def test_parts_is_the_app_page_for_every_role_that_reads_parts(self):
+        for role in ("PLM Engineer", "PLM Approver", "PLM Quality Manager", "PLM Planner",
+                     "PLM Document Controller", "PLM Viewer", "PLM Manager",
+                     "PLM Administrator", "System Manager"):
             items = self.menu([role], readable=("PLM Item Revision",))
-            self.assertEqual([i["route"] for i in items if i["label"] == "Parts"], [route], role)
+            self.assertEqual([i["route"] for i in items if i["label"] == "Parts"],
+                             ["/plm/parts"], role)
+
+    def test_parts_is_the_desk_list_for_a_role_the_parts_page_refuses(self):
+        items = self.menu(["PLM Sync"], readable=("PLM Item Revision",))
+        self.assertEqual([i["route"] for i in items if i["label"] == "Parts"],
+                         ["/desk/plm-item-revision"])
 
     def test_portal_users_get_no_desk_links(self):
         items = self.menu(["PLM Supplier"], "Website User", readable=("PLM Item Revision",))

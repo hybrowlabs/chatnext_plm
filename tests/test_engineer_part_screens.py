@@ -39,6 +39,15 @@ class TestNewPartPage(unittest.TestCase):
         self.assertIn("/plm/part/", create)
 
 
+    def test_a_missing_title_is_said_under_the_field(self):
+        title = next(b["componentProps"] for b in blocks(self.page)
+                     if b.get("componentProps", {}).get("label") == "Title")
+        self.assertTrue(title["required"])
+        self.assertEqual(title["error"], "{{ tried && !title.trim() ? 'Enter a title' : '' }}")
+        create = next(s for s in scripts(self.page) if "engineer.save_part" in s)
+        self.assertTrue(create.startswith("if (!title.value.trim()) { tried.value = '1' } else"))
+
+
 class TestPartPageFacts(unittest.TestCase):
     def test_an_empty_item_group_leaves_no_separator(self):
         facts = next(t for t in texts(page_of("plm-part")) if t and t.startswith("Rev {{"))

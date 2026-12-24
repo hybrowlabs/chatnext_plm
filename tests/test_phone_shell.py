@@ -185,7 +185,7 @@ class TestPhoneTabs(FrappeTest):
         self.assertEqual([i["label"] for i in tab["lists"]],
                          ["Parts", "BOMs", "Changes", "Documents"])
         # Parts is a desk list for a planner, so the tab opens one the app has.
-        self.assertEqual(tab["route"], "/plm/changes")
+        self.assertEqual(tab["route"], "/plm/parts")
         self.assertEqual(tab["covers"], [i["key"] for i in tab["lists"]])
 
     def test_a_single_role_gets_the_icons_of_its_mock_up(self):
