@@ -321,14 +321,8 @@ def _planner_tables():
          ("Decision", "7rem", [_cell("badge", "{{ dataItem.disposition || 'Not decided' }}",
                                      "{{ dataItem.disposition ? 'gray' : 'amber' }}")])],
         "No pending change affects stock or production")
-    upcoming = _table(
-        "upcoming", "Upcoming releases", "upcoming.data",
-        [("Change", "16rem", [_cell("link", "{{ dataItem.title }}",
-                                    _page_url("impact", "dataItem.name"))]),
-         ("Effective", "7rem", [_cell("text", "{{ dataItem.effective }}")]),
-         ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])],
-        "No open change has an effective date")
-    return [dict(changes, key="row"), upcoming]
+    return [dict(changes, key="row")]
+
 
 ACKNOWLEDGE = _call("supplier.acknowledge", "{share: dataItem.share}", "Receipt acknowledged",
                     ("parts",))
@@ -544,8 +538,7 @@ SPECS = {
                _card("Stale check-outs", "stale", "stale.data?.value")],
         lists=_doccontrol_tables()),
     "planner": dict(
-        resources={"planner": ("planner.get_planner_home", None),
-                   "upcoming": ("planner.get_upcoming_releases", None)},
+        resources={"planner": ("planner.get_planner_home", None)},
         actions=[],
         cards=[_card("Need a decision", "planner", "planner.data?.needs_decision"),
                _card("Orders on a replaced BOM", "planner", "planner.data?.on_old_bom"),
@@ -1967,16 +1960,16 @@ class _Page:
             shown("Calendar", [calendar], height="640px"),
         ]
 
-    def schedule(self):
+    def changes_by_date(self, source, page, landed, empty):
+        """Change orders by their dates; landed heads the last column, page opens one."""
         columns = [
             ("Change", "18rem", [_cell("text", "{{ dataItem.name }} {{ dataItem.title }}")]),
             ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", "{{ dataItem.theme }}")]),
             ("Raised by", "10rem", [_cell("text", "{{ dataItem.requested_by_name }}")]),
             ("Submitted", "6rem", [_cell("text", "{{ dataItem.submitted }}")]),
-            ("Decision or effective", "10rem", [_cell("text", "{{ dataItem.landed }}")])]
+            (landed, "10rem", [_cell("text", "{{ dataItem.landed }}")])]
         return self.date_views(
-            "schedule", "schedule.data", columns, "/%s/change/" % APP, "lands_on", "r.title",
-            ("No change order yet", "Change orders show here with their dates."))
+            source, source + ".data", columns, "/%s/%s/" % (APP, page), "lands_on", "r.title", empty)
 
     def listing(self, spec):
         source, items = spec["source"], spec["items"]
@@ -2257,6 +2250,19 @@ def _work_orders_record():
                    [("view", "String", "Table")])
 
 
+def _upcoming_record():
+    page = _Page()
+    body = page.changes_by_date(
+        "upcoming", "impact", "Effective",
+        ("No upcoming release", "Open changes with an effective date show here."))
+    blocks = page.shell("upcoming", "Upcoming releases", body,
+                        title=page.crumbs(("'Changes'", "'/planner'"),
+                                          ("'Upcoming releases'", "route.path")))
+    return _record("Upcoming releases", "plm-upcoming", "/upcoming", blocks,
+                   {"upcoming": ("planner.get_upcoming_releases", None)},
+                   [("view", "String", "Table")])
+
+
 def _new_change_record():
     page = _Page()
     crumbs, actions = page.new_change_header()
@@ -2388,7 +2394,9 @@ def _manager_record(key, spec):
     page = _Page()
     body = [page.listing(item) for item in spec["lists"]]
     if spec.get("schedule"):
-        body.extend(page.schedule())
+        body.extend(page.changes_by_date(
+            "schedule", "change", "Decision or effective",
+            ("No change order yet", "Change orders show here with their dates.")))
     crumbs = page.crumbs(("'Today'", "'/manager'"), ("'%s'" % spec["heading"], "route.path"))
     blocks = page.shell(key, spec["heading"], body, title=crumbs)
     return _record(spec["heading"].replace("ERPNext ", ""), "plm-" + key, "/" + key, blocks,
@@ -2487,7 +2495,7 @@ def files():
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
             _request_record(), _document_release_record(),
             _share_record(), _checkouts_record(), _shares_record(),
-            _impact_record(), _work_orders_record(),
+            _impact_record(), _work_orders_record(), _upcoming_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
             _compare_record(), _changes_record(), _sync_log_record(), _documents_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:

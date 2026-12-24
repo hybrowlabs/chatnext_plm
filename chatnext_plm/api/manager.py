@@ -292,12 +292,10 @@ STATE_COLOURS = {
 }
 
 
-@frappe.whitelist()
-def get_schedule():
-    """Every change that is not cancelled, with the dates a table, Gantt or calendar needs."""
-    require_roles(*ROLES)
+def _dated_changes(filters):
+    """The changes the caller may read, with the dates a table, Gantt or calendar needs."""
     ecos = frappe.get_list(
-        "PLM ECO", filters={"state": ["!=", eco_logic.CANCELLED]},
+        "PLM ECO", filters=filters,
         fields=["name", "title", "state", "requested_by", "submitted_on", "effective_date",
                 "released_on"],
         order_by="submitted_on")
@@ -317,6 +315,13 @@ def get_schedule():
         eco["landed"] = persona.short_date(eco["lands_on"], today)
         eco["theme"], eco["color"] = STATE_COLOURS.get(eco["state"], ("blue", "blue"))
     return ecos
+
+
+@frappe.whitelist()
+def get_schedule():
+    """Every change that is not cancelled."""
+    require_roles(*ROLES)
+    return _dated_changes({"state": ["!=", eco_logic.CANCELLED]})
 
 
 @frappe.whitelist()

@@ -28,6 +28,15 @@ class TestPlannerPages(unittest.TestCase):
         events = parts["Calendar"]["componentProps"]["events"]
         self.assertIn("r.name + ' starts', fromDate: r.starts_on", events)
 
+    def test_upcoming_changes_open_their_impact_from_every_view(self):
+        page = page_of("plm-upcoming")
+        self.assertEqual(resources(page)["upcoming"][0],
+                         "chatnext_plm.api.planner.get_upcoming_releases")
+        parts = {b["componentName"]: b for b in blocks(page)}
+        self.assertEqual(parts["GanttChart"]["componentProps"]["route"], "/plm/impact/")
+        self.assertIn("fromDate: r.lands_on", parts["Calendar"]["componentProps"]["events"])
+        self.assertEqual(" ".join(scripts(page)).count("'/plm/impact/' + "), 2)  # a row, an event
+
     def test_no_work_order_is_not_said_to_who_may_not_read_them(self):
         page = page_of("plm-work-orders")
         (empty,) = [b for b in blocks(page) if "No open Work Order uses a replaced BOM" in
@@ -39,7 +48,8 @@ class TestPlannerPages(unittest.TestCase):
         found = " ".join(scripts(page_of("plm-planner-home")))
         self.assertIn("/plm/impact/", found)
         menu = persona.navigation(["PLM Planner"], [])
-        self.assertIn("/plm/work-orders", [i["route"] for i in menu])
+        self.assertEqual([i["route"] for i in menu],
+                         ["/plm/planner", "/plm/work-orders", "/plm/upcoming"])
 
 
 class TestImpactRows(FrappeTest):

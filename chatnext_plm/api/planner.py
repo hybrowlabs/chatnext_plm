@@ -4,6 +4,7 @@ import datetime
 
 import frappe
 
+from chatnext_plm.api import manager
 from chatnext_plm.api.guard import require_names, require_roles, today_date
 from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
     plm_superseded_bom_work_orders as old_bom_report,
@@ -51,13 +52,8 @@ def get_impact_table():
 def get_upcoming_releases():
     """Open change orders that carry an effective date, earliest first."""
     require_roles(*ROLES)
-    ecos = frappe.get_list(
-        "PLM ECO", filters={"state": ["in", list(persona.ECO_OPEN_STATES)],
-                            "effective_date": ["is", "set"]},
-        fields=["name", "title", "state", "effective_date"])
-    today = today_date()
-    for eco in ecos:
-        eco["effective"] = persona.short_date(eco["effective_date"], today)
+    ecos = manager._dated_changes({"state": ["in", list(persona.ECO_OPEN_STATES)],
+                                  "effective_date": ["is", "set"]})
     return sorted(ecos, key=lambda e: str(e["effective_date"]))
 
 
