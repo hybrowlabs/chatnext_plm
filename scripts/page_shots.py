@@ -79,7 +79,9 @@ def open_page(context, url, viewport, picture):
     page.set_viewport_size(viewport)
     errors, answers = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    # Chrome's text for a failed request has no address, so add it.
+    page.on("console", lambda m: m.type == "error" and errors.append(
+        "%s (%s)" % (m.text, m.location.get("url", ""))))
     page.on("response", lambda r: answers.append((r.url.split("?")[0], r.status)))
     # One stuck page must not lose the rest of the run.
     try:
