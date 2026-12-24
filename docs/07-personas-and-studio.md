@@ -20,7 +20,8 @@ The UI is a set of persona-specific experiences. Each persona gets: a Role (fixt
 - Pages for personas with desk access open records in the desk (`/desk/...`). The supplier page has no desk links.
 - **Unverified until run on a real site:** the files follow the v16 export format (checked by reading Frappe's source and by structure tests), but import, rendering, event scripts and landing have not been exercised on a bench.
 - No-code means configurable in Studio/Workspace/Number Card using list/report data sources. "API" means it needs a whitelisted method. "Client script" means a DocType form script.
-- **Navigation:** every persona page carries the same bar under its heading: the pages the user's roles give (the current one marked), then Parts, BOMs, Changes and Documents for desk users who may read them, with Sign out in the heading. The bar is hidden when the page is all the user has, as for a supplier. It comes from `chatnext_plm.api.common.get_navigation`.
+- **Navigation:** every persona page carries the same side bar: the pages the user's roles give (the current one marked), then Parts, BOMs, Changes and Documents for desk users who may read them, each with an icon, with Sign out in the page heading. It collapses to icons; the choice is not yet remembered across pages. On a phone it is a bar fixed to the bottom. It is hidden when the page is all the user has, as for a supplier. It comes from `chatnext_plm.api.common.get_navigation` and is built by `_Page.sidebar` in `logic/studio_pages.py`, which new screens reuse. Its rendering has not been checked on a site.
+- **Part page** (`/plm/part/<revision>`): one page for every role that may read parts, not one per persona. Tabs show the BOM, what changed since the previous revision (filtered by added, removed, changed), documents with download, the revision history and the assemblies that use it. A part in the viewer's search or the engineer's drafts opens here. It reads `engineer.get_part` and `engineer.get_bom`, which apply each reader's record permissions; a role without BOM access is told so. The supplier has no part page. There is no 3D view on it yet, and its rendering has not been checked on a site.
 
 Journeys across personas, and where they stall: [11-journeys.md](11-journeys.md).
 
@@ -63,7 +64,7 @@ Key task flow: New part -> add documents -> build BOM -> Submit for review -> (i
 | PLM Item Revision (part_number, revision, title, state, owner), PLM BOM and lines, PLM Document (checked_out_by, version), PLM ECO (state, title) | PLM Item Revision (drafts), PLM BOM + PLM BOM Line (drafts), PLM Document (check-out/in), PLM ECO + PLM ECO Item (own drafts) |
 
 Actions: New Revision, Check out / Check in, Submit for Review, Create ECO from revision, Compare with previous revision.
-No-code: cards, lists, quick-action buttons that open forms. API: `chatnext_plm.api.engineer.get_workbench` (counts + queues, own records only), `new_revision(item_revision)`. Client script: Compare and Raise Change Order buttons on the revision form (the latter, on a Draft, opens a new ECO with both revisions filled in).
+No-code: cards, lists, quick-action buttons that open forms. API: `chatnext_plm.api.engineer.get_workbench` (counts + queues, own records only), `new_revision(item_revision)`. For the custom screens of docs/12 (no pages use them yet): `search_parts`, `get_part`, `save_part`, `get_bom`, `save_bom`, `search_components`, `create_change`, `submit_change`, `get_change`; upload and check-in use Frappe's file upload and `PLM Document.check_in`. `get_part` and `get_bom` also serve the other internal roles (the shared part page); document permissions decide what each sees. Client script: Compare and Raise Change Order buttons on the revision form (the latter, on a Draft, opens a new ECO with both revisions filled in).
 
 ## 2. PLM manager
 
@@ -80,7 +81,7 @@ No-code: cards, lists, quick-action buttons that open forms. API: `chatnext_plm.
 ```
 Flow: open Stuck ECOs -> reassign or force-obsolete -> check sync failures -> retry.
 Reads: PLM ECO, PLM ECO Approval, PLM Sync Log, all revisions/BOMs. Writes: PLM ECO Type, ECO reassignments, force-obsolete transition.
-Actions: Reassign approver, Force Obsolete, Retry sync. No-code: cards and charts (Number Card / Dashboard Chart on PLM ECO). API: `chatnext_plm.api.manager.get_stuck_ecos` (each with the days waited and whom it waits on: the pending approvers, or the release), `reassign_approver`.
+Actions: Reassign approver, Force Obsolete, Retry sync. No-code: cards and charts (Number Card / Dashboard Chart on PLM ECO). API: `chatnext_plm.api.manager.get_stuck_ecos` (each with the days waited and whom it waits on: the pending approvers, or the release), `reassign_approver`. For the screens in docs/12: `get_today`, `get_release_preview`, `get_approvers`, `get_schedule` and `get_release_sync` (retry with `chatnext_plm.sync_jobs.retry_sync`); no page uses these yet.
 
 ## 3. ECO approver / reviewer
 
@@ -98,7 +99,7 @@ Actions: Reassign approver, Force Obsolete, Retry sync. No-code: cards and chart
 ```
 Flow: open queue -> select ECO -> read diff and impact -> comment -> Approve or Reject (comment mandatory on reject).
 Reads: PLM ECO, PLM ECO Item, BOM diff, impact summary, linked PLM Documents (read). Writes: only its own PLM ECO Approval row (decision, comment, decided_on).
-No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review(eco)` (ECO + affected items). The queue's `changes` text lists, for each affected item, the added, removed and changed BOM lines when the caller may read both BOMs, `decide(eco, decision, comment)` which checks the caller holds an approver role for a Pending row and neither created nor requested the ECO (also enforced on the desk workflow action). Approvers cannot edit ECO content (permlevel).
+No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review(eco)` (ECO, approvals, and each affected item with its BOM line and document changes), `get_decisions()` (own past decisions; no page uses it yet). The queue's `changes` text lists, for each affected item, the added, removed and changed BOM lines when the caller may read both BOMs, `decide(eco, decision, comment)` which checks the caller holds an approver role for a Pending row and neither created nor requested the ECO (also enforced on the desk workflow action). Approvers cannot edit ECO content (permlevel).
 
 ## 4. Manufacturing / production planner
 
@@ -161,7 +162,7 @@ Enforcement: the role has no read on any PLM DocType except its own share rows. 
 +--------------------------------------------------------------+
 ```
 Flow: review stale check-outs -> contact holder or force check-in/undo -> release document.
-Reads/Writes: PLM Document (all), PLM Document Version (read), links. Actions: Force Check-in (undo), Release, Obsolete. API: `chatnext_plm.api.doccontrol.get_checkouts`, `get_unlinked_documents` (not Obsolete, linked from no part revision; the 50 most recently changed), `force_release_lock`. Rest no-code.
+Reads/Writes: PLM Document (all), PLM Document Version (read), links. Actions: Force Check-in (undo), Release, Obsolete. API: `chatnext_plm.api.doccontrol.get_checkouts`, `get_unlinked_documents` (not Obsolete, linked from no part revision; the 50 most recently changed), `get_unconfirmed_shares` (shares of Released revisions the supplier has not confirmed, longest waiting first), `force_release_lock`. For the custom screens of docs/12 (not built yet): `get_documents_to_release`, `get_shares`, `get_outdated_shares`, `share`. Rest no-code.
 
 ## 8. Read-only stakeholder
 

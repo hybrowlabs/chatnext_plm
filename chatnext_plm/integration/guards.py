@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 
 from chatnext_plm.logic import history
+from chatnext_plm.logic.bom_types import is_manufacturing, key, preferred, takes_default
 from chatnext_plm.logic import sync as plan
 from chatnext_plm.logic.sync_queue import MAX_ATTEMPTS
 
@@ -43,7 +44,7 @@ def work_order_warning(doc, method=None):
     plm_bom = bom_no and frappe.db.get_value("BOM", bom_no, "plm_bom")
     if not plm_bom:
         return
-    bom = frappe.db.get_value("PLM BOM", plm_bom, ["state", "item_revision"], as_dict=True)
+    bom = frappe.db.get_value("PLM BOM", plm_bom, ["state", "item_revision", "bom_type", "plant"], as_dict=True)
     if not bom:
         return
     revision = frappe.db.get_value("PLM Item Revision", bom.item_revision,
@@ -55,10 +56,44 @@ def work_order_warning(doc, method=None):
     if not newer:
         return
     message = _("{0} is superseded: revision {1} is now released.").format(bom_no, newer)
-    erp_bom = frappe.db.get_value("PLM BOM", {"item_revision": newer, "state": "Released"}, "erpnext_bom")
+    candidates = frappe.get_all(
+        "PLM BOM", filters={"item_revision": newer, "state": "Released"},
+        fields=["bom_type", "plant", "erpnext_bom"])
+    released = preferred([b for b in candidates if key(b) == key(bom)] or candidates)
+    erp_bom = released and is_manufacturing(released.get("bom_type")) and released.get("erpnext_bom")
     if erp_bom:
         message += " " + _("Its BOM is {0}.").format(erp_bom)
     frappe.msgprint(message, title=_("Superseded BOM"), indicator="orange")
+
+
+def _is_other_type(erp_bom):
+    """True for the ERPNext BOM of a PLM BOM that is not a Manufacturing one."""
+    plm_bom = erp_bom and frappe.db.get_value("BOM", erp_bom, "plm_bom")
+    return bool(plm_bom) and not _plm_takes_default(plm_bom)
+
+
+def _plm_takes_default(plm_bom):
+    bom = frappe.db.get_value("PLM BOM", plm_bom, ["bom_type", "plant"], as_dict=True)
+    return takes_default(bom or {})
+
+
+def bom_refuse_default(doc, method=None):
+    """Before ERPNext moves the default: only Manufacturing for all plants may take it."""
+    plm_bom = doc.get("plm_bom")
+    if plm_bom and doc.get("is_default") and not _plm_takes_default(plm_bom):
+        doc.is_default = 0
+
+
+def bom_drop_default(doc, method=None):
+    """After ERPNext picked a default: it takes any active BOM when the item has
+    none, and promotes another when the default is cancelled."""
+    default = frappe.db.get_value("Item", doc.item, "default_bom")
+    for name in {default, doc.name}:
+        if not _is_other_type(name):
+            continue
+        frappe.db.set_value("BOM", name, "is_default", 0)
+        if name == default:
+            frappe.db.set_value("Item", doc.item, "default_bom", None)
 
 
 def bom_on_cancel(doc, method=None):

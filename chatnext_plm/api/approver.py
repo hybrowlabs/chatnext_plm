@@ -5,7 +5,7 @@ import frappe
 from chatnext_plm.api.guard import now, require_roles, session_roles, session_user
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom as bom_logic
-from chatnext_plm.logic import eco_logic, persona
+from chatnext_plm.logic import eco_logic, persona, revision_diff
 
 ROLES = ("PLM Approver", "PLM Quality Manager")
 
@@ -20,7 +20,7 @@ def _waiting_ecos(user, roles):
             continue
         rows = frappe.get_all(
             "PLM ECO Approval", filters={"parent": eco["name"], "parenttype": "PLM ECO"},
-            fields=["approver_role", "user", "decision"])
+            fields=["approver_role", "user", "decision", "stage"])
         if persona.pending_rows_for(rows, user, roles):
             names.append(eco)
     return names
@@ -58,17 +58,67 @@ def get_queue():
     return rows
 
 
+def _document_changes(old, new):
+    """Documents the new revision adds, drops or uses differently, if the caller may read them."""
+    if not new or not all(frappe.has_permission("PLM Item Revision", "read", doc=n)
+                          for n in (old, new) if n):
+        return []
+
+    def links(revision):
+        return revision and frappe.get_all(
+            "PLM Document Link", filters={"parent": revision, "parenttype": "PLM Item Revision"},
+            fields=["document", "usage"])
+
+    diff = revision_diff.diff_document_links(links(old), links(new))
+    changed = [(n, "added") for n in diff["added"]] + [(n, "removed") for n in diff["removed"]]
+    changed += [(c["document"], "usage changed") for c in diff["changed"]]
+    if not changed:
+        return []
+    readable = {d["name"]: d for d in frappe.get_list(
+        "PLM Document", filters={"name": ["in", [n for n, _ in changed]]},
+        fields=["name", "title", "doc_type", "state", "version", "file"])}
+    return [dict(readable[name], change=change) for name, change in changed if name in readable]
+
+
 @frappe.whitelist()
 def get_eco_review(eco):
-    """ECO, affected items, impact summary for review. Read-only."""
+    """ECO, affected items with their differences, approvals. Read-only."""
     require_roles(*ROLES)
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("read")
+    items = [r.as_dict() for r in doc.get("affected_items")]
+    for item in items:
+        item["bom_changes"] = _bom_changes(item.get("bom_from"), item.get("bom_to"))
+        item["documents"] = _document_changes(item.get("item_revision_from"), item.get("item_revision_to"))
     return {
         "eco": {k: doc.get(k) for k in ("name", "title", "eco_type", "reason", "priority", "state",
                                          "impact_summary", "effective_date")},
-        "items": [r.as_dict() for r in doc.get("affected_items")],
+        "items": items,
+        "approvals": frappe.get_all(
+            "PLM ECO Approval", filters={"parent": doc.name, "parenttype": "PLM ECO"},
+            fields=["approver_role", "user", "decision", "comment", "decided_on", "stage"], order_by="idx"),
     }
+
+
+@frappe.whitelist()
+def get_decisions():
+    """What the caller decided before, newest first.
+
+    Returning a rejected change to Draft replaces its approval rows, so that round
+    is only in the change's timeline.
+    """
+    require_roles(*ROLES)
+    rows = frappe.get_all(
+        "PLM ECO Approval",
+        filters={"parenttype": "PLM ECO", "user": session_user(), "decision": ["in", list(persona.DECISIONS)]},
+        fields=["parent", "decision", "comment", "decided_on"], order_by="decided_on desc")
+    ecos = {e["name"]: e for e in frappe.get_list(
+        "PLM ECO", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
+        fields=["name", "title", "state"], limit_page_length=0)}
+    rows = sorted(rows, key=lambda r: str(r.get("decided_on") or ""), reverse=True)
+    return [{"eco": r["parent"], "title": ecos[r["parent"]]["title"], "state": ecos[r["parent"]]["state"],
+             "decision": r["decision"], "comment": r.get("comment"), "decided_on": r.get("decided_on")}
+            for r in rows if r["parent"] in ecos][:100]
 
 
 @frappe.whitelist()

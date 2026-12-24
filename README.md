@@ -150,7 +150,7 @@ Sync and reminders run in the background, so the bench workers and scheduler mus
 | --- | --- | --- |
 | PN-0001-B | 1 | PN-0001-B > PN-0002-A |
 
-**What changed between two BOMs?** *PLM BOM Compare* of `BOM-PN-0001-B` with `BOM-PN-0001-C`:
+**What changed between two BOMs?** *PLM BOM Compare* of `BOM-PN-0001-B-MBOM` with `BOM-PN-0001-C-MBOM`:
 
 | Component | Change | Detail |
 | --- | --- | --- |
@@ -179,7 +179,7 @@ The [user guide](docs/08-user-guide.md) covers everyday tasks and sync problems.
 - The automated tests run without a site. They do not prove behaviour against a real database,
   real permissions or Workflow; see [`tests/README.md`](tests/README.md).
 - Proprietary native CAD files and binary DXF are not supported.
-- CAD files are limited to 25 MB.
+- CAD preview and download are limited to 25 MB by default (PLM Settings, up to 50 MB).
 - Suppliers see only Released records shared with them.
 - Uninstalling removes the app's custom fields from ERPNext; ERPNext records stay. PLM records are
   removed with the app, so take a backup first.

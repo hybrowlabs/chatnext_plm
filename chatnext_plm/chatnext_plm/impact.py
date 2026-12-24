@@ -4,9 +4,12 @@
 """Frappe-facing ECO impact loader. Read-only against ERPNext; the maths is in
 chatnext_plm.logic.impact."""
 
+import json
+
 import frappe
 from frappe import _
 
+from chatnext_plm import extensions
 from chatnext_plm.logic import impact as impact_logic
 
 
@@ -50,7 +53,9 @@ def collect_impact(eco):
 		if all_codes
 		else []
 	)
-	return impact_logic.build_impact(codes, work_orders, bins, components, boms)
+	result = impact_logic.build_impact(codes, work_orders, bins, components, boms)
+	result["extensions"] = extensions.impact_sections(eco)
+	return result
 
 
 @frappe.whitelist()
@@ -64,5 +69,5 @@ def refresh_impact(name):
 		frappe.throw(_("The impact was recorded when the ECO was submitted and cannot be changed"))
 	result = collect_impact(eco)
 	text = impact_logic.format_summary(result)
-	eco.db_set("impact_summary", text, update_modified=False)
+	eco.db_set({"impact_summary": text, "impact_json": json.dumps(result, default=str)}, update_modified=False)
 	return {"summary": text, **result}

@@ -2,7 +2,7 @@
  "doctype": "DocType",
  "module": "Chatnext PLM",
  "creation": "2026-12-23 00:00:00",
- "modified": "2026-12-24 00:00:00",
+ "modified": "2026-12-24 12:00:00",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "docstatus": 0,
@@ -11,6 +11,7 @@
  "field_order": [
   "item_revision",
   "bom_type",
+  "plant",
   "quantity",
   "column_break_1",
   "state",
@@ -158,7 +159,6 @@
  "sort_order": "DESC",
  "states": [],
  "custom": 0,
- "autoname": "format:BOM-{item_revision}",
  "title_field": "item_revision",
  "track_changes": 1,
  "editable_grid": 1,
@@ -178,8 +178,17 @@
    "fieldname": "bom_type",
    "fieldtype": "Select",
    "label": "BOM Type",
-   "options": "Manufacturing\nEngineering",
+   "options": "Manufacturing\nEngineering\nService\nSoftware\nProcess",
    "default": "Manufacturing"
+  },
+  {
+   "fieldname": "plant",
+   "fieldtype": "Link",
+   "label": "Plant",
+   "options": "Warehouse",
+   "set_only_once": 1,
+   "in_standard_filter": 1,
+   "description": "Leave blank for all plants"
   },
   {
    "fieldname": "quantity",

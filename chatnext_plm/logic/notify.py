@@ -5,16 +5,14 @@
 
 from html import escape
 
-from chatnext_plm.logic.eco_logic import waiting_since
+from chatnext_plm.logic.eco_logic import current_rows, waiting_since
 
 
 def pending_approvers(approvals, users_by_role):
     """Users to notify: explicit user on a Pending row, else every user holding
     the row's approver_role. Returns an ordered, de-duplicated list."""
     out = []
-    for row in approvals:
-        if (row.get("decision") or "Pending") != "Pending":
-            continue
+    for row in current_rows(approvals):
         users = [row["user"]] if row.get("user") else users_by_role.get(row.get("approver_role"), [])
         for u in users:
             if u not in out:

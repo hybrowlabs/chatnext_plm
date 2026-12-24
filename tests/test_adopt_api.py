@@ -87,7 +87,7 @@ class TestAdoptApi(unittest.TestCase):
         self.assertEqual(states, {"FG": "Released", "OLD": "Obsolete"})
         boms = [d for d in frappe.inserted if d["doctype"] == "PLM BOM"]
         self.assertEqual(boms[0]["lines"][0]["component_type"], "Item")
-        self.assertIn(("BOM", "ERP-BOM-1", {"plm_bom": "BOM-FG-A", "plm_revision_label": "A"}),
+        self.assertIn(("BOM", "ERP-BOM-1", {"plm_bom": "BOM-FG-A-MBOM", "plm_revision_label": "A"}),
                       frappe.updates)
         self.assertFalse(any(frappe.flags.values()))
 
