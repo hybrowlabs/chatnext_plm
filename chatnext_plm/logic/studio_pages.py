@@ -230,6 +230,8 @@ def _call(method, args, done, reload):
 
 
 QUEUE = ("waiting", "oldest", "queue")
+# Studio applies mobileStyles below this width.
+PHONE_WIDTH = 576
 CLOSE = "; selected.value = ''; comment.value = ''"
 
 
@@ -242,6 +244,12 @@ def _decide(decision, done, reload, eco="dataItem.name", close=CLOSE):
 
 def _reject(script):
     return "if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { %s }" % script
+
+
+def _reject_or_ask(script):
+    """On a phone the side column's comment box is far below the button: ask in a dialog."""
+    return ("if (!comment.value.trim() && window.innerWidth < %d) { asking.value = true } "
+            "else { %s }" % (PHONE_WIDTH, _reject(script)))
 
 
 def _approval_queue(reload):
@@ -986,12 +994,30 @@ class _Page:
         return [comment, buttons]
 
     def review_actions(self):
-        send = [_decide(value, value, ("review",), "route.params.name", "; comment.value = ''")
-                for value in ("Approved", "Rejected")]
         return [self.button(label, variant, script,
                             visibilityCondition="review.data?.can_decide")
-                for label, variant, script in (("Reject", "subtle", _reject(send[1])),
-                                               ("Approve", "solid", send[0]))]
+                for label, variant, script in (
+                    ("Reject", "subtle", _reject_or_ask(self.review_decision("Rejected"))),
+                    ("Approve", "solid", self.review_decision("Approved")))]
+
+    def review_decision(self, value):
+        close = "; comment.value = ''; asking.value = false"
+        return _decide(value, value, ("review",), "route.params.name", close)
+
+    def reject_dialog(self):
+        comment = self.block(
+            "Textarea", {"label": "Reason (required)",
+                         "modelValue": {"$type": "variable", "name": "comment"}}, {"width": "100%"})
+        buttons = self.box(
+            [self.button("Keep reviewing", "subtle", "asking.value = false"),
+             self.button("Reject change", "subtle", _reject(self.review_decision("Rejected")))],
+            direction="row", justifyContent="flex-end", flexWrap="wrap")
+        buttons["children"][1]["componentProps"]["theme"] = "red"
+        return self.block(
+            "Dialog", {"modelValue": {"$type": "variable", "name": "asking"},
+                       "title": "Reject {{ route.params.name }}"},
+            children=[self.box([self.text("The engineer sees your reason", "text-sm", MUTED),
+                                comment, buttons], gap="16px")])
 
     def review_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -1054,7 +1080,8 @@ class _Page:
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}},
             {"width": "100%"}, visibilityCondition="review.data?.can_decide")
-        return [failed, head, self.split([items, lines], [impact, approvals, comment])]
+        return [failed, head, self.split([items, lines], [impact, approvals, comment]),
+                self.reject_dialog()]
 
     def alert(self, title, theme, condition, actions=()):
         slots = {"actions": {"slotName": "actions", "slotContent": list(actions)}} if actions else {}
@@ -1924,7 +1951,8 @@ def _review_record():
     return _record(
         "Review", "plm-review", "/review/:name", blocks,
         {"review": ("approver.get_eco_review", {"eco": "{{ route.params.name }}"})},
-        [("comment", "String", ""), ("show", "String", CHANGE_FILTERS[0])])
+        [("comment", "String", ""), ("show", "String", CHANGE_FILTERS[0]),
+         ("asking", "Boolean", "false")])
 
 
 def _request_record():

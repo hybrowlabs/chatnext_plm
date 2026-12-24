@@ -18,7 +18,7 @@
      },
      "children": [
       {
-       "componentId": "SidebarHeader-103",
+       "componentId": "SidebarHeader-110",
        "componentName": "SidebarHeader",
        "componentProps": {
         "subtitle": "{{ whoami.data?.full_name || '' }}",
@@ -45,14 +45,14 @@
               "height": "16px",
               "width": "16px"
              },
-             "componentId": "Icon-101",
+             "componentId": "Icon-108",
              "componentName": "Icon",
              "componentProps": {
               "icon": "lucide-layers"
              }
             }
            ],
-           "componentId": "div-102",
+           "componentId": "div-109",
            "componentName": "div",
            "originalElement": "div"
           }
@@ -97,7 +97,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-5)"
                },
-               "componentId": "TextBlock-104",
+               "componentId": "TextBlock-111",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-base",
@@ -105,7 +105,7 @@
                }
               }
              ],
-             "componentId": "SidebarLabel-105",
+             "componentId": "SidebarLabel-112",
              "componentName": "SidebarLabel",
              "visibilityCondition": "dataItem.heading"
             },
@@ -117,7 +117,7 @@
                "script": "window.location.assign(dataItem.route)"
               }
              },
-             "componentId": "SidebarItem-106",
+             "componentId": "SidebarItem-113",
              "componentName": "SidebarItem",
              "componentProps": {
               "active": "{{ dataItem.key === 'approver' }}",
@@ -126,12 +126,12 @@
              }
             }
            ],
-           "componentId": "div-107",
+           "componentId": "div-114",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "Repeater-108",
+         "componentId": "Repeater-115",
          "componentName": "Repeater",
          "componentProps": {
           "data": "{{ nav.data || [] }}",
@@ -143,7 +143,7 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-109",
+         "componentId": "TextBlock-116",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -152,7 +152,7 @@
          "visibilityCondition": "nav.error"
         }
        ],
-       "componentId": "div-110",
+       "componentId": "div-117",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -174,7 +174,7 @@
            "script": "call('logout').then(() => window.location.assign('/login'))"
           }
          },
-         "componentId": "SidebarItem-111",
+         "componentId": "SidebarItem-118",
          "componentName": "SidebarItem",
          "componentProps": {
           "icon": "lucide-log-out",
@@ -182,16 +182,16 @@
          }
         },
         {
-         "componentId": "SidebarCollapseToggle-112",
+         "componentId": "SidebarCollapseToggle-119",
          "componentName": "SidebarCollapseToggle"
         }
        ],
-       "componentId": "div-113",
+       "componentId": "div-120",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "Sidebar-114",
+     "componentId": "Sidebar-121",
      "componentName": "Sidebar",
      "componentProps": {
       "width": "220px"
@@ -239,7 +239,7 @@
             "height": "20px",
             "width": "20px"
            },
-           "componentId": "Icon-115",
+           "componentId": "Icon-122",
            "componentName": "Icon",
            "componentProps": {
             "icon": "{{ dataItem.icon }}"
@@ -250,7 +250,7 @@
             "color": "{{ dataItem.key === 'approver' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
             "whiteSpace": "nowrap"
            },
-           "componentId": "TextBlock-116",
+           "componentId": "TextBlock-123",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-xs",
@@ -265,7 +265,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-117",
+         "componentId": "Button-124",
          "componentName": "Button",
          "componentProps": {
           "label": "{{ dataItem.label }}",
@@ -274,7 +274,7 @@
          }
         }
        ],
-       "componentId": "Repeater-118",
+       "componentId": "Repeater-125",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -282,7 +282,7 @@
        }
       }
      ],
-     "componentId": "div-119",
+     "componentId": "div-126",
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
@@ -324,7 +324,7 @@
        },
        "children": [
         {
-         "componentId": "Breadcrumbs-95",
+         "componentId": "Breadcrumbs-102",
          "componentName": "Breadcrumbs",
          "componentProps": {
           "items": "{{ [{ label: 'To review', route: '/approver' }, { label: route.params.name, route: route.path }] }}"
@@ -352,7 +352,7 @@
              "script": "call('logout').then(() => window.location.assign('/login'))"
             }
            },
-           "componentId": "Button-96",
+           "componentId": "Button-103",
            "componentName": "Button",
            "componentProps": {
             "label": "Sign out",
@@ -368,10 +368,10 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { call('chatnext_plm.api.approver.decide', {eco: route.params.name, decision: 'Rejected', comment: comment.value}).then(() => { toast.success('Rejected'); comment.value = ''; review.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+             "script": "if (!comment.value.trim() && window.innerWidth < 576) { asking.value = true } else { if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { call('chatnext_plm.api.approver.decide', {eco: route.params.name, decision: 'Rejected', comment: comment.value}).then(() => { toast.success('Rejected'); comment.value = ''; asking.value = false; review.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } }"
             }
            },
-           "componentId": "Button-93",
+           "componentId": "Button-100",
            "componentName": "Button",
            "componentProps": {
             "label": "Reject",
@@ -385,10 +385,10 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "call('chatnext_plm.api.approver.decide', {eco: route.params.name, decision: 'Approved', comment: comment.value}).then(() => { toast.success('Approved'); comment.value = ''; review.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+             "script": "call('chatnext_plm.api.approver.decide', {eco: route.params.name, decision: 'Approved', comment: comment.value}).then(() => { toast.success('Approved'); comment.value = ''; asking.value = false; review.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
             }
            },
-           "componentId": "Button-94",
+           "componentId": "Button-101",
            "componentName": "Button",
            "componentProps": {
             "label": "Approve",
@@ -398,12 +398,12 @@
            "visibilityCondition": "review.data?.can_decide"
           }
          ],
-         "componentId": "div-97",
+         "componentId": "div-104",
          "componentName": "div",
          "originalElement": "div"
         }
        ],
-       "componentId": "header-99",
+       "componentId": "header-106",
        "componentName": "header",
        "mobileStyles": {
         "padding": "8px 12px"
@@ -426,7 +426,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-6)"
          },
-         "componentId": "TextBlock-98",
+         "componentId": "TextBlock-105",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -1632,9 +1632,108 @@
           "flexDirection": "column"
          },
          "originalElement": "div"
+        },
+        {
+         "children": [
+          {
+           "baseStyles": {
+            "display": "flex",
+            "flexDirection": "column",
+            "gap": "16px",
+            "width": "100%"
+           },
+           "children": [
+            {
+             "baseStyles": {
+              "color": "var(--ink-gray-6)"
+             },
+             "componentId": "TextBlock-97",
+             "componentName": "TextBlock",
+             "componentProps": {
+              "fontSize": "text-sm",
+              "text": "The engineer sees your reason"
+             }
+            },
+            {
+             "baseStyles": {
+              "width": "100%"
+             },
+             "componentId": "Textarea-93",
+             "componentName": "Textarea",
+             "componentProps": {
+              "label": "Reason (required)",
+              "modelValue": {
+               "$type": "variable",
+               "name": "comment"
+              }
+             }
+            },
+            {
+             "baseStyles": {
+              "display": "flex",
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "gap": "8px",
+              "justifyContent": "flex-end",
+              "width": "100%"
+             },
+             "children": [
+              {
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "asking.value = false"
+                }
+               },
+               "componentId": "Button-94",
+               "componentName": "Button",
+               "componentProps": {
+                "label": "Keep reviewing",
+                "size": "md",
+                "variant": "subtle"
+               }
+              },
+              {
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { call('chatnext_plm.api.approver.decide', {eco: route.params.name, decision: 'Rejected', comment: comment.value}).then(() => { toast.success('Rejected'); comment.value = ''; asking.value = false; review.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+                }
+               },
+               "componentId": "Button-95",
+               "componentName": "Button",
+               "componentProps": {
+                "label": "Reject change",
+                "size": "md",
+                "theme": "red",
+                "variant": "subtle"
+               }
+              }
+             ],
+             "componentId": "div-96",
+             "componentName": "div",
+             "originalElement": "div"
+            }
+           ],
+           "componentId": "div-98",
+           "componentName": "div",
+           "originalElement": "div"
+          }
+         ],
+         "componentId": "Dialog-99",
+         "componentName": "Dialog",
+         "componentProps": {
+          "modelValue": {
+           "$type": "variable",
+           "name": "asking"
+          },
+          "title": "Reject {{ route.params.name }}"
+         }
         }
        ],
-       "componentId": "div-100",
+       "componentId": "div-107",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -1642,7 +1741,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-120",
+     "componentId": "div-127",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -1661,7 +1760,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:03.399548",
+ "modified": "2027-02-28 00:00:05.643758",
  "name": "review",
  "page_name": "plm-review",
  "page_title": "Review",
@@ -1714,6 +1813,13 @@
    "initial_value": "\"All\"",
    "variable_name": "show",
    "variable_type": "String"
+  },
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 3,
+   "initial_value": "false",
+   "variable_name": "asking",
+   "variable_type": "Boolean"
   }
  ]
 }

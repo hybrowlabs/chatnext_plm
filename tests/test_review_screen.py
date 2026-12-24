@@ -59,12 +59,28 @@ class TestReviewPage(unittest.TestCase):
     def test_only_a_pending_approver_gets_the_buttons(self):
         self.assertIn("review.data?.can_decide", self.conditions)
         decisions = [s for s in scripts(self.page) if "approver.decide" in s]
-        self.assertEqual(len(decisions), 2)
+        self.assertEqual(len(decisions), 3)  # Approve, Reject, and Reject in the phone dialog
         for script in decisions:
             self.assertIn("eco: route.params.name", script)
             self.assertIn("review.reload()", script)
             self.assertNotIn("selected", script)
         self.assertTrue(any("Add a comment to reject" in s for s in decisions))
+
+    def test_reject_asks_for_the_comment_in_a_dialog_on_a_phone(self):
+        dialog = next(b for b in blocks(self.page) if b["componentName"] == "Dialog")
+        self.assertEqual(dialog["componentProps"]["modelValue"], {"$type": "variable", "name": "asking"})
+        self.assertIn("Textarea", [b["componentName"] for b in blocks_under(dialog)])
+        header = next(s for s in scripts(self.page) if "window.innerWidth < 576" in s)
+        self.assertIn("asking.value = true", header)
+        self.assertIn("Add a comment to reject", header)
+        variable = next(v for v in self.page["variables"] if v["variable_name"] == "asking")
+        self.assertEqual((variable["variable_type"], variable["initial_value"]), ("Boolean", "false"))
+
+
+def blocks_under(block):
+    for child in block.get("children", []):
+        yield child
+        yield from blocks_under(child)
 
 
 class TestReviewersHome(unittest.TestCase):
