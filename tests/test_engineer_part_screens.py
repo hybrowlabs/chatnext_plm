@@ -52,17 +52,43 @@ class TestApi(FrappeTest):
         self.frappe.roles = ["PLM Engineer"]
         self.frappe.tables.update({
             "UOM": [{"name": "Nos", "enabled": 1}, {"name": "Old", "enabled": 0}],
-            "Item Group": [{"name": "Raw", "is_group": 0}, {"name": "All", "is_group": 1}]})
+            "Item Group": [{"name": "Raw", "is_group": 0}, {"name": "All", "is_group": 1}],
+            "PLM Part Class": [
+                {"name": "Hardware"},
+                {"name": "Fastener", "parent_plm_part_class": "Hardware"}],
+            "PLM Part Class Attribute": [
+                {"parent": "Hardware", "parenttype": "PLM Part Class",
+                 "attribute_name": "Material", "attribute_type": "Data"},
+                {"parent": "Fastener", "parenttype": "PLM Part Class",
+                 "attribute_name": "Length", "attribute_type": "Float"}]})
         self.api = self.load("api.engineer")
 
     def test_offers_usable_units_and_item_groups(self):
         self.assertEqual(self.api.get_new_part_options(),
-                         {"units": ["Nos"], "item_groups": ["Raw"]})
+                         {"units": ["Nos"], "item_groups": ["Raw"], "classes": ["Hardware", "Fastener"]})
+
+    def test_gives_the_attributes_of_a_class_with_the_inherited_ones(self):
+        self.assertEqual([(row["attribute_name"], row["attribute_type"])
+                          for row in self.api.get_class_attributes("Fastener")],
+                         [("Material", "Data"), ("Length", "Float")])
+
+    def test_a_filter_is_not_a_class_name(self):
+        with self.assertRaises(Exception):
+            self.api.get_class_attributes({"is_group": 0})
 
     def test_only_an_engineer_may_ask(self):
         self.frappe.roles = ["PLM Viewer"]
         with self.assertRaises(self.frappe.PermissionError):
             self.api.get_new_part_options()
+
+
+class TestNextStepNote(unittest.TestCase):
+    def test_the_next_step_is_an_alert(self):
+        note, = [b for b in blocks(page_of("plm-part")) if b["componentName"] == "Alert"
+                 and b["componentProps"]["theme"] == "amber"]
+        self.assertEqual(note["componentProps"],
+                         {"title": "Next step: {{ part.data?.next_step }}", "theme": "amber"})
+        self.assertEqual(note["visibilityCondition"], "part.data?.next_step")
 
 
 if __name__ == "__main__":

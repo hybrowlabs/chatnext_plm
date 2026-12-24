@@ -44,6 +44,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 current.update({k: "planner" for k in ("impact", "work-orders")})
                 current.update({k: "engineer" for k in ("change", "new-change", "parts", "new-part", "bom",
                                                         "document", "edit-part", "add-document")})
+                current["compare"] = "part"
                 current.update({"changes": "plm-eco", "sync-log": "admin"})
                 current.update({k: k for links in persona.NAV_PAGES.values() for k, _ in links})
                 current = current.get(key, key)

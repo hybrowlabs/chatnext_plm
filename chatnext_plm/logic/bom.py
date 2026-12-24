@@ -208,6 +208,24 @@ def _as_text(value):
     return value or "none"
 
 
+def comparison_rows(old_lines, new_lines):
+    """One row per component of either list: quantity before, after and what happened."""
+    a, b = _by_component(old_lines), _by_component(new_lines)
+    changed = {c["component"]: c["changes"] for c in diff_lines(old_lines, new_lines)["changed"]}
+    rows = []
+    for component in sorted(set(a) | set(b)):
+        before, after = (_as_text(float(side[component]["qty"])) if component in side else ""
+                         for side in (a, b))
+        status = ("Added" if component not in a else "Removed" if component not in b
+                  else "Changed" if component in changed else "Same")
+        detail = ", ".join(
+            "%s %s → %s" % (f.replace("_", " "), _as_text(d["from"]), _as_text(d["to"]))
+            for f, d in changed.get(component, {}).items() if f != "qty")
+        rows.append({"component": component, "before": before, "after": after,
+                     "status": status, "detail": detail})
+    return rows
+
+
 def release_order(structure, roots):
     """Revisions to release, children before parents.
 
