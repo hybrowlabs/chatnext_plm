@@ -3,7 +3,7 @@
 <!-- Models and drawings of a part, opened in place with the desk form's viewers. -->
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
-import { Button, call } from "frappe-ui"
+import { Button, ErrorMessage, LoadingText, call } from "frappe-ui"
 
 const CAD = /\.(stl|obj|dxf|stp|step|glb)$/i
 
@@ -87,8 +87,8 @@ onBeforeUnmount(close)
 			/>
 			<Button v-if="open" label="Close view" variant="ghost" @click="close" />
 		</div>
-		<p v-if="busy" style="color: var(--ink-gray-5)">Loading the model…</p>
-		<p v-if="error" style="color: var(--ink-red-5)">{{ error }}</p>
+		<LoadingText v-if="busy" text="Loading the model…" />
+		<ErrorMessage :message="error" />
 		<div
 			v-show="open && !error"
 			ref="stage"

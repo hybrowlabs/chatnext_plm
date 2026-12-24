@@ -628,9 +628,15 @@ def _save_lines(lines, done=""):
         % (API, lines, done))
 
 
-ADD_LINE = _save_lines(
-    "[...(bom.data?.lines || []), {component_type: dataItem.component_type, "
-    "component: dataItem.name, qty: Number(add_qty.value), uom: dataItem.stock_uom}]")
+# A component may sit on two lines (two positions), but not by an unnoticed second tap on Add.
+ADD_LINE = (
+    "const add = () => { %s }; if (bom.data?.lines?.some((l) => l.component === dataItem.name "
+    "&& l.component_type === dataItem.component_type)) { %s } else { add() }"
+    % (_save_lines(
+        "[...(bom.data?.lines || []), {component_type: dataItem.component_type, "
+        "component: dataItem.name, qty: Number(add_qty.value), uom: dataItem.stock_uom}]"),
+       _confirm("'Add a second line?'", "dataItem.name + ' is already on this BOM.'",
+                "'Add line'", "Promise.resolve().then(add)")))
 REMOVE_LINE = _save_lines(
     "bom.data.lines.filter((l) => l.bom_line_id !== dataItem.bom_line_id)")
 SET_QUANTITY = _save_lines(
@@ -788,43 +794,77 @@ MANAGER_SCREENS = {
                         "{{ dataItem.sync_error }}", "Nothing failed to sync",
                         buttons=[("Retry", "solid", RETRY_RELEASE, None)])]),
 }
-PART_TABS = ("BOM", "Changes", "Documents", "History", "Used in")
+PARTS_CRUMB = ("'Parts'", "'/parts'")
+
+
+def _part_crumb(label):
+    """The crumb leading to the revision a page is about."""
+    return (label, "'/part/' + route.params.name")
+
+
+PART_TABS = ("BOM", "Changes", "Documents", "Used in")
 CHANGE_FILTERS = ("All", "Added", "Removed", "Changed")
+#: A state's colour on the part page, for the part itself (row) and its lists.
+PART_THEME = "{{ %s === 'Released' ? 'green' : %s === 'Draft' ? 'gray' : 'blue' }}"
+
+
+def _text_column(label, width, value):
+    return (label, width, [_cell("text", value)])
+
+
+def _state_column(value):
+    return ("State", "7rem", [_cell("badge", "{{ %s }}" % value, PART_THEME % (value, value))])
 
 
 def _part_sections():
-    lines = _listing(
-        "bom", "Components", "bom.data?.lines", "component",
-        "{{ dataItem.component }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}",
-        "Qty {{ dataItem.qty }} {{ dataItem.uom }}"
-        "{{ dataItem.reference_designator ? ' · ' + dataItem.reference_designator : '' }}",
-        "This revision has no BOM lines",
-        buttons=[("Open", "ghost", _open_part("component"),
-                  "dataItem.component_type === 'PLM Item Revision'")])
-    changes = _listing(
+    component = ("{{ dataItem.component }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}")
+    lines = dict(_table(
+        "bom", "Components", "bom.data?.lines",
+        [_text_column("Component", "16rem", component),
+         _text_column("Quantity", "7rem", "{{ dataItem.qty }} {{ dataItem.uom }}"),
+         _text_column("Position", "8rem", "{{ dataItem.reference_designator }}"),
+         ("", "5rem", [_cell("link", "Open", _open_part("component"),
+                             "dataItem.component_type === 'PLM Item Revision'")])],
+        "This revision has no BOM lines"), key="bom_line_id")
+    changes = dict(_table(
         "bom", "Since the previous revision",
         "bom.data?.changes?.filter((c) => change === 'All' || c.startsWith(change))"
-        ".map((c) => ({ text: c }))", "text", "{{ dataItem.text }}", "", "Nothing to show here")
-    documents = _listing(
-        "part", "Documents", "part.data?.documents", "name", "{{ dataItem.title }}",
-        "{{ dataItem.doc_type }} · {{ dataItem.usage }} · {{ dataItem.state }} · "
-        "version {{ dataItem.version }}", "No document is linked",
-        buttons=[("Download", "outline",
-                  "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file"),
-                 ("Check in or out", "ghost", _page_url("document", "dataItem.name"),
-                  "part.data?.is_engineer")])
-    history = _listing(
-        "part", "Revisions", "part.data?.history", "name",
-        "Rev {{ dataItem.revision }} · {{ dataItem.state }}",
-        "{{ dataItem.title }}{{ dataItem.released_on ? ' · released ' + "
-        "String(dataItem.released_on).slice(0, 10) : '' }}",
-        "No revision to show", PART)
-    used = _listing(
-        "part", "Assemblies that use it", "part.data?.where_used", "parent",
-        "{{ dataItem.parent }} · {{ dataItem.title }}",
-        "{{ dataItem.state }} · {{ dataItem.level === 1 ? 'uses it directly' : "
-        "'level ' + dataItem.level }}", "No assembly uses this revision", PART, "parent")
-    return dict(zip(PART_TABS, (lines, changes, documents, history, used)))
+        ".map((c) => ({ text: c }))",
+        [_text_column("Change", "16rem", "{{ dataItem.text }}")],
+        "Nothing to show here"), key="text")
+    documents = _table(
+        "part", "Documents", "part.data?.documents",
+        [_text_column("Document", "16rem", "{{ dataItem.title }}"),
+         _text_column("Type", "10rem", "{{ dataItem.doc_type }} · {{ dataItem.usage }}"),
+         _text_column("Version", "5rem", "{{ dataItem.version }}"),
+         _state_column("dataItem.state"),
+         ("File", "7rem", [_cell(
+             "link", "Download",
+             "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file")]),
+         ("", "9rem", [_cell("link", "Check in or out", _page_url("document", "dataItem.name"),
+                             "part.data?.is_engineer")])],
+        "No document is linked")
+    used = dict(_table(
+        "part", "Assemblies that use it", "part.data?.where_used",
+        [("Assembly", "16rem", [_cell("link", "{{ dataItem.parent }} · {{ dataItem.title }}",
+                                      _open_part("parent"))]),
+         _text_column("Level", "8rem",
+                      "{{ dataItem.level === 1 ? 'uses it directly' : 'level ' + dataItem.level }}"),
+         _state_column("dataItem.state")],
+        "No assembly uses this revision"), key="parent")
+    return dict(zip(PART_TABS, (lines, changes, documents, used)))
+
+
+def _part_history():
+    """The other revisions, in the narrow column beside the part."""
+    return _table(
+        "part", "History", "part.data?.history",
+        [("Revision", "6rem", [
+            _cell("link", "Rev {{ dataItem.revision }}", _open_part("name")),
+            _cell("text", "{{ dataItem.released_on ? "
+                          "String(dataItem.released_on).slice(0, 10) : '' }}")]),
+         _state_column("dataItem.state")],
+        "No revision to show")
 
 
 DATE_VIEWS = ("Table", "Gantt", "Calendar")
@@ -999,26 +1039,32 @@ class _Page:
         props["modelValue"] = {"$type": "variable", "name": variable}
         return self.block(component, props, {"width": "100%"})
 
+    def new_change_header(self):
+        def send(label, variant, submit):
+            return self.button(label, variant, _raise_change(submit),
+                               visibilityCondition="options.data?.can_raise")
+
+        return (self.crumbs(PARTS_CRUMB,
+                            _part_crumb("options.data?.part?.part_number || route.params.name"),
+                            ("'Raise change'", "route.path")),
+                [send("Save as draft", "subtle", 0), send("Submit for approval", "solid", 1)])
+
     def new_change_body(self):
-        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         head = self.text("{{ options.data?.part?.part_number }} rev "
                          "{{ options.data?.part?.revision }} · {{ options.data?.part?.title }}",
                          "text-lg", visibilityCondition="options.data")
         form = self.box([
-            self.field("TextInput", "title", placeholder="Title", size="lg"),
-            self.text("Change type", "text-sm", MUTED),
-            self.block("TabButtons", {"options": "{{ options.data?.types || [] }}",
-                                      "modelValue": {"$type": "variable", "name": "eco_type"}}),
-            self.field("Textarea", "reason", placeholder="Why is this change needed?"),
-            self.text("Effective date (optional)", "text-sm", MUTED),
-            self.field("TextInput", "effective_date", type="date", size="lg"),
-            self.box([self.button("Submit for approval", "solid", _raise_change(1)),
-                      self.button("Save as draft", "outline", _raise_change(0))],
-                     direction="row", flexWrap="wrap"),
-        ], extra={"visibilityCondition": "options.data?.can_raise"})
-        untyped = self.text(
-            "No change type exists. Ask a PLM Manager to add one.", color=MUTED,
-            visibilityCondition="options.data?.can_raise && !options.data.types.length")
+            self.field("TextInput", "title", label="Title", size="lg"),
+            self.field("Select", "eco_type", label="Change type",
+                       options="{{ options.data?.types || [] }}"),
+            self.field("Textarea", "reason", label="Reason",
+                       placeholder="Why is this change needed?"),
+            self.field("TextInput", "effective_date", label="Effective date (optional)",
+                       type="date", size="lg"),
+        ], gap="16px", extra={"visibilityCondition": "options.data?.can_raise"})
+        untyped = self.block("Alert", {"title": "No change type exists. Ask a PLM Manager to add one.",
+                                       "theme": "amber"},
+                             visibilityCondition="options.data?.can_raise && !options.data.types.length")
         already = self.box([
             self.text("This revision is already on {{ options.data?.open_change }}."),
             self.button("Open that change", "solid",
@@ -1030,70 +1076,72 @@ class _Page:
                                 "&& !options.data.open_change")
         failed = self.load_error("options",
                                  "Could not load this part. It may not exist, or you may not see it.")
-        return [back, failed, head, already, frozen, untyped, form]
+        return [failed, head, already, frozen, untyped, form]
+
+    def new_part_header(self):
+        return (self.crumbs(PARTS_CRUMB, ("'New part'", "'/new-part'")),
+                [self.button("Create part", "solid", CREATE_PART)])
 
     def new_part_body(self):
-        def labelled(label, component, variable, **props):
-            return [self.text(label, "text-sm", MUTED), self.field(component, variable, **props)]
-
-        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         form = self.box([
-            *labelled("Title", "TextInput", "title", size="lg"),
-            *labelled("Part number (leave empty to number it for you)", "TextInput",
-                      "part_number", size="lg"),
-            *labelled("Unit", "Select", "stock_uom", options="{{ options.data?.units || [] }}"),
-            *labelled("Item group (optional)", "Select", "item_group",
-                      options="{{ options.data?.item_groups || [] }}"),
-            *labelled("Description (optional)", "Textarea", "description"),
-            self.box([self.button("Create part", "solid", CREATE_PART)], direction="row"),
-        ])
+            self.field("TextInput", "title", label="Title", size="lg"),
+            self.field("TextInput", "part_number",
+                       label="Part number (leave empty to number it for you)", size="lg"),
+            self.field("Select", "stock_uom", label="Unit",
+                       options="{{ options.data?.units || [] }}"),
+            self.field("Select", "item_group", label="Item group (optional)",
+                       options="{{ options.data?.item_groups || [] }}"),
+            self.field("Textarea", "description", label="Description (optional)"),
+        ], gap="16px")
         failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
-        return [back, failed, form]
+        return [failed, form]
 
     def bom_editor_body(self):
-        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         head = self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
                          " · {{ part.data?.part?.title }}", "text-lg",
                          visibilityCondition="part.data?.part")
-        locked = self.text(
-            "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it.",
-            color=MUTED, visibilityCondition="bom.data?.state && bom.data.state !== 'Draft'")
+        locked = self.block("Alert", {
+            "title": "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it."},
+            visibilityCondition="bom.data?.state && bom.data.state !== 'Draft'")
         quantity = self.box([
-            self.text("New quantity", "text-sm", MUTED),
-            self.field("TextInput", "line_qty", type="number", size="lg"),
+            self.field("TextInput", "line_qty", label="New quantity", type="number", size="lg"),
             self.box([self.button("Save quantity", "solid", SET_QUANTITY,
                                   visibilityCondition="!saving"),
                       self.button("Cancel", "ghost", "line_id.value = ''")], direction="row"),
         ], extra={"visibilityCondition": "line_id"})
-        add = self.box([
+        add = self.listing(_components())
+        add["children"][1:1] = [
             self.field("TextInput", "search", placeholder="Search parts to add", size="lg"),
-            self.text("Quantity to add", "text-sm", MUTED),
-            self.field("TextInput", "add_qty", type="number", size="lg"),
-            self.listing(_components()),
-        ], extra={"visibilityCondition": EDITABLE})
+            self.field("TextInput", "add_qty", label="Quantity to add", type="number", size="lg")]
+        add["visibilityCondition"] = EDITABLE
         copy = self.box(
             [self.button("Copy previous BOM", "outline", COPY_BOM)], direction="row",
-            extra={"visibilityCondition": "bom.fetched && !bom.data?.name && bom.data?.previous"})
-        return [back, head, locked, copy, self.listing(_bom_lines()), quantity, add]
+            extra={"blockName": "copy-bom", "visibilityCondition":
+                   "part.data?.can_raise_change && bom.fetched && !bom.data?.name "
+                   "&& bom.data?.previous"})
+        return [head, locked, copy, self.listing(_bom_lines()), quantity, add]
+
+    def document_header(self):
+        take = self.button("Check out", "solid", _document_call("check_out"),
+                           visibilityCondition="document.data?.can_check_out")
+        cancel = self.button("Cancel check-out", "subtle", _document_call("undo_check_out"),
+                             visibilityCondition="document.data?.can_check_in")
+        return (self.crumbs(PARTS_CRUMB, ("document.data?.title || route.params.name", "route.path")),
+                [cancel, take])
 
     def document_body(self):
-        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         head = self.box([
-            self.text("{{ document.data?.title }}", "text-lg", styles={"fontWeight": "600"}),
-            self.text("{{ document.data?.doc_type }} · {{ document.data?.state }} · "
-                      "version {{ document.data?.version }}", "text-sm", MUTED),
-            self.text("Checked out by {{ document.data?.checked_out_by }}", "text-sm", MUTED,
-                      visibilityCondition="document.data?.checked_out_by"),
-        ], gap="4px", extra={"visibilityCondition": "document.data"})
-        take = self.box([self.button("Check out", "solid", _document_call("check_out"))],
-                        direction="row", extra={"visibilityCondition": "document.data?.can_check_out"})
+            self.block("Badge", {"label": "{{ document.data?.state }}", "size": "lg"}),
+            self.text("{{ document.data?.doc_type }} · version {{ document.data?.version }}",
+                      "text-sm", MUTED),
+        ], direction="row", alignItems="center", extra={"visibilityCondition": "document.data"})
+        held = self.block("Alert", {
+            "title": "Checked out by {{ document.data?.checked_out_by }}", "theme": "amber"},
+            visibilityCondition="document.data?.checked_out_by")
         # Our own component, studio/plm/components/CheckInFile.vue.
         upload = self.block("CheckInFile", {"document": "{{ route.params.name }}"},
                             {"width": "100%"}, isCustomVueComponent=True,
                             visibilityCondition="document.data?.can_check_in")
-        cancel = self.box(
-            [self.button("Cancel check-out", "outline", _document_call("undo_check_out"))],
-            direction="row", extra={"visibilityCondition": "document.data?.can_check_in"})
         versions = self.listing(_table(
             "document", "Versions", "document.data?.versions",
             [("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
@@ -1105,42 +1153,48 @@ class _Page:
             "Nothing was checked in yet"))
         failed = self.load_error(
             "document", "Could not load this document. It may not exist, or you may not see it.")
-        return [back, failed, head, take, upload, cancel, versions]
+        return [failed, head, held, upload, versions]
+
+    def add_document_header(self):
+        return (self.crumbs(PARTS_CRUMB, _part_crumb("route.params.name"),
+                            ("'Add document'", "route.path")),
+                [self.button("Add and upload a file", "solid", ADD_DOCUMENT)])
 
     def add_document_body(self):
-        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         form = self.box([
-            self.field("TextInput", "title", placeholder="Title", size="lg"),
-            self.text("Type", "text-sm", MUTED), self.tabs("doc_type", DOCUMENT_TYPES),
-            self.text("Use on this part", "text-sm", MUTED),
-            self.tabs("usage", ("Primary", "Reference")),
-            self.box([self.button("Add and upload a file", "solid", ADD_DOCUMENT)],
-                     direction="row"),
-        ])
-        return [back, form]
+            self.field("TextInput", "title", label="Title", size="lg"),
+            self.field("Select", "doc_type", label="Type", options=list(DOCUMENT_TYPES)),
+            self.field("Select", "usage", label="Use on this part",
+                       options=["Primary", "Reference"]),
+        ], gap="16px")
+        return [form]
+
+    def edit_part_header(self):
+        return (self.crumbs(PARTS_CRUMB, _part_crumb("route.params.name"),
+                            ("'Edit details'", "route.path")), [])
 
     def edit_part_body(self):
         # Our own component, studio/plm/components/EditPartForm.vue.
         form = self.block("EditPartForm", {"part": "{{ route.params.name }}"}, {"width": "100%"},
                           isCustomVueComponent=True)
-        return [self.box([self.button("Back", "ghost", "window.history.back()")],
-                         direction="row"), form]
+        return [form]
+
+    def change_header(self):
+        submit = self.button("Submit for approval", "solid", SUBMIT_CHANGE,
+                             visibilityCondition="change.data?.can_submit")
+        # The desk form is for editing a draft; readers may have no desk access.
+        desk = self.button("Open in desk", "subtle",
+                           "window.location.assign('/desk/plm-eco/' + "
+                           "encodeURIComponent(route.params.name))",
+                           visibilityCondition="change.data?.can_submit")
+        return (self.crumbs(("'Changes'", "'/changes'"), ("route.params.name", "route.path")),
+                [desk, submit])
 
     def change_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
             return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
                              visibilityCondition=condition)
 
-        actions = self.box([
-            self.button("Back", "ghost", "window.history.back()"),
-            self.button("Submit for approval", "solid", SUBMIT_CHANGE,
-                        visibilityCondition="change.data?.can_submit"),
-            # The desk form is for editing a draft; readers may have no desk access.
-            self.button("Open in desk", "outline",
-                        "window.location.assign('/desk/plm-eco/' + "
-                        "encodeURIComponent(route.params.name))",
-                        visibilityCondition="change.data?.can_submit"),
-        ], direction="row", flexWrap="wrap")
         failed = self.load_error(
             "change", "Could not load this change. It may not exist, or you may not see it.")
         head = self.box([
@@ -1148,26 +1202,50 @@ class _Page:
             fact("{{ change.data?.eco?.eco_type }} · {{ change.data?.eco?.state }}", "change.data"),
             fact("Effective {{ change.data?.eco?.effective_date }}",
                  "change.data?.eco?.effective_date"),
-            fact("Rejected. {{ change.data?.rejection }}", "change.data?.rejection", "text-base",
-                 "var(--ink-red-5)"),
+        ], gap="4px")
+        # Where the change is on the way to release. A rejected or cancelled one is off it.
+        # A badge for each step, filled once the change has reached it.
+        reached = ("({ Draft: 0, Submitted: 1, 'In Approval': 1, Approved: 2, Released: 3 })"
+                   "[change.data?.eco?.state] >= %d")
+        steps = self.box(
+            [self.block("Badge", {"label": step, "size": "lg", "variant":
+                                  "{{ %s ? 'subtle' : 'outline' }}" % (reached % i)})
+             for i, step in enumerate(("Draft", "In Approval", "Approved", "Released"))],
+            direction="row", flexWrap="wrap", extra={
+                "blockName": "steps", "visibilityCondition":
+                "change.data && !['Rejected', 'Cancelled'].includes(change.data.eco.state)"})
+        pending = "(change.data?.approvals || []).filter((a) => a.decision === 'Pending').length"
+        waiting = self.block("Alert", {
+            "title": "Waiting for approvals: {{ %s }}" % pending, "theme": "amber"},
+            visibilityCondition="change.data?.eco?.state === 'In Approval' && %s" % pending)
+        rejected = self.block("Alert", {"title": "Rejected. {{ change.data?.rejection }}",
+                                        "theme": "red"},
+                              visibilityCondition="change.data?.rejection")
+        why = self.box([
             fact("{{ change.data?.eco?.reason }}", "change.data?.eco?.reason", "text-base", INK),
             fact("{{ change.data?.eco?.impact_summary }}", "change.data?.eco?.impact_summary"),
         ], gap="4px")
-        items = self.listing(_listing(
-            "change", "What changes", "change.data?.items", "name",
-            "{{ [dataItem.item_revision_from || dataItem.bom_from, "
-            "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}",
-            "{{ dataItem.change_description }}", "No item is affected",
-            buttons=[("Open part", "ghost", _open_part("item_revision_to"),
-                      "dataItem.item_revision_to")]))
-        approvals = self.listing(_listing(
-            "change", "Approvals", "change.data?.approvals", "name",
-            "{{ dataItem.user || dataItem.approver_role }}",
-            "{{ dataItem.decision }}{{ dataItem.comment ? ' · ' + dataItem.comment : '' }}",
+        items = self.listing(_table(
+            "change", "What changes", "change.data?.items",
+            [("Change", "16rem", [_cell(
+                "text", "{{ [dataItem.item_revision_from || dataItem.bom_from, "
+                "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}")]),
+             ("What", "16rem", [_cell("text", "{{ dataItem.change_description }}")]),
+             ("", "7rem", [_cell("link", "Open part", _open_part("item_revision_to"),
+                                 "dataItem.item_revision_to")])],
+            "No item is affected"))
+        approvals = self.listing(_table(
+            "change", "Approvals", "change.data?.approvals",
+            [("Approver", "16rem", [_cell("text", "{{ dataItem.user || dataItem.approver_role }}")]),
+             ("Decision", "7rem", [_cell(
+                 "badge", "{{ dataItem.decision }}",
+                 "{{ dataItem.decision === 'Approved' ? 'green' : "
+                 "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")]),
+             ("Comment", "16rem", [_cell("text", "{{ dataItem.comment }}")])],
             "Not submitted yet"))
         for listing in (items, approvals):  # one message is enough when the change does not load
             listing["visibilityCondition"] = "!change.error"
-        return [actions, failed, head, items, approvals]
+        return [failed, head, steps, waiting, rejected, why, items, approvals]
 
     def request_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -1253,26 +1331,71 @@ class _Page:
             "options": [{"label": v, "value": v} for v in values],
             "modelValue": {"$type": "variable", "name": variable}})
 
+    def crumbs(self, *items):
+        """Breadcrumbs for the page header. items are (label, route), both JS expressions."""
+        return self.block("Breadcrumbs", {"items": "{{ [%s] }}" % ", ".join(
+            "{ label: %s, route: %s }" % item for item in items)})
+
+    def part_header(self):
+        """Breadcrumbs back to the parts, and the main thing to do with this revision."""
+        crumbs = self.crumbs(PARTS_CRUMB, (
+            "part.data?.part ? part.data.part.part_number + ' ' + part.data.part.title : ''",
+            "'/part/' + route.params.name"))
+        return crumbs, [
+            self.button("New revision", "solid", NEW_REVISION,
+                        visibilityCondition="part.data?.can_revise"),
+            self.part_link("Raise change", "solid", "new-change", "part.data?.can_raise_change"),
+        ]
+
+    def part_link(self, label, variant, path, condition):
+        """A button opening another screen about this revision."""
+        return self.button(label, variant, _page_url(path, "route.params.name"),
+                           visibilityCondition=condition)
+
+    def button_row(self, *buttons):
+        return self.box(list(buttons), direction="row", flexWrap="wrap")
+
+    def part_moves(self):
+        """The workflow actions this person may take on the revision."""
+        moves = self.repeater("part.data?.actions?.map((a) => ({ action: a }))", "action",
+                              self.button("{{ dataItem.action }}", "outline", PART_ACTION),
+                              visibilityCondition="part.data?.actions?.length")
+        moves["baseStyles"].update(flexDirection="row", flexWrap="wrap")
+        return moves
+
+    def section_actions(self, tab):
+        """The buttons standing above the list of one tab of the part page."""
+        engineer = "part.data?.can_raise_change"
+        if tab == "BOM":
+            return [self.button_row(
+                self.part_link("Edit BOM", "outline", "bom", engineer),
+                self.part_link("Compare BOM", "outline", "compare",
+                               "part.data?.part?.previous_revision"))]
+        if tab == "Documents":
+            return [self.button_row(
+                self.part_link("Add document", "outline", "add-document", engineer))]
+        return []
+
     def part_body(self):
         def fact(text, condition=None, size="text-sm", color=MUTED, **styles):
             extra = {"visibilityCondition": condition} if condition else {}
             return self.text(text, size, color, styles=styles, **extra)
 
         no_bom = "part.fetched && part.data?.where_used === null"
+        state = self.block("Badge", {"label": "{{ part.data?.part?.state }}", "size": "lg",
+                                     "theme": PART_THEME % (("part.data?.part?.state",) * 2)})
         head = self.box([
-            fact("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}",
-                 size="text-2xl", color=INK, fontWeight="600"),
-            fact("{{ part.data?.part?.title }}", size="text-lg", color=INK),
-            fact("{{ part.data?.part?.state }} · {{ part.data?.part?.item_group }} · "
-                 "{{ part.data?.part?.stock_uom }}"),
+            self.box([state, fact("Rev {{ part.data?.part?.revision }} · "
+                                  "{{ part.data?.part?.item_group }} · "
+                                  "{{ part.data?.part?.stock_uom }}")],
+                     direction="row", alignItems="center"),
             fact("{{ part.data?.part?.description_text }}", "part.data?.part?.description_text",
-                 whiteSpace="pre-line"),
-        ], gap="4px", extra={"visibilityCondition": "part.data?.part"})
-        failed = self.box([
-            fact("Could not load this part. It may not exist, or you may not see it.",
-                 color="var(--ink-red-5)"),
-            self.button("Try again", "outline", "part.reload()"),
-        ], extra={"visibilityCondition": "part.error"})
+                 size="text-base", color=INK, whiteSpace="pre-line"),
+            self.button_row(self.part_link("Edit details", "outline", "edit-part",
+                                           "part.data?.can_raise_change")),
+        ], extra={"visibilityCondition": "part.data?.part"})
+        failed = self.load_error(
+            "part", "Could not load this part. It may not exist, or you may not see it.")
         sections = []
         for tab, spec in _part_sections().items():
             parts = [self.listing(spec)]
@@ -1287,28 +1410,47 @@ class _Page:
                 hidden = fact("Your role does not include BOMs.", no_bom)
                 shown = self.box(parts, extra={"visibilityCondition": "!(%s)" % no_bom})
                 parts = [hidden, shown]
+            parts = [*self.section_actions(tab), *parts]
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
-        actions = self.box([
-            self.button("Back", "ghost", "window.history.back()"),
-            self.button("Edit BOM", "outline", _page_url("bom", "route.params.name"),
-                        visibilityCondition="part.data?.can_raise_change"),
-            self.button("Raise change", "solid", _page_url("new-change", "route.params.name"),
-                        visibilityCondition="part.data?.can_raise_change"),
-            self.button("Edit details", "outline", _page_url("edit-part", "route.params.name"),
-                        visibilityCondition="part.data?.can_raise_change"),
-            self.button("Add document", "outline",
-                        _page_url("add-document", "route.params.name"),
-                        visibilityCondition="part.data?.can_raise_change"),
-        ], direction="row", flexWrap="wrap")
-        moves = self.repeater("part.data?.actions?.map((a) => ({ action: a }))", "action",
-                              self.button("{{ dataItem.action }}", "outline", PART_ACTION),
-                              visibilityCondition="part.data?.actions?.length")
-        moves["baseStyles"].update(flexDirection="row", flexWrap="wrap")
-        revise = self.box([self.button("New revision", "solid", NEW_REVISION,
-                                       visibilityCondition="part.data?.can_revise")],
-                          direction="row")
-        return [actions, failed, head, moves, revise,
-                self.tabs("tab", PART_TABS)] + sections
+        main = self.box([head, self.tabs("tab", PART_TABS), *sections], gap="24px",
+                        flex="1 1 0", minWidth="0px")
+        next_up = self.block("Alert", {"title": "Next step: {{ part.data?.next_step }}",
+                                       "theme": "amber"},
+                             visibilityCondition="part.data?.next_step")
+        side = self.box([next_up, self.part_moves(), self.listing(_part_history())], gap="24px",
+                        width="320px", flexShrink=0,
+                        extra={"mobileStyles": {"width": "100%"}})
+        columns = self.box([main, side], direction="row", gap="28px", alignItems="flex-start",
+                           extra={"mobileStyles": {"flexDirection": "column"}})
+        return [failed, columns]
+
+    def compare_body(self):
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        failed = self.load_error(
+            "compare", "Could not load this comparison. You may not see one of the revisions.")
+        head = self.text("{{ compare.data?.heading }}", "text-lg",
+                         visibilityCondition="compare.data")
+        missing = self.text("{{ compare.data?.missing }}", color=MUTED,
+                            visibilityCondition="compare.data?.missing")
+        # Our own component, studio/plm/components/CadView.vue.
+        model = self.block("CadView", {"documents": "{{ compare.data?.documents || [] }}"},
+                           isCustomVueComponent=True)
+        table = _table(
+            "compare", "BOM lines, quantity per unit made",
+            "compare.data?.rows?.filter((r) => show === 'All' || r.status === show)",
+            [("Component", "16rem", [_cell("text", "{{ dataItem.component }} "
+                                                   "{{ dataItem.title }}")]),
+             ("Before", "5rem", [_cell("text", "{{ dataItem.before }}")]),
+             ("After", "5rem", [_cell("text", "{{ dataItem.after }}")]),
+             ("What", "7rem", [_cell("badge", "{{ dataItem.status }}",
+                                     "{{ dataItem.status === 'Same' ? 'gray' : "
+                                     "dataItem.status === 'Removed' ? 'red' : 'amber' }}")]),
+             ("Also", "14rem", [_cell("text", "{{ dataItem.detail }}")])],
+            "No line to show")
+        lines = self.box([self.tabs("show", CHANGE_FILTERS),
+                          self.listing(dict(table, key="component"))],
+                         extra={"visibilityCondition": "compare.data?.rows?.length"})
+        return [back, failed, head, missing, model, lines]
 
     def release_body(self):
         actions = self.box([
@@ -1634,10 +1776,10 @@ class _Page:
             body.extend(lists)
         return self.shell(key, spec.get("heading", heading), spec["hint"], body, actions)
 
-    def shell(self, current, heading, hint, body, actions=()):
+    def shell(self, current, heading, hint, body, actions=(), title=None):
         """Side bar, then the page header with the page's actions above the body."""
         narrow = {"mobileStyles": {"padding": "16px 12px"}}
-        title = self.text(heading, "text-xl", styles={"fontWeight": "600"})
+        title = title or self.text(heading, "text-xl", styles={"fontWeight": "600"})
         # On phones the side bar is off, and this is the way out.
         sign_out = self.button("Sign out", "ghost", SIGN_OUT, baseStyles={"display": "none"},
                                mobileStyles={"display": "inline-flex"})
@@ -1684,13 +1826,24 @@ def _page_record(who):
 
 def _part_record():
     page = _Page()
+    crumbs, actions = page.part_header()
     blocks = page.shell("part", "Part", "One revision: what it is made of, its files and where it "
-                        "is used.", page.part_body())
+                        "is used.", page.part_body(), actions, crumbs)
     return _record(
         "Part", "plm-part", "/part/:name", blocks,
         {"part": ("engineer.get_part", {"name": "{{ route.params.name }}"}),
          "bom": ("engineer.get_bom", {"item_revision": "{{ route.params.name }}"})},
         [("tab", "String", PART_TABS[0]), ("change", "String", CHANGE_FILTERS[0])])
+
+
+def _compare_record():
+    page = _Page()
+    blocks = page.shell("part", "Compare BOM", "A revision against the one before it.",
+                        page.compare_body())
+    return _record(
+        "Compare", "plm-compare", "/compare/:name", blocks,
+        {"compare": ("engineer.get_compare", {"item_revision": "{{ route.params.name }}"})},
+        [("show", "String", CHANGE_FILTERS[0])])
 
 
 def _release_record():
@@ -1782,8 +1935,9 @@ def _work_orders_record():
 
 def _new_change_record():
     page = _Page()
+    crumbs, actions = page.new_change_header()
     blocks = page.shell("engineer", "Raise change", "Say what has to change and why.",
-                        page.new_change_body())
+                        page.new_change_body(), actions, crumbs)
     return _record(
         "New change", "plm-new-change", "/new-change/:name", blocks,
         {"options": ("engineer.get_change_options",
@@ -1804,8 +1958,9 @@ def _parts_record():
 
 def _new_part_record():
     page = _Page()
+    crumbs, actions = page.new_part_header()
     blocks = page.shell("engineer", "New part", "It starts as a Draft, revision A.",
-                        page.new_part_body())
+                        page.new_part_body(), actions, crumbs)
     return _record(
         "New part", "plm-new-part", "/new-part", blocks,
         {"options": ("engineer.get_new_part_options", None)},
@@ -1815,8 +1970,11 @@ def _new_part_record():
 
 def _bom_editor_record():
     page = _Page()
+    crumbs = page.crumbs(PARTS_CRUMB,
+                         _part_crumb("part.data?.part?.part_number || route.params.name"),
+                         ("'BOM'", "route.path"))
     blocks = page.shell("engineer", "Edit BOM", "Each change is saved as you make it.",
-                        page.bom_editor_body())
+                        page.bom_editor_body(), title=crumbs)
     return _record(
         "BOM editor", "plm-bom-editor", "/bom/:name", blocks,
         {"part": ("engineer.get_part", {"name": "{{ route.params.name }}"}),
@@ -1829,8 +1987,9 @@ def _bom_editor_record():
 
 def _document_record():
     page = _Page()
+    crumbs, actions = page.document_header()
     blocks = page.shell("engineer", "Check-in", "Check a document out, change it, check it in.",
-                        page.document_body())
+                        page.document_body(), actions, crumbs)
     return _record(
         "Document check-in", "plm-document-check-in", "/document/:name", blocks,
         {"document": ("engineer.get_document", {"name": "{{ route.params.name }}"})}, [])
@@ -1838,15 +1997,17 @@ def _document_record():
 
 def _edit_part_record():
     page = _Page()
+    crumbs, actions = page.edit_part_header()
     blocks = page.shell("engineer", "Edit part", "Only a Draft revision can be changed.",
-                        page.edit_part_body())
+                        page.edit_part_body(), actions, crumbs)
     return _record("Edit part", "plm-edit-part", "/edit-part/:name", blocks, {}, [])
 
 
 def _add_document_record():
     page = _Page()
+    crumbs, actions = page.add_document_header()
     blocks = page.shell("engineer", "Add document", "Then upload its file and check it in.",
-                        page.add_document_body())
+                        page.add_document_body(), actions, crumbs)
     return _record(
         "Add document", "plm-add-document", "/add-document/:name", blocks, {},
         [("title", "String", ""), ("doc_type", "String", DOCUMENT_TYPES[0]),
@@ -1855,8 +2016,9 @@ def _add_document_record():
 
 def _change_record():
     page = _Page()
+    crumbs, actions = page.change_header()
     blocks = page.shell("engineer", "Change", "Where it is and who has decided.",
-                        page.change_body())
+                        page.change_body(), actions, crumbs)
     return _record(
         "Change", "plm-change", "/change/:name", blocks,
         {"change": ("engineer.get_change", {"eco": "{{ route.params.name }}"})}, [])
@@ -2003,7 +2165,7 @@ def files():
             _share_record(), _checkouts_record(),
             _impact_record(), _work_orders_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
-            _changes_record(), _sync_log_record(), _documents_record()] + [
+            _compare_record(), _changes_record(), _sync_log_record(), _documents_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: _stamped(path, record) for path, record in records.items()}

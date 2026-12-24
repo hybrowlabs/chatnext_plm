@@ -45,10 +45,10 @@ picture of each. Compare them with
 
     ADMIN_PASSWORD=... python scripts/page_shots.py http://127.0.0.1:8899 shots
 
-It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. To run it on every pull
-request, an administrator copies [bench-workflow.yml](../docs/design/bench-workflow.yml) to
-`.gitea/workflows/bench.yml` (no pull request may change that directory) and makes its
-check required on `main`.
+It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. In CI only the release job
+(`.gitea/workflows/release.yml`) runs it, when a release is due (every 15 merged pull
+requests), and without `UPGRADE_FROM`: CI does not test an upgrade of an existing site. Pull
+requests are merged on peer review and the site-less tests.
 
 ## Needs a real bench (not covered here)
 

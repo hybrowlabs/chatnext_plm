@@ -31,9 +31,44 @@ class TestBomEditor(unittest.TestCase):
             self.assertIn("modified: bom.data?.modified || ''", script)
         self.assertGreaterEqual(sum("!saving" in c for c in conditions(self.page)), 2)
 
+    def test_asks_in_a_dialog_before_a_second_line_of_the_same_component(self):
+        (add,) = [s for s in scripts(self.page) if "Number(add_qty.value)" in s]
+        self.assertIn("l.component === item.name", add)
+        self.assertIn("l.component_type === item.component_type", add)
+        self.assertIn("dialog.confirm({title: 'Add a second line?'", add)
+        self.assertIn("onConfirm: () => Promise.resolve().then(add)", add)
+        self.assertIn("} else { add() }", add)
+        self.assertNotIn("window.confirm", add)
+
     def test_a_released_bom_offers_no_edits(self):
         found = " ".join(conditions(self.page))
         self.assertIn("!bom.data?.state || bom.data.state === 'Draft'", found)
+
+
+class TestBuiltInControls(unittest.TestCase):
+    def setUp(self):
+        self.blocks = list(blocks(page_of("plm-bom-editor")))
+
+    def test_each_quantity_input_has_its_own_label(self):
+        labels = {b["componentProps"]["modelValue"]["name"]: b["componentProps"].get("label")
+                  for b in self.blocks if b["componentName"] == "TextInput"}
+        self.assertEqual((labels["line_qty"], labels["add_qty"]), ("New quantity", "Quantity to add"))
+
+    def test_breadcrumbs_lead_back_to_the_part(self):
+        crumbs, = [b for b in self.blocks if b["componentName"] == "Breadcrumbs"]
+        self.assertIn("'/part/' + route.params.name", crumbs["componentProps"]["items"])
+        self.assertNotIn("Back", [b.get("componentProps", {}).get("label") for b in self.blocks])
+
+    def test_the_heading_stands_above_the_search_it_names(self):
+        order = [b.get("componentProps", {}).get("placeholder") or b.get("componentProps", {}).get("text")
+                 for b in self.blocks]
+        self.assertLess(order.index("Add a component"), order.index("Search parts to add"))
+
+    def test_the_locked_note_is_an_alert(self):
+        (note,) = [b for b in self.blocks if b["componentName"] == "Alert"
+                   and b["componentProps"]["title"].startswith("This BOM")]
+        self.assertIn("This BOM is {{ bom.data?.state }}", note["componentProps"]["title"])
+        self.assertIn("!== 'Draft'", note["visibilityCondition"])
 
 
 class TestPartPageLeadsThere(unittest.TestCase):
