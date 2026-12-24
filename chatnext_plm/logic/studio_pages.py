@@ -12,7 +12,7 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-15 00:00:00.000000"
+MODIFIED = "2027-01-17 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -203,6 +203,11 @@ SPECS = {
                                   "dataItem.doctype === 'PLM Item Revision'"),
                                  ("Open BOM", "ghost", _go("plm-bom", "name"),
                                   "dataItem.doctype === 'PLM BOM'")]),
+               _listing("today", "Change requests waiting", "today.data?.change_requests",
+                        "name", "{{ dataItem.title }}",
+                        "{{ dataItem.next }} · {{ dataItem.severity }} · by {{ dataItem.by }}",
+                        "No change request is waiting",
+                        buttons=[("Open request", "ghost", _go("plm-ecr", "name"), None)]),
                _listing("stuck", "Waiting too long", "stuck.data", "name", "{{ dataItem.title }}",
                         "{{ dataItem.state }} · {{ dataItem.days_waiting }} days"
                         "{{ dataItem.waiting_on ? ' · waiting on ' + dataItem.waiting_on : '' }}",
