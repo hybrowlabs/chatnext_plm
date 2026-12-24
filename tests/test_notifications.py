@@ -10,9 +10,9 @@ from tests.fake_frappe import NOW, FrappeTest, Row
 PREFIX = "Approval requested: "
 
 
-def approval(user=None, role="PLM Approver", decision="Pending"):
-    return Row(user=user, approver_role=role, decision=decision,
-               as_dict=lambda: {"user": user, "approver_role": role, "decision": decision})
+def approval(user=None, role="PLM Approver", decision="Pending", comment=None):
+    values = {"user": user, "approver_role": role, "decision": decision, "comment": comment}
+    return Row(values, as_dict=lambda: dict(values))
 
 
 def eco(state, approvals, before=None):
@@ -35,6 +35,7 @@ class TestApprovalAssignments(FrappeTest):
         })
         self.frappe.sendmail = lambda **kwargs: self.mail.append(kwargs)
         self.frappe.utils.now_datetime = lambda: NOW
+        self.frappe.utils.get_url_to_form = lambda doctype, name: "https://site/eco/" + name
         self.frappe.tables = {
             "Has Role": [{"role": "PLM Approver", "parenttype": "User", "parent": u}
                          for u in ("a@example.com", "b@example.com")],
@@ -76,6 +77,24 @@ class TestApprovalAssignments(FrappeTest):
         self.on_update(eco("Approved", [approval("a@example.com", decision="Approved")], before=before))
         self.assertEqual(self.closed, [])
         self.assertEqual(self.mail[0]["recipients"], ["eng@example.com"])
+
+    def decision_mail(self, state, approvals):
+        self.on_update(eco(state, approvals, before=eco("In Approval", approvals)))
+        return self.mail[-1]["message"]
+
+    def test_rejection_mail_says_who_why_and_where(self):
+        message = self.decision_mail("Rejected", [
+            approval("a@example.com", decision="Approved", comment="fine"),
+            approval("b@example.com", "PLM Quality Manager", "Rejected", "<b>wrong</b> material\nuse steel")])
+        self.assertIn("ECO-1 is now Rejected", message)
+        self.assertIn("b@example.com: &lt;b&gt;wrong&lt;/b&gt; material<br>use steel", message)
+        self.assertNotIn("fine", message)
+        self.assertIn('href="https://site/eco/ECO-1"', message)
+
+    def test_other_decision_mail_has_the_link_only(self):
+        message = self.decision_mail("Approved", [approval("a@example.com", decision="Approved", comment="fine")])
+        self.assertIn('href="https://site/eco/ECO-1"', message)
+        self.assertNotIn("fine", message)
 
     def test_unrelated_save_changes_nothing(self):
         same = [approval()]

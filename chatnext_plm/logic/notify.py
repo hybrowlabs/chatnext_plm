@@ -3,6 +3,8 @@
 
 """Framework-free notification recipient and message logic for ECO approvals."""
 
+from html import escape
+
 from chatnext_plm.logic.eco_logic import waiting_since
 
 
@@ -29,6 +31,17 @@ def approval_subject(eco_name, title):
 
 def decision_subject(eco_name, state):
     return "%s is now %s" % (eco_name, state)
+
+
+def decision_message(eco_name, state, approvals, url):
+    """HTML body of the requester's mail; a rejection says who rejected it and why."""
+    lines = [escape(decision_subject(eco_name, state))]
+    if state == "Rejected":
+        lines += [escape("%s: %s" % (row.get("user") or row.get("approver_role"),
+                                     row.get("comment") or "")).replace("\n", "<br>")
+                  for row in approvals if row.get("decision") == "Rejected"]
+    lines.append('<a href="%s">%s</a>' % (escape(url), escape(eco_name)))
+    return "<br>".join(lines)
 
 
 def aging_approvals(rows, now, max_age_days=3):
