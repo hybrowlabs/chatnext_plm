@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 
+from html import escape
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -29,3 +31,17 @@ class PLMECR(Document):
     def on_trash(self):
         if self.state not in (DRAFT, CANCELLED):
             frappe.throw(_("Only a Draft or Cancelled change request can be deleted"))
+
+
+@frappe.whitelist()
+def reject(name, reason):
+    """Reject a change request and say why, so that its author can rework it."""
+    from frappe.model.workflow import apply_workflow
+
+    reason = (reason or "").strip()
+    if not reason:
+        frappe.throw(_("Give a reason for the rejection"))
+    frappe.flags.plm_ecr_reason = reason  # for the mail to the author
+    doc = apply_workflow(frappe.get_doc("PLM ECR", name), "Reject")
+    doc.add_comment("Comment", text=escape(_("Rejected: {0}").format(reason)))
+    return doc.state
