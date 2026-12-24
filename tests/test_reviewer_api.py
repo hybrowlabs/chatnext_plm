@@ -107,6 +107,8 @@ class TestReviewerApi(FrappeTest):
             self.approval("E1", "me@example.com", "Pending")]
         self.assertEqual([(d["eco"], d["title"], d["decision"]) for d in self.api.get_decisions()],
                          [("E1", "Thicker", "Rejected"), ("E2", "Older", "Approved")])
+        # worded like the other lists, not as a stored time
+        self.assertRegex(self.api.get_decisions()[0]["decided"], r"^9 Jan( \d{4})?$")
 
     def test_other_roles_are_refused(self):
         self.frappe.roles = ["PLM Viewer"]
