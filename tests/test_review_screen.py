@@ -34,6 +34,14 @@ class TestReviewPage(unittest.TestCase):
         self.assertIn("review.data?.items", repeaters(self.page))
         self.assertIn("review.data?.approvals", repeaters(self.page))
 
+    def test_the_change_has_badges_labelled_facts_and_a_table_of_items(self):
+        for label in ("Type", "Raised by", "Effective", "Affected items"):
+            self.assertIn(label, self.shown)
+        badges = [b["componentProps"]["label"] for b in blocks(self.page) if b["componentName"] == "Badge"]
+        self.assertIn("{{ review.data?.eco?.state }}", badges)
+        rows = [b["componentProps"]["items"] for b in blocks(self.page) if b["componentName"] == "ListRows"]
+        self.assertIn("{{ review.data?.items || [] }}", rows)
+
     def test_the_header_keeps_its_height_when_the_actions_wrap(self):
         header = next(b for b in blocks(self.page) if b.get("componentName") == "header")
         self.assertEqual(header["baseStyles"]["flexShrink"], 0)
