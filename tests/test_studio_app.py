@@ -67,7 +67,8 @@ class TestStudioApp(unittest.TestCase):
 
     def test_one_published_page_per_persona(self):
         found = {p["page_name"]: p for p in pages().values()}
-        self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS})
+        # Besides them, the part page every reader shares.
+        self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part"})
         for who in persona.PERSONAS:
             page = found[who.home_page]
             self.assertEqual(persona.home_route_for([who.role]), "/plm" + page["route"])
@@ -159,7 +160,15 @@ class TestStudioApp(unittest.TestCase):
         for relative, content in studio_pages.files().items():
             with open(os.path.join(ROOT, relative)) as handle:
                 self.assertEqual(handle.read(), content, "run scripts/build_studio.py")
-        self.assertEqual(len(pages()) + 1, len(studio_pages.files()))
+        self.assertEqual(len(pages()) + 2, len(studio_pages.files()))
+
+    def test_every_side_bar_icon_is_where_tailwind_reads(self):
+        sources = ""
+        for path in glob.glob(os.path.join(APP_DIR, "**", "*.[jv]*"), recursive=True):
+            with open(path) as handle:
+                sources += handle.read()
+        for icon in persona.NAV_ICONS.values():
+            self.assertRegex(sources, r'"%s"' % re.escape(icon))
 
     def test_old_fixture_is_gone(self):
         self.assertFalse(os.path.exists(

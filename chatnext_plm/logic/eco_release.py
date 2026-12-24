@@ -16,7 +16,7 @@ be released once its components are). Applying it twice is harmless: already
 released targets are skipped.
 """
 
-from chatnext_plm.logic.bom_types import kind, preferred
+from chatnext_plm.logic.bom_types import key, preferred
 
 OPEN_STATES = ("Draft", "In Review")
 
@@ -52,9 +52,9 @@ def row_errors(rows, revisions):
 def affected_boms(rows, boms):
     """``(bom_from, bom_to)`` for each row, filled in from the rows' revisions.
 
-    ``boms`` are ``{"name", "item_revision", "state", "bom_type"}`` records for the rows'
+    ``boms`` are ``{"name", "item_revision", "state", "bom_type", "plant"}`` records for the rows'
     revisions and for the BOMs already named. A revision's Manufacturing BOM is
-    filled in before its others, and only a BOM of the same type is replaced. A BOM
+    filled in before its others, and only a BOM of the same type and plant is replaced. A BOM
     of some other revision is dropped. The replaced BOM is only filled in next
     to a new one, so a part is never left without a BOM by default.
     """
@@ -75,9 +75,9 @@ def affected_boms(rows, boms):
         if not bom_to and new.get("state") in OPEN_STATES + ("Released",):
             bom_to = new["name"]
         if bom_to and not bom_from:
-            wanted = kind((named.get(bom_to) or {}).get("bom_type"))
+            wanted = key(named.get(bom_to) or {})
             bom_from = next((b["name"] for b in by_revision.get(frm) or []
-                             if b.get("state") == "Released" and kind(b.get("bom_type")) == wanted), None)
+                             if b.get("state") == "Released" and key(b) == wanted), None)
         pairs.append((bom_from, bom_to))
     return pairs
 
@@ -135,9 +135,8 @@ def plan_release(eco_name, rows, revisions, boms):
                 bom_changes[bom_to] = "Released"
             elif state != "Released":
                 errors.append("BOM %s is %s and cannot be released." % (bom_to, state))
-        if bom_from and bom_to and kind((boms.get(bom_from) or {}).get("bom_type")) != kind(
-                (boms.get(bom_to) or {}).get("bom_type")):
-            errors.append("%s and %s are BOMs of different types." % (bom_from, bom_to))
+        if bom_from and bom_to and key(boms.get(bom_from) or {}) != key(boms.get(bom_to) or {}):
+            errors.append("%s and %s are BOMs of different types or plants." % (bom_from, bom_to))
         if bom_from and bom_from != bom_to and (boms.get(bom_from) or {}).get("state") == "Released":
             bom_changes[bom_from] = "Obsolete"
     return {"errors": errors, "revisions": rev_changes, "boms": bom_changes}

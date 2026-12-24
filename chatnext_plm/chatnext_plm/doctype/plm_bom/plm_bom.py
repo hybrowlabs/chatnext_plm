@@ -16,7 +16,7 @@ class PLMBOM(Document):
 
 	def autoname(self):
 		# BOMs from before types were in the name keep "BOM-<revision>".
-		self.name = bom_types.bom_name(self.item_revision, self.bom_type)
+		self.name = bom_types.bom_name(self.item_revision, self.bom_type, self.get("plant"))
 
 	def validate(self):
 		before = None if self.is_new() else self.get_doc_before_save()
@@ -36,9 +36,15 @@ class PLMBOM(Document):
 	def _check_lines(self):
 		if not self.lines:
 			frappe.throw(_("A BOM needs at least one line"))
+		# A retired BOM is let through, so that an old bad value does not block retiring it.
+		retiring = self.state in ("Obsolete", "Cancelled")
+		if not retiring and float(self.quantity or 0) <= 0:
+			frappe.throw(_("The BOM quantity must be greater than zero"))
 		for l in self.lines:
 			if (l.qty or 0) <= 0:
 				frappe.throw(_("Row {0}: quantity must be greater than zero").format(l.idx))
+			if not retiring and float(l.scrap_percent or 0) < 0:
+				frappe.throw(_("Row {0}: scrap cannot be negative").format(l.idx))
 			if l.component_type == "PLM Item Revision" and l.component == self.item_revision:
 				frappe.throw(_("Row {0}: a BOM cannot contain its own item revision").format(l.idx))
 
@@ -51,7 +57,7 @@ class PLMBOM(Document):
 
 	def _check_state(self):
 		if self.is_new():
-			self._check_only_of_type()
+			self._check_only_one()
 			# Adoption of existing ERPNext BOMs keeps their lifecycle state;
 			# otherwise new BOMs always start as Draft.
 			if not frappe.flags.get("plm_adopting"):
@@ -82,13 +88,14 @@ class PLMBOM(Document):
 			self._check_revision_current()
 			self._check_components_released()
 
-	def _check_only_of_type(self):
+	def _check_only_one(self):
 		"""The name alone does not cover BOMs named before types were in it."""
 		for other in frappe.get_all(
-			"PLM BOM", filters={"item_revision": self.item_revision}, fields=["name", "bom_type"]):
-			if other.name != self.name and bom_types.kind(other.bom_type) == bom_types.kind(self.bom_type):
-				frappe.throw(_("{0} already has a {1} BOM: {2}").format(
-					self.item_revision, _(bom_types.kind(self.bom_type)), other.name))
+			"PLM BOM", filters={"item_revision": self.item_revision}, fields=["name", "bom_type", "plant"]):
+			if other.name != self.name and bom_types.key(other) == bom_types.key(self):
+				kind, plant = bom_types.key(self)
+				frappe.throw(_("{0} already has a {1} BOM for {2}: {3}").format(
+					self.item_revision, _(kind), plant or _("all plants"), other.name))
 
 	def _check_content(self, before, old):
 		"""Read-only fields are only enforced by the form, so enforce them here."""
@@ -98,6 +105,8 @@ class PLMBOM(Document):
 		# So is the type, and it decides what the ERPNext sync may replace.
 		if bom_types.kind(before.bom_type) != bom_types.kind(self.bom_type):
 			frappe.throw(_("The type of a BOM cannot be changed; delete the draft and create another"))
+		if (before.get("plant") or None) != (self.get("plant") or None):
+			frappe.throw(_("The plant of a BOM cannot be changed; delete the draft and create another"))
 		eco_release = frappe.flags.get("plm_eco_release")
 		if not eco_release and (before.eco or None) != (self.eco or None):
 			frappe.throw(_("The ECO of a BOM is set by its release"))
@@ -162,7 +171,7 @@ def copy_previous(item_revision):
 	revision = frappe.get_doc("PLM Item Revision", item_revision)
 	revision.check_permission("read")
 	found = bom_types.preferred(frappe.get_all(
-		"PLM BOM", filters={"item_revision": revision.name}, fields=["name", "bom_type", "state"]))
+		"PLM BOM", filters={"item_revision": revision.name}, fields=["name", "bom_type", "plant", "state"]))
 	existing = found and found.name
 	if existing:
 		frappe.get_doc("PLM BOM", existing).check_permission("read")
@@ -171,7 +180,7 @@ def copy_previous(item_revision):
 		frappe.throw(_("A BOM can only be copied to a Draft revision"))
 	found = revision.previous_revision and bom_types.preferred(frappe.get_all(
 		"PLM BOM", filters={"item_revision": revision.previous_revision, "state": ["!=", "Cancelled"]},
-		fields=["name", "bom_type"]))
+		fields=["name", "bom_type", "plant"]))
 	previous = found and found.name
 	if not previous:
 		frappe.throw(_("The previous revision has no BOM to copy"))
@@ -181,6 +190,7 @@ def copy_previous(item_revision):
 	doc = frappe.new_doc("PLM BOM")
 	doc.item_revision = revision.name
 	doc.bom_type = source.bom_type
+	doc.plant = source.plant
 	doc.quantity = source.quantity
 	for line in source.lines:
 		doc.append("lines", {field: line.get(field) for field in bom_logic.LINE_FIELDS})
@@ -194,7 +204,8 @@ def explode(name, qty=1):
 	doc = frappe.get_doc("PLM BOM", name)
 	doc.check_permission("read")
 	states = bom_data.readable(bom_data.ACTIVE_STATES)
-	structure = bom_data.load_structure(states=states, extra={doc.item_revision: [l.as_dict() for l in doc.lines]})
+	structure = bom_data.load_structure(states=states, extra={
+		doc.item_revision: bom_logic.per_unit([l.as_dict() for l in doc.lines], doc.quantity)})
 	try:
 		return bom_logic.explode(structure, doc.item_revision, float(qty))
 	except bom_logic.BOMCycleError as e:

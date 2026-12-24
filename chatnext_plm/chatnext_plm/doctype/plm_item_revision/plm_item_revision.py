@@ -141,7 +141,7 @@ class PLMItemRevision(Document):
                                   fields=["name", "state"], as_list=True)
         for name in rev.released_to_obsolete(siblings, self.name):
             frappe.db.set_value(self.doctype, name, "state", "Obsolete", update_modified=True)
-            extensions.state_changed(self.doctype, name, "Released", "Obsolete")
+            extensions.state_written(self.doctype, name, "Released", "Obsolete")
         self.db_set("released_on", now_datetime(), update_modified=False)
         bom_data.retire_replaced_boms(self.name)
 

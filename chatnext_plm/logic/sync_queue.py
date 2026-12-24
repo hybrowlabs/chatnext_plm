@@ -83,10 +83,11 @@ def outcome(attempts, error=None, now=None):
 	}
 
 
-def manual_retry(status, user_roles):
-	"""A PLM Manager may re-queue a Failed object; attempts reset. Returns the reset values."""
+def manual_retry(status, user_roles, state=None):
+	"""A PLM Manager may re-queue a Failed object, or a Released one that was never queued
+	(release sync was off). Attempts reset. Returns the reset values."""
 	if not {"PLM Manager", "PLM Administrator", "System Manager"} & set(user_roles):
 		raise PermissionError("Only a PLM Manager can retry a sync")
-	if status != FAILED:
-		raise ValueError("Only Failed syncs can be retried")
+	if status != FAILED and not (status == NOT_SYNCED and state == "Released"):
+		raise ValueError("Only a failed sync, or a release that was never synced, can be run")
 	return {"sync_status": QUEUED, "sync_attempts": 0, "sync_error": ""}
