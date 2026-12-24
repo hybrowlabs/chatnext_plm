@@ -72,6 +72,8 @@ def navigation(roles, desk_doctypes):
     own = sorted((BY_ROLE[r] for r in set(roles) if r in BY_ROLE), key=lambda p: (p.priority, p.key))
     items = [{"key": p.key, "label": NAV_LABELS[p.key], "route": page_route(p),
               "icon": NAV_ICONS[p.key]} for p in own]
+    if own:
+        items[0]["heading"] = own[0].title if len(own) == 1 else "My pages"
     for label, doctype in NAV_LISTS:
         if doctype in desk_doctypes:
             slug = doctype.lower().replace(" ", "-")

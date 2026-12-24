@@ -68,12 +68,13 @@ class TestStudioApp(unittest.TestCase):
     def test_one_published_page_per_persona(self):
         found = {p["page_name"]: p for p in pages().values()}
         # Besides them, the part page every reader shares and the Manager's screens.
-        self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-release", "plm-review",
+        self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-release", "plm-document-release", "plm-share", "plm-checkouts",
+                                      "plm-impact", "plm-work-orders", "plm-review",
                                       "plm-new-change", "plm-change", "plm-changes", "plm-sync-log",
                                       "plm-parts", "plm-new-part",
                                       "plm-bom-editor", "plm-document-check-in",
                                       "plm-edit-part", "plm-add-document",
-                                      "plm-stuck", "plm-schedule", "plm-sync"})
+                                      "plm-stuck", "plm-schedule", "plm-sync", "plm-request"})
         for who in persona.PERSONAS:
             page = found[who.home_page]
             self.assertEqual(persona.home_route_for([who.role]), "/plm" + page["route"])

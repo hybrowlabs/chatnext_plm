@@ -3,6 +3,7 @@
 import frappe
 from frappe import _
 
+from chatnext_plm.api import engineer
 from chatnext_plm.api.guard import now, require_roles, session_user
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.logic import eco_logic, persona
@@ -98,7 +99,8 @@ def _without_change_order():
                                    fields=["name", "owner", *fields]):
             if rec["name"] not in covered:
                 rows.append({"doctype": doctype, "name": rec["name"], "by": rec.get("owner"),
-                             "title": rec.get("title") or rec.get("item_revision")})
+                             "title": rec.get("title") or rec.get("item_revision"),
+                             "part": rec.get("item_revision") or rec["name"]})
     names = _names(r["by"] for r in rows)
     return [dict(r, by=names.get(r["by"])) for r in rows]
 
@@ -115,6 +117,23 @@ def _waiting_change_requests():
             rows.append(dict(rec, next="Approved, needs a change order"))
     names = _names(r.get("owner") for r in rows)
     return [dict(r, by=names.get(r.get("owner"))) for r in rows]
+
+
+@frappe.whitelist()
+def get_request(name):
+    """One change request, with the workflow actions the caller may take on it now."""
+    require_roles(*engineer.READERS)
+    from frappe.model.workflow import get_transitions
+
+    doc = frappe.get_doc("PLM ECR", name)
+    doc.check_permission("read")
+    own = doc.owner == session_user()
+    fields = ("name", "title", "state", "severity", "source_type", "source_ref_doctype",
+              "source_ref_name", "problem_statement", "proposed_solution", "linked_eco")
+    return dict({f: doc.get(f) for f in fields},
+                by=_names([doc.owner]).get(doc.owner),
+                actions=[t["action"] for t in get_transitions(doc)
+                         if t.get("allow_self_approval") or not own])
 
 
 @frappe.whitelist()
