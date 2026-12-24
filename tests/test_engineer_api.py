@@ -82,6 +82,11 @@ class TestEngineerApi(FrappeTest):
         kind, doc = self.frappe.written[1]
         self.assertEqual((kind, doc.title, doc.part_number), ("save", "Thick plate", "P"))
 
+    def test_a_part_can_lose_its_class(self):
+        # The form sends "" for no class, and the JSON column refuses it.
+        self.api.save_part({"part_class": "", "class_attributes": ""}, name="P-B")
+        self.assertIsNone(self.frappe.written[0][1].class_attributes)
+
     def test_save_part_needs_write_access(self):
         self.frappe.denied.add(("PLM Item Revision", "write"))
         with self.assertRaises(self.frappe.PermissionError):

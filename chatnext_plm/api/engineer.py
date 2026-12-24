@@ -208,6 +208,8 @@ def save_part(values, name=None):
     for field in allowed:
         if field in values:
             doc.set(field, values[field])
+    if values.get("class_attributes") == "":
+        doc.class_attributes = None  # the JSON column refuses ""
     doc.save() if name else doc.insert()
     return doc.name
 
