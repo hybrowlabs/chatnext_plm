@@ -32,6 +32,15 @@ global.frappe = {
   utils: { escape_html: (s) => s },
 };
 require(script);
+if (scenario.includes('"action"')) {
+  const sent = [];
+  global.frappe.dom = { unfreeze() {} };
+  global.frappe.prompt = (fields, done) => done({ reason: "Why" });
+  global.frappe.call = (request) => { sent.push([request.method, request.args]); return { then() {} }; };
+  const waits = handlers.before_workflow_action({ doc, selected_workflow_action: JSON.parse(scenario).action });
+  console.log(JSON.stringify([Boolean(waits), sent]));
+  process.exit(0);
+}
 handlers.refresh({ doc, is_new: () => false,
                    add_custom_button: (label, action) => { buttons.push(label); actions[label] = action; },
                    dashboard: { set_headline() {} } });
@@ -64,6 +73,14 @@ class TestFormButtons(unittest.TestCase):
         prefill = self.press("Create Change Order", "plm_ecr", doc=doc, create=True,
                              fields=["doctype", "source_ecr", "title", "reason"])
         self.assertEqual(prefill, [["PLM ECO", "ECR-1", "Thicker", "Bends"]])
+
+    def test_rejecting_a_request_asks_for_the_reason(self):
+        doc = {"name": "ECR-1", "state": "Submitted"}
+        waits, sent = self.buttons("plm_ecr", doc=doc, action="Reject")
+        self.assertTrue(waits, "the plain workflow action must not run")
+        self.assertEqual(sent, [["chatnext_plm.chatnext_plm.doctype.plm_ecr.plm_ecr.reject",
+                                 {"name": "ECR-1", "reason": "Why"}]])
+        self.assertEqual(self.buttons("plm_ecr", doc=doc, action="Approve"), [False, []])
 
     def test_a_change_order_starts_from_a_draft_revision(self):
         doc = {"state": "Draft", "part_number": "PN-1", "previous_revision": "PN-1-A"}
