@@ -20,6 +20,16 @@ class TestSignoffTerms(unittest.TestCase):
                "effective_to": datetime.date(2027, 2, 1)}
         self.assertEqual(eco_logic.signoff_terms(eco), "Effective for date 2027-01-01 to 2027-02-01")
 
+    def test_reads_a_document_which_has_get_but_no_indexing(self):
+        class Document:
+            change_class, effectivity_mode, serial_from, source_ecr = "Major", "Serial", "SN9", "ECR-1"
+
+            def get(self, key):
+                return getattr(self, key, None)
+
+        self.assertEqual(eco_logic.signoff_terms(Document()),
+                         "Major change\nEffective for serial SN9 onwards\nAnswers ECR-1")
+
 
 if __name__ == "__main__":
     unittest.main()
