@@ -129,6 +129,18 @@ class TestDocControlApi(FrappeTest):
             self.frappe.singles["PLM Settings", "stale_checkout_days"] = setting
             self.assertEqual(self.api.card_stale_checkouts()["value"], expected, setting)
 
+    def test_lists_current_documents_no_revision_links_to(self):
+        self.frappe.tables["PLM Document"] = [
+            {"name": "linked", "state": "Released"}, {"name": "loose", "state": "Draft"},
+            {"name": "old", "state": "Obsolete"}]
+        self.frappe.tables["PLM Document Link"] = [
+            {"document": "linked", "parenttype": "PLM Item Revision"},
+            {"document": "loose", "parenttype": "Another DocType"}]
+        self.assertEqual([d["name"] for d in self.api.get_unlinked_documents()], ["loose"])
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_unlinked_documents()
+
     def test_force_release_records_who_held_the_lock(self):
         self.api.force_release_lock("D1")
         self.assertIn("you@example.com", self.frappe.comments[0][1])
