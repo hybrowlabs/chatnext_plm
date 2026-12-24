@@ -715,7 +715,12 @@ SUBMIT_CHANGE = _call("engineer.submit_change", "{eco: route.params.name}", "Sen
 
 # The part page: one tab per section, shared by every role that may read parts.
 RELEASE = _confirm(
-    "'Release change'", "'Release ' + route.params.name + '? This goes to ERPNext.'", "'Release'",
+    "'Release change'",
+    "'Release ' + route.params.name + '? ' + (preview.data.early_for ? 'It takes effect on ' + "
+    "new Date(preview.data.early_for).toLocaleDateString('en-GB', "
+    "{day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}) + "
+    "'. Releasing now applies it today. ' : '') + 'This goes to ERPNext.'",
+    "'Release'",
     "call('frappe.model.workflow.apply_workflow', "
     "{doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'})"
     ".then(() => { toast.success('Released'); preview.reload(); counts.reload() })")

@@ -207,8 +207,11 @@ def get_release_preview(eco):
     blockers = eco_logic.release_blockers(
         doc.state, approvals, items, requires_impact=needs_impact, impact_summary=doc.impact_summary)
     blockers += plan["errors"] + _unreleased_components(plan)
+    due = str(doc.get("effective_date") or "")
     return {"eco": doc.name, "title": doc.title, "state": doc.state, "changes": changes,
-            "checks": checks, "blockers": blockers, "can_release": not blockers}
+            "checks": checks, "blockers": blockers, "can_release": not blockers,
+            # Set only when releasing now would apply the change before its date.
+            "early_for": due if due > now().strftime("%Y-%m-%d") else None}
 
 
 def _released_changes(doc, rows):
