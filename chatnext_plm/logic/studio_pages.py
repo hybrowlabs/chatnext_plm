@@ -983,7 +983,10 @@ class _Page:
             "{{ dataItem.key === '%s' ? 'subtle' : 'ghost' }}" % current)
         tabs = self.repeater("nav.data?.find((i) => i.key === 'library')?.lists", "key", tab)
         tabs["baseStyles"].update(flexDirection="row", gap="4px", overflowX="auto")
-        return self.phone_only(self.box([tabs], extra={"blockName": "library"}))
+        # An engineer has no Library tab, and an empty Repeater would say "No data".
+        return self.phone_only(self.box([tabs], extra={
+            "blockName": "library",
+            "visibilityCondition": "nav.data?.some((i) => i.key === 'library')"}))
 
     def account_menu(self):
         """On phones the side bar is off, so the user's initials hold the way out."""
