@@ -34,14 +34,25 @@ def get_workbench():
     ecos = frappe.get_list(
         "PLM ECO", filters={"requested_by": user, "state": ["in", list(UNFINISHED)]},
         fields=["name", "title", "state", "modified"], order_by="modified desc", limit=50)
-    docs = frappe.get_list(
-        "PLM Document", filters={"checked_out_by": user},
-        fields=["name", "title", "version"], limit=50)
+    docs = _checked_out_by_me()
     _add_next_steps(drafts, docs)
     for eco in ecos:
         if eco["state"] == eco_logic.REJECTED:
             eco["rejection"] = _rejection(_approvals(eco["name"]))
     return {"drafts": drafts, "ecos": ecos, "checked_out": docs}
+
+
+def _checked_out_by_me():
+    return frappe.get_list(
+        "PLM Document", filters={"checked_out_by": session_user()},
+        fields=["name", "title", "version"], limit=50)
+
+
+def _next_step(doc):
+    """What a Draft revision is waiting on, the same answer as on the home page."""
+    draft = {"name": doc.name, "source_type": doc.source_type}
+    _add_next_steps([draft], _checked_out_by_me())
+    return draft["waiting_on"]
 
 
 def _add_next_steps(drafts, checked_out):
@@ -151,6 +162,7 @@ def get_part(name):
     part["description_text"] = persona.plain_text(part["description"])
     can_raise = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
     return {"part": part, "can_raise_change": can_raise,
+            "next_step": _next_step(doc) if can_raise else None,
             "is_engineer": bool(set(ROLES) & set(frappe.get_roles())), "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
             "history": revision_diff.order_history(history),
             "actions": _part_actions(doc), "can_revise": _can_revise(doc, history)}

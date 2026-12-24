@@ -1062,7 +1062,9 @@ class _Page:
         revise = self.box([self.button("New revision", "solid", NEW_REVISION,
                                        visibilityCondition="part.data?.can_revise")],
                           direction="row")
-        return [actions, failed, head, moves, revise,
+        next_up = self.text("Next step: {{ part.data?.next_step }}", color="var(--ink-amber-6)",
+                            visibilityCondition="part.data?.next_step")
+        return [actions, failed, head, next_up, moves, revise,
                 self.tabs("tab", PART_TABS)] + sections
 
     def compare_body(self):

@@ -35,7 +35,7 @@
         "fontWeight": "600",
         "padding": "4px 8px 12px"
        },
-       "componentId": "TextBlock-104",
+       "componentId": "TextBlock-105",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-base",
@@ -70,7 +70,7 @@
             "color": "var(--ink-gray-5)",
             "padding": "12px 8px 4px"
            },
-           "componentId": "TextBlock-99",
+           "componentId": "TextBlock-100",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-sm",
@@ -89,7 +89,7 @@
              "script": "window.location.assign(dataItem.route)"
             }
            },
-           "componentId": "Button-98",
+           "componentId": "Button-99",
            "componentName": "Button",
            "componentProps": {
             "icon": "{{ mini ? dataItem.icon : '' }}",
@@ -100,7 +100,7 @@
            }
           }
          ],
-         "componentId": "div-100",
+         "componentId": "div-101",
          "componentName": "div",
          "mobileStyles": {
           "flex": "1 0 auto",
@@ -109,7 +109,7 @@
          "originalElement": "div"
         }
        ],
-       "componentId": "Repeater-101",
+       "componentId": "Repeater-102",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -124,7 +124,7 @@
        "baseStyles": {
         "color": "var(--ink-red-5)"
        },
-       "componentId": "TextBlock-102",
+       "componentId": "TextBlock-103",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-sm",
@@ -140,7 +140,7 @@
          "script": "mini.value = mini.value ? '' : '1'"
         }
        },
-       "componentId": "Button-103",
+       "componentId": "Button-104",
        "componentName": "Button",
        "componentProps": {
         "icon": "{{ mini ? 'lucide-panel-left-open' : '' }}",
@@ -154,7 +154,7 @@
        }
       }
      ],
-     "componentId": "div-105",
+     "componentId": "div-106",
      "componentName": "div",
      "mobileStyles": {
       "borderRightWidth": "0px",
@@ -205,7 +205,7 @@
           "color": "var(--ink-gray-8)",
           "fontWeight": "600"
          },
-         "componentId": "TextBlock-92",
+         "componentId": "TextBlock-93",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-xl",
@@ -230,7 +230,7 @@
              "script": "call('logout').then(() => window.location.assign('/login'))"
             }
            },
-           "componentId": "Button-93",
+           "componentId": "Button-94",
            "componentName": "Button",
            "componentProps": {
             "label": "Sign out",
@@ -239,12 +239,12 @@
            }
           }
          ],
-         "componentId": "div-94",
+         "componentId": "div-95",
          "componentName": "div",
          "originalElement": "div"
         }
        ],
-       "componentId": "div-96",
+       "componentId": "div-97",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -266,7 +266,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-6)"
          },
-         "componentId": "TextBlock-95",
+         "componentId": "TextBlock-96",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -492,6 +492,18 @@
         },
         {
          "baseStyles": {
+          "color": "var(--ink-amber-6)"
+         },
+         "componentId": "TextBlock-91",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "Next step: {{ part.data?.next_step }}"
+         },
+         "visibilityCondition": "part.data?.next_step"
+        },
+        {
+         "baseStyles": {
           "display": "flex",
           "flexDirection": "row",
           "flexWrap": "wrap",
@@ -555,7 +567,7 @@
          "originalElement": "div"
         },
         {
-         "componentId": "TabButtons-91",
+         "componentId": "TabButtons-92",
          "componentName": "TabButtons",
          "componentProps": {
           "modelValue": {
@@ -1584,7 +1596,7 @@
          "visibilityCondition": "tab === 'Used in'"
         }
        ],
-       "componentId": "div-97",
+       "componentId": "div-98",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -1592,7 +1604,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-106",
+     "componentId": "div-107",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"

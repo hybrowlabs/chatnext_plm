@@ -308,6 +308,12 @@ class TestEngineerApi(FrappeTest):
             self.open_change(state)
             self.assertEqual(self.api.get_change("E1")["can_submit"], offered, state)
 
+    def test_a_draft_part_says_what_comes_next_to_an_engineer(self):
+        self.assertEqual(self.api.get_part("P-B")["next_step"], "Add a BOM")
+        self.assertIsNone(self.api.get_part("P-A")["next_step"])
+        self.frappe.roles = ["PLM Viewer"]
+        self.assertIsNone(self.api.get_part("P-B")["next_step"])
+
     def test_the_part_page_offers_a_change_to_an_engineer_on_a_draft_only(self):
         self.assertTrue(self.api.get_part("P-B")["can_raise_change"])
         self.assertFalse(self.api.get_part("P-A")["can_raise_change"])
