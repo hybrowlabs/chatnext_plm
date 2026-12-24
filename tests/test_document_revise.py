@@ -47,7 +47,7 @@ class TestRevise(unittest.TestCase):
             return doc
 
         frappe.has_permission = has_permission
-        frappe.db = types.SimpleNamespace(get_value=get_value)
+        frappe.db = types.SimpleNamespace(get_value=get_value, get_single_value=lambda *a: 0)
         frappe.new_doc = new_doc
         frappe.get_doc = lambda doctype, name: types.SimpleNamespace(
             add_comment=lambda kind, text: self.notes.append((name, text)))
