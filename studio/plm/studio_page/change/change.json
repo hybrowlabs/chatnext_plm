@@ -772,7 +772,7 @@
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-sm",
-            "text": "{{ change.data?.eco?.eco_type }} \u00b7 {{ change.data?.eco?.state }}"
+            "text": "{{ change.data?.eco?.eco_type }}{{ ['Rejected', 'Cancelled'].includes(change.data?.eco?.state) ? ' \u00b7 ' + change.data.eco.state : '' }}"
            },
            "visibilityCondition": "change.data"
           },
@@ -2293,7 +2293,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:23.753118",
+ "modified": "2027-02-28 00:00:24.014377",
  "name": "change",
  "page_name": "plm-change",
  "page_title": "Change",
