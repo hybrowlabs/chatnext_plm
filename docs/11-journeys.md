@@ -30,7 +30,7 @@ One part, from first design to the supplier's confirmation: who does each step, 
 |---|---|---|---|
 | Mark documents visible to suppliers | Document controller | Document form | — |
 | Share the released revision | Document controller or PLM manager | **Share with Supplier** | the supplier is told |
-| Download and confirm | Supplier | `/plm/supplier` | looks: the confirmation is on the share record |
+| Download and confirm | Supplier | `/plm/supplier` | looks: the document controller's home lists the shares still unconfirmed |
 | Re-share after a new revision | Document controller or PLM manager | *PLM Outdated Supplier Shares* report | looks, then the supplier is told |
 
 ## Looking things up
@@ -44,5 +44,5 @@ Each is a step where work waits until someone happens to look. In order of likel
 1. **An approved change order that does not release itself.** The manager is not told; it appears under "Waiting too long" on `/plm/manager` only after five days.
 2. **A revision or document waiting for release.** Submit for Review tells nobody.
 3. **A new revision of a shared part.** Nobody is prompted to share it again.
-4. **A supplier's confirmation.** The buyer is not told, and no home page lists shares still unconfirmed.
+4. **A supplier's confirmation.** The buyer is not told.
 5. **A change that hits open Work Orders.** The planner is not told.

@@ -141,6 +141,24 @@ class TestDocControlApi(FrappeTest):
         with self.assertRaises(self.frappe.PermissionError):
             self.api.get_unlinked_documents()
 
+    def test_lists_unconfirmed_shares_of_released_parts_oldest_first(self):
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": "R1", "part_number": "P1", "revision": "A", "title": "Bracket", "state": "Released"},
+            {"name": "R2", "part_number": "P2", "revision": "A", "title": "Cover", "state": "Obsolete"}]
+        share = {"user": "s@example.com", "acknowledged": 0, "item_revision": "R1"}
+        self.frappe.tables["PLM Supplier Share"] = [
+            dict(share, name="new", shared_on=NOW.date()),
+            dict(share, name="old", shared_on=OLD[:10]),
+            dict(share, name="confirmed", acknowledged=1, shared_on=OLD[:10]),
+            dict(share, name="replaced", item_revision="R2", shared_on=OLD[:10])]
+        rows = self.api.get_unconfirmed_shares()
+        self.assertEqual([r["name"] for r in rows], ["old", "new"])
+        self.assertEqual((rows[0]["part_number"], rows[0]["revision"]), ("P1", "A"))
+        self.assertEqual(rows[0]["days_waiting"], (NOW - datetime.fromisoformat(OLD[:10])).days)
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_unconfirmed_shares()
+
     def test_force_release_records_who_held_the_lock(self):
         mail = []
         self.frappe.sendmail = lambda **message: mail.append(message)
