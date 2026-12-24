@@ -82,5 +82,13 @@ class TestApi(FrappeTest):
             self.api.get_new_part_options()
 
 
+class TestNextStepNote(unittest.TestCase):
+    def test_the_next_step_is_an_alert(self):
+        note = next(b for b in blocks(page_of("plm-part")) if b["componentName"] == "Alert")
+        self.assertEqual(note["componentProps"],
+                         {"title": "Next step: {{ part.data?.next_step }}", "theme": "amber"})
+        self.assertEqual(note["visibilityCondition"], "part.data?.next_step")
+
+
 if __name__ == "__main__":
     unittest.main()

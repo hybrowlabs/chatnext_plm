@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-29 00:00:00.000000"
+MODIFIED = "2027-01-29 12:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -1062,8 +1062,9 @@ class _Page:
         revise = self.box([self.button("New revision", "solid", NEW_REVISION,
                                        visibilityCondition="part.data?.can_revise")],
                           direction="row")
-        next_up = self.text("Next step: {{ part.data?.next_step }}", color="var(--ink-amber-6)",
-                            visibilityCondition="part.data?.next_step")
+        next_up = self.block("Alert", {"title": "Next step: {{ part.data?.next_step }}",
+                                       "theme": "amber"},
+                             visibilityCondition="part.data?.next_step")
         return [actions, failed, head, next_up, moves, revise,
                 self.tabs("tab", PART_TABS)] + sections
 
