@@ -132,7 +132,7 @@ class TestSchedule(Screen):
                          ["Table", "Gantt", "Calendar"])
 
     def test_the_table_is_a_frappe_ui_list(self):
-        self.assertEqual(len(self.one("List")["componentProps"]["columns"]), 3)
+        self.assertEqual(len(self.one("List")["componentProps"]["columns"]), 5)
         self.assertEqual(self.one("ListRows")["componentProps"]["items"], "{{ schedule.data || [] }}")
 
     def test_the_calendar_is_built_in_and_the_gantt_is_ours(self):
@@ -152,6 +152,11 @@ class TestSchedule(Screen):
 
 class TestSync(Screen):
     name = "plm-sync"
+
+    def test_the_latest_successful_syncs_are_listed_under_the_failures(self):
+        self.assertEqual(self.resources["recent"][0], "chatnext_plm.api.manager.get_recent_syncs")
+        items = [b["componentProps"]["items"] for b in self.all if b["componentName"] == "ListRows"]
+        self.assertEqual(items, ["{{ recent.data || [] }}"])
 
     def test_a_failed_sync_can_be_retried(self):
         self.assertEqual(self.resources["sync"][0], "chatnext_plm.api.manager.get_release_sync")
