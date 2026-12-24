@@ -95,7 +95,7 @@ class TestPartPage(unittest.TestCase):
         self.assertIn("'/plm/part/' + encodeURIComponent(item.parent)", found)
 
     def test_persona_pages_open_parts_here(self):
-        for key, row in (("viewer", "dataItem"), ("engineer", "item")):  # cards, then a table
+        for key, row in (("viewer", "item"), ("engineer", "item")):
             found = " ".join(scripts(page_of(persona.BY_KEY[key].home_page)))
             self.assertIn("'/plm/part/' + encodeURIComponent(%s.name)" % row, found, key)
             self.assertNotIn("'/desk/plm-item-revision/'", found, key)

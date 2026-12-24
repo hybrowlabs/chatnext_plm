@@ -1230,7 +1230,7 @@
                      "componentName": "Badge",
                      "componentProps": {
                       "label": "{{ item.state }}",
-                      "theme": "{{ item.state === 'Rejected' ? 'red' : item.state === 'Draft' ? 'gray' : 'blue' }}",
+                      "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[item.state] || 'gray' }}",
                       "variant": "subtle"
                      }
                     }
@@ -1378,7 +1378,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:02.391218",
+ "modified": "2027-02-28 00:00:03.657200",
  "name": "production_planner_home",
  "page_name": "plm-planner-home",
  "page_title": "Production planner home",

@@ -50,6 +50,7 @@ def _open_review(field):
 
 
 OPEN_CHANGES = "window.location.assign('/%s/changes')" % APP
+OPEN_DOCUMENTS = "window.location.assign('/%s/documents')" % APP
 
 
 def _page_url(path, value):
@@ -74,17 +75,6 @@ def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
         buttons.append(("Open", "ghost", script, None))
     return dict(source=source, title=title, items=items, key=key, heading=heading, meta=meta,
                 empty=empty, buttons=buttons, extra=extra, note=note)
-
-
-def _supplier_parts(title, keep, empty, note, buttons=()):
-    """One group of the supplier's parts, with its count in the title."""
-    items = "parts.data?.filter((p) => %s)" % keep
-    return _listing(
-        "parts", "%s ({{ %s?.length || 0 }})" % (title, items), items, "name",
-        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-        RELEASED_LINE, empty,
-        buttons=list(buttons) + [("Details", "ghost", "selected.value = dataItem.name", None)],
-        extra=("files",), note=note)
 
 
 def _supplier_part():
@@ -119,8 +109,10 @@ def _has_content(cells):
     return "[%s].some((v) => v || v === 0)" % ", ".join(values)
 
 
-STATE_THEME = ("{{ dataItem.state === 'Rejected' ? 'red' : "
-               "dataItem.state === 'Draft' ? 'gray' : 'blue' }}")
+DECISION_THEME = "{{ dataItem.decision === 'Rejected' ? 'red' : 'green' }}"
+STATE_THEME = ("{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', "
+               "'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })"
+               "[dataItem.state] || 'gray' }}")
 
 
 def _sync_failures():
@@ -186,6 +178,35 @@ def _change_table():
         "No change order to show")
 
 
+def _request_table():
+    return _table(
+        "requests", "Change requests", "requests.data",
+        [("Request", "18rem", [_cell("link", "{{ dataItem.name }} {{ dataItem.title }}",
+                                     _page_url("request", "dataItem.name"))]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
+         ("Severity", "6rem", [_cell("text", "{{ dataItem.severity }}")]),
+         ("Raised by", "8rem", [_cell("text", "{{ dataItem.raised_by }}")]),
+         ("Change order", "9rem", [_cell("link", "{{ dataItem.linked_eco }}",
+                                          _page_url("change", "dataItem.linked_eco"),
+                                          "dataItem.linked_eco")])],
+        "No change request to show")
+
+
+def _document_table():
+    return _table(
+        "documents", "Documents", "documents.data",
+        [("Document", "18rem", [_cell("text", "{{ dataItem.name }} {{ dataItem.title }}")]),
+         ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
+         ("Checked out by", "8rem", [_cell("text", "{{ dataItem.held_by }}")]),
+         ("", "10rem", [
+             _cell("link", "Download", "window.open(dataItem.file, '_blank')", "dataItem.file"),
+             _cell("link", "Open", _page_url("document", "dataItem.name"), "dataItem.can_open"),
+             _cell("link", "Open in desk", _go("plm-document", "name"),
+                   "dataItem.can_edit_on_desk")])],
+        "No document to show")
+
+
 def _card(title, source, value):
     return dict(title=title, source=source, value=value)
 
@@ -241,11 +262,15 @@ def _approval_queue(reload):
 
 
 def _decided():
-    return _listing(
-        "decided", "Decided by you", "decided.data", "row", "{{ dataItem.title }}",
-        "{{ dataItem.decision }} on {{ String(dataItem.decided_on || '').slice(0, 10) }} · "
-        "now {{ dataItem.state }}", "You have not decided a change yet",
-        buttons=[("Details", "ghost", _open_review("eco"), None)])
+    table = _table(
+        "decided", "Decided by you", "decided.data",
+        [("Change", "16rem", [_cell("link", "{{ dataItem.eco }} {{ dataItem.title }}",
+                                    _open_review("eco"))]),
+         ("Decision", "7rem", [_cell("badge", "{{ dataItem.decision }}", DECISION_THEME)]),
+         ("When", "7rem", [_cell("text", "{{ String(dataItem.decided_on || '').slice(0, 10) }}")]),
+         ("Your comment", "16rem", [_cell("text", "{{ dataItem.comment || 'None' }}")])],
+        "You have not decided a change yet")
+    return dict(table, key="row")
 
 
 def _variables_for_queue():
@@ -322,6 +347,7 @@ RETRY = _call("admin.retry_sync",
 REPLACED = ("New revision: you confirmed rev {{ dataItem.previous_revision }}",
             "dataItem.previous_revision", "var(--ink-amber-6)")
 CONFIRM = "Confirm I have rev {{ dataItem.revision }}"
+TO_CONFIRM = "parts.data?.find((p) => !p.acknowledged)"
 SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
 
 OPEN_FIRST_READY = ("window.location.assign('/%s/release/' + "
@@ -365,6 +391,101 @@ def _manager_tables():
 
 # Per persona key: a one-line hint, resources {name: (method, params)}, quick actions
 # (label, script, optional visibility; the first is the solid one), number cards and card lists.
+def _supplier_table():
+    """Every part shared with the supplier, the ones still to confirm first."""
+    return _table(
+        "parts", "Your parts", "parts.data?.slice().sort((a, b) => a.acknowledged - b.acknowledged)",
+        [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
+                                  "selected.value = dataItem.name")]),
+         ("Rev", "9rem",
+          [_cell("text", "{{ dataItem.revision }}{{ dataItem.previous_revision "
+                         "? ', replaces ' + dataItem.previous_revision : '' }}")]),
+         ("State", "8rem",
+          [_cell("badge", "{{ dataItem.acknowledged ? 'Confirmed' : 'Confirm' }}",
+                 "{{ dataItem.acknowledged ? 'green' : 'amber' }}")]),
+         ("Shared", "8rem", [_cell("text", "{{ dataItem.shared_on }}")])],
+        "Nothing is shared with you yet")
+
+
+def _doccontrol_tables():
+    part = "{{ dataItem.part_number }} rev {{ dataItem.revision }}"
+    supplier = ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")])
+    waiting = ("Waiting", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")])
+    to_release = _table(
+        "documents", "To release", "documents.data",
+        [("Document", "16rem", [_cell("text", "{{ dataItem.title }}")]),
+         ("Type", "8rem", [_cell("text", "{{ dataItem.doc_type }}")]),
+         ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
+         ("Action", "11rem", [_cell("link", "Review and release", OPEN_DOCUMENT_RELEASE)])],
+        "No draft is ready to release")
+    outdated = _table(
+        "outdated", "Suppliers holding an older revision", "outdated.data",
+        [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} · {{ dataItem.title }}",
+                                  _open_part("current_revision"))]),
+         supplier,
+         ("Has", "8rem", [_cell("text", "{{ dataItem.shared_revision }}")]),
+         ("Action", "11rem", [_cell("link", "Share {{ dataItem.current_revision }}",
+                                    SHARE_CURRENT)])],
+        "Every supplier has the current revision")
+    checkouts = _table(
+        "checkouts", "Checked-out documents", "checkouts.data",
+        [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
+                                      _go("plm-document", "name"))]),
+         ("Held by", "12rem", [_cell("text", "{{ dataItem.checked_out_by }}")]),
+         ("For", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")]),
+         ("Action", "8rem", [_cell("link", "Release lock", _release_lock(DOC_DATA))])],
+        "No document is checked out")
+    share = _go("plm-supplier-share", "name")
+    unconfirmed = _table(
+        "unconfirmed", "Waiting for supplier confirmation", "unconfirmed.data",
+        [("Part", "12rem", [_cell("link", part, share)]), supplier, waiting],
+        "Every supplier has confirmed")
+    unlinked = _table(
+        "unlinked", "Not linked to a part", "unlinked.data",
+        [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
+                                      _go("plm-document", "name"))]),
+         ("Type", "8rem", [_cell("text", "{{ dataItem.doc_type }}")]),
+         ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])],
+        "Every current document is linked to a part")
+    shares = _table(
+        "shares", "All shares", "shares.data",
+        [("Part", "12rem", [_cell("link", part, share)]), supplier,
+         ("State", "9rem", [_cell("badge",
+                                  "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
+                                  "{{ dataItem.acknowledged ? 'green' : 'amber' }}")])],
+        "No part is shared with a supplier")
+    return [to_release, dict(outdated, key="row"), checkouts, unconfirmed, unlinked, shares]
+
+
+def _quality_tables():
+    changes = _table(
+        "summary", "Open quality changes", "summary.data?.open_ecos",
+        [("Change", "16rem", [_cell("link", "{{ dataItem.title }}",
+                                    _page_url("change", "dataItem.name"))]),
+         ("Type", "8rem", [_cell("text", "{{ dataItem.eco_type }}")]),
+         ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])],
+        "No quality change is open")
+    documents = _table(
+        "summary", "Released documents", "summary.data?.released_documents",
+        [("Type", "16rem", [_cell("text", "{{ dataItem.doc_type }}")]),
+         ("Released", "8rem", [_cell("text", "{{ dataItem.n }}")])],
+        "No document is released yet")
+    return [changes, dict(documents, key="doc_type")]
+
+
+def _viewer_table():
+    return _table(
+        "parts", "Released parts", "parts.data",
+        [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
+                                  _open_part("name"))]),
+         ("Rev", "5rem", [_cell("text", "{{ dataItem.revision }}")]),
+         ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", "green")]),
+         ("Unit", "5rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
+         ("Released", "8rem",
+          [_cell("text", "{{ String(dataItem.released_on || '').slice(0, 10) }}")])],
+        "No released part matches")
+
+
 SPECS = {
     "admin": dict(
         hint="See what failed to reach ERPNext and retry it.",
@@ -417,41 +538,14 @@ SPECS = {
                    "unconfirmed": ("doccontrol.get_unconfirmed_shares", None),
                    "unlinked": ("doccontrol.get_unlinked_documents", None),
                    "shares": ("doccontrol.get_shares", None)},
-        actions=[("Open documents", _go("plm-document")),
+        actions=[("Open documents", OPEN_DOCUMENTS),
                  _new("New document", "plm-document"),
                  ("Share a part", "window.location.assign('/%s/share')" % APP),
                  ("Check-outs", "window.location.assign('/%s/checkouts')" % APP)],
         cards=[_card("To release", "documents", "documents.data?.length"),
                _card("To re-share", "outdated", "outdated.data?.length"),
                _card("Stale check-outs", "stale", "stale.data?.value")],
-        lists=[_listing("documents", "To release", "documents.data", "name",
-                        "{{ dataItem.title }}",
-                        "{{ dataItem.doc_type }} · version {{ dataItem.version }}",
-                        "No draft is ready to release",
-                        buttons=[("Review and release", "subtle", OPEN_DOCUMENT_RELEASE, None)]),
-               _listing("outdated", "Suppliers holding an older revision", "outdated.data", "row",
-                        "{{ dataItem.part_number }} · {{ dataItem.title }}",
-                        "{{ dataItem.user }} has {{ dataItem.shared_revision }}",
-                        "Every supplier has the current revision", PART, "current_revision",
-                        buttons=[("Share {{ dataItem.current_revision }}", "subtle",
-                                  SHARE_CURRENT, None)]),
-               _listing("checkouts", "Checked-out documents", "checkouts.data", "name",
-                        "{{ dataItem.title }}",
-                        "{{ dataItem.checked_out_by }} · {{ dataItem.days_waiting }} days",
-                        "No document is checked out", "plm-document",
-                        buttons=[("Release lock", "subtle", _release_lock(DOC_DATA), None)]),
-               _listing("unconfirmed", "Waiting for supplier confirmation", "unconfirmed.data",
-                        "name", "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        "{{ dataItem.user }} · {{ dataItem.days_waiting }} days",
-                        "Every supplier has confirmed", "plm-supplier-share"),
-               _listing("unlinked", "Not linked to a part", "unlinked.data", "name",
-                        "{{ dataItem.title }}", "{{ dataItem.doc_type }} · {{ dataItem.state }}",
-                        "Every current document is linked to a part", "plm-document"),
-               _listing("shares", "All shares", "shares.data", "name",
-                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        "{{ dataItem.user }} · "
-                        "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
-                        "No part is shared with a supplier", "plm-supplier-share")]),
+        lists=_doccontrol_tables()),
     "planner": dict(
         hint="Decide what happens to stock hit by a pending change.",
         resources={"planner": ("planner.get_planner_home", None),
@@ -471,30 +565,17 @@ SPECS = {
         actions=[("All change orders", OPEN_CHANGES)],
         cards=[_card("Open quality changes", "open", "open.data?.value")],
         lists=[_approval_queue(("open", "queue", "summary")),
-               _listing("summary", "Open quality changes", "summary.data?.open_ecos", "name",
-                        "{{ dataItem.title }}",
-                        "{{ dataItem.eco_type }} · {{ dataItem.state }}",
-                        "No quality change is open", CHANGE),
-               _listing("summary", "Released documents", "summary.data?.released_documents",
-                        "doc_type", "{{ dataItem.doc_type }}", "{{ dataItem.n }} released",
-                        "No document is released yet"),
+               *_quality_tables(),
                _decided()]),
     "supplier": dict(
         hint="Download the files shared with you and confirm you received them.",
         resources={"parts": ("supplier.get_shared_parts", None)},
         variables=[("selected", "String", "")],
         detail=_supplier_part(),
-        actions=[],
+        actions=[("Open {{ %s?.part_number }}" % TO_CONFIRM,
+                  "selected.value = %s.name" % TO_CONFIRM, "!selected && %s" % TO_CONFIRM)],
         cards=[],
-        lists=[
-            _supplier_parts(
-                "Needs you", "!p.acknowledged", "Nothing is waiting for you",
-                REPLACED,
-                buttons=[(CONFIRM, "solid", ACKNOWLEDGE, None)]),
-            _supplier_parts(
-                "Confirmed", "p.acknowledged", "No current revision is confirmed yet",
-                ("Confirmed on {{ dataItem.confirmed_on }}", "dataItem.confirmed_on",
-                 "var(--ink-gray-5)"))]),
+        lists=[_supplier_table()]),
     "viewer": dict(
         hint="Find a released part by number or name.",
         resources={"parts": ("viewer.search_parts", {"text": "{{ search }}"})},
@@ -502,10 +583,7 @@ SPECS = {
         search="Search by part number or title",
         actions=[],
         cards=[],
-        lists=[_listing("parts", "Released parts", "parts.data", "name",
-                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        RELEASED_LINE,
-                        "No released part matches", PART)]),
+        lists=[_viewer_table()]),
 }
 
 
@@ -531,9 +609,7 @@ def _found_parts():
          ("Rev", "3rem", [_cell("text", "{{ dataItem.revision }}")]),
          ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Unit", "4rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
-         ("Released", "7rem", [_cell(
-             "text", "{{ dataItem.released_on ? String(dataItem.released_on).slice(0, 10) "
-                     ": 'Not yet' }}")])],
+         ("Released", "7rem", [_cell("text", "{{ dataItem.released || 'Not yet' }}")])],
         "No part matches")
 
 
@@ -1873,7 +1949,7 @@ def _parts_record():
     page = _Page()
     search = page.field("TextInput", "search", placeholder="Search by part number or title",
                         size="lg")
-    blocks = page.shell("engineer", "Parts", "Search by number or title, drafts included.",
+    blocks = page.shell("plm-item-revision", "Parts", "Search by number or title, drafts included.",
                         [search, page.listing(_found_parts())])
     return _record(
         "Parts", "plm-parts", "/parts", blocks,
@@ -1950,10 +2026,20 @@ def _change_record():
 
 def _changes_record():
     page = _Page()
-    blocks = page.shell("plm-eco", "Changes", "The change orders you may read, "
-                        "the most recently changed first.", [page.listing(_change_table())])
+    blocks = page.shell("plm-eco", "Changes", "The change orders and requests you may read, "
+                        "the most recently changed first.",
+                        [page.listing(_change_table()), page.listing(_request_table())])
     return _record("Changes", "plm-changes", "/changes", blocks,
-                   {"changes": ("common.get_changes", None)}, [])
+                   {"changes": ("common.get_changes", None),
+                    "requests": ("common.get_requests", None)}, [])
+
+
+def _documents_record():
+    page = _Page()
+    blocks = page.shell("plm-document", "Documents", "The documents you may read, "
+                        "the most recently changed first.", [page.listing(_document_table())])
+    return _record("Documents", "plm-documents", "/documents", blocks,
+                   {"documents": ("common.get_library_documents", None)}, [])
 
 
 def _sync_log_record():
@@ -2079,7 +2165,7 @@ def files():
             _share_record(), _checkouts_record(),
             _impact_record(), _work_orders_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
-            _compare_record(), _changes_record(), _sync_log_record()] + [
+            _compare_record(), _changes_record(), _sync_log_record(), _documents_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: _stamped(path, record) for path, record in records.items()}

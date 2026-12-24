@@ -30,18 +30,18 @@ Editable source: [design/supplier-home.figcraft](design/supplier-home.figcraft) 
 
 | Screen | Contents | Actions |
 |---|---|---|
-| Home | Count of parts awaiting confirmation; "Needs you" cards; "Confirmed" cards | Download drawing, confirm, open a part |
+| Home | One table of shared parts, the ones to confirm first, with revision, state and date shared | Open a part |
 | Part | Revision notice; one row per shared file with type and size | Download, confirm |
 | Confirmed | Success message; "You are up to date" | Open files |
 | Empty / error | What will appear here and when; a retry | Try again |
 
 ## Flow and states
 
-Buyer shares a released revision → the part appears under "Needs you" → the contact downloads → confirms → the card moves to "Confirmed".
+Buyer shares a released revision → the part appears in the table as "Confirm" → the contact opens it, downloads and confirms → its state becomes "Confirmed".
 
 - Confirming does not require a download first; the contact may already have the file from a colleague.
 - While confirming, the button shows progress and cannot be pressed twice. On failure the card stays and the reason is shown.
-- When a newer revision is released, the old one leaves the list (only Released revisions are served) and the new one arrives under "Needs you" once the buyer shares it.
+- When a newer revision is released, the old one leaves the list (only Released revisions are served) and the new one arrives as "Confirm" once the buyer shares it.
 
 ## Data
 
@@ -61,7 +61,7 @@ Nothing from the change order is shown. The advice under the revision notice is 
 | Part of the design | State |
 |---|---|
 | Cards, download per file, confirm, sign out, empty and error messages | built |
-| "Needs you" / "Confirmed" grouping, each with its count | built |
+| One table, parts to confirm first, with a state badge | built |
 | Part screen (opens in place of the lists, with "Back to all parts") | built, not yet checked on a site |
 | Revision notice (names the revision the supplier had confirmed) and confirmed date | built |
 | File type and size on the part screen | built |

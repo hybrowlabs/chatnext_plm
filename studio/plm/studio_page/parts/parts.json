@@ -120,7 +120,7 @@
              "componentId": "SidebarItem-49",
              "componentName": "SidebarItem",
              "componentProps": {
-              "active": "{{ dataItem.key === 'engineer' }}",
+              "active": "{{ dataItem.key === 'plm-item-revision' }}",
               "icon": "{{ dataItem.icon }}",
               "label": "{{ dataItem.label }}"
              }
@@ -247,7 +247,7 @@
           },
           {
            "baseStyles": {
-            "color": "{{ dataItem.key === 'engineer' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
+            "color": "{{ dataItem.key === 'plm-item-revision' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
             "whiteSpace": "nowrap"
            },
            "componentId": "TextBlock-59",
@@ -658,7 +658,7 @@
                      "componentName": "Badge",
                      "componentProps": {
                       "label": "{{ item.state }}",
-                      "theme": "{{ item.state === 'Rejected' ? 'red' : item.state === 'Draft' ? 'gray' : 'blue' }}",
+                      "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[item.state] || 'gray' }}",
                       "variant": "subtle"
                      }
                     }
@@ -723,7 +723,7 @@
                      "mobileStyles": {
                       "display": "block"
                      },
-                     "visibilityCondition": "[item.released_on ? String(item.released_on).slice(0, 10) : 'Not yet'].some((v) => v || v === 0)"
+                     "visibilityCondition": "[item.released || 'Not yet'].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -733,7 +733,7 @@
                      "componentName": "TextBlock",
                      "componentProps": {
                       "fontSize": "text-sm",
-                      "text": "{{ item.released_on ? String(item.released_on).slice(0, 10) : 'Not yet' }}"
+                      "text": "{{ item.released || 'Not yet' }}"
                      }
                     }
                    ],
@@ -882,7 +882,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:02.466689",
+ "modified": "2027-02-28 00:00:03.988393",
  "name": "parts",
  "page_name": "plm-parts",
  "page_title": "Parts",

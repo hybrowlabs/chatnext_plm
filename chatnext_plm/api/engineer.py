@@ -3,7 +3,8 @@
 import frappe
 from frappe import _
 
-from chatnext_plm.api.guard import SUPERVISORS, require_names, require_roles, session_user
+from chatnext_plm.api.guard import (SUPERVISORS, require_names, require_roles, session_user,
+                                     with_release_dates)
 from chatnext_plm.chatnext_plm import bom_data, part_classes
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import bom as bom_logic
@@ -121,10 +122,10 @@ def _matching(text):
 def search_parts(text=""):
     """Every revision the caller may read, drafts included."""
     require_roles(*ROLES)
-    return frappe.get_list(
+    return with_release_dates(frappe.get_list(
         "PLM Item Revision", or_filters=_matching(text),
         fields=["name", "part_number", "revision", "title", "state", "stock_uom", "released_on"],
-        order_by="modified desc", limit=50)
+        order_by="modified desc", limit=50))
 
 
 @frappe.whitelist()

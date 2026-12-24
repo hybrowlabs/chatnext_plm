@@ -47,6 +47,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 current["compare"] = "part"
                 current.update({"changes": "plm-eco", "sync-log": "admin"})
                 current.update({k: k for links in persona.NAV_PAGES.values() for k, _ in links})
+                current.update({"parts": "plm-item-revision", "documents": "plm-document"})
                 current = current.get(key, key)
                 self.assertEqual(item["componentProps"]["active"],
                                  "{{ dataItem.key === '%s' }}" % current)
@@ -133,8 +134,15 @@ class TestNavigationItems(FrappeTest):
                           readable=("PLM Item Revision", "PLM ECO"))
         self.assertEqual([(i["label"], i["route"]) for i in items],
                          [("Approvals", "/plm/approver"), ("Design", "/plm/engineer"),
-                          ("Parts", "/desk/plm-item-revision"), ("Changes", "/plm/changes")])
+                          ("Parts", "/plm/parts"), ("Changes", "/plm/changes")])
         self.assertEqual([i["key"] for i in items[:2]], ["approver", "engineer"])
+
+    def test_parts_is_the_desk_list_for_roles_the_parts_page_refuses(self):
+        for role, route in (("PLM Manager", "/plm/parts"), ("System Manager", "/plm/parts"),
+                            ("PLM Planner", "/desk/plm-item-revision"),
+                            ("PLM Viewer", "/desk/plm-item-revision")):
+            items = self.menu([role], readable=("PLM Item Revision",))
+            self.assertEqual([i["route"] for i in items if i["label"] == "Parts"], [route], role)
 
     def test_portal_users_get_no_desk_links(self):
         items = self.menu(["PLM Supplier"], "Website User", readable=("PLM Item Revision",))

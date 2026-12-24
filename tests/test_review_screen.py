@@ -58,7 +58,7 @@ class TestReviewersHome(unittest.TestCase):
             page = page_of(persona.BY_KEY[key].home_page)
             found = " ".join(scripts(page))
             self.assertIn(OPEN % "name", found, key)
-            self.assertIn(OPEN % "eco", found, key)
+            self.assertIn("'/plm/review/' + encodeURIComponent(item.eco)", found, key)  # a table row
             self.assertIn("decided.data", repeaters(page), key)
             for script in scripts(page):
                 if "approver.decide" in script:

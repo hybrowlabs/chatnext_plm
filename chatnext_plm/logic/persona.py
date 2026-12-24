@@ -5,7 +5,7 @@
 Nothing here imports frappe; the whitelisted API modules feed it plain dicts.
 """
 from collections import namedtuple
-from datetime import datetime
+from datetime import date, datetime
 from html.parser import HTMLParser
 
 from chatnext_plm.logic.eco_logic import current_rows, waiting_since
@@ -35,6 +35,8 @@ BY_ROLE = {p.role: p for p in PERSONAS}
 
 ECO_OPEN_STATES = ("Submitted", "In Approval", "Approved")
 DECISIONS = ("Approved", "Rejected")
+# Not strftime: its month names follow the server's locale.
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
 def page_route(p):
@@ -69,8 +71,13 @@ NAV_ICONS = {"stuck": "lucide-triangle-alert", "schedule": "lucide-calendar-days
 NAV_LISTS = (("Parts", "PLM Item Revision"), ("BOMs", "PLM BOM"), ("Changes", "PLM ECO"),
              ("Documents", "PLM Document"))
 
-# The lists that have a page of their own in the app.
-APP_LISTS = {"PLM ECO": "/%s/changes" % STUDIO_APP_ROUTE}
+# Pass every role guard.
+SUPERVISORS = ("PLM Administrator", "PLM Manager", "System Manager")
+
+# The lists that have a page of their own in the app, and the roles it serves (None: everyone).
+APP_LISTS = {"PLM ECO": ("/%s/changes" % STUDIO_APP_ROUTE, None),
+             "PLM Document": ("/%s/documents" % STUDIO_APP_ROUTE, None),
+             "PLM Item Revision": ("/%s/parts" % STUDIO_APP_ROUTE, ("PLM Engineer",) + SUPERVISORS)}
 
 
 def navigation(roles, desk_doctypes):
@@ -89,12 +96,18 @@ def navigation(roles, desk_doctypes):
     for label, doctype in NAV_LISTS:
         if doctype in desk_doctypes:
             slug = doctype.lower().replace(" ", "-")
-            items.append({"key": slug, "label": label,
-                          "route": APP_LISTS.get(doctype, "/desk/" + slug),
+            items.append({"key": slug, "label": label, "route": _list_route(roles, doctype, slug),
                           "icon": NAV_ICONS[doctype]})
     if len(items) > pages_listed:
         items[pages_listed]["heading"] = "Library"
     return items
+
+
+def _list_route(roles, doctype, slug):
+    route, served = APP_LISTS.get(doctype, (None, None))
+    if route and (served is None or has_any_role(roles, served)):
+        return route
+    return "/desk/" + slug
 
 
 def resolve_persona(roles):
@@ -161,6 +174,15 @@ def _dt(v):
     if isinstance(v, datetime):
         return v
     return datetime.fromisoformat(str(v).replace(" ", "T"))
+
+
+def short_date(value, today):
+    """"24 Dec" for a stored date or time, with the year when it is not today's."""
+    if not value:
+        return ""
+    day = date.fromisoformat(str(value)[:10])
+    text = "%d %s" % (day.day, MONTHS[day.month - 1])
+    return text if day.year == today.year else "%s %d" % (text, day.year)
 
 
 def days_between(since, now):

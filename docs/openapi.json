@@ -362,6 +362,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.common.get_library_documents": {
+   "post": {
+    "operationId": "chatnext_plm.api.common.get_library_documents",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The documents the caller may read, the most recently changed first.",
+    "tags": [
+     "api.common"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.common.get_my_home": {
    "post": {
     "operationId": "chatnext_plm.api.common.get_my_home",
@@ -397,6 +417,26 @@
      }
     },
     "summary": "The menu shown on every persona page, limited to what the caller may open.",
+    "tags": [
+     "api.common"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.common.get_requests": {
+   "post": {
+    "operationId": "chatnext_plm.api.common.get_requests",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The change requests the caller may read, the most recently changed first.",
     "tags": [
      "api.common"
     ]
@@ -1062,6 +1102,76 @@
      }
     },
     "summary": "What the form that raises a change for a revision needs.",
+    "tags": [
+     "api.engineer"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.engineer.get_class_attributes": {
+   "post": {
+    "operationId": "chatnext_plm.api.engineer.get_class_attributes",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "part_class": {}
+        },
+        "required": [
+         "part_class"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What a part of this class can be given, its own and inherited attributes.",
+    "tags": [
+     "api.engineer"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.engineer.get_compare": {
+   "post": {
+    "operationId": "chatnext_plm.api.engineer.get_compare",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "item_revision": {}
+        },
+        "required": [
+         "item_revision"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The BOM of a revision against the previous revision's, with the files of both.",
     "tags": [
      "api.engineer"
     ]
