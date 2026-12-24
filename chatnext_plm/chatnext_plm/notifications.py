@@ -21,6 +21,15 @@ def _send(**message):
 		frappe.log_error(title="PLM notification failed: %s" % message.get("reference_name"))
 
 
+def tell_holder(document, title, holder):
+	"""Say that someone else ended this user's check-out of a PLM Document."""
+	if not holder or holder == frappe.session.user:
+		return
+	subject = notify.check_out_ended_subject(document, title, frappe.session.user)
+	_send(recipients=[holder], subject=subject, message=subject,
+		reference_doctype="PLM Document", reference_name=document)
+
+
 def users_by_role(roles):
 	out = {}
 	for role in {r for r in roles if r}:

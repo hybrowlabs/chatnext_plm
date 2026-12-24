@@ -63,6 +63,26 @@ class TestShareIntegrity(FrappeTest):
             with self.assertRaises(self.frappe.ValidationError):
                 doc.validate()
 
+    def test_a_part_is_shared_with_a_supplier_only_once(self):
+        self.frappe.tables["PLM Supplier Share"] = [
+            {"name": "SH-1", "user": "s@example.com", "item_revision": "P-A"}]
+        again = self.share(name="SH-2")
+        again["_before"] = None
+        moved = self.share(name="SH-2")
+        moved["_before"] = Row(moved["_before"], item_revision="P-B")
+        for doc in (again, moved):
+            with self.assertRaises(self.frappe.ValidationError):
+                doc.validate()
+        self.share(name="SH-1").validate()
+        other = self.share(name="SH-2", user="other@example.com")
+        other["_before"] = None
+        other.validate()
+
+    def test_an_existing_duplicate_stays_editable(self):
+        self.frappe.tables["PLM Supplier Share"] = [
+            {"name": n, "user": "s@example.com", "item_revision": "P-A"} for n in ("SH-1", "SH-2")]
+        self.share(name="SH-2", notes="kept").validate()
+
     def test_an_old_share_stays_editable_after_the_role_is_gone(self):
         self.frappe.tables["roles"]["s@example.com"] = []
         self.share(notes="kept").validate()

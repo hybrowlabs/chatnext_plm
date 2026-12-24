@@ -89,7 +89,7 @@ Child `PLM ECO Item`: item_revision_from (→ PLM Item Revision), item_revision_
 
 Child `PLM ECO Approval`: approver_role (→ Role), user (→ User), decision (Select: Pending / Approved / Rejected), comment (Small Text), decided_on (Datetime).
 
-`PLM ECO Type` (master, named by `type_name`): approver_roles (child table `PLM ECO Type Role`, one Role link per row), requires_impact_analysis (Check), auto_release (Check): when the last approval lands, a background job releases the ECO with the normal checks. If it is blocked, or effective_date is in the future, the ECO stays Approved with a comment saying why.
+`PLM ECO Type` (master, named by `type_name`): approver_roles (child table `PLM ECO Type Role`, one Role link per row), requires_impact_analysis (Check), auto_release (Check): when the last approval lands, a background job releases the ECO with the normal checks. If it is blocked, or effective_date is in the future, the ECO stays Approved with a comment saying why. A daily job releases it once effective_date arrives; a release that failed is not retried.
 
 ## PLM Sync Log
 
