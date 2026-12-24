@@ -70,7 +70,7 @@ class TestAdoption(unittest.TestCase):
         p = adoption.plan_adoption(
             [item("FG-1"), item("RAW-1")],
             [bom("B1", "FG-1", [("RAW-1", 1)], is_default=1), bom("B2", "FG-1", [("RAW-1", 2)])])
-        self.assertEqual([(b["name"], b["erpnext_bom"]) for b in p["boms"]], [("BOM-FG-1-A-MFG", "B1")])
+        self.assertEqual([(b["name"], b["erpnext_bom"]) for b in p["boms"]], [("BOM-FG-1-A-MBOM", "B1")])
         self.assertEqual(p["boms"][0]["lines"][0]["component_type"], "PLM Item Revision")
 
     def test_existing_part_and_existing_bom_are_not_duplicated(self):

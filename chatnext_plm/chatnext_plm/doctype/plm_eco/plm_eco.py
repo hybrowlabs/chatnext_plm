@@ -70,7 +70,7 @@ class PLMECO(Document):
 		picked = [r.get(f) for r in rows for f in ("bom_from", "bom_to") if r.get(f)]
 		boms = frappe.get_all(
 			"PLM BOM", or_filters={"item_revision": ["in", sorted(names)], "name": ["in", picked or [""]]},
-			fields=["name", "item_revision", "state", "bom_type"],
+			fields=["name", "item_revision", "state", "bom_type", "plant"],
 		)
 		for row, (bom_from, bom_to) in zip(self.affected_items, eco_release.affected_boms(rows, boms)):
 			row.bom_from, row.bom_to = bom_from, bom_to
@@ -233,7 +233,7 @@ class PLMECO(Document):
 		boms = {
 			b.name: dict(b)
 			for b in frappe.get_all(
-				"PLM BOM", filters={"name": ["in", list(bom_names)]}, fields=["name", "state", "bom_type"])
+				"PLM BOM", filters={"name": ["in", list(bom_names)]}, fields=["name", "state", "bom_type", "plant"])
 		}
 		return rows, eco_release.plan_release(self.name, rows, revisions, boms)
 

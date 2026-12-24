@@ -50,12 +50,13 @@ Child `PLM Document Link`: document (→ PLM Document), usage (Select: Primary, 
 
 ## PLM BOM
 
-Naming: `BOM-{item_revision}-{type code}`, with `MFG` or `ENG` (the revision name already carries part number and revision). BOMs named before the type code keep their names. A revision holds at most one BOM of each type, and the type cannot be changed afterwards. There is no plant field.
+Naming: `BOM-{item_revision}-{type code}`, with `-{plant}` added when a plant is set (the revision name already carries part number and revision). Type codes: `MBOM` Manufacturing, `EBOM` Engineering, `SBOM` Service, `SWBOM` Software, `PBOM` Process. Earlier BOMs keep their names, including those ending `-MFG` and `-ENG`. A revision holds at most one BOM for each type and plant, so at most one of them can be Released. Type and plant cannot be changed afterwards. Only a Manufacturing (or untyped) BOM without a plant becomes the ERPNext default BOM.
 
 | Field | Type | Notes |
 |---|---|---|
 | item_revision | → PLM Item Revision, reqd | The parent assembly. |
-| bom_type | Select | Manufacturing / Engineering. |
+| bom_type | Select | Manufacturing / Engineering / Service / Software / Process. |
+| plant | → Warehouse | Optional. Blank means all plants. |
 | quantity | Float | Default 1. |
 | state | Select | Lifecycle states. |
 | lines | Table → PLM BOM Line | |
