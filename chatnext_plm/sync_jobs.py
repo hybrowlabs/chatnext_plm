@@ -94,7 +94,9 @@ def retry_due_syncs():
 	for doctype in SYNCED_DOCTYPES:
 		records = frappe.get_all(
 			doctype,
-			filters={"sync_status": ["in", list(sync_queue.RETRYABLE)]},
+			# Spent records stay Failed until a manual retry; left in, they would fill the page.
+			filters={"sync_status": ["in", list(sync_queue.RETRYABLE)],
+			         "sync_attempts": ["<", sync_queue.MAX_ATTEMPTS]},
 			fields=["name", "sync_status", "sync_attempts", "last_sync_attempt"],
 			limit=500,
 		)
@@ -104,12 +106,12 @@ def retry_due_syncs():
 
 @frappe.whitelist()
 def retry_sync(doctype, name):
-	"""Manager action: re-queue a Failed object and run it in the background."""
+	"""Manager action: queue a failed or never-synced release and run it in the background."""
 	if doctype not in SYNCED_DOCTYPES:
 		frappe.throw("Not a synced DocType")
 	frappe.has_permission(doctype, "write", name, throw=True)
-	status = frappe.db.get_value(doctype, name, "sync_status")
-	values = sync_queue.manual_retry(status, frappe.get_roles())
+	row = frappe.db.get_value(doctype, name, ["sync_status", "state"], as_dict=True)
+	values = sync_queue.manual_retry(row.sync_status, frappe.get_roles(), row.state)
 	frappe.db.set_value(doctype, name, values)
 	frappe.enqueue(run_one, doctype=doctype, name=name, enqueue_after_commit=True)
 	return values["sync_status"]

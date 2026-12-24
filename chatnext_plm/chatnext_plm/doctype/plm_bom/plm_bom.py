@@ -36,9 +36,15 @@ class PLMBOM(Document):
 	def _check_lines(self):
 		if not self.lines:
 			frappe.throw(_("A BOM needs at least one line"))
+		# A retired BOM is let through, so that an old bad value does not block retiring it.
+		retiring = self.state in ("Obsolete", "Cancelled")
+		if not retiring and float(self.quantity or 0) <= 0:
+			frappe.throw(_("The BOM quantity must be greater than zero"))
 		for l in self.lines:
 			if (l.qty or 0) <= 0:
 				frappe.throw(_("Row {0}: quantity must be greater than zero").format(l.idx))
+			if not retiring and float(l.scrap_percent or 0) < 0:
+				frappe.throw(_("Row {0}: scrap cannot be negative").format(l.idx))
 			if l.component_type == "PLM Item Revision" and l.component == self.item_revision:
 				frappe.throw(_("Row {0}: a BOM cannot contain its own item revision").format(l.idx))
 
@@ -194,7 +200,8 @@ def explode(name, qty=1):
 	doc = frappe.get_doc("PLM BOM", name)
 	doc.check_permission("read")
 	states = bom_data.readable(bom_data.ACTIVE_STATES)
-	structure = bom_data.load_structure(states=states, extra={doc.item_revision: [l.as_dict() for l in doc.lines]})
+	structure = bom_data.load_structure(states=states, extra={
+		doc.item_revision: bom_logic.per_unit([l.as_dict() for l in doc.lines], doc.quantity)})
 	try:
 		return bom_logic.explode(structure, doc.item_revision, float(qty))
 	except bom_logic.BOMCycleError as e:

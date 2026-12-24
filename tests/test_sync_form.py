@@ -20,7 +20,7 @@ const [script, scenario] = process.argv.slice(1);
 // The desk puts a headline without any tag in as plain text, so entities would show literally.
 const shown = (h) => /<[a-z][^>]*>/i.test(h)
   ? h.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">") : h;
-const { doctype, status, dirty = false, roles = [], loads = 1 } = JSON.parse(scenario);
+const { doctype, status, state, dirty = false, roles = [], loads = 1 } = JSON.parse(scenario);
 const seen = { buttons: [], calls: [], headlines: [], messages: [], reloads: 0 };
 const handlers = {};
 global.__ = (text, args) => text.replace("{0}", args ? args[0] : "");
@@ -33,7 +33,7 @@ global.frappe = {
 };
 const clicks = [];
 const frm = {
-  doctype, fields_dict: {}, set_query: () => {}, set_df_property: () => {}, doc: { name: "X-1", sync_status: status, sync_error: "No <group>" },
+  doctype, fields_dict: {}, set_query: () => {}, set_df_property: () => {}, doc: { name: "X-1", state, sync_status: status, sync_error: "No <group>" },
   is_new: () => false, is_dirty: () => dirty,
   reload_doc: () => { seen.reloads += 1; },
   dashboard: { set_headline: (h) => seen.headlines.push(shown(h)) },
@@ -63,9 +63,18 @@ class TestSyncForm(unittest.TestCase):
                                               {"doctype": doctype, "name": "X-1"}]])
             self.assertEqual(seen["reloads"], 1)
 
+    def test_manager_syncs_a_release_that_was_never_sent(self):
+        for doctype in DOCTYPES:
+            seen = self.run_form(doctype=doctype, status="Not Synced", state="Released",
+                                 roles=["PLM Manager"])
+            self.assertEqual(seen["buttons"], ["Sync to ERPNext"], doctype)
+            self.assertEqual(seen["calls"], [["chatnext_plm.sync_jobs.retry_sync",
+                                              {"doctype": doctype, "name": "X-1"}]])
+
     def test_no_button_where_the_server_would_refuse(self):
         for scenario in ({"status": "Synced", "roles": ["PLM Manager"]},
-                         {"status": "Failed", "roles": ["PLM Engineer"]}):
+                         {"status": "Failed", "roles": ["PLM Engineer"]},
+                         {"status": "Not Synced", "state": "Draft", "roles": ["PLM Manager"]}):
             self.assertEqual(self.run_form(doctype="PLM BOM", **scenario)["buttons"], [], scenario)
 
     def test_unsaved_changes_are_not_thrown_away(self):

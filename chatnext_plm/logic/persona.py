@@ -48,6 +48,12 @@ def role_home_page_map():
 NAV_LABELS = {"admin": "Admin", "manager": "Manage", "approver": "Approvals", "engineer": "Design",
               "doccontrol": "Document control", "planner": "Planning", "quality": "Quality",
               "supplier": "Shared with me", "viewer": "Find parts"}
+NAV_ICONS = {"admin": "lucide-settings", "manager": "lucide-chart-gantt",
+             "approver": "lucide-circle-check", "engineer": "lucide-pencil-ruler",
+             "doccontrol": "lucide-files", "planner": "lucide-calendar", "quality": "lucide-shield-check",
+             "supplier": "lucide-share-2", "viewer": "lucide-search",
+             "PLM Item Revision": "lucide-package", "PLM BOM": "lucide-list-tree",
+             "PLM ECO": "lucide-git-pull-request-arrow", "PLM Document": "lucide-file-text"}
 # Record lists every page links to, for desk users who may read them.
 NAV_LISTS = (("Parts", "PLM Item Revision"), ("BOMs", "PLM BOM"), ("Changes", "PLM ECO"),
              ("Documents", "PLM Document"))
@@ -56,11 +62,13 @@ NAV_LISTS = (("Parts", "PLM Item Revision"), ("BOMs", "PLM BOM"), ("Changes", "P
 def navigation(roles, desk_doctypes):
     """The app menu: the persona pages the roles give, then the desk lists in desk_doctypes."""
     own = sorted((BY_ROLE[r] for r in set(roles) if r in BY_ROLE), key=lambda p: (p.priority, p.key))
-    items = [{"key": p.key, "label": NAV_LABELS[p.key], "route": page_route(p)} for p in own]
+    items = [{"key": p.key, "label": NAV_LABELS[p.key], "route": page_route(p),
+              "icon": NAV_ICONS[p.key]} for p in own]
     for label, doctype in NAV_LISTS:
         if doctype in desk_doctypes:
             slug = doctype.lower().replace(" ", "-")
-            items.append({"key": slug, "label": label, "route": "/desk/" + slug})
+            items.append({"key": slug, "label": label, "route": "/desk/" + slug,
+                          "icon": NAV_ICONS[doctype]})
     return items
 
 
