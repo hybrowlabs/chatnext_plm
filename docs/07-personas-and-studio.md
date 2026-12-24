@@ -115,7 +115,7 @@ No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review
 ```
 Flow: open impact table -> inspect WOs and stock per affected item -> set stock disposition on ECO line (Use as is / Rework / Scrap).
 Reads: PLM ECO, PLM ECO Item, Released PLM BOM, ERPNext Work Order, Bin (read-only). Writes: `disposition_of_stock` on PLM ECO Item only (permlevel 1).
-API: `chatnext_plm.api.planner.get_impact_table`, `get_upcoming_releases` (open ECOs with an effective date, earliest first), `set_disposition`.
+API: `chatnext_plm.api.planner.get_impact_table`, `get_upcoming_releases` (open ECOs with an effective date, earliest first), `set_disposition`. For the screens of docs/12: `get_planner_home` (counts per kind and the affected lines), `get_impact(eco)` (stock by warehouse and open Work Orders with quantities) and `get_old_bom_work_orders` (the rows of the superseded BOM report). Work Orders are listed only if the user also holds an ERPNext role that can read them.
 
 ## 5. Quality manager
 
