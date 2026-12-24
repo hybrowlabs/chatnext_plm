@@ -137,6 +137,11 @@ frappe.ui.form.on("PLM Document", {
 					), __("Actions"));
 			}
 		}
+		if (frm.doc.state === "Released" && frappe.model.can_create("PLM Document")) {
+			frm.add_custom_button(__("Revise"), () =>
+				frm.call("revise").then(({ message }) => frappe.set_route("Form", "PLM Document", message))
+			);
+		}
 		if (frm.doc.state === "Released" && canRelease) {
 			frm.add_custom_button(__("Make Obsolete"), () =>
 					frappe.confirm(__("Make this document obsolete? This cannot be undone from the form."), () =>

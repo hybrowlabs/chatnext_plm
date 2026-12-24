@@ -12,7 +12,7 @@ from chatnext_plm.logic import document_control as dc
 MANAGER_ROLES = {"PLM Manager", "PLM Administrator", "System Manager"}
 RELEASE_ROLES = {"PLM Manager", "PLM Document Controller", "PLM Administrator", "System Manager"}
 # Fields only the lifecycle methods below may change.
-PROTECTED = ("state", "checked_out_by", "checked_out_on", "version", "file")
+PROTECTED = ("state", "checked_out_by", "checked_out_on", "version", "file", "supersedes")
 VERSION_FIELDS = ("version", "file", "checked_in_by", "comment", "cad_summary")
 
 
@@ -36,6 +36,8 @@ class PLMDocument(Document):
             self.version = 0
             self.file = None
             self.versions = []
+            if not self.flags.plm_internal:
+                self.supersedes = None  # only Revise links a successor
             return
         self._guard_changes()
 
@@ -124,6 +126,29 @@ class PLMDocument(Document):
             frappe.throw(_(str(e)))
         self.state = "Released"
         self._save_internal()
+        if self.get("supersedes"):
+            frappe.get_doc("PLM Document", self.supersedes).add_comment(
+                "Info", _("Superseded by {0}, now Released.").format(self.name))
+
+    @frappe.whitelist()
+    def revise(self):
+        """Start a Draft successor of a Released document and return its name."""
+        self.check_permission("write")
+        frappe.has_permission("PLM Document", "create", throw=True)
+        if self.state != "Released":
+            frappe.throw(_("Only Released documents can be revised."))
+        # Holds off a second Revise of this document until this one is committed.
+        frappe.db.get_value("PLM Document", self.name, "name", for_update=True)
+        successor = frappe.db.get_value(
+            "PLM Document", {"supersedes": self.name, "state": ["!=", "Obsolete"]}, "name")
+        if successor:
+            frappe.throw(_("{0} already revises this document.").format(successor))
+        doc = frappe.new_doc("PLM Document")
+        doc.update({field: self.get(field) for field in ("doc_number", "title", "doc_type", "description")})
+        doc.supersedes = self.name
+        doc.flags.plm_internal = True
+        doc.insert()
+        return doc.name
 
     @frappe.whitelist()
     def make_obsolete(self):

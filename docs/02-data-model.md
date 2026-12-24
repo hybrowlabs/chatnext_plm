@@ -36,6 +36,7 @@ Rules: unique (part_number, revision); only one *Released* revision per part num
 |---|---|---|
 | doc_number | Data | Business document number. The record name is `PLMDOC-#####`. |
 | description | Text Editor | |
+| supersedes | Link PLM Document | Read-only, set by **Revise** on a Released document; one successor that is not Obsolete at a time. |
 | checked_out_on | Datetime | Set with `checked_out_by`; used to detect stale check-outs. |
 | title | Data | |
 | doc_type | Select | Drawing, Specification, Procedure, Other. |
