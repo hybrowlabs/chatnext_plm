@@ -13,6 +13,7 @@ import math
 
 from chatnext_plm.logic.bom_types import takes_default
 from chatnext_plm.logic.bom import BOMCycleError
+from chatnext_plm.logic.numbers import quantity
 
 SYNC_STATUSES = ("Not Synced", "Queued", "Synced", "Failed")
 
@@ -85,7 +86,7 @@ def plan_item_obsolete(item, newer_released_exists, open_work_orders=0, stock_qt
     if open_work_orders:
         blockers.append("%d open Work Order(s) use this item" % open_work_orders)
     if stock_qty and stock_qty > 0:
-        blockers.append("%s unit(s) on hand" % _num(stock_qty))
+        blockers.append("%s unit(s) on hand" % quantity(stock_qty))
     if blockers:
         return {"action": "blocked", "values": {}, "blockers": blockers}
     if item.get("disabled"):
@@ -94,10 +95,6 @@ def plan_item_obsolete(item, newer_released_exists, open_work_orders=0, stock_qt
 
 
 REFERENCE_ONLY, ADJUST_QTY = "Reference Only", "Adjust Qty"
-
-
-def _num(v):
-    return ("%g" % v)
 
 
 def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previous_bom=None,

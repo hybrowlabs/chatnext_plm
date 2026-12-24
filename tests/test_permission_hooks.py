@@ -21,7 +21,7 @@ def _load(roles, user="u@example.com"):
     fr.get_hooks = lambda name: []
     sys.modules["frappe"] = fr
     sys.modules.pop("chatnext_plm.extensions", None)
-    vars(sys.modules["chatnext_plm"]).pop("extensions", None)
+    vars(importlib.import_module("chatnext_plm")).pop("extensions", None)
     sys.modules.pop("chatnext_plm.permissions", None)
     return importlib.import_module("chatnext_plm.permissions")
 

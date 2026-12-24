@@ -10,6 +10,7 @@ from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
     plm_superseded_bom_work_orders as old_bom_report,
 )
 from chatnext_plm.logic import eco_logic, persona
+from chatnext_plm.logic.numbers import quantity
 from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
 
 ROLES = ("PLM Planner",)
@@ -134,8 +135,8 @@ def _where(item):
               for w in item["work_orders"]]
     part = "%s rev %s" % (item["item_code"], item["revision"])
     return [{"key": "%s %s" % (item["row"], where), "part": part, "where": where,
-             "quantity": "%g %s" % (quantity, item["uom"] or ""), "detail": detail}
-            for where, quantity, detail in found]
+             "quantity": "%s %s" % (quantity(qty), item["uom"] or ""), "detail": detail}
+            for where, qty, detail in found]
 
 
 @frappe.whitelist()
