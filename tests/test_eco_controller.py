@@ -14,7 +14,7 @@ CONTROLLER = "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco"
 STUBBED = ("frappe", "frappe.model", "frappe.model.document", "frappe.utils",
            CONTROLLER, "chatnext_plm.api.approver", "chatnext_plm.api.guard",
            "chatnext_plm.api.manager",
-           "chatnext_plm.chatnext_plm.bom_data")
+           "chatnext_plm.chatnext_plm.bom_data", "chatnext_plm.chatnext_plm.impact")
 
 
 class _Throw(Exception):
@@ -40,6 +40,11 @@ class TestECOGuards(unittest.TestCase):
             __setattr__ = dict.__setitem__
 
         frappe.flags = _Flags()
+        frappe.db = types.SimpleNamespace(get_value=lambda *a, **k: None)
+        # ``from package import impact`` would otherwise reuse one bound to another stub.
+        package = sys.modules.get("chatnext_plm.chatnext_plm")
+        if package is not None and hasattr(package, "impact"):
+            del package.impact
         frappe.whitelist = lambda *a, **k: (lambda f: f)
 
         def throw(msg, *a, **k):
