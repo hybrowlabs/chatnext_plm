@@ -111,8 +111,11 @@ def download(document):
 def acknowledge(share):
     require_roles(*ROLES)
     user = session_user()
-    row = frappe.db.get_value("PLM Supplier Share", share, ["name", "user", "acknowledged"], as_dict=True)
-    if not row or not persona.can_supplier_acknowledge(row, user):
+    row = frappe.db.get_value("PLM Supplier Share", share,
+                              ["name", "user", "item_revision", "acknowledged"], as_dict=True)
+    # Only what the supplier's page lists can be confirmed.
+    if (not row or not persona.can_supplier_acknowledge(row, user)
+            or frappe.db.get_value("PLM Item Revision", row["item_revision"], "state") != "Released"):
         frappe.throw("Not permitted", frappe.PermissionError)
     frappe.db.set_value("PLM Supplier Share", share, {"acknowledged": 1, "acknowledged_on": now()})
     from chatnext_plm.chatnext_plm import notifications

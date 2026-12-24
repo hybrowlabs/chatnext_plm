@@ -145,8 +145,14 @@ def get_bom(item_revision):
     titles = {r["name"]: r["title"] for r in frappe.get_list(
         "PLM Item Revision", filters={"name": ["in", [l["component"] for l in lines] or [""]]},
         fields=["name", "title"])}
+    items = [l["component"] for l in lines if l["component_type"] == "Item"]
+    # get_all: PLM roles have no Item permission. Only the name is read, and only for
+    # codes on a BOM this user may read, which already shows the code.
+    names = {r["name"]: r["item_name"] for r in frappe.get_all(
+        "Item", filters={"name": ["in", items or [""]]}, fields=["name", "item_name"])}
     for line in lines:
-        line["title"] = titles.get(line["component"])
+        source = names if line["component_type"] == "Item" else titles
+        line["title"] = source.get(line["component"])
     previous = _bom_of(revision.get("previous_revision"), bom)
     changes = []
     if name and previous:

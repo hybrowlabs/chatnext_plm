@@ -58,6 +58,23 @@ class TestItemSync(unittest.TestCase):
         self.assertEqual(p["values"], {"disabled": 0})
 
 
+class TestItemWeight(unittest.TestCase):
+    def test_a_mass_is_sent_in_kg(self):
+        values = sync.plan_item_sync(rev(mass_kg=1.5))["values"]
+        self.assertEqual((values["weight_per_unit"], values["weight_uom"]), (1.5, "Kg"))
+
+    def test_a_changed_mass_updates_the_item_once(self):
+        item = sync.plan_item_sync(rev(mass_kg=1.5))["values"]
+        self.assertEqual(sync.plan_item_sync(rev(mass_kg=1.5), item)["action"], "noop")
+        self.assertEqual(sync.plan_item_sync(rev(mass_kg=2), item)["values"], {"weight_per_unit": 2})
+
+    def test_no_mass_leaves_the_weight_of_the_item(self):
+        item = dict(sync.plan_item_sync(rev())["values"], weight_per_unit=3, weight_uom="Gram")
+        values = sync.plan_item_sync(rev(mass_kg=0))["values"]
+        self.assertFalse({"weight_per_unit", "weight_uom"} & set(values))
+        self.assertEqual(sync.plan_item_sync(rev(mass_kg=0), item)["action"], "noop")
+
+
 class TestObsolete(unittest.TestCase):
     item = {"disabled": 0}
 

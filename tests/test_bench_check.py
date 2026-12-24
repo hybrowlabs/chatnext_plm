@@ -1,11 +1,17 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 """The bench check (#324): what can be verified without a bench."""
+import contextlib
 import importlib.util
+import io
+import os
 import pathlib
 import py_compile
 import subprocess
+import sys
+import types
 import unittest
+from unittest import mock
 
 from chatnext_plm.logic import cad, persona
 from tests.fake_frappe import FrappeTest
@@ -108,6 +114,52 @@ class TestPersonaPages(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "did not call chatnext_plm.api.viewer.search_parts"):
             self.check.check_page(FakePage([], 200), "http://x", "/plm/viewer",
                                   ["chatnext_plm.api.viewer.search_parts"], seconds=0)
+
+
+class FakeContext:
+    """As Playwright: the context behind ``browser.new_page()`` takes no second page."""
+
+    def __init__(self, owned=False):
+        self.owned, self.pages = owned, 0
+
+    def new_page(self):
+        if self.owned and self.pages:
+            raise RuntimeError("Please use browser.new_context()")
+        self.pages += 1
+        login = type("Response", (), {"ok": True})
+        request = type("Request", (), {"post": lambda self, url, form: login()})
+        return type("Page", (), {"context": self, "request": request()})()
+
+
+class FakeBrowser:
+    def new_context(self):
+        return FakeContext()
+
+    def new_page(self):
+        return FakeContext(owned=True).new_page()
+
+    def close(self):
+        pass
+
+
+class TestBrowserSession(unittest.TestCase):
+    def test_every_persona_page_opens_in_the_signed_in_context(self):
+        chromium = type("Chromium", (), {"launch": lambda self, **options: FakeBrowser()})
+        playwright = type("Playwright", (), {"chromium": chromium()})()
+        api = types.ModuleType("playwright.sync_api")
+        api.sync_playwright = lambda: contextlib.nullcontext(playwright)
+        check = viewer()
+        opened = []
+        check.wait_for_server = check.check_viewer = check.check_large_download = lambda *args: None
+        check.document_name = lambda *args: "DOC"
+        check.check_page = lambda page, base, route, methods: opened.append(page.context)
+        with mock.patch.dict(sys.modules, {"playwright": types.ModuleType("playwright"),
+                                           "playwright.sync_api": api}), \
+                mock.patch.dict(os.environ, {"ADMIN_PASSWORD": "synthetic"}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            check.main("http://x")
+        self.assertEqual(len(opened), len(list(check.fixed_pages())))
+        self.assertEqual(len(set(map(id, opened))), 1)
 
 
 class TestScript(unittest.TestCase):

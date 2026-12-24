@@ -2,7 +2,6 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 
 import json
-import sys
 import types
 import unittest
 

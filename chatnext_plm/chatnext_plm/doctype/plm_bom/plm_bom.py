@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 
+import datetime
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -8,7 +10,13 @@ from frappe.model.document import Document
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import bom_types
+from chatnext_plm.logic import effectivity
 from chatnext_plm.logic import revision as revision_logic
+
+
+#: What is locked with the lines once a BOM leaves Draft.
+HEADER_FIELDS = ("effective_from", "effective_to", "serial_from", "serial_to", "lot_from", "lot_to",
+				 "source_bom", "source_bom_modified", "bom_metadata_json")
 
 
 class PLMBOM(Document):
@@ -22,8 +30,12 @@ class PLMBOM(Document):
 		before = None if self.is_new() else self.get_doc_before_save()
 		assign_line_ids(self.lines, before.lines if before else ())
 		self._check_lines()
+		self._check_effectivity()
 		self._check_cycle()
 		self._check_state()
+		# Released content is frozen, so data released before this rule must still save.
+		if self.state in bom_data.ACTIVE_STATES and not (before and before.state == "Released"):
+			self._check_whole_quantities()
 
 	def on_update(self):
 		before = self.get_doc_before_save()
@@ -47,6 +59,23 @@ class PLMBOM(Document):
 				frappe.throw(_("Row {0}: scrap cannot be negative").format(l.idx))
 			if l.component_type == "PLM Item Revision" and l.component == self.item_revision:
 				frappe.throw(_("Row {0}: a BOM cannot contain its own item revision").format(l.idx))
+
+	def _check_effectivity(self):
+		found = effectivity.problems(self)
+		for l in self.lines:
+			found += [_("Row {0}: {1}").format(l.idx, problem) for problem in effectivity.problems(l)]
+		if found:
+			frappe.throw("<br>".join(found))
+
+	def _check_whole_quantities(self):
+		"""ERPNext refuses these, so a released BOM with one would never sync."""
+		for l in self.lines:
+			doctype = "Item" if l.component_type == "Item" else "PLM Item Revision"
+			uom = l.uom or frappe.db.get_value(doctype, l.component, "stock_uom")
+			if float(l.qty) == round(float(l.qty)):
+				continue
+			if uom and frappe.db.get_value("UOM", uom, "must_be_whole_number"):
+				frappe.throw(_("Row {0}: quantity {1} must be a whole number for {2}").format(l.idx, l.qty, uom))
 
 	def _check_cycle(self):
 		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, extra={self.item_revision: self._line_dicts()},
@@ -89,10 +118,10 @@ class PLMBOM(Document):
 			self._check_components_released()
 
 	def _check_only_one(self):
-		"""The name alone does not cover BOMs named before types were in it."""
+		"""For a new BOM. Its name is already set, so it equals that of a BOM it duplicates."""
 		for other in frappe.get_all(
 			"PLM BOM", filters={"item_revision": self.item_revision}, fields=["name", "bom_type", "plant"]):
-			if other.name != self.name and bom_types.key(other) == bom_types.key(self):
+			if bom_types.key(other) == bom_types.key(self):
 				kind, plant = bom_types.key(self)
 				frappe.throw(_("{0} already has a {1} BOM for {2}: {3}").format(
 					self.item_revision, _(kind), plant or _("all plants"), other.name))
@@ -112,6 +141,7 @@ class PLMBOM(Document):
 			frappe.throw(_("The ECO of a BOM is set by its release"))
 		if old != "Draft" and (
 			float(before.quantity or 0) != float(self.quantity or 0)
+			or _values(before, HEADER_FIELDS) != _values(self, HEADER_FIELDS)
 			or self._lines_changed(before)
 		):
 			frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
@@ -120,13 +150,14 @@ class PLMBOM(Document):
 		# A Cancelled BOM was never released, and it holds the revision's only BOM name.
 		if self.state not in ("Draft", "Cancelled"):
 			frappe.throw(_("Only a Draft or Cancelled BOM can be deleted"))
+		# Where a copy came from is a note; it must not keep the source from being deleted.
+		for name in frappe.get_all("PLM BOM", filters={"source_bom": self.name}, pluck="name"):
+			frappe.db.set_value("PLM BOM", name, "source_bom", None, update_modified=False)
 
 	def _lines_changed(self, before):
-		keys = ("sequence", "find_number", "component_type", "component", "qty", "uom", "scrap_percent",
-				"is_phantom", "reference_designator", "notes")
-		a = [tuple(l.get(k) or None for k in keys) for l in before.lines]
-		b = [tuple(l.get(k) or None for k in keys) for l in self.lines]
-		return a != b
+		# The line id is assigned by the server, so it is not an edit.
+		keys = [k for k in bom_logic.LINE_FIELDS if k != "bom_line_id"]
+		return [_values(l, keys) for l in before.lines] != [_values(l, keys) for l in self.lines]
 
 	def _check_revision_current(self):
 		"""Its sync would replace the Item's default BOM with a superseded structure."""
@@ -144,6 +175,15 @@ class PLMBOM(Document):
 				bad.append("{0} ({1})".format(l.component, state))
 		if bad:
 			frappe.throw(_("Components must be Released first: {0}").format(", ".join(bad)))
+
+
+def _values(record, fields):
+	"""Field values to compare; a stored date equals the same date sent as text."""
+	out = []
+	for field in fields:
+		value = record.get(field) or None
+		out.append(str(value) if isinstance(value, (datetime.date, datetime.datetime)) else value)
+	return out
 
 
 def assign_line_ids(lines, before):
@@ -164,27 +204,37 @@ def assign_line_ids(lines, before):
 
 @frappe.whitelist()
 def copy_previous(item_revision):
-	"""Give a Draft revision a Draft copy of the previous revision's BOM; return its name.
+	"""Give a Draft revision Draft copies of the previous revision's BOMs; return one's name.
 
-	A revision that already has a BOM gets that one back, so a repeat is harmless.
+	Only types and plants the revision has no BOM for are copied, so a repeat is harmless.
+	The name is that of the Manufacturing BOM among the copies, or among the revision's own
+	BOMs when there is nothing to copy.
 	"""
 	revision = frappe.get_doc("PLM Item Revision", item_revision)
 	revision.check_permission("read")
-	found = bom_types.preferred(frappe.get_all(
-		"PLM BOM", filters={"item_revision": revision.name}, fields=["name", "bom_type", "plant", "state"]))
-	existing = found and found.name
+	own = frappe.get_all(
+		"PLM BOM", filters={"item_revision": revision.name}, fields=["name", "bom_type", "plant", "state"])
+	previous = []
+	if revision.state == "Draft" and revision.previous_revision:
+		previous = frappe.get_all(
+			"PLM BOM", filters={"item_revision": revision.previous_revision, "state": ["!=", "Cancelled"]},
+			fields=["name", "bom_type", "plant"])
+	taken = {bom_types.key(b) for b in own}
+	missing = [b for b in previous if bom_types.key(b) not in taken]
+	if missing:
+		copies = [dict(b, name=_copy_to(revision, b.name)) for b in missing]
+		return bom_types.preferred(copies)["name"]
+	existing = bom_types.preferred(own)
 	if existing:
-		frappe.get_doc("PLM BOM", existing).check_permission("read")
-		return existing
+		frappe.get_doc("PLM BOM", existing.name).check_permission("read")
+		return existing.name
 	if revision.state != "Draft":
 		frappe.throw(_("A BOM can only be copied to a Draft revision"))
-	found = revision.previous_revision and bom_types.preferred(frappe.get_all(
-		"PLM BOM", filters={"item_revision": revision.previous_revision, "state": ["!=", "Cancelled"]},
-		fields=["name", "bom_type", "plant"]))
-	previous = found and found.name
-	if not previous:
-		frappe.throw(_("The previous revision has no BOM to copy"))
-	source = frappe.get_doc("PLM BOM", previous)
+	frappe.throw(_("The previous revision has no BOM to copy"))
+
+
+def _copy_to(revision, bom_name):
+	source = frappe.get_doc("PLM BOM", bom_name)
 	source.check_permission("read")
 	frappe.has_permission("PLM BOM", "create", throw=True)
 	doc = frappe.new_doc("PLM BOM")
@@ -192,6 +242,8 @@ def copy_previous(item_revision):
 	doc.bom_type = source.bom_type
 	doc.plant = source.plant
 	doc.quantity = source.quantity
+	doc.source_bom = source.name
+	doc.source_bom_modified = source.modified
 	for line in source.lines:
 		doc.append("lines", {field: line.get(field) for field in bom_logic.LINE_FIELDS})
 	doc.insert()

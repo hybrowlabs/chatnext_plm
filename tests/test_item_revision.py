@@ -366,7 +366,7 @@ class TestReleasedRevision(_ControllerCase):
         d = self.released()
         d.is_new = lambda: False
         d.get_doc_before_save = lambda: self.released(state="In Review")
-        d._validate_variant = d._guard = lambda *a: None
+        d._validate_variant = d._guard = d.check_unit = lambda *a: None
         checked = []
         saved, self.mod.part_classes.validate_part = self.mod.part_classes.validate_part, checked.append
         try:

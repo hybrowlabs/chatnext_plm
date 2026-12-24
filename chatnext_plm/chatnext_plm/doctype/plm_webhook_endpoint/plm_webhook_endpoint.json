@@ -1,0 +1,54 @@
+{
+ "doctype": "DocType",
+ "name": "PLM Webhook Endpoint",
+ "module": "Chatnext PLM",
+ "creation": "2026-12-24 00:00:00",
+ "modified": "2026-12-24 00:00:00",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "docstatus": 0,
+ "engine": "InnoDB",
+ "editable_grid": 1,
+ "field_order": [
+  "url",
+  "events",
+  "secret",
+  "enabled"
+ ],
+ "fields": [
+  {
+   "fieldname": "url",
+   "fieldtype": "Data",
+   "label": "URL",
+   "reqd": 1,
+   "length": 500,
+   "in_list_view": 1,
+   "description": "https only"
+  },
+  {
+   "fieldname": "events",
+   "fieldtype": "Small Text",
+   "label": "Events",
+   "in_list_view": 1,
+   "description": "One per line, for example item_revision.released or eco.*. Blank sends every event."
+  },
+  {
+   "fieldname": "secret",
+   "fieldtype": "Password",
+   "label": "Signing Secret"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1
+  }
+ ],
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "custom": 0,
+ "istable": 1
+}

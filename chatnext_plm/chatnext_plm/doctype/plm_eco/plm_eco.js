@@ -91,6 +91,9 @@ frappe.ui.form.on("PLM ECO", {
 			frm.set_query(field, "affected_items", () => ({ filters: { state: ["in", states] } }));
 		}
 	},
+	onload(frm) {
+		frm.set_query("source_ecr", () => ({ filters: { state: "Approved", linked_eco: ["is", "not set"] } }));
+	},
 	before_workflow_action(frm) {
 		if (frm.selected_workflow_action === "Reject") return reject_with_reason(frm);
 	},

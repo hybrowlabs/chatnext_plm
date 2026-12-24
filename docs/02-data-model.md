@@ -13,8 +13,9 @@ Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
 
 | Field | Type | Notes |
 |---|---|---|
-| part_number | Data, reqd | Generated from a naming series; becomes ERPNext item_code. |
-| revision | Data, reqd | A, B, C… or numeric; next value computed on "New revision". |
+| part_number | Data | Left empty on a new part, it is generated from the naming series in PLM Settings; becomes ERPNext item_code. |
+| revision | Data | Assigned on insert: A, B, C… or 1, 2, 3…; next value computed on "New revision". |
+| revision_scheme | Select | alpha (default) / numeric. |
 | title | Data | |
 | description | Text Editor | |
 | item_group | → Item Group | |
@@ -27,6 +28,12 @@ Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
 | sync_error | Small Text | |
 | released_on | Datetime | |
 | documents | Table → PLM Document Link | Attached controlled documents. |
+| is_template | Check | A template part declares attributes; its variants fill them in. |
+| variant_of | Data | Part number of the template. |
+| attributes | Small Text | On a template, one attribute name per line. |
+| attribute_values | JSON | On a variant, a value for each attribute of its template. |
+| sync_attempts, last_sync_attempt | Int, Datetime | Used to space and limit sync retries. |
+| adopted | Check | Set when the revision was created from an existing ERPNext Item. |
 | part_class | → PLM Part Class | |
 | class_attributes | JSON | Values for the class's attributes. Unknown names and wrong types are refused on save; required ones must be filled to release. |
 | lifecycle_phase | Select | Concept, Prototype, Pilot, Production, Service, End of Life. |
@@ -59,7 +66,7 @@ Rules: unique (part_number, revision); only one *Released* revision per part num
 | file | Attach | Current file; prior versions kept in `versions`. |
 | state | Select | Draft / Released / Obsolete. |
 | checked_out_by | → User | Empty if not checked out. |
-| versions | Table → PLM Document Version | version, file, sha256, file_size_bytes, checked_in_by, checked_in_on, comment (all read-only). The server computes sha256 and size from the stored file at check-in; a link to another site has neither. |
+| versions | Table → PLM Document Version | version, file, sha256, file_size_bytes, checked_in_by, checked_in_on, comment, cad_summary (JSON read from a CAD file at check-in) (all read-only). The server computes sha256 and size from the stored file at check-in; a link to another site has neither. |
 
 Child `PLM Document Link`: document (→ PLM Document), usage (Select: Primary, Reference), plus fetched read-only title, doc_type and state.
 
@@ -76,12 +83,35 @@ Naming: `BOM-{item_revision}-{type code}`, with `-{plant}` added when a plant is
 | state | Select | Lifecycle states. |
 | lines | Table → PLM BOM Line | |
 | erpnext_bom | → BOM | Set on sync. |
-| sync_status, sync_error | as above | |
+| sync_status, sync_error, sync_attempts, last_sync_attempt | as above | |
 | eco | → PLM ECO | |
+| effective_from, effective_to | Date | Effectivity range; an empty end is open. |
+| serial_from, serial_to, lot_from, lot_to | Data | As above, for serial and lot numbers. |
+| source_bom, source_bom_modified | → PLM BOM, Datetime | Read only. The BOM this one was copied from, and when that one was last changed at the time. |
+| bom_metadata_json | JSON | An object for extensions. |
 
-Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with component (Dynamic Link to that type, so non-PLM parts link to ERPNext Item), qty (Float), uom (→ UOM), scrap_percent (Percent), reference_designator (Data), sequence (Int, row order), find_number (Data), is_phantom (Check), notes (Small Text), bom_line_id (Data, read only; set on save, kept when the line is edited or copied to a later revision's BOM).
+Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with component (Dynamic Link to that type, so non-PLM parts link to ERPNext Item), qty (Float), uom (→ UOM), scrap_percent (Percent), reference_designator (Data), sequence (Int, row order), find_number (Data), is_phantom (Check), notes (Small Text), bom_line_id (Data, read only; set on save, kept when the line is edited or copied to a later revision's BOM), effective_from, effective_to (Date), serial_from, serial_to (Data), condition_expr (Small Text), line_metadata_json (JSON).
+
+`logic/effectivity.py` answers which lines apply on a date, serial number, lot number or set of configuration values. A condition compares names and values with `and`, `or` and `not`; it cannot call anything. Explode, comparison and ERPNext sync do not filter by effectivity yet. Fields can be edited while the BOM is Draft only.
 
 Rules: no cycles in the structure; a component must be Released before its parent BOM can be released.
+
+## PLM ECR
+
+Change request intake. Naming: `ECR-.YYYY.-.#####`.
+
+| Field | Type | Notes |
+|---|---|---|
+| title | Data, reqd | |
+| severity | Select | Low / Medium / High / Critical. |
+| source_type | Select, reqd | Internal / Customer / Supplier / Quality / Production / Other. |
+| source_ref_doctype, source_ref_name | Link DocType, Dynamic Link | The record that raised the request, if any. |
+| problem_statement | Small Text, reqd | |
+| proposed_solution | Small Text | |
+| state | Select | `Draft → Submitted → Approved` or `Rejected`, plus `Cancelled`. Only a Draft can be edited. |
+| linked_eco | → PLM ECO | Read-only, set by the ECO whose `source_ecr` names this request. |
+
+`PLM ECR Workflow`: engineers, planners, quality managers and PLM managers submit; a PLM Manager or Quality Manager approves, rejects or returns to Draft, never their own request.
 
 ## PLM ECO
 
@@ -91,6 +121,7 @@ Naming: `ECO-.YYYY.-.#####`.
 |---|---|---|
 | title | Data, reqd | |
 | eco_type | → PLM ECO Type | |
+| source_ecr | → PLM ECR | Optional. Must be Approved, and only one ECO that is not Cancelled may answer a request. Fixed once the ECO leaves Draft. |
 | reason | Small Text | |
 | priority | Select | Low / Medium / High. |
 | requested_by | → User | fixed once the ECO leaves Draft |
@@ -158,7 +189,10 @@ Role names: `PLM Engineer`, `PLM Approver`, `PLM Manager`, `PLM Sync`, `PLM View
 
 | Field | Type | Default | Used by |
 |---|---|---|---|
+| part_number_series | Data | PN-.##### | naming series for new part numbers; field placeholders in braces are refused and existing numbers stay |
 | stale_checkout_days | Int | 7 | daily `remind_stale_checkouts`; 0 disables. Also the threshold of the Stale Checkouts card (7 when 0) |
 | approval_reminder_days | Int | 3 | daily `remind_aging_approvals`; 0 disables |
 | notify_manager_on_stale | Check | 0 | copies PLM Managers on stale check-out reminders |
 | enable_release_sync | Check | 1 | when off, release does not queue an ERPNext sync |
+| scrap_sync_mode | Select | Reference Only | Adjust Qty adds each line's scrap % to the ERPNext BOM quantity, for BOMs synced from then on |
+| cad_max_file_mb | Int | 25 | largest CAD file for preview and download, at most 50; 0 or empty means 25 |

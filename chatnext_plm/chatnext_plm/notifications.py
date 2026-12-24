@@ -188,6 +188,28 @@ def on_review_update(doc, method=None):
 	)
 
 
+def on_ecr_update(doc, method=None):
+	"""doc_events hook: tell the deciders about a new request, and its author the answer."""
+	before = doc.get_doc_before_save()
+	if not before or before.state == doc.state:
+		return
+	by = frappe.session.user
+	if doc.state == "Submitted":
+		holders = users_by_role(["PLM Manager", "PLM Quality Manager"])
+		recipients = sorted({u for users in holders.values() for u in users} - {by})
+		subject = notify.review_subject(doc.name, by)
+	elif doc.state in ("Approved", "Rejected"):
+		author = doc.owner
+		told = author not in (by, "Administrator") and frappe.db.get_value("User", author, "enabled")
+		recipients = [author] if told else []
+		subject = notify.decision_subject(doc.name, doc.state)
+	else:
+		return
+	if recipients:
+		_send(recipients=recipients, subject=subject, message=linked(subject, doc.doctype, doc.name),
+			reference_doctype=doc.doctype, reference_name=doc.name)
+
+
 def on_share_update(doc, method=None):
 	"""doc_events hook: tell a supplier about a part newly shared with them.
 
@@ -215,8 +237,16 @@ def on_share_update(doc, method=None):
 
 def tell_planners(eco):
 	"""chatnext_plm_on_eco_release hook: name the open Work Orders still on a replaced BOM."""
-	old = [r.bom_from for r in eco.affected_items if r.bom_from and r.bom_from != r.bom_to]
-	old = old and frappe.get_all("PLM BOM", filters={"name": ["in", old], "state": "Obsolete"}, pluck="name")
+	# Imported here: bom_data loads the extension hooks, which load this module.
+	from chatnext_plm.chatnext_plm import bom_data
+
+	rows = eco.affected_items
+	old = [r.bom_from for r in rows if r.bom_from and r.bom_from != r.bom_to]
+	# A replaced revision can have more BOMs than the one the row names, for example a plant's.
+	revisions = [r.item_revision_from for r in rows if r.item_revision_from]
+	if revisions:
+		old += frappe.get_all("PLM BOM", filters={"item_revision": ["in", revisions]}, pluck="name")
+	old = sorted(bom_data.superseded(old))
 	erp = old and frappe.get_all("BOM", filters={"plm_bom": ["in", old]}, pluck="name")
 	orders = erp and frappe.get_all("Work Order", filters={
 			"bom_no": ["in", erp], "status": ["in", list(OPEN_WORK_ORDER_STATUSES)]}, pluck="name")
@@ -281,6 +311,14 @@ def remind_aging_approvals():
 	if days <= 0:
 		return
 	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval"}, fields=["name", "title", "state", "submitted_on", "modified"])
+	approvals = {}
+	for a in frappe.get_all(
+		"PLM ECO Approval",
+		filters={"parent": ["in", [r["name"] for r in rows] or [""]], "parenttype": "PLM ECO"},
+		fields=["parent", "approver_role", "decision", "stage", "decided_on"]):
+		approvals.setdefault(a["parent"], []).append(a)
+	for r in rows:
+		r["asked_on"] = eco_logic.asked_on(r, approvals.get(r["name"], []))
 	for r in notify.aging_approvals(rows, now_datetime(), days):
 		eco = frappe.get_doc("PLM ECO", r["name"])
 		users = _who_can_decide(eco)

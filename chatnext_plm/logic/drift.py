@@ -3,11 +3,15 @@
 
 """Framework-free drift detection between PLM source values and ERPNext targets."""
 
-ITEM_FIELD_MAP = {
-	"description": "description",
-	"item_group": "item_group",
-	"stock_uom": "stock_uom",
-}
+_ITEM_FIELDS = (
+	"item_name", "description", "item_group", "stock_uom", "disabled",
+	"plm_revision_label", "plm_lifecycle_state",
+)
+ITEM_FIELD_MAP = {f: f for f in _ITEM_FIELDS}
+BOM_FIELDS = ("quantity", "uom", "plm_revision_label")
+BOM_FLAGS = ("is_active", "is_default")
+LINE_FIELDS = ("qty", "uom", "plm_reference_designator", "plm_is_phantom", "plm_scrap_percent")
+_NUMBERS = ("quantity", "qty", "is_active", "is_default", "plm_is_phantom", "plm_scrap_percent")
 
 
 def _norm(value):
@@ -31,20 +35,54 @@ def diff_fields(expected, actual, field_map):
 	return out
 
 
-def diff_bom_lines(expected_lines, actual_lines):
-	"""Compare {item_code: qty} maps; returns missing, extra and changed components."""
-	exp = {k: float(v) for k, v in expected_lines.items()}
-	act = {k: float(v) for k, v in actual_lines.items()}
-	return {
-		"missing": sorted(set(exp) - set(act)),
-		"extra": sorted(set(act) - set(exp)),
-		"changed": sorted(k for k in set(exp) & set(act) if abs(exp[k] - act[k]) > 1e-9),
-	}
+def diff_bom(expected, actual, fields, tolerance):
+	"""Compare the header ``fields`` and the lines of an ERPNext BOM with the wanted ones.
+
+	``expected["items"]`` rows may carry ``qty_options``: every quantity accepted
+	for that line. A line without a unit takes ERPNext's, so none is compared.
+	"""
+	out = [
+		{"field": f, "expected": expected[f], "actual": actual.get(f)}
+		for f in fields
+		if not _same(f, expected[f], actual.get(f), tolerance)
+	]
+	wanted, found = _by_item(expected["items"]), _by_item(actual["items"])
+	for code in sorted(set(wanted) | set(found)):
+		rows, others = wanted.get(code, []), found.get(code, [])
+		if len(rows) != len(others):
+			kind = "missing" if len(rows) > len(others) else "extra"
+			out.append({"field": "lines", "expected": len(rows), "actual": len(others), "note": f"{kind} {code}"})
+			continue
+		for row, other in zip(rows, others):
+			out.extend(_diff_line(code, row, other, tolerance))
+	return out
 
 
-def bom_has_drift(d):
-	return bool(d["missing"] or d["extra"] or d["changed"])
+def _by_item(lines):
+	grouped = {}
+	for line in lines:
+		grouped.setdefault(line["item_code"], []).append(line)
+	for rows in grouped.values():
+		rows.sort(key=lambda r: (float(r.get("qty") or 0), _norm(r.get("plm_reference_designator"))))
+	return grouped
+
+
+def _diff_line(code, row, other, tolerance):
+	for field in LINE_FIELDS:
+		if field == "uom" and not row.get("uom"):
+			continue
+		options = row.get("qty_options") if field == "qty" else None
+		if not any(_same(field, v, other.get(field), tolerance) for v in options or [row.get(field)]):
+			yield {"field": f"{code} {field}", "expected": row.get(field), "actual": other.get(field)}
+
+
+def _same(field, expected, actual, tolerance):
+	if field in _NUMBERS:
+		return abs(float(expected or 0) - float(actual or 0)) <= tolerance
+	return _norm(expected) == _norm(actual)
 
 
 def summarize(item_diffs):
-	return "; ".join(f"{d['field']}: PLM={d['expected']!r} ERPNext={d['actual']!r}" for d in item_diffs)
+	return "; ".join(
+		d.get("note") or f"{d['field']}: PLM={d['expected']!r} ERPNext={d['actual']!r}" for d in item_diffs
+	)

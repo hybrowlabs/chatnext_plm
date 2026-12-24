@@ -133,6 +133,15 @@ class TestEngineerApi(FrappeTest):
         self.assertEqual([(l["component"], l["qty"], l["title"]) for l in bom["lines"]], [("Q-A", 4, "Pin")])
         self.assertIn("Q-A", " ".join(bom["changes"]))
 
+    def test_item_lines_show_the_item_name_without_item_permission(self):
+        line = {"parent": "BOM-P-B", "parenttype": "PLM BOM", "component": "SCREW-1", "qty": 4,
+                "component_type": "Item"}
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "BOM-P-B", "item_revision": "P-B", "state": "Draft", "lines": [Row(line)]}]
+        self.frappe.tables["Item"] = [{"name": "SCREW-1", "item_name": "M4 screw"}]
+        self.frappe.denied.add(("Item", "read"))
+        self.assertEqual([l["title"] for l in self.api.get_bom("P-B")["lines"]], ["M4 screw"])
+
     def test_component_search_leaves_out_dead_revisions_and_the_part_itself(self):
         self.assertEqual([r["name"] for r in self.api.search_components("", item_revision="P-B")], ["Q-A"])
 

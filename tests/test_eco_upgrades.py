@@ -81,6 +81,14 @@ class TestEffectivity(unittest.TestCase):
         self.assertTrue(eco_logic.effectivity_errors(
             {"effectivity_mode": "Date", "effective_from": "2026-02-01", "effective_to": "2026-01-01"}))
 
+    def test_serial_and_lot_ranges_are_ordered_by_their_numbers(self):
+        for mode, prefix in (("Serial", "serial"), ("Lot", "lot")):
+            eco = {"effectivity_mode": mode, prefix + "_from": "SN9", prefix + "_to": "SN100"}
+            self.assertEqual(eco_logic.effectivity_errors(eco), [], mode)
+            eco[prefix + "_from"], eco[prefix + "_to"] = "SN100", "SN9"
+            self.assertEqual(eco_logic.effectivity_errors(eco),
+                             [f"{mode} To cannot be before {mode} From"])
+
     def test_approvers_sign_off_class_and_effectivity(self):
         base = {"affected_items": []}
         for field in ("change_class", "effectivity_mode", "effective_from", "effective_to",
