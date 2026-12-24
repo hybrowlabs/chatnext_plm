@@ -21,7 +21,7 @@ def reachable(home_page, role):
     """The persona's home page and every detail page it links to, as page JSON text."""
     texts = {page["route"].split("/:")[0].strip("/"): (page["page_name"], str(page))
              for page in pages().values()}
-    detail = re.compile(r"/plm/(part|review|release|stuck|schedule|sync-log|sync|new-change|changes|change|parts|new-part)\b")
+    detail = re.compile(r"/plm/(part|review|release|stuck|schedule|sync-log|sync|new-change|changes|change|parts|new-part|bom)\b")
     todo = [route for route, (name, _) in texts.items() if name == home_page]
     seen = []
     while todo:
@@ -30,7 +30,7 @@ def reachable(home_page, role):
             seen.append(route)
             links = detail.findall(texts[route][1])
             if route == "part" and role != "PLM Engineer":
-                links = [link for link in links if link != "new-change"]  # hidden by can_raise_change
+                links = [link for link in links if link not in ("new-change", "bom")]  # can_raise_change
             todo.extend(links)
     return {route: texts[route][1] for route in seen}
 
