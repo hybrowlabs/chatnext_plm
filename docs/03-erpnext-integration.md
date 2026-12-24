@@ -1,6 +1,6 @@
 # 03 – ERPNext integration
 
-Status: proposal (spec only). All data is synthetic. No code from any third-party PLM is reused.
+Status: describes what is built. All data is synthetic.
 DocType names follow docs/02-data-model.md: `PLM Item Revision`, `PLM BOM`, `PLM ECO`, `PLM Document`.
 
 ## 1. Principles
@@ -45,7 +45,7 @@ All are read-only in the ERPNext form to prevent drift; edits go through PLM.
 4. Write the new BOM name back to `PLM BOM.erpnext_bom` and set `sync_status`.
    Making a PLM BOM obsolete by hand clears the default flag of its ERPNext BOM and deactivates it; while open Work Orders use it, it stays active and `sync_status` is `Failed` until the retry succeeds.
 5. Multi-level: a released ECO with several BOMs syncs children before parents so every sub-assembly BOM exists first.
-6. Operations/routing, scrap items, and alternative items: v1 copies operations only if present in the PLM BOM; otherwise left for manual completion in ERPNext.
+6. Operations/routing, scrap items and alternative items are not part of a PLM BOM; complete them in ERPNext if needed.
 
 Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (with `sync_error` text). A "Retry sync" button re-queues a failed object.
 
@@ -54,44 +54,46 @@ Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (w
 For an ECO, a server-side query (no write) reports:
 - Open Work Orders (status Not Started / In Process / Stock Reserved / Stock Partially Reserved) whose BOM or produced item is affected.
 - On-hand quantity (Bin) of each affected item and of its components.
-- Open Purchase Orders / Sales Orders are listed as a stretch goal.
+- Open Purchase Orders and Sales Orders are not included.
 
-This is shown on the ECO form as an "Impact" section and is attached to the approval request.
+This is the ECO's Impact Summary. Submitting records it for the approvers.
 
 ## 6. Hooks and events used
 
-Frappe `hooks.py` mechanisms (documented at https://frappeframework.com/docs/user/en/python-api/hooks and https://frappeframework.com/docs/user/en/basics/doctypes/controllers):
+All are declared in `chatnext_plm/hooks.py`.
 
 | Mechanism | Used for |
 |---|---|
 | `doc_events` on `Item`: `validate` | Block direct edits to `plm_*` fields and to PLM-controlled fields of a PLM-managed Item (unless the change comes from the sync service flag). |
-| `doc_events` on `Item`: `on_trash` / `before_cancel` style checks | Prevent deletion of an Item linked to a PLM revision. |
-| `doc_events` on `BOM`: `on_submit`, `on_cancel` | If a PLM-managed BOM is cancelled in ERPNext, mark the PLM BOM `sync_status = Failed` with a drift note and notify the owner. It is not retried automatically; a manual retry recreates the ERPNext BOM. |
-| `doc_events` on `Work Order`: `before_validate` | Warn if the selected BOM is superseded (older PLM revision) and a newer released revision exists. |
-| Controller events on PLM DocTypes (`on_update_after_submit`, workflow transitions) | Trigger release actions when workflow state becomes *Released*. |
-| `frappe.enqueue` (background jobs, queue `default`) | Run sync after commit (`enqueue_after_commit`), so a failed sync never rolls back the approval. |
-| `scheduler_events` (hourly) | Retry `Failed`/`Queued` syncs with back-off; daily drift check that compares linked Item/BOM fields to the PLM source. |
-| `fixtures` | Ship the `plm_*` Custom Fields, roles, and workflows. |
-| Notifications / `frappe.sendmail` and Assignment | Notify approvers, and owners when the automatic sync retries are used up. |
-| `after_install` / `before_uninstall` | Create roles and custom fields; on uninstall, remove only `plm_*` custom fields and leave ERPNext records intact. |
+| `doc_events` on `Item`: `on_trash` | Prevent deletion of an Item linked to a PLM revision. |
+| `doc_events` on `BOM`: `on_cancel` | If a PLM-managed BOM is cancelled in ERPNext, mark the PLM BOM `sync_status = Failed` with a drift note and notify the owner. It is not retried automatically; a manual retry recreates the ERPNext BOM. |
+| `doc_events` on `Work Order`: `before_validate` | Warn if the selected BOM is superseded and a newer released revision exists. |
+| `doc_events` on `PLM Item Revision` / `PLM BOM`: `on_update` | Queue the sync when a record becomes Released or Obsolete from its form. |
+| `chatnext_plm_on_eco_release` hook | Queue the sync for everything an ECO releases. Other apps may add their own handlers. |
+| `plm_sync_handlers` hook | The function that syncs each PLM DocType. |
+| `frappe.enqueue` (`enqueue_after_commit`) | Run the sync after commit, so a failed sync never rolls back a release. |
+| `scheduler_events` | Hourly: retry `Failed`/`Queued` syncs with back-off, up to 5 attempts. Daily: compare the linked Item's fields with the PLM source and flag drift (ERPNext BOMs are not compared). |
+| `fixtures` | Ship the roles, the `plm_*` Custom Fields and the workflows. |
+| `after_install` / `before_uninstall` | Create the custom fields; on uninstall, remove only those and leave ERPNext records intact. |
 
-Custom event published by PLM (via `frappe.publish_realtime` and a Python hook list `plm_release_hooks` that other apps may extend): `plm_released(doc)`, `plm_sync_failed(doc, error)`.
+PLM Settings **Enable Release Sync** switches queueing off.
 
 ## 7. Permissions and roles
 
-Sync runs as a dedicated system context (`frappe.set_user` to a service user with role `PLM Sync`), never as the approver, so permission rules of the approver cannot make a release partially succeed. Only `PLM Manager` can retry or override sync.
+The release job runs as `Administrator`, not as the person who released, so their permissions cannot leave a release half synced. `PLM Manager`, `PLM Administrator` and `System Manager` can retry a Failed sync.
 
 ## 8. Failure handling
 
-- Release in PLM is committed first; ERPNext sync is asynchronous. A failure leaves the PLM object *Released* with `sync_status = Failed` and visible error; it never reverts the approval.
+- The release is committed first; ERPNext sync is asynchronous. A failure leaves the PLM object *Released* with `sync_status = Failed` and a visible error; it never reverts the approval.
 - Each object syncs inside a database savepoint. If its handler raises, its ERPNext writes are rolled back before the `Failed` status and Sync Log row are saved.
-- Unresolved links, locked fields, or open work orders yield *pre-release validation errors* where possible (checked synchronously at the approval step) so engineers learn before approval, not after.
-- Each sync attempt writes a `PLM Sync Log` row (object, target, attempt, result, message). (Child table or small DocType; to be added to doc 02 by worker1's owner if accepted.)
+- Unresolved links, locked Item fields and open Work Orders are reported by the sync, not checked before approval.
+- Each sync attempt writes a `PLM Sync Log` row (see docs/02).
+- When the automatic retries are used up, the record's owner is mailed.
 
 ## 9. Out of scope for v1
 
 Configurators (rule-based variant generation), subcontracting BOMs, Manufacturing Settings changes, multi-company BOM replication, and two-way edits (ERPNext → PLM).
 
-## 10. Test approach (for the later build phase)
+## 10. Tests
 
-Synthetic fixtures only: a 3-level product (finished good, two sub-assemblies, five raw items). Scenarios: first release, revision bump, ECO with blocked field change, cancel-in-ERP drift, retry after failure.
+Plans are tested in `tests/test_sync_logic.py`, and the service, triggers, retries and drift check in the other `tests/test_sync_*.py` and `tests/test_release_triggers.py`, with a stand-in for Frappe. Behaviour on a real site needs a bench.
