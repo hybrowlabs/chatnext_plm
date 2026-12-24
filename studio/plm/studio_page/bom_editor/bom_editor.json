@@ -1419,7 +1419,7 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "saving.value = '1'; call('chatnext_plm.api.engineer.save_bom', {item_revision: route.params.name, lines: [...(bom.data?.lines || []), {component_type: dataItem.component_type, component: dataItem.name, qty: Number(add_qty.value), uom: dataItem.stock_uom}], modified: bom.data?.modified || ''}).then(() => bom.reload()).then(() => { return true }).catch((e) => { toast.error(e.messages?.[0] || 'That did not work. Try again.') }).finally(() => { saving.value = '' })"
+                     "script": "if (!bom.data?.lines?.some((l) => l.component === dataItem.name && l.component_type === dataItem.component_type) || window.confirm(dataItem.name + ' is already on this BOM. Add a second line for it?')) { saving.value = '1'; call('chatnext_plm.api.engineer.save_bom', {item_revision: route.params.name, lines: [...(bom.data?.lines || []), {component_type: dataItem.component_type, component: dataItem.name, qty: Number(add_qty.value), uom: dataItem.stock_uom}], modified: bom.data?.modified || ''}).then(() => bom.reload()).then(() => { return true }).catch((e) => { toast.error(e.messages?.[0] || 'That did not work. Try again.') }).finally(() => { saving.value = '' }) }"
                     }
                    },
                    "componentId": "Button-31",

@@ -31,6 +31,13 @@ class TestBomEditor(unittest.TestCase):
             self.assertIn("modified: bom.data?.modified || ''", script)
         self.assertGreaterEqual(sum("!saving" in c for c in conditions(self.page)), 2)
 
+    def test_asks_before_a_second_line_of_the_same_component(self):
+        (add,) = [s for s in scripts(self.page) if "Number(add_qty.value)" in s]
+        ask, save = add.split("saving.value = '1'", 1)
+        self.assertIn("l.component === dataItem.name", ask)
+        self.assertIn("l.component_type === dataItem.component_type", ask)
+        self.assertIn("|| window.confirm(", ask)
+
     def test_a_released_bom_offers_no_edits(self):
         found = " ".join(conditions(self.page))
         self.assertIn("!bom.data?.state || bom.data.state === 'Draft'", found)

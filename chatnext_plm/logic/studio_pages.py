@@ -441,9 +441,14 @@ def _save_lines(lines, done=""):
         % (API, lines, done))
 
 
-ADD_LINE = _save_lines(
-    "[...(bom.data?.lines || []), {component_type: dataItem.component_type, "
-    "component: dataItem.name, qty: Number(add_qty.value), uom: dataItem.stock_uom}]")
+# A component may sit on two lines (two positions), but not by an unnoticed second tap on Add.
+ADD_LINE = (
+    "if (!bom.data?.lines?.some((l) => l.component === dataItem.name "
+    "&& l.component_type === dataItem.component_type) || window.confirm(dataItem.name + "
+    "' is already on this BOM. Add a second line for it?')) { %s }"
+    % _save_lines(
+        "[...(bom.data?.lines || []), {component_type: dataItem.component_type, "
+        "component: dataItem.name, qty: Number(add_qty.value), uom: dataItem.stock_uom}]"))
 REMOVE_LINE = _save_lines(
     "bom.data.lines.filter((l) => l.bom_line_id !== dataItem.bom_line_id)")
 SET_QUANTITY = _save_lines(
