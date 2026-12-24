@@ -94,7 +94,9 @@ def retry_due_syncs():
 	for doctype in SYNCED_DOCTYPES:
 		records = frappe.get_all(
 			doctype,
-			filters={"sync_status": ["in", list(sync_queue.RETRYABLE)]},
+			# Spent records stay Failed until a manual retry; left in, they would fill the page.
+			filters={"sync_status": ["in", list(sync_queue.RETRYABLE)],
+			         "sync_attempts": ["<", sync_queue.MAX_ATTEMPTS]},
 			fields=["name", "sync_status", "sync_attempts", "last_sync_attempt"],
 			limit=500,
 		)
