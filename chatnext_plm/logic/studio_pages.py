@@ -256,8 +256,47 @@ REPLACED = ("New revision: you confirmed rev {{ dataItem.previous_revision }}",
 CONFIRM = "Confirm I have rev {{ dataItem.revision }}"
 SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
 
+OPEN_FIRST_READY = ("window.location.assign('/%s/release/' + "
+                    "encodeURIComponent(today.data.ready[0].name))" % APP)
+
+
+def _manager_tables():
+    ready = _table(
+        "today", "Ready to release", "today.data?.ready",
+        [("Change", "18rem", [_cell("link", "{{ dataItem.name }} {{ dataItem.title }}",
+                                    _page_url("release", "dataItem.name"))]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", "green")]),
+         ("Approvals", "6rem", [_cell("text", "{{ dataItem.approved }} of {{ dataItem.approvals }}")]),
+         ("Effective", "7rem", [_cell("text", "{{ dataItem.effective_date }}")])],
+        "No change is waiting for release")
+    in_review = _table(
+        "today", "Submitted for review, no change order", "today.data?.in_review",
+        [("Part or BOM", "20rem", [_cell("link", "{{ dataItem.name }} · {{ dataItem.title }}",
+                                         _open_part("part"))]),
+         ("State", "7rem", [_cell("badge", "In Review", "blue")]),
+         ("By", "9rem", [_cell("text", "{{ dataItem.by }}")])],
+        "Nothing is waiting without a change order")
+    requests = _table(
+        "today", "Change requests waiting", "today.data?.change_requests",
+        [("Request", "18rem", [_cell("link", "{{ dataItem.title }}",
+                                     _page_url("request", "dataItem.name"))]),
+         ("Next", "12rem", [_cell("text", "{{ dataItem.next }}")]),
+         ("Severity", "6rem", [_cell("text", "{{ dataItem.severity }}")]),
+         ("By", "9rem", [_cell("text", "{{ dataItem.by }}")])],
+        "No change request is waiting")
+    stuck = _table(
+        "stuck", "Waiting too long", "stuck.data",
+        [("Change", "18rem", [_cell("link", "{{ dataItem.title }}",
+                                    _page_url("change", "dataItem.name"))]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
+         ("Days", "4rem", [_cell("text", "{{ dataItem.days_waiting }}")]),
+         ("Waiting on", "12rem", [_cell("text", "{{ dataItem.waiting_on }}")])],
+        "No change order is stuck")
+    return [ready, in_review, requests, stuck]
+
+
 # Per persona key: a one-line hint, resources {name: (method, params)}, quick actions
-# (label, script; the first is the solid one), number cards and card lists.
+# (label, script, optional visibility; the first is the solid one), number cards and card lists.
 SPECS = {
     "admin": dict(
         hint="See what failed to reach ERPNext and retry it.",
@@ -271,39 +310,19 @@ SPECS = {
                         "No failed syncs", "plm-sync-log",
                         buttons=[("Retry", "subtle", RETRY, "dataItem.source")])]),
     "manager": dict(
+        heading="Today",
         hint="What only you can move: releases, stuck changes and failed syncs.",
         resources={"today": ("manager.get_today", None),
                    "stuck": ("manager.get_stuck_ecos", None)},
-        actions=[("Stuck changes", "window.location.assign('/%s/stuck')" % APP),
+        actions=[("Check and release", OPEN_FIRST_READY, "today.data?.ready?.length"),
+                 ("Stuck changes", "window.location.assign('/%s/stuck')" % APP),
                  ("Schedule", "window.location.assign('/%s/schedule')" % APP),
                  ("ERPNext sync", "window.location.assign('/%s/sync')" % APP),
                  _new("New change", "plm-eco")],
         cards=[_card("Ready to release", "today", "today.data?.counts?.ready"),
                _card("Waiting too long", "today", "today.data?.counts?.stuck"),
                _card("Failed syncs", "today", "today.data?.counts?.failed_syncs")],
-        lists=[_listing("today", "Ready to release", "today.data?.ready", "name",
-                        "{{ dataItem.title }}",
-                        "{{ dataItem.approved }} of {{ dataItem.approvals }} approvals"
-                        "{{ dataItem.effective_date ? ' · effective ' + dataItem.effective_date : '' }}",
-                        "No change is waiting for release",
-                        buttons=[("Check and release", "solid", OPEN_RELEASE, None)]),
-               _listing("today", "Submitted for review, no change order",
-                        "today.data?.in_review", "name",
-                        "{{ dataItem.name }} · {{ dataItem.title }}", "By {{ dataItem.by }}",
-                        "Nothing is waiting without a change order",
-                        buttons=[("Open part", "ghost", _open_part("name"),
-                                  "dataItem.doctype === 'PLM Item Revision'"),
-                                 ("Open BOM", "ghost", _go("plm-bom", "name"),
-                                  "dataItem.doctype === 'PLM BOM'")]),
-               _listing("today", "Change requests waiting", "today.data?.change_requests",
-                        "name", "{{ dataItem.title }}",
-                        "{{ dataItem.next }} · {{ dataItem.severity }} · by {{ dataItem.by }}",
-                        "No change request is waiting",
-                        buttons=[("Open request", "ghost", _page_url("request", "dataItem.name"), None)]),
-               _listing("stuck", "Waiting too long", "stuck.data", "name", "{{ dataItem.title }}",
-                        "{{ dataItem.state }} · {{ dataItem.days_waiting }} days"
-                        "{{ dataItem.waiting_on ? ' · waiting on ' + dataItem.waiting_on : '' }}",
-                        "No change order is stuck", "plm-eco")]),
+        lists=_manager_tables()),
     "approver": dict(
         hint="Review a change, then approve or reject it right here.",
         resources={"waiting": ("approver.card_waiting_for_me", None),
@@ -1150,8 +1169,9 @@ class _Page:
 
     def tree(self, key, heading, spec):
         body = []
-        actions = [self.button(label, "solid" if i == 0 else "outline", script)
-                   for i, (label, script) in enumerate(spec["actions"])]
+        actions = [self.button(label, "solid" if i == 0 else "outline", script,
+                               **({"visibilityCondition": shown[0]} if shown else {}))
+                   for i, (label, script, *shown) in enumerate(spec["actions"])]
         if spec.get("search"):
             body.append(self.block(
                 "TextInput", {"placeholder": spec["search"], "size": "lg",

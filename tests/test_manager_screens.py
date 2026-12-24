@@ -24,6 +24,11 @@ class Screen(unittest.TestCase):
 class TestToday(Screen):
     name = "plm-manager-home"
 
+    def opens(self, path, field):
+        script = "'/plm/%s/' + encodeURIComponent(dataItem.%s)" % (path, field)
+        return [b for b in self.all
+                if script in str(b.get("componentEvents", {}).get("click", {}).get("script"))]
+
     def test_shows_what_only_a_manager_can_move(self):
         self.assertEqual(self.resources["today"][0], "chatnext_plm.api.manager.get_today")
         for rows in ("today.data?.ready", "today.data?.in_review",
@@ -35,16 +40,18 @@ class TestToday(Screen):
                                   for k in ("ready", "stuck", "failed_syncs")])
 
     def test_a_ready_change_opens_the_release_screen(self):
-        script = self.button("Check and release")["componentEvents"]["click"]["script"]
-        self.assertIn("'/plm/release/' + encodeURIComponent(dataItem.name)", script)
+        button = self.button("Check and release")
+        self.assertEqual(button["visibilityCondition"], "today.data?.ready?.length")
+        self.assertIn("'/plm/release/' + encodeURIComponent(today.data.ready[0].name)",
+                      button["componentEvents"]["click"]["script"])
+        self.assertTrue(self.opens("release", "name"))
 
     def test_a_change_request_opens(self):
-        script = self.button("Open request")["componentEvents"]["click"]["script"]
-        self.assertIn("'/plm/request/' + encodeURIComponent(dataItem.name)", script)
+        self.assertTrue(self.opens("request", "name"))
 
     def test_a_submitted_part_or_bom_opens(self):
-        self.assertIn("PLM Item Revision", self.button("Open part")["visibilityCondition"])
-        self.assertIn("PLM BOM", self.button("Open BOM")["visibilityCondition"])
+        self.assertTrue(self.opens("part", "part"))
+        self.assertNotIn("/desk/plm-bom", self.data)
 
 
 class TestRelease(Screen):

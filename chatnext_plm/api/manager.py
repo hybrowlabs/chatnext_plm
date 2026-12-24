@@ -98,7 +98,8 @@ def _without_change_order():
                                    fields=["name", "owner", *fields]):
             if rec["name"] not in covered:
                 rows.append({"doctype": doctype, "name": rec["name"], "by": rec.get("owner"),
-                             "title": rec.get("title") or rec.get("item_revision")})
+                             "title": rec.get("title") or rec.get("item_revision"),
+                             "part": rec.get("item_revision") or rec["name"]})
     names = _names(r["by"] for r in rows)
     return [dict(r, by=names.get(r["by"])) for r in rows]
 
