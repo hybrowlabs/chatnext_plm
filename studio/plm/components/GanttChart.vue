@@ -27,6 +27,7 @@ const short = (day) =>
 		year: day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
 		timeZone: "UTC",
 	})
+const label = ({ start, end }) => (start === end ? short(start) : `${short(start)} to ${short(end)}`)
 const open = (row) => window.location.assign(props.route + encodeURIComponent(row.name))
 
 const dated = computed(() =>
@@ -40,6 +41,7 @@ const bar = ({ dates }) => ({
 	left: percent(between(columns.value[0], dates.start)),
 	width: percent(between(dates.start, dates.end) + 1),
 })
+const late = ({ dates }) => between(columns.value[0], dates.start) > columns.value.length * 3.5
 const todayAt = computed(() => percent(between(columns.value[0], today) + 0.5))
 </script>
 
@@ -55,14 +57,14 @@ const todayAt = computed(() => percent(between(columns.value[0], today) + 0.5))
 					<a class="name" @click="open(item.row)">{{ item.row.title }}</a>
 					<div class="scale">
 						<i class="today" :style="{ left: todayAt }" />
-						<span class="bar" :style="{ ...bar(item), ...tint(item.row) }">
-							{{ short(item.dates.start) }} to {{ short(item.dates.end) }}
+						<span class="bar" :class="{ late: late(item) }" :style="{ ...bar(item), ...tint(item.row) }">
+							{{ label(item.dates) }}
 						</span>
 					</div>
 				</div>
 			</div>
 		</div>
-		<p v-if="undated" class="muted">{{ undated }} without a date are only in the table.</p>
+		<p v-if="undated" class="muted">{{ undated }} without a date {{ undated === 1 ? "is" : "are" }} only in the table.</p>
 	</div>
 </template>
 
@@ -83,6 +85,9 @@ a { cursor: pointer; font-weight: 500; }
 	.scroll .gantt { min-width: 0 !important; }
 	.track { flex-direction: column; }
 	.track.head { display: none; }
+	/* A short bar keeps its length; its dates run past it, away from the edge of the screen. */
+	.bar { display: flex; overflow: visible; }
+	.bar.late { justify-content: flex-end; }
 	.name { flex: none; border-right: 0; padding-bottom: 0; white-space: normal; }
 }
 </style>
