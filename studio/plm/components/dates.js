@@ -27,6 +27,9 @@ export function span(row, today) {
 	return last < start ? { start: last, end: start } : { start, end: last }
 }
 
+// The day a change was decided or takes effect. An open one without such a date has none.
+export const landsOn = (row) => span({ ...row, submitted_on: null }, "")?.end || null
+
 // Whole weeks covering every span and today, with the Monday of each.
 export function weeks(spans, today) {
 	const from = monday(spans.reduce((low, s) => (s.start < low ? s.start : low), today))

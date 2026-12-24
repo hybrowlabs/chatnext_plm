@@ -4,7 +4,7 @@
 <script setup>
 import { computed, ref } from "vue"
 import { Badge, Button } from "frappe-ui"
-import { addDays, addMonths, between, dayOf, monthDays, span, weeks } from "./dates"
+import { addDays, addMonths, between, dayOf, landsOn, monthDays, span, weeks } from "./dates"
 
 const props = defineProps({ rows: { type: Array, default: () => [] } })
 
@@ -46,11 +46,14 @@ const title = computed(() =>
 // A change sits on the day it was decided or takes effect.
 const byDay = computed(() => {
 	const found = {}
-	for (const { row, dates } of dated.value) (found[dates.end] ||= []).push(row)
+	for (const row of props.rows) {
+		const day = landsOn(row)
+		if (day) (found[day] ||= []).push(row)
+	}
 	return found
 })
 const agenda = computed(() => days.value.filter((d) => d.startsWith(month.value) && byDay.value[d]))
-const decided = (row) => short(dayOf(span({ ...row, submitted_on: null }, today)?.end))
+const decided = (row) => short(landsOn(row))
 </script>
 
 <template>

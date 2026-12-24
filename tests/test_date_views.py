@@ -48,6 +48,12 @@ class TestDates(unittest.TestCase):
     def test_a_draft_without_dates_has_no_bar(self):
         self.assertIsNone(span(state="Draft"))
 
+    def test_the_calendar_leaves_out_an_open_change_without_a_date(self):
+        open_change = {"submitted_on": "2026-12-18", "state": "In Approval"}
+        self.assertIsNone(run("landsOn(%s)" % json.dumps(open_change)))
+        self.assertEqual(run("landsOn(%s)" % json.dumps(dict(open_change, effective_date="2027-01-04"))),
+                         "2027-01-04")
+
     def test_the_gantt_covers_whole_weeks_around_every_bar_and_today(self):
         self.assertEqual(run("weeks([{start: '2026-12-02', end: '2026-12-09'}], '2026-12-24')"),
                          ["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"])
