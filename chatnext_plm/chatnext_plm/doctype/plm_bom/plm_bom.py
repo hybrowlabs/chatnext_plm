@@ -164,27 +164,37 @@ def assign_line_ids(lines, before):
 
 @frappe.whitelist()
 def copy_previous(item_revision):
-	"""Give a Draft revision a Draft copy of the previous revision's BOM; return its name.
+	"""Give a Draft revision Draft copies of the previous revision's BOMs; return one's name.
 
-	A revision that already has a BOM gets that one back, so a repeat is harmless.
+	Only types and plants the revision has no BOM for are copied, so a repeat is harmless.
+	The name is that of the Manufacturing BOM among the copies, or among the revision's own
+	BOMs when there is nothing to copy.
 	"""
 	revision = frappe.get_doc("PLM Item Revision", item_revision)
 	revision.check_permission("read")
-	found = bom_types.preferred(frappe.get_all(
-		"PLM BOM", filters={"item_revision": revision.name}, fields=["name", "bom_type", "plant", "state"]))
-	existing = found and found.name
+	own = frappe.get_all(
+		"PLM BOM", filters={"item_revision": revision.name}, fields=["name", "bom_type", "plant", "state"])
+	previous = []
+	if revision.state == "Draft" and revision.previous_revision:
+		previous = frappe.get_all(
+			"PLM BOM", filters={"item_revision": revision.previous_revision, "state": ["!=", "Cancelled"]},
+			fields=["name", "bom_type", "plant"])
+	taken = {bom_types.key(b) for b in own}
+	missing = [b for b in previous if bom_types.key(b) not in taken]
+	if missing:
+		copies = [dict(b, name=_copy_to(revision, b.name)) for b in missing]
+		return bom_types.preferred(copies)["name"]
+	existing = bom_types.preferred(own)
 	if existing:
-		frappe.get_doc("PLM BOM", existing).check_permission("read")
-		return existing
+		frappe.get_doc("PLM BOM", existing.name).check_permission("read")
+		return existing.name
 	if revision.state != "Draft":
 		frappe.throw(_("A BOM can only be copied to a Draft revision"))
-	found = revision.previous_revision and bom_types.preferred(frappe.get_all(
-		"PLM BOM", filters={"item_revision": revision.previous_revision, "state": ["!=", "Cancelled"]},
-		fields=["name", "bom_type", "plant"]))
-	previous = found and found.name
-	if not previous:
-		frappe.throw(_("The previous revision has no BOM to copy"))
-	source = frappe.get_doc("PLM BOM", previous)
+	frappe.throw(_("The previous revision has no BOM to copy"))
+
+
+def _copy_to(revision, bom_name):
+	source = frappe.get_doc("PLM BOM", bom_name)
 	source.check_permission("read")
 	frappe.has_permission("PLM BOM", "create", throw=True)
 	doc = frappe.new_doc("PLM BOM")
