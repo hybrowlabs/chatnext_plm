@@ -94,6 +94,22 @@ class TestEngineerApi(FrappeTest):
         kind, doc = self.frappe.written[1]
         self.assertEqual((kind, doc.quantity, [l.qty for l in doc.lines]), ("save", 10, [5]))
 
+    def cancelled_bom(self, bom_type):
+        self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B-X", "item_revision": "P-B", "state": "Cancelled",
+                                          "bom_type": bom_type}]
+        return [{"component_type": "PLM Item Revision", "component": "Q-A", "qty": 2}]
+
+    def test_a_cancelled_bom_in_the_way_is_named_with_what_to_do(self):
+        lines = self.cancelled_bom("Manufacturing")
+        with self.assertRaisesRegex(Exception, "BOM-P-B-X.*PLM Manager.*delete"):
+            self.api.save_bom("P-B", lines)
+        self.assertEqual(self.frappe.written, [])
+
+    def test_a_cancelled_engineering_bom_does_not_block_a_manufacturing_one(self):
+        self.api.save_bom("P-B", self.cancelled_bom("Engineering"))
+        kind, doc = self.frappe.written[0]
+        self.assertEqual((kind, doc.item_revision, len(doc.lines)), ("insert", "P-B", 1))
+
     def test_saving_what_the_screen_read_keeps_find_number_and_line_id(self):
         line = Row(component_type="PLM Item Revision", component="Q-A", qty=2, find_number="10",
                    bom_line_id="abc")

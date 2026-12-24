@@ -252,7 +252,7 @@ class PLMECO(Document):
 				values.update({"released_on": now, "eco": self.name})
 			old = frappe.db.get_value("PLM Item Revision", name, "state")
 			frappe.db.set_value("PLM Item Revision", name, values)
-			extensions.state_changed("PLM Item Revision", name, old, state)
+			extensions.state_written("PLM Item Revision", name, old, state)
 		self._release_affected_boms()
 		for method in frappe.get_hooks("chatnext_plm_on_eco_release"):
 			frappe.get_attr(method)(self)
@@ -264,8 +264,6 @@ class PLMECO(Document):
 		from chatnext_plm.logic import bom as bom_logic
 
 		targets = {r.bom_to for r in self.affected_items if r.bom_to}
-		if not targets:
-			return
 		rev_of = {b: frappe.db.get_value("PLM BOM", b, "item_revision") for b in targets}
 		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, every_type=True)
 		by_rev = {}
@@ -289,7 +287,7 @@ class PLMECO(Document):
 			if row.bom_from and row.bom_from != row.bom_to:
 				if frappe.db.get_value("PLM BOM", row.bom_from, "state") == "Released":
 					frappe.db.set_value("PLM BOM", row.bom_from, "state", "Obsolete")
-					extensions.state_changed("PLM BOM", row.bom_from, "Released", "Obsolete")
+					extensions.state_written("PLM BOM", row.bom_from, "Released", "Obsolete")
 
 
 def auto_release(name):
