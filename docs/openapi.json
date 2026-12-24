@@ -732,6 +732,79 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.engineer.check_in": {
+   "post": {
+    "operationId": "chatnext_plm.api.engineer.check_in",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "comment": {},
+         "file_url": {},
+         "name": {}
+        },
+        "required": [
+         "name",
+         "file_url"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "check_in",
+    "tags": [
+     "api.engineer"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.engineer.check_out": {
+   "post": {
+    "operationId": "chatnext_plm.api.engineer.check_out",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "name": {}
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "check_out",
+    "tags": [
+     "api.engineer"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.engineer.create_change": {
    "post": {
     "operationId": "chatnext_plm.api.engineer.create_change",
@@ -875,6 +948,41 @@
      }
     },
     "summary": "What the form that raises a change for a revision needs.",
+    "tags": [
+     "api.engineer"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.engineer.get_document": {
+   "post": {
+    "operationId": "chatnext_plm.api.engineer.get_document",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "name": {}
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "One document: who holds it, its versions and what the caller may do.",
     "tags": [
      "api.engineer"
     ]
@@ -1125,6 +1233,41 @@
      }
     },
     "summary": "Send a Draft change to approval.",
+    "tags": [
+     "api.engineer"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.engineer.undo_check_out": {
+   "post": {
+    "operationId": "chatnext_plm.api.engineer.undo_check_out",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "name": {}
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "undo_check_out",
     "tags": [
      "api.engineer"
     ]
