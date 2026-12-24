@@ -111,7 +111,8 @@ def get_part(name):
     part = {k: doc.get(k) for k in ("name", "part_number", "revision", "state", "previous_revision",
                                     "eco", "released_on", "revision_scheme", *PART_FIELDS)}
     part["description_text"] = persona.plain_text(part["description"])
-    return {"part": part, "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
+    can_raise = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
+    return {"part": part, "can_raise_change": can_raise, "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
             "history": revision_diff.order_history(history)}
 
 
@@ -218,7 +219,7 @@ def search_components(text="", item_revision=None):
 def _approvals(eco):
     return frappe.get_all(
         "PLM ECO Approval", filters={"parent": eco, "parenttype": "PLM ECO"},
-        fields=["approver_role", "user", "decision", "comment", "decided_on", "stage"], order_by="idx")
+        fields=["name", "approver_role", "user", "decision", "comment", "decided_on", "stage"], order_by="idx")
 
 
 def _rejection(approvals):
@@ -232,11 +233,39 @@ def _submit(doc):
     apply_workflow(doc, "Submit for Approval")
 
 
+def _open_change(item_revision):
+    """A change that is still on its way with this revision; a second one could never be released."""
+    parents = frappe.get_all("PLM ECO Item", pluck="parent",
+                             filters={"item_revision_to": item_revision, "parenttype": "PLM ECO"})
+    if not parents:
+        return None
+    states = [s for s in UNFINISHED if s != eco_logic.REJECTED]
+    found = frappe.get_all("PLM ECO", pluck="name", limit=1,
+                           filters={"name": ["in", sorted(set(parents))], "state": ["in", states]})
+    return found[0] if found else None
+
+
+@frappe.whitelist()
+def get_change_options(item_revision):
+    """What the form that raises a change for a revision needs."""
+    require_roles(*ROLES)
+    revision = _read("PLM Item Revision", item_revision)
+    open_change = _open_change(revision.name)
+    types = frappe.get_list("PLM ECO Type", fields=["name"], order_by="name")
+    return {"part": {k: revision.get(k) for k in ("name", "part_number", "revision", "title", "state")},
+            "types": [{"label": t["name"], "value": t["name"]} for t in types],
+            "open_change": open_change,
+            "can_raise": revision.state == "Draft" and not open_change}
+
+
 @frappe.whitelist()
 def create_change(item_revision, title, eco_type, reason, effective_date=None, submit=0):
     """Raise a change for a Draft revision, and submit it if asked."""
     require_roles(*ROLES)
     revision = _read("PLM Item Revision", item_revision)
+    open_change = _open_change(revision.name)
+    if open_change:
+        frappe.throw(_("{0} is already on the open change {1}").format(revision.name, open_change))
     previous = revision.get("previous_revision")
     if previous and frappe.db.get_value("PLM Item Revision", previous, "state") != "Released":
         previous = None
@@ -269,9 +298,11 @@ def get_change(eco):
     return {
         "eco": {k: doc.get(k) for k in ("name", "title", "state", "eco_type", "reason", "requested_by",
                                          "submitted_on", "effective_date", "released_on", "impact_summary")},
-        "items": [{k: r.get(k) for k in ("item_revision_from", "item_revision_to", "bom_from", "bom_to",
+        "items": [{k: r.get(k) for k in ("name", "item_revision_from", "item_revision_to", "bom_from", "bom_to",
                                          "change_description", "disposition_of_stock")}
                   for r in doc.get("affected_items") or []],
         "approvals": approvals,
         "rejection": _rejection(approvals),
+        "can_submit": doc.state == eco_logic.DRAFT
+        and bool(frappe.has_permission("PLM ECO", "write", doc.name)),
     }

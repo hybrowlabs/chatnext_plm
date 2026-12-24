@@ -48,7 +48,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-89",
+         "componentId": "Button-90",
          "componentName": "Button",
          "componentProps": {
           "icon": "{{ mini ? dataItem.icon : '' }}",
@@ -59,7 +59,7 @@
          }
         }
        ],
-       "componentId": "Repeater-90",
+       "componentId": "Repeater-91",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -74,7 +74,7 @@
        "baseStyles": {
         "color": "var(--ink-red-5)"
        },
-       "componentId": "TextBlock-91",
+       "componentId": "TextBlock-92",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-sm",
@@ -90,7 +90,7 @@
          "script": "mini.value = mini.value ? '' : '1'"
         }
        },
-       "componentId": "Button-92",
+       "componentId": "Button-93",
        "componentName": "Button",
        "componentProps": {
         "icon": "{{ mini ? 'lucide-panel-left-open' : '' }}",
@@ -104,7 +104,7 @@
        }
       }
      ],
-     "componentId": "div-93",
+     "componentId": "div-94",
      "componentName": "div",
      "mobileStyles": {
       "borderRightWidth": "0px",
@@ -163,7 +163,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-83",
+           "componentId": "TextBlock-84",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-xl",
@@ -174,7 +174,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-6)"
            },
-           "componentId": "TextBlock-84",
+           "componentId": "TextBlock-85",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-sm",
@@ -182,7 +182,7 @@
            }
           }
          ],
-         "componentId": "div-85",
+         "componentId": "div-86",
          "componentName": "div",
          "originalElement": "div"
         },
@@ -194,7 +194,7 @@
            "script": "call('logout').then(() => window.location.assign('/login'))"
           }
          },
-         "componentId": "Button-86",
+         "componentId": "Button-87",
          "componentName": "Button",
          "componentProps": {
           "label": "Sign out",
@@ -203,7 +203,7 @@
          }
         }
        ],
-       "componentId": "div-87",
+       "componentId": "div-88",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -251,10 +251,27 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "window.location.assign('/desk/plm-item-revision/' + encodeURIComponent(route.params.name))"
+             "script": "window.location.assign('/plm/new-change/' + encodeURIComponent(route.params.name))"
             }
            },
            "componentId": "Button-80",
+           "componentName": "Button",
+           "componentProps": {
+            "label": "Raise change",
+            "size": "md",
+            "variant": "solid"
+           },
+           "visibilityCondition": "part.data?.can_raise_change"
+          },
+          {
+           "componentEvents": {
+            "click": {
+             "action": "Run Script",
+             "event": "click",
+             "script": "window.location.assign('/desk/plm-item-revision/' + encodeURIComponent(route.params.name))"
+            }
+           },
+           "componentId": "Button-81",
            "componentName": "Button",
            "componentProps": {
             "label": "Open in desk",
@@ -263,7 +280,7 @@
            }
           }
          ],
-         "componentId": "div-81",
+         "componentId": "div-82",
          "componentName": "div",
          "originalElement": "div"
         },
@@ -370,7 +387,7 @@
          "visibilityCondition": "part.data?.part"
         },
         {
-         "componentId": "TabButtons-82",
+         "componentId": "TabButtons-83",
          "componentName": "TabButtons",
          "componentProps": {
           "modelValue": {
@@ -1382,7 +1399,7 @@
          "visibilityCondition": "tab === 'Used in'"
         }
        ],
-       "componentId": "div-88",
+       "componentId": "div-89",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -1390,7 +1407,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-94",
+     "componentId": "div-95",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -1409,7 +1426,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-01-15 00:00:00.000000",
+ "modified": "2027-01-16 00:00:00.000000",
  "name": "part",
  "page_name": "plm-part",
  "page_title": "Part",

@@ -52,7 +52,8 @@ class TestEngineerApi(FrappeTest):
                 {"name": "Q-A", "part_number": "Q", "revision": "A", "title": "Pin", "state": "Released"},
                 {"name": "R-A", "part_number": "R", "revision": "A", "title": "Old", "state": "Obsolete"}],
             "PLM Document": [{"name": "D1", "title": "Drawing", "state": "Draft", "version": 2}],
-            "PLM BOM": [], "PLM BOM Line": [], "PLM ECO": [], "PLM ECO Approval": [], "Item": []})
+            "PLM BOM": [], "PLM BOM Line": [], "PLM ECO": [], "PLM ECO Approval": [], "Item": [],
+            "PLM ECO Item": [], "PLM ECO Type": [{"name": "Change"}, {"name": "Deviation"}]})
         self.api = self.load("api.engineer")
 
     def test_parts_search_includes_drafts(self):
@@ -220,3 +221,43 @@ class TestEngineerApi(FrappeTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def open_change(self, state):
+        self.frappe.tables["PLM ECO"] = [{"name": "E1", "title": "t", "state": state, "affected_items": []}]
+        self.frappe.tables["PLM ECO Item"] = [
+            {"parent": "E1", "parenttype": "PLM ECO", "item_revision_to": "P-B"}]
+
+    def test_a_draft_part_can_be_raised_with_one_of_the_change_types(self):
+        options = self.api.get_change_options("P-B")
+        self.assertTrue(options["can_raise"])
+        self.assertIsNone(options["open_change"])
+        self.assertEqual(options["types"], [{"label": "Change", "value": "Change"},
+                                            {"label": "Deviation", "value": "Deviation"}])
+        self.assertEqual(options["part"]["part_number"], "P")
+
+    def test_a_released_part_cannot_be_raised(self):
+        self.assertFalse(self.api.get_change_options("P-A")["can_raise"])
+
+    def test_a_part_already_on_an_open_change_points_to_it(self):
+        self.open_change("In Approval")
+        options = self.api.get_change_options("P-B")
+        self.assertEqual((options["can_raise"], options["open_change"]), (False, "E1"))
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.create_change("P-B", "Again", "Change", "cracks")
+        self.assertEqual(self.frappe.written, [])
+
+    def test_a_rejected_or_cancelled_change_does_not_block_a_new_one(self):
+        for state in ("Rejected", "Cancelled"):
+            self.open_change(state)
+            self.assertTrue(self.api.get_change_options("P-B")["can_raise"], state)
+
+    def test_only_a_draft_change_offers_submission(self):
+        for state, offered in (("Draft", True), ("In Approval", False)):
+            self.open_change(state)
+            self.assertEqual(self.api.get_change("E1")["can_submit"], offered, state)
+
+    def test_the_part_page_offers_a_change_to_an_engineer_on_a_draft_only(self):
+        self.assertTrue(self.api.get_part("P-B")["can_raise_change"])
+        self.assertFalse(self.api.get_part("P-A")["can_raise_change"])
+        self.frappe.roles = ["PLM Viewer"]
+        self.assertFalse(self.api.get_part("P-B")["can_raise_change"])
