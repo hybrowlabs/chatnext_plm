@@ -43,7 +43,7 @@ class TestRaiseChangePage(unittest.TestCase):
 
 
     def test_without_a_change_type_it_says_so_above_the_form(self):
-        texts = {b.get("componentProps", {}).get("text"): b.get("visibilityCondition")
+        texts = {b.get("componentProps", {}).get("title"): b.get("visibilityCondition")
                  for b in blocks(self.page)}
         self.assertEqual(texts["No change type exists. Ask a PLM Manager to add one."],
                          "options.data?.can_raise && !options.data.types.length")
