@@ -746,7 +746,7 @@
                   "size": "sm",
                   "variant": "ghost"
                  },
-                 "visibilityCondition": "bom.fetched && (!bom.data?.state || bom.data.state === 'Draft')"
+                 "visibilityCondition": "bom.fetched && (!bom.data?.state || bom.data.state === 'Draft') && !saving"
                 }
                ],
                "componentId": "div-65",
@@ -790,7 +790,7 @@
                   "click": {
                    "action": "Run Script",
                    "event": "click",
-                   "script": "call('chatnext_plm.api.engineer.save_bom', {item_revision: route.params.name, lines: bom.data.lines.filter((l) => l.bom_line_id !== dataItem.bom_line_id)}).then(() => { bom.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                   "script": "saving.value = '1'; call('chatnext_plm.api.engineer.save_bom', {item_revision: route.params.name, lines: bom.data.lines.filter((l) => l.bom_line_id !== dataItem.bom_line_id), modified: bom.data?.modified || ''}).then(() => bom.reload()).then(() => { return true }).catch((e) => { toast.error(e.messages?.[0] || 'That did not work. Try again.') }).finally(() => { saving.value = '' })"
                   }
                  },
                  "componentId": "Button-66",
@@ -800,7 +800,7 @@
                   "size": "sm",
                   "variant": "ghost"
                  },
-                 "visibilityCondition": "bom.fetched && (!bom.data?.state || bom.data.state === 'Draft')"
+                 "visibilityCondition": "bom.fetched && (!bom.data?.state || bom.data.state === 'Draft') && !saving"
                 }
                ],
                "componentId": "div-68",
@@ -923,7 +923,7 @@
               "click": {
                "action": "Run Script",
                "event": "click",
-               "script": "call('chatnext_plm.api.engineer.save_bom', {item_revision: route.params.name, lines: bom.data.lines.map((l) => l.bom_line_id === line_id.value ? {...l, qty: Number(line_qty.value)} : l)}).then(() => { line_id.value = ''; bom.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+               "script": "saving.value = '1'; call('chatnext_plm.api.engineer.save_bom', {item_revision: route.params.name, lines: bom.data.lines.map((l) => l.bom_line_id === line_id.value ? {...l, qty: Number(line_qty.value)} : l), modified: bom.data?.modified || ''}).then(() => bom.reload()).then(() => { line_id.value = ''; return true }).catch((e) => { toast.error(e.messages?.[0] || 'That did not work. Try again.') }).finally(() => { saving.value = '' })"
               }
              },
              "componentId": "Button-7",
@@ -932,7 +932,8 @@
               "label": "Save quantity",
               "size": "md",
               "variant": "solid"
-             }
+             },
+             "visibilityCondition": "!saving"
             },
             {
              "componentEvents": {
@@ -1387,7 +1388,7 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "call('chatnext_plm.api.engineer.save_bom', {item_revision: route.params.name, lines: [...(bom.data?.lines || []), {component_type: dataItem.component_type, component: dataItem.name, qty: Number(add_qty.value), uom: dataItem.stock_uom}]}).then(() => { bom.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                     "script": "saving.value = '1'; call('chatnext_plm.api.engineer.save_bom', {item_revision: route.params.name, lines: [...(bom.data?.lines || []), {component_type: dataItem.component_type, component: dataItem.name, qty: Number(add_qty.value), uom: dataItem.stock_uom}], modified: bom.data?.modified || ''}).then(() => bom.reload()).then(() => { return true }).catch((e) => { toast.error(e.messages?.[0] || 'That did not work. Try again.') }).finally(() => { saving.value = '' })"
                     }
                    },
                    "componentId": "Button-31",
@@ -1396,7 +1397,8 @@
                     "label": "Add",
                     "size": "sm",
                     "variant": "ghost"
-                   }
+                   },
+                   "visibilityCondition": "!saving"
                   }
                  ],
                  "componentId": "div-33",
@@ -1587,6 +1589,13 @@
   {
    "doctype": "Studio Page Variable",
    "idx": 5,
+   "initial_value": "\"\"",
+   "variable_name": "saving",
+   "variable_type": "String"
+  },
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 6,
    "initial_value": "\"\"",
    "variable_name": "mini",
    "variable_type": "String"

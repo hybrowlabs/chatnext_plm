@@ -194,12 +194,17 @@ def get_bom(item_revision):
             bom_logic.diff_lines(bom_data.lines_of(previous), bom_data.lines_of(name)))
     return {"name": name, "state": bom.state if bom else None, "quantity": bom.quantity if bom else 1,
             "bom_type": bom.bom_type if bom else None, "lines": lines,
-            "previous": previous, "changes": changes}
+            "previous": previous, "changes": changes,
+            "modified": str(bom.modified) if bom else ""}
 
 
 @frappe.whitelist()
-def save_bom(item_revision, lines, quantity=None):
-    """Replace all lines of the revision's BOM, creating the BOM when there is none."""
+def save_bom(item_revision, lines, quantity=None, modified=None):
+    """Replace all lines of the revision's BOM, creating the BOM when there is none.
+
+    ``modified`` is the stamp of the BOM the lines were read from ("" for none); a save
+    over a BOM that has changed since is refused.
+    """
     require_roles(*ROLES)
     lines = frappe.parse_json(lines)
     _read("PLM Item Revision", item_revision)
@@ -218,6 +223,8 @@ def save_bom(item_revision, lines, quantity=None):
     else:
         doc = frappe.new_doc("PLM BOM")
         doc.item_revision = item_revision
+    if modified is not None and modified != (str(doc.modified) if name else ""):
+        frappe.throw(_("The BOM has changed since you opened it. Reload the page and try again."))
     if quantity is not None:
         doc.quantity = quantity
     doc.set("lines", [])
