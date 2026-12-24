@@ -6,6 +6,7 @@
 import ast
 import importlib
 import pathlib
+import types
 import unittest
 
 from chatnext_plm.logic import cad, impact
@@ -131,7 +132,7 @@ class TestHooks(FrappeTest):
         self.frappe.roles = ["PLM Engineer"]
         self.frappe.tables["PLM Document"] = [{"name": "D1", "version": 1, "versions": [
             Row(version=1, file="/private/files/a.obj", checked_in_by="me@example.com")]}]
-        api.read_version_file = lambda *a: b"v 0 0 0\nv 1 0 0\nl 1 2\n"
+        api.cad_files = types.SimpleNamespace(read_version_file=lambda *a: b"v 0 0 0\nv 1 0 0\nl 1 2\n")
         api.extensions.transform_download = lambda *a: b"v 0 0 0\nv 9 0 0\nl 1 2\n"
         self.assertEqual(api.get_preview("D1")["geometry"]["segments"][3], 9.0)
 

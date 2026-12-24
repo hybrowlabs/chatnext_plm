@@ -7,13 +7,14 @@ import frappe
 
 from chatnext_plm import extensions
 from chatnext_plm import permissions_matrix as pm
+from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import bom_types
 
 ACTIVE_STATES = ("Draft", "In Review", "Released")
 
 
 def load_structure(states=("Released",), extra=None, every_type=False):
-	"""Return {item_revision: [line dicts]} for BOMs in ``states``.
+	"""Return {item_revision: [line dicts]} for BOMs in ``states``, quantities per unit made.
 
 	``extra`` is an optional {item_revision: lines} overlay (the document being
 	validated), which replaces the stored BOM of the same revision. A revision is
@@ -21,14 +22,15 @@ def load_structure(states=("Released",), extra=None, every_type=False):
 	lines of all its BOMs, for cycle checks and release order.
 	"""
 	boms = frappe.get_all(
-		"PLM BOM", filters={"state": ["in", list(states)]}, fields=["name", "item_revision", "bom_type"])
+		"PLM BOM", filters={"state": ["in", list(states)]},
+		fields=["name", "item_revision", "bom_type", "quantity"])
 	if not every_type:
 		by_revision = {}
 		for b in boms:
 			by_revision.setdefault(b.item_revision, []).append(b)
 		boms = [bom_types.preferred(found) for found in by_revision.values()]
-	names = {b.name: b.item_revision for b in boms}
-	structure = {rev: [] for rev in names.values()}
+	names = {b.name: b for b in boms}
+	structure = {b.item_revision: [] for b in boms}
 	if names:
 		lines = frappe.get_all(
 			"PLM BOM Line",
@@ -37,7 +39,8 @@ def load_structure(states=("Released",), extra=None, every_type=False):
 			order_by="parent, idx",
 		)
 		for l in lines:
-			structure[names[l.parent]].append(dict(l))
+			bom = names[l.parent]
+			structure[bom.item_revision] += bom_logic.per_unit([l], bom.get("quantity"))
 	if extra:
 		structure.update(extra)
 	return structure
