@@ -34,6 +34,14 @@ class TestReviewPage(unittest.TestCase):
         self.assertIn("review.data?.items", repeaters(self.page))
         self.assertIn("review.data?.approvals", repeaters(self.page))
 
+    def test_the_header_keeps_its_height_when_the_actions_wrap(self):
+        header = next(b for b in blocks(self.page) if b.get("componentName") == "header")
+        self.assertEqual(header["baseStyles"]["flexShrink"], 0)
+
+    def test_the_phone_tab_bar_is_not_see_through(self):
+        # --surface-white is not a token of the theme: the page showed through the bar.
+        self.assertNotIn("--surface-white", str(self.page["blocks"]))
+
     def test_it_shows_the_terms_being_signed_off(self):
         self.assertIn("review.data?.eco?.terms", self.shown)
         for key in ("approver", "quality"):
