@@ -9,6 +9,7 @@ import frappe
 from frappe.utils import now_datetime
 
 from chatnext_plm.logic import eco_logic, notify
+from chatnext_plm.logic.open_work import OPEN_WORK_ORDER_STATUSES
 
 
 def _send(**message):
@@ -208,6 +209,29 @@ def on_share_update(doc, method=None):
 			escape(subject), escape(part.title or ""), escape(frappe.utils.get_url("/plm/supplier"))),
 		reference_doctype=doc.doctype,
 		reference_name=doc.name,
+		now=False,
+	)
+
+
+def tell_planners(eco):
+	"""chatnext_plm_on_eco_release hook: name the open Work Orders still on a replaced BOM."""
+	old = [r.bom_from for r in eco.affected_items if r.bom_from and r.bom_from != r.bom_to]
+	old = old and frappe.get_all("PLM BOM", filters={"name": ["in", old], "state": "Obsolete"}, pluck="name")
+	erp = old and frappe.get_all("BOM", filters={"plm_bom": ["in", old]}, pluck="name")
+	orders = erp and frappe.get_all("Work Order", filters={
+			"bom_no": ["in", erp], "status": ["in", list(OPEN_WORK_ORDER_STATUSES)]}, pluck="name")
+	planners = orders and users_by_role(["PLM Planner"])["PLM Planner"]
+	if not planners:
+		return
+	subject = "%s: %d open Work Orders use a superseded BOM" % (eco.name, len(orders))
+	_send(
+		recipients=planners,
+		subject=subject,
+		message='%s<br>%s<br><a href="%s">Open the report</a>' % (
+			escape(subject), escape(", ".join(sorted(orders))),
+			escape(frappe.utils.get_url_to_report("PLM Superseded BOM Work Orders"))),
+		reference_doctype="PLM ECO",
+		reference_name=eco.name,
 		now=False,
 	)
 

@@ -18,6 +18,11 @@ class PLMBOM(Document):
 		self._check_cycle()
 		self._check_state()
 
+	def on_update(self):
+		before = self.get_doc_before_save()
+		if self.state == "Released" and before and before.state != "Released":
+			bom_data.retire_replaced_boms(self.item_revision)
+
 	def _line_dicts(self):
 		return [l.as_dict() for l in self.lines]
 
@@ -112,10 +117,6 @@ class PLMBOM(Document):
 			frappe.throw(_("Components must be Released first: {0}").format(", ".join(bad)))
 
 
-LINE_FIELDS = ("sequence", "component_type", "component", "qty", "uom", "scrap_percent",
-			   "reference_designator", "is_phantom", "notes")
-
-
 @frappe.whitelist()
 def copy_previous(item_revision):
 	"""Give a Draft revision a Draft copy of the previous revision's BOM; return its name.
@@ -142,7 +143,7 @@ def copy_previous(item_revision):
 	doc.bom_type = source.bom_type
 	doc.quantity = source.quantity
 	for line in source.lines:
-		doc.append("lines", {field: line.get(field) for field in LINE_FIELDS})
+		doc.append("lines", {field: line.get(field) for field in bom_logic.LINE_FIELDS})
 	doc.insert()
 	return doc.name
 
