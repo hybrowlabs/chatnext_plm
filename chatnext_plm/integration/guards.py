@@ -79,9 +79,8 @@ def _notify_owner(plm_bom, message):
     owner = frappe.db.get_value("PLM BOM", plm_bom, "owner")
     if not owner or owner in ("Administrator", "Guest"):
         return
-    try:
-        frappe.sendmail(recipients=[owner], subject="%s: %s" % (plm_bom, message), message=message,
+    from chatnext_plm.chatnext_plm import notifications
+
+    # A missing mail setup must not block, or interrupt, the cancellation in ERPNext.
+    notifications._send(recipients=[owner], subject="%s: %s" % (plm_bom, message), message=message,
                         reference_doctype="PLM BOM", reference_name=plm_bom)
-    except Exception:
-        # A missing mail setup must not block the cancellation in ERPNext.
-        frappe.log_error(title="PLM drift notification failed: %s" % plm_bom)
