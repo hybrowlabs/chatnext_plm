@@ -97,6 +97,15 @@ class TestFormButtons(unittest.TestCase):
             for role in ("PLM Document Controller", "PLM Manager"):
                 self.assertIn(label, self.buttons("plm_document", doc=doc, write=True, roles=[role]))
 
+    def test_revise_is_offered_on_a_released_document_to_who_may_create(self):
+        doc = {"state": "Released"}
+        engineer = {"write": True, "roles": ["PLM Engineer"]}
+        self.assertNotIn("Revise", self.buttons("plm_document", doc=doc, **engineer))
+        self.assertIn("Revise", self.buttons("plm_document", doc=doc, create=True, **engineer))
+        for state in ("Draft", "Obsolete"):
+            self.assertNotIn("Revise", self.buttons(
+                "plm_document", doc={"state": state}, create=True, **engineer), state)
+
 
 if __name__ == "__main__":
     unittest.main()
