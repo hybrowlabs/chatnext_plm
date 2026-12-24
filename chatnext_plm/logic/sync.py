@@ -241,7 +241,8 @@ def release_jobs(affected_rows):
 
     Returns ``{"items": [...], "boms": [...], "obsolete": [...]}`` with
     de-duplicated names in a stable order: new revisions are synced before
-    their BOMs, and replaced revisions are obsoleted last.
+    their BOMs, and replaced revisions are obsoleted last. A ``bom_from`` with no
+    ``bom_to`` is synced too, which retires its ERPNext BOM.
     """
     out = {"items": [], "boms": [], "obsolete": []}
 
@@ -252,6 +253,8 @@ def release_jobs(affected_rows):
     for row in affected_rows:
         add("items", row.get("item_revision_to"))
         add("boms", row.get("bom_to"))
+        if not row.get("bom_to"):
+            add("boms", row.get("bom_from"))  # retired with no replacement to take over its default
     for row in affected_rows:
         old = row.get("item_revision_from")
         if old and old not in out["items"]:
