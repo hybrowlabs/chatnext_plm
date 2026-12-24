@@ -1505,15 +1505,29 @@ class _Page:
             {"width": "100%"},
             visibilityCondition="preview.data?.blockers?.length && "
                                 "preview.data?.state !== 'Released'")
-        state = ("{{ dataItem.%s === 'Released' ? 'green' : dataItem.%s === 'Obsolete' ? "
-                 "'red' : 'gray' }}")
-        changes = self.listing(_table(
-            "preview", "What will happen", "preview.data?.changes",
-            [("Item", "14rem", [_cell("text", "{{ dataItem.name }}")]),
-             ("Now", "7rem", [_cell("badge", "{{ dataItem.now }}", state % ("now", "now"))]),
-             ("After release", "8rem",
-              [_cell("badge", "{{ dataItem.after }}", state % ("after", "after"))])],
-            "This release changes nothing"))
+        def state(field):
+            return _cell("badge", "{{ dataItem.%s || '—' }}" % field,
+                         "{{ dataItem.%s === 'Released' ? 'green' : dataItem.%s === 'Obsolete' ? "
+                         "'red' : 'gray' }}" % (field, field))
+
+        def records(title, columns, empty, when):
+            listed = self.listing(_table("preview", title, "preview.data?.changes",
+                                         [("Item", "14rem", [_cell("text", "{{ dataItem.name }}")]),
+                                          *columns], empty))
+            return self.box([listed], extra={"visibilityCondition": when})
+
+        changes = records("What will happen", [("Now", "7rem", [state("now")]),
+                                               ("After release", "8rem", [state("after")])],
+                          "This release changes nothing", "preview.data?.state !== 'Released'")
+        happened = records(
+            "What happened",
+            [("Before", "7rem", [state("now")]), ("After", "7rem", [state("after")]),
+             ("ERPNext", "14rem", [
+                 _cell("badge", "{{ dataItem.sync_status || 'Not Synced' }}",
+                       "{{ dataItem.sync_status === 'Synced' ? 'green' : "
+                       "dataItem.sync_status === 'Failed' ? 'red' : 'gray' }}"),
+                 _cell("text", "{{ dataItem.sync_error }}", condition="dataItem.sync_error")])],
+            "No record of what this release changed", "preview.data?.state === 'Released'")
         checks = self.listing(dict(_table(
             "preview", "Checks", "preview.data?.checks",
             [("Check", "12rem", [_cell("text", CHECK_NAME)]),
@@ -1533,7 +1547,9 @@ class _Page:
             backgroundColor="var(--surface-base)")
         room = self.box([], display="none", extra={"mobileStyles": {"display": "flex"}},
                         height="48px")
-        return [head, steps, blockers, self.split([changes], [checks]), room, foot]
+        pending = self.split([changes], [checks])
+        pending["visibilityCondition"] = "preview.data?.state !== 'Released'"
+        return [head, steps, blockers, pending, happened, room, foot]
 
     def document_release_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):

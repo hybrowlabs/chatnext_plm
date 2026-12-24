@@ -21,6 +21,13 @@ from chatnext_plm.logic.bom_types import key, preferred
 OPEN_STATES = ("Draft", "In Review")
 
 
+def planned_changes(plan, get_value):
+    """Each record a release plan moves, with its state now and after."""
+    return [{"doctype": doctype, "name": name, "now": get_value(doctype, name, "state"), "after": after}
+            for doctype, planned in (("PLM Item Revision", plan["revisions"]), ("PLM BOM", plan["boms"]))
+            for name, after in planned.items()]
+
+
 def shared_part_errors(targets, revisions):
     """A part has one Released revision, so an ECO may target only one per part."""
     by_part = {}
