@@ -31,9 +31,29 @@ def labels(page):
 
 
 class TestPhoneLayout(unittest.TestCase):
-    def test_no_fixed_column_tables(self):
+    def test_a_row_is_a_card_on_a_phone(self):
         for page in pages().values():
-            self.assertFalse(named(page, "List"), page["page_name"])
+            for table in named(page, "List"):
+                header, rows = table["children"]
+                row, = rows["children"]
+                self.assertEqual(header["mobileStyles"]["display"], "none", page["page_name"])
+                self.assertEqual((row["mobileStyles"]["display"], row["mobileStyles"]["flexWrap"]),
+                                 ("flex", "wrap"), page["page_name"])
+
+    def test_tables_are_studio_lists_with_a_track_for_each_cell(self):
+        tables = [t for page in pages().values() for t in named(page, "List")]
+        self.assertTrue(tables)
+        for table in tables:
+            header, rows = table["children"]
+            self.assertEqual((header["componentName"], rows["componentName"]),
+                             ("ListHeader", "Repeater"))
+            row, = rows["children"]
+            tracks = table["componentProps"]["columns"]
+            self.assertEqual(tracks[0], "minmax(0, 1fr)")
+            self.assertEqual(row["componentName"], "ListRow")
+            self.assertEqual(len(tracks), len(header["children"]))
+            self.assertEqual(len(tracks), len(row["children"]))
+            self.assertEqual({c["componentName"] for c in row["children"]}, {"ListCell"})
 
     def test_every_page_tightens_its_gutters_on_a_phone(self):
         for page in pages().values():
