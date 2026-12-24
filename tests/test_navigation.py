@@ -31,8 +31,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 # A screen reached from a persona's home keeps that persona marked.
                 current = {k: "manager" for k in ("release", "stuck", "schedule", "sync")}
                 current["review"] = "approver"
-                current.update({"change": "engineer", "new-change": "engineer", "changes": "plm-eco",
-                                "parts": "engineer", "new-part": "engineer", "bom": "engineer", "sync-log": "admin"})
+                current.update({"change": "engineer", "new-change": "engineer", "parts": "engineer", "new-part": "engineer", "bom": "engineer", "document": "engineer", "changes": "plm-eco", "sync-log": "admin"})
                 current = current.get(key, key)
                 self.assertIn("=== '%s'" % current, button["componentProps"]["variant"])
                 self.assertIn("Sign out", [b.get("componentProps", {}).get("label") for b in found])
