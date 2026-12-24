@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-06 00:00:00.000000"
+MODIFIED = "2027-02-07 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -46,6 +46,7 @@ def _open_review(field):
 
 
 OPEN_CHANGES = "window.location.assign('/%s/changes')" % APP
+OPEN_DOCUMENTS = "window.location.assign('/%s/documents')" % APP
 
 
 def _page_url(path, value):
@@ -168,6 +169,19 @@ def _request_table():
                                           _page_url("change", "dataItem.linked_eco"),
                                           "dataItem.linked_eco")])],
         "No change request to show")
+
+
+def _document_table():
+    return _table(
+        "documents", "Documents", "documents.data",
+        [("Document", "18rem", [_cell("text", "{{ dataItem.name }} {{ dataItem.title }}")]),
+         ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
+         ("Checked out by", "8rem", [_cell("text", "{{ dataItem.held_by }}")]),
+         ("", "10rem", [
+             _cell("link", "Download", "window.open(dataItem.file, '_blank')", "dataItem.file"),
+             _cell("link", "Open", _page_url("document", "dataItem.name"), "dataItem.can_open")])],
+        "No document to show")
 
 
 def _card(title, source, value):
@@ -333,7 +347,7 @@ SPECS = {
                    "unconfirmed": ("doccontrol.get_unconfirmed_shares", None),
                    "unlinked": ("doccontrol.get_unlinked_documents", None),
                    "shares": ("doccontrol.get_shares", None)},
-        actions=[("Open documents", _go("plm-document")),
+        actions=[("Open documents", OPEN_DOCUMENTS),
                  _new("New document", "plm-document"),
                  _new("Share a part", "plm-supplier-share")],
         cards=[_card("To release", "documents", "documents.data?.length"),
@@ -1276,6 +1290,14 @@ def _changes_record():
                     "requests": ("common.get_requests", None)}, [])
 
 
+def _documents_record():
+    page = _Page()
+    blocks = page.shell("plm-document", "Documents", "The documents you may read, "
+                        "the most recently changed first.", [page.listing(_document_table())])
+    return _record("Documents", "plm-documents", "/documents", blocks,
+                   {"documents": ("common.get_library_documents", None)}, [])
+
+
 def _sync_log_record():
     page = _Page()
     part = "dataItem.source_doctype === 'PLM Item Revision'"
@@ -1354,7 +1376,8 @@ def files():
     for page in [_page_record(who) for who in persona.PERSONAS] + [
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
-            _bom_editor_record(), _changes_record(), _sync_log_record()] + [
+            _bom_editor_record(), _changes_record(), _sync_log_record(),
+            _documents_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}

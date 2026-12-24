@@ -18,6 +18,46 @@ def desk_buttons(node):
         yield from desk_buttons(child)
 
 
+class TestDocumentList(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        row = {"name": "DOC-1", "title": "Bracket drawing", "version": 2, "state": "Draft",
+               "checked_out_by": "eng@example.com", "file": "/private/files/bracket.pdf"}
+        self.frappe.tables.update({
+            "PLM Document": [row, dict(row, name="DOC-2", checked_out_by=None, file=None)],
+            "User": [{"name": "eng@example.com", "full_name": "Asha Rao"}]})
+        self.common = self.load("api.common")
+
+    def test_every_internal_role_gets_the_list_with_who_holds_each(self):
+        for role in INTERNAL:
+            self.frappe.roles = [role]
+            rows = self.common.get_library_documents()
+            self.assertEqual([r["held_by"] for r in rows], ["Asha Rao", "Nobody"], role)
+
+    def test_only_those_who_check_in_get_the_document_page(self):
+        for role, offered in (("PLM Engineer", True), ("PLM Manager", True),
+                              ("PLM Viewer", False), ("PLM Planner", False)):
+            self.frappe.roles = [role]
+            self.assertEqual(self.common.get_library_documents()[0]["can_open"], offered, role)
+
+    def test_a_role_without_read_access_gets_an_empty_list(self):
+        self.frappe.roles = ["PLM Viewer"]
+        self.frappe.denied.add(("PLM Document", "read"))
+        self.assertEqual(self.common.get_library_documents(), [])
+
+    def test_a_supplier_is_refused(self):
+        self.frappe.roles = ["PLM Supplier"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.common.get_library_documents()
+
+    def test_the_page_lists_them_with_the_file_and_the_side_bar_opens_it(self):
+        (page,) = [json.dumps(p) for p in pages().values() if p["page_name"] == "plm-documents"]
+        self.assertIn("common.get_library_documents", page)
+        self.assertIn("dataItem.file", page)
+        items = persona.navigation(["PLM Viewer"], ["PLM Document"])
+        self.assertEqual(items[-1]["route"], "/plm/documents")
+
+
 class TestRequestList(FrappeTest):
     def setUp(self):
         super().setUp()

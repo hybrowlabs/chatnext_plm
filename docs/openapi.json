@@ -362,6 +362,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.common.get_library_documents": {
+   "post": {
+    "operationId": "chatnext_plm.api.common.get_library_documents",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The documents the caller may read, the most recently changed first.",
+    "tags": [
+     "api.common"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.common.get_my_home": {
    "post": {
     "operationId": "chatnext_plm.api.common.get_my_home",
