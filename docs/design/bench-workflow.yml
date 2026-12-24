@@ -46,6 +46,8 @@ jobs:
           bench set-config -g redis_queue redis://127.0.0.1:6379
           bench get-app --branch version-16 erpnext
           bench get-app "$GITHUB_WORKSPACE/chatnext_plm"
+          env/bin/pip install playwright==1.66.1
+          env/bin/python -m playwright install --with-deps chromium
       - name: Check
         env:
           DB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}

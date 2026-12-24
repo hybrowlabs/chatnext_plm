@@ -7,6 +7,7 @@ so they refuse to run unless the site sets ``allow_tests``.
 """
 import json
 import pathlib
+import struct
 import time
 
 import frappe
@@ -22,6 +23,9 @@ endloop
 endfacet
 endsolid gate
 """
+# The most triangles the parser takes: 50 MB as a binary STL, twice the default limit.
+LARGE_TRIANGLES = 1000000
+LARGE_BYTES = 84 + 50 * LARGE_TRIANGLES
 
 
 def _expect(condition, message):
@@ -138,19 +142,48 @@ def synced():
     _expect(_synced_bom(records, wait=0) == created, "A repeated sync replaced the ERPNext BOM")
 
 
+def _check_in_stl(title, content):
+    doc = frappe.get_doc({"doctype": "PLM Document", "title": title, "doc_type": "Drawing"}).insert()
+    file = frappe.get_doc({"doctype": "File", "file_name": "gate.stl", "content": content,
+                           "attached_to_doctype": doc.doctype, "attached_to_name": doc.name,
+                           "is_private": 1}).insert()
+    doc.check_out()
+    doc.check_in(file_url=file.file_url, comment="bench check")
+    return doc
+
+
 def cad_preview():
     """Check an STL file into a document and read the geometry the viewer draws."""
     _throwaway_only()
     from chatnext_plm.api.cad import get_preview
 
-    doc = frappe.get_doc({"doctype": "PLM Document", "title": "Gate model",
-                          "doc_type": "Drawing"}).insert()
-    file = frappe.get_doc({"doctype": "File", "file_name": "gate.stl", "content": STL,
-                           "attached_to_doctype": doc.doctype, "attached_to_name": doc.name,
-                           "is_private": 1}).insert()
-    doc.check_out()
-    doc.check_in(file_url=file.file_url, comment="bench check")
-    preview = get_preview(doc.name)
+    preview = get_preview(_check_in_stl("Gate model", STL).name)
     _expect(preview["summary"]["format"] == "STL" and preview.get("model"),
             "No STL model in the preview")
     frappe.db.commit()
+
+
+def large_stl():
+    """A binary STL of one repeated triangle, as large as the check needs."""
+    triangle = struct.pack("<12fH", 0, 0, 1, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0)
+    return bytes(80) + struct.pack("<I", LARGE_TRIANGLES) + triangle * LARGE_TRIANGLES
+
+
+def large_cad():
+    """Raise both size limits and check in the large model the browser check downloads."""
+    _throwaway_only()
+    frappe.db.set_single_value("System Settings", "max_file_size", 50)
+    frappe.db.set_single_value("PLM Settings", "cad_max_file_mb", 50)
+    frappe.clear_cache()
+    _check_in_stl("Gate large model", large_stl())
+    frappe.db.commit()
+
+
+def downloads_logged():
+    """Each file the browser fetched left a row in the download log."""
+    _throwaway_only()
+    for title, size in (("Gate model", len(STL)), ("Gate large model", LARGE_BYTES)):
+        document = _named("PLM Document", title=title)
+        _expect(frappe.db.exists("PLM Document Download Log",
+                                 {"document": document, "version": 1, "file_size": size}),
+                "No download log row for %s (%d bytes)" % (title, size))
