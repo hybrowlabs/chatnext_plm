@@ -104,7 +104,10 @@ function draw_shapes(view, geometry) {
 frappe.ui.form.on("PLM Document", {
 	refresh(frm) {
 		if (frm.is_new()) return;
-		if (/\.(stl|obj|dxf|stp|step|glb)$/i.test(frm.doc.file || "")) {
+		// Plus the formats other apps add (hook plm_cad_parsers).
+		const extra = (frappe.boot && frappe.boot.plm_cad_extensions) || [];
+		const extension = (frm.doc.file || "").split(".").pop().toLowerCase();
+		if (/\.(stl|obj|dxf|stp|step|glb)$/i.test(frm.doc.file || "") || extra.includes(extension)) {
 			frm.add_custom_button(__("View CAD"), () => show_cad(frm));
 		}
 		// Not frm.perm: a reader gets no actions, as the server would refuse them.

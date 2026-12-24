@@ -7,6 +7,7 @@ chatnext_plm.logic.impact."""
 import frappe
 from frappe import _
 
+from chatnext_plm import extensions
 from chatnext_plm.logic import impact as impact_logic
 
 
@@ -50,7 +51,9 @@ def collect_impact(eco):
 		if all_codes
 		else []
 	)
-	return impact_logic.build_impact(codes, work_orders, bins, components, boms)
+	result = impact_logic.build_impact(codes, work_orders, bins, components, boms)
+	result["extensions"] = extensions.impact_sections(eco)
+	return result
 
 
 @frappe.whitelist()
