@@ -3,8 +3,8 @@
 // Shaded 3D view of STL, STEP and GLB models: rotate, pan and zoom.
 // Loaded on demand through frappe.require, so three.js stays out of the desk bundle.
 import {
-	Box3, BufferGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Group,
-	HemisphereLight, LoadingManager, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene,
+	Box3, BufferGeometry, DirectionalLight, DoubleSide, EdgesGeometry, Float32BufferAttribute, Group,
+	HemisphereLight, LineBasicMaterial, LineSegments, LoadingManager, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene,
 	Vector3, WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -65,19 +65,50 @@ async function load(format, bytes) {
 	return read_step(bytes);
 }
 
+// Lines along the sharp edges. Finding them takes long on a large model, which goes without.
+const EDGED_CORNERS = 150000;
+
+function finish(model) {
+	const meshes = [];
+	model.traverse((child) => child.isMesh && meshes.push(child));
+	const corners = meshes.reduce((sum, { geometry }) => sum + (geometry.index || geometry.attributes.position).count, 0);
+	meshes.forEach((mesh) => {
+		// Bare metal reflects its surroundings; there are none here, so it would be near black.
+		[].concat(mesh.material).forEach((item) => (item.metalness = Math.min(item.metalness || 0, 0.1)));
+		if (corners > EDGED_CORNERS) return;
+		mesh.add(new LineSegments(new EdgesGeometry(mesh.geometry, 30), new LineBasicMaterial({ color: 0x4b5563 })));
+	});
+}
+
+// Where the camera stands for each named view. Every model is drawn with Y up.
+const VIEWS = { iso: [1, 0.8, 1], front: [0, 0, 1], top: [0, 1, 0], side: [1, 0, 0] };
+const UP = new Vector3(0, 1, 0);
+
 function release_object(object) {
 	object.traverse((child) => {
-		if (!child.isMesh) return;
+		if (!child.geometry) return;
 		child.geometry.dispose();
 		[].concat(child.material).forEach((item) => item.dispose());
 	});
 }
 
-async function mount(container, format, url) {
+// On a page the wheel must keep scrolling it, so a model zooms only while it is being used.
+function zoom_while_used(controls, canvas) {
+	controls.enableZoom = false;
+	canvas.addEventListener("pointerdown", () => (controls.enableZoom = true));
+	canvas.addEventListener("pointerleave", () => (controls.enableZoom = false));
+}
+
+// Returns a function that releases the view. It also carries `look(name)`, which moves the
+// camera to one of VIEWS, and `turn(degrees)`, which turns the model about its upright axis.
+async function mount(container, format, url, { in_page = false } = {}) {
 	const response = await fetch(url, { credentials: "same-origin" });
 	if (!response.ok) throw new Error("The model could not be downloaded.");
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	const model = await load(format, bytes);
+	// STL and STEP files have Z up.
+	if (format !== "GLB") model.rotation.x = -Math.PI / 2;
+	finish(model);
 	const box = new Box3().setFromObject(model);
 	if (box.isEmpty()) throw new Error("The model has nothing to draw.");
 
@@ -96,26 +127,50 @@ async function mount(container, format, url) {
 	const center = box.getCenter(new Vector3());
 	const radius = box.getSize(new Vector3()).length() / 2 || 1;
 	const distance = radius / Math.sin((camera.fov * Math.PI) / 360);
-	camera.position.copy(center).add(new Vector3(1, 0.8, 1).setLength(distance));
 	camera.near = distance / 100;
 	camera.far = distance * 100;
 	camera.updateProjectionMatrix();
 
 	const controls = new OrbitControls(camera, renderer.domElement);
 	controls.target.copy(center);
-	controls.update();
+	if (in_page) zoom_while_used(controls, renderer.domElement);
 	const draw = () => renderer.render(scene, camera);
 	controls.addEventListener("change", draw);
-	draw();
+	const look = (name) => {
+		controls.target.copy(center);
+		camera.position.copy(center).add(new Vector3(...VIEWS[name]).setLength(distance));
+		controls.update();
+		draw();
+	};
+	const turn = (degrees) => {
+		const offset = camera.position.clone().sub(controls.target);
+		offset.applyAxisAngle(UP, (degrees * Math.PI) / 180);
+		camera.position.copy(controls.target).add(offset);
+		controls.update();
+		draw();
+	};
+	look("iso");
+
+	const resized = new ResizeObserver(() => {
+		const { clientWidth, clientHeight } = container;
+		if (!clientWidth || !clientHeight) return;
+		renderer.setSize(clientWidth, clientHeight);
+		camera.aspect = clientWidth / clientHeight;
+		camera.updateProjectionMatrix();
+		draw();
+	});
+	resized.observe(container);
 
 	// Browsers allow only a few WebGL contexts, so the caller must release each one.
-	return () => {
+	const release = () => {
+		resized.disconnect();
 		controls.dispose();
 		release_object(model);
 		renderer.dispose();
 		renderer.forceContextLoss();
 		renderer.domElement.remove();
 	};
+	return Object.assign(release, { look, turn });
 }
 
 window.chatnext_plm_3d = { mount };

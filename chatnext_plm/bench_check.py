@@ -110,27 +110,10 @@ def screenshot_setup():
 
 
 def box_glb():
-    """A closed box as GLB: 8 corners and 12 triangles, counter-clockwise seen from outside."""
-    corners = [(x, y, z) for x in (0, 2) for y in (0, 1.5) for z in (0, 1)]
-    faces = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
-    indices = [face[i] for face in faces for i in (0, 1, 2, 0, 2, 3)]
-    points = struct.pack("<24f", *(value for corner in corners for value in corner))
-    binary = points + struct.pack("<36H", *indices)
-    scene = {
-        "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
-        "nodes": [{"mesh": 0}],
-        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
-        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 8, "type": "VEC3",
-                       "min": [0, 0, 0], "max": [2, 1.5, 1]},
-                      {"bufferView": 1, "componentType": 5123, "count": 36, "type": "SCALAR"}],
-        "bufferViews": [{"buffer": 0, "byteLength": len(points)},
-                        {"buffer": 0, "byteOffset": len(points), "byteLength": 72}],
-        "buffers": [{"byteLength": len(binary)}]}
-    text = json.dumps(scene).encode()
-    text += b" " * (-len(text) % 4)
-    chunks = (struct.pack("<I4s", len(text), b"JSON") + text
-              + struct.pack("<I4s", len(binary), b"BIN\0") + binary)
-    return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
+    """A closed box as GLB."""
+    from chatnext_plm.demo import model
+
+    return model.glb([("Box", model.extrude(model.rectangle(0, 0, 2, 1), 0, 1.5))])
 
 
 def release():
