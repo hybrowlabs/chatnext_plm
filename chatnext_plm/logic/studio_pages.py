@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-30 00:00:00.000000"
+MODIFIED = "2027-02-05 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -138,7 +138,7 @@ def _engineer_tables():
     held = _table(
         "work", "Checked out by you", "work.data?.checked_out",
         [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
-                                      _go("plm-document", "name"))]),
+                                      _page_url("document", "dataItem.name"))]),
          ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")])],
         "You hold no documents")
     return [drafts, changes, held], [rejected]
@@ -465,11 +465,18 @@ SPECS = {
 }
 
 
-CREATE_PART = (
+def _once(script, done):
+    """Run a create call, ignoring further taps until it is refused; success leaves the page."""
+    return ("if (!saving.value) { saving.value = '1'; %s.then(%s)"
+            ".catch((e) => { saving.value = ''; "
+            "toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }" % (script, done))
+
+
+CREATE_PART = _once(
     "call('%sengineer.save_part', {values: {part_number: part_number.value, title: title.value, "
     "stock_uom: stock_uom.value, item_group: item_group.value, description: description.value}})"
-    ".then((name) => { window.location.assign('/%s/part/' + encodeURIComponent(name)) })"
-    ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))" % (API, APP))
+    % API,
+    "(name) => { window.location.assign('/%s/part/' + encodeURIComponent(name)) }" % APP)
 
 
 def _found_parts():
@@ -537,6 +544,36 @@ def _components():
          ("Unit", "4rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
          ("", "4rem", [_cell("link", "Add", ADD_LINE, "!saving")])],
         "Nothing matches")
+
+
+def _document_call(method):
+    return ("call('%sengineer.%s', {name: route.params.name}).then(() => document.reload())"
+            ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+            % (API, method))
+
+
+ADD_DOCUMENT = _once(
+    "call('%sengineer.add_document', {item_revision: route.params.name, title: title.value, "
+    "doc_type: doc_type.value, usage: usage.value})" % API,
+    "(name) => { window.location.assign('/%s/document/' + encodeURIComponent(name)) }" % APP)
+DOCUMENT_TYPES = ("Drawing", "Specification", "Procedure", "Other")
+
+
+FAILED = "toast.error(e.messages?.[0] || 'That did not work. Try again.')"
+# Nothing brings a revision back from these.
+PART_ACTION = (
+    "if (!['Cancel', 'Obsolete'].includes(dataItem.action) || "
+    "window.confirm(dataItem.action + ' this revision? This cannot be undone.')) { "
+    "call('%sengineer.apply_part_action', {name: route.params.name, action: dataItem.action})"
+    ".then(() => part.reload()).catch((e) => %s) }" % (API, FAILED))
+NEW_REVISION = (
+    "call('chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision.new_revision', "
+    "{source: route.params.name})"
+    ".then((name) => { window.location.assign('/%s/part/' + encodeURIComponent(name)) })"
+    ".catch((e) => %s)" % (APP, FAILED))
+COPY_BOM = (
+    "call('chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom.copy_previous', "
+    "{item_revision: route.params.name}).then(() => bom.reload()).catch((e) => %s)" % FAILED)
 
 
 def _raise_change(submit):
@@ -653,7 +690,9 @@ def _part_sections():
         "{{ dataItem.doc_type }} · {{ dataItem.usage }} · {{ dataItem.state }} · "
         "version {{ dataItem.version }}", "No document is linked",
         buttons=[("Download", "outline",
-                  "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file")])
+                  "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file"),
+                 ("Check in or out", "ghost", _page_url("document", "dataItem.name"),
+                  "part.data?.is_engineer")])
     history = _listing(
         "part", "Revisions", "part.data?.history", "name",
         "Rev {{ dataItem.revision }} · {{ dataItem.state }}",
@@ -889,7 +928,60 @@ class _Page:
             self.field("TextInput", "add_qty", type="number", size="lg"),
             self.listing(_components()),
         ], extra={"visibilityCondition": EDITABLE})
-        return [back, head, locked, self.listing(_bom_lines()), quantity, add]
+        copy = self.box(
+            [self.button("Copy previous BOM", "outline", COPY_BOM)], direction="row",
+            extra={"visibilityCondition": "bom.fetched && !bom.data?.name && bom.data?.previous"})
+        return [back, head, locked, copy, self.listing(_bom_lines()), quantity, add]
+
+    def document_body(self):
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        head = self.box([
+            self.text("{{ document.data?.title }}", "text-lg", styles={"fontWeight": "600"}),
+            self.text("{{ document.data?.doc_type }} · {{ document.data?.state }} · "
+                      "version {{ document.data?.version }}", "text-sm", MUTED),
+            self.text("Checked out by {{ document.data?.checked_out_by }}", "text-sm", MUTED,
+                      visibilityCondition="document.data?.checked_out_by"),
+        ], gap="4px", extra={"visibilityCondition": "document.data"})
+        take = self.box([self.button("Check out", "solid", _document_call("check_out"))],
+                        direction="row", extra={"visibilityCondition": "document.data?.can_check_out"})
+        # Our own component, studio/plm/components/CheckInFile.vue.
+        upload = self.block("CheckInFile", {"document": "{{ route.params.name }}"},
+                            {"width": "100%"}, isCustomVueComponent=True,
+                            visibilityCondition="document.data?.can_check_in")
+        cancel = self.box(
+            [self.button("Cancel check-out", "outline", _document_call("undo_check_out"))],
+            direction="row", extra={"visibilityCondition": "document.data?.can_check_in"})
+        versions = self.listing(_table(
+            "document", "Versions", "document.data?.versions",
+            [("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
+             ("Comment", "16rem", [_cell("text", "{{ dataItem.comment }}")]),
+             ("By", "12rem", [_cell("text", "{{ dataItem.checked_in_by }}")]),
+             ("", "6rem", [_cell(
+                 "link", "Download",
+                 "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file")])],
+            "Nothing was checked in yet"))
+        failed = self.load_error(
+            "document", "Could not load this document. It may not exist, or you may not see it.")
+        return [back, failed, head, take, upload, cancel, versions]
+
+    def add_document_body(self):
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        form = self.box([
+            self.field("TextInput", "title", placeholder="Title", size="lg"),
+            self.text("Type", "text-sm", MUTED), self.tabs("doc_type", DOCUMENT_TYPES),
+            self.text("Use on this part", "text-sm", MUTED),
+            self.tabs("usage", ("Primary", "Reference")),
+            self.box([self.button("Add and upload a file", "solid", ADD_DOCUMENT)],
+                     direction="row"),
+        ])
+        return [back, form]
+
+    def edit_part_body(self):
+        # Our own component, studio/plm/components/EditPartForm.vue.
+        form = self.block("EditPartForm", {"part": "{{ route.params.name }}"}, {"width": "100%"},
+                          isCustomVueComponent=True)
+        return [self.box([self.button("Back", "ghost", "window.history.back()")],
+                         direction="row"), form]
 
     def change_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -1059,11 +1151,21 @@ class _Page:
                         visibilityCondition="part.data?.can_raise_change"),
             self.button("Raise change", "solid", _page_url("new-change", "route.params.name"),
                         visibilityCondition="part.data?.can_raise_change"),
-            self.button("Open in desk", "outline",
-                        "window.location.assign('/desk/plm-item-revision/' + "
-                        "encodeURIComponent(route.params.name))"),
+            self.button("Edit details", "outline", _page_url("edit-part", "route.params.name"),
+                        visibilityCondition="part.data?.can_raise_change"),
+            self.button("Add document", "outline",
+                        _page_url("add-document", "route.params.name"),
+                        visibilityCondition="part.data?.can_raise_change"),
         ], direction="row", flexWrap="wrap")
-        return [actions, failed, head, self.tabs("tab", PART_TABS)] + sections
+        moves = self.repeater("part.data?.actions?.map((a) => ({ action: a }))", "action",
+                              self.button("{{ dataItem.action }}", "outline", PART_ACTION),
+                              visibilityCondition="part.data?.actions?.length")
+        moves["baseStyles"].update(flexDirection="row", flexWrap="wrap")
+        revise = self.box([self.button("New revision", "solid", NEW_REVISION,
+                                       visibilityCondition="part.data?.can_revise")],
+                          direction="row")
+        return [actions, failed, head, moves, revise,
+                self.tabs("tab", PART_TABS)] + sections
 
     def release_body(self):
         actions = self.box([
@@ -1501,7 +1603,7 @@ def _new_part_record():
         "New part", "plm-new-part", "/new-part", blocks,
         {"options": ("engineer.get_new_part_options", None)},
         [(name, "String", "Nos" if name == "stock_uom" else "")
-         for name in ("title", "part_number", "stock_uom", "item_group", "description")])
+         for name in ("title", "part_number", "stock_uom", "item_group", "description", "saving")])
 
 
 def _bom_editor_record():
@@ -1516,6 +1618,32 @@ def _bom_editor_record():
              "text": "{{ search }}", "item_revision": "{{ route.params.name }}"})},
         [("search", "String", ""), ("add_qty", "String", "1"), ("line_id", "String", ""),
          ("line_qty", "String", ""), ("saving", "String", "")])
+
+
+def _document_record():
+    page = _Page()
+    blocks = page.shell("engineer", "Check-in", "Check a document out, change it, check it in.",
+                        page.document_body())
+    return _record(
+        "Document check-in", "plm-document-check-in", "/document/:name", blocks,
+        {"document": ("engineer.get_document", {"name": "{{ route.params.name }}"})}, [])
+
+
+def _edit_part_record():
+    page = _Page()
+    blocks = page.shell("engineer", "Edit part", "Only a Draft revision can be changed.",
+                        page.edit_part_body())
+    return _record("Edit part", "plm-edit-part", "/edit-part/:name", blocks, {}, [])
+
+
+def _add_document_record():
+    page = _Page()
+    blocks = page.shell("engineer", "Add document", "Then upload its file and check it in.",
+                        page.add_document_body())
+    return _record(
+        "Add document", "plm-add-document", "/add-document/:name", blocks, {},
+        [("title", "String", ""), ("doc_type", "String", DOCUMENT_TYPES[0]),
+         ("usage", "String", "Primary"), ("saving", "String", "")])
 
 
 def _change_record():
@@ -1615,7 +1743,8 @@ def files():
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
             _request_record(), _document_release_record(),
             _share_record(), _checkouts_record(),
-            _impact_record(), _work_orders_record(), _bom_editor_record(),
+            _impact_record(), _work_orders_record(),
+            _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
             _changes_record(), _sync_log_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page

@@ -83,8 +83,10 @@ class TestECOGuards(unittest.TestCase):
         utils.now_datetime = lambda: "2026-01-02 00:00:00"
         utils.getdate = lambda value=None: value
         guard = types.ModuleType("chatnext_plm.api.guard")
+        # Start from the real names, which the apis import, and replace what the test controls.
+        vars(guard).update({k: v for k, v in vars(importlib.import_module(guard.__name__)).items()
+                            if not k.startswith("__")})
         guard.require_roles = lambda *r: None
-        guard.SUPERVISORS = ()  # manager imports the engineer api, which reads it
         guard.session_roles = lambda: ["PLM Approver"]
         guard.session_user = lambda: "a@example.com"
         guard.now = utils.now_datetime
