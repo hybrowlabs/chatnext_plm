@@ -201,3 +201,21 @@ def release_order(structure, roots):
     for r in sorted(wanted):
         visit(r, [])
     return order
+
+
+def describe_diff(diff):
+    """``diff_lines`` output as short sentences, one per component."""
+    def value(v):
+        if isinstance(v, bool):
+            return "yes" if v else "no"
+        if isinstance(v, (int, float)):
+            return "%.15g" % v
+        return v or "none"
+
+    out = ["%s %s: qty %s" % (kind, line["component"], value(float(line.get("qty") or 0)))
+           for kind, key in (("Added", "added"), ("Removed", "removed")) for line in diff[key]]
+    for change in diff["changed"]:
+        deltas = ", ".join("%s %s → %s" % (f.replace("_", " "), value(d["from"]), value(d["to"]))
+                           for f, d in change["changes"].items())
+        out.append("Changed %s: %s" % (change["component"], deltas))
+    return out
