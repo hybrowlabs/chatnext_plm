@@ -30,12 +30,33 @@ def _waiting_ecos(user, roles):
     return names
 
 
+def _may_compare(old, new):
+    return bool(old and new and all(
+        frappe.has_permission("PLM BOM", "read", doc=n) for n in (old, new)))
+
+
 def _bom_changes(old, new):
     """Line differences of two BOMs, if the caller may read both."""
-    if not (old and new and all(frappe.has_permission("PLM BOM", "read", doc=n) for n in (old, new))):
+    if not _may_compare(old, new):
         return []
     return bom_logic.describe_diff(
         bom_logic.diff_lines(bom_data.lines_of(old), bom_data.lines_of(new)))
+
+
+def _bom_rows(items):
+    """One row per component of each BOM pair of the change the caller may read."""
+    pairs = [(i.get("bom_from"), i.get("bom_to")) for i in items]
+    pairs = [(old, new) for old, new in pairs if _may_compare(old, new)]
+    rows = []
+    for old, new in pairs:
+        titles = bom_data.component_titles(
+            [line for name in (old, new) for line in frappe.get_doc("PLM BOM", name).lines])
+        for row in bom_logic.comparison_rows(bom_data.lines_of(old), bom_data.lines_of(new)):
+            # The BOM is named only when the change has more than one.
+            rows.append(dict(row, key="%s %s" % (new, row["component"]),
+                             title=titles.get(row["component"]),
+                             bom=new if len(pairs) > 1 else ""))
+    return rows
 
 
 def _changes(eco):
@@ -93,7 +114,6 @@ def get_eco_review(eco):
     doc.check_permission("read")
     items = [r.as_dict() for r in doc.get("affected_items")]
     for item in items:
-        item["bom_changes"] = _bom_changes(item.get("bom_from"), item.get("bom_to"))
         item["documents"] = _document_changes(item.get("item_revision_from"), item.get("item_revision_to"))
     approvals = frappe.get_all(
         "PLM ECO Approval", filters={"parent": doc.name, "parenttype": "PLM ECO"},
@@ -107,6 +127,7 @@ def get_eco_review(eco):
                                               "impact_summary", "effective_date")},
                     terms=eco_logic.signoff_terms(doc)),
         "items": items,
+        "bom_rows": _bom_rows(items),
         "approvals": approvals,
         "can_decide": can_decide,
     }

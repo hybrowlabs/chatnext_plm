@@ -13,7 +13,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-03-02 00:00:00.000000"
+MODIFIED = "2027-03-03 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -1007,6 +1007,22 @@ class _Page:
             buttons=[("Open part", "ghost", _open_part("item_revision_to"),
                       "dataItem.item_revision_to")],
             extra=("differences",)))
+        table = _table(
+            "review", "BOM changes, quantity per unit made",
+            "review.data?.bom_rows?.filter((r) => show === 'All' || r.status === show)",
+            [("Component", "14rem", [
+                _cell("text", "{{ dataItem.component }} {{ dataItem.title }}"),
+                _cell("text", "{{ dataItem.bom }}", condition="dataItem.bom")]),
+             ("Before", "4rem", [_cell("text", "{{ dataItem.before }}")]),
+             ("After", "4rem", [_cell("text", "{{ dataItem.after }}")]),
+             ("What", "6rem", [_cell("badge", "{{ dataItem.status }}",
+                                     "{{ dataItem.status === 'Same' ? 'gray' : "
+                                     "dataItem.status === 'Removed' ? 'red' : 'amber' }}")]),
+             ("Also", "10rem", [_cell("text", "{{ dataItem.detail }}")])],
+            "No line to show")
+        lines = self.box([self.tabs("show", CHANGE_FILTERS),
+                          self.listing(dict(table, key="key"))],
+                         extra={"visibilityCondition": "review.data?.bom_rows?.length"})
         impact = self.box([
             self.text("Impact at submission", "text-lg", styles={"fontWeight": "600"}),
             fact("{{ review.data?.eco?.impact_summary }}", "review.data?.eco?.impact_summary"),
@@ -1025,7 +1041,7 @@ class _Page:
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}},
             {"width": "100%"}, visibilityCondition="review.data?.can_decide")
-        return [failed, head, self.split([items], [impact, approvals, comment])]
+        return [failed, head, self.split([items, lines], [impact, approvals, comment])]
 
     def alert(self, title, theme, condition, actions=()):
         slots = {"actions": {"slotName": "actions", "slotContent": list(actions)}} if actions else {}
@@ -1291,11 +1307,8 @@ class _Page:
                                         ("Submit for Review", "solid"), ("Approve", "solid"))]
 
     def differences(self):
-        """BOM line and document differences of one affected item."""
+        """Document differences of one affected item."""
         return [
-            self.text("{{ dataItem.bom_changes?.join('\\n') }}", "text-sm",
-                      styles={"whiteSpace": "pre-line"},
-                      visibilityCondition="dataItem.bom_changes?.length"),
             self.text("{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join('\\n') }}",
                       "text-sm", MUTED, styles={"whiteSpace": "pre-line"},
                       visibilityCondition="dataItem.documents?.length"),
@@ -1846,7 +1859,7 @@ def _review_record():
     return _record(
         "Review", "plm-review", "/review/:name", blocks,
         {"review": ("approver.get_eco_review", {"eco": "{{ route.params.name }}"})},
-        [("comment", "String", "")])
+        [("comment", "String", ""), ("show", "String", CHANGE_FILTERS[0])])
 
 
 def _request_record():
