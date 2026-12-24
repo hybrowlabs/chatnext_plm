@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 import frappe
 
 from chatnext_plm import extensions
-from chatnext_plm.api.guard import now, require_roles, session_user
+from chatnext_plm.api.guard import now, require_names, require_roles, session_user
 from chatnext_plm.integration import download_log
 from chatnext_plm.logic import persona
 
@@ -110,6 +110,7 @@ def download(document):
 @frappe.whitelist()
 def acknowledge(share):
     require_roles(*ROLES)
+    require_names(share)
     user = session_user()
     row = frappe.db.get_value("PLM Supplier Share", share,
                               ["name", "user", "item_revision", "acknowledged"], as_dict=True)
