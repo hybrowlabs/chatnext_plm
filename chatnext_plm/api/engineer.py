@@ -142,10 +142,10 @@ def get_bom(item_revision):
         "PLM Item Revision", filters={"name": ["in", [l["component"] for l in lines] or [""]]},
         fields=["name", "title"])}
     items = [l["component"] for l in lines if l["component_type"] == "Item"]
-    names = {}
-    if items and frappe.has_permission("Item", "read"):
-        names = {r["name"]: r["item_name"] for r in frappe.get_list(
-            "Item", filters={"name": ["in", items]}, fields=["name", "item_name"], limit_page_length=0)}
+    # get_all: PLM roles have no Item permission. Only the name is read, and only for
+    # codes on a BOM this user may read, which already shows the code.
+    names = {r["name"]: r["item_name"] for r in frappe.get_all(
+        "Item", filters={"name": ["in", items or [""]]}, fields=["name", "item_name"])}
     for line in lines:
         source = names if line["component_type"] == "Item" else titles
         line["title"] = source.get(line["component"])
