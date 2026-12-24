@@ -439,6 +439,59 @@ def _found_parts():
         "No part matches")
 
 
+def _save_lines(lines, done=""):
+    """Save the revision's BOM as the lines shown, changed by one edit.
+
+    No other edit is offered until the list is read again: it would be built on the old one.
+    """
+    return (
+        "saving.value = '1'; "
+        "call('%sengineer.save_bom', {item_revision: route.params.name, lines: %s, "
+        "modified: bom.data?.modified || ''})"
+        ".then(() => bom.reload()).then(() => { %sreturn true })"
+        ".catch((e) => { toast.error(e.messages?.[0] || 'That did not work. Try again.') })"
+        ".finally(() => { saving.value = '' })"
+        % (API, lines, done))
+
+
+ADD_LINE = _save_lines(
+    "[...(bom.data?.lines || []), {component_type: dataItem.component_type, "
+    "component: dataItem.name, qty: Number(add_qty.value), uom: dataItem.stock_uom}]")
+REMOVE_LINE = _save_lines(
+    "bom.data.lines.filter((l) => l.bom_line_id !== dataItem.bom_line_id)")
+SET_QUANTITY = _save_lines(
+    "bom.data.lines.map((l) => l.bom_line_id === line_id.value "
+    "? {...l, qty: Number(line_qty.value)} : l)", "line_id.value = ''; ")
+EDITABLE = "bom.fetched && (!bom.data?.state || bom.data.state === 'Draft')"
+IDLE_EDITABLE = EDITABLE + " && !saving"
+
+
+def _bom_lines():
+    spec = _table(
+        "bom", "Components", "bom.data?.lines",
+        [("Component", "16rem", [_cell(
+            "text", "{{ dataItem.component }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}")]),
+         ("Qty", "4rem", [_cell("text", "{{ dataItem.qty }}")]),
+         ("Unit", "4rem", [_cell("text", "{{ dataItem.uom }}")]),
+         ("", "8rem", [_cell("link", "Change quantity",
+                             "line_id.value = dataItem.bom_line_id; "
+                             "line_qty.value = String(dataItem.qty)", IDLE_EDITABLE)]),
+         ("", "5rem", [_cell("link", "Remove", REMOVE_LINE, IDLE_EDITABLE)])],
+        "No component yet")
+    return dict(spec, key="bom_line_id")
+
+
+def _components():
+    return _table(
+        "components", "Add a component", "components.data",
+        [("Component", "16rem", [_cell(
+            "text", "{{ dataItem.name }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}")]),
+         ("State", "7rem", [_cell("text", "{{ dataItem.state || 'ERPNext item' }}")]),
+         ("Unit", "4rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
+         ("", "4rem", [_cell("link", "Add", ADD_LINE, "!saving")])],
+        "Nothing matches")
+
+
 def _raise_change(submit):
     return ("if (!title.value.trim() || !eco_type.value || !reason.value.trim()) "
             "{ toast.error('Give a title, a change type and a reason') } else { "
@@ -746,6 +799,29 @@ class _Page:
         failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
         return [back, failed, form]
 
+    def bom_editor_body(self):
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        head = self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
+                         " · {{ part.data?.part?.title }}", "text-lg",
+                         visibilityCondition="part.data?.part")
+        locked = self.text(
+            "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it.",
+            color=MUTED, visibilityCondition="bom.data?.state && bom.data.state !== 'Draft'")
+        quantity = self.box([
+            self.text("New quantity", "text-sm", MUTED),
+            self.field("TextInput", "line_qty", type="number", size="lg"),
+            self.box([self.button("Save quantity", "solid", SET_QUANTITY,
+                                  visibilityCondition="!saving"),
+                      self.button("Cancel", "ghost", "line_id.value = ''")], direction="row"),
+        ], extra={"visibilityCondition": "line_id"})
+        add = self.box([
+            self.field("TextInput", "search", placeholder="Search parts to add", size="lg"),
+            self.text("Quantity to add", "text-sm", MUTED),
+            self.field("TextInput", "add_qty", type="number", size="lg"),
+            self.listing(_components()),
+        ], extra={"visibilityCondition": EDITABLE})
+        return [back, head, locked, self.listing(_bom_lines()), quantity, add]
+
     def change_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
             return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
@@ -866,6 +942,8 @@ class _Page:
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
         actions = self.box([
             self.button("Back", "ghost", "window.history.back()"),
+            self.button("Edit BOM", "outline", _page_url("bom", "route.params.name"),
+                        visibilityCondition="part.data?.can_raise_change"),
             self.button("Raise change", "solid", _page_url("new-change", "route.params.name"),
                         visibilityCondition="part.data?.can_raise_change"),
             self.button("Open in desk", "outline",
@@ -1149,6 +1227,20 @@ def _new_part_record():
          for name in ("title", "part_number", "stock_uom", "item_group", "description")])
 
 
+def _bom_editor_record():
+    page = _Page()
+    blocks = page.shell("engineer", "Edit BOM", "Each change is saved as you make it.",
+                        page.bom_editor_body())
+    return _record(
+        "BOM editor", "plm-bom-editor", "/bom/:name", blocks,
+        {"part": ("engineer.get_part", {"name": "{{ route.params.name }}"}),
+         "bom": ("engineer.get_bom", {"item_revision": "{{ route.params.name }}"}),
+         "components": ("engineer.search_components", {
+             "text": "{{ search }}", "item_revision": "{{ route.params.name }}"})},
+        [("search", "String", ""), ("add_qty", "String", "1"), ("line_id", "String", ""),
+         ("line_qty", "String", ""), ("saving", "String", "")])
+
+
 def _change_record():
     page = _Page()
     blocks = page.shell("engineer", "Change", "Where it is and who has decided.",
@@ -1225,7 +1317,7 @@ def files():
     for page in [_page_record(who) for who in persona.PERSONAS] + [
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
-            _changes_record()] + [
+            _bom_editor_record(), _changes_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}

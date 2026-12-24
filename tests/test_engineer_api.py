@@ -98,6 +98,17 @@ class TestEngineerApi(FrappeTest):
         kind, doc = self.frappe.written[1]
         self.assertEqual((kind, doc.quantity, [l.qty for l in doc.lines]), ("save", 10, [5]))
 
+    def test_a_save_from_a_stale_screen_is_refused(self):
+        line = {"component_type": "PLM Item Revision", "component": "Q-A", "qty": 2}
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "BOM-P-B", "item_revision": "P-B", "lines": [Row(line)], "modified": "t2"}]
+        for stale in ("t1", ""):
+            with self.assertRaisesRegex(Exception, "changed"):
+                self.api.save_bom("P-B", [line], modified=stale)
+        self.assertEqual(self.frappe.written, [])
+        self.api.save_bom("P-B", [line], modified="t2")
+        self.assertEqual(self.frappe.written[0][0], "save")
+
     def cancelled_bom(self, bom_type):
         self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B-X", "item_revision": "P-B", "state": "Cancelled",
                                           "bom_type": bom_type}]
