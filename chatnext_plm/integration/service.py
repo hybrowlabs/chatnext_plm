@@ -11,6 +11,7 @@ decisions are unit-tested in tests/test_sync_logic.py.
 import frappe
 from frappe import _
 
+from chatnext_plm.integration import item_files
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.logic import revision_record, variants
 from chatnext_plm.logic import sync as plan
@@ -90,6 +91,7 @@ def sync_item_revision(name):
     finally:
         frappe.flags[SYNC_FLAG] = False
     frappe.db.set_value(REVISION, name, "erpnext_item", item.name, update_modified=False)
+    item_files.refresh(item.name)
     _set_status(REVISION, name, "Synced")
     return result
 
@@ -101,6 +103,8 @@ def obsolete_item_revision(name):
         _set_status(REVISION, name, "Synced")
         return {"action": "noop", "blockers": []}
     item = frappe.get_doc("Item", rev.erpnext_item)
+    # Before the block check: superseded drawings go even if the Item cannot be disabled yet.
+    item_files.refresh(item.name)
     newer = frappe.db.exists(REVISION, {"part_number": rev.part_number, "state": "Released",
                                         "name": ["!=", name]})
     result = plan.plan_item_obsolete(item.as_dict(), bool(newer), _open_work_orders(item_code=item.name),

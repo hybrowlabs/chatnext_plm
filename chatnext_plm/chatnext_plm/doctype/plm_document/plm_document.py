@@ -6,11 +6,13 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
-from chatnext_plm.integration import cad_files, version_files
+from chatnext_plm.chatnext_plm.notifications import tell_holder
+from chatnext_plm.integration import cad_files, item_files, version_files
 from chatnext_plm.logic import document_control as dc
 
 MANAGER_ROLES = {"PLM Manager", "PLM Administrator", "System Manager"}
 RELEASE_ROLES = {"PLM Manager", "PLM Document Controller", "PLM Administrator", "System Manager"}
+LOCK_ROLES = MANAGER_ROLES | {"PLM Document Controller"}  # may end another's check-out
 # Fields only the lifecycle methods below may change.
 PROTECTED = ("state", "checked_out_by", "checked_out_on", "version", "file")
 VERSION_FIELDS = ("version", "file", "checked_in_by", "comment", "cad_summary")
@@ -91,6 +93,7 @@ class PLMDocument(Document):
                 file_url, comment, now, is_manager=_is_manager())
         except dc.DocumentControlError as e:
             frappe.throw(_(str(e)))
+        previous = self.checked_out_by
         version_files.check_usable(self.name, file_url)
         row["cad_summary"] = cad_files.summary_json(self.name, file_url, row["checked_in_by"])
         self.append("versions", row)
@@ -99,18 +102,22 @@ class PLMDocument(Document):
         self.checked_out_by = holder or None
         self.checked_out_on = None
         self._save_internal()
+        tell_holder(self.name, self.get("title"), previous)
         return row["version"]
 
     @frappe.whitelist()
     def undo_check_out(self):
         self.check_permission("write")
+        previous = self.checked_out_by
         try:
-            dc.undo_check_out(self.checked_out_by, frappe.session.user, _is_manager())
+            dc.undo_check_out(previous, frappe.session.user,
+                              bool(LOCK_ROLES & set(frappe.get_roles())))
         except dc.DocumentControlError as e:
             frappe.throw(_(str(e)))
         self.checked_out_by = None
         self.checked_out_on = None
         self._save_internal()
+        tell_holder(self.name, self.get("title"), previous)
 
     @frappe.whitelist()
     def release(self):
@@ -124,6 +131,7 @@ class PLMDocument(Document):
             frappe.throw(_(str(e)))
         self.state = "Released"
         self._save_internal()
+        item_files.queue_for_document(self.name)
 
     @frappe.whitelist()
     def make_obsolete(self):
@@ -134,3 +142,4 @@ class PLMDocument(Document):
             frappe.throw(_("Only Released documents can be made Obsolete."))
         self.state = "Obsolete"
         self._save_internal()
+        item_files.queue_for_document(self.name)

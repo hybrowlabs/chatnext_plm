@@ -27,6 +27,8 @@ def _install_stub(roles, user):
         raise (exc or _Throw)(msg)
 
     frappe.throw = throw
+    frappe.mail = []
+    frappe.sendmail = lambda **message: frappe.mail.append(message)
 
     # One File per path; "mine" decides whether the caller may read it.
     frappe.files = {"/files/a.pdf": True, "/files/b.pdf": True, "/private/files/theirs.pdf": False}
@@ -65,11 +67,14 @@ def _install_stub(roles, user):
     document.Document = Document
     utils = types.ModuleType("frappe.utils")
     utils.now_datetime = lambda: "2026-01-01 00:00:00"
+    frappe.utils = utils
     frappe.model = model
     model.document = document
     sys.modules.update({"frappe": frappe, "frappe.model": model,
                         "frappe.model.document": document, "frappe.utils": utils})
     # ``from package import module`` reads the package attribute before sys.modules.
+    sys.modules.pop("chatnext_plm.notifications", None)
+    sys.modules.pop("chatnext_plm.chatnext_plm.notifications", None)
     for name in ("cad_files", "version_files"):
         sys.modules.pop("chatnext_plm.integration." + name, None)
         package = sys.modules.get("chatnext_plm.integration")
@@ -122,6 +127,29 @@ class TestPLMDocumentController(unittest.TestCase):
         doc = self._doc(mod, checked_out_by="eng@example.com")
         self.assertEqual(doc.check_in("/files/a.pdf"), 1)
 
+
+    def test_the_holder_is_told_when_someone_else_ends_their_check_out(self):
+        for roles, act in ((["PLM Document Controller"], lambda d: d.undo_check_out()),
+                           (["PLM Manager"], lambda d: d.check_in("/files/a.pdf"))):
+            mod = _install_stub(roles, "other@example.com")
+            doc = self._doc(mod, title="Housing", checked_out_by="eng@example.com")
+            act(doc)
+            self.assertIsNone(doc.checked_out_by)
+            [mail] = sys.modules["frappe"].mail
+            self.assertEqual(mail["recipients"], ["eng@example.com"])
+            self.assertEqual((mail["reference_doctype"], mail["reference_name"]),
+                             ("PLM Document", "PLMDOC-1"))
+            self.assertIn("other@example.com", mail["subject"])
+            self.assertIn("Housing", mail["subject"])
+
+    def test_ending_your_own_check_out_sends_nothing(self):
+        mod = _install_stub(["PLM Engineer"], "eng@example.com")
+        doc = self._doc(mod)
+        doc.check_out()
+        doc.undo_check_out()
+        doc.check_out()
+        doc.check_in("/files/a.pdf")
+        self.assertEqual(sys.modules["frappe"].mail, [])
 
     def test_check_in_needs_a_file_the_caller_may_use(self):
         mod = _install_stub(["PLM Engineer"], "eng@example.com")

@@ -3,6 +3,11 @@
 
 const PLM_REV = "chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision";
 
+// Roles of the PLM Where Used report.
+const PART_WHERE_USED_ROLES = [
+	"PLM Administrator", "PLM Manager", "PLM Engineer", "PLM Planner", "PLM Quality Manager", "PLM Viewer",
+];
+
 frappe.ui.form.on("PLM Item Revision", {
 	refresh(frm) {
 		if (frm.is_new()) return;
@@ -24,6 +29,19 @@ frappe.ui.form.on("PLM Item Revision", {
 				})
 			);
 		}
+		if (frm.doc.state === "Draft" && frm.doc.previous_revision && frappe.model.can_create("PLM BOM")) {
+			frm.add_custom_button(__("Copy Previous BOM"), () =>
+				frappe
+					.call({
+						method: "chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom.copy_previous",
+						args: { item_revision: frm.doc.name },
+						freeze: true,
+					})
+					.then((r) => {
+						if (r.message) frappe.set_route("Form", "PLM BOM", r.message);
+					})
+			);
+		}
 		frm.add_custom_button(__("Revision History"), () =>
 			frappe.call({ method: PLM_REV + ".get_revision_history", args: { part_number: frm.doc.part_number } }).then((r) => {
 				const rows = (r.message || []).map(
@@ -35,6 +53,11 @@ frappe.ui.form.on("PLM Item Revision", {
 				});
 			})
 		);
+		if (frappe.user.has_role(PART_WHERE_USED_ROLES)) {
+			frm.add_custom_button(__("Where Used"), () =>
+				frappe.set_route("query-report", "PLM Where Used", { component: frm.doc.name })
+			);
+		}
 		if (frm.doc.previous_revision) {
 			frm.add_custom_button(__("Compare with Previous"), () =>
 				frappe.call({

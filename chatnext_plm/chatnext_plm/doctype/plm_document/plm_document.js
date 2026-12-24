@@ -3,6 +3,7 @@
 
 // Matches RELEASE_ROLES in plm_document.py.
 const RELEASE_ROLES = ["PLM Manager", "PLM Document Controller", "PLM Administrator", "System Manager"];
+const MANAGER_ROLES = ["PLM Manager", "PLM Administrator", "System Manager"];
 
 // Label and value pairs for what the file actually says.
 function cad_summary_rows(summary) {
@@ -115,20 +116,25 @@ frappe.ui.form.on("PLM Document", {
 				frm.add_custom_button(__("Check Out"), () => frm.call("check_out").then(() => frm.reload_doc()));
 			} else {
 				frm.dashboard.set_headline(__("Checked out by {0}", [holder]));
-				frm.add_custom_button(__("Check In"), () => {
-					frappe.prompt(
-						[
-							{ fieldname: "file_url", fieldtype: "Attach", label: __("File"), reqd: 1 },
-							{ fieldname: "comment", fieldtype: "Small Text", label: __("Comment") },
-						],
-						(values) =>
-							frm.call("check_in", values).then(() => frm.reload_doc()),
-						__("Check In")
+				const mine = holder === frappe.session.user;
+				if (mine || frappe.user.has_role(MANAGER_ROLES)) {
+					frm.add_custom_button(__("Check In"), () => {
+						frappe.prompt(
+							[
+								{ fieldname: "file_url", fieldtype: "Attach", label: __("File"), reqd: 1 },
+								{ fieldname: "comment", fieldtype: "Small Text", label: __("Comment") },
+							],
+							(values) =>
+								frm.call("check_in", values).then(() => frm.reload_doc()),
+							__("Check In")
+						);
+					});
+				}
+				if (mine || canRelease) {
+					frm.add_custom_button(__("Cancel Check Out"), () =>
+						frm.call("undo_check_out").then(() => frm.reload_doc())
 					);
-				});
-				frm.add_custom_button(__("Cancel Check Out"), () =>
-					frm.call("undo_check_out").then(() => frm.reload_doc())
-				);
+				}
 			}
 			if (!holder && canRelease) {
 				frm.add_custom_button(__("Release"), () =>

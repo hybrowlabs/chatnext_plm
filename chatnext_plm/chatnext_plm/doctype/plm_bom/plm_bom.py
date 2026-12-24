@@ -104,6 +104,41 @@ class PLMBOM(Document):
 			frappe.throw(_("Components must be Released first: {0}").format(", ".join(bad)))
 
 
+LINE_FIELDS = ("sequence", "component_type", "component", "qty", "uom", "scrap_percent",
+			   "reference_designator", "is_phantom", "notes")
+
+
+@frappe.whitelist()
+def copy_previous(item_revision):
+	"""Give a Draft revision a Draft copy of the previous revision's BOM; return its name.
+
+	A revision that already has a BOM gets that one back, so a repeat is harmless.
+	"""
+	revision = frappe.get_doc("PLM Item Revision", item_revision)
+	revision.check_permission("read")
+	existing = frappe.db.get_value("PLM BOM", {"item_revision": revision.name}, "name")
+	if existing:
+		frappe.get_doc("PLM BOM", existing).check_permission("read")
+		return existing
+	if revision.state != "Draft":
+		frappe.throw(_("A BOM can only be copied to a Draft revision"))
+	previous = revision.previous_revision and frappe.db.get_value(
+		"PLM BOM", {"item_revision": revision.previous_revision, "state": ["!=", "Cancelled"]}, "name")
+	if not previous:
+		frappe.throw(_("The previous revision has no BOM to copy"))
+	source = frappe.get_doc("PLM BOM", previous)
+	source.check_permission("read")
+	frappe.has_permission("PLM BOM", "create", throw=True)
+	doc = frappe.new_doc("PLM BOM")
+	doc.item_revision = revision.name
+	doc.bom_type = source.bom_type
+	doc.quantity = source.quantity
+	for line in source.lines:
+		doc.append("lines", {field: line.get(field) for field in LINE_FIELDS})
+	doc.insert()
+	return doc.name
+
+
 @frappe.whitelist()
 def explode(name, qty=1):
 	"""Multi-level explosion of a PLM BOM (permission checked)."""
