@@ -86,6 +86,15 @@ class TestItemFiles(FrappeTest):
         self.files.queue_for_document("DRW")
         self.assertEqual(self.frappe.enqueued, [])
 
+    def test_upgrading_attaches_documents_to_parts_synced_earlier(self):
+        self.load("patches.attach_released_documents").execute()
+        self.assertEqual(self.on_item(), ["drw.pdf"])
+
+    def test_upgrading_with_sync_off_attaches_nothing(self):
+        self.frappe.singles[("PLM Settings", "enable_release_sync")] = 0
+        self.load("patches.attach_released_documents").execute()
+        self.assertEqual(self.on_item(), [])
+
 
 if __name__ == "__main__":
     unittest.main()
