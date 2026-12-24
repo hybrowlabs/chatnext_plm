@@ -80,6 +80,7 @@ ECR = "PLM ECR"
 SYNC_LOG = "PLM Sync Log"
 DOWNLOAD_LOG = "PLM Document Download Log"
 SETTINGS = "PLM Settings"
+PART_CLASS = "PLM Part Class"
 
 R = ("read", "report", "print")
 RW = ("read", "write", "report", "print", "email", "share", "export")
@@ -112,6 +113,11 @@ MATRIX: dict[str, dict[str, tuple[str, ...]]] = {
         MANAGER: ALL, ADMIN: ALL, ENGINEER: ("read",), APPROVER: ("read",),
         QUALITY: ("read",),
     },
+    PART_CLASS: {
+        MANAGER: ALL, ADMIN: ALL,
+        **{role: R for role in (ENGINEER, APPROVER, VIEWER, PLANNER, QUALITY, DOC_CONTROLLER)},
+        SYNC: ("read",),
+    },
     SYNC_LOG: {
         MANAGER: ("read", "report", "export"), ADMIN: ALL,
         SYNC: ("read", "create", "write"),
@@ -137,7 +143,7 @@ PERMLEVEL1: dict[str, dict[str, tuple[str, ...]]] = {
 CHILD_DOCTYPES = frozenset({
     "PLM BOM Line", "PLM ECO Item", "PLM ECO Approval", "PLM ECO Task",
     "PLM Document Link",
-    "PLM Document Version", "PLM ECO Type Approver",
+    "PLM Document Version", "PLM ECO Type Approver", "PLM Part Class Attribute",
 })
 
 #: Document state that restricted roles are limited to.

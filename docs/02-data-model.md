@@ -27,6 +27,21 @@ Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
 | sync_error | Small Text | |
 | released_on | Datetime | |
 | documents | Table → PLM Document Link | Attached controlled documents. |
+| part_class | → PLM Part Class | |
+| class_attributes | JSON | Values for the class's attributes. Unknown names and wrong types are refused on save; required ones must be filled to release. |
+| lifecycle_phase | Select | Concept, Prototype, Pilot, Production, Service, End of Life. |
+| iteration | Int | Default 1. Entered by hand. |
+| source_type | Select | Make, Buy, Subcontract, Customer Supplied. |
+| mass_kg | Float | |
+| material_spec, finish | Data | |
+| company | → Company | |
+| metadata_json | JSON | Any JSON object, for integrations. |
+
+Like the other fields, these are fixed once a revision is Released. The one exception: a PLM Manager or Administrator can change lifecycle_phase of a Released revision.
+
+## PLM Part Class
+
+A tree (`parent_plm_part_class`), named by `class_name`. `attributes` is a child table `PLM Part Class Attribute`: attribute_name, attribute_type (Data, Int, Float, Check, Select), options (one per line, for Select), uom, reqd. A class inherits the attributes of its parents; a row with the same name replaces the inherited one. PLM Manager and Administrator edit classes; other internal roles read them.
 
 Rules: unique (part_number, revision); only one *Released* revision per part number (previous becomes Obsolete on release).
 
