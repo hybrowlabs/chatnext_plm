@@ -209,7 +209,7 @@ def search_components(text="", item_revision=None):
 def _approvals(eco):
     return frappe.get_all(
         "PLM ECO Approval", filters={"parent": eco, "parenttype": "PLM ECO"},
-        fields=["approver_role", "user", "decision", "comment", "decided_on"], order_by="idx")
+        fields=["approver_role", "user", "decision", "comment", "decided_on", "stage"], order_by="idx")
 
 
 def _rejection(approvals):

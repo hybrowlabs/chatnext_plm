@@ -20,7 +20,7 @@ def _waiting_ecos(user, roles):
             continue
         rows = frappe.get_all(
             "PLM ECO Approval", filters={"parent": eco["name"], "parenttype": "PLM ECO"},
-            fields=["approver_role", "user", "decision"])
+            fields=["approver_role", "user", "decision", "stage"])
         if persona.pending_rows_for(rows, user, roles):
             names.append(eco)
     return names
@@ -96,7 +96,7 @@ def get_eco_review(eco):
         "items": items,
         "approvals": frappe.get_all(
             "PLM ECO Approval", filters={"parent": doc.name, "parenttype": "PLM ECO"},
-            fields=["approver_role", "user", "decision", "comment", "decided_on"], order_by="idx"),
+            fields=["approver_role", "user", "decision", "comment", "decided_on", "stage"], order_by="idx"),
     }
 
 

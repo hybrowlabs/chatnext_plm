@@ -237,7 +237,7 @@ class TestECOGuards(unittest.TestCase):
                    if t["allowed"] == "PLM Engineer"}
         requested = [t["next_state"] for t in workflow["transitions"]
                      if t["action"] == "Submit for Approval"]
-        self.frappe.get_all = lambda dt, *a, **k: ["PLM Approver"] if dt == "PLM ECO Type Role" else []
+        self.frappe.get_all = lambda dt, *a, **k: [_Row(role="PLM Approver")] if dt == "PLM ECO Type Role" else []
         for target in requested + ["Submitted"]:
             doc = self._eco("Draft", approvers=())
             doc.state = target
@@ -246,6 +246,25 @@ class TestECOGuards(unittest.TestCase):
             self.assertEqual(doc.state, "In Approval")
             self.assertEqual(len(doc.approvals), 1)
             self.assertIn(("Draft", doc.state), allowed)
+
+    def test_the_stored_impact_cannot_be_written_by_a_save(self):
+        doc = self._eco()
+        doc.impact_json = "made up"
+        doc.validate()
+        self.assertIsNone(doc.impact_json)
+
+    def test_a_later_stage_cannot_be_decided_first(self):
+        doc = self._eco(approvers=("PLM Quality Manager", "PLM Approver"))
+        doc.approvals[0]["stage"], doc.approvals[1]["stage"] = 1, 2
+        doc._before = copy.deepcopy(doc)
+        with self.assertRaises(PermissionError):
+            self._decide(doc, "Approved")
+
+    def test_a_draft_with_an_incomplete_effectivity_is_refused(self):
+        doc = self._eco("Draft", approvers=())
+        doc.effectivity_mode = "Serial"
+        with self.assertRaises(_Throw):
+            doc.validate()
 
 
 class TestReadableBomStates(unittest.TestCase):
