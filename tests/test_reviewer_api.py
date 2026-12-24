@@ -87,7 +87,9 @@ class TestReviewerApi(FrappeTest):
 
     def test_review_lists_the_approvals(self):
         self.frappe.tables["PLM ECO Approval"] = [self.approval("E1", "ann@example.com", "Approved")]
-        self.assertEqual([a["user"] for a in self.api.get_eco_review("E1")["approvals"]], ["ann@example.com"])
+        self.frappe.tables["User"] = [{"name": "ann@example.com", "full_name": "Ann Lee"}]
+        self.assertEqual([(a["user"], a["user_name"]) for a in self.api.get_eco_review("E1")["approvals"]],
+                         [("ann@example.com", "Ann Lee")])
 
     def test_i_may_decide_only_while_my_approval_is_pending(self):
         def can_decide(rows, state="In Approval", requested_by=None):

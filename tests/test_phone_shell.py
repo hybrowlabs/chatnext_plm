@@ -93,7 +93,10 @@ class TestPhoneHeader(unittest.TestCase):
 
     def test_a_tab_centres_its_icon_over_its_label(self):
         tab, = named(self.pages["parts"]["blocks"][0]["children"][1], "Button")
-        self.assertEqual(tab["baseStyles"]["alignItems"], "center")
+        # On the tab itself it does nothing: Button wraps its children in a span.
+        stack, = tab["children"]
+        self.assertEqual([b["componentName"] for b in stack["children"]], ["Icon", "TextBlock"])
+        self.assertEqual(stack["baseStyles"]["alignItems"], "center")
 
     def test_a_line_separates_the_tabs_from_the_page(self):
         bar = self.pages["parts"]["blocks"][0]["children"][1]
