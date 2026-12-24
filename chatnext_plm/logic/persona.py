@@ -57,10 +57,11 @@ HOME_LABELS = {"manager": "Today", "approver": "To review", "engineer": "My work
                "viewer": "Search"}
 # A role's other pages, listed under its home: (page route, label).
 NAV_PAGES = {"manager": (("stuck", "Stuck"), ("schedule", "Schedule"), ("sync", "Sync")),
-             "doccontrol": (("checkouts", "Check-outs"),),
+             "doccontrol": (("shares", "Shares"), ("checkouts", "Check-outs")),
              "planner": (("work-orders", "Work orders"),)}
 NAV_ICONS = {"stuck": "lucide-triangle-alert", "schedule": "lucide-calendar-days",
-             "sync": "lucide-refresh-cw", "checkouts": "lucide-lock", "work-orders": "lucide-cog",
+             "sync": "lucide-refresh-cw", "checkouts": "lucide-lock", "shares": "lucide-send",
+             "work-orders": "lucide-cog",
              "admin": "lucide-settings", "manager": "lucide-chart-gantt",
              "approver": "lucide-circle-check", "engineer": "lucide-pencil-ruler",
              "doccontrol": "lucide-files", "planner": "lucide-calendar", "quality": "lucide-shield-check",
