@@ -44,6 +44,27 @@ class TestReviewerApi(FrappeTest):
         self.frappe.has_permission = lambda doctype, ptype="read", doc=None, throw=False: doc != "P-A"
         self.assertEqual(self.api.get_eco_review("E1")["items"][0]["documents"], [])
 
+    def test_bom_rows_compare_the_two_boms_with_component_names(self):
+        def lines(name, *wanted):
+            return [Row(parent=name, parenttype="PLM BOM", component=c, component_type="Item",
+                        qty=q, uom="Nos", idx=i) for i, (c, q) in enumerate(wanted, 1)]
+
+        old, new = lines("B1", ("SCREW", 4), ("GASKET", 1)), lines("B2", ("SCREW", 6), ("WASHER", 2))
+        self.frappe.tables.update({
+            "PLM BOM": [{"name": "B1", "quantity": 1, "lines": old},
+                        {"name": "B2", "quantity": 1, "lines": new}],
+            "PLM BOM Line": old + new, "Item": [{"name": "SCREW", "item_name": "M4 screw"}]})
+        self.items[0].update(bom_from="B1", bom_to="B2")
+        rows = self.api.get_eco_review("E1")["bom_rows"]
+        self.assertEqual({(r["component"], r["title"], r["status"], r["bom"]) for r in rows},
+                         {("SCREW", "M4 screw", "Changed", ""), ("GASKET", None, "Removed", ""),
+                          ("WASHER", None, "Added", "")})
+
+    def test_a_bom_the_reviewer_may_not_read_gives_no_rows(self):
+        self.items[0].update(bom_from="B1", bom_to="B2")
+        self.frappe.has_permission = lambda doctype, ptype="read", doc=None, throw=False: doc != "B1"
+        self.assertEqual(self.api.get_eco_review("E1")["bom_rows"], [])
+
     def test_review_lists_the_approvals(self):
         self.frappe.tables["PLM ECO Approval"] = [self.approval("E1", "ann@example.com", "Approved")]
         self.assertEqual([a["user"] for a in self.api.get_eco_review("E1")["approvals"]], ["ann@example.com"])
