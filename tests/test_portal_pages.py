@@ -210,6 +210,17 @@ class TestSupplierPartScreen(unittest.TestCase):
         self.assertEqual(info("/files/noextension", None), "")
 
 
+class TestDocumentsRowActions(unittest.TestCase):
+    """#548: the three actions of a row were drawn over the next row."""
+
+    def test_the_actions_have_room_and_the_row_grows_when_they_wrap(self):
+        (page,) = [p for p in pages().values() if p["route"] == "/documents"]
+        (table,) = named(page, "List")
+        self.assertEqual(table["componentProps"]["columns"][-1], "minmax(0, 1fr)")
+        (row,) = named(page, "ListRow")
+        self.assertEqual(row["baseStyles"]["height"], "auto")
+
+
 class TestCardText(unittest.TestCase):
     def texts(self, key):
         return [b["componentProps"]["text"] for b in named(page_of(key), "TextBlock")]

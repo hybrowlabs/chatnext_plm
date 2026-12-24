@@ -85,13 +85,14 @@ def _supplier_part():
         "This part is no longer shared with you", extra=("part",), note=REPLACED)
 
 
-def _table(source, title, items, columns, empty):
+def _table(source, title, items, columns, empty, grow=False):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
     A cell is (kind, value, argument, visibility): text, link (argument: script) or
-    badge (argument: theme).
+    badge (argument: theme). grow lets a row get taller when its cells wrap.
     """
-    return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty)
+    return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty,
+                grow=grow)
 
 
 def _cell(kind, value, argument=None, condition=None):
@@ -199,12 +200,13 @@ def _document_table():
          ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
          ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Checked out by", "8rem", [_cell("text", "{{ dataItem.held_by }}")]),
-         ("", "10rem", [
+         # shares the spare width with the name; where the actions do not fit, the row grows
+         ("", "minmax(0, 1fr)", [
              _cell("link", "Download", "window.open(dataItem.file, '_blank')", "dataItem.file"),
              _cell("link", "Open", _page_url("document", "dataItem.name"), "dataItem.can_open"),
              _cell("link", "Open in desk", _go("plm-document", "name"),
                    "dataItem.can_edit_on_desk")])],
-        "No document to show")
+        "No document to show", grow=True)
 
 
 def _card(title, source, value):
@@ -1630,7 +1632,9 @@ class _Page:
                       for label, _, _ in spec["columns"]],
             mobileStyles={"display": "none"})
         row = self.block(
-            "ListRow", {"value": "{{ value }}"}, {"padding": "0px 8px", "minHeight": "40px"},
+            "ListRow", {"value": "{{ value }}"},
+            {"padding": "0px 8px", "minHeight": "40px",
+             **({"height": "auto"} if spec.get("grow") else {})},
             children=[self.list_cell(i, *column) for i, column in enumerate(spec["columns"])],
             mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
                           "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
