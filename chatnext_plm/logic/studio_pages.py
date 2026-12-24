@@ -176,6 +176,16 @@ def _card(title, source, value):
     return dict(title=title, source=source, value=value)
 
 
+def _confirm(title, message, label, run):
+    """Script asking in a frappe-ui dialog before ``run``, a JS expression giving a promise.
+
+    ``title`` and ``message`` are JS expressions. The dialog shows a refusal itself. The page
+    needs ``dialog`` from its script, see ``_page_script``.
+    """
+    return ("dialog.confirm({title: %s, message: %s, confirmLabel: %s, onConfirm: () => %s})"
+            % (title, message, label, run))
+
+
 def _call(method, args, done, reload):
     """Script calling an API, then confirming and refreshing the page's data."""
     refresh = "".join("; %s.reload()" % name for name in reload)
@@ -246,7 +256,7 @@ def _planner_tables():
          ("Work orders", "6rem", [_cell("text", "{{ dataItem.open_work_orders }}")]),
          ("On hand", "6rem", [_cell("text", "{{ dataItem.on_hand }} {{ dataItem.uom }}")]),
          ("Decision", "7rem", [_cell("badge", "{{ dataItem.disposition || 'Not decided' }}",
-                                     "{{ dataItem.disposition ? 'gray' : 'orange' }}")])],
+                                     "{{ dataItem.disposition ? 'gray' : 'amber' }}")])],
         "No pending change affects stock or production")
     upcoming = _table(
         "upcoming", "Upcoming releases", "upcoming.data",
@@ -264,32 +274,34 @@ DOC_DATA = ("stale", "documents", "outdated", "checkouts", "unconfirmed", "unlin
 
 def _release_lock(reload):
     """Script releasing a check-out after a confirmation. ``reload`` names this page's data."""
-    return ("if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + "
-            "'?')) { %s }" % _call("doccontrol.force_release_lock", "{document: dataItem.name}",
-                                   "Check-out released", reload))
+    return _confirm(
+        "'Release lock'", "'Release the check-out held by ' + dataItem.checked_out_by + '?'",
+        "'Release lock'",
+        "call('%sdoccontrol.force_release_lock', {document: dataItem.name})"
+        ".then(() => { toast.success('Check-out released')%s })"
+        % (API, "".join("; %s.reload()" % name for name in reload)))
 
 
 OPEN_DOCUMENT_RELEASE = ("window.location.assign('/%s/document-release/' + "
                          "encodeURIComponent(dataItem.name))" % APP)
-RELEASE_DOCUMENT = ("if (window.confirm('Release ' + subject.data.title + '?')) { "
-                    "call('%sdoccontrol.release', {document: route.params.name})"
-                    ".then(() => window.location.assign('/%s/doccontrol'))"
-                    ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
-                    % (API, APP))
-SHARE_CURRENT = ("if (window.confirm('Share ' + dataItem.current_revision + ' with ' + "
-                 "dataItem.user + '?')) { %s }"
-                 % _call("doccontrol.share",
-                         "{item_revision: dataItem.current_revision, user: dataItem.user}",
-                         "Shared", DOC_DATA))
+RELEASE_DOCUMENT = _confirm(
+    "'Release document'", "'Release ' + subject.data.title + '?'", "'Release'",
+    "call('%sdoccontrol.release', {document: route.params.name})"
+    ".then(() => window.location.assign('/%s/doccontrol'))" % (API, APP))
+SHARE_CURRENT = _confirm(
+    "'Share revision'",
+    "'Share ' + dataItem.current_revision + ' with ' + dataItem.user + '?'", "'Share'",
+    "call('%sdoccontrol.share', {item_revision: dataItem.current_revision, user: dataItem.user})"
+    ".then(() => { toast.success('Shared')%s })"
+    % (API, "".join("; %s.reload()" % name for name in DOC_DATA)))
 SHARE_PART = (
     "if (!item_revision.value || !supplier.value) "
-    "{ toast.error('Choose a part and a supplier') } else if "
-    "(window.confirm('Share this revision with ' + supplier.value + '?')) "
-    "{ call('%sdoccontrol.share', "
-    "{item_revision: item_revision.value, user: supplier.value, notes: notes.value}) "
-    ".then(() => { toast.success('Shared'); supplier.value = ''; notes.value = ''; "
-    "preview.reload() }) "
-    ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }" % API)
+    "{ toast.error('Choose a part and a supplier') } else { %s }" % _confirm(
+        "'Share this revision'", "'Share this revision with ' + supplier.value + '?'", "'Share'",
+        "call('%sdoccontrol.share', "
+        "{item_revision: item_revision.value, user: supplier.value, notes: notes.value})"
+        ".then(() => { toast.success('Shared'); supplier.value = ''; notes.value = ''; "
+        "preview.reload() })" % API))
 RETRY = _call("admin.retry_sync",
               "{doctype: dataItem.source_doctype, name: dataItem.source}", "Retry started",
               ("health",))
@@ -579,11 +591,13 @@ DOCUMENT_TYPES = ("Drawing", "Specification", "Procedure", "Other")
 
 FAILED = "toast.error(e.messages?.[0] || 'That did not work. Try again.')"
 # Nothing brings a revision back from these.
-PART_ACTION = (
-    "if (!['Cancel', 'Obsolete'].includes(dataItem.action) || "
-    "window.confirm(dataItem.action + ' this revision? This cannot be undone.')) { "
+APPLY_PART_ACTION = (
     "call('%sengineer.apply_part_action', {name: route.params.name, action: dataItem.action})"
-    ".then(() => part.reload()).catch((e) => %s) }" % (API, FAILED))
+    ".then(() => part.reload())" % API)
+PART_ACTION = (
+    "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { %s } else { %s.catch((e) => %s) }"
+    % (_confirm("dataItem.action + ' this revision?'", "'This cannot be undone.'",
+                "dataItem.action", APPLY_PART_ACTION), APPLY_PART_ACTION, FAILED))
 NEW_REVISION = (
     "call('chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision.new_revision', "
     "{source: route.params.name})"
@@ -610,11 +624,11 @@ SUBMIT_CHANGE = _call("engineer.submit_change", "{eco: route.params.name}", "Sen
 
 
 # The part page: one tab per section, shared by every role that may read parts.
-RELEASE = ("if (window.confirm('Release ' + route.params.name + '? This goes to ERPNext.')) "
-           "{ call('frappe.model.workflow.apply_workflow', "
-           "{doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'})"
-           ".then(() => { toast.success('Released'); preview.reload() })"
-           ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }")
+RELEASE = _confirm(
+    "'Release change'", "'Release ' + route.params.name + '? This goes to ERPNext.'", "'Release'",
+    "call('frappe.model.workflow.apply_workflow', "
+    "{doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'})"
+    ".then(() => { toast.success('Released'); preview.reload() })")
 CHECK_NAME = ("{{ dataItem.check === 'approvals' ? 'Approvals complete' : "
               "dataItem.check === 'impact' ? 'Impact analysed' : 'Stock decision' }}")
 REASSIGN = _call("manager.reassign_approver",
@@ -628,12 +642,11 @@ RETRY_RELEASE = ("call('chatnext_plm.sync_jobs.retry_sync', "
 
 def _move_request(action):
     """Script taking one workflow action on the request the page shows, after a confirmation."""
-    return ("if (window.confirm('%s this change request?')) "
-            "{ call('frappe.model.workflow.apply_workflow', "
-            "{doc: {doctype: 'PLM ECR', name: route.params.name}, action: '%s'})"
-            ".then(() => { toast.success('Done'); request.reload() })"
-            ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
-            % (action, action))
+    return _confirm(
+        "'%s'" % action, "'%s this change request?'" % action, "'%s'" % action,
+        "call('frappe.model.workflow.apply_workflow', "
+        "{doc: {doctype: 'PLM ECR', name: route.params.name}, action: '%s'})"
+        ".then(() => { toast.success('Done'); request.reload() })" % action)
 
 
 REJECT_REQUEST = (
@@ -881,11 +894,14 @@ class _Page:
                           extra={"visibilityCondition": "review.data?.can_decide"})
         return [actions, failed, head, items, approvals, decide]
 
+    def alert(self, title, theme, condition, actions=()):
+        slots = {"actions": {"slotName": "actions", "slotContent": list(actions)}} if actions else {}
+        return self.block("Alert", {"title": title, "theme": theme}, {"width": "100%"},
+                          componentSlots=slots, visibilityCondition=condition)
+
     def load_error(self, source, message):
-        return self.box([
-            self.text(message, "text-sm", "var(--ink-red-5)"),
-            self.button("Try again", "outline", "%s.reload()" % source),
-        ], extra={"visibilityCondition": "%s.error" % source})
+        retry = self.button("Try again", "outline", "%s.reload()" % source)
+        return self.alert(message, "red", "%s.error" % source, [retry])
 
     def field(self, component, variable, **props):
         props["modelValue"] = {"$type": "variable", "name": variable}
@@ -1091,7 +1107,7 @@ class _Page:
                              _page_url("change", "request.data.linked_eco"),
                              visibilityCondition="request.data?.linked_eco")
         reject = self.box([
-            self.field("Textarea", "reason", placeholder="Why is it rejected?"),
+            self.field("Textarea", "reason", label="Reason for rejection"),
             self.box([self.button("Reject", "subtle", REJECT_REQUEST)], direction="row"),
         ], extra={"visibilityCondition": _can("Reject")})
         return [back, failed, head, *sections, change, reject]
@@ -1233,8 +1249,14 @@ class _Page:
         back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         failed = self.load_error(
             "subject", "Could not load this document. It may not exist, or you may not see it.")
-        head = fact("{{ subject.data?.title }}, version {{ subject.data?.version }} · "
-                    "{{ subject.data?.state }}", "subject.data", "text-lg", INK)
+        head = self.box([
+            fact("{{ subject.data?.title }}, version {{ subject.data?.version }}",
+                 "subject.data", "text-lg", INK),
+            self.block("Badge", {"label": "{{ subject.data?.state }}", "variant": "subtle",
+                                 "theme": "{{ subject.data?.state === 'Released' ? 'green' : "
+                                          "'gray' }}"}),
+        ], direction="row", alignItems="center", flexWrap="wrap",
+            extra={"visibilityCondition": "subject.data"})
         part = fact("{{ subject.data?.part }}", "subject.data?.part")
         file = self.box([
             fact("{{ subject.data?.file_name }}", "subject.data", "text-base", INK),
@@ -1255,21 +1277,18 @@ class _Page:
 
     def share_body(self):
         def choose(label, variable, options):
-            return [self.text(label, "text-sm", MUTED),
-                    self.block("Select", {"options": options, "modelValue": {
-                        "$type": "variable", "name": variable}}, {"width": "100%"})]
+            return self.field("Select", variable, label=label, options=options)
 
         back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
         form = self.box([
-            *choose("Released part", "item_revision", "{{ options.data?.parts || [] }}"),
-            *choose("Supplier user", "supplier", "{{ options.data?.suppliers || [] }}"),
-            self.text("Note (optional)", "text-sm", MUTED),
-            self.field("Textarea", "notes"),
-        ], extra={"visibilityCondition": "options.data"})
-        nobody = self.text(
-            "No user has the PLM Supplier role. Ask an administrator to add one.", color=MUTED,
-            visibilityCondition="options.data && !options.data.suppliers.length")
+            choose("Released part", "item_revision", "{{ options.data?.parts || [] }}"),
+            choose("Supplier user", "supplier", "{{ options.data?.suppliers || [] }}"),
+            self.field("Textarea", "notes", label="Note (optional)"),
+        ], gap="16px", maxWidth="576px", extra={"visibilityCondition": "options.data"})
+        nobody = self.alert(
+            "No user has the PLM Supplier role. Ask an administrator to add one.", "amber",
+            "options.data && !options.data.suppliers.length")
         holders = self.text("Already shared with {{ preview.data?.shared_with?.join(', ') }}",
                             "text-sm", MUTED,
                             visibilityCondition="preview.data?.shared_with?.length")
@@ -1782,6 +1801,17 @@ def _icon_classes():
             "export default [\n" + names + "]\n")
 
 
+PAGE_SCRIPT = """// Copyright (c) 2026, Hybrowlabs and contributors
+// License: GNU Affero General Public License v3.0 or later. See LICENSE.
+// Generated by scripts/build_studio.py. Event scripts see only what a page script returns.
+import { dialog } from "frappe-ui"
+
+export default function setup() {
+	return { dialog }
+}
+"""
+
+
 def files():
     """{path relative to the repository root: file content}."""
     app = {
@@ -1801,5 +1831,8 @@ def files():
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}
+    for path, record in records.items():
+        if "dialog.confirm(" in written[path]:
+            written[path[:-len("json")] + "ts"] = PAGE_SCRIPT
     written["studio/%s/icon_classes.js" % APP] = _icon_classes()
     return written

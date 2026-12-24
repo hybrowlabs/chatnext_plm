@@ -6,6 +6,16 @@ import unittest
 from tests import fake_frappe
 
 
+class TestFakeChildRows(fake_frappe.FrappeTest):
+    def test_a_child_row_is_not_subscriptable_and_writes_reach_the_fixture(self):
+        self.frappe.tables["PLM ECO"] = [{"name": "E1", "approvals": [{"name": "r1"}]}]
+        row = self.frappe.get_doc("PLM ECO", "E1").get("approvals")[0]
+        with self.assertRaises(TypeError):
+            row["name"]
+        row.user = "a@example.com"
+        self.assertEqual(self.frappe.tables["PLM ECO"][0]["approvals"][0]["user"], "a@example.com")
+
+
 class TestFakeDocument(unittest.TestCase):
     def setUp(self):
         self.doc = fake_frappe.Doc(None, "PLM ECO", {"state": "Draft"})
