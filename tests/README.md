@@ -38,12 +38,19 @@ ends with `(browser check skipped)`. It stops at the first failure and ends with
     DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
 
 With `BROWSER_CHECKS=1`, as the release job sets it every 15 pull requests, it also runs
-`scripts/page_shots.py`: every page at 1280 px and 390 px, failing on a script error, a call that
-answers an error, sideways scrolling or an empty page. `PAGE_SHOTS_DIR=<directory>` keeps one
+`scripts/page_shots.py`: every page at 1440 px and 390 px, failing on a script error, a call that
+answers an error, sideways scrolling or an empty page. It also fails on the layout faults in
+`scripts/layout_check.py`: text or controls that overlap, a cut-off title or button, a header on two
+lines, and a raw date. A second run with `--roles` opens each role's home as a user with that role
+and compares the phone's tabs with the mock-up. Faults that were already there are in `KNOWN` in
+that file; remove a line when you fix it. `PAGE_SHOTS_DIR=<directory>` keeps one
 picture of each. Compare them with
 `docs/design/mockups/screens` before merging a UI change. Against a site that is already served:
 
     ADMIN_PASSWORD=... python scripts/page_shots.py http://127.0.0.1:8899 shots
+
+`UI_REVIEW_API_KEY=... python3 scripts/ui_review.py shots` sends each picture and its mock-up to a
+vision model and prints what it finds. It is advice: it never fails. Use it for synthetic data only.
 
 It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. In CI only the release job
 (`.gitea/workflows/release.yml`) runs it, when a release is due (every 15 merged pull
