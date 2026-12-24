@@ -38,6 +38,12 @@ class TestNewPartPage(unittest.TestCase):
         self.assertIn("/plm/part/", create)
 
 
+class TestPartPageFacts(unittest.TestCase):
+    def test_an_empty_item_group_leaves_no_separator(self):
+        facts = next(t for t in texts(page_of("plm-part")) if t and t.startswith("Rev {{"))
+        self.assertIn("part?.item_group, part.data?.part?.stock_uom].filter(Boolean).join(' · ')", facts)
+
+
 class TestHomeLeadsThere(unittest.TestCase):
     def test_no_desk_form_to_start_or_find_a_part(self):
         opened = " ".join(scripts(page_of("plm-engineer-home")))

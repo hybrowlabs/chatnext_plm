@@ -1399,8 +1399,8 @@ class _Page:
                                      "theme": PART_THEME % (("part.data?.part?.state",) * 2)})
         head = self.box([
             self.box([state, fact("Rev {{ part.data?.part?.revision }} · "
-                                  "{{ part.data?.part?.item_group }} · "
-                                  "{{ part.data?.part?.stock_uom }}")],
+                                  "{{ [part.data?.part?.item_group, part.data?.part?.stock_uom]"
+                                  ".filter(Boolean).join(' · ') }}")],
                      direction="row", alignItems="center"),
             fact("{{ part.data?.part?.description_text }}", "part.data?.part?.description_text",
                  size="text-base", color=INK, whiteSpace="pre-line"),
