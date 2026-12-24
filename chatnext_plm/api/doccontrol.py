@@ -120,7 +120,16 @@ def get_outdated_shares():
     shares = _shares()
     numbers = [r["part_number"] for r in _revisions(
         {"name": ["in", [s["item_revision"] for s in shares]]})]
-    return open_work.outdated_share_rows(shares, _revisions({"part_number": ["in", numbers]}))
+    rows = open_work.outdated_share_rows(shares, _revisions({"part_number": ["in", numbers]}))
+    return [dict(r, row="%s %s" % (r["user"], r["part_number"])) for r in rows]
+
+
+@frappe.whitelist()
+def release(document):
+    """Release a Draft document; the controller checks permission, versions and check-out."""
+    require_roles(*ROLES)
+    frappe.get_doc("PLM Document", document).release()
+    return {"document": document}
 
 
 @frappe.whitelist()

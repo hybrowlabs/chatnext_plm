@@ -146,7 +146,8 @@ def where_used(structure, target, multi_level=True):
 
 # What an author sets on a BOM line.
 LINE_FIELDS = ("sequence", "find_number", "bom_line_id", "component_type", "component", "qty", "uom", "scrap_percent",
-               "reference_designator", "is_phantom", "notes")
+               "reference_designator", "is_phantom", "notes", "effective_from", "effective_to", "serial_from",
+               "serial_to", "condition_expr", "line_metadata_json")
 
 
 def diff_lines(old_lines, new_lines):
@@ -167,7 +168,8 @@ def diff_lines(old_lines, new_lines):
     return {"added": added, "removed": removed, "changed": changed}
 
 
-COMPARED_FIELDS = ("uom", "scrap_percent", "reference_designator", "is_phantom", "find_number")
+COMPARED_FIELDS = ("uom", "scrap_percent", "reference_designator", "is_phantom", "find_number",
+                   "effective_from", "effective_to", "serial_from", "serial_to", "condition_expr")
 
 
 def _by_component(lines):
@@ -192,7 +194,7 @@ def _combined(field, lines):
     elif field == "is_phantom":
         values = {bool(l.get(field)) for l in lines}
     else:
-        values = {l.get(field) for l in lines if l.get(field)}
+        values = {str(l.get(field)) for l in lines if l.get(field)}
     if len(values) > 1:
         return ", ".join(_as_text(v) for v in sorted(values))
     return values.pop() if values else None

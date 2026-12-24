@@ -36,9 +36,13 @@ The home page of a read-only stakeholder:
 
 ![Read-only page listing released parts](docs/images/persona-read-only.png)
 
+*Older screen: it has changed since this picture was taken.*
+
 **View CAD** on a PLM Document, here with a GLB box:
 
 ![CAD preview of a GLB box on a PLM Document](docs/images/view-cad.png)
+
+*Older screen: it has changed since this picture was taken.*
 
 ## Features
 
@@ -193,7 +197,7 @@ Open an issue, then a small pull request from a branch (or your fork). Tests com
     .venv/bin/pip install -r requirements-dev.txt
     PYTHON=.venv/bin/python sh scripts/check.sh
 
-It runs the tests and fails below 70% line coverage. After editing
+It lints for errors, runs the tests and fails below 70% line coverage. After editing
 `chatnext_plm/logic/studio_pages.py`, run `python3 scripts/build_studio.py`.
 Use synthetic data only and commit no secrets.
 

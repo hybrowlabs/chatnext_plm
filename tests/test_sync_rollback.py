@@ -14,6 +14,7 @@ import unittest
 class FakeDB:
     def __init__(self):
         self.data, self.marks = {"old_bom_active": 1}, {}
+        self.calls = []
 
     def savepoint(self, name):
         self.marks[name] = copy.deepcopy(self.data)
@@ -21,8 +22,12 @@ class FakeDB:
     def rollback(self, save_point):
         self.data = copy.deepcopy(self.marks[save_point])
 
-    def get_value(self, *args):
+    def get_value(self, *args, **kwargs):
+        self.calls.append("lock" if kwargs.get("for_update") else "read")
         return 0
+
+    def commit(self):
+        self.calls.append("commit")
 
     def set_value(self, doctype, name, values, **kwargs):
         self.data.update(values)
@@ -70,6 +75,12 @@ class TestSyncRollback(unittest.TestCase):
         self.handler = lambda name: self.db.data.update(old_bom_active=0)
         self.assertEqual(self.jobs.run_one("PLM BOM", "B1"), "Synced")
         self.assertEqual(self.db.data["old_bom_active"], 0)
+
+    def test_the_record_is_locked_in_a_new_transaction_before_anything_is_read(self):
+        # A second job for the same record must wait, then see what the first one committed.
+        self.handler = lambda name: self.db.calls.append("handler")
+        self.jobs.run_one("PLM BOM", "B1")
+        self.assertEqual(self.db.calls[:3], ["commit", "lock", "handler"])  # later reads follow
 
 
 if __name__ == "__main__":

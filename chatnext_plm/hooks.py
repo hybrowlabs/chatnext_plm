@@ -52,7 +52,7 @@ fixtures = [
     },
     {"dt": "Workflow State", "filters": [["name", "in", ["Draft", "Submitted", "In Approval", "Approved", "Released", "Rejected", "Cancelled", "In Review", "Obsolete"]]]},
     {"dt": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Cancel", "Approve", "Reject", "Release", "Reopen", "Submit for Review", "Return to Draft", "Obsolete"]]]},
-    {"dt": "Workflow", "filters": [["name", "in", ["PLM ECO Workflow", "PLM Item Revision Workflow"]]]},
+    {"dt": "Workflow", "filters": [["name", "in", ["PLM ECO Workflow", "PLM Item Revision Workflow", "PLM ECR Workflow"]]]},
 ]
 
 app_include_js = [
@@ -99,6 +99,7 @@ doc_events = {
         "chatnext_plm.extensions.on_update",
     ]},
     "PLM Document": {"validate": "chatnext_plm.extensions.validate_document", "on_update": "chatnext_plm.extensions.on_update"},
+    "PLM ECR": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_ecr_update"},
     "PLM Supplier Share": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_share_update"},
     "PLM Item Revision": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.extensions.on_update",
@@ -161,6 +162,8 @@ has_permission = {
     "PLM Supplier Share":
         "chatnext_plm.chatnext_plm.doctype.plm_supplier_share.plm_supplier_share.has_permission",
 }
+
+plm_webhook_events = ["chatnext_plm.webhooks.deliver"]
 
 plm_release_guards = ["chatnext_plm.chatnext_plm.part_classes.release_guard"]
 

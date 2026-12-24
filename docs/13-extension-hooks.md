@@ -17,7 +17,7 @@ plm_cad_parsers = {"xyz": "your_app.plm.parse_xyz"}   # the only mapping; the re
 | `plm_bom_validators` | `doc` | as above | Every save of a PLM BOM. |
 | `plm_approval_gates` | `doc` (the ECO), `user` | as above | A save that records an approval on an ECO. Rejections are not gated. |
 | `plm_lifecycle_events` | `doctype, name, old_state, new_state` | ignored | A PLM record changed state, inside the same transaction; an exception undoes the change. Creation has `old_state` `None`. Adopting existing ERPNext records is not announced. |
-| `plm_webhook_events` | `payload`: `doctype, name, from_state, to_state, user` | ignored | The same changes, in a background job after commit. This app sends nothing anywhere: delivery, signing and retries are the handler's. |
+| `plm_webhook_events` | `payload`: `doctype, name, from_state, to_state, user` | ignored | The same changes, in a background job after commit. This app's own handler posts them to the endpoints in PLM Extension Registry ([14](14-webhooks-and-api.md)); another app's handler does its own delivery, signing and retries. |
 | `plm_impact_providers` | `eco` | `{"title": str, "lines": [str]}` or nothing | ECO impact is computed; the section is stored in `impact_summary`. |
 | `plm_sync_extensions` | `doctype, name, target` (the ERPNext Item or BOM) | ignored | After an ERPNext sync, inside its savepoint. An exception rolls the whole sync back and marks it Failed, so it is retried: handlers must be idempotent. |
 | `plm_document_download_transformers` | `document, filename, content` (bytes) | bytes | A controlled file is served by the supplier download, by the CAD download or parsed for a CAD preview. Each gets the previous one's result. |

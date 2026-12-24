@@ -5,6 +5,7 @@
 
 Controllers in the PLM ECO DocType call these functions; nothing here imports frappe.
 """
+from chatnext_plm.logic.effectivity import order_key
 
 DRAFT = "Draft"
 SUBMITTED = "Submitted"
@@ -90,7 +91,7 @@ EFFECTIVITY_RANGES = {
 	"Serial": ("serial_from", "serial_to"),
 	"Lot": ("lot_from", "lot_to"),
 }
-SIGNED_OFF_FIELDS = ("eco_type", "reason", "requested_by", "change_class", "effectivity_mode",
+SIGNED_OFF_FIELDS = ("eco_type", "reason", "requested_by", "source_ecr", "change_class", "effectivity_mode",
 	*(f for pair in EFFECTIVITY_RANGES.values() for f in pair))
 
 
@@ -105,8 +106,9 @@ def effectivity_errors(eco):
 		start, end = EFFECTIVITY_RANGES[mode]
 		if not eco.get(start):
 			problems.append(f"{mode} effectivity needs a start")
-		elif mode == "Date" and eco.get(end) and str(eco[end]) < str(eco[start]):
-			problems.append("Effective To cannot be before Effective From")
+		elif eco.get(end) and order_key(eco[end]) < order_key(eco[start]):
+			label = "Effective" if mode == "Date" else mode
+			problems.append(f"{label} To cannot be before {label} From")
 	return problems
 
 
@@ -211,6 +213,18 @@ def validate_affected_items(items):
 			problems.append(f"Row {idx}: duplicate target revision {to_rev}")
 		seen.add(to_rev)
 	return problems
+
+
+def asked_on(eco, approvals):
+    """When the approvers who can decide now were asked: at the last decision of an
+    earlier stage, else at submission. Decisions from before a resubmission do not count."""
+    since = waiting_since(eco)
+    current = current_rows(approvals)
+    if not current:
+        return since
+    return max([since, *(r["decided_on"] for r in approvals
+                         if _stage(r) < _stage(current[0]) and r.get("decided_on")
+                         and r["decided_on"] > since)])
 
 
 def waiting_since(record):

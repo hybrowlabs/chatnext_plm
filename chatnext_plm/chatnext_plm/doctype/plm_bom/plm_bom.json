@@ -2,7 +2,7 @@
  "doctype": "DocType",
  "module": "Chatnext PLM",
  "creation": "2026-12-23 00:00:00",
- "modified": "2026-12-24 12:00:00",
+ "modified": "2026-12-24 13:00:00",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "docstatus": 0,
@@ -18,6 +18,17 @@
   "eco",
   "section_lines",
   "lines",
+  "section_effectivity",
+  "effective_from",
+  "effective_to",
+  "serial_from",
+  "serial_to",
+  "lot_from",
+  "lot_to",
+  "section_source",
+  "source_bom",
+  "source_bom_modified",
+  "bom_metadata_json",
   "section_sync",
   "erpnext_bom",
   "sync_status",
@@ -229,6 +240,68 @@
    "fieldtype": "Table",
    "label": "Lines",
    "options": "PLM BOM Line"
+  },
+  {
+   "fieldname": "section_effectivity",
+   "fieldtype": "Section Break",
+   "label": "Effectivity",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "effective_from",
+   "fieldtype": "Date",
+   "label": "Effective From"
+  },
+  {
+   "fieldname": "effective_to",
+   "fieldtype": "Date",
+   "label": "Effective To"
+  },
+  {
+   "fieldname": "serial_from",
+   "fieldtype": "Data",
+   "label": "Serial From"
+  },
+  {
+   "fieldname": "serial_to",
+   "fieldtype": "Data",
+   "label": "Serial To"
+  },
+  {
+   "fieldname": "lot_from",
+   "fieldtype": "Data",
+   "label": "Lot From"
+  },
+  {
+   "fieldname": "lot_to",
+   "fieldtype": "Data",
+   "label": "Lot To"
+  },
+  {
+   "fieldname": "section_source",
+   "fieldtype": "Section Break",
+   "label": "Source",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "source_bom",
+   "fieldtype": "Link",
+   "label": "Source BOM",
+   "options": "PLM BOM",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "source_bom_modified",
+   "fieldtype": "Datetime",
+   "label": "Source BOM Modified",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "bom_metadata_json",
+   "fieldtype": "JSON",
+   "label": "Metadata"
   },
   {
    "fieldname": "section_sync",

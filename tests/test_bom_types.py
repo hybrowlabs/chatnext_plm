@@ -153,6 +153,14 @@ class TestController(FrappeTest):
             self.bom("Manufacturing", "BOM-A-MFG")._check_only_one()
         self.bom("Engineering", "BOM-A-ENG")._check_only_one()
 
+    def test_a_second_bom_that_takes_the_same_name_is_refused_too(self):
+        # autoname runs first, so the new BOM already has the name of the existing one.
+        self.frappe.tables["PLM BOM"][0]["name"] = "BOM-A-MBOM"
+        doc = self.bom("Manufacturing")
+        doc.autoname()
+        with self.assertRaisesRegex(self.frappe.ValidationError, "already has"):
+            doc._check_only_one()
+
 
 class TestPlant(unittest.TestCase):
     def test_the_name_carries_a_plant_only_when_there_is_one(self):

@@ -39,13 +39,13 @@ def check_usable(document, file_url):
     """
     if not file_url or file_url.startswith(("http://", "https://")):
         return
-    for name in frappe.get_all("File", filters={"file_url": file_url}, pluck="name"):
-        file_doc = frappe.get_doc("File", name)
-        if (file_doc.owner == frappe.session.user or _attached_to_holder(
-                {"attached_to_doctype": file_doc.attached_to_doctype,
-                 "attached_to_name": file_doc.attached_to_name}, [document])
-                or file_doc.has_permission("read")):
-            return
+    names = frappe.get_all("File", filters={"file_url": file_url}, pluck="name")
+    files = [frappe.get_doc("File", name) for name in names]
+    # Asking about a File the caller cannot read leaves a permission message, so ask last.
+    if (any(f.owner == frappe.session.user or (f.attached_to_doctype == "PLM Document"
+                                               and f.attached_to_name == document) for f in files)
+            or any(f.has_permission("read") for f in files)):
+        return
     frappe.throw(_("Attach a file that you uploaded or can open."))
 
 

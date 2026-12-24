@@ -48,9 +48,9 @@ def review_subject(name, by):
 
 def aging_approvals(rows, now, max_age_days=3):
     """rows: [{name, state, submitted_on, modified (datetimes)}]; returns ECOs In Approval
-    older than max_age_days."""
+    older than max_age_days. A row's asked_on, when its current stage was asked, counts first."""
     return [r for r in rows if r.get("state") == "In Approval"
-            and (now - waiting_since(r)).total_seconds() > max_age_days * 86400]
+            and (now - (r.get("asked_on") or waiting_since(r))).total_seconds() > max_age_days * 86400]
 
 
 def stale_checkouts(rows, now, max_age_days=7):

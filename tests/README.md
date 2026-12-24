@@ -18,14 +18,17 @@ All tests here run **without a bench or site**: plain `pytest` or `unittest`.
   also checks that no banned product names appear anywhere in the repository.
 
 `fake_frappe.py` stands in for `frappe` when testing APIs and reports. `sh scripts/check.sh`
-runs the suite with the coverage floor.
+runs the lint step, then the suite with the coverage floor.
 
 ## Real bench check
 
 `scripts/bench_check.sh` runs on a bench, on a new site that it drops afterwards: ERPNext
 and setup, install, migrate twice, asset build, demo data twice, every shipped record
 present, release and sync of a part and its BOM through a worker, a repeated sync, an STL
-preview, uninstall. It stops at the first failure and ends with `bench check PASS: <commit>`.
+preview, a browser check, uninstall. The browser check (`scripts/viewer_check.py`) serves the
+site, opens **View CAD** in the desk until the 3D renderer draws, downloads a 50 MB STL and
+looks for both download log rows. It needs Playwright in `env/`; without it the PASS line
+ends with `(browser check skipped)`. It stops at the first failure and ends with `bench check PASS: <commit>`.
 
     DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
 
@@ -36,7 +39,7 @@ check required on `main`.
 
 ## Needs a real bench (not covered here)
 
-The script does not load pages in a browser.
+The browser check opens one desk form only: no Studio page, and no STEP, GLB or DXF file.
 
 - Installing the app (`bench get-app`, `bench install-app`), migrate, fixtures import.
 - Controller hooks against a database, real permission evaluation, Workflow transitions.

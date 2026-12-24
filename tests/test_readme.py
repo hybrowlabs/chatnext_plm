@@ -1,7 +1,6 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """The README covers what a new user needs and does not drift from the code."""
-import importlib
 import json
 import pathlib
 import re
