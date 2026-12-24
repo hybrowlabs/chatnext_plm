@@ -29,7 +29,7 @@ class TestCopyPreviousBom(FrappeTest):
             doc.append = lambda field, row: doc[field].append(row)
 
             def insert():
-                doc.name = "BOM-" + doc.item_revision
+                doc.name = "-".join(filter(None, ["BOM", doc.item_revision, doc.get("plant")]))
                 self.inserted.append(doc)
             doc.insert = insert
             return doc
@@ -62,9 +62,29 @@ class TestCopyPreviousBom(FrappeTest):
         self.assertEqual((doc.source_bom, doc.source_bom_modified), ("BOM-P-A", "2026-01-02 10:00:00"))
 
     def test_opens_the_bom_the_revision_already_has(self):
-        self.frappe.tables[BOM].append(Row(name="BOM-P-B", item_revision="P-B", state="Draft"))
+        self.frappe.tables[BOM].append(Row(name="BOM-P-B", item_revision="P-B", state="Draft",
+                                           bom_type="Engineering"))
         self.assertEqual(self.copy(), "BOM-P-B")
         self.assertEqual(self.inserted, [])
+
+    def previous_manufacturing(self, **values):
+        self.frappe.tables[BOM].append(Row(dict(
+            name="BOM-P-A-MBOM", item_revision="P-A", bom_type="Manufacturing", quantity=1,
+            state="Released", lines=[]), **values))
+
+    def test_copies_the_bom_of_every_type_and_plant_and_opens_the_manufacturing_one(self):
+        self.previous_manufacturing()
+        self.previous_manufacturing(name="BOM-P-A-MBOM-Pune", plant="Pune")
+        self.assertEqual(self.copy(), "BOM-P-B")
+        self.assertEqual(sorted((d.bom_type, d.get("plant") or "") for d in self.inserted),
+                         [("Engineering", ""), ("Manufacturing", ""), ("Manufacturing", "Pune")])
+
+    def test_adds_the_missing_types_to_a_draft_that_has_one(self):
+        self.previous_manufacturing()
+        self.frappe.tables[BOM].append(Row(name="BOM-P-B-EBOM", item_revision="P-B", state="Draft",
+                                           bom_type="Engineering"))
+        self.assertEqual(self.copy(), "BOM-P-B")
+        self.assertEqual([d.bom_type for d in self.inserted], ["Manufacturing"])
 
     def test_only_for_a_draft_revision(self):
         self.frappe.tables[ITEM][2]["state"] = "In Review"
