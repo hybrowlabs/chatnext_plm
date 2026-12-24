@@ -8,7 +8,7 @@ from frappe.model.naming import make_autoname
 from frappe.utils import now_datetime
 
 from chatnext_plm import extensions
-from chatnext_plm.chatnext_plm import bom_data
+from chatnext_plm.chatnext_plm import bom_data, part_classes
 from chatnext_plm.logic import revision as rev
 from chatnext_plm.logic import revision_diff as rdiff
 from chatnext_plm.logic import revision_record as rrec
@@ -51,6 +51,9 @@ class PLMItemRevision(Document):
 
     def validate(self):
         self._validate_variant()
+        # A retired or released part must stay savable when its class changes later.
+        if self.is_new() or self.state in ("Draft", "In Review"):
+            part_classes.validate_part(self)
         if self.is_new():
             if frappe.flags.get("plm_adopting"):
                 # Adoption of existing ERPNext records keeps their lifecycle state.
@@ -177,11 +180,14 @@ def new_revision(source):
         frappe.throw(_(message))
     doc = frappe.new_doc("PLM Item Revision")
     for field in ("part_number", "title", "description", "item_group", "stock_uom", "revision_scheme",
-                  "is_template", "variant_of", "attributes", "attribute_values"):
+                  "is_template", "variant_of", "attributes", "attribute_values", "part_class",
+                  "lifecycle_phase", "source_type", "company", "mass_kg",
+                  "material_spec", "finish", "metadata_json"):
         doc.set(field, src.get(field))
     existing = frappe.get_all("PLM Item Revision", filters={"part_number": src.part_number},
                               pluck="revision")
     doc.revision = rev.next_revision(rev.latest_revision(existing), src.revision_scheme or "alpha")
+    doc.class_attributes = part_classes.carried_values(src)
     doc.previous_revision = src.name
     linked = set()
     for row in src.documents:
