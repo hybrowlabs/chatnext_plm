@@ -19,7 +19,8 @@ CAD files are checked in to a PLM Document like any other file.
   and download. Uploading a large file also needs the site's own upload limit.
 - Each file that leaves the server (a download, or the source of a flat DXF) adds
   a **PLM Document Download Log** row: document, version, user, time, size. No
-  role can edit or delete rows. Downloading the attachment itself from the desk's
+  role can edit or delete rows. The 3D preview's own geometry (up to 40,000
+  triangles, which is all of a small model) is not logged. Downloading the attachment itself from the desk's
   file list goes through Frappe's own file handling and is not logged.
   Read access on the document is required; earlier versions also need write access.
 - A file is parsed only if it is attached to the document, was uploaded by the

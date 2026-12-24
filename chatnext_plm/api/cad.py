@@ -2,7 +2,8 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """CAD preview and download for PLM Document versions. Access follows the document."""
 import os
-from urllib.parse import urlencode
+import unicodedata
+from urllib.parse import quote, urlencode
 
 import frappe
 from frappe import _
@@ -69,7 +70,7 @@ def download_model(document, version=None):
 
     response = Response(chunks(), mimetype="application/octet-stream", direct_passthrough=True)
     response.headers["Content-Length"] = str(size)
-    response.headers.add("Content-Disposition", "attachment", filename=os.path.basename(row.file))
+    response.headers.add("Content-Disposition", "attachment", **_filename(os.path.basename(row.file)))
     response.headers.add("Cache-Control", "private, no-store")
     response.headers.add("X-Content-Type-Options", "nosniff")
     return response
@@ -88,6 +89,15 @@ def _version(document, version):
     if not row:
         frappe.throw(_("The document has no such version."))
     return doc, row
+
+
+def _filename(name):
+    """Content-Disposition parameters. Headers carry Latin-1 at most, so other names
+    also go percent-encoded in ``filename*`` (RFC 5987)."""
+    if name.isascii():
+        return {"filename": name}
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return {"filename": plain, "filename*": "UTF-8''" + quote(name)}
 
 
 def _log(doc, row, size):

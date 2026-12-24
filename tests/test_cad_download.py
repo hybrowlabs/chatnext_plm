@@ -7,6 +7,7 @@ import pathlib
 import sys
 import tempfile
 import types
+from urllib.parse import quote
 
 from chatnext_plm import permissions_matrix as pm
 from chatnext_plm.logic import cad
@@ -45,8 +46,9 @@ class TestDownload(FrappeTest):
             if ptype not in self.rights:
                 raise self.frappe.PermissionError(ptype)
 
+        self.row = types.SimpleNamespace(version=2, file="/private/files/part.stl", checked_in_by="eng")
         document = types.SimpleNamespace(name="D1", version=2, check_permission=check, versions=[
-            row, types.SimpleNamespace(version=2, file="/private/files/part.stl", checked_in_by="eng")])
+            row, self.row])
         self.logged = []
         self.frappe.local = types.SimpleNamespace(flags=Row())
         self.frappe.get_all = lambda *a, **k: ["F1"]
@@ -80,6 +82,13 @@ class TestDownload(FrappeTest):
         self.assertEqual(response.headers["Content-Disposition"],
                          ("attachment", {"filename": "part.stl"}))
         self.assertEqual(response.kwargs["mimetype"], "application/octet-stream")
+
+    def test_a_name_outside_latin_1_still_makes_a_valid_header(self):
+        for name, plain in (("图纸.stl", ".stl"), ("Ölpumpe.stl", "Olpumpe.stl")):
+            self.row.file = "/private/files/" + name
+            disposition = self.api.download_model("D1").headers["Content-Disposition"]
+            self.assertEqual(disposition, ("attachment", {
+                "filename": plain, "filename*": "UTF-8''" + quote(name)}))
 
     def test_each_download_is_logged_and_kept_even_for_a_get_request(self):
         self.api.download_model("D1")
