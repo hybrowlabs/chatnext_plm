@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-30 00:00:00.000000"
+MODIFIED = "2027-02-06 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -1225,7 +1225,7 @@ def _parts_record():
     page = _Page()
     search = page.field("TextInput", "search", placeholder="Search by part number or title",
                         size="lg")
-    blocks = page.shell("engineer", "Parts", "Search by number or title, drafts included.",
+    blocks = page.shell("plm-item-revision", "Parts", "Search by number or title, drafts included.",
                         [search, page.listing(_found_parts())])
     return _record(
         "Parts", "plm-parts", "/parts", blocks,

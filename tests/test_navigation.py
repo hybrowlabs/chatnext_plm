@@ -32,7 +32,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 current = {k: "manager" for k in ("release", "stuck", "schedule", "sync")}
                 current["review"] = "approver"
                 current.update({"change": "engineer", "new-change": "engineer", "changes": "plm-eco",
-                                "parts": "engineer", "new-part": "engineer", "bom": "engineer", "sync-log": "admin"})
+                                "parts": "plm-item-revision", "new-part": "engineer", "bom": "engineer", "sync-log": "admin"})
                 current = current.get(key, key)
                 self.assertIn("=== '%s'" % current, button["componentProps"]["variant"])
                 self.assertIn("Sign out", [b.get("componentProps", {}).get("label") for b in found])
@@ -102,8 +102,15 @@ class TestNavigationItems(FrappeTest):
                           readable=("PLM Item Revision", "PLM ECO"))
         self.assertEqual([(i["label"], i["route"]) for i in items],
                          [("Approvals", "/plm/approver"), ("Design", "/plm/engineer"),
-                          ("Parts", "/desk/plm-item-revision"), ("Changes", "/plm/changes")])
+                          ("Parts", "/plm/parts"), ("Changes", "/plm/changes")])
         self.assertEqual([i["key"] for i in items[:2]], ["approver", "engineer"])
+
+    def test_parts_is_the_desk_list_for_roles_the_parts_page_refuses(self):
+        for role, route in (("PLM Manager", "/plm/parts"), ("System Manager", "/plm/parts"),
+                            ("PLM Planner", "/desk/plm-item-revision"),
+                            ("PLM Viewer", "/desk/plm-item-revision")):
+            items = self.menu([role], readable=("PLM Item Revision",))
+            self.assertEqual([i["route"] for i in items if i["label"] == "Parts"], [route], role)
 
     def test_portal_users_get_no_desk_links(self):
         items = self.menu(["PLM Supplier"], "Website User", readable=("PLM Item Revision",))
