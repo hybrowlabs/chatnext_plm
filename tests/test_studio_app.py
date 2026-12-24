@@ -72,6 +72,7 @@ class TestStudioApp(unittest.TestCase):
                                       "plm-impact", "plm-work-orders", "plm-review",
                                       "plm-new-change", "plm-change",
                                       "plm-parts", "plm-new-part",
+                                      "plm-bom-editor",
                                       "plm-stuck", "plm-schedule", "plm-sync", "plm-request"})
         for who in persona.PERSONAS:
             page = found[who.home_page]
