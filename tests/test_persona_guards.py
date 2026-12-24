@@ -19,15 +19,15 @@ class Passed(Exception):
 
 
 def reachable(home_page, role):
-    """The persona's home page and every detail page it links to, as page JSON text."""
+    """The persona's home and menu pages and every page they link to, as page JSON text."""
     texts = {page["route"].split("/:")[0].strip("/"): (page["page_name"], str(page))
              for page in pages().values()}
     detail = re.compile(r"/plm/(part|review|impact|work-orders|shares|share|checkouts|document-release|release|stuck|schedule|sync-log|sync|new-change|changes|change|request|parts|new-part|compare|bom|documents|document|edit-part|add-document)\b")
     todo = [route for route, (name, _) in texts.items() if name == home_page]
-    # and the role's other pages, which the menu lists under its home
-    todo += [key for key, _ in persona.NAV_PAGES.get(persona.BY_ROLE[role].key, ())]
-    if role != "PLM Supplier":  # desk users also reach the document list from the Library
-        todo.append("documents")
+    lists = [] if role == "PLM Supplier" else [doctype for _, doctype in persona.NAV_LISTS]  # no desk
+    menu = persona.navigation([role], lists)
+    todo += [i["route"][len("/plm/"):] for i in menu if i["route"].startswith("/plm/")
+             and i["route"][len("/plm/"):] in texts]  # the side bar links these
     seen = []
     while todo:
         route = todo.pop()
