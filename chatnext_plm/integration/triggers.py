@@ -70,5 +70,8 @@ def on_state_change(doc, method=None):
             # An unreleased parent syncs when it is released; the BOM retries until then.
             missing = not parent.erpnext_item and parent.state == "Released"
             queue_release_sync(items=[doc.item_revision] if missing else [], boms=[doc.name])
-    elif action == "obsolete" and doc.doctype == REVISION:
-        queue_release_sync(obsolete=[doc.name])
+    elif action == "obsolete":
+        if doc.doctype == REVISION:
+            queue_release_sync(obsolete=[doc.name])
+        elif doc.get("erpnext_bom"):
+            queue_release_sync(boms=[doc.name])

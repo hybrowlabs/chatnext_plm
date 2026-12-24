@@ -126,6 +126,9 @@ def obsolete_item_revision(name):
 def sync_bom(name):
     """Create the ERPNext BOM for a Released PLM BOM and switch the default."""
     bom = frappe.get_doc(BOM, name)
+    if bom.state == "Obsolete":
+        # Retries of a blocked obsoletion come through the same sync handler.
+        return obsolete_bom(bom)
     rev = frappe.get_doc(REVISION, bom.item_revision)
 
     def resolve(component):
@@ -164,6 +167,31 @@ def sync_bom(name):
     frappe.db.set_value(BOM, name, "erpnext_bom", doc.name, update_modified=False)
     _set_status(BOM, name, "Synced")
     return result
+
+
+def obsolete_bom(bom):
+    """Retire the ERPNext BOM of an Obsolete PLM BOM.
+
+    It stops being the default at once and is deactivated when no open Work
+    Order uses it any more; until then the sync is Failed and retried.
+    """
+    erp = bom.get("erpnext_bom") and frappe.db.get_value(
+        "BOM", bom.erpnext_bom, ["name", "item", "docstatus"], as_dict=True)
+    if not erp or erp.docstatus != 1:
+        _set_status(BOM, bom.name, "Synced")
+        return {"action": "noop", "errors": []}
+    open_orders = _open_work_orders(bom_no=erp.name)
+    values = {"is_default": 0} if open_orders else {"is_default": 0, "is_active": 0}
+    frappe.db.set_value("BOM", erp.name, values)
+    # ERPNext keeps its own copy of the default on the Item.
+    if frappe.db.get_value("Item", erp.item, "default_bom") == erp.name:
+        frappe.db.set_value("Item", erp.item, "default_bom", None)
+    if open_orders:
+        errors = [_("{0} open Work Order(s) use this BOM").format(open_orders)]
+        _set_status(BOM, bom.name, "Failed", "; ".join(errors))
+        return {"action": "blocked", "errors": errors}
+    _set_status(BOM, bom.name, "Synced")
+    return {"action": "update", "errors": []}
 
 
 def sync_released_boms(names):
