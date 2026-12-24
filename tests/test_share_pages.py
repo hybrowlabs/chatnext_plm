@@ -21,11 +21,18 @@ class TestSharePages(unittest.TestCase):
         found = " ".join(scripts(page_of("plm-checkouts")))
         self.assertIn("doccontrol.force_release_lock", found)
 
+    def test_shares_lists_who_has_confirmed(self):
+        page = page_of("plm-shares")
+        self.assertEqual([r["url"] for r in page["resources"] if r["resource_name"] == "shares"],
+                         ["chatnext_plm.api.doccontrol.get_shares"])
+        self.assertIn("/plm/share", " ".join(scripts(page)))
+
     def test_the_home_opens_them_and_not_the_desk(self):
         found = " ".join(scripts(page_of("plm-doccontrol-home")))
         self.assertIn("/plm/share", found)
         menu = persona.navigation(["PLM Document Controller"], [])
-        self.assertIn("/plm/checkouts", [i["route"] for i in menu])
+        for route in ("/plm/checkouts", "/plm/shares"):
+            self.assertIn(route, [i["route"] for i in menu])
         self.assertNotIn("plm-supplier-share/new", found)
 
 

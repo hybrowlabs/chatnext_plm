@@ -49,10 +49,6 @@ def _open_review(field):
     return "window.location.assign('/%s/review/' + encodeURIComponent(dataItem.%s))" % (APP, field)
 
 
-OPEN_CHANGES = "window.location.assign('/%s/changes')" % APP
-OPEN_DOCUMENTS = "window.location.assign('/%s/documents')" % APP
-
-
 def _page_url(path, value):
     return "window.location.assign('/%s/%s/' + encodeURIComponent(%s))" % (APP, path, value)
 
@@ -293,7 +289,6 @@ DISPOSE = [
            "{eco: route.params.name, row: dataItem.row, disposition: '%s'}" % value,
            "Stock decision saved", ("impact",)), None)
     for value in ("Use as is", "Rework", "Scrap")]
-OPEN_WORK_ORDERS = "window.location.assign('/%s/work-orders')" % APP
 
 
 def _planner_tables():
@@ -318,7 +313,7 @@ def _planner_tables():
 
 ACKNOWLEDGE = _call("supplier.acknowledge", "{share: dataItem.share}", "Receipt acknowledged",
                     ("parts",))
-DOC_DATA = ("stale", "documents", "outdated", "checkouts", "unconfirmed", "unlinked", "shares")
+DOC_DATA = ("stale", "documents", "outdated", "unlinked")
 
 
 def _release_lock(reload):
@@ -331,6 +326,9 @@ def _release_lock(reload):
         % (API, "".join("; %s.reload()" % name for name in reload)))
 
 
+OPEN_SHARE = "window.location.assign('/%s/share')" % APP
+OPEN_FIRST_DOCUMENT = ("window.location.assign('/%s/document-release/' + "
+                       "encodeURIComponent(documents.data[0].name))" % APP)
 OPEN_DOCUMENT_RELEASE = ("window.location.assign('/%s/document-release/' + "
                          "encodeURIComponent(dataItem.name))" % APP)
 RELEASE_DOCUMENT = _confirm(
@@ -418,38 +416,23 @@ def _supplier_table():
 
 
 def _doccontrol_tables():
-    part = "{{ dataItem.part_number }} rev {{ dataItem.revision }}"
-    supplier = ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")])
-    waiting = ("Waiting", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")])
     to_release = _table(
         "documents", "To release", "documents.data",
-        [("Document", "16rem", [_cell("text", "{{ dataItem.title }}")]),
-         ("Type", "8rem", [_cell("text", "{{ dataItem.doc_type }}")]),
-         ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
-         ("Action", "11rem", [_cell("link", "Review and release", OPEN_DOCUMENT_RELEASE)])],
+        [("Document", "18rem", [_cell("link", "{{ dataItem.title }}, version {{ dataItem.version }}",
+                                      OPEN_DOCUMENT_RELEASE)]),
+         ("Part", "12rem", [_cell("text", "{{ dataItem.part }}")]),
+         ("State", "6rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
+         ("Checked in by", "10rem", [_cell("text", "{{ dataItem.checked_in_by }}")])],
         "No draft is ready to release")
     outdated = _table(
         "outdated", "Suppliers holding an older revision", "outdated.data",
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} · {{ dataItem.title }}",
                                   _open_part("current_revision"))]),
-         supplier,
-         ("Has", "8rem", [_cell("text", "{{ dataItem.shared_revision }}")]),
-         ("Action", "11rem", [_cell("link", "Share {{ dataItem.current_revision }}",
+         ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")]),
+         ("Has", "8rem", [_cell("text", "rev {{ dataItem.shared_revision }}")]),
+         ("Action", "11rem", [_cell("link", "Share rev {{ dataItem.current_revision }}",
                                     SHARE_CURRENT)])],
         "Every supplier has the current revision")
-    checkouts = _table(
-        "checkouts", "Checked-out documents", "checkouts.data",
-        [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
-                                      _go("plm-document", "name"))]),
-         ("Held by", "12rem", [_cell("text", "{{ dataItem.checked_out_by }}")]),
-         ("For", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")]),
-         ("Action", "8rem", [_cell("link", "Release lock", _release_lock(DOC_DATA))])],
-        "No document is checked out")
-    share = _go("plm-supplier-share", "name")
-    unconfirmed = _table(
-        "unconfirmed", "Waiting for supplier confirmation", "unconfirmed.data",
-        [("Part", "12rem", [_cell("link", part, share)]), supplier, waiting],
-        "Every supplier has confirmed")
     unlinked = _table(
         "unlinked", "Not linked to a part", "unlinked.data",
         [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
@@ -457,14 +440,7 @@ def _doccontrol_tables():
          ("Type", "8rem", [_cell("text", "{{ dataItem.doc_type }}")]),
          ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])],
         "Every current document is linked to a part")
-    shares = _table(
-        "shares", "All shares", "shares.data",
-        [("Part", "12rem", [_cell("link", part, share)]), supplier,
-         ("State", "9rem", [_cell("badge",
-                                  "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
-                                  "{{ dataItem.acknowledged ? 'green' : 'amber' }}")])],
-        "No part is shared with a supplier")
-    return [to_release, dict(outdated, key="row"), checkouts, unconfirmed, unlinked, shares]
+    return [to_release, dict(outdated, key="row"), unlinked]
 
 
 def _quality_tables():
@@ -540,12 +516,10 @@ SPECS = {
         resources={"stale": ("doccontrol.card_stale_checkouts", None),
                    "documents": ("doccontrol.get_documents_to_release", None),
                    "outdated": ("doccontrol.get_outdated_shares", None),
-                   "checkouts": ("doccontrol.get_checkouts", None),
-                   "unconfirmed": ("doccontrol.get_unconfirmed_shares", None),
-                   "unlinked": ("doccontrol.get_unlinked_documents", None),
-                   "shares": ("doccontrol.get_shares", None)},
-        actions=[_new("New document", "plm-document"),
-                 ("Share a part", "window.location.assign('/%s/share')" % APP)],
+                   "unlinked": ("doccontrol.get_unlinked_documents", None)},
+        actions=[("Check and release", OPEN_FIRST_DOCUMENT, "documents.data?.length"),
+                 _new("New document", "plm-document"),
+                 ("Share a part", OPEN_SHARE)],
         cards=[_card("To release", "documents", "documents.data?.length"),
                _card("To re-share", "outdated", "outdated.data?.length"),
                _card("Stale check-outs", "stale", "stale.data?.value")],
@@ -2109,6 +2083,24 @@ def _checkouts_record():
                    {"checkouts": ("doccontrol.get_checkouts", None)}, [])
 
 
+def _shares_record():
+    page = _Page()
+    table = _table(
+        "shares", "All shares", "shares.data",
+        [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
+                                  _go("plm-supplier-share", "name"))]),
+         ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")]),
+         ("Shared", "8rem", [_cell("text", "{{ dataItem.shared }}")]),
+         ("State", "9rem", [_cell("badge",
+                                  "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
+                                  "{{ dataItem.acknowledged ? 'green' : 'amber' }}")])],
+        "No part is shared with a supplier")
+    blocks = page.shell("shares", "Shares", "Who has confirmed what.", [page.listing(table)],
+                        [page.button("Share a part", "solid", OPEN_SHARE)])
+    return _record("Shares", "plm-shares", "/shares", blocks,
+                   {"shares": ("doccontrol.get_shares", None)}, [])
+
+
 def _impact_record():
     page = _Page()
     blocks = page.shell("planner", "Impact", "Stock and production hit by one pending change.",
@@ -2357,7 +2349,7 @@ def files():
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
             _request_record(), _document_release_record(),
-            _share_record(), _checkouts_record(),
+            _share_record(), _checkouts_record(), _shares_record(),
             _impact_record(), _work_orders_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
             _compare_record(), _changes_record(), _sync_log_record(), _documents_record()] + [
