@@ -31,10 +31,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 # A screen reached from a persona's home keeps that persona marked.
                 current = {k: "manager" for k in ("release", "stuck", "schedule", "sync")}
                 current["review"] = "approver"
-                current.update({"change": "engineer", "new-change": "engineer",
-                                "parts": "engineer", "new-part": "engineer",
-                                "bom": "engineer",
-                                "document": "engineer"})
+                current.update({"change": "engineer", "new-change": "engineer", "parts": "engineer", "new-part": "engineer", "bom": "engineer", "document": "engineer", "changes": "plm-eco", "sync-log": "admin"})
                 current = current.get(key, key)
                 self.assertIn("=== '%s'" % current, button["componentProps"]["variant"])
                 self.assertIn("Sign out", [b.get("componentProps", {}).get("label") for b in found])
@@ -104,7 +101,7 @@ class TestNavigationItems(FrappeTest):
                           readable=("PLM Item Revision", "PLM ECO"))
         self.assertEqual([(i["label"], i["route"]) for i in items],
                          [("Approvals", "/plm/approver"), ("Design", "/plm/engineer"),
-                          ("Parts", "/desk/plm-item-revision"), ("Changes", "/desk/plm-eco")])
+                          ("Parts", "/desk/plm-item-revision"), ("Changes", "/plm/changes")])
         self.assertEqual([i["key"] for i in items[:2]], ["approver", "engineer"])
 
     def test_portal_users_get_no_desk_links(self):
