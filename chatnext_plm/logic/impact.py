@@ -55,6 +55,12 @@ def stock_by_item(bins, item_codes):
     return totals
 
 
+def stock_places(bins, code):
+    """[(warehouse, quantity)] of one item, the fullest first and empty ones left out."""
+    found = [(b.get("warehouse"), float(b.get("actual_qty") or 0)) for b in bins if b.get("item_code") == code]
+    return sorted([place for place in found if place[0] and place[1]], key=lambda place: (-place[1], place[0]))
+
+
 def pending_by_item(lines, done_field):
     """{item: (orders, stock quantity still open)} of purchase or sales order lines."""
     found = {}
@@ -88,6 +94,7 @@ def build_impact(eco_item_codes, work_orders, bins, bom_components=None, affecte
         own = [wo for wo in wos if wo.get("production_item") == code]
         rows.append({
             "item": code, "component": code in comp_codes, "stock": stock[code],
+            "warehouses": stock_places(bins, code),
             # Work orders are read for the affected items only, not for their components.
             "work": None if code in comp_codes else (
                 len(own), sum(float(w.get("qty") or 0) - float(w.get("produced_qty") or 0) for w in own)),
@@ -137,17 +144,34 @@ def _orders(value):
     return "%s in %d order%s" % (_number(qty), count, "" if count == 1 else "s") if count else "None"
 
 
+def _amount(value, unit):
+    """A table cell: the quantity to read first, and the words beside it."""
+    if value is None:
+        return {"qty": "", "note": "Not checked"}
+    count, qty = value
+    if not count:
+        return {"qty": "", "note": "None"}
+    return {"qty": " ".join(filter(None, [_number(qty), unit])),
+            "note": "%d open" % count}
+
+
+def _on_hand(row):
+    if not row["stock"]:
+        return {"qty": "", "note": "None"}
+    places = row.get("warehouses") or []
+    note = places[0][0] if len(places) == 1 else ", ".join("%s %s" % (name, _number(qty)) for name, qty in places)
+    return {"qty": " ".join(filter(None, [_number(row["stock"]), row.get("uom")])), "note": note}
+
+
 def impact_table(impact_json):
     """What the review and change pages show: a row per item, and the add-ins' lines."""
     stored = json.loads(impact_json or "{}")
     rows = [{
         "item": r["item"], "title": r.get("title") or r["item"],
-        "about": " · ".join(filter(None, [r["item"], r.get("uom"), "component" if r["component"] else ""])),
-        "stock": _number(r["stock"]),
-        # Not looked up for a component, which is not the same as none.
-        "work": "—" if r["work"] is None else _orders(r["work"]),
-        "purchase": _orders(r["purchase"]),
-        "sales": _orders(r["sales"]),
+        "about": " · ".join(filter(None, [r["item"], "component" if r["component"] else ""])),
+        "stock": _on_hand(r),
+        # Work orders are not looked up for a component, which is not the same as none.
+        **{field: _amount(r[field], r.get("uom")) for field in ("work", "purchase", "sales")},
     } for r in stored.get("rows") or []]
     extra = "\n".join(line for section in stored.get("extensions") or []
                       for line in ["%s:" % section["title"], *section["lines"]])

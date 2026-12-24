@@ -72,7 +72,7 @@ def _to_confirm():
     shares = supplier._shares(user)
     _, visible = supplier._released_shared(user, shares)
     unconfirmed = {s["item_revision"] for s in shares if not s["acknowledged"]}
-    return len([r for r in visible if r["name"] in unconfirmed])
+    return len([r for r in visible if r["name"] in unconfirmed and supplier._has_file(r["name"])])
 
 
 # Role: {page key in the menu: its count}.

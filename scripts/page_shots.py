@@ -27,6 +27,9 @@ RECORDS = {
     **dict.fromkeys(("document", "document-release"), "PLM Document"),
     "request": "PLM ECR",
 }
+#: Which of them a page is for, when not all. The states are persona.ECO_OPEN_STATES; this
+#: script cannot import the app.
+FILTERS = {"impact": {"state": ["in", ["Submitted", "In Approval", "Approved"]]}}
 
 
 def routes():
@@ -40,7 +43,8 @@ def addresses(found, first_record):
         if ":name" not in route:
             yield route, route
             continue
-        name = first_record(RECORDS[route.split("/")[2]])
+        page = route.split("/")[2]
+        name = first_record(RECORDS[page], FILTERS.get(page, {}))
         yield route, name and route.replace(":name", urllib.parse.quote(name, safe=""))
 
 
@@ -62,7 +66,9 @@ MEASURE = """() => {
   const tall = [document.documentElement, ...document.querySelectorAll("body *")].filter((e) =>
     e.clientHeight >= 0.8 * window.innerHeight &&
     (e === document.documentElement || getComputedStyle(e).overflowX !== "visible"))
-  const scrolls = tall.filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY))
+  // A closed dialog leaves an empty layer over the window that ignores the pointer.
+  const scrolls = tall.filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) &&
+    getComputedStyle(e).pointerEvents !== "none")
   // The root clips too, so the content column is the widest scroller with none inside it.
   const inner = scrolls.filter((e) => !scrolls.some((o) => o !== e && e.contains(o)))
   const main = inner.sort((a, b) => b.clientWidth - a.clientWidth)[0] || document.body
@@ -120,9 +126,10 @@ def main(base, out):
         for width, viewport in WIDTHS.items():
             context = capture.sign_in(browser, base, "Administrator", os.environ["ADMIN_PASSWORD"])
 
-            def first_record(doctype):
-                listed = context.request.get(base + "/api/resource/" + doctype,
-                                             params={"limit_page_length": 1}).json()
+            def first_record(doctype, filters):
+                listed = context.request.get(
+                    base + "/api/resource/" + doctype,
+                    params={"limit_page_length": 1, "filters": json.dumps(filters)}).json()
                 return listed["data"][0]["name"] if listed.get("data") else None
 
             for route, address in addresses(routes(), first_record):

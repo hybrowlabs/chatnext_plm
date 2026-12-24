@@ -309,7 +309,8 @@ class TestSupplierApi(FrappeTest):
             "PLM Item Revision": [{"name": "A", "state": "Released"}, {"name": "B", "state": "Released"}],
             "PLM Document Link": [{"parent": "A", "parenttype": "PLM Item Revision", "document": d}
                                   for d in ("open", "internal", "draft")],
-            "PLM Document": [{"name": "open", "state": "Released", "external_visible": 1},
+            "PLM Document": [{"name": "open", "state": "Released", "external_visible": 1,
+                              "file": "/private/files/a.pdf"},
                              {"name": "internal", "state": "Released", "external_visible": 0},
                              {"name": "draft", "state": "Draft", "external_visible": 1}]})
         self.api = self.load("api.supplier")
@@ -332,6 +333,18 @@ class TestSupplierApi(FrappeTest):
             with self.assertRaises(self.frappe.ValidationError, msg=share):
                 self.api.acknowledge(share)
         self.assertEqual([s["acknowledged"] for s in self.frappe.tables["PLM Supplier Share"]], [0, 0])
+
+    def test_a_revision_with_no_file_asks_for_no_confirmation(self):
+        self.frappe.tables["PLM Document"][0]["file"] = None
+        self.assertEqual(self.api.get_shared_parts()[0]["to_confirm"], 0)
+        with self.assertRaisesRegex(self.frappe.ValidationError, "no file to confirm"):
+            self.api.acknowledge("S1")
+        self.assertEqual(self.share["acknowledged"], 0)
+
+    def test_a_shared_file_asks_for_confirmation_until_it_is_given(self):
+        self.assertEqual(self.api.get_shared_parts()[0]["to_confirm"], 1)
+        self.api.acknowledge("S1")
+        self.assertEqual(self.api.get_shared_parts()[0]["to_confirm"], 0)
 
     def test_cannot_acknowledge_a_part_that_is_not_shown(self):
         for state in ("Draft", "Obsolete"):

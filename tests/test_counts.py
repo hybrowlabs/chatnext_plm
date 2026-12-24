@@ -65,11 +65,18 @@ class TestCounts(FrappeTest):
         me = self.frappe.session.user
         shares = [{"name": n, "user": u, "item_revision": r, "acknowledged": a} for n, u, r, a in
                   (("S1", me, "R1", 0), ("S2", me, "R2", 1), ("S3", "other", "R3", 0),
-                   ("S4", me, "R4", 0))]
+                   ("S4", me, "R4", 0), ("S5", me, "R5", 0))]
         revisions = [{"name": r, "part_number": r, "revision": "A", "state": s} for r, s in
-                     (("R1", "Released"), ("R2", "Released"), ("R3", "Released"), ("R4", "Draft"))]
+                     (("R1", "Released"), ("R2", "Released"), ("R3", "Released"), ("R4", "Draft"),
+                      ("R5", "Released"))]
+        # R5 has no file yet, so its page offers nothing to confirm.
+        links = [{"parent": r, "parenttype": "PLM Item Revision", "document": "D-" + r}
+                 for r in ("R1", "R2", "R3", "R4")]
+        documents = [{"name": link["document"], "state": "Released", "external_visible": 1,
+                      "file": "/private/files/drawing.pdf"} for link in links]
         self.assertEqual(self.counts("PLM Supplier", PLM_Supplier_Share=shares,
-                                     PLM_Item_Revision=revisions), {"supplier": 1})
+                                     PLM_Item_Revision=revisions, PLM_Document_Link=links,
+                                     PLM_Document=documents), {"supplier": 1})
 
     def test_nobody_gets_a_count_for_a_page_of_another_role(self):
         self.assertEqual(self.counts("PLM Viewer", PLM_ECO=[{"name": "E", "state": "Approved"}]), {})
