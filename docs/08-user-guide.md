@@ -9,7 +9,7 @@
 
 ## Everyday tasks
 - **Revise an item**: create a PLM Item Revision (next letter is assigned automatically), edit while Draft, submit for review. Only one revision per item is Released at a time. A new revision has no BOM yet: on the Draft, **Copy Previous BOM** creates a Draft BOM with the previous revision's lines for you to edit (or opens the BOM it already has). Components are copied as they were, so update any that have since been revised before releasing.
-- **Find where a part is used**: **Where Used** on the part's form lists the assemblies above it, bought-in parts included.
+- **Find where a part is used**: **Where Used** on the part's form lists the assemblies above it, bought-in parts included, with the title and state of each.
 - **Find what belongs to a part**: **Connections** on a part revision lists its BOM and its supplier shares, as far as your role may see them.
 - **Build a BOM**: create a PLM BOM with lines; cycles are rejected on save. On a saved BOM, **Explode** lists every level with total quantities (scrap included) and **Where Used** opens the report for its item revision. The **Actions** menu moves the BOM through Submit for Review, Release, Return to Draft, Cancel and Make Obsolete, offering only what your role may do. Use the *PLM Where Used* and *PLM BOM Compare* reports to inspect structures. **Compare with Previous** opens PLM BOM Compare against the BOM of the previous part revision.
 - **Raise a change from a new revision**: **Raise Change Order** on the Draft revision opens a change order with both revisions filled in.
