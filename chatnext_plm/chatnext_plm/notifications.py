@@ -89,6 +89,26 @@ def _sync_assignments(doc, before):
 		})
 
 
+def _ask_for_release(doc):
+	"""Release is a manager's action; without this an approved change just sits."""
+	if frappe.db.get_value("PLM ECO Type", doc.eco_type, "auto_release"):
+		return
+	managers = [u for u in users_by_role(["PLM Manager"])["PLM Manager"] if u != frappe.session.user]
+	if not managers:
+		return
+	subject = "%s is approved and waiting to be released" % doc.name
+	_send(
+		recipients=managers,
+		subject=subject,
+		message='%s<br>%s<br><a href="%s">%s</a>' % (
+			escape(subject), escape(doc.title or ""),
+			escape(frappe.utils.get_url_to_form(doc.doctype, doc.name)), escape(doc.name)),
+		reference_doctype=doc.doctype,
+		reference_name=doc.name,
+		now=False,
+	)
+
+
 def on_eco_update(doc, method=None):
 	"""doc_events hook: keep approver assignments current and notify the
 	requester on a final decision."""
@@ -96,6 +116,8 @@ def on_eco_update(doc, method=None):
 	_sync_assignments(doc, before)
 	if (before.state if before else None) == doc.state:
 		return
+	if doc.state == "Approved":
+		_ask_for_release(doc)
 	if doc.state in ("Approved", "Rejected", "Released") and doc.requested_by:
 		_send(
 			recipients=[doc.requested_by],
