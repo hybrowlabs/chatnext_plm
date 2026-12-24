@@ -23,4 +23,4 @@ Add an endpoint under **Webhook Endpoints**. When a part revision, BOM, document
 
 ## API
 
-[openapi.json](openapi.json) describes the whitelisted methods (OpenAPI 3.0). Rebuild it with `python3 scripts/build_openapi.py`; a test fails when it is out of date. Parameter types are not described.
+[openapi.json](openapi.json) describes the whitelisted methods (OpenAPI 3.0). Rebuild it with `python3 scripts/build_openapi.py`; a test fails when it lists a method that no longer exists. Rebuild it after adding methods too. Parameter types are not described.

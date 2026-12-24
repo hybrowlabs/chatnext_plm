@@ -81,10 +81,14 @@ class TestDelivery(FrappeTest):
 
 
 class TestOpenAPI(unittest.TestCase):
-    def test_the_file_matches_the_source(self):
+    def test_the_file_lists_only_methods_that_exist(self):
+        # A method added since the last build is allowed, so that two open PRs cannot
+        # break main together.
         script = runpy.run_path(str(ROOT / "scripts/build_openapi.py"))
-        self.assertEqual((ROOT / "docs/openapi.json").read_text(), script["render"](),
-                         "run scripts/build_openapi.py")
+        written = json.loads((ROOT / "docs/openapi.json").read_text())["paths"]
+        self.assertTrue(written)
+        self.assertLessEqual(set(written), set(script["build"]()["paths"]),
+                             "run scripts/build_openapi.py")
 
 
 if __name__ == "__main__":
