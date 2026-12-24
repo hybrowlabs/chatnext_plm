@@ -37,6 +37,13 @@ ends with `(browser check skipped)`. It stops at the first failure and ends with
 
     DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
 
+With `BROWSER_CHECKS=1 PAGE_SHOTS_DIR=<directory>` it also runs `scripts/page_shots.py`: every
+page at 1280 px and 390 px, one picture each, failing on a script error, a call that answers an
+error, sideways scrolling or an empty page. Compare the pictures with
+`docs/design/mockups/screens` before merging a UI change. Against a site that is already served:
+
+    ADMIN_PASSWORD=... python scripts/page_shots.py http://127.0.0.1:8899 shots
+
 It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. To run it on every pull
 request, an administrator copies [bench-workflow.yml](../docs/design/bench-workflow.yml) to
 `.gitea/workflows/bench.yml` (no pull request may change that directory) and makes its

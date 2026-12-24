@@ -5,15 +5,18 @@
 Edit the specs here, then run scripts/build_studio.py. Frappe imports the files
 under studio/ on install and migrate. Nothing here imports frappe.
 """
+import datetime
+import hashlib
 import json
+import os
 import re
 
 from chatnext_plm.logic import next_step, persona
 
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
-# Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-03-01 00:00:00.000000"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+STAMP = "%Y-%m-%d %H:%M:%S.%f"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -1819,7 +1822,6 @@ def _record(title, page_name, route, tree, resources, variables):
         "allow_guest": 0,
         "is_standard": 1,
         "frappe_app": "chatnext_plm",
-        "modified": MODIFIED,
         "blocks": [tree],
         "resources": [
             {"doctype": "Studio Page Resource", "idx": i, "resource_name": name,
@@ -1859,12 +1861,39 @@ export default function setup() {
 """
 
 
+def _render(record):
+    return json.dumps(record, indent=1, sort_keys=True) + "\n"
+
+
+def _stamped(path, record):
+    """``record`` as file content, with its own ``modified``.
+
+    Frappe re-imports a file only when that is newer than the site's. Each file keeps its
+    stamp until its record changes, so changes to different pages never touch the same line.
+    """
+    old = None
+    if os.path.exists(os.path.join(ROOT, path)):
+        with open(os.path.join(ROOT, path)) as handle:
+            old = json.load(handle)
+    if old and _render(old) == _render(dict(record, modified=old["modified"])):
+        return _render(old)
+    now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    if old:
+        now = max(now, datetime.datetime.strptime(old["modified"], STAMP)
+                  + datetime.timedelta(seconds=1))
+    # Microseconds from the content: two branches never write the same stamp for different
+    # pages, which git would merge without a conflict and the site would then skip.
+    digest = hashlib.sha256(_render(record).encode()).hexdigest()
+    now = now.replace(microsecond=int(digest, 16) % 1000000)
+    return _render(dict(record, modified=now.strftime(STAMP)))
+
+
 def files():
     """{path relative to the repository root: file content}."""
     app = {
         "doctype": "Studio App", "name": APP, "app_name": APP, "app_title": "Chatnext PLM",
         "route": APP, "app_home": persona.BY_KEY["viewer"].home_page, "is_standard": 1,
-        "frappe_app": "chatnext_plm", "show_on_desktop": 1, "modified": MODIFIED,
+        "frappe_app": "chatnext_plm", "show_on_desktop": 1,
     }
     records = {"studio/%s/%s.json" % (APP, APP): app}
     for page in [_page_record(who) for who in persona.PERSONAS] + [
@@ -1877,7 +1906,7 @@ def files():
             _changes_record(), _sync_log_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
-    written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}
+    written = {path: _stamped(path, record) for path, record in records.items()}
     for path, record in records.items():
         if "dialog.confirm(" in written[path]:
             written[path[:-len("json")] + "ts"] = PAGE_SCRIPT
