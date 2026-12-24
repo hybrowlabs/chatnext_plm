@@ -13,7 +13,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-03-05 00:00:00.000000"
+MODIFIED = "2027-03-06 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -1005,7 +1005,6 @@ class _Page:
         return [failed, form]
 
     def bom_editor_body(self):
-        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         head = self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
                          " · {{ part.data?.part?.title }}", "text-lg",
                          visibilityCondition="part.data?.part")
@@ -1018,17 +1017,17 @@ class _Page:
                                   visibilityCondition="!saving"),
                       self.button("Cancel", "ghost", "line_id.value = ''")], direction="row"),
         ], extra={"visibilityCondition": "line_id"})
-        add = self.box([
+        add = self.listing(_components())
+        add["children"][1:1] = [
             self.field("TextInput", "search", placeholder="Search parts to add", size="lg"),
-            self.field("TextInput", "add_qty", label="Quantity to add", type="number", size="lg"),
-            self.listing(_components()),
-        ], extra={"visibilityCondition": EDITABLE})
+            self.field("TextInput", "add_qty", label="Quantity to add", type="number", size="lg")]
+        add["visibilityCondition"] = EDITABLE
         copy = self.box(
             [self.button("Copy previous BOM", "outline", COPY_BOM)], direction="row",
             extra={"blockName": "copy-bom", "visibilityCondition":
                    "part.data?.can_raise_change && bom.fetched && !bom.data?.name "
                    "&& bom.data?.previous"})
-        return [back, head, locked, copy, self.listing(_bom_lines()), quantity, add]
+        return [head, locked, copy, self.listing(_bom_lines()), quantity, add]
 
     def document_header(self):
         take = self.button("Check out", "solid", _document_call("check_out"),
@@ -1246,30 +1245,44 @@ class _Page:
             "{ label: %s, route: %s }" % item for item in items)})
 
     def part_header(self):
-        """Breadcrumbs back to the parts, and what can be done with this revision."""
+        """Breadcrumbs back to the parts, and the main thing to do with this revision."""
         crumbs = self.crumbs(PARTS_CRUMB, (
             "part.data?.part ? part.data.part.part_number + ' ' + part.data.part.title : ''",
             "'/part/' + route.params.name"))
+        return crumbs, [
+            self.button("New revision", "solid", NEW_REVISION,
+                        visibilityCondition="part.data?.can_revise"),
+            self.part_link("Raise change", "solid", "new-change", "part.data?.can_raise_change"),
+        ]
 
-        def offered(label, variant, path, condition):
-            return self.button(label, variant, _page_url(path, "route.params.name"),
-                               visibilityCondition=condition)
+    def part_link(self, label, variant, path, condition):
+        """A button opening another screen about this revision."""
+        return self.button(label, variant, _page_url(path, "route.params.name"),
+                           visibilityCondition=condition)
 
-        engineer = "part.data?.can_raise_change"
+    def button_row(self, *buttons):
+        return self.box(list(buttons), direction="row", flexWrap="wrap")
+
+    def part_moves(self):
+        """The workflow actions this person may take on the revision."""
         moves = self.repeater("part.data?.actions?.map((a) => ({ action: a }))", "action",
                               self.button("{{ dataItem.action }}", "outline", PART_ACTION),
                               visibilityCondition="part.data?.actions?.length")
-        moves["baseStyles"].update(flexDirection="row", flexWrap="wrap", width="auto")
-        return crumbs, [
-            offered("Compare BOM", "outline", "compare", "part.data?.part?.previous_revision"),
-            offered("Edit BOM", "outline", "bom", engineer),
-            offered("Edit details", "outline", "edit-part", engineer),
-            offered("Add document", "outline", "add-document", engineer),
-            moves,
-            self.button("New revision", "solid", NEW_REVISION,
-                        visibilityCondition="part.data?.can_revise"),
-            offered("Raise change", "solid", "new-change", engineer),
-        ]
+        moves["baseStyles"].update(flexDirection="row", flexWrap="wrap")
+        return moves
+
+    def section_actions(self, tab):
+        """The buttons standing above the list of one tab of the part page."""
+        engineer = "part.data?.can_raise_change"
+        if tab == "BOM":
+            return [self.button_row(
+                self.part_link("Edit BOM", "outline", "bom", engineer),
+                self.part_link("Compare BOM", "outline", "compare",
+                               "part.data?.part?.previous_revision"))]
+        if tab == "Documents":
+            return [self.button_row(
+                self.part_link("Add document", "outline", "add-document", engineer))]
+        return []
 
     def part_body(self):
         def fact(text, condition=None, size="text-sm", color=MUTED, **styles):
@@ -1286,6 +1299,8 @@ class _Page:
                      direction="row", alignItems="center"),
             fact("{{ part.data?.part?.description_text }}", "part.data?.part?.description_text",
                  size="text-base", color=INK, whiteSpace="pre-line"),
+            self.button_row(self.part_link("Edit details", "outline", "edit-part",
+                                           "part.data?.can_raise_change")),
         ], extra={"visibilityCondition": "part.data?.part"})
         failed = self.load_error(
             "part", "Could not load this part. It may not exist, or you may not see it.")
@@ -1303,13 +1318,14 @@ class _Page:
                 hidden = fact("Your role does not include BOMs.", no_bom)
                 shown = self.box(parts, extra={"visibilityCondition": "!(%s)" % no_bom})
                 parts = [hidden, shown]
+            parts = [*self.section_actions(tab), *parts]
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
         main = self.box([head, self.tabs("tab", PART_TABS), *sections], gap="24px",
                         flex="1 1 0", minWidth="0px")
         next_up = self.block("Alert", {"title": "Next step: {{ part.data?.next_step }}",
                                        "theme": "amber"},
                              visibilityCondition="part.data?.next_step")
-        side = self.box([next_up, self.listing(_part_history())], gap="24px",
+        side = self.box([next_up, self.part_moves(), self.listing(_part_history())], gap="24px",
                         width="320px", flexShrink=0,
                         extra={"mobileStyles": {"width": "100%"}})
         columns = self.box([main, side], direction="row", gap="28px", alignItems="flex-start",
@@ -1816,8 +1832,11 @@ def _new_part_record():
 
 def _bom_editor_record():
     page = _Page()
+    crumbs = page.crumbs(PARTS_CRUMB,
+                         _part_crumb("part.data?.part?.part_number || route.params.name"),
+                         ("'BOM'", "route.path"))
     blocks = page.shell("engineer", "Edit BOM", "Each change is saved as you make it.",
-                        page.bom_editor_body())
+                        page.bom_editor_body(), title=crumbs)
     return _record(
         "BOM editor", "plm-bom-editor", "/bom/:name", blocks,
         {"part": ("engineer.get_part", {"name": "{{ route.params.name }}"}),

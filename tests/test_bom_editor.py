@@ -54,6 +54,16 @@ class TestBuiltInControls(unittest.TestCase):
                   for b in self.blocks if b["componentName"] == "TextInput"}
         self.assertEqual((labels["line_qty"], labels["add_qty"]), ("New quantity", "Quantity to add"))
 
+    def test_breadcrumbs_lead_back_to_the_part(self):
+        crumbs, = [b for b in self.blocks if b["componentName"] == "Breadcrumbs"]
+        self.assertIn("'/part/' + route.params.name", crumbs["componentProps"]["items"])
+        self.assertNotIn("Back", [b.get("componentProps", {}).get("label") for b in self.blocks])
+
+    def test_the_heading_stands_above_the_search_it_names(self):
+        order = [b.get("componentProps", {}).get("placeholder") or b.get("componentProps", {}).get("text")
+                 for b in self.blocks]
+        self.assertLess(order.index("Add a component"), order.index("Search parts to add"))
+
     def test_the_locked_note_is_an_alert(self):
         (note,) = [b for b in self.blocks if b["componentName"] == "Alert"
                    and b["componentProps"]["title"].startswith("This BOM")]

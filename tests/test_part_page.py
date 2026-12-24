@@ -4,6 +4,7 @@
 import unittest
 
 from chatnext_plm.logic import persona
+from chatnext_plm.logic.studio_pages import _Page
 from tests.test_studio_app import blocks, pages, scripts, sources
 
 
@@ -55,6 +56,23 @@ class TestPartPage(unittest.TestCase):
         crumbs, = [b for b in self.all if b["componentName"] == "Breadcrumbs"]
         self.assertIn("route: '/parts'", crumbs["componentProps"]["items"])
         self.assertNotIn("window.history.back()", " ".join(scripts(self.page)))
+
+    def test_only_the_main_action_is_in_the_page_header(self):
+        _, actions = _Page().part_header()
+        self.assertEqual([a["componentProps"]["label"] for a in actions],
+                         ["New revision", "Raise change"])
+
+    def test_the_other_actions_stand_beside_what_they_act_on(self):
+        def labels_in(condition):
+            section, = [b for b in self.all if b.get("visibilityCondition") == condition]
+            return {b.get("componentProps", {}).get("label") for b in blocks_under(section)}
+
+        self.assertLessEqual({"Edit BOM", "Compare BOM"}, labels_in("tab === 'BOM'"))
+        self.assertIn("Add document", labels_in("tab === 'Documents'"))
+        self.assertIn("Edit details", labels_in("part.data?.part"))
+        side = next(b for b in self.all if b.get("baseStyles", {}).get("width") == "320px")
+        self.assertIn("{{ dataItem.action }}",
+                      {b.get("componentProps", {}).get("label") for b in blocks_under(side)})
 
     def test_each_section_lists_its_rows(self):
         for rows in ("bom.data?.lines", "bom.data?.changes", "part.data?.documents",
