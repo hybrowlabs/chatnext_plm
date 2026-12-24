@@ -18,7 +18,7 @@ SCRIPT = (pathlib.Path(__file__).resolve().parents[1]
 HARNESS = r"""
 const [script, scenario] = process.argv.slice(1);
 const { isNew = false, roles = [], rows = [], state, canWrite = false, dirty = false,
-  click } = JSON.parse(scenario);
+  click, previous = null, previousBom = null } = JSON.parse(scenario);
 const seen = { buttons: [], calls: [], messages: [], routes: [] };
 let handlers;
 global.__ = (text) => text;
@@ -31,6 +31,12 @@ global.frappe = {
   throw: (text) => { throw new Error(text); },
   msgprint: (m) => seen.messages.push(m),
   set_route: (...args) => seen.routes.push(args),
+  db: { get_value: (doctype, filters) => {
+    const value = doctype === "PLM Item Revision"
+      ? (filters === "P-A" ? { previous_revision: previous } : {})
+      : (filters.item_revision === previous && previousBom ? { name: previousBom } : {});
+    return Promise.resolve({ message: value });
+  } },
   call: (opts) => { seen.calls.push([opts.method, opts.args]); return Promise.resolve({ message: rows }); },
 };
 const clicks = [];
@@ -70,9 +76,21 @@ class TestBomForm(unittest.TestCase):
         self.assertLess(table.index("S-A"), table.index("&lt;b>"))
 
     def test_where_used_opens_the_report_for_this_revision(self):
-        seen = self.run_form(roles=["PLM Viewer"])
-        self.assertEqual(seen["buttons"], ["Explode", "Where Used"])
+        seen = self.run_form(roles=["PLM Viewer"], click="Where Used")
+        self.assertEqual(seen["buttons"], ["Explode", "Where Used", "Compare with Previous"])
         self.assertEqual(seen["routes"], [["query-report", "PLM Where Used", {"component": "P-A"}]])
+
+    def test_compare_opens_the_report_with_both_boms(self):
+        seen = self.run_form(roles=["PLM Viewer"], click="Compare with Previous",
+                             previous="P-0", previousBom="BOM-P-0")
+        self.assertEqual(seen["routes"], [["query-report", "PLM BOM Compare",
+                                           {"bom_a": "BOM-P-0", "bom_b": "BOM-P-A"}]])
+
+    def test_compare_says_when_there_is_nothing_to_compare(self):
+        for scenario in ({}, {"previous": "P-0"}):
+            seen = self.run_form(roles=["PLM Viewer"], click="Compare with Previous", **scenario)
+            self.assertEqual(seen["routes"], [], scenario)
+            self.assertIn("no BOM", seen["messages"][0])
 
     def test_buttons_follow_what_the_user_may_run(self):
         self.assertEqual(self.run_form(roles=["PLM Approver"])["buttons"], ["Explode"])
@@ -84,11 +102,11 @@ class TestBomForm(unittest.TestCase):
                 wanted = {label for label, target in ACTIONS
                           if rev.can_transition(state, target) and rev.role_may_transition(state, target, [role])}
                 seen = self.run_form(state=state, roles=[role], canWrite=True, click="none")
-                self.assertEqual(set(seen["buttons"]) - {"Explode", "Where Used"}, wanted, (state, role))
+                self.assertEqual(set(seen["buttons"]) - {"Explode", "Where Used", "Compare with Previous"}, wanted, (state, role))
 
     def test_no_state_buttons_without_write_access(self):
         seen = self.run_form(state="Draft", roles=["PLM Engineer"], click="none")
-        self.assertEqual(seen["buttons"], ["Explode", "Where Used"])
+        self.assertEqual(seen["buttons"], ["Explode", "Where Used", "Compare with Previous"])
 
     def test_state_button_saves_the_new_state_and_reloads(self):
         seen = self.run_form(state="In Review", roles=["PLM Manager"], canWrite=True, click="Release")
