@@ -217,6 +217,15 @@ SHARE_CURRENT = ("if (window.confirm('Share ' + dataItem.current_revision + ' wi
                  % _call("doccontrol.share",
                          "{item_revision: dataItem.current_revision, user: dataItem.user}",
                          "Shared", DOC_DATA))
+SHARE_PART = (
+    "if (!item_revision.value || !supplier.value) "
+    "{ toast.error('Choose a part and a supplier') } else if "
+    "(window.confirm('Share this revision with ' + supplier.value + '?')) "
+    "{ call('%sdoccontrol.share', "
+    "{item_revision: item_revision.value, user: supplier.value, notes: notes.value}) "
+    ".then(() => { toast.success('Shared'); supplier.value = ''; notes.value = ''; "
+    "preview.reload() }) "
+    ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }" % API)
 RETRY = _call("admin.retry_sync",
               "{doctype: dataItem.source_doctype, name: dataItem.source}", "Retry started",
               ("health",))
@@ -304,7 +313,8 @@ SPECS = {
                    "shares": ("doccontrol.get_shares", None)},
         actions=[("Open documents", _go("plm-document")),
                  _new("New document", "plm-document"),
-                 _new("Share a part", "plm-supplier-share")],
+                 ("Share a part", "window.location.assign('/%s/share')" % APP),
+                 ("Check-outs", "window.location.assign('/%s/checkouts')" % APP)],
         cards=[_card("To release", "documents", "documents.data?.length"),
                _card("To re-share", "outdated", "outdated.data?.length"),
                _card("Stale check-outs", "stale", "stale.data?.value")],
@@ -937,6 +947,33 @@ class _Page:
                     "subject.data")
         return [back, failed, head, part, file, model, seen]
 
+    def share_body(self):
+        def choose(label, variable, options):
+            return [self.text(label, "text-sm", MUTED),
+                    self.block("Select", {"options": options, "modelValue": {
+                        "$type": "variable", "name": variable}}, {"width": "100%"})]
+
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
+        form = self.box([
+            *choose("Released part", "item_revision", "{{ options.data?.parts || [] }}"),
+            *choose("Supplier user", "supplier", "{{ options.data?.suppliers || [] }}"),
+            self.text("Note (optional)", "text-sm", MUTED),
+            self.field("Textarea", "notes"),
+        ], extra={"visibilityCondition": "options.data"})
+        nobody = self.text(
+            "No user has the PLM Supplier role. Ask an administrator to add one.", color=MUTED,
+            visibilityCondition="options.data && !options.data.suppliers.length")
+        holders = self.text("Already shared with {{ preview.data?.shared_with?.join(', ') }}",
+                            "text-sm", MUTED,
+                            visibilityCondition="preview.data?.shared_with?.length")
+        receive = self.listing(_listing(
+            "preview", "They will receive", "preview.data?.documents", "document",
+            "{{ dataItem.title }}", "Version {{ dataItem.version }} · {{ dataItem.file_name }}",
+            "No document of this part goes to suppliers"))
+        receive["visibilityCondition"] = "preview.data"
+        return [back, failed, form, nobody, holders, receive]
+
     def approver_choices(self):
         """Who can take the approval of the card that was opened."""
         choose = self.button("{{ dataItem.full_name }}", "outline", REASSIGN)
@@ -1177,6 +1214,35 @@ def _document_release_record():
         [])
 
 
+def _share_record():
+    page = _Page()
+    share = page.button("Share", "solid", SHARE_PART)
+    blocks = page.shell("doccontrol", "Share a part",
+                        "Only Released documents marked visible to suppliers go out.",
+                        page.share_body(), [share])
+    return _record(
+        "Share", "plm-share", "/share", blocks,
+        {"options": ("doccontrol.get_share_options", None),
+         "preview": ("doccontrol.get_share_preview",
+                     {"item_revision": "{{ item_revision }}"})},
+        [(name, "String", "") for name in ("item_revision", "supplier", "notes")])
+
+
+def _checkouts_record():
+    page = _Page()
+    table = _table(
+        "checkouts", "Checked-out documents", "checkouts.data",
+        [("Document", "18rem", [_cell("text", "{{ dataItem.title }}")]),
+         ("Held by", "10rem", [_cell("text", "{{ dataItem.holder }}")]),
+         ("For", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")]),
+         ("Action", "8rem", [_cell("link", "Release lock", RELEASE_LOCK)])],
+        "No document is checked out")
+    blocks = page.shell("doccontrol", "Check-outs", "Unlock only when the holder cannot.",
+                        [page.listing(table)])
+    return _record("Checkouts", "plm-checkouts", "/checkouts", blocks,
+                   {"checkouts": ("doccontrol.get_checkouts", None)}, [])
+
+
 def _new_change_record():
     page = _Page()
     blocks = page.shell("engineer", "Raise change", "Say what has to change and why.",
@@ -1256,7 +1322,8 @@ def files():
     for page in [_page_record(who) for who in persona.PERSONAS] + [
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(),
-            _request_record(), _document_release_record()] + [
+            _request_record(), _document_release_record(),
+            _share_record(), _checkouts_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}

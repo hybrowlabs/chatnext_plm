@@ -19,7 +19,10 @@ def _held():
 @frappe.whitelist()
 def get_checkouts():
     require_roles(*ROLES)
-    return persona.aging(_held(), now(), 0, since_field="checked_out_on")
+    rows = persona.aging(_held(), now(), 0, since_field="checked_out_on")
+    for row in rows:
+        row["holder"] = _full_name(row["checked_out_by"])
+    return rows
 
 
 @frappe.whitelist()
@@ -143,9 +146,32 @@ def get_release_document(document):
 
 
 @frappe.whitelist()
-def get_share_preview(item_revision):
+def get_share_options():
+    """What can be shared and with whom: Released revisions and enabled supplier users."""
+    require_roles(*ROLES)
+    parts = frappe.get_list(
+        "PLM Item Revision", filters={"state": "Released"},
+        fields=["name", "part_number", "revision", "title"],
+        order_by="released_on desc", limit=500)
+    # get_all: PLM roles have no User permission. Sharing needs the address of a supplier.
+    holders = frappe.get_all("Has Role", filters={"role": "PLM Supplier", "parenttype": "User"},
+                             pluck="parent")
+    users = frappe.get_all("User", filters={"name": ["in", holders or [""]], "enabled": 1},
+                           fields=["name", "full_name"], order_by="full_name")
+    return {
+        "parts": [{"label": "%s rev %s · %s" % (p["part_number"], p["revision"], p["title"]),
+                   "value": p["name"]} for p in parts],
+        "suppliers": [{"label": "%s (%s)" % (u["full_name"] or u["name"], u["name"]),
+                       "value": u["name"]} for u in users],
+    }
+
+
+@frappe.whitelist()
+def get_share_preview(item_revision=None):
     """What a supplier would receive for a Released revision, and who already has it."""
     require_roles(*ROLES)
+    if not item_revision:
+        return None
     found = _revisions({"name": item_revision, "state": "Released"})
     if not found:
         frappe.throw(frappe._("Only a Released revision can be shared"))
