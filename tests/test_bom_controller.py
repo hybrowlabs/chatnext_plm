@@ -3,6 +3,7 @@
 """Direct writes to a PLM BOM, against tests/fake_frappe.py."""
 
 import copy
+import datetime
 import json
 import pathlib
 import sys
@@ -75,6 +76,32 @@ class TestBomWrites(FrappeTest):
         self._refused(self._bom("Draft", lines=[_line(scrap_percent=-100)]))
         self.frappe.roles = ["PLM Manager"]
         self._refused(self._bom("In Review", state="Released", lines=[_line(scrap_percent=-1)]))
+
+    def test_a_reversed_effectivity_range_or_a_bad_condition_is_refused(self):
+        self._refused(self._bom("Draft", effective_from="2026-02-01", effective_to="2026-01-01"))
+        self._refused(self._bom("Draft", lines=[_line(condition_expr="run()")]))
+        self._refused(self._bom("Draft", lines=[_line(serial_from="10", serial_to="2")]))
+
+    def test_effectivity_is_locked_after_draft(self):
+        self.frappe.roles = ["PLM Manager"]
+        for change in ({"effective_to": "2026-03-01"}, {"serial_from": "5"},
+                       {"source_bom": "BOM-X"}, {"bom_metadata_json": '{"a": 1}'},
+                       {"lines": [_line(condition_expr="x == 1")]}):
+            self._refused(self._bom("Released", **change))
+
+    def test_a_stored_date_and_the_same_date_from_the_form_are_not_a_change(self):
+        self.frappe.roles = ["PLM Manager"]
+        doc = self._bom("Released", effective_from="2026-01-01", lines=[_line(effective_to="2026-02-01")])
+        doc.get_doc_before_save().effective_from = datetime.date(2026, 1, 1)
+        doc.get_doc_before_save().lines = [_line(effective_to=datetime.date(2026, 2, 1))]
+        doc.validate()
+
+    def test_deleting_a_draft_bom_unlinks_the_copies_made_from_it(self):
+        copy_of_it = {"name": "BOM-PN-3-A", "source_bom": "BOM-PN-1-A"}
+        self.frappe.tables["PLM BOM"] = [copy_of_it]
+        doc = self._bom("Draft", name="BOM-PN-1-A")
+        doc.on_trash()
+        self.assertIsNone(copy_of_it["source_bom"])
 
     def test_a_fraction_of_a_unit_is_allowed(self):
         self._bom("Draft", quantity=0.5).validate()

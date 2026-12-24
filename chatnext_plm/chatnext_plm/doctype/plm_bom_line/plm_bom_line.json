@@ -2,7 +2,7 @@
  "doctype": "DocType",
  "module": "Chatnext PLM",
  "creation": "2026-12-23 00:00:00",
- "modified": "2026-12-24 00:00:00",
+ "modified": "2026-12-24 12:00:00",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "docstatus": 0,
@@ -19,7 +19,13 @@
   "reference_designator",
   "is_phantom",
   "notes",
-  "bom_line_id"
+  "bom_line_id",
+  "effective_from",
+  "effective_to",
+  "serial_from",
+  "serial_to",
+  "condition_expr",
+  "line_metadata_json"
  ],
  "istable": 1,
  "editable_grid": 1,
@@ -96,6 +102,36 @@
    "fieldtype": "Data",
    "label": "Line ID",
    "read_only": 1
+  },
+  {
+   "fieldname": "effective_from",
+   "fieldtype": "Date",
+   "label": "Effective From"
+  },
+  {
+   "fieldname": "effective_to",
+   "fieldtype": "Date",
+   "label": "Effective To"
+  },
+  {
+   "fieldname": "serial_from",
+   "fieldtype": "Data",
+   "label": "Serial From"
+  },
+  {
+   "fieldname": "serial_to",
+   "fieldtype": "Data",
+   "label": "Serial To"
+  },
+  {
+   "fieldname": "condition_expr",
+   "fieldtype": "Small Text",
+   "label": "Condition"
+  },
+  {
+   "fieldname": "line_metadata_json",
+   "fieldtype": "JSON",
+   "label": "Metadata"
   }
  ]
 }

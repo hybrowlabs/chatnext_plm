@@ -20,7 +20,7 @@ class TestCopyPreviousBom(FrappeTest):
                    qty=4, uom="Nos", scrap_percent=2, reference_designator="S1", is_phantom=0,
                    notes="M3")
         self.frappe.tables[BOM] = [Row(name="BOM-P-A", item_revision="P-A", bom_type="Engineering",
-                                       quantity=2, state="Released", erpnext_bom="BOM-SCREW-001",
+                                       quantity=2, state="Released", modified="2026-01-02 10:00:00", erpnext_bom="BOM-SCREW-001",
                                        lines=[line])]
         self.inserted = []
 
@@ -55,8 +55,11 @@ class TestCopyPreviousBom(FrappeTest):
         self.assertEqual((doc.item_revision, doc.bom_type, doc.quantity), ("P-B", "Engineering", 2))
         self.assertEqual(doc.lines, [{
             "sequence": 10, "find_number": None, "bom_line_id": None, "component_type": "Item", "component": "SCREW", "qty": 4, "uom": "Nos",
-            "scrap_percent": 2, "reference_designator": "S1", "is_phantom": 0, "notes": "M3"}])
+            "scrap_percent": 2, "reference_designator": "S1", "is_phantom": 0, "notes": "M3",
+            "effective_from": None, "effective_to": None, "serial_from": None, "serial_to": None,
+            "condition_expr": None, "line_metadata_json": None}])
         self.assertIsNone(doc.erpnext_bom)
+        self.assertEqual((doc.source_bom, doc.source_bom_modified), ("BOM-P-A", "2026-01-02 10:00:00"))
 
     def test_opens_the_bom_the_revision_already_has(self):
         self.frappe.tables[BOM].append(Row(name="BOM-P-B", item_revision="P-B", state="Draft"))
