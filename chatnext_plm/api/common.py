@@ -1,5 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
+from datetime import date
+
 import frappe
 
 from chatnext_plm.api import engineer
@@ -44,10 +46,32 @@ def get_changes():
                 "effective_date", "released_on"],
         order_by="modified desc", limit=CHANGES_SHOWN)
     users = [change["requested_by"] or change["owner"] for change in changes]
-    names = {u["name"]: u["full_name"] for u in frappe.get_all(
-        "User", filters={"name": ["in", users or [""]]}, fields=["name", "full_name"])}
+    names = _full_names(users)
+    today = date.fromisoformat(frappe.utils.nowdate())
     for change, user in zip(changes, users):
         change["raised_by"] = names.get(user) or user
-        change["submitted"] = str(change["submitted_on"] or "")[:10]
-        change["due"] = str(change["released_on"] or change["effective_date"] or "")[:10]
+        change["submitted"] = persona.short_date(change["submitted_on"], today)
+        change["due"] = persona.short_date(
+            change["released_on"] or change["effective_date"], today)
     return changes
+
+
+@frappe.whitelist()
+def get_requests():
+    """The change requests the caller may read, the most recently changed first."""
+    require_roles(*engineer.READERS)
+    # The change page also shows these, so a role that reads none gets none, not an error.
+    if not frappe.has_permission("PLM ECR", "read"):
+        return []
+    requests = frappe.get_list(
+        "PLM ECR", fields=["name", "title", "state", "severity", "linked_eco", "owner"],
+        order_by="modified desc", limit=CHANGES_SHOWN)
+    names = _full_names([request["owner"] for request in requests])
+    for request in requests:
+        request["raised_by"] = names.get(request["owner"]) or request["owner"]
+    return requests
+
+
+def _full_names(users):
+    return {u["name"]: u["full_name"] for u in frappe.get_all(
+        "User", filters={"name": ["in", users or [""]]}, fields=["name", "full_name"])}

@@ -159,6 +159,17 @@ class TestActingOnThePage(unittest.TestCase):
                         self.assertIn("%s.reload()" % resource["resource_name"], script, who.key)
 
 
+class TestAdminHome(unittest.TestCase):
+    def test_failed_syncs_are_a_table_with_a_retry_on_each_row(self):
+        table, = named(page_of("admin"), "List")
+        header, rows = table["children"]
+        self.assertEqual([t["componentProps"]["text"] for t in named({"blocks": [header]}, "TextBlock")],
+                         ["Record", "What went wrong", "Last tried", "Action"])
+        retry, = named({"blocks": [rows]}, "Button")
+        self.assertEqual(retry["componentProps"]["label"], "Retry")
+        self.assertIn("admin.retry_sync", retry["componentEvents"]["click"]["script"])
+
+
 class TestSupplierHome(unittest.TestCase):
     def test_one_table_lists_the_parts_to_confirm_first(self):
         page = page_of("supplier")
