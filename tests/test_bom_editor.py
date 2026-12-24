@@ -21,8 +21,15 @@ class TestBomEditor(unittest.TestCase):
         self.assertEqual(len(saves), 3)
         for script in saves:
             self.assertIn("bom.data", script)
-            self.assertIn("bom.reload()", script)
         self.assertNotIn("/desk/", " ".join(scripts(self.page)))
+
+    def test_no_second_edit_until_the_first_is_reloaded(self):
+        for script in (s for s in scripts(self.page) if "engineer.save_bom" in s):
+            self.assertIn("saving.value = '1'", script)
+            self.assertIn(".then(() => bom.reload())", script)
+            self.assertIn(".finally(() => { saving.value = '' })", script)
+            self.assertIn("modified: bom.data?.modified || ''", script)
+        self.assertGreaterEqual(sum("!saving" in c for c in conditions(self.page)), 2)
 
     def test_a_released_bom_offers_no_edits(self):
         found = " ".join(conditions(self.page))
