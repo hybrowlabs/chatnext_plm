@@ -32,6 +32,14 @@ class TestPages(unittest.TestCase):
         self.assertIn("chatnext_plm.api.engineer.save_part", source)
         self.assertIn("if (form.description !== loaded) values.description", source)
 
+    def test_the_form_sets_the_class_and_its_attributes(self):
+        with open(os.path.join(APP_DIR, "components", "EditPartForm.vue")) as handle:
+            source = handle.read()
+        self.assertIn("chatnext_plm.api.engineer.get_class_attributes", source)
+        self.assertIn("values.class_attributes", source)
+        # Without the attribute list, a save would empty the stored values.
+        self.assertIn(':disabled="!schemaReady"', source)
+
     def test_adding_a_document_opens_its_check_in_screen(self):
         page = page_of("plm-add-document")
         self.assertEqual(page["route"], "/add-document/:name")

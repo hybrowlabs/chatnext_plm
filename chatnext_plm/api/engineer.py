@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 
 from chatnext_plm.api.guard import SUPERVISORS, require_names, require_roles, session_user
-from chatnext_plm.chatnext_plm import bom_data
+from chatnext_plm.chatnext_plm import bom_data, part_classes
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, next_step, persona, revision_diff
@@ -123,7 +123,18 @@ def get_new_part_options():
     # get_all: PLM roles have no permission on these setup lists, and only names are read.
     return {"units": frappe.get_all("UOM", filters={"enabled": 1}, pluck="name", order_by="name"),
             "item_groups": frappe.get_all(
-                "Item Group", filters={"is_group": 0}, pluck="name", order_by="name")}
+                "Item Group", filters={"is_group": 0}, pluck="name", order_by="name"),
+            "classes": frappe.get_list(
+                "PLM Part Class", pluck="name", order_by="name", limit_page_length=0)}
+
+
+@frappe.whitelist()
+def get_class_attributes(part_class):
+    """What a part of this class can be given, its own and inherited attributes."""
+    require_roles(*ROLES)
+    require_names(part_class)
+    _read("PLM Part Class", part_class)
+    return part_classes.schema_of(part_class)
 
 
 @frappe.whitelist()
