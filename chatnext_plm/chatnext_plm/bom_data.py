@@ -74,10 +74,13 @@ def retire_replaced_boms(item_revision):
 
 
 def lines_of(bom_name):
+	"""Lines of one BOM, quantities per unit made."""
 	rows = frappe.get_all(
 		"PLM BOM Line",
 		filters={"parenttype": "PLM BOM", "parent": bom_name},
 		fields=["component", "qty", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number"],
 		order_by="idx",
 	)
-	return [dict(r) for r in rows]
+	quantity = frappe.db.get_value("PLM BOM", bom_name, "quantity")
+	# rounded so that float division does not show as a difference between two BOMs
+	return [dict(line, qty=round(line["qty"], 9)) for line in bom_logic.per_unit([dict(r) for r in rows], quantity)]
