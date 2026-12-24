@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-06 00:00:00.000000"
+MODIFIED = "2027-02-07 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -1210,8 +1210,11 @@ class _Page:
                                        "script": open_change("eventArgs[0].calendarEvent.id")}})
         return [
             self.load_error(source, "Could not load this page. Reload it to try again."),
-            self.text("No change order yet", "text-sm", MUTED,
-                      visibilityCondition="%s.data && !%s.data.length" % (source, source)),
+            self.box([self.block("Icon", {"icon": "lucide-calendar"}, {"color": MUTED}),
+                      self.text("No change order yet", styles={"fontWeight": "500"}),
+                      self.text("Change orders show here with their dates.", "text-sm", MUTED)],
+                     alignItems="center", gap="8px", padding="64px 0px",
+                     extra={"visibilityCondition": "%s.data && !%s.data.length" % (source, source)}),
             self.box([self.tabs("view", DATE_VIEWS)], width="auto", alignSelf="flex-start",
                      extra={"visibilityCondition": "%s.data?.length" % source}),
             shown("Table", [table]),
