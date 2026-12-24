@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
+from frappe import _
 
 from chatnext_plm.api.guard import require_roles, session_user
 from chatnext_plm.chatnext_plm import bom_data
@@ -163,6 +164,11 @@ def save_bom(item_revision, lines, quantity=None):
     found = bom_types.preferred(frappe.get_all(
         "PLM BOM", filters={"item_revision": item_revision}, fields=["name", "bom_type", "state"]))
     name = found and found["name"]
+    if found and found.get("state") == "Cancelled":
+        # It keeps the name of its type, and engineers cannot delete it.
+        if bom_types.is_manufacturing(found.get("bom_type")):
+            frappe.throw(_("{0} is Cancelled. Ask a PLM Manager to delete it, then save again.").format(name))
+        name = None
     if name:
         doc = frappe.get_doc("PLM BOM", name)
         doc.check_permission("write")

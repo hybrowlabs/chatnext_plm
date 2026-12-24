@@ -23,6 +23,7 @@ class Line(Row):
 class ECOControllerCase(FrappeTest):
     def setUp(self):
         super().setUp()
+        case = self
 
         class Document:
             def __init__(self, **kw):
@@ -43,6 +44,9 @@ class ECOControllerCase(FrappeTest):
 
             def check_permission(self, ptype):
                 pass
+
+            def add_comment(self, kind, text):
+                case.frappe.comments.append((self.name, text))
 
             def save(self):
                 self.validate()
