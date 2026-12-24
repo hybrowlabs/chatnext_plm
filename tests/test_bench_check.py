@@ -1,12 +1,19 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 """The bench check (#324): what can be verified without a bench."""
+import contextlib
+import importlib.util
+import io
+import os
 import pathlib
 import py_compile
 import subprocess
+import sys
+import types
 import unittest
+from unittest import mock
 
-from chatnext_plm.logic import cad
+from chatnext_plm.logic import cad, persona
 from tests.fake_frappe import FrappeTest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -52,6 +59,108 @@ class TestShippedRecords(FrappeTest):
         with self.assertRaisesRegex(AssertionError, "No download log"):
             self.check.downloads_logged()
 
+def viewer():
+    spec = importlib.util.spec_from_file_location("viewer_check", BROWSER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class FakePage:
+    """Answers every expected call with *status* as soon as the page is opened."""
+
+    def __init__(self, urls, status):
+        self.urls, self.status, self.handlers = urls, status, {}
+
+    def on(self, event, handler):
+        self.handlers[event] = handler
+
+    def goto(self, url):
+        for method in self.urls:
+            response = type("Response", (), {"url": "http://x/api/method/" + method, "status": self.status})
+            self.handlers["response"](response)
+
+    def get_by_role(self, role, name):
+        return type("Locator", (), {"wait_for": lambda self, timeout: None})()
+
+    def wait_for_timeout(self, ms):
+        pass
+
+    def close(self):
+        pass
+
+
+class TestPersonaPages(unittest.TestCase):
+    def setUp(self):
+        self.check = viewer()
+
+    def test_every_page_with_a_fixed_address_is_opened(self):
+        pages = dict(self.check.fixed_pages())
+        for who in persona.PERSONAS:
+            self.assertIn("/plm/" + who.key, pages)
+            self.assertIn("chatnext_plm.api.common.get_navigation", pages["/plm/" + who.key])
+        self.assertFalse([route for route in pages if ":" in route])
+
+    def test_a_page_passes_when_its_calls_answer(self):
+        urls = ["chatnext_plm.api.viewer.search_parts"]
+        self.check.check_page(FakePage(urls, 200), "http://x", "/plm/viewer", urls)
+
+    def test_a_refused_call_fails_the_page(self):
+        urls = ["chatnext_plm.api.viewer.search_parts"]
+        with self.assertRaisesRegex(AssertionError, "/plm/viewer.*search_parts answered 403"):
+            self.check.check_page(FakePage(urls, 403), "http://x", "/plm/viewer", urls)
+
+    def test_a_call_that_is_never_made_fails_the_page(self):
+        with self.assertRaisesRegex(AssertionError, "did not call chatnext_plm.api.viewer.search_parts"):
+            self.check.check_page(FakePage([], 200), "http://x", "/plm/viewer",
+                                  ["chatnext_plm.api.viewer.search_parts"], seconds=0)
+
+
+class FakeContext:
+    """As Playwright: the context behind ``browser.new_page()`` takes no second page."""
+
+    def __init__(self, owned=False):
+        self.owned, self.pages = owned, 0
+
+    def new_page(self):
+        if self.owned and self.pages:
+            raise RuntimeError("Please use browser.new_context()")
+        self.pages += 1
+        login = type("Response", (), {"ok": True})
+        request = type("Request", (), {"post": lambda self, url, form: login()})
+        return type("Page", (), {"context": self, "request": request()})()
+
+
+class FakeBrowser:
+    def new_context(self):
+        return FakeContext()
+
+    def new_page(self):
+        return FakeContext(owned=True).new_page()
+
+    def close(self):
+        pass
+
+
+class TestBrowserSession(unittest.TestCase):
+    def test_every_persona_page_opens_in_the_signed_in_context(self):
+        chromium = type("Chromium", (), {"launch": lambda self, **options: FakeBrowser()})
+        playwright = type("Playwright", (), {"chromium": chromium()})()
+        api = types.ModuleType("playwright.sync_api")
+        api.sync_playwright = lambda: contextlib.nullcontext(playwright)
+        check = viewer()
+        opened = []
+        check.wait_for_server = check.check_viewer = check.check_large_download = lambda *args: None
+        check.document_name = lambda *args: "DOC"
+        check.check_page = lambda page, base, route, methods: opened.append(page.context)
+        with mock.patch.dict(sys.modules, {"playwright": types.ModuleType("playwright"),
+                                           "playwright.sync_api": api}), \
+                mock.patch.dict(os.environ, {"ADMIN_PASSWORD": "synthetic"}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            check.main("http://x")
+        self.assertEqual(len(opened), len(list(check.fixed_pages())))
+        self.assertEqual(len(set(map(id, opened))), 1)
+
 
 class TestScript(unittest.TestCase):
     def setUp(self):
@@ -73,6 +182,15 @@ class TestScript(unittest.TestCase):
             at = self.text.index(step, at) + len(step)
         self.assertIn("trap cleanup EXIT", self.text)
         self.assertIn("drop-site", self.text)
+
+    def test_an_upgrade_installs_the_base_then_migrates_to_the_commit_under_test(self):
+        steps = ['checkout -q "$UPGRADE_FROM"', "install-app chatnext_plm", "generate_demo_data",
+                 'checkout -q "$HEAD_REF"', "site migrate"]
+        at = self.text.index("trap cleanup EXIT")
+        for step in steps:
+            at = self.text.index(step, at) + len(step)
+        cleanup = self.text[self.text.index("cleanup() {"):self.text.index("trap cleanup EXIT")]
+        self.assertIn('checkout -q "$HEAD_REF"', cleanup)
 
     def test_a_skipped_browser_check_is_named_in_the_result(self):
         self.assertIn('-c "import playwright"', self.text)
