@@ -222,7 +222,21 @@ class FrappeTest(unittest.TestCase):
         sys.modules.update({"frappe": self.frappe, "frappe.utils": self.frappe.utils})
         self.listed = []
         sys.modules.update(notification_log(self.listed))
+        sys.modules["frappe.utils.caching"] = self._caching()
         _forget_app_modules()
+
+    def _caching(self):
+        """Notes how each function is cached, in self.cached, and always calls it."""
+        self.cached = {}
+        module = types.ModuleType("frappe.utils.caching")
+
+        def redis_cache(**options):
+            def keep(function):
+                self.cached[function.__name__] = options
+                return function
+            return keep
+        module.redis_cache = redis_cache
+        return module
 
     def tearDown(self):
         for name in set(sys.modules) - set(self._saved):
