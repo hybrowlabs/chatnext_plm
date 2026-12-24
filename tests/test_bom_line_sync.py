@@ -50,6 +50,17 @@ class TestPayload(FrappeTest):
         row = plan(lines, scrap_sync_mode="Adjust Qty")[0]
         self.assertEqual((row["qty"], row["plm_scrap_percent"]), (2.1, 5.0))
 
+    def test_adjusted_quantity_rounds_up_when_the_unit_must_be_whole(self):
+        def adjusted(**values):
+            return plan([line("C", **values)], scrap_sync_mode="Adjust Qty",
+                        whole_number=lambda uom, item_code: (uom, item_code) == ("Nos", "C"))[0]["qty"]
+
+        self.assertEqual(adjusted(qty=4, uom="Nos", scrap_percent=10), 5.0)
+        self.assertEqual(adjusted(qty=10, uom="Nos", scrap_percent=10), 11.0)
+        self.assertEqual(adjusted(qty=4, uom="Kg", scrap_percent=10), 4.4)
+        # A typed fraction is not rounded away: ERPNext refuses it as entered.
+        self.assertEqual(adjusted(qty=1.5, uom="Nos", scrap_percent=10), 1.65)
+
     def test_the_setting_defaults_to_reference_only(self):
         meta = json.loads((DOCTYPES / "plm_settings" / "plm_settings.json").read_text())
         field = next(f for f in meta["fields"] if f["fieldname"] == "scrap_sync_mode")

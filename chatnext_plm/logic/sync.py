@@ -9,6 +9,8 @@ change, or which blockers stop it). The Frappe-side service in
 makes the sync idempotent and testable without a site (docs/03 sections 3, 4).
 """
 
+import math
+
 from chatnext_plm.logic.bom import BOMCycleError
 
 SYNC_STATUSES = ("Not Synced", "Queued", "Synced", "Failed")
@@ -94,14 +96,15 @@ def _num(v):
 
 
 def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previous_bom=None,
-                  previous_has_open_work_orders=False, scrap_sync_mode=REFERENCE_ONLY):
+                  previous_has_open_work_orders=False, scrap_sync_mode=REFERENCE_ONLY, whole_number=lambda uom, item_code: False):
     """Plan the ERPNext BOM created for a Released PLM BOM.
 
     ``resolve_item(component)`` returns an Item code or ``None``. If a BOM is
     already linked (``existing_bom``) the plan is ``noop`` so retries are safe.
     The previous PLM-created BOM is deactivated unless open Work Orders use it,
     in which case only its default flag moves (docs/03 section 4). Lines follow
-    ``sequence``; with ``scrap_sync_mode`` "Adjust Qty" the quantity includes scrap.
+    ``sequence``; with ``scrap_sync_mode`` "Adjust Qty" the quantity includes scrap, rounded up
+    where ``whole_number(uom, item_code)`` says the unit takes no fractions.
     """
     if plm_bom.get("state") != "Released":
         return {"action": "blocked", "payload": None, "previous": None,
@@ -124,7 +127,10 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
         qty = float(line.get("qty", 1) or 0)
         scrap = float(line.get("scrap_percent", 0) or 0)
         if scrap_sync_mode == ADJUST_QTY:
-            qty = round(qty * (1 + scrap / 100.0), 9)
+            adjusted = round(qty * (1 + scrap / 100.0), 9)
+            if qty.is_integer() and whole_number(line.get("uom"), code):
+                adjusted = float(math.ceil(adjusted))
+            qty = adjusted
         items.append({"item_code": code, "qty": qty, "uom": line.get("uom"), "idx": i,
                       "plm_scrap_percent": scrap,
                       "plm_reference_designator": line.get("reference_designator"),

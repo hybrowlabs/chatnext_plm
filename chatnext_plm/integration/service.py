@@ -136,6 +136,10 @@ def sync_bom(name):
             return frappe.db.get_value(REVISION, component, "erpnext_item")
         return component if frappe.db.exists("Item", component) else None
 
+    def whole_number(uom, item_code):
+        uom = uom or frappe.db.get_value("Item", item_code, "stock_uom")
+        return bool(frappe.db.get_value("UOM", uom, "must_be_whole_number"))
+
     previous = frappe.db.get_value(
         "BOM", {"item": rev.get("erpnext_item"), "is_default": 1, "docstatus": 1, "plm_bom": ["is", "set"]})
     result = plan.plan_bom_sync(
@@ -144,6 +148,7 @@ def sync_bom(name):
         existing_bom=bom.get("erpnext_bom") if bom.get("erpnext_bom") and frappe.db.exists(
             "BOM", {"name": bom.erpnext_bom, "docstatus": ["<", 2]}) else None,
         scrap_sync_mode=frappe.db.get_single_value("PLM Settings", "scrap_sync_mode") or plan.REFERENCE_ONLY,
+        whole_number=whole_number,
         previous_bom=previous,
         previous_has_open_work_orders=bool(previous and _open_work_orders(bom_no=previous)))
     if result["action"] == "blocked":
