@@ -313,6 +313,13 @@ class TestSupplierApi(FrappeTest):
             with self.assertRaises(self.frappe.PermissionError):
                 self.api.acknowledge(share)
 
+    def test_an_unreleased_revision_cannot_be_confirmed(self):
+        for state in ("Draft", "In Review", "Obsolete"):
+            self.frappe.tables["PLM Item Revision"][0]["state"] = state
+            with self.assertRaises(self.frappe.PermissionError):
+                self.api.acknowledge("S1")
+        self.assertEqual(self.share["acknowledged"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

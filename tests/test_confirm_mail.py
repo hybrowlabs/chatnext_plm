@@ -19,7 +19,8 @@ class TestConfirmMail(FrappeTest):
         self.buyer = {"name": "buyer@example.com", "enabled": 1}
         self.frappe.tables.update({
             "PLM Supplier Share": [self.share],
-            "PLM Item Revision": [{"name": "P-1-A", "part_number": "P-1", "revision": "A"}],
+            "PLM Item Revision": [{"name": "P-1-A", "part_number": "P-1", "revision": "A",
+                                   "state": "Released"}],
             "User": [self.buyer]})
         self.acknowledge = self.load("api.supplier").acknowledge
 
