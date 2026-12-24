@@ -69,6 +69,7 @@ doc_events = {
         "on_trash": "chatnext_plm.integration.guards.item_on_trash",
     },
     "BOM": {"on_cancel": "chatnext_plm.integration.guards.bom_on_cancel"},
+    "Version": {"before_insert": "chatnext_plm.integration.guards.version_before_insert"},
     "Work Order": {"before_validate": "chatnext_plm.integration.guards.work_order_warning"},
     "File": {
         "before_validate": "chatnext_plm.integration.version_files.before_validate",
