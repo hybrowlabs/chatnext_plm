@@ -200,9 +200,10 @@ class TestNavigationItems(FrappeTest):
         items = side(self.menu(["PLM Approver", "PLM Engineer"],
                                readable=("PLM Item Revision", "PLM ECO")))
         self.assertEqual([(i["label"], i["route"]) for i in items],
-                         [("Approvals", "/plm/approver"), ("Design", "/plm/engineer"),
+                         [("Approvals", "/plm/approver"), ("Decided", "/plm/decided"),
+                          ("Design", "/plm/engineer"),
                           ("Parts", "/plm/parts"), ("Changes", "/plm/changes")])
-        self.assertEqual([i["key"] for i in items[:2]], ["approver", "engineer"])
+        self.assertEqual([i["key"] for i in items[:3]], ["approver", "decided", "engineer"])
 
     def test_parts_is_the_app_page_for_every_role_that_reads_parts(self):
         for role in ("PLM Engineer", "PLM Approver", "PLM Quality Manager", "PLM Planner",
@@ -224,7 +225,8 @@ class TestNavigationItems(FrappeTest):
     def test_every_item_has_an_icon(self):
         items = self.menu([p.role for p in persona.PERSONAS],
                           readable=[doctype for _, doctype in persona.NAV_LISTS])
-        own = sum(1 + len(persona.NAV_PAGES.get(p.key, ())) for p in persona.PERSONAS)
+        shared = {key for links in persona.NAV_PAGES.values() for key, _ in links}
+        own = len(persona.PERSONAS) + len(shared)
         self.assertEqual(len(side(items)), own + len(persona.NAV_LISTS))
         for item in items:
             self.assertTrue(item["icon"].startswith("lucide-"), item)
@@ -237,13 +239,20 @@ class TestNavigationItems(FrappeTest):
 
     def test_several_roles_share_a_neutral_heading(self):
         items = self.menu(["PLM Approver", "PLM Engineer"])
-        self.assertEqual([i.get("heading") for i in items], ["My pages", None])
+        self.assertEqual([i.get("heading") for i in items], ["My pages", None, None])
 
     def test_a_role_links_its_own_pages_under_its_home(self):
         items = self.menu(["PLM Manager"])
         self.assertEqual([(i["label"], i["route"]) for i in items],
                          [("Today", "/plm/manager"), ("Stuck", "/plm/stuck"),
                           ("Schedule", "/plm/schedule"), ("Sync", "/plm/sync")])
+
+    def test_both_reviewing_roles_link_their_decisions_once(self):
+        for roles in (["PLM Approver"], ["PLM Quality Manager"],
+                      ["PLM Approver", "PLM Quality Manager"]):
+            routes = [i["route"] for i in self.menu(roles)]
+            self.assertEqual(routes.count("/plm/decided"), 1, roles)
+        self.assertNotIn("/plm/decided", [i["route"] for i in self.menu(["PLM Engineer"])])
 
     def test_every_role_page_link_has_a_page(self):
         built = {page["route"] for page in pages().values()}
@@ -253,7 +262,7 @@ class TestNavigationItems(FrappeTest):
 
     def test_homes_keep_the_role_names_when_there_are_several(self):
         labels = [i["label"] for i in self.menu(["PLM Approver", "PLM Engineer"])]
-        self.assertEqual(labels, ["Approvals", "Design"])
+        self.assertEqual(labels, ["Approvals", "Decided", "Design"])
         self.assertEqual(self.menu(["PLM Engineer"])[0]["label"], "My work")
 
     def test_the_header_names_the_signed_in_user(self):

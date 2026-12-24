@@ -7,6 +7,7 @@ export default [
   "lucide-calendar-days",
   "lucide-chart-gantt",
   "lucide-circle-check",
+  "lucide-clock",
   "lucide-cog",
   "lucide-file-text",
   "lucide-files",

@@ -72,6 +72,13 @@ class TestPlannerScreens(FrappeTest):
             # Not planned to an end: drawn on its first day, not up to today.
             "WO-3": ("WO-3 · 40 Nos", "2001-01-25", "2001-01-25", "gray"),
             "WO-4": ("WO-4 · 40 Nos", None, None, "blue")})
+        self.assertEqual((rows["WO-3"]["planned"], rows["WO-4"]["planned"]), ("25 Jan 2001", ""))
+
+    def test_a_one_day_work_order_shows_its_date_once_and_a_large_quantity_in_full(self):
+        order = self.frappe.tables["Work Order"][0]
+        order.update(planned_end_date="2001-01-25 17:00:00", qty=1500000)
+        row, = self.api.get_old_bom_work_orders()["rows"]
+        self.assertEqual((row["planned"], row["title"]), ("25 Jan 2001", "WO-1 · 1500000 Nos"))
 
     def test_work_orders_stay_hidden_without_permission_to_read_them(self):
         self.frappe.denied.add(("Work Order", "read"))

@@ -63,10 +63,13 @@ HOME_ICONS = {"manager": "lucide-house", "engineer": "lucide-house",
 # A role's other pages, listed under its home: (page route, label).
 NAV_PAGES = {"manager": (("stuck", "Stuck"), ("schedule", "Schedule"), ("sync", "Sync")),
              "doccontrol": (("shares", "Shares"), ("checkouts", "Check-outs")),
-             "planner": (("work-orders", "Work orders"), ("upcoming", "Upcoming"))}
+             "planner": (("work-orders", "Work orders"), ("upcoming", "Upcoming")),
+             "approver": (("decided", "Decided"),),
+             "quality": (("decided", "Decided"),)}
 NAV_ICONS = {"stuck": "lucide-triangle-alert", "schedule": "lucide-calendar-days",
              "sync": "lucide-refresh-cw", "checkouts": "lucide-lock", "shares": "lucide-send",
              "work-orders": "lucide-cog", "upcoming": "lucide-calendar-clock",
+             "decided": "lucide-clock",
              "admin": "lucide-settings", "manager": "lucide-chart-gantt",
              "approver": "lucide-circle-check", "engineer": "lucide-pencil-ruler",
              "doccontrol": "lucide-files", "planner": "lucide-calendar", "quality": "lucide-shield-check",
@@ -126,8 +129,10 @@ def navigation(roles, desk_doctypes):
         items.append({"key": p.key, "label": label or NAV_LABELS[p.key], "route": page_route(p),
                       "icon": HOME_ICONS.get(p.key, NAV_ICONS[p.key])
                       if len(own) == 1 else NAV_ICONS[p.key]})
+        listed = [i["key"] for i in items]  # two roles can share a page
         items += [{"key": key, "label": label, "route": "/%s/%s" % (STUDIO_APP_ROUTE, key),
-                   "icon": NAV_ICONS[key]} for key, label in NAV_PAGES.get(p.key, ())]
+                   "icon": NAV_ICONS[key]} for key, label in NAV_PAGES.get(p.key, ())
+                  if key not in listed]
     if own:
         items[0]["heading"] = own[0].title if len(own) == 1 else "My pages"
     pages_listed = len(items)
