@@ -23,6 +23,10 @@ class TestNoAccess(unittest.TestCase):
             found = alerts(page)
             self.assertEqual(found["You do not have access to this page."],
                              (REFUSED, ["Go to my home page"]), name)
+            refusal = next(b["componentProps"] for b in blocks(page)
+                           if b.get("componentName") == "Alert" and b["visibilityCondition"] == REFUSED)
+            # Without a description the Alert is one line, and a phone cuts the title short.
+            self.assertTrue(refusal.get("description"), name)
             self.assertEqual(found["Could not load the form."],
                              ("options.error && !(%s)" % REFUSED, ["Try again"]), name)
             button = next(b for b in blocks(page) if b.get("componentName") == "Button"

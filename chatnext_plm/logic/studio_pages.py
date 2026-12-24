@@ -1121,7 +1121,10 @@ class _Page:
         home = self.button("Go to my home page", "outline", "window.location.assign('/')")
         failed = self.load_error("options", "Could not load the form.")
         failed["visibilityCondition"] = "options.error && !(%s)" % refused
-        return [self.alert("You do not have access to this page.", "red", refused, [home]), failed]
+        denied = self.alert("You do not have access to this page.", "red", refused, [home])
+        # A description stacks the Alert, so a phone wraps the title instead of cutting it.
+        denied["componentProps"]["description"] = "Ask your administrator if you need it."
+        return [denied, failed]
 
     def field(self, component, variable, **props):
         props["modelValue"] = {"$type": "variable", "name": variable}
