@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-23 00:00:00.000000"
+MODIFIED = "2027-01-24 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -247,13 +247,13 @@ SPECS = {
     "admin": dict(
         hint="See what failed to reach ERPNext and retry it.",
         resources={"health": ("admin.get_health", None)},
-        actions=[("Open sync log", _go("plm-sync-log"))],
+        actions=[("Open sync log", "window.location.assign('/%s/sync-log')" % APP)],
         cards=[_card("Failed item syncs", "health", "health.data?.failed_item_syncs"),
                _card("Failed BOM syncs", "health", "health.data?.failed_bom_syncs")],
         lists=[_listing("health", "Recent sync failures", "health.data?.sync_failures", "name",
                         "{{ dataItem.object_type }} {{ dataItem.source }}",
                         "{{ dataItem.message }} · {{ dataItem.timestamp }}",
-                        "No failed syncs", "plm-sync-log",
+                        "No failed syncs",
                         buttons=[("Retry", "subtle", RETRY, "dataItem.source")])]),
     "manager": dict(
         hint="What only you can move: releases, stuck changes and failed syncs.",
@@ -1104,6 +1104,25 @@ def _changes_record():
                    {"changes": ("common.get_changes", None)}, [])
 
 
+def _sync_log_record():
+    page = _Page()
+    part = "dataItem.source_doctype === 'PLM Item Revision'"
+    table = _table(
+        "log", "Latest attempts", "log.data",
+        [("Record", "14rem", [
+            _cell("link", "{{ dataItem.source }}", _page_url(PART, "dataItem.source"), part),
+            _cell("text", "{{ dataItem.source }}", condition="!(%s)" % part)]),
+         ("Result", "6rem", [_cell("badge", "{{ dataItem.result }}",
+                                   "{{ dataItem.result === 'Failed' ? 'red' : 'green' }}")]),
+         ("When", "9rem", [_cell("text", "{{ dataItem.when }}")]),
+         ("Message", "20rem", [_cell("text", "{{ dataItem.message }}")])],
+        "Nothing has been sent to ERPNext yet")
+    blocks = page.shell("admin", "Sync log", "The latest 200 attempts to reach ERPNext.",
+                        [page.listing(table)])
+    return _record("Sync log", "plm-sync-log", "/sync-log", blocks,
+                   {"log": ("admin.get_sync_log", None)}, [])
+
+
 def _manager_record(key, spec):
     page = _Page()
     back = page.button("Back", "ghost", "window.location.assign('/%s/manager')" % APP)
@@ -1163,7 +1182,7 @@ def files():
     for page in [_page_record(who) for who in persona.PERSONAS] + [
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(),
-            _changes_record()] + [
+            _changes_record(), _sync_log_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}

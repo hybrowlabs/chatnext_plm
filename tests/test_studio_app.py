@@ -69,7 +69,7 @@ class TestStudioApp(unittest.TestCase):
         found = {p["page_name"]: p for p in pages().values()}
         # Besides them, the part page every reader shares and the Manager's screens.
         self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-release", "plm-review",
-                                      "plm-new-change", "plm-change", "plm-changes",
+                                      "plm-new-change", "plm-change", "plm-changes", "plm-sync-log",
                                       "plm-stuck", "plm-schedule", "plm-sync"})
         for who in persona.PERSONAS:
             page = found[who.home_page]
