@@ -71,6 +71,8 @@ doc_events = {
     "BOM": {
         # Only a Manufacturing PLM BOM may be the default; ERPNext also picks one by itself.
         "before_validate": "chatnext_plm.integration.guards.bom_refuse_default",
+        # An update after submit ("Set as default") does not run before_validate.
+        "before_update_after_submit": "chatnext_plm.integration.guards.bom_refuse_default",
         "on_submit": "chatnext_plm.integration.guards.bom_drop_default",
         "on_update_after_submit": "chatnext_plm.integration.guards.bom_drop_default",
         "on_cancel": [

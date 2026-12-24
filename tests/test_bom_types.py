@@ -26,6 +26,12 @@ class TestNames(unittest.TestCase):
         self.assertIs(bom_types.preferred([eng]), eng)
         self.assertIsNone(bom_types.preferred([]))
 
+    def test_a_cancelled_bom_gives_way_to_a_live_one(self):
+        eng = {"bom_type": "Engineering", "state": "Draft"}
+        mfg = {"bom_type": "Manufacturing", "state": "Cancelled"}
+        self.assertIs(bom_types.preferred([mfg, eng]), eng)
+        self.assertIs(bom_types.preferred([mfg]), mfg)
+
 
 class TestPlan(unittest.TestCase):
     def plan(self, bom_type):
@@ -99,6 +105,14 @@ class TestSite(FrappeTest):
         self.guards.bom_drop_default(self.doc("E1"))
         self.assertEqual(self.frappe.tables["Item"][0]["default_bom"], "M1")
         self.assertEqual(self.frappe.tables["BOM"][1]["is_default"], 1)
+
+
+class TestHooks(unittest.TestCase):
+    def test_the_default_is_refused_on_every_save_erpnext_has(self):
+        from chatnext_plm import hooks
+
+        for event in ("before_validate", "before_update_after_submit"):
+            self.assertEqual(hooks.doc_events["BOM"][event], "chatnext_plm.integration.guards.bom_refuse_default")
 
 
 class TestController(FrappeTest):

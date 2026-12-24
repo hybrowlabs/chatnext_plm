@@ -143,7 +143,7 @@ def copy_previous(item_revision):
 	revision = frappe.get_doc("PLM Item Revision", item_revision)
 	revision.check_permission("read")
 	found = bom_types.preferred(frappe.get_all(
-		"PLM BOM", filters={"item_revision": revision.name}, fields=["name", "bom_type"]))
+		"PLM BOM", filters={"item_revision": revision.name}, fields=["name", "bom_type", "state"]))
 	existing = found and found.name
 	if existing:
 		frappe.get_doc("PLM BOM", existing).check_permission("read")

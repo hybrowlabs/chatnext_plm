@@ -161,7 +161,7 @@ def save_bom(item_revision, lines, quantity=None):
     _read("PLM Item Revision", item_revision)
     # The BOM the screen shows: the Manufacturing one if there is one.
     found = bom_types.preferred(frappe.get_all(
-        "PLM BOM", filters={"item_revision": item_revision}, fields=["name", "bom_type"]))
+        "PLM BOM", filters={"item_revision": item_revision}, fields=["name", "bom_type", "state"]))
     name = found and found["name"]
     if name:
         doc = frappe.get_doc("PLM BOM", name)

@@ -21,6 +21,8 @@ def bom_name(item_revision, bom_type):
 
 
 def preferred(boms):
-    """The BOM standing for its revision where one is needed: Manufacturing if there is one."""
+    """The BOM standing for its revision where one is needed: Manufacturing if there is
+    one. A Cancelled BOM only stands for it when there is nothing else."""
     boms = list(boms)
+    boms = [b for b in boms if b.get("state") != "Cancelled"] or boms
     return next((b for b in boms if is_manufacturing(b.get("bom_type"))), boms[0] if boms else None)
