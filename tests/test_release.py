@@ -1,5 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
+import contextlib
+import io
 import pathlib
 import subprocess
 import sys
@@ -62,6 +64,23 @@ class TestPlan(unittest.TestCase):
             self.merge(number)
             due.append(release.plan(2, self.root)["due"])
         self.assertEqual(due, [False, True, False, True, False])
+
+    def test_a_release_tagged_off_main_still_resets_the_count(self):
+        self.merge(1)
+        self.git("checkout", "-q", "-b", "Release.0.2.0")
+        self.git("commit", "-q", "--allow-empty", "-m", "Fix, cherry-picked")
+        self.git("tag", "v0.2.0")
+        self.git("checkout", "-q", "-")
+        self.merge(2)
+        self.assertEqual(release.plan(2, self.root), {"due": False, "count": 1, "version": "0.2.1"})
+
+    def test_a_release_branch_names_the_version(self):
+        self.merge(1)
+        with contextlib.redirect_stdout(io.StringIO()):
+            release.main(["--write", "--version", "1.0.0"], self.root)
+        self.assertEqual((self.root / release.VERSION_FILE).read_text(), '__version__ = "1.0.0"\n')
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            release.main(["--version", "1.0"], self.root)
 
     def test_write_sets_the_version(self):
         release.write_version("0.2.0", self.root)

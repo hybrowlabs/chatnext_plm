@@ -46,6 +46,20 @@ It lints for errors with ruff, runs the suite and fails if line coverage drops b
 refuses manual commits, built SQL strings, guest methods, `eval` and untranslated messages; a line
 that is safe says why with `# gate: ok - <reason>`.
 
+### Releases
+
+Pull requests merge to `main` on review and green checks. Releases are cut on `Release.X.Y.Z` branches
+every 50 merged pull requests, or by hand for a security or stability fix or a deadline:
+
+    git push origin origin/main:refs/heads/Release.X.Y.Z
+
+The checks on the branch install the app on a site, open its pages and keep the screenshots; someone
+reviews the screens and their usability. Open an issue titled `URGENT: ...` for each problem, fix it on
+`main`, then `git cherry-pick -x` only that commit (`-m 1` for a merge) into the release branch.
+
+This needs [release-workflow.yml](docs/design/release-workflow.yml) installed by an administrator
+(#536). Until then a release runs on `main` every 15 merged pull requests.
+
 ### Screenshots in the README
 
 If a change alters a screen, retake its picture on a test site with synthetic data, replace the
