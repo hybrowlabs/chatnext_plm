@@ -9,7 +9,11 @@ const CAD = /\.(stl|obj|dxf|stp|step|glb)$/i
 const DRAWING = /\.dxf$/i
 const VIEWS = ["Iso", "Front", "Top", "Side"]
 
-const props = defineProps({ documents: { type: Array, default: () => [] } })
+const props = defineProps({
+	documents: { type: Array, default: () => [] },
+	// The method that checks access and returns the preview.
+	preview: { type: String, default: "chatnext_plm.api.cad.get_preview" },
+})
 
 const files = computed(() => {
 	const found = props.documents.filter((d) => CAD.test(d.file || ""))
@@ -77,7 +81,7 @@ async function show(name) {
 	open.value = name
 	busy.value = true
 	try {
-		const preview = await call("chatnext_plm.api.cad.get_preview", { document: name })
+		const preview = await call(props.preview, { document: name })
 		await nextTick()
 		if (mine !== latest) return
 		const done = await draw(stage.value, preview)

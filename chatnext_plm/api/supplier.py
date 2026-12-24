@@ -3,7 +3,8 @@
 """Supplier API. Suppliers only ever see Released revisions shared with them.
 
 The supplier role has no read on PLM Document: reading the record would also give its
-earlier versions and their files. Only the current file is served, by ``download``.
+earlier versions and their files. Only the current file is served, by ``download`` and
+``get_preview``.
 """
 from datetime import date
 from urllib.parse import urlencode
@@ -12,7 +13,7 @@ import frappe
 
 from chatnext_plm import extensions
 from chatnext_plm.api.guard import now, require_names, require_roles, session_user
-from chatnext_plm.integration import download_log
+from chatnext_plm.integration import cad_files, download_log
 from chatnext_plm.logic import persona
 
 ROLES = ("PLM Supplier",)
@@ -81,34 +82,56 @@ def get_shared_parts():
         r["previous_revision"] = persona.previous_confirmed_revision(r, revs, shares, user)
         r["documents"] = [
             {"document": d["name"], "title": d.get("title") or d["name"], "file": _download_path(d),
+             "file_name": d["file"].rsplit("/", 1)[-1] if _stored_here(d.get("file")) else "",
              "info": _file_info(d)}
             for d in _visible_documents(r["name"])]
     return allowed
 
 
-@frappe.whitelist()
-def download(document):
-    """Send the current file of a document on a revision shared with the caller."""
-    require_roles(*ROLES)
+def _shared_document(document):
+    """(document, share) if it is on a revision shared with the caller; else refuse."""
     user = session_user()
     shares = _shares(user)
     _revs, allowed = _released_shared(user, shares)
     for revision in allowed:
         for d in _visible_documents(revision["name"]):
             if d["name"] == document and _stored_here(d.get("file")):
-                stored = frappe.get_all("File", filters={"file_url": d["file"]}, pluck="name")
-                if stored:
-                    filename = d["file"].rsplit("/", 1)[-1]
-                    original = frappe.get_doc("File", stored[0]).get_content(encodings=[])  # bytes as stored
-                    content = extensions.transform_download(document, filename, original)
-                    share = next(s["name"] for s in shares if s["item_revision"] == revision["name"])
-                    download_log.record(document, d.get("version"), d["file"], len(content),
-                                        share=share, watermarked=content != original)
-                    frappe.local.response.filename = filename
-                    frappe.local.response.filecontent = content
-                    frappe.local.response.type = "download"
-                    return
+                return d, next(s["name"] for s in shares if s["item_revision"] == revision["name"])
     frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
+
+
+@frappe.whitelist()
+def get_preview(document):
+    """Display geometry of a shared CAD file, or the address its viewer reads it from."""
+    require_roles(*ROLES)
+    d, share = _shared_document(document)
+    versions = frappe.get_all(
+        "PLM Document Version",
+        filters={"parent": document, "parenttype": "PLM Document", "version": d.get("version")},
+        fields=["version", "file", "checked_in_by"])
+    # The version row must be the file that is shared.
+    row = next((v for v in versions if v["file"] == d["file"]), None)
+    if not row:
+        frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
+    return cad_files.preview(document, row, _download_path(d), share)
+
+
+@frappe.whitelist()
+def download(document):
+    """Send the current file of a document on a revision shared with the caller."""
+    require_roles(*ROLES)
+    d, share = _shared_document(document)
+    stored = frappe.get_all("File", filters={"file_url": d["file"]}, pluck="name")
+    if not stored:
+        frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
+    filename = d["file"].rsplit("/", 1)[-1]
+    original = frappe.get_doc("File", stored[0]).get_content(encodings=[])  # bytes as stored
+    content = extensions.transform_download(document, filename, original)
+    download_log.record(document, d.get("version"), d["file"], len(content),
+                        share=share, watermarked=content != original)
+    frappe.local.response.filename = filename
+    frappe.local.response.filecontent = content
+    frappe.local.response.type = "download"
 
 
 @frappe.whitelist()

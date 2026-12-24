@@ -5,7 +5,7 @@ import os
 import re
 import unittest
 
-from chatnext_plm.logic import cad
+from chatnext_plm.logic import cad, persona
 from tests.test_part_page import page_of
 from tests.test_studio_app import APP_DIR, ROOT, blocks, whitelisted
 
@@ -44,6 +44,14 @@ class TestModelView(unittest.TestCase):
         methods = re.findall(r'"(chatnext_plm\.api\.[a-z_.]+)"', source())
         self.assertEqual(methods, ["chatnext_plm.api.cad.get_preview"])
         self.assertTrue(whitelisted(methods[0]))
+
+    def test_the_reviewer_and_the_supplier_see_the_model(self):
+        for name, preview in (("plm-review", None), (persona.BY_KEY["supplier"].home_page,
+                                                     "chatnext_plm.api.supplier.get_preview")):
+            found, = [b for b in blocks(page_of(name)) if b["componentName"] == "CadView"]
+            self.assertTrue(found["isCustomVueComponent"])
+            self.assertEqual(found["componentProps"].get("preview"), preview)
+            self.assertTrue(preview is None or whitelisted(preview))
 
     def test_it_reuses_the_desk_viewers(self):
         imports = re.findall(r'import\("(\.[^"]+)"\)', source())

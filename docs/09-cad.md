@@ -29,12 +29,19 @@ CAD files are checked in to a PLM Document like any other file.
 - Limits: the size set in PLM Settings per file and 1,000,000 triangles or lines; the preview samples
   large models.
 
-- The part page (`/plm/part/<revision>`), the BOM comparison and the document release
-  screen open the first linked model by themselves, 3D before DXF
+- The part page (`/plm/part/<revision>`), the BOM comparison, the document release
+  screen, the approver's review and the supplier's part open the first linked model by themselves, 3D before DXF
   (`studio/plm/components/CadView.vue`). So opening such a page with an STL, STEP, GLB or
   flat DXF file adds one download log row, because the file leaves the server.
 - The buttons Iso, Front, Top and Side move the camera, and two more turn the model by
   45 degrees. Dragging turns it freely. The wheel scrolls the page until the model is clicked.
+
+- The supplier has no read access on PLM Document, so that screen asks
+  `api.supplier.get_preview`. It serves only the current file of a Released document
+  marked visible to outside parties, on a Released revision shared with the caller, and
+  the viewer reads the file through the supplier's own logged `download`.
+- The review shows the files of each changed part at its new revision, as far as the
+  approver may read the revision and the document.
 
 ## 3D models
 
