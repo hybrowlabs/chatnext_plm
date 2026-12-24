@@ -53,7 +53,7 @@ class TestChangeRequest(FrappeTest):
 
         def apply_workflow(doc, action):
             self.applied.append((doc.name, action, self.frappe.flags.plm_ecr_reason))
-            doc["state"] = "Rejected"
+            doc.state = "Rejected"
             return doc
 
         module = types.ModuleType("frappe.model.workflow")
