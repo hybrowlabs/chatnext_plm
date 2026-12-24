@@ -16,6 +16,9 @@ MANIFEST = ROOT / "docs" / "images" / "screens.json"
 # Everything that changes what a user sees.
 UI_PATTERNS = (
     "studio/*/studio_page/*/*.json",
+    "studio/**/*.vue",
+    "studio/**/*.ts",
+    "studio/**/*.js",
     "chatnext_plm/public/js/*.js",
     "chatnext_plm/chatnext_plm/doctype/*/*.js",
     "chatnext_plm/chatnext_plm/report/*/*.js",
