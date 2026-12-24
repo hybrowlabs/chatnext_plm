@@ -45,6 +45,10 @@ def _open_review(field):
     return "window.location.assign('/%s/review/' + encodeURIComponent(dataItem.%s))" % (APP, field)
 
 
+def _page_url(path, value):
+    return "window.location.assign('/%s/%s/' + encodeURIComponent(%s))" % (APP, path, value)
+
+
 def _new(label, doctype):
     return (label, _go("%s/new" % doctype))
 
@@ -233,10 +237,13 @@ SPECS = {
                _card("Checked out", "work", "work.data?.checked_out?.length")],
         lists=[_listing("work", "My drafts", "work.data?.drafts", "name",
                         "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        "{{ dataItem.title }}", "You have no drafts", PART),
+                        "{{ dataItem.title }}", "You have no drafts", PART,
+                        buttons=[("Raise change", "subtle",
+                                  _page_url("new-change", "dataItem.name"), None)]),
                _listing("work", "My change orders", "work.data?.ecos", "name",
                         "{{ dataItem.title }}", "{{ dataItem.state }}",
-                        "You have no open change orders", "plm-eco"),
+                        "You have no open change orders",
+                        buttons=[("Open", "ghost", _page_url("change", "dataItem.name"), None)]),
                _listing("work", "Checked out by me", "work.data?.checked_out", "name",
                         "{{ dataItem.title }}", "Version {{ dataItem.version }}",
                         "You hold no documents", "plm-document")]),
@@ -346,6 +353,21 @@ SPECS = {
                         RELEASED_LINE,
                         "No released part matches", PART)]),
 }
+
+
+def _raise_change(submit):
+    return ("if (!title.value.trim() || !eco_type.value || !reason.value.trim()) "
+            "{ toast.error('Give a title, a change type and a reason') } else { "
+            "call('%sengineer.create_change', {item_revision: route.params.name, "
+            "title: title.value, eco_type: eco_type.value, reason: reason.value, "
+            "effective_date: effective_date.value || null, submit: %d})"
+            ".then((eco) => %s)"
+            ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+            % (API, submit, _page_url("change", "eco")))
+
+
+SUBMIT_CHANGE = _call("engineer.submit_change", "{eco: route.params.name}", "Sent for approval",
+                      ("change",))
 
 
 # The part page: one tab per section, shared by every role that may read parts.
@@ -576,6 +598,85 @@ class _Page:
                           extra={"visibilityCondition": "review.data?.can_decide"})
         return [actions, failed, head, items, approvals, decide]
 
+    def load_error(self, source, message):
+        return self.box([
+            self.text(message, "text-sm", "var(--ink-red-5)"),
+            self.button("Try again", "outline", "%s.reload()" % source),
+        ], extra={"visibilityCondition": "%s.error" % source})
+
+    def field(self, component, variable, **props):
+        props["modelValue"] = {"$type": "variable", "name": variable}
+        return self.block(component, props, {"width": "100%"})
+
+    def new_change_body(self):
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        head = self.text("{{ options.data?.part?.part_number }} rev "
+                         "{{ options.data?.part?.revision }} · {{ options.data?.part?.title }}",
+                         "text-lg", visibilityCondition="options.data")
+        form = self.box([
+            self.field("TextInput", "title", placeholder="Title", size="lg"),
+            self.text("Change type", "text-sm", MUTED),
+            self.block("TabButtons", {"options": "{{ options.data?.types || [] }}",
+                                      "modelValue": {"$type": "variable", "name": "eco_type"}}),
+            self.field("Textarea", "reason", placeholder="Why is this change needed?"),
+            self.text("Effective date (optional)", "text-sm", MUTED),
+            self.field("TextInput", "effective_date", type="date", size="lg"),
+            self.box([self.button("Submit for approval", "solid", _raise_change(1)),
+                      self.button("Save as draft", "outline", _raise_change(0))],
+                     direction="row", flexWrap="wrap"),
+        ], extra={"visibilityCondition": "options.data?.can_raise"})
+        already = self.box([
+            self.text("This revision is already on {{ options.data?.open_change }}."),
+            self.button("Open that change", "solid",
+                        _page_url("change", "options.data.open_change")),
+        ], extra={"visibilityCondition": "options.data?.open_change"})
+        frozen = self.text(
+            "Only a Draft revision can be raised for change.", color=MUTED,
+            visibilityCondition="options.data && options.data.part.state !== 'Draft' "
+                                "&& !options.data.open_change")
+        failed = self.load_error("options",
+                                 "Could not load this part. It may not exist, or you may not see it.")
+        return [back, failed, head, already, frozen, form]
+
+    def change_body(self):
+        def fact(text, condition, size="text-sm", color=MUTED):
+            return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
+                             visibilityCondition=condition)
+
+        actions = self.box([
+            self.button("Back", "ghost", "window.history.back()"),
+            self.button("Submit for approval", "solid", SUBMIT_CHANGE,
+                        visibilityCondition="change.data?.can_submit"),
+            self.button("Open in desk", "outline",
+                        "window.location.assign('/desk/plm-eco/' + "
+                        "encodeURIComponent(route.params.name))"),
+        ], direction="row", flexWrap="wrap")
+        failed = self.load_error(
+            "change", "Could not load this change. It may not exist, or you may not see it.")
+        head = self.box([
+            fact("{{ change.data?.eco?.title }}", "change.data", "text-lg", INK),
+            fact("{{ change.data?.eco?.eco_type }} · {{ change.data?.eco?.state }}", "change.data"),
+            fact("Effective {{ change.data?.eco?.effective_date }}",
+                 "change.data?.eco?.effective_date"),
+            fact("Rejected. {{ change.data?.rejection }}", "change.data?.rejection", "text-base",
+                 "var(--ink-red-5)"),
+            fact("{{ change.data?.eco?.reason }}", "change.data?.eco?.reason", "text-base", INK),
+            fact("{{ change.data?.eco?.impact_summary }}", "change.data?.eco?.impact_summary"),
+        ], gap="4px")
+        items = self.listing(_listing(
+            "change", "What changes", "change.data?.items", "name",
+            "{{ [dataItem.item_revision_from || dataItem.bom_from, "
+            "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}",
+            "{{ dataItem.change_description }}", "No item is affected",
+            buttons=[("Open part", "ghost", _open_part("item_revision_to"),
+                      "dataItem.item_revision_to")]))
+        approvals = self.listing(_listing(
+            "change", "Approvals", "change.data?.approvals", "name",
+            "{{ dataItem.user || dataItem.approver_role }}",
+            "{{ dataItem.decision }}{{ dataItem.comment ? ' · ' + dataItem.comment : '' }}",
+            "Not submitted yet"))
+        return [actions, failed, head, items, approvals]
+
     def differences(self):
         """BOM line and document differences of one affected item."""
         return [
@@ -655,6 +756,8 @@ class _Page:
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
         actions = self.box([
             self.button("Back", "ghost", "window.history.back()"),
+            self.button("Raise change", "solid", _page_url("new-change", "route.params.name"),
+                        visibilityCondition="part.data?.can_raise_change"),
             self.button("Open in desk", "outline",
                         "window.location.assign('/desk/plm-item-revision/' + "
                         "encodeURIComponent(route.params.name))"),
@@ -834,6 +937,26 @@ def _review_record():
         [("comment", "String", "")])
 
 
+def _new_change_record():
+    page = _Page()
+    blocks = page.shell("engineer", "Raise change", "Say what has to change and why.",
+                        page.new_change_body())
+    return _record(
+        "New change", "plm-new-change", "/new-change/:name", blocks,
+        {"options": ("engineer.get_change_options",
+                     {"item_revision": "{{ route.params.name }}"})},
+        [(name, "String", "") for name in ("title", "eco_type", "reason", "effective_date")])
+
+
+def _change_record():
+    page = _Page()
+    blocks = page.shell("engineer", "Change", "Where it is and who has decided.",
+                        page.change_body())
+    return _record(
+        "Change", "plm-change", "/change/:name", blocks,
+        {"change": ("engineer.get_change", {"eco": "{{ route.params.name }}"})}, [])
+
+
 def _manager_record(key, spec):
     page = _Page()
     back = page.button("Back", "ghost", "window.location.assign('/%s/manager')" % APP)
@@ -891,7 +1014,8 @@ def files():
     }
     records = {"studio/%s/%s.json" % (APP, APP): app}
     for page in [_page_record(who) for who in persona.PERSONAS] + [
-            _part_record(), _release_record(), _review_record()] + [
+            _part_record(), _release_record(), _review_record(),
+            _new_change_record(), _change_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}

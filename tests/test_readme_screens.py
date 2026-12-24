@@ -12,7 +12,7 @@ spec = importlib.util.spec_from_file_location("readme_screens", ROOT / "scripts"
 screens = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(screens)
 
-OLDER = "*Older screen: it has changed since this picture was taken.*"
+OLDER = screens.OLDER
 
 
 def section(readme):
@@ -41,6 +41,11 @@ def problems(readme, manifest, digest_of):
 class TestReadmeScreens(unittest.TestCase):
     manifest = json.loads(screens.MANIFEST.read_text())
     readme = (ROOT / "README.md").read_text()
+
+    def test_a_retaken_picture_loses_its_older_note_and_no_other(self):
+        readme = "![a](x/a.png)\n\n%s\n\n![b](x/b.png)\n\n%s\n" % (OLDER, OLDER)
+        self.assertEqual(screens.current(readme, "x/a.png"),
+                         "![a](x/a.png)\n\n![b](x/b.png)\n\n%s\n" % OLDER)
 
     def test_screenshots_match_the_ui_or_say_they_are_older(self):
         self.assertEqual(problems(self.readme, self.manifest, screens.digest), [])

@@ -66,6 +66,8 @@ Key task flow: New part -> add documents -> build BOM -> Submit for review -> (i
 Actions: New Revision, Check out / Check in, Submit for Review, Create ECO from revision, Compare with previous revision.
 No-code: cards, lists, quick-action buttons that open forms. API: `chatnext_plm.api.engineer.get_workbench` (counts + queues, own records only), `new_revision(item_revision)`. For the custom screens of docs/12 (no pages use them yet): `search_parts`, `get_part`, `save_part`, `get_bom`, `save_bom`, `search_components`, `create_change`, `submit_change`, `get_change`; upload and check-in use Frappe's file upload and `PLM Document.check_in`. `get_part` and `get_bom` also serve the other internal roles (the shared part page); document permissions decide what each sees. Client script: Compare and Raise Change Order buttons on the revision form (the latter, on a Draft, opens a new ECO with both revisions filled in).
 
+`/plm/new-change/<revision>` raises a change from a Draft revision (title, change type, reason, optional effective date) as a draft or straight into approval. A revision already on an open change links to it instead; a second one is refused. `/plm/change/<change>` shows its state, affected items and decisions, why it was rejected, and Submit while it is a draft. A draft offers Raise change on the home page and the part page. Neither page has been checked on a site.
+
 ## 2. PLM manager
 
 **Goal:** oversee throughput, unblock approvals, configure lifecycle and ECO types.
