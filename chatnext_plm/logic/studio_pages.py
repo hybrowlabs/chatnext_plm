@@ -100,6 +100,18 @@ def _cell(kind, value, argument=None, condition=None):
     return (kind, value, argument, condition)
 
 
+def _row_opens(spec):
+    """A table whose one link is the row's name opens from anywhere on the row instead."""
+    columns = spec["columns"]
+    links = [cell for _, _, cells in columns for cell in cells if cell[0] == "link"]
+    if spec.get("opens") or len(links) != 1 or links[0] not in columns[0][2] or links[0][3]:
+        return spec
+    _, value, script, _ = links[0]
+    label, width, cells = columns[0]
+    cells = [_cell("text", value) if cell == links[0] else cell for cell in cells]
+    return dict(spec, columns=[(label, width, cells), *columns[1:]], opens=script)
+
+
 def _has_content(cells):
     """A JS condition for "some cell shows something", or None if one always does."""
     values = []
@@ -268,7 +280,7 @@ def _decided():
         [("Change", "16rem", [_cell("link", "{{ dataItem.eco }} {{ dataItem.title }}",
                                     _open_review("eco"))]),
          ("Decision", "7rem", [_cell("badge", "{{ dataItem.decision }}", DECISION_THEME)]),
-         ("When", "7rem", [_cell("text", "{{ String(dataItem.decided_on || '').slice(0, 10) }}")]),
+         ("When", "7rem", [_cell("text", "{{ dataItem.decided }}")]),
          ("Your comment", "16rem", [_cell("text", "{{ dataItem.comment || 'None' }}")])],
         "You have not decided a change yet")
     return dict(table, key="row")
@@ -1639,6 +1651,7 @@ class _Page:
 
     def table(self, spec):
         """Studio's List. On phones each row is a card, its cells wrapped under the first."""
+        spec = _row_opens(spec)
         header = self.block(
             "ListHeader",
             styles={"backgroundColor": "var(--surface-gray-2)", "borderRadius": "8px",
@@ -1759,9 +1772,11 @@ class _Page:
                 flex="1 1 0", minWidth="0px", padding="14px 16px", borderStyle="solid",
                 borderWidth="0px", borderLeftWidth="1px" if i else "0px",
                 borderColor="var(--outline-gray-1)"))
+        # a box across the whole page for one number reads as something missing
+        alone = {"width": "auto", "alignSelf": "flex-start"} if len(cards) == 1 else {}
         return self.box(cells, direction="row", gap="0px", borderStyle="solid",
                         borderWidth="1px", borderColor="var(--outline-gray-1)",
-                        borderRadius="8px")
+                        borderRadius="8px", **alone)
 
     def split(self, main, aside):
         """A main column with a narrower one beside it. On phones they stack."""

@@ -2,7 +2,7 @@
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
 
-from chatnext_plm.api.guard import now, require_roles, session_roles, session_user
+from chatnext_plm.api.guard import now, require_roles, session_roles, session_user, today_date
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, persona, revision_diff
@@ -149,7 +149,8 @@ def get_decisions():
         "PLM ECO", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
         fields=["name", "title", "state"], limit_page_length=0)}
     rows = sorted(rows, key=lambda r: str(r.get("decided_on") or ""), reverse=True)
-    return [{"row": r.get("name"), "eco": r["parent"], "title": ecos[r["parent"]]["title"], "state": ecos[r["parent"]]["state"],
+    today = today_date()
+    return [{"decided": persona.short_date(r.get("decided_on"), today), "row": r.get("name"), "eco": r["parent"], "title": ecos[r["parent"]]["title"], "state": ecos[r["parent"]]["state"],
              "decision": r["decision"], "comment": r.get("comment"), "decided_on": r.get("decided_on")}
             for r in rows if r["parent"] in ecos][:100]
 

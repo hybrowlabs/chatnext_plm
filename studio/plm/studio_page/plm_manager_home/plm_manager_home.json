@@ -789,19 +789,14 @@
                      },
                      "children": [
                       {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "window.location.assign('/plm/release/' + encodeURIComponent(item.name))"
-                        }
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "Button-25",
-                       "componentName": "Button",
+                       "componentId": "TextBlock-25",
+                       "componentName": "TextBlock",
                        "componentProps": {
-                        "label": "{{ item.name }} {{ item.title }}",
-                        "size": "sm",
-                        "variant": "ghost"
+                        "fontSize": "text-sm",
+                        "text": "{{ item.name }} {{ item.title }}"
                        }
                       }
                      ],
@@ -911,6 +906,13 @@
                    "componentName": "ListCell"
                   }
                  ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/plm/release/' + encodeURIComponent(item.name))"
+                  }
+                 },
                  "componentId": "ListRow-36",
                  "componentName": "ListRow",
                  "componentProps": {
@@ -1125,19 +1127,14 @@
                      },
                      "children": [
                       {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "window.location.assign('/plm/part/' + encodeURIComponent(item.part))"
-                        }
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "Button-52",
-                       "componentName": "Button",
+                       "componentId": "TextBlock-52",
+                       "componentName": "TextBlock",
                        "componentProps": {
-                        "label": "{{ item.name }} \u00b7 {{ item.title }}",
-                        "size": "sm",
-                        "variant": "ghost"
+                        "fontSize": "text-sm",
+                        "text": "{{ item.name }} \u00b7 {{ item.title }}"
                        }
                       }
                      ],
@@ -1210,6 +1207,13 @@
                    "componentName": "ListCell"
                   }
                  ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/plm/part/' + encodeURIComponent(item.part))"
+                  }
+                 },
                  "componentId": "ListRow-60",
                  "componentName": "ListRow",
                  "componentProps": {
@@ -1440,19 +1444,14 @@
                      },
                      "children": [
                       {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "window.location.assign('/plm/request/' + encodeURIComponent(item.name))"
-                        }
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "Button-78",
-                       "componentName": "Button",
+                       "componentId": "TextBlock-78",
+                       "componentName": "TextBlock",
                        "componentProps": {
-                        "label": "{{ item.title }}",
-                        "size": "sm",
-                        "variant": "ghost"
+                        "fontSize": "text-sm",
+                        "text": "{{ item.title }}"
                        }
                       }
                      ],
@@ -1580,6 +1579,13 @@
                    "componentName": "ListCell"
                   }
                  ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/plm/request/' + encodeURIComponent(item.name))"
+                  }
+                 },
                  "componentId": "ListRow-90",
                  "componentName": "ListRow",
                  "componentProps": {
@@ -1811,19 +1817,14 @@
                      },
                      "children": [
                       {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "window.location.assign('/plm/change/' + encodeURIComponent(item.name))"
-                        }
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "Button-108",
-                       "componentName": "Button",
+                       "componentId": "TextBlock-108",
+                       "componentName": "TextBlock",
                        "componentProps": {
-                        "label": "{{ item.title }}",
-                        "size": "sm",
-                        "variant": "ghost"
+                        "fontSize": "text-sm",
+                        "text": "{{ item.title }}"
                        }
                       }
                      ],
@@ -1933,6 +1934,13 @@
                    "componentName": "ListCell"
                   }
                  ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/plm/change/' + encodeURIComponent(item.name))"
+                  }
+                 },
                  "componentId": "ListRow-119",
                  "componentName": "ListRow",
                  "componentProps": {
@@ -2046,7 +2054,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:06.515734",
+ "modified": "2027-02-28 00:00:07.720329",
  "name": "plm_manager_home",
  "page_name": "plm-manager-home",
  "page_title": "PLM manager home",

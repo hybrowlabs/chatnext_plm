@@ -562,19 +562,14 @@
                      },
                      "children": [
                       {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "window.location.assign('/desk/work-order/' + encodeURIComponent(item.work_order))"
-                        }
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "Button-13",
-                       "componentName": "Button",
+                       "componentId": "TextBlock-13",
+                       "componentName": "TextBlock",
                        "componentProps": {
-                        "label": "{{ item.work_order }}",
-                        "size": "sm",
-                        "variant": "ghost"
+                        "fontSize": "text-sm",
+                        "text": "{{ item.work_order }}"
                        }
                       }
                      ],
@@ -721,6 +716,13 @@
                    "componentName": "ListCell"
                   }
                  ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/desk/work-order/' + encodeURIComponent(item.work_order))"
+                  }
+                 },
                  "componentId": "ListRow-27",
                  "componentName": "ListRow",
                  "componentProps": {
@@ -835,7 +837,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:06.269251",
+ "modified": "2027-02-28 00:00:07.215518",
  "name": "work_orders",
  "page_name": "plm-work-orders",
  "page_title": "Work orders",

@@ -984,19 +984,14 @@
                      },
                      "children": [
                       {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "window.location.assign('/plm/review/' + encodeURIComponent(item.eco))"
-                        }
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "Button-40",
-                       "componentName": "Button",
+                       "componentId": "TextBlock-40",
+                       "componentName": "TextBlock",
                        "componentProps": {
-                        "label": "{{ item.eco }} {{ item.title }}",
-                        "size": "sm",
-                        "variant": "ghost"
+                        "fontSize": "text-sm",
+                        "text": "{{ item.eco }} {{ item.title }}"
                        }
                       }
                      ],
@@ -1051,7 +1046,7 @@
                      "mobileStyles": {
                       "display": "block"
                      },
-                     "visibilityCondition": "[String(item.decided_on || '').slice(0, 10)].some((v) => v || v === 0)"
+                     "visibilityCondition": "[item.decided].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1061,7 +1056,7 @@
                      "componentName": "TextBlock",
                      "componentProps": {
                       "fontSize": "text-sm",
-                      "text": "{{ String(item.decided_on || '').slice(0, 10) }}"
+                      "text": "{{ item.decided }}"
                      }
                     }
                    ],
@@ -1106,6 +1101,13 @@
                    "componentName": "ListCell"
                   }
                  ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/plm/review/' + encodeURIComponent(item.eco))"
+                  }
+                 },
                  "componentId": "ListRow-51",
                  "componentName": "ListRow",
                  "componentProps": {
@@ -1219,7 +1221,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:05.936796",
+ "modified": "2027-02-28 00:00:06.576897",
  "name": "eco_approver_home",
  "page_name": "plm-approver-home",
  "page_title": "ECO approver home",

@@ -46,6 +46,35 @@ class TestChangesTable(unittest.TestCase):
         self.assertEqual(named_in(table, "Button"), [])
 
 
+class TestRoleHomes(unittest.TestCase):
+    """#562: the whole row opens the record, a lone count is not a full-width box."""
+
+    def test_a_row_with_one_link_opens_it_wherever_it_is_clicked(self):
+        for route in ("/quality", "/approver"):
+            for table in named(page_at(route), "List"):
+                if "Decided by you" in json.dumps(table) or "eco_type" in json.dumps(table):
+                    (row,) = named_in(table, "ListRow")
+                    self.assertIn("encodeURIComponent(item.",
+                                  row["componentEvents"]["click"]["script"], route)
+                    self.assertEqual(named_in(table, "Button"), [], route)
+
+    def test_a_row_with_its_own_actions_is_not_clickable(self):
+        for page in pages().values():
+            for table in named(page, "List"):
+                for row in named_in(table, "ListRow"):
+                    if named_in(row, "Button"):
+                        self.assertNotIn("componentEvents", row, page["route"])
+
+    def test_the_decision_date_is_worded(self):
+        self.assertIn("{{ item.decided }}", json.dumps(named(page_at("/quality"), "List")))
+
+    def test_a_lone_count_is_only_as_wide_as_it_needs(self):
+        (strip,) = [b for b in named(page_at("/quality"), "div")
+                    if [c.get("blockName") for c in b.get("children") or []] == ["count"]]
+        self.assertEqual(strip["baseStyles"]["alignSelf"], "flex-start")
+        self.assertEqual(strip["baseStyles"]["width"], "auto")
+
+
 def named_in(block, name):
     found = [block] if block.get("componentName") == name else []
     children = list(block.get("children") or [])
