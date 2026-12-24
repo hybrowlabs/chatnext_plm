@@ -952,7 +952,7 @@ class _Page:
                 "mobileStyles": {"display": "flex", "position": "fixed", "bottom": "0px",
                                  "left": "0px", "zIndex": 10}},
             display="none", borderStyle="solid", borderWidth="0px", borderTopWidth="1px",
-            borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-white)")
+            borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-base)")
 
     def review(self, opened, reject, approve):
         def line(field, color=INK):
