@@ -77,7 +77,7 @@ class FakeFrappe(types.ModuleType):
         self.generate_hash = lambda length=10: __import__("uuid").uuid4().hex[:length]
         self.singles = {}  # {(doctype, field): value}
         self.db = types.SimpleNamespace(
-            get_value=self._get_value, set_value=self._set_value,
+            get_value=self._get_value, set_value=self._set_value, commit=lambda: None,
             get_single_value=lambda doctype, field: self.singles.get((doctype, field)),
             exists=lambda doctype, filters: bool(self._select(doctype, filters)),
             count=lambda doctype, filters=None: len(self._select(doctype, filters)))
