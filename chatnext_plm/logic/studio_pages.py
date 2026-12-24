@@ -85,13 +85,14 @@ def _supplier_part():
         "This part is no longer shared with you", extra=("part",), note=REPLACED)
 
 
-def _table(source, title, items, columns, empty):
+def _table(source, title, items, columns, empty, grow=False):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
     A cell is (kind, value, argument, visibility): text, link (argument: script) or
-    badge (argument: theme).
+    badge (argument: theme). grow lets a row get taller when its cells wrap.
     """
-    return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty)
+    return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty,
+                grow=grow)
 
 
 def _cell(kind, value, argument=None, condition=None):
@@ -199,12 +200,13 @@ def _document_table():
          ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
          ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Checked out by", "8rem", [_cell("text", "{{ dataItem.held_by }}")]),
-         ("", "10rem", [
+         # shares the spare width with the name; where the actions do not fit, the row grows
+         ("", "minmax(0, 1fr)", [
              _cell("link", "Download", "window.open(dataItem.file, '_blank')", "dataItem.file"),
              _cell("link", "Open", _page_url("document", "dataItem.name"), "dataItem.can_open"),
              _cell("link", "Open in desk", _go("plm-document", "name"),
                    "dataItem.can_edit_on_desk")])],
-        "No document to show")
+        "No document to show", grow=True)
 
 
 def _card(title, source, value):
@@ -230,6 +232,8 @@ def _call(method, args, done, reload):
 
 
 QUEUE = ("waiting", "oldest", "queue")
+# Studio applies mobileStyles below this width.
+PHONE_WIDTH = 576
 CLOSE = "; selected.value = ''; comment.value = ''"
 
 
@@ -242,6 +246,12 @@ def _decide(decision, done, reload, eco="dataItem.name", close=CLOSE):
 
 def _reject(script):
     return "if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { %s }" % script
+
+
+def _reject_or_ask(script):
+    """On a phone the side column's comment box is far below the button: ask in a dialog."""
+    return ("if (!comment.value.trim() && window.innerWidth < %d) { asking.value = true } "
+            "else { %s }" % (PHONE_WIDTH, _reject(script)))
 
 
 def _approval_queue(reload):
@@ -1055,17 +1065,44 @@ class _Page:
         return [comment, buttons]
 
     def review_actions(self):
-        send = [_decide(value, value, ("review",), "route.params.name", "; comment.value = ''")
-                for value in ("Approved", "Rejected")]
         return [self.button(label, variant, script,
                             visibilityCondition="review.data?.can_decide")
-                for label, variant, script in (("Reject", "subtle", _reject(send[1])),
-                                               ("Approve", "solid", send[0]))]
+                for label, variant, script in (
+                    ("Reject", "subtle", _reject_or_ask(self.review_decision("Rejected"))),
+                    ("Approve", "solid", self.review_decision("Approved")))]
+
+    def review_decision(self, value):
+        close = "; comment.value = ''; asking.value = false"
+        return _decide(value, value, ("review",), "route.params.name", close)
+
+    def reject_dialog(self):
+        comment = self.block(
+            "Textarea", {"label": "Reason (required)",
+                         "modelValue": {"$type": "variable", "name": "comment"}}, {"width": "100%"})
+        buttons = self.box(
+            [self.button("Keep reviewing", "subtle", "asking.value = false"),
+             self.button("Reject change", "subtle", _reject(self.review_decision("Rejected")))],
+            direction="row", justifyContent="flex-end", flexWrap="wrap")
+        buttons["children"][1]["componentProps"]["theme"] = "red"
+        return self.block(
+            "Dialog", {"modelValue": {"$type": "variable", "name": "asking"},
+                       "title": "Reject {{ route.params.name }}"},
+            children=[self.box([self.text("The engineer sees your reason", "text-sm", MUTED),
+                                comment, buttons], gap="16px")])
 
     def review_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
             return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
                              visibilityCondition=condition)
+
+        def badge(field, theme, label=None):
+            return self.block("Badge", {"label": label or "{{ review.data?.eco?.%s }}" % field,
+                                        "theme": theme, "variant": "subtle", "size": "lg"},
+                              visibilityCondition="review.data?.eco?.%s" % field)
+
+        def labelled(label, value):
+            return self.box([self.text(label, "text-sm", FAINT), self.text(value, "text-base", INK)],
+                            gap="2px", width="auto")
 
         failed = self.box([
             fact("Could not load this change. It may not exist, or you may not see it.",
@@ -1073,22 +1110,35 @@ class _Page:
             self.button("Try again", "outline", "review.reload()"),
         ], extra={"visibilityCondition": "review.error"})
         head = self.box([
-            fact("{{ review.data?.eco?.title }}", "review.data", "text-lg", INK),
-            fact("{{ review.data?.eco?.eco_type }} · {{ review.data?.eco?.priority }} priority · "
-                 "{{ review.data?.eco?.state }}", "review.data"),
-            fact("Effective {{ review.data?.eco?.effective_date }}",
-                 "review.data?.eco?.effective_date"),
+            self.box([
+                self.text("{{ review.data?.eco?.title }}", "text-xl", styles={"fontWeight": "600"}),
+                badge("state", "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', "
+                               "'In Approval': 'amber' })[review.data?.eco?.state] || 'gray' }}"),
+                badge("priority", "{{ review.data?.eco?.priority === 'High' ? 'red' : 'gray' }}",
+                      "{{ review.data?.eco?.priority }} priority"),
+            ], direction="row", flexWrap="wrap", alignItems="center"),
+            self.box([
+                labelled("Type", "{{ review.data?.eco?.eco_type }}"),
+                labelled("Raised by", "{{ review.data?.eco?.raised_by }}"),
+                labelled("Effective", "{{ review.data?.eco?.effective || 'On release' }}"),
+                labelled("Affected items", "{{ review.data?.items?.length }}"),
+            ], direction="row", flexWrap="wrap", gap="12px 32px"),
             fact("{{ review.data?.eco?.reason }}", "review.data?.eco?.reason", "text-base", INK),
             fact("{{ review.data?.eco?.terms }}", "review.data?.eco?.terms", color=INK),
-        ], gap="4px")
-        items = self.listing(_listing(
-            "review", "What changes", "review.data?.items", "name",
-            "{{ [dataItem.item_revision_from || dataItem.bom_from, "
-            "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}",
-            "{{ dataItem.change_description }}", "No item is affected",
-            buttons=[("Open part", "ghost", _open_part("item_revision_to"),
-                      "dataItem.item_revision_to")],
-            extra=("differences",)))
+        ], gap="12px", extra={"visibilityCondition": "review.data"})
+        items = self.listing(dict(_table(
+            "review", "What changes", "review.data?.items",
+            [("From → to", "14rem", [_cell(
+                "text", "{{ [dataItem.item_revision_from || dataItem.bom_from, "
+                        "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}")]),
+             ("Change", "14rem", [_cell("text", "{{ dataItem.change_description }}",
+                                        condition="dataItem.change_description")]),
+             ("Documents", "14rem", [_cell(
+                 "text", "{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join(', ') }}",
+                 condition="dataItem.documents?.length")]),
+             ("", "7rem", [_cell("link", "Open part", _open_part("item_revision_to"),
+                                 "dataItem.item_revision_to")])],
+            "No item is affected"), key="name"))
         table = _table(
             "review", "BOM changes, quantity per unit made",
             "review.data?.bom_rows?.filter((r) => show === 'All' || r.status === show)",
@@ -1123,7 +1173,8 @@ class _Page:
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}},
             {"width": "100%"}, visibilityCondition="review.data?.can_decide")
-        return [failed, head, self.split([items, lines], [impact, approvals, comment])]
+        return [failed, head, self.split([items, lines], [impact, approvals, comment]),
+                self.reject_dialog()]
 
     def alert(self, title, theme, condition, actions=()):
         slots = {"actions": {"slotName": "actions", "slotContent": list(actions)}} if actions else {}
@@ -1392,14 +1443,6 @@ class _Page:
                             visibilityCondition=_can(action))
                 for action, variant in (("Return to Draft", "outline"),
                                         ("Submit for Review", "solid"), ("Approve", "solid"))]
-
-    def differences(self):
-        """Document differences of one affected item."""
-        return [
-            self.text("{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join('\\n') }}",
-                      "text-sm", MUTED, styles={"whiteSpace": "pre-line"},
-                      visibilityCondition="dataItem.documents?.length"),
-        ]
 
     def part(self):
         """Files with type and size, then the confirmation at the bottom."""
@@ -1719,8 +1762,6 @@ class _Page:
             parts.append(self.text(text, "text-sm", color, visibilityCondition=condition))
         if extra and extra[0] == "files":
             parts.append(self.files())
-        if extra and extra[0] == "differences":
-            parts.extend(self.differences())
         if extra and extra[0] == "part":
             parts.extend(self.part())
         if spec["buttons"]:
@@ -1755,7 +1796,9 @@ class _Page:
                       for label, _, _ in spec["columns"]],
             mobileStyles={"display": "none"})
         row = self.block(
-            "ListRow", {"value": "{{ value }}"}, {"padding": "0px 8px", "minHeight": "40px"},
+            "ListRow", {"value": "{{ value }}"},
+            {"padding": "0px 8px", "minHeight": "40px",
+             **({"height": "auto"} if spec.get("grow") else {})},
             children=[self.list_cell(i, *column) for i, column in enumerate(spec["columns"])],
             mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
                           "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
@@ -2008,7 +2051,8 @@ def _review_record():
     return _record(
         "Review", "plm-review", "/review/:name", blocks,
         {"review": ("approver.get_eco_review", {"eco": "{{ route.params.name }}"})},
-        [("comment", "String", ""), ("show", "String", CHANGE_FILTERS[0])])
+        [("comment", "String", ""), ("show", "String", CHANGE_FILTERS[0]),
+         ("asking", "Boolean", "false")])
 
 
 def _request_record():
