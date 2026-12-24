@@ -3,6 +3,7 @@
 import frappe
 from frappe import _
 
+from chatnext_plm.api import engineer
 from chatnext_plm.api.guard import now, require_roles, session_user
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.logic import eco_logic, persona
@@ -121,7 +122,7 @@ def _waiting_change_requests():
 @frappe.whitelist()
 def get_request(name):
     """One change request, with the workflow actions the caller may take on it now."""
-    require_roles(*ROLES, "PLM Quality Manager")
+    require_roles(*engineer.READERS)
     from frappe.model.workflow import get_transitions
 
     doc = frappe.get_doc("PLM ECR", name)

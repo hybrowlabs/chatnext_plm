@@ -38,10 +38,11 @@ class TestGetRequest(FrappeTest):
         self.frappe.tables["PLM ECR"][0]["owner"] = "me@example.com"
         self.assertEqual(self.api.get_request("R1")["actions"], ["Return to Draft"])
 
-    def test_quality_managers_may_open_it_and_engineers_may_not(self):
-        self.frappe.roles = ["PLM Quality Manager"]
-        self.assertEqual(self.api.get_request("R1")["name"], "R1")
-        self.frappe.roles = ["PLM Engineer"]
+    def test_staff_may_open_it_and_suppliers_may_not(self):
+        for role in ("PLM Quality Manager", "PLM Engineer", "PLM Approver"):
+            self.frappe.roles = [role]
+            self.assertEqual(self.api.get_request("R1")["name"], "R1")
+        self.frappe.roles = ["PLM Supplier"]
         with self.assertRaises(self.frappe.PermissionError):
             self.api.get_request("R1")
 

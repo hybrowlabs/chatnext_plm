@@ -3,7 +3,7 @@
 import frappe
 
 from chatnext_plm.api import supplier
-from chatnext_plm.api.guard import now, require_roles
+from chatnext_plm.api.guard import now, require_names, require_roles
 from chatnext_plm.chatnext_plm.notifications import tell_holder
 from chatnext_plm.logic import open_work, persona
 
@@ -130,6 +130,7 @@ def _full_name(user):
 def get_release_document(document):
     """What the controller reads before releasing one document."""
     require_roles(*ROLES)
+    require_names(document)
     doc = frappe.get_doc("PLM Document", document)
     doc.check_permission("read")
     current = _versions_of([doc.name]).get((doc.name, doc.version), {})
@@ -172,6 +173,7 @@ def get_share_preview(item_revision=None):
     require_roles(*ROLES)
     if not item_revision:
         return None
+    require_names(item_revision)
     found = _revisions({"name": item_revision, "state": "Released"})
     if not found:
         frappe.throw(frappe._("Only a Released revision can be shared"))
