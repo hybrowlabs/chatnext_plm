@@ -15,6 +15,11 @@ Say in the PR what failed before the change.
 - The stub does not imitate real permissions, the database or Workflow. List what
   still needs a bench in the PR; see `tests/README.md`.
 
+## Roadmap
+
+Every PR adds a line under "Progress log" in `docs/04-roadmap.md` and updates the milestone and
+backlog statuses it changes. If two branches add lines, keep both when merging `main`.
+
 ## Before opening a PR
 
     pip install -r requirements-dev.txt
