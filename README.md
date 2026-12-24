@@ -166,7 +166,9 @@ manager, with your own API key):
 The reply is `{"message": [...]}`, each row with `name`, `part_number`, `revision`, `title` and
 `released_on`.
 
-**Bring existing ERPNext Items and BOMs under PLM.** Preview first; `dry_run` 0 writes:
+**Bring existing ERPNext Items and BOMs under PLM.** A PLM Manager or Administrator can use
+**Adopt ERPNext Items** on PLM Settings, which previews before writing. From a shell, preview
+first; `dry_run` 0 writes:
 
     bench --site <site> execute chatnext_plm.integration.adopt.adopt_existing --kwargs "{'dry_run': 1}"
 
