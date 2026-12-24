@@ -93,7 +93,7 @@ class TestSidebar(unittest.TestCase):
 
     def parts(self, key):
         root = self.pages[key]["blocks"][0]
-        bar, phone, main = root["children"]
+        bar, phone, main, _ = root["children"]
         return root, bar, phone, main
 
     def test_the_bar_is_built_from_the_sidebar_components(self):
@@ -181,7 +181,13 @@ class TestSidebar(unittest.TestCase):
                 tab, = named(phone, "Button")
                 self.assertEqual(click(tab), "window.location.assign(dataItem.route)")
                 self.assertEqual(tab["baseStyles"]["flexDirection"], "column")
-                self.assertIn("paddingBottom", main["mobileStyles"])
+                self.assertNotIn("paddingBottom", main.get("mobileStyles", {}))
+                room = root["children"][-1]
+                self.assertEqual(room["mobileStyles"]["display"], "flex")
+                self.assertEqual(room["baseStyles"]["display"], "none")
+                self.assertEqual(room["baseStyles"]["height"], phone["mobileStyles"]["height"])
+                # No tabs, no empty strip (#627).
+                self.assertEqual(room["visibilityCondition"], phone["visibilityCondition"])
 
 
 def side(items):
