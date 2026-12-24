@@ -3,6 +3,7 @@
 import frappe
 
 from chatnext_plm.api.guard import now, require_roles
+from chatnext_plm.chatnext_plm.notifications import tell_holder
 from chatnext_plm.logic import persona
 
 ROLES = ("PLM Document Controller",)
@@ -40,11 +41,13 @@ def force_release_lock(document):
     doc.check_permission("write")
     if not doc.checked_out_by:
         frappe.throw("Document is not checked out")
-    doc.add_comment("Info", "Check-out by %s released by document controller" % doc.checked_out_by)
+    holder = doc.checked_out_by
+    doc.add_comment("Info", "Check-out by %s released by document controller" % holder)
     doc.checked_out_by = None
     doc.checked_out_on = None
     doc.flags.plm_internal = True
     doc.save()
+    tell_holder(doc.name, doc.title, holder)
     return {"document": document}
 
 

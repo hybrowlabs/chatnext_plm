@@ -49,5 +49,9 @@ def stale_checkouts(rows, now, max_age_days=7):
     return sorted(out, key=lambda r: r["checked_out_on"])
 
 
+def check_out_ended_subject(name, title, by):
+    return "Check-out ended: %s - %s was released from your check-out by %s" % (name, title, by)
+
+
 def stale_checkout_subject(name, title, user, days):
     return "Check-out reminder: %s - %s has been checked out by %s for %d days" % (name, title, user, days)

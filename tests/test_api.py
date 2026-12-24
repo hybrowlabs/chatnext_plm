@@ -142,7 +142,10 @@ class TestDocControlApi(FrappeTest):
             self.api.get_unlinked_documents()
 
     def test_force_release_records_who_held_the_lock(self):
+        mail = []
+        self.frappe.sendmail = lambda **message: mail.append(message)
         self.api.force_release_lock("D1")
+        self.assertEqual([m["recipients"] for m in mail], [["you@example.com"]])
         self.assertIn("you@example.com", self.frappe.comments[0][1])
         self.assertEqual(self.frappe.saved, [("PLM Document", "D1")])
 
