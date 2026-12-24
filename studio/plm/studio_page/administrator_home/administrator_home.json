@@ -66,7 +66,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-21",
+     "componentId": "div-22",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -316,14 +316,31 @@
           "text": "Could not load this list. Reload the page to try again."
          },
          "visibilityCondition": "health.error"
+        },
+        {
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "health.reload()"
+          }
+         },
+         "componentId": "Button-20",
+         "componentName": "Button",
+         "componentProps": {
+          "label": "Try again",
+          "size": "md",
+          "variant": "outline"
+         },
+         "visibilityCondition": "health.error"
         }
        ],
-       "componentId": "div-20",
+       "componentId": "div-21",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "div-22",
+     "componentId": "div-23",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -339,7 +356,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-29 00:00:00.000000",
+ "modified": "2026-12-30 00:00:00.000000",
  "name": "administrator_home",
  "page_name": "plm-admin-home",
  "page_title": "Administrator home",

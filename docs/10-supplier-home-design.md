@@ -51,7 +51,7 @@ Buyer shares a released revision → the part appears under "Needs you" → the 
 | Confirmed or not | PLM Supplier Share `acknowledged` | yes |
 | Confirmed date | PLM Supplier Share `acknowledged_on` | yes (`confirmed_on`) |
 | File title and download path | PLM Document (Released and visible to suppliers) | yes |
-| File type and size | File | no |
+| File type and size | File | yes (`info`) |
 | "Rev B replaces rev A" | the latest earlier revision of the part that this supplier confirmed (its letter only) | yes (`previous_revision`) |
 
 Nothing from the change order is shown. The advice under the revision notice is fixed text.
@@ -62,7 +62,7 @@ Nothing from the change order is shown. The advice under the revision notice is 
 |---|---|
 | Cards, download per file, confirm, sign out, empty and error messages | built |
 | "Needs you" / "Confirmed" grouping, each with its count | built |
-| Part screen | not built |
+| Part screen (opens in place of the lists, with "Back to all parts") | built, not yet checked on a site |
 | Revision notice (names the revision the supplier had confirmed) and confirmed date | built |
-| File type and size | not built (needs an API field) |
-| "Try again" button | not built (the message asks to reload) |
+| File type and size on the part screen | built |
+| "Try again" button | built |

@@ -12,7 +12,7 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2026-12-29 00:00:00.000000"
+MODIFIED = "2026-12-30 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -50,7 +50,16 @@ def _supplier_parts(title, keep, empty, note, buttons=()):
         "parts", "%s ({{ %s?.length || 0 }})" % (title, items), items, "name",
         "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
         RELEASED_LINE, empty,
-        buttons=buttons, extra=("files",), note=note)
+        buttons=list(buttons) + [("Details", "ghost", "selected.value = dataItem.name", None)],
+        extra=("files",), note=note)
+
+
+def _supplier_part():
+    """The part screen: the one part the supplier opened, with its files and the confirmation."""
+    return _listing(
+        "parts", "Part", "parts.data?.filter((p) => p.name === selected)", "name",
+        "{{ dataItem.part_number }} rev {{ dataItem.revision }}", RELEASED_LINE,
+        "This part is no longer shared with you", extra=("part",), note=REPLACED)
 
 
 def _card(title, source, value):
@@ -111,6 +120,9 @@ RELEASE_LOCK = ("if (window.confirm('Release the check-out held by ' + dataItem.
 RETRY = _call("admin.retry_sync",
               "{doctype: dataItem.source_doctype, name: dataItem.source}", "Retry started",
               ("health",))
+REPLACED = ("New revision: you confirmed rev {{ dataItem.previous_revision }}",
+            "dataItem.previous_revision", "var(--ink-amber-6)")
+CONFIRM = "Confirm I have rev {{ dataItem.revision }}"
 SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
 
 # Per persona key: a one-line hint, resources {name: (method, params)}, quick actions
@@ -216,15 +228,16 @@ SPECS = {
     "supplier": dict(
         hint="Download the files shared with you and confirm you received them.",
         resources={"parts": ("supplier.get_shared_parts", None)},
+        variables=[("selected", "String", "")],
+        detail=_supplier_part(),
         actions=[],
         sign_out=True,
         cards=[],
         lists=[
             _supplier_parts(
                 "Needs you", "!p.acknowledged", "Nothing is waiting for you",
-                ("New revision: you confirmed rev {{ dataItem.previous_revision }}",
-                 "dataItem.previous_revision", "var(--ink-amber-6)"),
-                buttons=[("Acknowledge", "solid", ACKNOWLEDGE, None)]),
+                REPLACED,
+                buttons=[(CONFIRM, "solid", ACKNOWLEDGE, None)]),
             _supplier_parts(
                 "Confirmed", "p.acknowledged", "No current revision is confirmed yet",
                 ("Confirmed on {{ dataItem.confirmed_on }}", "dataItem.confirmed_on",
@@ -299,9 +312,25 @@ class _Page:
         return self.box([line("reason"), line("changes", MUTED), line("impact_summary", MUTED),
                          comment, decide], extra={"visibilityCondition": opened})
 
-    def files(self):
+    def part(self):
+        """Files with type and size, then the confirmation at the bottom."""
+        full = {"baseStyles": {"width": "100%"}}
+        confirm = self.button(CONFIRM, "solid", ACKNOWLEDGE, size="lg",
+                              visibilityCondition="!dataItem.acknowledged", **full)
+        return [
+            self.text("Download the new files before you make more parts.", "text-sm", MUTED,
+                      visibilityCondition="dataItem.previous_revision"),
+            self.files("{{ dataItem.title }}{{ dataItem.info ? ' · ' + dataItem.info : '' }}"),
+            self.text("No files are shared for this part.", color=FAINT,
+                      visibilityCondition="!dataItem.documents?.length"),
+            self.text("Confirmed on {{ dataItem.confirmed_on }}. You are up to date.", "text-sm",
+                      visibilityCondition="dataItem.acknowledged"),
+            confirm,
+        ]
+
+    def files(self, label="{{ dataItem.title }}"):
         """One download button per shared document of the part."""
-        download = self.button("{{ dataItem.title }}", "outline",
+        download = self.button(label, "outline",
                                "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))",
                                visibilityCondition="dataItem.file")
         download["componentProps"]["iconLeft"] = "lucide-download"
@@ -320,6 +349,8 @@ class _Page:
             parts.append(self.text(text, "text-sm", color, visibilityCondition=condition))
         if extra and extra[0] == "files":
             parts.append(self.files())
+        if extra and extra[0] == "part":
+            parts.extend(self.part())
         if spec["buttons"]:
             parts.append(self.box([
                 self.button(label, variant, script,
@@ -343,6 +374,8 @@ class _Page:
                       visibilityCondition="%s.fetched && !%s?.length" % (source, items)),
             self.text("Could not load this list. Reload the page to try again.",
                       color="var(--ink-red-5)", visibilityCondition="%s.error" % source),
+            self.button("Try again", "outline", "%s.reload()" % source,
+                        visibilityCondition="%s.error" % source),
         ])
 
     def tree(self, heading, spec):
@@ -370,7 +403,14 @@ class _Page:
                             {"flex": "1 1 140px"}, visibilityCondition="%s.fetched" % c["source"])
                  for c in spec["cards"]],
                 direction="row", gap="12px", flexWrap="wrap"))
-        body.extend(self.listing(item) for item in spec["lists"])
+        lists = [self.listing(item) for item in spec["lists"]]
+        if spec.get("detail"):
+            back = self.button("Back to all parts", "ghost", "selected.value = ''")
+            body.append(self.box(lists, gap="24px", extra={"visibilityCondition": "!selected"}))
+            body.append(self.box([back, self.listing(spec["detail"])],
+                                 extra={"visibilityCondition": "selected"}))
+        else:
+            body.extend(lists)
         children = [
             self.box(header, direction="row", justifyContent="space-between", alignItems="center",
                      extra=narrow, padding="12px 20px", borderBottomWidth="1px",
