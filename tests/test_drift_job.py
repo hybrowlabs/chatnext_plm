@@ -17,8 +17,10 @@ class TestDriftJob(FrappeTest):
         self.frappe.tables = {
             REVISION: [{"name": "P-A", "part_number": "P", "title": "Bracket", "description": None,
                         "item_group": "Products", "stock_uom": "Nos", "state": "Released",
-                        "sync_status": "Synced", "erpnext_item": "P"}],
-            "Item": [{"name": "P", "description": "Bracket", "item_group": "Products", "stock_uom": "Nos"}],
+                        "sync_status": "Synced", "erpnext_item": "P", "revision": "A"}],
+            "Item": [{"name": "P", "item_name": "Bracket", "description": "Bracket", "item_group": "Products",
+                      "stock_uom": "Nos", "disabled": 0, "plm_revision_label": "A",
+                      "plm_lifecycle_state": "Released"}],
         }
         self.jobs = self.load("sync_jobs")
 
@@ -39,3 +41,14 @@ class TestDriftJob(FrappeTest):
         self.frappe.tables["Item"] = []
         self.jobs.daily_drift_check()
         self.assertIn("no longer exists", self.logs[0]["message"])
+
+    def test_the_name_revision_state_and_disabled_flag_are_compared(self):
+        item = self.frappe.tables["Item"][0]
+        for field, value in [("item_name", "Other"), ("disabled", 1), ("plm_revision_label", "B"),
+                             ("plm_lifecycle_state", "Draft")]:
+            saved, item[field] = item[field], value
+            self.logs.clear()
+            self.frappe.tables[REVISION][0]["sync_status"] = "Synced"
+            self.jobs.daily_drift_check()
+            self.assertIn(field, self.logs[0]["message"], field)
+            item[field] = saved

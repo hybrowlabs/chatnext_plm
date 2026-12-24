@@ -13,6 +13,7 @@ from frappe.utils import now_datetime
 
 from chatnext_plm import extensions
 from chatnext_plm.chatnext_plm import notifications
+from chatnext_plm.integration import bom_drift
 from chatnext_plm.logic import drift, sync, sync_queue
 
 SYNCED_DOCTYPES = {"PLM Item Revision": "Item", "PLM BOM": "BOM"}
@@ -118,12 +119,22 @@ def retry_sync(doctype, name):
 
 
 def daily_drift_check():
-	"""Daily: compare linked Item fields with PLM; flag drift on the PLM object."""
+	"""Daily: compare linked Items and BOMs with PLM; flag drift on the PLM object."""
+	_check_items()
+	for name, message in bom_drift.find():
+		# A submitted BOM cannot be rewritten by a retry, so a person has to act.
+		_flag(name, "PLM BOM", message, sync_attempts=sync_queue.MAX_ATTEMPTS)
+
+
+def _check_items():
 	for rev in frappe.get_all(
 		"PLM Item Revision",
 		# Superseded revisions share the Item, which carries the newer values.
 		filters={"state": "Released", "sync_status": "Synced", "erpnext_item": ["is", "set"]},
-		fields=["name", "part_number", "title", "erpnext_item", "description", "item_group", "stock_uom"],
+		fields=[
+			"name", "part_number", "revision", "title", "state", "erpnext_item",
+			"description", "item_group", "stock_uom",
+		],
 	):
 		actual = frappe.db.get_value("Item", rev.erpnext_item, list(drift.ITEM_FIELD_MAP.values()), as_dict=True)
 		if not actual:
@@ -135,8 +146,11 @@ def daily_drift_check():
 			_flag(rev.name, "PLM Item Revision", drift.summarize(diffs))
 
 
-def _flag(name, doctype, message):
+def _flag(name, doctype, message, **values):
 	frappe.db.set_value(
-		doctype, name, {"sync_status": sync_queue.FAILED, "sync_error": "Drift: " + message[:900]}, update_modified=False
+		doctype,
+		name,
+		{"sync_status": sync_queue.FAILED, "sync_error": "Drift: " + message[:900], **values},
+		update_modified=False,
 	)
 	write_log(doctype, name, {"log": {"attempt": 0, "result": "Failed", "message": "Drift: " + message, "timestamp": now_datetime()}})
