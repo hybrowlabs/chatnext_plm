@@ -6,6 +6,7 @@ Each function raises AssertionError on failure. They create records and commit,
 so they refuse to run unless the site sets ``allow_tests``.
 """
 import json
+import os
 import pathlib
 import struct
 import time
@@ -84,6 +85,25 @@ def _release_part(doc):
 
     doc = apply_workflow(doc, "Submit for Review")
     return apply_workflow(doc, "Release")
+
+
+#: Signs in for the README pictures, so they show what a read-only user sees.
+SCREENSHOT_USER = "gate-viewer@example.com"
+
+
+def screenshot_setup():
+    """That user, and the bench's own parts dated back so the demo parts are listed first."""
+    _throwaway_only()
+    # The password comes from the script's environment, so it is in no file or command line.
+    if not frappe.db.exists("User", SCREENSHOT_USER):
+        frappe.get_doc({"doctype": "User", "email": SCREENSHOT_USER, "first_name": "Viewer",
+                        "new_password": os.environ["SCREENSHOT_PASSWORD"],
+                        "send_welcome_email": 0, "roles": [{"role": "PLM Viewer"}]}).insert()
+    for name in frappe.get_all("PLM Item Revision", filters={"title": ["like", "Gate %"]},
+                               pluck="name"):
+        frappe.db.set_value("PLM Item Revision", name, "released_on", "2000-01-01",
+                            update_modified=False)
+    frappe.db.commit()
 
 
 def release():

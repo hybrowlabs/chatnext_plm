@@ -85,8 +85,13 @@ if [ "${BROWSER_CHECKS:-}" = 1 ]; then
         "http://127.0.0.1:$PORT"
     site execute chatnext_plm.bench_check.downloads_logged
     # Before the flows, which change the demo records.
-    [ -z "${SCREENSHOTS_DIR:-}" ] || ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" \
-        apps/chatnext_plm/scripts/capture_screens.py "http://127.0.0.1:$PORT" "$SCREENSHOTS_DIR"
+    if [ -n "${SCREENSHOTS_DIR:-}" ]; then
+        SCREENSHOT_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+        export SCREENSHOT_PASSWORD
+        site execute chatnext_plm.bench_check.screenshot_setup
+        ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/capture_screens.py \
+            "http://127.0.0.1:$PORT" "$SCREENSHOTS_DIR"
+    fi
     FLOW_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
     export FLOW_PASSWORD
     site execute chatnext_plm.bench_flows.setup

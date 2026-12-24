@@ -2,9 +2,10 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """Retake the README screenshots from the bench site that scripts/bench_check.sh builds.
 
-    ADMIN_PASSWORD=... python capture_screens.py http://127.0.0.1:8899 OUT_DIR
+    ADMIN_PASSWORD=... SCREENSHOT_PASSWORD=... python capture_screens.py http://127.0.0.1:8899 OUT_DIR
 
-The site holds synthetic data only. Each picture has the file name it has in docs/images/.
+The read-only page is taken as the user that bench_check.screenshot_setup makes, the CAD viewer
+as Administrator. The site holds synthetic data only. Each picture has the file name it has in docs/images/.
 """
 import json
 import os
@@ -14,6 +15,7 @@ import sys
 import viewer_check as viewer
 
 VIEWPORT = {"width": 1280, "height": 800}
+VIEWER = "gate-viewer@example.com"  # bench_check.SCREENSHOT_USER; this script cannot import the app
 
 
 def read_only(page, base, out):
@@ -32,8 +34,18 @@ def cad(page, base, out):
     page.screenshot(path=str(out / "view-cad.png"))
 
 
-#: README image name to the function that takes it.
-SHOTS = {"persona-read-only.png": read_only, "view-cad.png": cad}
+#: README image name to (user, password variable, function that takes it).
+SHOTS = {"persona-read-only.png": (VIEWER, "SCREENSHOT_PASSWORD", read_only),
+         "view-cad.png": ("Administrator", "ADMIN_PASSWORD", cad)}
+
+
+def sign_in(browser, base, user, password):
+    """A new browser context in which ``user`` is signed in."""
+    context = browser.new_context(viewport=VIEWPORT)
+    login = context.request.post(base + "/api/method/login", form={"usr": user, "pwd": password})
+    if not login.ok:
+        raise AssertionError("Login failed with %s" % login.status)
+    return context
 
 
 def main(base, out):
@@ -45,13 +57,10 @@ def main(base, out):
         browser = playwright.chromium.launch(
             executable_path=os.environ.get("CHROMIUM") or None,
             args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-        context = browser.new_context(viewport=VIEWPORT)
-        login = context.request.post(base + "/api/method/login", form={
-            "usr": "Administrator", "pwd": os.environ["ADMIN_PASSWORD"]})
-        if not login.ok:
-            raise AssertionError("Login failed with %s" % login.status)
-        for take in SHOTS.values():
+        for user, variable, take in SHOTS.values():
+            context = sign_in(browser, base, user, os.environ[variable])
             take(context.new_page(), base, out)
+            context.close()
         browser.close()
     print("screenshots written to %s" % out)
 
