@@ -152,7 +152,7 @@ def attach_models(frappe, data: dict | None = None) -> int:
                                    "title": "%s model" % revision, "doc_type": "Drawing",
                                    "external_visible": 1}).insert()
         file = frappe.get_doc({
-            "doctype": "File", "file_name": "%s.glb" % revision.lower(), "content": bracket_glb(),
+            "doctype": "File", "file_name": "%s.glb" % revision.lower(), "content": bracket_glb(revision),
             "attached_to_doctype": document.doctype, "attached_to_name": document.name,
             "is_private": 1}).insert()
         document.check_out()

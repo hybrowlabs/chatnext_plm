@@ -141,6 +141,9 @@ class TestDemoModel(unittest.TestCase):
         found = cad.parse("bracket.glb", model.bracket_glb())
         self.assertEqual(len(found["summary"]["parts"]), 14)
 
+    def test_two_parts_get_different_files(self):
+        self.assertNotEqual(model.bracket_glb("P-A"), model.bracket_glb("P-B"))
+
     def test_every_solid_is_closed_and_faces_outwards(self):
         for outline in (model.rectangle(1, 2, 3, 4), model.polygon(5, 5, 2, 6)):
             points, faces = model.extrude(outline, 1, 3)

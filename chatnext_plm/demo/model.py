@@ -30,7 +30,7 @@ def extrude(outline, bottom, top):
     return points, faces
 
 
-def glb(solids):
+def glb(solids, title="Model"):
     """A binary glTF file with one named node for each (name, (points, faces))."""
     binary, views, accessors, meshes = b"", [], [], []
     for name, (points, faces) in solids:
@@ -49,7 +49,7 @@ def glb(solids):
             {"bufferView": len(accessors) + 1, "componentType": 5123, "count": 3 * len(faces),
              "type": "SCALAR"}]
     text = json.dumps({
-        "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(meshes)))}],
+        "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"name": title, "nodes": list(range(len(meshes)))}],
         "nodes": [{"name": m["name"], "mesh": i} for i, m in enumerate(meshes)],
         "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [0.45, 0.48, 0.52, 1], "metallicFactor": 0}}],
         "meshes": meshes, "accessors": accessors, "bufferViews": views,
@@ -60,8 +60,9 @@ def glb(solids):
     return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
 
 
-def bracket_glb():
-    """An angle bracket with six bolts and washers."""
+def bracket_glb(title="Bracket"):
+    """An angle bracket with six bolts and washers. Give each file its own title:
+    Frappe stores files with equal content once, under the first one's name."""
     solids = [("Plate", extrude(rectangle(0, 0, 120, 70), 0, 8)),
               ("Upright", extrude(rectangle(0, 0, 8, 70), 8, 60))]
     for number, (x, z) in enumerate(((x, z) for x in (35, 65, 95) for z in (20, 50)), 1):
@@ -69,4 +70,4 @@ def bracket_glb():
                    ("Bolt %d" % number, extrude(polygon(x, z, 6, 6), 10, 17))]
     # Drawn in millimetres; GLB files are in metres.
     return glb([(name, ([tuple(v / 1000 for v in p) for p in points], faces))
-                for name, (points, faces) in solids])
+                for name, (points, faces) in solids], title)
