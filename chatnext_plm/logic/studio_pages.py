@@ -13,7 +13,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-03-04 00:00:00.000000"
+MODIFIED = "2027-03-05 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -1149,7 +1149,7 @@ class _Page:
              ("Decision", "7rem", [_cell(
                  "badge", "{{ dataItem.decision }}",
                  "{{ dataItem.decision === 'Approved' ? 'green' : "
-                 "dataItem.decision === 'Rejected' ? 'red' : 'orange' }}")]),
+                 "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")]),
              ("Comment", "16rem", [_cell("text", "{{ dataItem.comment }}")])],
             "Not submitted yet"))
         for listing in (items, approvals):  # one message is enough when the change does not load
