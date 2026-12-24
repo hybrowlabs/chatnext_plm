@@ -64,6 +64,7 @@ SUPERVISORS = ("PLM Administrator", "PLM Manager", "System Manager")
 
 # The lists that have a page of their own in the app, and the roles it serves (None: everyone).
 APP_LISTS = {"PLM ECO": ("/%s/changes" % STUDIO_APP_ROUTE, None),
+             "PLM Document": ("/%s/documents" % STUDIO_APP_ROUTE, None),
              "PLM Item Revision": ("/%s/parts" % STUDIO_APP_ROUTE, ("PLM Engineer",) + SUPERVISORS)}
 
 

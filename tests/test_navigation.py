@@ -46,7 +46,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                                                         "document", "edit-part", "add-document")})
                 current.update({"changes": "plm-eco", "sync-log": "admin"})
                 current["compare"] = "part"
-                current["parts"] = "plm-item-revision"
+                current.update({"parts": "plm-item-revision", "documents": "plm-document"})
                 current = current.get(key, key)
                 self.assertEqual(item["componentProps"]["active"],
                                  "{{ dataItem.key === '%s' }}" % current)
