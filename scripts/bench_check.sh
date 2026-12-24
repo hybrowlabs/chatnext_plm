@@ -9,9 +9,11 @@
 #   DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
 # NEW_SITE_ARGS adds `bench new-site` options, e.g. when MariaDB is on another host:
 #   NEW_SITE_ARGS=--mariadb-user-host-login-scope=%
-# The browser check runs when BROWSER_PYTHON (default env/bin/python) has Playwright;
-# otherwise the PASS line says it was skipped. CHROMIUM names a browser binary if
+# The browser check runs only with BROWSER_CHECKS=1, so not on every pull request, and needs
+# Playwright in BROWSER_PYTHON (default env/bin/python). Without the variable the PASS line says
+# it was skipped. CHROMIUM names a browser binary if
 # Playwright's own is not installed, PORT the web server's port (default 8899).
+# SCREENSHOTS_DIR=<directory> also retakes the README screenshots into it.
 # UPGRADE_FROM=<commit> installs that commit first, makes demo data, then migrates to the
 # commit under test. The clone in apps/ needs that commit in its history.
 set -eu
@@ -72,7 +74,9 @@ bench worker --queue default --burst
 site execute chatnext_plm.bench_check.synced
 site execute chatnext_plm.bench_check.cad_preview
 NOTE=" (browser check skipped)"
-if "$BROWSER_PYTHON" -c "import playwright"; then
+if [ "${BROWSER_CHECKS:-}" = 1 ]; then
+    # Asked for, so a missing Playwright is a failure, not a skip.
+    "$BROWSER_PYTHON" -c "import playwright"
     site execute chatnext_plm.bench_check.large_cad
     # CI=1 turns the debugger and reloader off.
     CI=1 bench --site "$SITE" serve --port "$PORT" --noreload &
@@ -80,6 +84,9 @@ if "$BROWSER_PYTHON" -c "import playwright"; then
     ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/viewer_check.py \
         "http://127.0.0.1:$PORT"
     site execute chatnext_plm.bench_check.downloads_logged
+    # Before the flows, which change the demo records.
+    [ -z "${SCREENSHOTS_DIR:-}" ] || ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" \
+        apps/chatnext_plm/scripts/capture_screens.py "http://127.0.0.1:$PORT" "$SCREENSHOTS_DIR"
     FLOW_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
     export FLOW_PASSWORD
     site execute chatnext_plm.bench_flows.setup

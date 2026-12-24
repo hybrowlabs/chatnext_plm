@@ -4,11 +4,10 @@
 # main is tagged with the new version, and the `release` branch moves to a commit that
 # carries it. main itself is not written to.
 #
-# Secrets, named as in the infra request on #392: DB_ROOT_PASSWORD and CI_PUSH_TOKEN.
-# Not in this file, because neither can be written or tested without what it needs:
-# - Screenshots: needs an agent command (MODEL_API_BASE, MODEL_API_KEY, MODEL_NAME).
-# - Frappe Cloud: the call that starts a deployment of the `release` branch (FC_API_KEY,
-#   FC_API_SECRET, FC_TEAM, FC_BENCH, FC_SITE). Until then, deploy from the dashboard.
+# Secrets, named as in the infra request on #392: DB_ROOT_PASSWORD, CI_PUSH_TOKEN and, for
+# the deployment, FC_API_KEY, FC_API_SECRET and FC_TEAM, plus FC_DEPLOY_URL (the API method
+# that starts it) and optionally FC_DEPLOY_BODY. Without FC_DEPLOY_URL nothing is deployed.
+# The screenshots are retaken by a script and committed to `release`, not to main.
 name: release
 on:
   push:
@@ -86,9 +85,12 @@ jobs:
         env:
           DB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}
           NEW_SITE_ARGS: --mariadb-user-host-login-scope=%
+          SCREENSHOTS_DIR: /home/frappe/ci/screenshots
+          BROWSER_CHECKS: "1"
         run: |
           runuser -u frappe -- env HOME=/home/frappe PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
             DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" NEW_SITE_ARGS="$NEW_SITE_ARGS" \
+            SCREENSHOTS_DIR="$SCREENSHOTS_DIR" BROWSER_CHECKS="$BROWSER_CHECKS" \
             sh -c 'cd /home/frappe/ci/frappe-bench && sh apps/chatnext_plm/scripts/bench_check.sh'
       - name: Tag and publish
         working-directory: chatnext_plm
@@ -102,7 +104,20 @@ jobs:
           version=$(printf '%s\n' "$plan" | sed -n 's/^version=//p')
           [ -n "$version" ]
           git tag "v$version" HEAD
-          git commit -am "Release $version"
+          for shot in /home/frappe/ci/screenshots/*.png; do
+            cp "$shot" docs/images/
+            python3 scripts/readme_screens.py "docs/images/$(basename "$shot")"
+          done
+          git commit -am "Release $version"  # includes the pictures and their notes
           auth=$(printf 'x-access-token:%s' "$CI_PUSH_TOKEN" | base64 -w0)
           git -c http.extraHeader="Authorization: Basic $auth" \
             push --atomic origin "v$version" +HEAD:refs/heads/release
+      - name: Deploy to Frappe Cloud
+        working-directory: chatnext_plm
+        env:
+          FC_DEPLOY_URL: ${{ secrets.FC_DEPLOY_URL }}
+          FC_DEPLOY_BODY: ${{ secrets.FC_DEPLOY_BODY }}
+          FC_API_KEY: ${{ secrets.FC_API_KEY }}
+          FC_API_SECRET: ${{ secrets.FC_API_SECRET }}
+          FC_TEAM: ${{ secrets.FC_TEAM }}
+        run: python3 scripts/deploy_frappe_cloud.py

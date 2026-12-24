@@ -4,15 +4,20 @@
 
 ``docs/images/screens.json`` lists, for each screenshot, the files that draw the screen and
 their digest when it was taken. After retaking a screenshot run
-``python3 scripts/readme_screens.py docs/images/<name>.png`` to record the new digest.
+``python3 scripts/readme_screens.py docs/images/<name>.png`` to record the new digest and drop
+the README's older-screen note under it.
 """
 import hashlib
 import json
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "docs" / "images" / "screens.json"
+README = ROOT / "README.md"
+# The paragraph tests/test_readme_screens.py asks for under a picture that is out of date.
+OLDER = "*Older screen: it has changed since this picture was taken.*"
 # Everything that changes what a user sees.
 UI_PATTERNS = (
     "studio/*/studio_page/*/*.json",
@@ -49,11 +54,18 @@ def digest(sources, root=ROOT):
     return total.hexdigest()[:16]
 
 
+def current(readme, image):
+    """``readme`` without the older-screen note under ``image``."""
+    note = re.escape(OLDER)
+    return re.sub(r"(\(%s\)\n)\n%s\n" % (re.escape(image), note), r"\1", readme)
+
+
 def main(images):
     manifest = json.loads(MANIFEST.read_text())
     for image in images:
         entry = manifest["screenshots"][image]
         entry["digest"] = digest(entry["sources"])
+        README.write_text(current(README.read_text(), image))
     MANIFEST.write_text(json.dumps(manifest, indent=1) + "\n")
 
 
