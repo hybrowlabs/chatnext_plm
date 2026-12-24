@@ -3,6 +3,8 @@
 
 """Approver notifications and assignments for PLM ECO (doc_events + scheduler)."""
 
+from html import escape
+
 import frappe
 from frappe.utils import now_datetime
 
@@ -106,6 +108,31 @@ def on_eco_update(doc, method=None):
 			reference_name=doc.name,
 			now=False,
 		)
+
+
+def on_share_update(doc, method=None):
+	"""doc_events hook: tell a supplier about a part newly shared with them.
+
+	The share's notes are for internal use and are not sent.
+	"""
+	before = doc.get_doc_before_save()
+	if before and (before.user, before.item_revision) == (doc.user, doc.item_revision):
+		return
+	part = frappe.db.get_value("PLM Item Revision", doc.item_revision,
+			["part_number", "revision", "title", "state"], as_dict=True)
+	# The supplier page shows Released revisions only.
+	if not part or part.state != "Released" or not frappe.db.get_value("User", doc.user, "enabled"):
+		return
+	subject = "%s revision %s has been shared with you" % (part.part_number, part.revision)
+	_send(
+		recipients=[doc.user],
+		subject=subject,
+		message='%s<br>%s<br><a href="%s">Open your shared parts</a>' % (
+			escape(subject), escape(part.title or ""), escape(frappe.utils.get_url("/plm/supplier"))),
+		reference_doctype=doc.doctype,
+		reference_name=doc.name,
+		now=False,
+	)
 
 
 def remind_aging_approvals():

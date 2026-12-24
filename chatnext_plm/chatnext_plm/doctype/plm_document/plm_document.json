@@ -17,6 +17,7 @@
   "title",
   "doc_type",
   "state",
+  "supersedes",
   "description",
   "column_break_1",
   "version",
@@ -65,6 +66,15 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "supersedes",
+   "fieldtype": "Link",
+   "label": "Supersedes",
+   "options": "PLM Document",
+   "read_only": 1,
+   "no_copy": 1,
+   "search_index": 1
   },
   {
    "fieldname": "description",
@@ -229,5 +239,11 @@
  ],
  "sort_field": "modified",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "links": [
+  {
+   "link_doctype": "PLM Document",
+   "link_fieldname": "supersedes"
+  }
+ ]
 }
