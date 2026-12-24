@@ -133,6 +133,11 @@ class TestSchedule(Screen):
 class TestSync(Screen):
     name = "plm-sync"
 
+    def test_the_latest_successful_syncs_are_listed_under_the_failures(self):
+        self.assertEqual(self.resources["recent"][0], "chatnext_plm.api.manager.get_recent_syncs")
+        items = [b["componentProps"]["items"] for b in self.all if b["componentName"] == "ListRows"]
+        self.assertEqual(items, ["{{ recent.data || [] }}"])
+
     def test_a_failed_sync_can_be_retried(self):
         self.assertEqual(self.resources["sync"][0], "chatnext_plm.api.manager.get_release_sync")
         script = self.button("Retry")["componentEvents"]["click"]["script"]

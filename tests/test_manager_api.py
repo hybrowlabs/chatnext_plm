@@ -146,6 +146,21 @@ class TestManagerApi(ECOControllerCase):
         self.assertEqual([(e["submitted"], e["landed"]) for e in self.api.get_schedule()],
                          [("8 Dec 2001", "4 Jan 2002"), ("", "")])
 
+    def test_recent_syncs_are_the_latest_successful_attempts(self):
+        self.frappe.tables["PLM Sync Log"] = [
+            {"name": "L1", "source": "P-A", "result": "Success", "timestamp": "2001-12-08 09:05:00"},
+            {"name": "L2", "source": "P-B", "result": "Failed", "timestamp": "2001-12-09 09:00:00"},
+            {"name": "L3", "source": "P-C", "result": "Success", "timestamp": "2001-12-10 17:30:00"}]
+        asked, get_list = {}, self.frappe.get_list
+        self.frappe.get_list = lambda doctype, **kwargs: asked.update(kwargs) or get_list(doctype, **kwargs)
+        self.assertEqual([(r["source"], r["when"]) for r in self.api.get_recent_syncs()],
+                         [("P-A", "8 Dec 2001, 09:05"), ("P-C", "10 Dec 2001, 17:30")])
+        # the fake database does not sort or cut, so check what was asked of it
+        self.assertEqual((asked["order_by"], asked["limit_page_length"]), ("timestamp desc", 10))
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_recent_syncs()
+
     def test_release_sync_shows_the_eco_records_or_every_failure(self):
         self.frappe.tables["PLM Item Revision"] = [
             {"name": "P-B", "eco": "E1", "sync_status": "Synced"},

@@ -765,6 +765,15 @@ def _day(field, label):
     return "{{ dataItem.%s ? ' · %s ' + String(dataItem.%s).slice(0, 10) : '' }}" % (field, label, field)
 
 
+def _recent_syncs():
+    return _table(
+        "recent", "Last successful syncs", "recent.data",
+        [("Record", "14rem", [_cell("text", "{{ dataItem.object_type }} {{ dataItem.source }}")]),
+         ("In ERPNext", "14rem", [_cell("text", "{{ dataItem.target_doctype }} {{ dataItem.target }}")]),
+         ("When", "9rem", [_cell("text", "{{ dataItem.when }}")])],
+        "Nothing has been sent to ERPNext yet")
+
+
 # The PLM manager's further screens: heading, resources, variables and lists.
 MANAGER_SCREENS = {
     "stuck": dict(
@@ -792,10 +801,12 @@ MANAGER_SCREENS = {
         date_views="schedule"),
     "sync": dict(
         heading="ERPNext sync",
-        resources={"sync": ("manager.get_release_sync", None)},
+        resources={"sync": ("manager.get_release_sync", None),
+                   "recent": ("manager.get_recent_syncs", None)},
         lists=[_listing("sync", "Failed syncs", "sync.data", "name", "{{ dataItem.name }}",
                         "{{ dataItem.sync_error }}", "Nothing failed to sync",
-                        buttons=[("Retry", "solid", RETRY_RELEASE, None)])]),
+                        buttons=[("Retry", "solid", RETRY_RELEASE, None)]),
+               _recent_syncs()]),
 }
 PARTS_CRUMB = ("'Parts'", "'/parts'")
 

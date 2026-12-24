@@ -297,6 +297,22 @@ def get_schedule():
 
 
 @frappe.whitelist()
+def get_recent_syncs():
+    """The latest records that reached ERPNext, newest first."""
+    require_roles(*ROLES)
+    rows = frappe.get_list(
+        "PLM Sync Log", filters={"result": "Success"},
+        fields=["name", "object_type", "source_doctype", "source", "target_doctype", "target",
+                "timestamp"],
+        order_by="timestamp desc", limit_page_length=10)
+    today = today_date()
+    for row in rows:
+        stamp = str(row["timestamp"] or "")
+        row["when"] = stamp and "%s, %s" % (persona.short_date(stamp, today), stamp[11:16])
+    return rows
+
+
+@frappe.whitelist()
 def get_release_sync(eco=None):
     """ERPNext sync of what an ECO released; without one, everything that failed.
 
