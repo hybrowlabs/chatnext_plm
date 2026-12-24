@@ -30,7 +30,9 @@ require(script);
 Promise.resolve(handlers.before_workflow_action(frm)).then(
   () => { seen.workflow = "continues"; },
   () => { seen.workflow = "stopped"; },
-).then(() => console.log(JSON.stringify(seen)));
+);
+// The desk does not catch a rejection, so a stopped action must simply stay pending.
+setImmediate(() => console.log(JSON.stringify(seen)));
 """
 
 
@@ -48,7 +50,7 @@ class TestEcoRejectForm(unittest.TestCase):
         self.assertEqual(seen["calls"], [[
             "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.decide",
             {"name": "ECO-1", "decision": "Rejected", "comment": "Wrong material"}]])
-        self.assertEqual((seen["reloads"], seen["workflow"]), (1, "stopped"))
+        self.assertEqual((seen["reloads"], seen["workflow"]), (1, "waiting"))
 
     def test_other_actions_are_left_to_the_workflow(self):
         seen = self.fire("Approve")

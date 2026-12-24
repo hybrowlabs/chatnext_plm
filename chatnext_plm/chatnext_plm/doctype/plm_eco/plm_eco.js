@@ -58,11 +58,11 @@ function reassign_approver(frm, pending) {
 }
 
 // A workflow action cannot carry a comment, so the rejection is recorded here instead and the
-// plain action is stopped by rejecting the promise it waits on.
+// plain action is stopped by never settling the promise it waits on (a rejection is uncaught).
 function reject_with_reason(frm) {
 	// The desk froze the page before asking us, which would cover the dialog.
 	frappe.dom.unfreeze();
-	return new Promise((resolve, reject) => {
+	return new Promise(() => {
 		frappe.prompt(
 			[{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason"), reqd: 1 }],
 			({ reason }) =>
@@ -72,8 +72,7 @@ function reject_with_reason(frm) {
 						args: { name: frm.doc.name, decision: "Rejected", comment: reason },
 						freeze: true,
 					})
-					.then(() => frm.reload_doc())
-					.then(reject, reject),
+					.then(() => frm.reload_doc()),
 			__("Reject {0}", [frm.doc.name]),
 			__("Reject")
 		);
