@@ -219,9 +219,6 @@ class TestEngineerApi(FrappeTest):
                 call()
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def open_change(self, state):
         self.frappe.tables["PLM ECO"] = [{"name": "E1", "title": "t", "state": state, "affected_items": []}]
         self.frappe.tables["PLM ECO Item"] = [
@@ -261,3 +258,7 @@ if __name__ == "__main__":
         self.assertFalse(self.api.get_part("P-A")["can_raise_change"])
         self.frappe.roles = ["PLM Viewer"]
         self.assertFalse(self.api.get_part("P-B")["can_raise_change"])
+
+
+if __name__ == "__main__":
+    unittest.main()
