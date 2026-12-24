@@ -1,16 +1,31 @@
 <!-- Copyright (c) 2026, Hybrowlabs and contributors -->
 <!-- License: GNU Affero General Public License v3.0 or later. See LICENSE. -->
-<!-- Models and drawings of a part, opened in place with the desk form's viewers. -->
+<!-- The model of a part, open on the page and drawn by the desk form's viewers. -->
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
-import { Button, ErrorMessage, LoadingText, call } from "frappe-ui"
+import { Button, ErrorMessage, LoadingText, Select, call } from "frappe-ui"
 
 const CAD = /\.(stl|obj|dxf|stp|step|glb)$/i
+const DRAWING = /\.dxf$/i
+const VIEWS = ["Iso", "Front", "Top", "Side"]
 
-const props = defineProps({ documents: { type: Array, default: () => [] } })
+const props = defineProps({
+	documents: { type: Array, default: () => [] },
+	// The method that checks access and returns the preview.
+	preview: { type: String, default: "chatnext_plm.api.cad.get_preview" },
+})
 
-const files = computed(() => props.documents.filter((d) => CAD.test(d.file || "")))
+const files = computed(() => {
+	const found = props.documents.filter((d) => CAD.test(d.file || ""))
+	return [...found.filter((d) => !DRAWING.test(d.file)), ...found.filter((d) => DRAWING.test(d.file))]
+})
+const choices = computed(() => files.value.map((d) => ({ label: d.title || d.name, value: d.name })))
 const open = ref(null)
+const shown = computed(() => files.value.find((d) => d.name === open.value))
+const fileName = computed(() => (shown.value?.file || "").split("/").pop())
+// The named view the camera stands in, or "" after it was turned. Drawings have none.
+const view = ref("")
+const turns = ref(false)
 const busy = ref(false)
 const error = ref("")
 const stage = ref(null)
@@ -26,6 +41,17 @@ function close() {
 	open.value = null
 	busy.value = false
 	error.value = ""
+	turns.value = false
+}
+
+function look(name) {
+	view.value = name
+	release.look(name.toLowerCase())
+}
+
+function turn(degrees) {
+	view.value = ""
+	release.turn(degrees)
 }
 
 async function draw(container, { geometry, drawing, model, summary }) {
@@ -35,7 +61,7 @@ async function draw(container, { geometry, drawing, model, summary }) {
 	}
 	if (model) {
 		await import("../../../chatnext_plm/public/js/cad_3d.bundle.js")
-		return window.chatnext_plm_3d.mount(container, summary.format, model)
+		return window.chatnext_plm_3d.mount(container, summary.format, model, { in_page: true })
 	}
 	// The desk loads this file as a plain script; a bundler takes its CommonJS export instead.
 	const module = await import("../../../chatnext_plm/public/js/cad_viewer.js")
@@ -48,18 +74,21 @@ async function draw(container, { geometry, drawing, model, summary }) {
 	return () => canvas.remove()
 }
 
-async function view(doc) {
+async function show(name) {
 	close()
+	if (!name) return
 	const mine = latest
-	open.value = doc.name
+	open.value = name
 	busy.value = true
 	try {
-		const preview = await call("chatnext_plm.api.cad.get_preview", { document: doc.name })
+		const preview = await call(props.preview, { document: name })
 		await nextTick()
 		if (mine !== latest) return
 		const done = await draw(stage.value, preview)
 		if (mine !== latest) return done?.()
 		release = done
+		turns.value = Boolean(done?.look)
+		view.value = "Iso"
 	} catch (e) {
 		if (mine !== latest) return
 		// The raised error is the last message; any before it are notices, and they carry HTML.
@@ -70,30 +99,44 @@ async function view(doc) {
 	}
 }
 
-watch(() => files.value.map((d) => d.name).join(), close)
+watch(() => files.value.map((d) => d.name + d.file).join(), () => show(files.value[0]?.name), { immediate: true })
 onBeforeUnmount(close)
 </script>
 
 <template>
-	<div v-if="files.length" style="display: flex; flex-direction: column; gap: 8px; width: 100%">
-		<div style="display: flex; flex-wrap: wrap; gap: 8px">
-			<Button
-				v-for="doc in files"
-				:key="doc.name"
-				:label="'View ' + doc.title"
-				:variant="open === doc.name ? 'solid' : 'outline'"
-				iconLeft="lucide-box"
-				@click="view(doc)"
-			/>
-			<Button v-if="open" label="Close view" variant="ghost" @click="close" />
+	<div v-if="files.length" class="viewer">
+		<div class="bar">
+			<template v-if="turns">
+				<Button
+					v-for="name in VIEWS"
+					:key="name"
+					:label="name"
+					:variant="view === name ? 'solid' : 'subtle'"
+					@click="look(name)"
+				/>
+				<Button icon="lucide-rotate-ccw" label="Turn left" tooltip="Turn left" @click="turn(-45)" />
+				<Button icon="lucide-rotate-cw" label="Turn right" tooltip="Turn right" @click="turn(45)" />
+			</template>
+			<div v-if="files.length > 1" class="files">
+				<Select aria-label="File shown" :options="choices" :modelValue="open" @update:modelValue="show" />
+			</div>
+			<span v-else class="file" :title="fileName">{{ fileName }}</span>
 		</div>
-		<LoadingText v-if="busy" text="Loading the model…" />
-		<ErrorMessage :message="error" />
-		<div
-			v-show="open && !error"
-			ref="stage"
-			style="width: 100%; height: min(460px, 60vh); overflow: hidden; border-radius: 12px;
-				border: 1px solid var(--outline-gray-1); background: #fff"
-		></div>
+		<LoadingText v-if="busy" class="note" text="Loading the model…" />
+		<div v-if="error" class="note"><ErrorMessage :message="error" /></div>
+		<div v-show="!error" ref="stage" class="stage" @pointerdown="view = ''"></div>
 	</div>
 </template>
+
+<style scoped>
+.viewer { position: relative; width: 100%; overflow: hidden; border: 1px solid var(--outline-gray-1); border-radius: 12px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 41px; padding: 6px; border-bottom: 1px solid var(--outline-gray-1); }
+.file { margin-left: auto; padding: 0 6px; overflow: hidden; color: var(--ink-gray-5); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.files { margin-left: auto; }
+.note { padding: 12px; }
+.stage { width: 100%; height: min(320px, 50vh); overflow: hidden; background: var(--surface-gray-1); }
+
+@media (max-width: 640px) {
+	.file { display: none; }
+}
+</style>

@@ -112,6 +112,24 @@ def _document_changes(old, new):
     return [dict(readable[name], change=change) for name, change in changed if name in readable]
 
 
+def _models(items):
+    """The CAD files of the changed parts, at the new revision if there is one, that the caller may read."""
+    names = list(dict.fromkeys(i.get("item_revision_to") or i.get("item_revision_from") for i in items))
+    names = [n for n in names if n and frappe.has_permission("PLM Item Revision", "read", doc=n)]
+    links = frappe.get_all(
+        "PLM Document Link", filters={"parent": ["in", names or [""]], "parenttype": "PLM Item Revision"},
+        fields=["parent", "document"])
+    readable = {d["name"]: d for d in frappe.get_list(
+        "PLM Document", filters={"name": ["in", [r["document"] for r in links] or [""]]},
+        fields=["name", "title", "file"])}
+    owners = {}  # a document of several parts is offered once
+    for name in names:
+        for r in links:
+            if r["parent"] == name and r["document"] in readable:
+                owners.setdefault(r["document"], name)
+    return [dict(readable[d], title="%s · %s" % (name, readable[d]["title"])) for d, name in owners.items()]
+
+
 @frappe.whitelist()
 def get_eco_review(eco):
     """ECO, affected items with their differences, approvals. Read-only."""
@@ -133,6 +151,7 @@ def get_eco_review(eco):
                     effective=persona.short_date(doc.get("effective_date"), today_date()),
                     raised_by=_full_name(doc.get("requested_by") or doc.get("owner"))),
         "items": items,
+        "documents": _models(items),
         "bom_rows": _bom_rows(items),
         "impact": impact_logic.impact_table(doc.get("impact_json")),
         "approvals": asked,

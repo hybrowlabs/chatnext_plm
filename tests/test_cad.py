@@ -256,19 +256,24 @@ class TestPreviewApi(unittest.TestCase):
         _forget_extensions()
         guard = types.ModuleType("chatnext_plm.api.guard")
         guard.require_roles = lambda *roles: None
-        files = types.ModuleType("chatnext_plm.integration.cad_files")
-        files.read_version_file = lambda *a: self.data
         package = importlib.import_module("chatnext_plm.integration")
         self.real_files = package.__dict__.get("cad_files")
-        package.cad_files = files
-        stubs = {"frappe": frappe, guard.__name__: guard, files.__name__: files}
-        self.saved = {name: sys.modules.get(name) for name in [*stubs, "chatnext_plm.api.cad"]}
+        stubs = {"frappe": frappe, guard.__name__: guard}
+        fresh = ["chatnext_plm.integration.cad_files", "chatnext_plm.integration.download_log",
+                 "chatnext_plm.api.cad"]
+        self.saved = {name: sys.modules.get(name) for name in [*stubs, *fresh]}
         sys.modules.update(stubs)
-        sys.modules.pop("chatnext_plm.api.cad", None)
+        for name in fresh:
+            sys.modules.pop(name, None)
+            # `from package import module` reads the attribute first.
+            vars(package).pop(name.rsplit(".", 1)[1], None)
+        files = importlib.import_module("chatnext_plm.integration.cad_files")
+        files.read_version_file = lambda *a: self.data
         self.api = importlib.import_module("chatnext_plm.api.cad")
 
     def tearDown(self):
         package = sys.modules["chatnext_plm.integration"]
+        vars(package).pop("download_log")
         if self.real_files:
             package.cad_files = self.real_files
         else:

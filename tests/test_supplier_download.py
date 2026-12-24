@@ -4,6 +4,7 @@
 import types
 import unittest
 
+from chatnext_plm.demo import model
 from tests.fake_frappe import FrappeTest, Row
 
 
@@ -72,6 +73,57 @@ class TestSupplierDownload(FrappeTest):
     def test_refuses_another_suppliers_share(self):
         self.frappe.session.user = "other@example.com"
         self.refused()
+
+
+class TestSupplierModel(TestSupplierDownload):
+    """The same refusals, for the model view: ``refused`` asks get_preview instead."""
+
+    def setUp(self):
+        super().setUp()
+        self.content = model.bracket_glb()
+        self.share_file("/private/files/bracket-b.glb")
+        file = types.SimpleNamespace(owner="eng@example.com", file_size=9,
+                                     get_content=lambda encodings=None: self.content)
+        logs = self.frappe.get_doc
+        self.frappe.get_doc = lambda doctype, name=None: file if doctype == "File" else logs(doctype)
+
+    def share_file(self, url):
+        self.document["file"] = url
+        self.frappe.tables["File"][0]["file_url"] = url
+        self.frappe.tables["PLM Document Version"] = [
+            {"parent": "D1", "parenttype": "PLM Document", "version": v, "file": f,
+             "checked_in_by": "eng@example.com"} for v, f in ((1, "/private/files/old.glb"), (2, url))]
+
+    def refused(self, document="D1"):
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_preview(document)
+        self.assertEqual(self.logged, [])
+
+    def test_a_model_is_read_through_the_logged_supplier_download(self):
+        preview = self.api.get_preview("D1")
+        self.assertEqual(preview["summary"]["format"], "GLB")
+        self.assertEqual(preview["model"], "/api/method/chatnext_plm.api.supplier.download?document=D1")
+        self.assertEqual(self.logged, [])  # nothing left the server yet
+        self.api.download("D1")
+        self.assertEqual([r["share"] for r in self.logged], ["S1"])
+
+    def test_a_flat_drawing_leaves_at_once_and_is_logged_with_the_share(self):
+        self.share_file("/private/files/plate.dxf")
+        self.content = b"0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n5\n21\n3\n0\nENDSEC\n0\nEOF\n"
+        self.assertIn("LINE", self.api.get_preview("D1")["drawing"])
+        self.assertEqual([(r["share"], r["version"]) for r in self.logged], [("S1", 2)])
+
+    def test_refuses_when_no_version_row_holds_the_shared_file(self):
+        self.frappe.tables["PLM Document Version"].pop()
+        self.refused()
+
+    def test_only_a_supplier_may_ask(self):
+        self.frappe.roles = ["PLM Engineer"]
+        self.refused()
+
+    # What only concerns the plain download runs in the parent class.
+    test_sends_the_current_file = None
+    test_each_download_is_logged_and_kept_even_for_a_get_request = None
 
 
 if __name__ == "__main__":
