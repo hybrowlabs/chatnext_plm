@@ -197,7 +197,7 @@ Open an issue, then a small pull request from a branch (or your fork). Tests com
     .venv/bin/pip install -r requirements-dev.txt
     PYTHON=.venv/bin/python sh scripts/check.sh
 
-It runs the tests and fails below 70% line coverage. After editing
+It lints for errors, runs the tests and fails below 70% line coverage. After editing
 `chatnext_plm/logic/studio_pages.py`, run `python3 scripts/build_studio.py`.
 Use synthetic data only and commit no secrets.
 

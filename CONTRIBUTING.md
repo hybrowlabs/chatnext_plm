@@ -15,12 +15,17 @@ Say in the PR what failed before the change.
 - The stub does not imitate real permissions, the database or Workflow. List what
   still needs a bench in the PR; see `tests/README.md`.
 
+## Roadmap
+
+Every PR adds `docs/progress/<issue>.md`, one line `M<n>: what changed`, and updates the milestone
+and backlog statuses it changes in `docs/04-roadmap.md`. One file per issue avoids merge conflicts.
+
 ## Before opening a PR
 
     pip install -r requirements-dev.txt
     sh scripts/check.sh
 
-It runs the suite and fails if line coverage drops below 70%.
+It lints for errors with ruff, runs the suite and fails if line coverage drops below 70%.
 
 ## Screenshots in the README
 

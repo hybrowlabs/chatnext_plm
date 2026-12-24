@@ -21,3 +21,7 @@ name = "chatnext_plm"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# Error checks only: syntax errors, unused or undefined names, duplicate definitions.
+[tool.ruff.lint]
+select = ["E9", "F"]
