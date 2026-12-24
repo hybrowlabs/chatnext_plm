@@ -51,7 +51,7 @@ The home page of a read-only stakeholder:
 | CAD | Summary and in-browser view of STL, OBJ, DXF, STEP and GLB ([details](docs/09-cad.md)) |
 | ERPNext | Release sync to Item and BOM, retry and drift check, adoption of existing records |
 | Personas | A Workspace and a Frappe Studio home page for each of nine roles |
-| Reports | PLM ECO History, PLM Open ECOs, PLM Aging Approvals, PLM Superseded BOM Work Orders, PLM Where Used, PLM BOM Compare |
+| Reports | PLM ECO History, PLM Open ECOs, PLM Aging Approvals, PLM Superseded BOM Work Orders, PLM Outdated Supplier Shares, PLM Where Used, PLM BOM Compare |
 
 ## Architecture
 

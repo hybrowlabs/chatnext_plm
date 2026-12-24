@@ -19,7 +19,7 @@
 - **Suppliers** see only Released documents shared with them.
 
 ## Reports
-PLM ECO History (audit), PLM Open ECOs, PLM Aging Approvals (one line per pending approval, counted from submission), PLM Superseded BOM Work Orders (open Work Orders still on an obsolete BOM), PLM Where Used, PLM BOM Compare.
+PLM ECO History (audit), PLM Open ECOs, PLM Aging Approvals (one line per pending approval, counted from submission), PLM Superseded BOM Work Orders (open Work Orders still on an obsolete BOM), PLM Outdated Supplier Shares (suppliers who were given an earlier revision and not the current one; they no longer see the part until it is shared again), PLM Where Used, PLM BOM Compare.
 
 PLM Superseded BOM Work Orders reads ERPNext Work Orders, so the user also needs an ERPNext role that can read them (for example Manufacturing User).
 
