@@ -377,6 +377,8 @@ CONFIRM = "Confirm I have rev {{ dataItem.revision }}"
 # What waits on the page a menu item opens, as text; empty when nothing does.
 COUNT = ("{{ counts.data?.[dataItem.key] > 99 ? '99+' : "
          "String(counts.data?.[dataItem.key] || '') }}")
+UNREAD = COUNT.replace("[dataItem.key]", "notifications")
+OPEN_NOTIFICATIONS = "window.location.assign('/%s/notifications')" % APP
 PARTS_ITEM = "nav.data?.find((i) => i.key === 'plm-item-revision')"
 TO_CONFIRM = "parts.data?.find((p) => p.to_confirm)"
 SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
@@ -962,7 +964,11 @@ class _Page:
             visibilityCondition="%s && nav.data[0].key !== 'viewer'" % PARTS_ITEM)
         error = self.text("Could not load the menu. Reload the page to try again.", "text-sm",
                           "var(--ink-red-5)", visibilityCondition="nav.error")
-        scroll = self.box([search, links, error], gap="2px", flex="1 1 0", minHeight="0px",
+        messages = self.block(
+            "SidebarItem", {"label": "Notifications", "icon": "lucide-bell", "suffix": UNREAD,
+                            "active": current == "notifications"},
+            componentEvents=self.on_click(OPEN_NOTIFICATIONS))
+        scroll = self.box([search, messages, links, error], gap="2px", flex="1 1 0", minHeight="0px",
                           overflowY="auto", overflowX="hidden", padding="4px 8px")
         sign_out = self.block("SidebarItem", {"label": "Sign out", "icon": "lucide-log-out"},
                               componentEvents=self.on_click(SIGN_OUT))
@@ -1043,7 +1049,7 @@ class _Page:
             "visibilityCondition": "nav.data?.some((i) => i.key === 'library')"}))
 
     def account_menu(self):
-        """On phones the side bar is off, so the user's initials hold the way out."""
+        """On phones the side bar is off: the user's initials hold its head and its foot."""
         initials = ("{{ (whoami.data?.full_name || '').split(' ').map((w) => w[0]).join('')"
                     ".slice(0, 2).toUpperCase() }}")
         trigger = self.block("Button", {"label": initials, "variant": "subtle",
@@ -1051,7 +1057,10 @@ class _Page:
                                         "icon": "{{ whoami.data?.full_name ? '' : 'lucide-user' }}",
                                         "ariaLabel": "Account"}, {"borderRadius": "999px"})
         return self.popover("account", trigger,
-                            [self.button("Sign out", "ghost", SIGN_OUT)])
+                            [self.button("{{ 'Notifications' + (counts.data?.notifications "
+                                         "? ' (' + (%s) + ')' : '') }}" % UNREAD[3:-3],
+                                         "ghost", OPEN_NOTIFICATIONS),
+                             self.button("Sign out", "ghost", SIGN_OUT)])
 
     def more_menu(self, actions, everywhere=False):
         """The header actions that are not the main one; on phones unless everywhere."""
@@ -1155,12 +1164,12 @@ class _Page:
             [("From → to", "14rem", [_cell(
                 "text", "{{ [dataItem.item_revision_from || dataItem.bom_from, "
                         "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}")]),
-             ("Change", "14rem", [_cell("text", "{{ dataItem.change_description }}",
+             ("Change", "minmax(0, 1fr)", [_cell("text", "{{ dataItem.change_description }}",
                                         condition="dataItem.change_description")]),
-             ("Documents", "14rem", [_cell(
+             ("Documents", "minmax(0, 1fr)", [_cell(
                  "text", "{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join(', ') }}",
                  condition="dataItem.documents?.length > 0")])],
-            "No item is affected",
+            "No item is affected", grow=True,
             opens="if (dataItem.item_revision_to) { %s }" % _open_part("item_revision_to")))
         table = _table(
             "review", "BOM changes, quantity per unit made",
@@ -1174,12 +1183,12 @@ class _Page:
                                      "{{ dataItem.status === 'Same' ? 'gray' : "
                                      "dataItem.status === 'Removed' ? 'red' : "
                                      "dataItem.status === 'Added' ? 'green' : 'amber' }}")]),
-             ("Also", "10rem", [_cell("text", "{{ dataItem.detail }}")])],
-            "No line to show")
+             ("Also", "minmax(0, 1fr)", [_cell("text", "{{ dataItem.detail }}")])],
+            "No line to show", grow=True)
         lines = self.listing(dict(table, key="key"))
         lines["children"].insert(1, self.tabs("show", CHANGE_FILTERS))  # under the heading
         lines["visibilityCondition"] = "review.data?.bom_rows?.length"
-        approvals = self.listing(_table(
+        approvals = self.listing(dict(_table(
             "review", "Approvals", "review.data?.approvals",
             [("Approver", "10rem", [
                 _cell("text", "{{ dataItem.user_name || dataItem.approver_role }}"),
@@ -1188,7 +1197,7 @@ class _Page:
                  "badge", "{{ dataItem.decision }}",
                  "{{ dataItem.decision === 'Approved' ? 'green' : "
                  "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")])],
-            "No approval was asked for", grow=True))
+            "No approval was asked for", grow=True), padding="8px"))
         comment = self.block(
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}},
@@ -1347,7 +1356,8 @@ class _Page:
                            visibilityCondition="document.data?.can_check_out")
         cancel = self.button("Cancel check-out", "subtle", _document_call("undo_check_out"),
                              visibilityCondition="document.data?.can_check_in")
-        return (self.crumbs(PARTS_CRUMB, ("document.data?.title || route.params.name", "route.path")),
+        return (self.crumbs(("'Documents'", "'/documents'"),
+                            ("document.data?.title || route.params.name", "route.path")),
                 [cancel, take])
 
     def document_body(self):
@@ -1873,7 +1883,9 @@ class _Page:
             return self.block("Badge", {"label": value, "theme": argument, "variant": "subtle"},
                               **extra)
         if kind == "link":
-            return self.button(value, "ghost", argument, size="sm", **extra)
+            # A long name is cut short instead of running over the next column.
+            return self.button(value, "ghost", argument, size="sm",
+                               baseStyles={"maxWidth": "100%"}, **extra)
         if kind == "strong":
             return self.text(value, "text-sm", INK, styles={"fontWeight": "500"}, **extra)
         return self.text(value, "text-sm", MUTED, **extra)
@@ -2029,12 +2041,13 @@ class _Page:
                         borderRadius="8px", **alone)
 
     def split(self, main, aside):
-        """A main column with a narrower one beside it. On phones they stack."""
+        """A main column with a narrower one beside it, or below it where both do not fit."""
         column = {"mobileStyles": {"flex": "0 0 auto", "width": "100%"}}
         return self.box(
-            [self.box(main, gap="24px", extra=column, flex="1 1 0", minWidth="0px"),
-             self.box(aside, gap="24px", extra=column, flex="0 0 20rem", width="20rem")],
-            direction="row", gap="28px", alignItems="flex-start",
+            # Side by side the main column takes the spare room; wrapped, each fills its line.
+            [self.box(main, gap="24px", extra=column, flex="999 1 40rem", minWidth="0px"),
+             self.box(aside, gap="24px", extra=column, flex="1 1 20rem", minWidth="0px")],
+            direction="row", gap="28px", alignItems="flex-start", flexWrap="wrap",
             extra={"mobileStyles": {"flexDirection": "column"}})
 
     def tree(self, key, heading, spec):
@@ -2063,8 +2076,12 @@ class _Page:
                           menu=actions[1:])
 
     def shell(self, current, heading, body, actions=(), title=None, menu=()):
-        """Side bar, then the page header with the page's actions above the body."""
+        """Side bar, then the page header with the page's actions above the body.
+
+        current is the key of the menu entry to mark: a record's page marks its list.
+        """
         narrow = {"mobileStyles": {"padding": "16px 12px"}}
+        is_list = title is None and current in LIBRARY_PAGES
         title = title or self.text(heading, "text-xl", styles={"fontWeight": "600"})
         # On phones the main action is at the foot and the others are in a menu.
         # An action already hidden there is one the page places for phones itself.
@@ -2084,7 +2101,7 @@ class _Page:
                          direction="row", alignItems="center", width="auto",
                          extra={"mobileStyles": {"margin": "0 0 0 auto"}})
         header = [title, buttons, menus]
-        if current in LIBRARY_PAGES:
+        if is_list:
             body = [self.library_row(current), *body]
         main = [
             self.block("header", children=header, mobileStyles={"padding": "8px 12px"}, styles={
@@ -2126,7 +2143,7 @@ def _page_record(who):
 def _part_record():
     page = _Page()
     crumbs, actions = page.part_header()
-    blocks = page.shell("part", "Part", page.part_body(), actions, crumbs)
+    blocks = page.shell("plm-item-revision", "Part", page.part_body(), actions, crumbs)
     return _record(
         "Part", "plm-part", "/part/:name", blocks,
         {"part": ("engineer.get_part", {"name": "{{ route.params.name }}"}),
@@ -2137,7 +2154,7 @@ def _part_record():
 def _compare_record():
     page = _Page()
     crumbs = page.crumbs(PARTS_CRUMB, _part_crumb("route.params.name"), ("'Compare BOM'", "route.path"))
-    blocks = page.shell("part", "Compare BOM", page.compare_body(), title=crumbs)
+    blocks = page.shell("plm-item-revision", "Compare BOM", page.compare_body(), title=crumbs)
     return _record(
         "Compare", "plm-compare", "/compare/:name", blocks,
         {"compare": ("engineer.get_compare", {"item_revision": "{{ route.params.name }}"})},
@@ -2260,7 +2277,7 @@ def _work_orders_record():
 def _new_change_record():
     page = _Page()
     crumbs, actions = page.new_change_header()
-    blocks = page.shell("engineer", "Raise change",
+    blocks = page.shell("plm-eco", "Raise change",
                         page.new_change_body(), actions, crumbs)
     return _record(
         "New change", "plm-new-change", "/new-change/:name", blocks,
@@ -2283,7 +2300,7 @@ def _parts_record():
 def _new_part_record():
     page = _Page()
     crumbs, actions = page.new_part_header()
-    blocks = page.shell("engineer", "New part",
+    blocks = page.shell("plm-item-revision", "New part",
                         page.new_part_body(), actions, crumbs)
     return _record(
         "New part", "plm-new-part", "/new-part", blocks,
@@ -2298,7 +2315,7 @@ def _bom_editor_record():
     crumbs = page.crumbs(PARTS_CRUMB,
                          _part_crumb("part.data?.part?.part_number || route.params.name"),
                          ("'BOM'", "route.path"))
-    blocks = page.shell("engineer", "Edit BOM",
+    blocks = page.shell("plm-item-revision", "Edit BOM",
                         page.bom_editor_body(), title=crumbs)
     return _record(
         "BOM editor", "plm-bom-editor", "/bom/:name", blocks,
@@ -2313,7 +2330,7 @@ def _bom_editor_record():
 def _document_record():
     page = _Page()
     crumbs, actions = page.document_header()
-    blocks = page.shell("engineer", "Check-in",
+    blocks = page.shell("plm-document", "Check-in",
                         page.document_body(), actions, crumbs)
     return _record(
         "Document check-in", "plm-document-check-in", "/document/:name", blocks,
@@ -2323,7 +2340,7 @@ def _document_record():
 def _edit_part_record():
     page = _Page()
     crumbs, actions = page.edit_part_header()
-    blocks = page.shell("engineer", "Edit part",
+    blocks = page.shell("plm-item-revision", "Edit part",
                         page.edit_part_body(), actions, crumbs)
     return _record("Edit part", "plm-edit-part", "/edit-part/:name", blocks, {}, [])
 
@@ -2331,7 +2348,7 @@ def _edit_part_record():
 def _add_document_record():
     page = _Page()
     crumbs, actions = page.add_document_header()
-    blocks = page.shell("engineer", "Add document",
+    blocks = page.shell("plm-item-revision", "Add document",
                         page.add_document_body(), actions, crumbs)
     return _record(
         "Add document", "plm-add-document", "/add-document/:name", blocks, {},
@@ -2342,7 +2359,7 @@ def _add_document_record():
 def _change_record():
     page = _Page()
     crumbs, actions = page.change_header()
-    blocks = page.shell("engineer", "Change",
+    blocks = page.shell("plm-eco", "Change",
                         page.change_body(), actions, crumbs)
     return _record(
         "Change", "plm-change", "/change/:name", blocks,
@@ -2356,6 +2373,27 @@ def _changes_record():
     return _record("Changes", "plm-changes", "/changes", blocks,
                    {"changes": ("common.get_changes", None),
                     "requests": ("common.get_requests", None)}, [])
+
+
+def _notifications_record():
+    page = _Page()
+    read = "call('%scommon.mark_notifications_read'%%s)" % API
+    # The row opens its record even when it could not be marked.
+    table = _table(
+        "messages", "", "messages.data",
+        [("Message", "24rem", [_cell("text", "{{ dataItem.text }}")]),
+         ("When", "8rem", [_cell("text", "{{ dataItem.when }}")]),
+         ("", "5rem", [_cell("badge", "New", "blue", "dataItem.unread")])],
+        "No notifications yet", grow=True,
+        opens=read % ", {name: item.name}" + ".finally(() => { if (item.route) "
+              "{ window.location.assign(item.route) } else { messages.reload()%s } })" % _refresh(()))
+    done = page.button(
+        "Mark all as read", "outline", _call("common.mark_notifications_read", "{}",
+                                             "All marked as read", ("messages",)),
+        visibilityCondition="messages.data?.some((m) => m.unread)")
+    blocks = page.shell("notifications", "Notifications", [page.listing(table)], [done])
+    return _record("Notifications", "plm-notifications", "/notifications", blocks,
+                   {"messages": ("common.get_notifications", None)}, [])
 
 
 def _documents_record():
@@ -2489,7 +2527,8 @@ def files():
             _share_record(), _checkouts_record(), _shares_record(),
             _impact_record(), _work_orders_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
-            _compare_record(), _changes_record(), _sync_log_record(), _documents_record()] + [
+            _compare_record(), _changes_record(), _sync_log_record(), _documents_record(),
+            _notifications_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: _stamped(path, record) for path, record in records.items()}

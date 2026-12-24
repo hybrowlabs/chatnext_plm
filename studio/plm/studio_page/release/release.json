@@ -18,7 +18,7 @@
      },
      "children": [
       {
-       "componentId": "SidebarHeader-99",
+       "componentId": "SidebarHeader-100",
        "componentName": "SidebarHeader",
        "componentProps": {
         "menuItems": "{{ [{ label: 'Sign out', icon: 'lucide-log-out', onClick: () => call('logout').then(() => window.location.assign('/login')) }] }}",
@@ -46,14 +46,14 @@
               "height": "16px",
               "width": "16px"
              },
-             "componentId": "Icon-97",
+             "componentId": "Icon-98",
              "componentName": "Icon",
              "componentProps": {
               "icon": "lucide-layers"
              }
             }
            ],
-           "componentId": "div-98",
+           "componentId": "div-99",
            "componentName": "div",
            "originalElement": "div"
           }
@@ -83,13 +83,30 @@
            "script": "window.location.assign(nav.data?.find((i) => i.key === 'plm-item-revision').route)"
           }
          },
-         "componentId": "SidebarItem-105",
+         "componentId": "SidebarItem-106",
          "componentName": "SidebarItem",
          "componentProps": {
           "icon": "lucide-search",
           "label": "Search"
          },
          "visibilityCondition": "nav.data?.find((i) => i.key === 'plm-item-revision') && nav.data[0].key !== 'viewer'"
+        },
+        {
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "window.location.assign('/plm/notifications')"
+          }
+         },
+         "componentId": "SidebarItem-108",
+         "componentName": "SidebarItem",
+         "componentProps": {
+          "active": false,
+          "icon": "lucide-bell",
+          "label": "Notifications",
+          "suffix": "{{ counts.data?.notifications > 99 ? '99+' : String(counts.data?.notifications || '') }}"
+         }
         },
         {
          "baseStyles": {
@@ -117,7 +134,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-5)"
                },
-               "componentId": "TextBlock-100",
+               "componentId": "TextBlock-101",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-base",
@@ -125,7 +142,7 @@
                }
               }
              ],
-             "componentId": "SidebarLabel-101",
+             "componentId": "SidebarLabel-102",
              "componentName": "SidebarLabel",
              "visibilityCondition": "dataItem.heading"
             },
@@ -137,7 +154,7 @@
                "script": "window.location.assign(dataItem.route)"
               }
              },
-             "componentId": "SidebarItem-102",
+             "componentId": "SidebarItem-103",
              "componentName": "SidebarItem",
              "componentProps": {
               "active": "{{ dataItem.key === 'manager' }}",
@@ -147,12 +164,12 @@
              }
             }
            ],
-           "componentId": "div-103",
+           "componentId": "div-104",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "Repeater-104",
+         "componentId": "Repeater-105",
          "componentName": "Repeater",
          "componentProps": {
           "data": "{{ (nav.data || []).filter((i) => !i.tab_only) || [] }}",
@@ -164,7 +181,7 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-106",
+         "componentId": "TextBlock-107",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -173,7 +190,7 @@
          "visibilityCondition": "nav.error"
         }
        ],
-       "componentId": "div-107",
+       "componentId": "div-109",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -195,7 +212,7 @@
            "script": "call('logout').then(() => window.location.assign('/login'))"
           }
          },
-         "componentId": "SidebarItem-108",
+         "componentId": "SidebarItem-110",
          "componentName": "SidebarItem",
          "componentProps": {
           "icon": "lucide-log-out",
@@ -203,16 +220,16 @@
          }
         },
         {
-         "componentId": "SidebarCollapseToggle-109",
+         "componentId": "SidebarCollapseToggle-111",
          "componentName": "SidebarCollapseToggle"
         }
        ],
-       "componentId": "div-110",
+       "componentId": "div-112",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "Sidebar-111",
+     "componentId": "Sidebar-113",
      "componentName": "Sidebar",
      "componentProps": {
       "width": "220px"
@@ -280,7 +297,7 @@
                 "height": "20px",
                 "width": "20px"
                },
-               "componentId": "Icon-112",
+               "componentId": "Icon-114",
                "componentName": "Icon",
                "componentProps": {
                 "icon": "{{ dataItem.icon }}"
@@ -298,7 +315,7 @@
                 "textAlign": "center",
                 "top": "-6px"
                },
-               "componentId": "TextBlock-115",
+               "componentId": "TextBlock-117",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-xs",
@@ -307,7 +324,7 @@
                "visibilityCondition": "counts.data?.[dataItem.key]"
               }
              ],
-             "componentId": "div-116",
+             "componentId": "div-118",
              "componentName": "div",
              "originalElement": "div"
             },
@@ -316,7 +333,7 @@
               "color": "{{ dataItem.key === 'manager' || dataItem.covers?.includes('manager') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
               "whiteSpace": "nowrap"
              },
-             "componentId": "TextBlock-113",
+             "componentId": "TextBlock-115",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-xs",
@@ -324,7 +341,7 @@
              }
             }
            ],
-           "componentId": "div-117",
+           "componentId": "div-119",
            "componentName": "div",
            "originalElement": "div"
           }
@@ -336,7 +353,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-114",
+         "componentId": "Button-116",
          "componentName": "Button",
          "componentProps": {
           "label": "{{ dataItem.label }}",
@@ -345,7 +362,7 @@
          }
         }
        ],
-       "componentId": "Repeater-118",
+       "componentId": "Repeater-120",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ (nav.data || []).filter((i) => !i.no_tab) || [] }}",
@@ -353,7 +370,7 @@
        }
       }
      ],
-     "componentId": "div-119",
+     "componentId": "div-121",
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
@@ -463,7 +480,7 @@
            "blockName": "account",
            "children": [
             {
-             "componentId": "Popover-92",
+             "componentId": "Popover-93",
              "componentName": "Popover",
              "componentProps": {
               "align": "end",
@@ -491,10 +508,26 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "call('logout').then(() => window.location.assign('/login'))"
+                     "script": "window.location.assign('/plm/notifications')"
                     }
                    },
                    "componentId": "Button-90",
+                   "componentName": "Button",
+                   "componentProps": {
+                    "label": "{{ 'Notifications' + (counts.data?.notifications ? ' (' + (counts.data?.notifications > 99 ? '99+' : String(counts.data?.notifications || '')) + ')' : '') }}",
+                    "size": "md",
+                    "variant": "ghost"
+                   }
+                  },
+                  {
+                   "componentEvents": {
+                    "click": {
+                     "action": "Run Script",
+                     "event": "click",
+                     "script": "call('logout').then(() => window.location.assign('/login'))"
+                    }
+                   },
+                   "componentId": "Button-91",
                    "componentName": "Button",
                    "componentProps": {
                     "label": "Sign out",
@@ -503,7 +536,7 @@
                    }
                   }
                  ],
-                 "componentId": "div-91",
+                 "componentId": "div-92",
                  "componentName": "div",
                  "originalElement": "div"
                 }
@@ -531,7 +564,7 @@
              }
             }
            ],
-           "componentId": "div-93",
+           "componentId": "div-94",
            "componentName": "div",
            "mobileStyles": {
             "display": "flex"
@@ -539,7 +572,7 @@
            "originalElement": "div"
           }
          ],
-         "componentId": "div-94",
+         "componentId": "div-95",
          "componentName": "div",
          "mobileStyles": {
           "margin": "0 0 0 auto"
@@ -547,7 +580,7 @@
          "originalElement": "div"
         }
        ],
-       "componentId": "header-95",
+       "componentId": "header-96",
        "componentName": "header",
        "mobileStyles": {
         "padding": "8px 12px"
@@ -648,6 +681,7 @@
           "alignItems": "flex-start",
           "display": "flex",
           "flexDirection": "row",
+          "flexWrap": "wrap",
           "gap": "28px",
           "width": "100%"
          },
@@ -655,7 +689,7 @@
           {
            "baseStyles": {
             "display": "flex",
-            "flex": "1 1 0",
+            "flex": "999 1 40rem",
             "flexDirection": "column",
             "gap": "24px",
             "minWidth": "0px",
@@ -965,10 +999,11 @@
           {
            "baseStyles": {
             "display": "flex",
-            "flex": "0 0 20rem",
+            "flex": "1 1 20rem",
             "flexDirection": "column",
             "gap": "24px",
-            "width": "20rem"
+            "minWidth": "0px",
+            "width": "100%"
            },
            "children": [
             {
@@ -1633,7 +1668,7 @@
          "visibilityCondition": "preview.data && !['Released', 'Rejected', 'Cancelled'].includes(preview.data.state)"
         }
        ],
-       "componentId": "div-96",
+       "componentId": "div-97",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -1641,7 +1676,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-120",
+     "componentId": "div-122",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "56px"
@@ -1660,7 +1695,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:15.101653",
+ "modified": "2027-02-28 00:00:17.366073",
  "name": "release",
  "page_name": "plm-release",
  "page_title": "Release",
