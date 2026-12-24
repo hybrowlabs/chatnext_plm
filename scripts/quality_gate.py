@@ -30,6 +30,17 @@ def _name(node):
     return ""
 
 
+def _built_from_text(node):
+    """A message put together from a literal with +, % or .format."""
+    if isinstance(node, ast.BinOp):
+        return _built_from_text(node.left) or _built_from_text(node.right)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        # "<br>".join(...) is left out: its parts are translated where they are made.
+        return node.func.attr == "format" and _built_from_text(node.func.value)
+    return isinstance(node, ast.JoinedStr) or (
+        isinstance(node, ast.Constant) and isinstance(node.value, str))
+
+
 def _rules(call):
     name, first = _name(call.func), call.args[0] if call.args else None
     literal = isinstance(first, ast.Constant) and isinstance(first.value, str)
@@ -42,7 +53,7 @@ def _rules(call):
         yield "guest"
     if name in ("eval", "exec"):
         yield "eval"
-    if name in ("frappe.throw", "frappe.msgprint") and (literal or isinstance(first, ast.JoinedStr)):
+    if name in ("frappe.throw", "frappe.msgprint") and _built_from_text(first):
         yield "untranslated"
     if name in TRANSLATORS and isinstance(first, ast.JoinedStr):
         yield "fstring-translation"

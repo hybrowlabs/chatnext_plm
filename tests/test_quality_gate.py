@@ -24,6 +24,10 @@ class TestQualityGate(unittest.TestCase):
             ('frappe.throw("No")', "untranslated"),
             ('frappe.msgprint(f"No {x}")', "untranslated"),
             ('_(f"No {x}")', "fstring-translation"),
+            ('frappe.throw("Role " + role)', "untranslated"),
+            ('frappe.throw("Roles: " + ", ".join(roles))', "untranslated"),
+            ('frappe.throw("Row {0}".format(i))', "untranslated"),
+            ('frappe.throw("Row %s" % i)', "untranslated"),
         ):
             with self.subTest(source=source):
                 self.assertEqual(rules(source), [rule])

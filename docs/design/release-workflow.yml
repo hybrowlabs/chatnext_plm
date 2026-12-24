@@ -45,7 +45,8 @@ jobs:
         with:
           path: chatnext_plm
           fetch-depth: 0
-          token: ${{ secrets.CI_PUSH_TOKEN }}
+          # No token is left in .git/config while third-party code runs.
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
@@ -91,11 +92,17 @@ jobs:
             sh -c 'cd /home/frappe/ci/frappe-bench && sh apps/chatnext_plm/scripts/bench_check.sh'
       - name: Tag and publish
         working-directory: chatnext_plm
+        env:
+          CI_PUSH_TOKEN: ${{ secrets.CI_PUSH_TOKEN }}
         run: |
           git config user.name "release job"
           git config user.email "release@example.com"
-          version=$(python3 scripts/release.py --write | sed -n 's/^version=//p')
+          # A failure here stops the step; in a pipe it would be hidden.
+          plan=$(python3 scripts/release.py --write)
+          version=$(printf '%s\n' "$plan" | sed -n 's/^version=//p')
+          [ -n "$version" ]
           git tag "v$version" HEAD
           git commit -am "Release $version"
-          git push origin "v$version"
-          git push --force origin HEAD:refs/heads/release
+          auth=$(printf 'x-access-token:%s' "$CI_PUSH_TOKEN" | base64 -w0)
+          git -c http.extraHeader="Authorization: Basic $auth" \
+            push --atomic origin "v$version" +HEAD:refs/heads/release
