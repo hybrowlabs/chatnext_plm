@@ -224,8 +224,8 @@ class TestPortalData(FrappeTest):
 
     def test_approver_sees_which_bom_lines_change(self):
         self.assertEqual(self.queue_with_boms(), "\n".join([
-            "BOM-1 → BOM-2", "Added Nut: qty 1.5", "Removed Washer: qty 4",
-            "Changed Screw: qty 4 → 6"]))
+            "BOM-1 → BOM-2", "Added Nut: qty per unit 1.5", "Removed Washer: qty per unit 4",
+            "Changed Screw: qty per unit 4 → 6"]))
 
     def test_bom_lines_are_hidden_from_who_cannot_read_the_bom(self):
         self.frappe.denied = {("PLM BOM", "read")}
