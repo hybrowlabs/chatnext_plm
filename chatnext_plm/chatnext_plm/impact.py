@@ -54,6 +54,7 @@ def collect_impact(eco):
 		else []
 	)
 	result = impact_logic.build_impact(codes, work_orders, bins, components, boms)
+	result["item_count"] = len(rows)  # a new part has no ERPNext item code to count yet
 	result["extensions"] = extensions.impact_sections(eco)
 	return result
 

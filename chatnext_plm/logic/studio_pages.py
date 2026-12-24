@@ -12,7 +12,7 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-18 00:00:00.000000"
+MODIFIED = "2027-01-20 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -624,6 +624,9 @@ class _Page:
                       self.button("Save as draft", "outline", _raise_change(0))],
                      direction="row", flexWrap="wrap"),
         ], extra={"visibilityCondition": "options.data?.can_raise"})
+        untyped = self.text(
+            "No change type exists. Ask a PLM Manager to add one.", color=MUTED,
+            visibilityCondition="options.data?.can_raise && !options.data.types.length")
         already = self.box([
             self.text("This revision is already on {{ options.data?.open_change }}."),
             self.button("Open that change", "solid",
@@ -635,7 +638,7 @@ class _Page:
                                 "&& !options.data.open_change")
         failed = self.load_error("options",
                                  "Could not load this part. It may not exist, or you may not see it.")
-        return [back, failed, head, already, frozen, form]
+        return [back, failed, head, already, frozen, untyped, form]
 
     def change_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -674,6 +677,8 @@ class _Page:
             "{{ dataItem.user || dataItem.approver_role }}",
             "{{ dataItem.decision }}{{ dataItem.comment ? ' · ' + dataItem.comment : '' }}",
             "Not submitted yet"))
+        for listing in (items, approvals):  # one message is enough when the change does not load
+            listing["visibilityCondition"] = "!change.error"
         return [actions, failed, head, items, approvals]
 
     def differences(self):
