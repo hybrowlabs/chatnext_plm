@@ -373,7 +373,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "selected.value = parts.data?.find((p) => !p.acknowledged).name"
+             "script": "picked.value = parts.data?.find((p) => !p.acknowledged).name"
             }
            },
            "componentId": "Button-1",
@@ -383,7 +383,7 @@
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "!selected && parts.data?.find((p) => !p.acknowledged)"
+           "visibilityCondition": "!picked && parts.data?.find((p) => !p.acknowledged)"
           }
          ],
          "componentId": "div-53",
@@ -684,7 +684,7 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "selected.value = item.name"
+                     "script": "picked.value = item.name"
                     }
                    },
                    "componentId": "ListRow-22",
@@ -776,7 +776,7 @@
          "componentId": "div-32",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "!selected"
+         "visibilityCondition": "!picked"
         },
         {
          "baseStyles": {
@@ -791,7 +791,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "selected.value = ''"
+             "script": "picked.value = ''"
             }
            },
            "componentId": "Button-31",
@@ -990,10 +990,10 @@
              "componentId": "Repeater-43",
              "componentName": "Repeater",
              "componentProps": {
-              "data": "{{ parts.data?.filter((p) => p.name === selected) || [] }}",
+              "data": "{{ parts.data?.filter((p) => p.name === picked) || [] }}",
               "dataKey": "name"
              },
-             "visibilityCondition": "parts.data?.filter((p) => p.name === selected)?.length"
+             "visibilityCondition": "parts.data?.filter((p) => p.name === picked)?.length"
             },
             {
              "baseStyles": {
@@ -1005,7 +1005,7 @@
               "fontSize": "text-sm",
               "text": "This part is no longer shared with you"
              },
-             "visibilityCondition": "parts.fetched && !parts.data?.filter((p) => p.name === selected)?.length"
+             "visibilityCondition": "parts.fetched && !parts.data?.filter((p) => p.name === picked)?.length"
             },
             {
              "componentId": "Alert-48",
@@ -1049,7 +1049,7 @@
          "componentId": "div-50",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "selected"
+         "visibilityCondition": "picked"
         }
        ],
        "componentId": "div-55",
@@ -1079,7 +1079,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:06.841689",
+ "modified": "2027-02-28 00:00:04.462409",
  "name": "supplier_collaborator_home",
  "page_name": "plm-supplier-home",
  "page_title": "Supplier collaborator home",
@@ -1123,7 +1123,7 @@
    "doctype": "Studio Page Variable",
    "idx": 1,
    "initial_value": "\"\"",
-   "variable_name": "selected",
+   "variable_name": "picked",
    "variable_type": "String"
   }
  ]
