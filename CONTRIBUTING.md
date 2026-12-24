@@ -1,8 +1,25 @@
 # Contributing
 
+## How to contribute
+
+**We do not accept pull requests on GitHub.** To contribute, open an issue with:
+
+- **Details:** what happened or what you need, what you expected, and the steps to reproduce it.
+- **Screenshots and videos:** show the screen or the sequence of steps.
+
+The most useful contribution is a business use case with an example workflow: who does the work,
+what they do step by step, what they need to see or decide at each step, and what the result must be.
+
+Use made-up data. Remove customer names, personal data, passwords and keys from text, screenshots
+and videos before you attach them.
+
+## Development workflow (project team)
+
+The rest of this page is for the project team, who work in the team's own repository.
+
 Small focused PRs; one issue per PR; synthetic data only; no secrets.
 
-## Test first
+### Test first
 
 1. Write a test for the new behaviour or the bug, and run it to see it fail.
 2. Make it pass with the smallest change.
@@ -15,12 +32,12 @@ Say in the PR what failed before the change.
 - The stub does not imitate real permissions, the database or Workflow. List what
   still needs a bench in the PR; see `tests/README.md`.
 
-## Roadmap
+### Roadmap
 
 Every PR adds `docs/progress/<issue>.md`, one line `M<n>: what changed`, and updates the milestone
 and backlog statuses it changes in `docs/04-roadmap.md`. One file per issue avoids merge conflicts.
 
-## Before opening a PR
+### Before opening a PR
 
     pip install -r requirements-dev.txt
     sh scripts/check.sh
@@ -29,7 +46,7 @@ It lints for errors with ruff, runs the suite and fails if line coverage drops b
 refuses manual commits, built SQL strings, guest methods, `eval` and untranslated messages; a line
 that is safe says why with `# gate: ok - <reason>`.
 
-## Screenshots in the README
+### Screenshots in the README
 
 If a change alters a screen, retake its picture on a test site with synthetic data, replace the
 file in `docs/images/`, and run `python3 scripts/readme_screens.py docs/images/<name>.png`, which also
