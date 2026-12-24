@@ -184,8 +184,8 @@ class TestCustomFields(unittest.TestCase):
         self.assertIn("validate", env["doc_events"]["Item"])
         self.assertIn("on_cancel", env["doc_events"]["BOM"])
         self.assertEqual(env["after_install"], "chatnext_plm.install.after_install")
-        targets = [v for d in env["doc_events"].values() for v in d.values()]
-        for target in [t for v in targets for t in ([v] if isinstance(v, str) else v)]:
+        handlers = [v for d in env["doc_events"].values() for v in d.values()]
+        for target in [t for v in handlers for t in ([v] if isinstance(v, str) else v)]:
             mod, func = target.rsplit(".", 1)
             with open(os.path.join(ROOT, *mod.split(".")) + ".py") as fh:
                 src = fh.read()

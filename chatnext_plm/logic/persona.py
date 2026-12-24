@@ -45,6 +45,25 @@ def role_home_page_map():
     return {p.role: page_route(p) for p in PERSONAS}
 
 
+NAV_LABELS = {"admin": "Admin", "manager": "Manage", "approver": "Approvals", "engineer": "Design",
+              "doccontrol": "Document control", "planner": "Planning", "quality": "Quality",
+              "supplier": "Shared with me", "viewer": "Find parts"}
+# Record lists every page links to, for desk users who may read them.
+NAV_LISTS = (("Parts", "PLM Item Revision"), ("BOMs", "PLM BOM"), ("Changes", "PLM ECO"),
+             ("Documents", "PLM Document"))
+
+
+def navigation(roles, desk_doctypes):
+    """The app menu: the persona pages the roles give, then the desk lists in desk_doctypes."""
+    own = sorted((BY_ROLE[r] for r in set(roles) if r in BY_ROLE), key=lambda p: (p.priority, p.key))
+    items = [{"key": p.key, "label": NAV_LABELS[p.key], "route": page_route(p)} for p in own]
+    for label, doctype in NAV_LISTS:
+        if doctype in desk_doctypes:
+            slug = doctype.lower().replace(" ", "-")
+            items.append({"key": slug, "label": label, "route": "/desk/" + slug})
+    return items
+
+
 def resolve_persona(roles):
     """Highest-priority persona for a collection of role names, or None."""
     matched = [BY_ROLE[r] for r in roles if r in BY_ROLE]
