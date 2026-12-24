@@ -98,7 +98,10 @@ def on_eco_update(doc, method=None):
 		_send(
 			recipients=[doc.requested_by],
 			subject=notify.decision_subject(doc.name, doc.state),
-			message=notify.decision_subject(doc.name, doc.state),
+			message=notify.decision_message(
+				doc.name, doc.state, [r.as_dict() for r in doc.approvals],
+				frappe.utils.get_url_to_form(doc.doctype, doc.name),
+			),
 			reference_doctype=doc.doctype,
 			reference_name=doc.name,
 			now=False,
