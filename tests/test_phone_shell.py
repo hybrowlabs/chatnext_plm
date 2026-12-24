@@ -95,8 +95,13 @@ class TestPhoneHeader(unittest.TestCase):
         tab, = named(self.pages["parts"]["blocks"][0]["children"][1], "Button")
         # On the tab itself it does nothing: Button wraps its children in a span.
         stack, = tab["children"]
-        self.assertEqual([b["componentName"] for b in stack["children"]], ["Icon", "TextBlock"])
+        marked, _ = stack["children"]
+        self.assertEqual([b["componentName"] for b in marked["children"]], ["Icon", "TextBlock"])
         self.assertEqual(stack["baseStyles"]["alignItems"], "center")
+        # That span cuts off what is outside the stack, such as a badge above the icon.
+        badge = marked["children"][1]
+        room = int(stack["baseStyles"]["padding"].split("px")[0])
+        self.assertGreaterEqual(room + int(badge["baseStyles"]["top"][:-2]), 0)
 
     def test_a_line_separates_the_tabs_from_the_page(self):
         bar = self.pages["parts"]["blocks"][0]["children"][1]
