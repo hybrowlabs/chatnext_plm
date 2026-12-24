@@ -150,7 +150,7 @@ Sync and reminders run in the background, so the bench workers and scheduler mus
 | --- | --- | --- |
 | PN-0001-B | 1 | PN-0001-B > PN-0002-A |
 
-**What changed between two BOMs?** *PLM BOM Compare* of `BOM-PN-0001-B-MFG` with `BOM-PN-0001-C-MFG`:
+**What changed between two BOMs?** *PLM BOM Compare* of `BOM-PN-0001-B-MBOM` with `BOM-PN-0001-C-MBOM`:
 
 | Component | Change | Detail |
 | --- | --- | --- |

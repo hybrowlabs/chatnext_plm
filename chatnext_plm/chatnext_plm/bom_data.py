@@ -18,12 +18,12 @@ def load_structure(states=("Released",), extra=None, every_type=False):
 
 	``extra`` is an optional {item_revision: lines} overlay (the document being
 	validated), which replaces the stored BOM of the same revision. A revision is
-	represented by its Manufacturing BOM if it has one; ``every_type`` takes the
+	represented by its Manufacturing BOM for all plants if it has one; ``every_type`` takes the
 	lines of all its BOMs, for cycle checks and release order.
 	"""
 	boms = frappe.get_all(
 		"PLM BOM", filters={"state": ["in", list(states)]},
-		fields=["name", "item_revision", "bom_type", "quantity"])
+		fields=["name", "item_revision", "bom_type", "plant", "quantity"])
 	if not every_type:
 		by_revision = {}
 		for b in boms:
@@ -56,7 +56,8 @@ def readable(states):
 
 def retire_replaced_boms(item_revision):
 	"""Obsolete the Released BOMs of the part's Obsolete revisions once a newer one has its BOM
-	of the same type.
+	of the same type and
+	plant.
 
 	Until then the old BOM stays, so a part is never left without one.
 	"""
@@ -65,10 +66,10 @@ def retire_replaced_boms(item_revision):
 		"PLM Item Revision", filters={"part_number": part}, fields=["name", "state"])}
 	boms = frappe.get_all(
 		"PLM BOM", filters={"item_revision": ["in", list(states)], "state": "Released"},
-		fields=["name", "item_revision", "bom_type"])
-	current = {bom_types.kind(b.bom_type) for b in boms if states[b.item_revision] == "Released"}
+		fields=["name", "item_revision", "bom_type", "plant"])
+	current = {bom_types.key(b) for b in boms if states[b.item_revision] == "Released"}
 	for b in boms:
-		if states[b.item_revision] == "Obsolete" and bom_types.kind(b.bom_type) in current:
+		if states[b.item_revision] == "Obsolete" and bom_types.key(b) in current:
 			frappe.db.set_value("PLM BOM", b.name, "state", "Obsolete")
 			extensions.state_written("PLM BOM", b.name, "Released", "Obsolete")
 

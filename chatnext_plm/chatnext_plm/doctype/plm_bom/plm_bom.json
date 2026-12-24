@@ -11,6 +11,7 @@
  "field_order": [
   "item_revision",
   "bom_type",
+  "plant",
   "quantity",
   "column_break_1",
   "state",
@@ -188,8 +189,17 @@
    "fieldname": "bom_type",
    "fieldtype": "Select",
    "label": "BOM Type",
-   "options": "Manufacturing\nEngineering",
+   "options": "Manufacturing\nEngineering\nService\nSoftware\nProcess",
    "default": "Manufacturing"
+  },
+  {
+   "fieldname": "plant",
+   "fieldtype": "Link",
+   "label": "Plant",
+   "options": "Warehouse",
+   "set_only_once": 1,
+   "in_standard_filter": 1,
+   "description": "Leave blank for all plants"
   },
   {
    "fieldname": "quantity",
