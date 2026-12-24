@@ -1997,7 +1997,7 @@ def _shares_record():
                                   "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
                                   "{{ dataItem.acknowledged ? 'green' : 'amber' }}")])],
         "No part is shared with a supplier")
-    blocks = page.shell("shares", "Shares", "Who has confirmed what.", [page.listing(table)],
+    blocks = page.shell("shares", "Shares", [page.listing(table)],
                         [page.button("Share a part", "solid", OPEN_SHARE)])
     return _record("Shares", "plm-shares", "/shares", blocks,
                    {"shares": ("doccontrol.get_shares", None)}, [])
