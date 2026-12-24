@@ -25,6 +25,7 @@ class PLMECO(Document):
 		old_state = before.state if before else eco_logic.DRAFT
 		if not self.state:
 			self.state = eco_logic.DRAFT
+		self._fill_boms(before)
 		self._guard_content(before)
 		self._check_items(before)
 		if old_state != self.state:
@@ -54,13 +55,31 @@ class PLMECO(Document):
 		if before.state != eco_logic.DRAFT and eco_logic.content_key(self.as_dict()) != eco_logic.content_key(before.as_dict()):
 			frappe.throw(_("The type, reason, requester and affected items can only be changed while the ECO is a Draft"))
 
+	def _editable(self, before):
+		return not before or before.state == eco_logic.DRAFT
+
+	def _fill_boms(self, before):
+		"""Release only releases the BOMs named on the rows, so approvers must see them there."""
+		if not self._editable(before) or self.state == eco_logic.CANCELLED:
+			return
+		rows = [r.as_dict() for r in self.affected_items]
+		names = {r.get(f) for r in rows for f in ("item_revision_from", "item_revision_to")} - {None, ""}
+		if not names:
+			return
+		picked = [r.get(f) for r in rows for f in ("bom_from", "bom_to") if r.get(f)]
+		boms = frappe.get_all(
+			"PLM BOM", or_filters={"item_revision": ["in", sorted(names)], "name": ["in", picked or [""]]},
+			fields=["name", "item_revision", "state"],
+		)
+		for row, (bom_from, bom_to) in zip(self.affected_items, eco_release.affected_boms(rows, boms)):
+			row.bom_from, row.bom_to = bom_from, bom_to
+
 	def _check_items(self, before):
 		rows = [r.as_dict() for r in self.affected_items]
 		problems = eco_logic.validate_affected_items(rows)
 		# Only while the items can still be edited, so a frozen ECO can still be cancelled.
 		targets = {r.get("item_revision_to") for r in rows} - {None, ""}
-		editable = not before or before.state == eco_logic.DRAFT
-		if editable and self.state != eco_logic.CANCELLED and targets:
+		if self._editable(before) and self.state != eco_logic.CANCELLED and targets:
 			sources = {r.get("item_revision_from") for r in rows} - {None, ""}
 			revisions = {r.name: r for r in frappe.get_all(
 				"PLM Item Revision", filters={"name": ["in", sorted(targets | sources)]},
