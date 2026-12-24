@@ -3,6 +3,8 @@
 
 """Only the supplier can acknowledge a share, and only what was shared with them."""
 
+import json
+import pathlib
 import sys
 import types
 import unittest
@@ -113,6 +115,18 @@ class TestSupplierSearch(FrappeTest):
         self.frappe.roles = ["PLM Supplier"]
         with self.assertRaises(self.frappe.PermissionError):
             self.search()
+
+
+class TestShareWithdrawal(unittest.TestCase):
+    def test_whoever_can_share_can_withdraw(self):
+        root = pathlib.Path(__file__).resolve().parent.parent
+        schema = json.loads((root / "chatnext_plm/chatnext_plm/doctype/plm_supplier_share"
+                             "/plm_supplier_share.json").read_text())
+        creators = {row["role"] for row in schema["permissions"] if row.get("create")}
+        deleters = {row["role"] for row in schema["permissions"] if row.get("delete")}
+        self.assertIn("PLM Document Controller", creators)
+        self.assertLessEqual(creators, deleters)
+        self.assertNotIn("PLM Supplier", deleters)
 
 
 if __name__ == "__main__":

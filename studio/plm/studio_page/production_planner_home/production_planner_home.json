@@ -64,14 +64,93 @@
        "componentId": "div-3",
        "componentName": "div",
        "originalElement": "div"
+      },
+      {
+       "componentEvents": {
+        "click": {
+         "action": "Run Script",
+         "event": "click",
+         "script": "call('logout').then(() => window.location.assign('/login'))"
+        }
+       },
+       "componentId": "Button-4",
+       "componentName": "Button",
+       "componentProps": {
+        "label": "Sign out",
+        "size": "md",
+        "variant": "ghost"
+       }
       }
      ],
-     "componentId": "div-35",
+     "componentId": "div-36",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
      },
      "originalElement": "div"
+    },
+    {
+     "baseStyles": {
+      "display": "flex",
+      "flexDirection": "column",
+      "gap": "8px",
+      "padding": "8px 20px",
+      "width": "100%"
+     },
+     "children": [
+      {
+       "baseStyles": {
+        "display": "flex",
+        "flexDirection": "row",
+        "flexWrap": "wrap",
+        "gap": "4px",
+        "width": "100%"
+       },
+       "children": [
+        {
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "window.location.assign(dataItem.route)"
+          }
+         },
+         "componentId": "Button-37",
+         "componentName": "Button",
+         "componentProps": {
+          "label": "{{ dataItem.label }}",
+          "size": "md",
+          "variant": "{{ dataItem.key === 'planner' ? 'solid' : 'ghost' }}"
+         }
+        }
+       ],
+       "componentId": "Repeater-38",
+       "componentName": "Repeater",
+       "componentProps": {
+        "data": "{{ nav.data || [] }}",
+        "dataKey": "key"
+       }
+      },
+      {
+       "baseStyles": {
+        "color": "var(--ink-red-5)"
+       },
+       "componentId": "TextBlock-39",
+       "componentName": "TextBlock",
+       "componentProps": {
+        "fontSize": "text-sm",
+        "text": "Could not load the menu. Reload the page to try again."
+       },
+       "visibilityCondition": "nav.error"
+      }
+     ],
+     "componentId": "div-40",
+     "componentName": "div",
+     "mobileStyles": {
+      "padding": "8px 12px"
+     },
+     "originalElement": "div",
+     "visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)"
     },
     {
      "baseStyles": {
@@ -101,7 +180,7 @@
            "script": "window.location.assign('/desk/plm-eco')"
           }
          },
-         "componentId": "Button-4",
+         "componentId": "Button-5",
          "componentName": "Button",
          "componentProps": {
           "label": "Open change orders",
@@ -110,7 +189,7 @@
          }
         }
        ],
-       "componentId": "div-5",
+       "componentId": "div-6",
        "componentName": "div",
        "mobileStyles": {
         "gridTemplateColumns": "1fr 1fr"
@@ -130,7 +209,7 @@
          "baseStyles": {
           "flex": "1 1 140px"
          },
-         "componentId": "NumberCard-6",
+         "componentId": "NumberCard-7",
          "componentName": "NumberCard",
          "componentProps": {
           "title": "Changes with open work orders",
@@ -139,7 +218,7 @@
          "visibilityCondition": "affected.fetched"
         }
        ],
-       "componentId": "div-7",
+       "componentId": "div-8",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -156,7 +235,7 @@
           "color": "var(--ink-gray-8)",
           "fontWeight": "600"
          },
-         "componentId": "TextBlock-8",
+         "componentId": "TextBlock-9",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-lg",
@@ -167,7 +246,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-5)"
          },
-         "componentId": "TextBlock-9",
+         "componentId": "TextBlock-10",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-base",
@@ -202,7 +281,7 @@
               "color": "var(--ink-gray-8)",
               "fontWeight": "600"
              },
-             "componentId": "TextBlock-10",
+             "componentId": "TextBlock-11",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-lg",
@@ -213,7 +292,7 @@
              "baseStyles": {
               "color": "var(--ink-gray-6)"
              },
-             "componentId": "TextBlock-11",
+             "componentId": "TextBlock-12",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-sm",
@@ -237,7 +316,7 @@
                  "script": "call('chatnext_plm.api.planner.set_disposition', {eco: dataItem.eco, row: dataItem.row, disposition: 'Use as is'}).then(() => { toast.success('Stock decision saved'); affected.reload(); impact.reload(); upcoming.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                 }
                },
-               "componentId": "Button-12",
+               "componentId": "Button-13",
                "componentName": "Button",
                "componentProps": {
                 "label": "Use as is",
@@ -253,7 +332,7 @@
                  "script": "call('chatnext_plm.api.planner.set_disposition', {eco: dataItem.eco, row: dataItem.row, disposition: 'Rework'}).then(() => { toast.success('Stock decision saved'); affected.reload(); impact.reload(); upcoming.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                 }
                },
-               "componentId": "Button-13",
+               "componentId": "Button-14",
                "componentName": "Button",
                "componentProps": {
                 "label": "Rework",
@@ -269,7 +348,7 @@
                  "script": "call('chatnext_plm.api.planner.set_disposition', {eco: dataItem.eco, row: dataItem.row, disposition: 'Scrap'}).then(() => { toast.success('Stock decision saved'); affected.reload(); impact.reload(); upcoming.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                 }
                },
-               "componentId": "Button-14",
+               "componentId": "Button-15",
                "componentName": "Button",
                "componentProps": {
                 "label": "Scrap",
@@ -285,7 +364,7 @@
                  "script": "window.location.assign('/desk/plm-eco/' + encodeURIComponent(dataItem.eco))"
                 }
                },
-               "componentId": "Button-15",
+               "componentId": "Button-16",
                "componentName": "Button",
                "componentProps": {
                 "label": "Open",
@@ -294,17 +373,17 @@
                }
               }
              ],
-             "componentId": "div-16",
+             "componentId": "div-17",
              "componentName": "div",
              "originalElement": "div"
             }
            ],
-           "componentId": "div-17",
+           "componentId": "div-18",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "Repeater-18",
+         "componentId": "Repeater-19",
          "componentName": "Repeater",
          "componentProps": {
           "data": "{{ impact.data || [] }}",
@@ -316,7 +395,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-5)"
          },
-         "componentId": "TextBlock-19",
+         "componentId": "TextBlock-20",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-base",
@@ -328,7 +407,7 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-20",
+         "componentId": "TextBlock-21",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-base",
@@ -344,7 +423,7 @@
            "script": "impact.reload()"
           }
          },
-         "componentId": "Button-21",
+         "componentId": "Button-22",
          "componentName": "Button",
          "componentProps": {
           "label": "Try again",
@@ -354,7 +433,7 @@
          "visibilityCondition": "impact.error"
         }
        ],
-       "componentId": "div-22",
+       "componentId": "div-23",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -371,7 +450,7 @@
           "color": "var(--ink-gray-8)",
           "fontWeight": "600"
          },
-         "componentId": "TextBlock-23",
+         "componentId": "TextBlock-24",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-lg",
@@ -382,7 +461,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-5)"
          },
-         "componentId": "TextBlock-24",
+         "componentId": "TextBlock-25",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-base",
@@ -417,7 +496,7 @@
               "color": "var(--ink-gray-8)",
               "fontWeight": "600"
              },
-             "componentId": "TextBlock-25",
+             "componentId": "TextBlock-26",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-lg",
@@ -428,7 +507,7 @@
              "baseStyles": {
               "color": "var(--ink-gray-6)"
              },
-             "componentId": "TextBlock-26",
+             "componentId": "TextBlock-27",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-sm",
@@ -452,7 +531,7 @@
                  "script": "window.location.assign('/desk/plm-eco/' + encodeURIComponent(dataItem.name))"
                 }
                },
-               "componentId": "Button-27",
+               "componentId": "Button-28",
                "componentName": "Button",
                "componentProps": {
                 "label": "Open",
@@ -461,17 +540,17 @@
                }
               }
              ],
-             "componentId": "div-28",
+             "componentId": "div-29",
              "componentName": "div",
              "originalElement": "div"
             }
            ],
-           "componentId": "div-29",
+           "componentId": "div-30",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "Repeater-30",
+         "componentId": "Repeater-31",
          "componentName": "Repeater",
          "componentProps": {
           "data": "{{ upcoming.data || [] }}",
@@ -483,7 +562,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-5)"
          },
-         "componentId": "TextBlock-31",
+         "componentId": "TextBlock-32",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-base",
@@ -495,7 +574,7 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-32",
+         "componentId": "TextBlock-33",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-base",
@@ -511,7 +590,7 @@
            "script": "upcoming.reload()"
           }
          },
-         "componentId": "Button-33",
+         "componentId": "Button-34",
          "componentName": "Button",
          "componentProps": {
           "label": "Try again",
@@ -521,12 +600,12 @@
          "visibilityCondition": "upcoming.error"
         }
        ],
-       "componentId": "div-34",
+       "componentId": "div-35",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "div-36",
+     "componentId": "div-41",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -542,7 +621,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-30 00:00:00.000000",
+ "modified": "2026-12-31 00:00:00.000000",
  "name": "production_planner_home",
  "page_name": "plm-planner-home",
  "page_title": "Production planner home",
@@ -577,6 +656,16 @@
    "resource_name": "upcoming",
    "resource_type": "API Resource",
    "url": "chatnext_plm.api.planner.get_upcoming_releases"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 4,
+   "method": "GET",
+   "params": null,
+   "resource_name": "nav",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.common.get_navigation"
   }
  ],
  "route": "/planner",
