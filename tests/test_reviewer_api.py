@@ -48,6 +48,19 @@ class TestReviewerApi(FrappeTest):
         self.frappe.tables["PLM ECO Approval"] = [self.approval("E1", "ann@example.com", "Approved")]
         self.assertEqual([a["user"] for a in self.api.get_eco_review("E1")["approvals"]], ["ann@example.com"])
 
+    def test_i_may_decide_only_while_my_approval_is_pending(self):
+        def can_decide(rows, state="In Approval", requested_by=None):
+            self.frappe.tables["PLM ECO"][0].update(state=state, requested_by=requested_by)
+            self.frappe.tables["PLM ECO Approval"] = rows
+            return self.api.get_eco_review("E1")["can_decide"]
+
+        mine = self.approval("E1", "me@example.com", "Pending")
+        self.assertTrue(can_decide([mine]))
+        self.assertFalse(can_decide([self.approval("E1", "me@example.com", "Approved")]))
+        self.assertFalse(can_decide([self.approval("E1", "other@example.com", "Pending")]))
+        self.assertFalse(can_decide([mine], state="Approved"))
+        self.assertFalse(can_decide([mine], requested_by="me@example.com"))
+
     def test_past_decisions_are_my_own_newest_first(self):
         self.frappe.tables["PLM ECO"].append({"name": "E2", "title": "Older", "state": "Released"})
         self.frappe.tables["PLM ECO Approval"] = [

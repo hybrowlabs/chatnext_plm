@@ -1,0 +1,62 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+"""The approver's review page and list of past decisions."""
+import unittest
+
+from chatnext_plm.logic import persona
+from tests.test_part_page import page_of
+from tests.test_studio_app import blocks, scripts
+
+OPEN = "'/plm/review/' + encodeURIComponent(dataItem.%s)"
+
+
+def repeaters(page):
+    return " ".join(b["componentProps"]["data"] for b in blocks(page) if b["componentName"] == "Repeater")
+
+
+class TestReviewPage(unittest.TestCase):
+    def setUp(self):
+        self.page = page_of("plm-review")
+        self.conditions = [b.get("visibilityCondition", "") for b in blocks(self.page)]
+        self.shown = " ".join(b["componentProps"]["text"] for b in blocks(self.page)
+                              if b["componentName"] == "TextBlock")
+
+    def test_it_reads_the_change_named_in_the_address(self):
+        self.assertEqual(self.page["route"], "/review/:name")
+        resources = {r["resource_name"]: (r["url"], r.get("params")) for r in self.page["resources"]}
+        self.assertEqual(resources["review"], ("chatnext_plm.api.approver.get_eco_review",
+                                               '{"eco": "{{ route.params.name }}"}'))
+
+    def test_it_shows_differences_impact_and_approvals(self):
+        for field in ("reason", "impact_summary", "bom_changes", "documents", "change_description",
+                      "decision", "comment"):
+            self.assertIn(field, self.shown)
+        self.assertIn("review.data?.items", repeaters(self.page))
+        self.assertIn("review.data?.approvals", repeaters(self.page))
+
+    def test_only_a_pending_approver_gets_the_buttons(self):
+        self.assertIn("review.data?.can_decide", self.conditions)
+        decisions = [s for s in scripts(self.page) if "approver.decide" in s]
+        self.assertEqual(len(decisions), 2)
+        for script in decisions:
+            self.assertIn("eco: route.params.name", script)
+            self.assertIn("review.reload()", script)
+            self.assertNotIn("selected", script)
+        self.assertTrue(any("Add a comment to reject" in s for s in decisions))
+
+
+class TestReviewersHome(unittest.TestCase):
+    def test_both_deciding_roles_open_reviews_and_see_their_decisions(self):
+        for key in ("approver", "quality"):
+            page = page_of(persona.BY_KEY[key].home_page)
+            found = " ".join(scripts(page))
+            self.assertIn(OPEN % "name", found, key)
+            self.assertIn(OPEN % "eco", found, key)
+            self.assertIn("decided.data", repeaters(page), key)
+            for script in scripts(page):
+                if "approver.decide" in script:
+                    self.assertIn("decided.reload()", script, key)
+
+
+if __name__ == "__main__":
+    unittest.main()
