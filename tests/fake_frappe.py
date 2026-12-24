@@ -140,7 +140,8 @@ class FakeFrappe(types.ModuleType):
 
 
 def _fresh(name):
-    return name.startswith(("chatnext_plm.api", "chatnext_plm.sync_jobs", "chatnext_plm.chatnext_plm."))
+    return name.startswith(("chatnext_plm.api", "chatnext_plm.sync_jobs", "chatnext_plm.chatnext_plm.",
+                            "chatnext_plm.root_redirect"))
 
 
 def _forget_app_modules():

@@ -102,6 +102,9 @@ role_home_page = {
     "PLM Viewer": "/plm/viewer",
 }
 
+# Without this, "/" opens the Viewer page for every persona.
+page_renderer = ["chatnext_plm.root_redirect.PersonaHomeRedirect"]
+
 permission_query_conditions = {
     "PLM Item Revision": "chatnext_plm.permissions.item_revision_query",
     "PLM BOM": "chatnext_plm.permissions.bom_query",
