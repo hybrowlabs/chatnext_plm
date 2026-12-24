@@ -14,3 +14,11 @@ def get_my_home():
 def has_desk_app_permission():
     """Whether to offer the Desk app: portal users land on their Studio page instead."""
     return frappe.db.get_value("User", frappe.session.user, "user_type") != "Website User"
+
+
+@frappe.whitelist()
+def get_navigation():
+    """The menu shown on every persona page, limited to what the caller may open."""
+    lists = [doctype for _, doctype in persona.NAV_LISTS
+             if has_desk_app_permission() and frappe.has_permission(doctype, "read")]
+    return persona.navigation(frappe.get_roles(), lists)
