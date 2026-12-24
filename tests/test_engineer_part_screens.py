@@ -1,0 +1,69 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""The engineer finds and creates parts on their own screens, without the desk."""
+import unittest
+
+from tests.fake_frappe import FrappeTest
+from tests.test_change_screens import blocks, page_of, resources, scripts
+
+
+def texts(page):
+    return [b.get("componentProps", {}).get("text") for b in blocks(page)]
+
+
+class TestPartSearchPage(unittest.TestCase):
+    def setUp(self):
+        self.page = page_of("plm-parts")
+
+    def test_searches_every_revision_as_it_is_typed(self):
+        self.assertEqual(self.page["route"], "/parts")
+        self.assertEqual(resources(self.page)["parts"], (
+            "chatnext_plm.api.engineer.search_parts", '{"text": "{{ search }}"}'))
+
+    def test_is_a_table_opening_the_part_page(self):
+        for column in ("Part", "Rev", "State", "Unit", "Released"):
+            self.assertIn(column, texts(self.page))
+        self.assertTrue(any("/plm/part/" in s for s in scripts(self.page)))
+
+
+class TestNewPartPage(unittest.TestCase):
+    def setUp(self):
+        self.page = page_of("plm-new-part")
+
+    def test_saves_and_opens_the_new_part(self):
+        self.assertEqual(self.page["route"], "/new-part")
+        create = next(s for s in scripts(self.page) if "engineer.save_part" in s)
+        for field in ("part_number", "title", "stock_uom", "item_group", "description"):
+            self.assertIn(field, create)
+        self.assertIn("/plm/part/", create)
+
+
+class TestHomeLeadsThere(unittest.TestCase):
+    def test_no_desk_form_to_start_or_find_a_part(self):
+        opened = " ".join(scripts(page_of("plm-engineer-home")))
+        self.assertIn("/plm/new-part", opened)
+        self.assertIn("/plm/parts", opened)
+        self.assertNotIn("/desk/plm-item-revision", opened)
+
+
+class TestApi(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.frappe.roles = ["PLM Engineer"]
+        self.frappe.tables.update({
+            "UOM": [{"name": "Nos", "enabled": 1}, {"name": "Old", "enabled": 0}],
+            "Item Group": [{"name": "Raw", "is_group": 0}, {"name": "All", "is_group": 1}]})
+        self.api = self.load("api.engineer")
+
+    def test_offers_usable_units_and_item_groups(self):
+        self.assertEqual(self.api.get_new_part_options(),
+                         {"units": ["Nos"], "item_groups": ["Raw"]})
+
+    def test_only_an_engineer_may_ask(self):
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_new_part_options()
+
+
+if __name__ == "__main__":
+    unittest.main()

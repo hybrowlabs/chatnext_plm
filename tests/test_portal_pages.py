@@ -44,7 +44,8 @@ class TestPhoneLayout(unittest.TestCase):
 class TestQuickActions(unittest.TestCase):
     def test_engineer_starts_a_part_from_the_page_header(self):
         opened = " ".join(scripts(page_of("engineer")))
-        self.assertEqual(re.findall(r"/desk/([a-z-]+)/new", opened), ["plm-item-revision"])
+        self.assertIn("/plm/new-part", opened)
+        self.assertEqual(re.findall(r"/desk/([a-z-]+)/new", opened), [])
 
     def test_new_buttons_only_where_the_role_may_create(self):
         creatable = {}
