@@ -79,8 +79,12 @@ def get_library_documents():
     names = _full_names([d["checked_out_by"] for d in documents if d["checked_out_by"]])
     # The document page checks files in and out, and serves only these roles.
     can_open = persona.has_any_role(frappe.get_roles(), engineer.ROLES + persona.SUPERVISORS)
+    # A desk user who may edit keeps the form for what the app page does not offer them.
+    on_desk = (not can_open and has_desk_app_permission()
+               and frappe.has_permission("PLM Document", "write"))
     for document in documents:
         holder = document["checked_out_by"]
         document["held_by"] = (names.get(holder) or holder) if holder else "Nobody"
         document["can_open"] = can_open
+        document["can_edit_on_desk"] = bool(on_desk)
     return documents

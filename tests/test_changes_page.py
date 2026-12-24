@@ -40,6 +40,19 @@ class TestDocumentList(FrappeTest):
             self.frappe.roles = [role]
             self.assertEqual(self.common.get_library_documents()[0]["can_open"], offered, role)
 
+    def test_others_who_may_edit_a_document_keep_its_desk_form(self):
+        for role in ("PLM Document Controller", "PLM Quality Manager"):
+            self.frappe.roles = [role]
+            row = self.common.get_library_documents()[0]
+            self.assertEqual((row["can_open"], row["can_edit_on_desk"]), (False, True), role)
+        self.frappe.denied.add(("PLM Document", "write"))
+        self.assertFalse(self.common.get_library_documents()[0]["can_edit_on_desk"])
+        self.frappe.roles = ["PLM Engineer"]
+        self.frappe.denied.clear()
+        self.assertFalse(self.common.get_library_documents()[0]["can_edit_on_desk"])
+        (page,) = [json.dumps(p) for p in pages().values() if p["page_name"] == "plm-documents"]
+        self.assertIn("/desk/plm-document/", page)
+
     def test_a_role_without_read_access_gets_an_empty_list(self):
         self.frappe.roles = ["PLM Viewer"]
         self.frappe.denied.add(("PLM Document", "read"))

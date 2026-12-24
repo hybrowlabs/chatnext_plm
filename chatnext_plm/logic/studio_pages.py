@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-08 00:00:00.000000"
+MODIFIED = "2027-02-09 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -180,7 +180,9 @@ def _document_table():
          ("Checked out by", "8rem", [_cell("text", "{{ dataItem.held_by }}")]),
          ("", "10rem", [
              _cell("link", "Download", "window.open(dataItem.file, '_blank')", "dataItem.file"),
-             _cell("link", "Open", _page_url("document", "dataItem.name"), "dataItem.can_open")])],
+             _cell("link", "Open", _page_url("document", "dataItem.name"), "dataItem.can_open"),
+             _cell("link", "Open in desk", _go("plm-document", "name"),
+                   "dataItem.can_edit_on_desk")])],
         "No document to show")
 
 
