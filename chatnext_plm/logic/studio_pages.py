@@ -272,7 +272,6 @@ def _reject_or_ask(script):
 
 def _approval_queue(reload):
     """The caller's pending approvals, decided without leaving the page."""
-    reload = reload + ("decided",)
     reject = _reject(_decide("Rejected", "Rejected", reload))
     opened = "picked === dataItem.name"
     toggle = ("picked.value = picked.value === dataItem.name ? '' : dataItem.name; "
@@ -289,7 +288,7 @@ def _approval_queue(reload):
 
 def _decided():
     table = _table(
-        "decided", "Decided by you", "decided.data",
+        "decided", "Your past decisions", "decided.data",
         [("Change", "16rem", [_cell("link", "{{ dataItem.eco }} {{ dataItem.title }}",
                                     _open_review("eco"))]),
          ("Decision", "7rem", [_cell("badge", "{{ dataItem.decision }}", DECISION_THEME)]),
@@ -519,13 +518,12 @@ SPECS = {
     "approver": dict(
         resources={"waiting": ("approver.card_waiting_for_me", None),
                    "oldest": ("approver.card_oldest_waiting_days", None),
-                   "queue": ("approver.get_queue", None),
-                   "decided": ("approver.get_decisions", None)},
+                   "queue": ("approver.get_queue", None)},
         variables=_variables_for_queue(),
         actions=[],
         cards=[_card("Waiting for me", "waiting", "waiting.data?.value"),
                _card("Oldest, in days", "oldest", "oldest.data?.value")],
-        lists=[_approval_queue(QUEUE), _decided()]),
+        lists=[_approval_queue(QUEUE)]),
     "engineer": dict(
         heading="My work",
         resources={"work": ("engineer.get_workbench", None)},
@@ -557,14 +555,12 @@ SPECS = {
     "quality": dict(
         resources={"open": ("quality.card_open_quality_ecos", None),
                    "queue": ("approver.get_queue", None),
-                   "summary": ("quality.get_summary", None),
-                   "decided": ("approver.get_decisions", None)},
+                   "summary": ("quality.get_summary", None)},
         variables=_variables_for_queue(),
         actions=[],
         cards=[_card("Open quality changes", "open", "open.data?.value")],
         lists=[_approval_queue(("open", "queue", "summary")),
-               *_quality_tables(),
-               _decided()]),
+               *_quality_tables()]),
     "supplier": dict(
         resources={"parts": ("supplier.get_shared_parts", None)},
         variables=[("picked", "String", "")],
@@ -2265,6 +2261,13 @@ def _shares_record():
                    {"shares": ("doccontrol.get_shares", None)}, [])
 
 
+def _decided_record():
+    page = _Page()
+    blocks = page.shell("decided", "Decided", [page.listing(_decided())])
+    return _record("Decided", "plm-decided", "/decided", blocks,
+                   {"decided": ("approver.get_decisions", None)}, [])
+
+
 def _impact_record():
     page = _Page()
     blocks = page.shell("planner", "Impact",
@@ -2537,7 +2540,7 @@ def files():
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
             _request_record(), _document_release_record(),
-            _share_record(), _checkouts_record(), _shares_record(),
+            _share_record(), _checkouts_record(), _shares_record(), _decided_record(),
             _impact_record(), _work_orders_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
             _compare_record(), _changes_record(), _sync_log_record(), _documents_record(),

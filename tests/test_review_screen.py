@@ -128,16 +128,17 @@ def blocks_under(block):
 
 
 class TestReviewersHome(unittest.TestCase):
-    def test_both_deciding_roles_open_reviews_and_see_their_decisions(self):
+    def test_both_deciding_roles_open_reviews(self):
         for key in ("approver", "quality"):
             page = page_of(persona.BY_KEY[key].home_page)
             found = " ".join(scripts(page))
             self.assertIn(OPEN % "name", found, key)
-            self.assertIn("'/plm/review/' + encodeURIComponent(item.eco)", found, key)  # a table row
-            self.assertIn("decided.data", repeaters(page), key)
-            for script in scripts(page):
-                if "approver.decide" in script:
-                    self.assertIn("decided.reload()", script, key)
+            self.assertNotIn("decided.data", repeaters(page), key)  # it has its own page
+
+    def test_past_decisions_are_a_page_that_opens_the_review(self):
+        page = page_of("plm-decided")
+        self.assertIn("decided.data", repeaters(page))
+        self.assertIn("'/plm/review/' + encodeURIComponent(item.eco)", " ".join(scripts(page)))
 
 
 if __name__ == "__main__":
