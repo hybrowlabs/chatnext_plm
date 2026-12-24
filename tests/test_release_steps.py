@@ -55,6 +55,13 @@ class TestDeploy(unittest.TestCase):
         for status in (302, 401, 500):
             self.assertEqual(self.run_main(ENV, status), 1, status)
 
+    def test_no_answer_fails_the_job_without_a_traceback(self):
+        def send(request, timeout):
+            raise urllib.error.URLError("timed out")
+        with contextlib.redirect_stderr(io.StringIO()) as printed:
+            self.assertEqual(self.deploy.main(ENV, send), 1)
+        self.assertIn("was not reached", printed.getvalue())
+
     def test_the_key_is_never_sent_in_clear_or_with_a_bad_body(self):
         for env in (dict(ENV, FC_DEPLOY_URL="http://cloud.example.com"),
                     dict(ENV, FC_DEPLOY_BODY="[1]")):

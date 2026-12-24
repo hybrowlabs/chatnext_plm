@@ -108,7 +108,7 @@ jobs:
             cp "$shot" docs/images/
             python3 scripts/readme_screens.py "docs/images/$(basename "$shot")"
           done
-          git commit -am "Release $version"
+          git commit -am "Release $version"  # includes the pictures and their notes
           auth=$(printf 'x-access-token:%s' "$CI_PUSH_TOKEN" | base64 -w0)
           git -c http.extraHeader="Authorization: Basic $auth" \
             push --atomic origin "v$version" +HEAD:refs/heads/release

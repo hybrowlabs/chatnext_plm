@@ -47,6 +47,9 @@ def main(env=os.environ, send=urllib.request.build_opener(_NoRedirect).open):
     except urllib.error.HTTPError as error:
         print("Frappe Cloud answered %s" % error.code, file=sys.stderr)
         return 1
+    except OSError as error:  # no connection, or no answer in time
+        print("Frappe Cloud was not reached: %s" % type(error).__name__, file=sys.stderr)
+        return 1
     print("Frappe Cloud answered %s" % status)
     return 0
 
