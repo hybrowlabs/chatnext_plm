@@ -74,11 +74,11 @@ function explode(frm) {
 		});
 }
 
-// A part revision has one BOM, so the previous BOM is that of the previous revision.
+// The previous BOM is the previous revision's of the same type and plant.
 async function compare_with_previous(frm) {
 	const revision = await frappe.db.get_value("PLM Item Revision", frm.doc.item_revision, "previous_revision");
 	const previous = revision.message && revision.message.previous_revision;
-	const bom = previous && (await frappe.db.get_value("PLM BOM", { item_revision: previous, bom_type: frm.doc.bom_type }, "name")).message;
+	const bom = previous && (await frappe.db.get_value("PLM BOM", { item_revision: previous, bom_type: frm.doc.bom_type, plant: frm.doc.plant || ["is", "not set"] }, "name")).message;
 	if (!bom || !bom.name) {
 		frappe.msgprint(__("There is no BOM of a previous revision that you can compare with."));
 		return;
