@@ -43,6 +43,21 @@ class TestBomEditor(unittest.TestCase):
         self.assertIn("!bom.data?.state || bom.data.state === 'Draft'", found)
 
 
+class TestBuiltInControls(unittest.TestCase):
+    def setUp(self):
+        self.blocks = list(blocks(page_of("plm-bom-editor")))
+
+    def test_each_quantity_input_has_its_own_label(self):
+        labels = {b["componentProps"]["modelValue"]["name"]: b["componentProps"].get("label")
+                  for b in self.blocks if b["componentName"] == "TextInput"}
+        self.assertEqual((labels["line_qty"], labels["add_qty"]), ("New quantity", "Quantity to add"))
+
+    def test_the_locked_note_is_an_alert(self):
+        (note,) = [b for b in self.blocks if b["componentName"] == "Alert"]
+        self.assertIn("This BOM is {{ bom.data?.state }}", note["componentProps"]["title"])
+        self.assertIn("!== 'Draft'", note["visibilityCondition"])
+
+
 class TestPartPageLeadsThere(unittest.TestCase):
     def test_edit_bom_is_on_a_draft_part(self):
         button = next(b for b in blocks(page_of("plm-part"))

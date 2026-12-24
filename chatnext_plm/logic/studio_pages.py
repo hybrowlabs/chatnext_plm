@@ -848,20 +848,18 @@ class _Page:
         head = self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
                          " · {{ part.data?.part?.title }}", "text-lg",
                          visibilityCondition="part.data?.part")
-        locked = self.text(
-            "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it.",
-            color=MUTED, visibilityCondition="bom.data?.state && bom.data.state !== 'Draft'")
+        locked = self.block("Alert", {
+            "title": "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it."},
+            visibilityCondition="bom.data?.state && bom.data.state !== 'Draft'")
         quantity = self.box([
-            self.text("New quantity", "text-sm", MUTED),
-            self.field("TextInput", "line_qty", type="number", size="lg"),
+            self.field("TextInput", "line_qty", label="New quantity", type="number", size="lg"),
             self.box([self.button("Save quantity", "solid", SET_QUANTITY,
                                   visibilityCondition="!saving"),
                       self.button("Cancel", "ghost", "line_id.value = ''")], direction="row"),
         ], extra={"visibilityCondition": "line_id"})
         add = self.box([
             self.field("TextInput", "search", placeholder="Search parts to add", size="lg"),
-            self.text("Quantity to add", "text-sm", MUTED),
-            self.field("TextInput", "add_qty", type="number", size="lg"),
+            self.field("TextInput", "add_qty", label="Quantity to add", type="number", size="lg"),
             self.listing(_components()),
         ], extra={"visibilityCondition": EDITABLE})
         copy = self.box(
