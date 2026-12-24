@@ -66,7 +66,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-22",
+     "componentId": "div-33",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -234,7 +234,7 @@
                 "click": {
                  "action": "Run Script",
                  "event": "click",
-                 "script": "call('chatnext_plm.api.planner.set_disposition', {eco: dataItem.eco, row: dataItem.row, disposition: 'Use as is'}).then(() => { toast.success('Stock decision saved'); affected.reload(); impact.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                 "script": "call('chatnext_plm.api.planner.set_disposition', {eco: dataItem.eco, row: dataItem.row, disposition: 'Use as is'}).then(() => { toast.success('Stock decision saved'); affected.reload(); impact.reload(); upcoming.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                 }
                },
                "componentId": "Button-12",
@@ -250,7 +250,7 @@
                 "click": {
                  "action": "Run Script",
                  "event": "click",
-                 "script": "call('chatnext_plm.api.planner.set_disposition', {eco: dataItem.eco, row: dataItem.row, disposition: 'Rework'}).then(() => { toast.success('Stock decision saved'); affected.reload(); impact.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                 "script": "call('chatnext_plm.api.planner.set_disposition', {eco: dataItem.eco, row: dataItem.row, disposition: 'Rework'}).then(() => { toast.success('Stock decision saved'); affected.reload(); impact.reload(); upcoming.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                 }
                },
                "componentId": "Button-13",
@@ -266,7 +266,7 @@
                 "click": {
                  "action": "Run Script",
                  "event": "click",
-                 "script": "call('chatnext_plm.api.planner.set_disposition', {eco: dataItem.eco, row: dataItem.row, disposition: 'Scrap'}).then(() => { toast.success('Stock decision saved'); affected.reload(); impact.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                 "script": "call('chatnext_plm.api.planner.set_disposition', {eco: dataItem.eco, row: dataItem.row, disposition: 'Scrap'}).then(() => { toast.success('Stock decision saved'); affected.reload(); impact.reload(); upcoming.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                 }
                },
                "componentId": "Button-14",
@@ -340,9 +340,159 @@
        "componentId": "div-21",
        "componentName": "div",
        "originalElement": "div"
+      },
+      {
+       "baseStyles": {
+        "display": "flex",
+        "flexDirection": "column",
+        "gap": "8px",
+        "width": "100%"
+       },
+       "children": [
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-8)",
+          "fontWeight": "600"
+         },
+         "componentId": "TextBlock-22",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-lg",
+          "text": "Upcoming releases"
+         }
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-5)"
+         },
+         "componentId": "TextBlock-23",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "Loading\u2026"
+         },
+         "visibilityCondition": "upcoming.loading && !upcoming.fetched"
+        },
+        {
+         "baseStyles": {
+          "display": "flex",
+          "flexDirection": "column",
+          "flexWrap": "nowrap",
+          "gap": "8px",
+          "width": "100%"
+         },
+         "children": [
+          {
+           "baseStyles": {
+            "borderColor": "var(--outline-gray-1)",
+            "borderRadius": "12px",
+            "borderStyle": "solid",
+            "borderWidth": "1px",
+            "display": "flex",
+            "flexDirection": "column",
+            "gap": "8px",
+            "padding": "12px",
+            "width": "100%"
+           },
+           "children": [
+            {
+             "baseStyles": {
+              "color": "var(--ink-gray-8)",
+              "fontWeight": "600"
+             },
+             "componentId": "TextBlock-24",
+             "componentName": "TextBlock",
+             "componentProps": {
+              "fontSize": "text-lg",
+              "text": "{{ dataItem.title }}"
+             }
+            },
+            {
+             "baseStyles": {
+              "color": "var(--ink-gray-6)"
+             },
+             "componentId": "TextBlock-25",
+             "componentName": "TextBlock",
+             "componentProps": {
+              "fontSize": "text-sm",
+              "text": "Effective {{ dataItem.effective_date }} \u00b7 {{ dataItem.state }}"
+             }
+            },
+            {
+             "baseStyles": {
+              "display": "flex",
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "gap": "8px",
+              "width": "100%"
+             },
+             "children": [
+              {
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "window.location.assign('/desk/plm-eco/' + encodeURIComponent(dataItem.name))"
+                }
+               },
+               "componentId": "Button-26",
+               "componentName": "Button",
+               "componentProps": {
+                "label": "Open",
+                "size": "md",
+                "variant": "ghost"
+               }
+              }
+             ],
+             "componentId": "div-27",
+             "componentName": "div",
+             "originalElement": "div"
+            }
+           ],
+           "componentId": "div-28",
+           "componentName": "div",
+           "originalElement": "div"
+          }
+         ],
+         "componentId": "Repeater-29",
+         "componentName": "Repeater",
+         "componentProps": {
+          "data": "{{ upcoming.data || [] }}",
+          "dataKey": "name"
+         },
+         "visibilityCondition": "upcoming.data?.length"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-5)"
+         },
+         "componentId": "TextBlock-30",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "No open change has an effective date"
+         },
+         "visibilityCondition": "upcoming.fetched && !upcoming.data?.length"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-red-5)"
+         },
+         "componentId": "TextBlock-31",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "Could not load this list. Reload the page to try again."
+         },
+         "visibilityCondition": "upcoming.error"
+        }
+       ],
+       "componentId": "div-32",
+       "componentName": "div",
+       "originalElement": "div"
       }
      ],
-     "componentId": "div-23",
+     "componentId": "div-34",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -383,6 +533,16 @@
    "resource_name": "impact",
    "resource_type": "API Resource",
    "url": "chatnext_plm.api.planner.get_impact_table"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 3,
+   "method": "GET",
+   "params": null,
+   "resource_name": "upcoming",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.planner.get_upcoming_releases"
   }
  ],
  "route": "/planner",

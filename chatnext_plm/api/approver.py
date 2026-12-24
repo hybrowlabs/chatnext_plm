@@ -3,6 +3,8 @@
 import frappe
 
 from chatnext_plm.api.guard import now, require_roles, session_roles, session_user
+from chatnext_plm.chatnext_plm import bom_data
+from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, persona
 
 ROLES = ("PLM Approver", "PLM Quality Manager")
@@ -11,7 +13,7 @@ ROLES = ("PLM Approver", "PLM Quality Manager")
 def _waiting_ecos(user, roles):
     names = []
     for eco in frappe.get_list("PLM ECO", filters={"state": "In Approval"},
-                               fields=["name", "title", "eco_type", "priority", "modified", "owner",
+                               fields=["name", "title", "eco_type", "priority", "state", "submitted_on", "modified", "owner",
                                        "requested_by",
                                        "reason", "impact_summary"]):
         if eco_logic.is_own_eco(user, eco.pop("owner", None), eco.pop("requested_by", None)):
@@ -24,8 +26,16 @@ def _waiting_ecos(user, roles):
     return names
 
 
+def _bom_changes(old, new):
+    """Line differences of two BOMs, if the caller may read both."""
+    if not (old and new and all(frappe.has_permission("PLM BOM", "read", doc=n) for n in (old, new))):
+        return []
+    return bom_logic.describe_diff(
+        bom_logic.diff_lines(bom_data.lines_of(old), bom_data.lines_of(new)))
+
+
 def _changes(eco):
-    """One line per affected item, short enough to read on a phone."""
+    """What each affected item changes, short enough to read on a phone."""
     lines = []
     for r in frappe.get_all(
             "PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
@@ -35,6 +45,7 @@ def _changes(eco):
                 r.get("item_revision_to") or r.get("bom_to")]
         line = " → ".join(p for p in pair if p)
         lines.append(": ".join(p for p in (line, r.get("change_description")) if p))
+        lines.extend(_bom_changes(r.get("bom_from"), r.get("bom_to")))
     return "\n".join(lines)
 
 

@@ -95,7 +95,7 @@ Actions: Reassign approver, Force Obsolete, Retry sync. No-code: cards and chart
 ```
 Flow: open queue -> select ECO -> read diff and impact -> comment -> Approve or Reject (comment mandatory on reject).
 Reads: PLM ECO, PLM ECO Item, BOM diff, impact summary, linked PLM Documents (read). Writes: only its own PLM ECO Approval row (decision, comment, decided_on).
-No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review(eco)` (ECO + diff + impact), `decide(eco, decision, comment)` which checks the caller holds an approver role for a Pending row and neither created nor requested the ECO (also enforced on the desk workflow action). Approvers cannot edit ECO content (permlevel).
+No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review(eco)` (ECO + affected items). The queue's `changes` text lists, for each affected item, the added, removed and changed BOM lines when the caller may read both BOMs, `decide(eco, decision, comment)` which checks the caller holds an approver role for a Pending row and neither created nor requested the ECO (also enforced on the desk workflow action). Approvers cannot edit ECO content (permlevel).
 
 ## 4. Manufacturing / production planner
 
@@ -112,7 +112,7 @@ No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review
 ```
 Flow: open impact table -> inspect WOs and stock per affected item -> set stock disposition on ECO line (Use as is / Rework / Scrap).
 Reads: PLM ECO, PLM ECO Item, Released PLM BOM, ERPNext Work Order, Bin (read-only). Writes: `disposition_of_stock` on PLM ECO Item only (permlevel 1).
-API: `chatnext_plm.api.planner.get_impact_table`, `set_disposition`. No-code: upcoming releases list.
+API: `chatnext_plm.api.planner.get_impact_table`, `get_upcoming_releases` (open ECOs with an effective date, earliest first), `set_disposition`.
 
 ## 5. Quality manager
 

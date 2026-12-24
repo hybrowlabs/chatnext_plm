@@ -3,6 +3,8 @@
 
 """Framework-free notification recipient and message logic for ECO approvals."""
 
+from chatnext_plm.logic.eco_logic import waiting_since
+
 
 def pending_approvers(approvals, users_by_role):
     """Users to notify: explicit user on a Pending row, else every user holding
@@ -30,10 +32,10 @@ def decision_subject(eco_name, state):
 
 
 def aging_approvals(rows, now, max_age_days=3):
-    """rows: [{name, state, modified (datetime)}]; returns ECOs In Approval
+    """rows: [{name, state, submitted_on, modified (datetimes)}]; returns ECOs In Approval
     older than max_age_days."""
     return [r for r in rows if r.get("state") == "In Approval"
-            and (now - r["modified"]).total_seconds() > max_age_days * 86400]
+            and (now - waiting_since(r)).total_seconds() > max_age_days * 86400]
 
 
 def stale_checkouts(rows, now, max_age_days=7):

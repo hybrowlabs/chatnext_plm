@@ -51,7 +51,7 @@ The home page of a read-only stakeholder:
 | CAD | Summary and in-browser view of STL, OBJ, DXF, STEP and GLB ([details](docs/09-cad.md)) |
 | ERPNext | Release sync to Item and BOM, retry and drift check, adoption of existing records |
 | Personas | A Workspace and a Frappe Studio home page for each of nine roles |
-| Reports | PLM ECO History, PLM Open ECOs, PLM Superseded BOM Work Orders, PLM Where Used, PLM BOM Compare |
+| Reports | PLM ECO History, PLM Open ECOs, PLM Aging Approvals, PLM Superseded BOM Work Orders, PLM Where Used, PLM BOM Compare |
 
 ## Architecture
 
@@ -102,7 +102,7 @@ on a local v16 bench, not on Frappe Cloud.
 ## Quickstart
 
 1. Give users their PLM roles (table below).
-2. Create a **PLM ECO Type** and list its approver roles. An ECO cannot be submitted without one.
+2. Create a **PLM ECO Type** and list its approver roles. An ECO cannot be submitted without one. The quality home shows ECOs of types that PLM Quality Manager approves (and types named Quality, Safety or Compliance).
 3. Create a **PLM Item Revision** and submit it for review. A PLM Manager other than its creator releases it.
 4. To change it, create the next revision, raise a **PLM ECO**, use **Refresh Impact**
    on its form, collect approvals and release. Nobody can approve their own ECO.

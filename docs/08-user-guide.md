@@ -9,14 +9,14 @@
 
 ## Everyday tasks
 - **Revise an item**: create a PLM Item Revision (next letter is assigned automatically), edit while Draft, submit for review. Only one revision per item is Released at a time.
-- **Build a BOM**: create a PLM BOM with lines; cycles are rejected on save. Use the *PLM Where Used* and *PLM BOM Compare* reports to inspect structures.
+- **Build a BOM**: create a PLM BOM with lines; cycles are rejected on save. On a saved BOM, **Explode** lists every level with total quantities (scrap included) and **Where Used** opens the report for its item revision. The **Actions** menu moves the BOM through Submit for Review, Release, Return to Draft, Cancel and Make Obsolete, offering only what your role may do. Use the *PLM Where Used* and *PLM BOM Compare* reports to inspect structures.
 - **Raise a change from a new revision**: **Raise Change Order** on the Draft revision opens a change order with both revisions filled in.
 - **Change something released**: raise a PLM ECO, list affected items (only one new revision per part), use **Refresh Impact** on the ECO form (open Work Orders and stock; ECO types that require impact analysis cannot be released without it), collect approvals. ECO types with **Auto Release When Approved** release themselves after the last approval; if they cannot, a comment on the ECO says why. Release applies the new revisions and BOMs, obsoletes the replaced ones and queues the ERPNext sync. Only a Draft ECO can be deleted. Type, reason and affected items are fixed once the ECO leaves Draft (planners can still set the stock disposition). Approvals are recorded only by deciding, and a reassigned approval can only be decided by the person named, who must hold the approver role of that row (Managers and Administrators: **Reassign Approver** on the ECO form while it is In Approval). Pending approvers get an assignment, which closes when the decision is no longer theirs.
 - **Controlled documents**: check out a PLM Document, upload the new file, check in to create a version. Stale check-outs trigger a daily reminder; Managers and Document Controllers can force check-in. The file of a version cannot be deleted, replaced, moved to another record or have its privacy changed; upload it as private before checking in if it must stay private.
 - **Suppliers** see only Released documents shared with them.
 
 ## Reports
-PLM ECO History (audit), PLM Open ECOs, PLM Superseded BOM Work Orders (open Work Orders still on an obsolete BOM), PLM Where Used, PLM BOM Compare.
+PLM ECO History (audit), PLM Open ECOs, PLM Aging Approvals (one line per pending approval, counted from submission), PLM Superseded BOM Work Orders (open Work Orders still on an obsolete BOM), PLM Where Used, PLM BOM Compare.
 
 PLM Superseded BOM Work Orders reads ERPNext Work Orders, so the user also needs an ERPNext role that can read them (for example Manufacturing User).
 
