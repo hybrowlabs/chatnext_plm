@@ -121,6 +121,25 @@ class TestApprovalAssignments(FrappeTest):
         self.assertIn('href="https://site/eco/ECO-1"', message)
         self.assertNotIn("fine", message)
 
+    def approve_with_manager(self, auto_release):
+        self.frappe.tables["Has Role"].append(
+            {"role": "PLM Manager", "parenttype": "User", "parent": "m@example.com"})
+        self.frappe.tables["User"].append({"name": "m@example.com", "enabled": 1})
+        self.frappe.tables["PLM ECO Type"] = [{"name": "Change", "auto_release": auto_release}]
+        doc = eco("Approved", [approval("a@example.com", decision="Approved")],
+                  before=eco("In Approval", [approval("a@example.com")]))
+        doc.eco_type = "Change"
+        self.on_update(doc)
+        return [m for m in self.mail if m["recipients"] == ["m@example.com"]]
+
+    def test_managers_are_told_an_approved_change_awaits_release(self):
+        (mail,) = self.approve_with_manager(auto_release=0)
+        self.assertEqual(mail["subject"], "ECO-1 is approved and waiting to be released")
+        self.assertIn('href="https://site/eco/ECO-1"', mail["message"])
+
+    def test_managers_are_not_told_when_it_releases_itself(self):
+        self.assertEqual(self.approve_with_manager(auto_release=1), [])
+
     def test_unrelated_save_changes_nothing(self):
         same = [approval()]
         self.on_update(eco("In Approval", same, before=eco("In Approval", same)))

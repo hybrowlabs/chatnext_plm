@@ -12,7 +12,7 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2026-12-30 00:00:00.000000"
+MODIFIED = "2026-12-31 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -231,7 +231,6 @@ SPECS = {
         variables=[("selected", "String", "")],
         detail=_supplier_part(),
         actions=[],
-        sign_out=True,
         cards=[],
         lists=[
             _supplier_parts(
@@ -296,6 +295,20 @@ class _Page:
             "Repeater", {"data": "{{ %s || [] }}" % items, "dataKey": key},
             {"display": "flex", "flexDirection": "column", "flexWrap": "nowrap", "gap": "8px",
              "width": "100%"}, [template], **extra)
+
+    def menu(self, current):
+        """The same bar on every page; hidden when this page is all the user has."""
+        item = self.button("{{ dataItem.label }}",
+                           "{{ dataItem.key === '%s' ? 'solid' : 'ghost' }}" % current,
+                           "window.location.assign(dataItem.route)")
+        links = self.repeater("nav.data", "key", item)
+        links["baseStyles"].update(flexDirection="row", flexWrap="wrap", gap="4px")
+        return self.box(
+            [links, self.text("Could not load the menu. Reload the page to try again.", "text-sm",
+                              "var(--ink-red-5)", visibilityCondition="nav.error")],
+            extra={"visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)",
+                   "mobileStyles": {"padding": "8px 12px"}},
+            padding="8px 20px")
 
     def review(self, opened, reject, approve):
         def line(field, color=INK):
@@ -378,13 +391,11 @@ class _Page:
                         visibilityCondition="%s.error" % source),
         ])
 
-    def tree(self, heading, spec):
+    def tree(self, key, heading, spec):
         narrow = {"mobileStyles": {"padding": "16px 12px"}}
         title = [self.text(heading, "text-xl", styles={"fontWeight": "600"}),
                  self.text(spec["hint"], "text-sm", MUTED)]
-        header = [self.box(title, gap="4px")]
-        if spec.get("sign_out"):
-            header.append(self.button("Sign out", "ghost", SIGN_OUT))
+        header = [self.box(title, gap="4px"), self.button("Sign out", "ghost", SIGN_OUT)]
         body = []
         if spec["actions"]:
             body.append(self.box(
@@ -416,6 +427,7 @@ class _Page:
                      extra=narrow, padding="12px 20px", borderBottomWidth="1px",
                      borderStyle="solid", borderTopWidth="0px", borderLeftWidth="0px",
                      borderRightWidth="0px", borderColor="var(--outline-gray-1)"),
+            self.menu(key),
             self.box(body, gap="24px", extra=narrow, maxWidth="896px", margin="0 auto",
                      padding="24px 20px 48px"),
         ]
@@ -443,12 +455,13 @@ def _page_record(who):
         "is_standard": 1,
         "frappe_app": "chatnext_plm",
         "modified": MODIFIED,
-        "blocks": [_Page().tree(who.title, spec)],
+        "blocks": [_Page().tree(who.key, who.title, spec)],
         "resources": [
             {"doctype": "Studio Page Resource", "idx": i, "resource_name": name,
              "resource_type": "API Resource", "url": API + method, "method": "GET",
              "params": json.dumps(params) if params else None, "auto": 1}
-            for i, (name, (method, params)) in enumerate(spec["resources"].items(), 1)],
+            for i, (name, (method, params)) in enumerate(
+                dict(spec["resources"], nav=("common.get_navigation", None)).items(), 1)],
         "variables": [
             {"doctype": "Studio Page Variable", "idx": i, "variable_name": name,
              "variable_type": kind,
