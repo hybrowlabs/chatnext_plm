@@ -43,6 +43,17 @@ def get_impact_table():
 
 
 @frappe.whitelist()
+def get_upcoming_releases():
+    """Open change orders that carry an effective date, earliest first."""
+    require_roles(*ROLES)
+    ecos = frappe.get_list(
+        "PLM ECO", filters={"state": ["in", list(persona.ECO_OPEN_STATES)],
+                            "effective_date": ["is", "set"]},
+        fields=["name", "title", "state", "effective_date"])
+    return sorted(ecos, key=lambda e: str(e["effective_date"]))
+
+
+@frappe.whitelist()
 def set_disposition(eco, row, disposition):
     """Planner may change only the stock disposition of an ECO line."""
     require_roles(*ROLES)
