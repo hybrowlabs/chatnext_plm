@@ -32,6 +32,8 @@ def _matches(row, field, wanted):
     op, arg = wanted
     if op == "!=":
         return value != arg
+    if op == ">":
+        return (value or 0) > arg
     if op == "<":
         return (value or 0) < arg
     if op == "in":

@@ -4,7 +4,7 @@ import frappe
 
 from chatnext_plm.api.guard import now, require_roles
 from chatnext_plm.chatnext_plm.notifications import tell_holder
-from chatnext_plm.logic import persona
+from chatnext_plm.logic import open_work, persona
 
 ROLES = ("PLM Document Controller",)
 STALE_DAYS = 7
@@ -57,3 +57,62 @@ def card_stale_checkouts(filters=None):
     # 0 or unset turns the reminders off; the card still needs a threshold to count by.
     days = frappe.db.get_single_value("PLM Settings", "stale_checkout_days") or STALE_DAYS
     return {"value": len(persona.stale_checkouts(_held(), now(), days)), "fieldtype": "Int"}
+
+
+@frappe.whitelist()
+def get_documents_to_release():
+    """Drafts with a checked-in version that nobody holds, longest untouched first."""
+    require_roles(*ROLES)
+    return frappe.get_list(
+        "PLM Document",
+        filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"]},
+        fields=["name", "title", "doc_type", "version", "file", "modified"],
+        order_by="modified asc", limit_page_length=0)
+
+
+def _revisions(filters):
+    return frappe.get_list(
+        "PLM Item Revision", filters=filters,
+        fields=["name", "part_number", "revision", "title", "state", "released_on"],
+        limit_page_length=0)
+
+
+def _shares():
+    return frappe.get_list(
+        "PLM Supplier Share",
+        fields=["name", "user", "item_revision", "shared_on", "acknowledged", "acknowledged_on"],
+        order_by="shared_on desc", limit_page_length=0)
+
+
+@frappe.whitelist()
+def get_shares():
+    """Every share with its part and whether the supplier has confirmed it."""
+    require_roles(*ROLES)
+    shares = _shares()
+    parts = {r["name"]: r for r in _revisions(
+        {"name": ["in", [s["item_revision"] for s in shares]]})}
+    return [dict(s, **{f: parts[s["item_revision"]].get(f)
+                       for f in ("part_number", "revision", "title", "state")})
+            for s in shares if s["item_revision"] in parts]
+
+
+@frappe.whitelist()
+def get_outdated_shares():
+    """Suppliers who have a replaced revision and not yet the current one."""
+    require_roles(*ROLES)
+    shares = _shares()
+    numbers = [r["part_number"] for r in _revisions(
+        {"name": ["in", [s["item_revision"] for s in shares]]})]
+    return open_work.outdated_share_rows(shares, _revisions({"part_number": ["in", numbers]}))
+
+
+@frappe.whitelist()
+def share(item_revision, user, notes=None):
+    """Give a supplier a Released revision. Inserting checks create permission and the rest."""
+    require_roles(*ROLES)
+    if frappe.db.get_value("PLM Item Revision", item_revision, "state") != "Released":
+        frappe.throw("Only a Released revision can be shared")
+    doc = frappe.new_doc("PLM Supplier Share")
+    doc.update({"item_revision": item_revision, "user": user, "notes": notes})
+    doc.insert()
+    return {"share": doc.name}
