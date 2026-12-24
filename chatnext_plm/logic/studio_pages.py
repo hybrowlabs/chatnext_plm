@@ -1052,10 +1052,6 @@ class _Page:
         lines = self.box([self.tabs("show", CHANGE_FILTERS),
                           self.listing(dict(table, key="key"))],
                          extra={"visibilityCondition": "review.data?.bom_rows?.length"})
-        impact = self.box([
-            self.text("Impact at submission", "text-lg", styles={"fontWeight": "600"}),
-            fact("{{ review.data?.eco?.impact_summary }}", "review.data?.eco?.impact_summary"),
-        ], extra={"visibilityCondition": "review.data?.eco?.impact_summary"})
         approvals = self.listing(_table(
             "review", "Approvals", "review.data?.approvals",
             [("Approver", "10rem", [
@@ -1070,8 +1066,33 @@ class _Page:
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}},
             {"width": "100%"}, visibilityCondition="review.data?.can_decide")
-        return [failed, head, self.split([items, lines], [impact, approvals, comment]),
+        impact = self.impact("review", "Impact at submission")
+        return [failed, head, self.split([items, lines, impact], [approvals, comment]),
                 self.reject_dialog()]
+
+    def impact(self, source, title):
+        """What the change touches, a row per item. Older changes only have the text."""
+        rows = "%s.data?.impact?.rows" % source
+        summary = "%s.data?.eco?.impact_summary" % source
+        table = _table(
+            source, title, rows,
+            [("Item", "12rem", [_cell("text", "{{ dataItem.title }}"),
+                                _cell("text", "{{ dataItem.about }}")]),
+             ("On hand", "5rem", [_cell("text", "{{ dataItem.stock }}")]),
+             ("Work orders", "8rem", [_cell("text", "{{ dataItem.work }}")]),
+             ("Purchases", "8rem", [_cell("text", "{{ dataItem.purchase }}")]),
+             ("Sales", "8rem", [_cell("text", "{{ dataItem.sales }}")])],
+            "No item in stock or on order")
+        text = lambda value, condition: self.text(
+            value, "text-sm", MUTED, styles={"whiteSpace": "pre-line"}, visibilityCondition=condition)
+        return self.box([
+            self.box([self.listing(dict(table, key="item")),
+                      text("{{ %s.data?.impact?.extra }}" % source, "%s.data?.impact?.extra" % source)],
+                     extra={"visibilityCondition": "%s?.length" % rows}),
+            self.box([self.text(title, "text-lg", styles={"fontWeight": "600"}),
+                      text("{{ %s }}" % summary, summary)],
+                     extra={"visibilityCondition": "%s && !%s?.length" % (summary, rows)}),
+        ], extra={"visibilityCondition": summary})
 
     def alert(self, title, theme, condition, actions=()):
         slots = {"actions": {"slotName": "actions", "slotContent": list(actions)}} if actions else {}
@@ -1276,8 +1297,8 @@ class _Page:
                               visibilityCondition="change.data?.rejection")
         why = self.box([
             fact("{{ change.data?.eco?.reason }}", "change.data?.eco?.reason", "text-base", INK),
-            fact("{{ change.data?.eco?.impact_summary }}", "change.data?.eco?.impact_summary"),
         ], gap="4px")
+        impact = self.impact("change", "Impact")
         items = self.listing(_table(
             "change", "What changes", "change.data?.items",
             [("Change", "16rem", [_cell(
@@ -1298,7 +1319,7 @@ class _Page:
             "Not submitted yet"))
         for listing in (items, approvals):  # one message is enough when the change does not load
             listing["visibilityCondition"] = "!change.error"
-        return [failed, head, steps, waiting, rejected, why, items, approvals]
+        return [failed, head, steps, waiting, rejected, why, impact, items, approvals]
 
     def request_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):

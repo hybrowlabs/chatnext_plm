@@ -6,6 +6,7 @@ from chatnext_plm.api.guard import now, require_roles, session_roles, session_us
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, persona, revision_diff
+from chatnext_plm.logic import impact as impact_logic
 
 ROLES = ("PLM Approver", "PLM Quality Manager")
 TERM_FIELDS = ("change_class", "effectivity_mode", "effective_from", "effective_to", "serial_from",
@@ -130,6 +131,7 @@ def get_eco_review(eco):
                     raised_by=_full_name(doc.get("requested_by") or doc.get("owner"))),
         "items": items,
         "bom_rows": _bom_rows(items),
+        "impact": impact_logic.impact_table(doc.get("impact_json")),
         "approvals": approvals,
         "can_decide": can_decide,
     }
