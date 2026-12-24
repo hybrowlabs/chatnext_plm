@@ -47,6 +47,33 @@ def row_errors(rows, revisions):
     return errors
 
 
+def affected_boms(rows, boms):
+    """``(bom_from, bom_to)`` for each row, filled in from the rows' revisions.
+
+    ``boms`` are ``{"name", "item_revision", "state"}`` records for the rows'
+    revisions and for the BOMs already named; a revision has one BOM. A BOM
+    of some other revision is dropped. The replaced BOM is only filled in next
+    to a new one, so a part is never left without a BOM by default.
+    """
+    owner = {b["name"]: b["item_revision"] for b in boms}
+    by_revision = {b["item_revision"]: b for b in boms}
+    pairs = []
+    for row in rows:
+        frm, to = row.get("item_revision_from"), row.get("item_revision_to")
+        bom_from, bom_to = row.get("bom_from"), row.get("bom_to")
+        if bom_from and owner.get(bom_from, frm) != frm:
+            bom_from = None
+        if bom_to and owner.get(bom_to, to) != to:
+            bom_to = None
+        old, new = by_revision.get(frm) or {}, by_revision.get(to) or {}
+        if not bom_to and new.get("state") in OPEN_STATES + ("Released",):
+            bom_to = new["name"]
+        if bom_to and not bom_from and old.get("state") == "Released":
+            bom_from = old["name"]
+        pairs.append((bom_from, bom_to))
+    return pairs
+
+
 def plan_release(eco_name, rows, revisions, boms):
     """Return ``{"errors": [...], "revisions": {name: state}, "boms": {name: state}}``.
 
