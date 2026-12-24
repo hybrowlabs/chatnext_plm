@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-14 00:00:00.000000"
+MODIFIED = "2027-02-15 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -687,43 +687,69 @@ MANAGER_SCREENS = {
                         "{{ dataItem.sync_error }}", "Nothing failed to sync",
                         buttons=[("Retry", "solid", RETRY_RELEASE, None)])]),
 }
-PART_TABS = ("BOM", "Changes", "Documents", "History", "Used in")
+PART_TABS = ("BOM", "Changes", "Documents", "Used in")
 CHANGE_FILTERS = ("All", "Added", "Removed", "Changed")
+#: A state's colour on the part page, for the part itself (row) and its lists.
+PART_THEME = "{{ %s === 'Released' ? 'green' : %s === 'Draft' ? 'gray' : 'blue' }}"
+
+
+def _text_column(label, width, value):
+    return (label, width, [_cell("text", value)])
+
+
+def _state_column(value):
+    return ("State", "7rem", [_cell("badge", "{{ %s }}" % value, PART_THEME % (value, value))])
 
 
 def _part_sections():
-    lines = _listing(
-        "bom", "Components", "bom.data?.lines", "component",
-        "{{ dataItem.component }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}",
-        "Qty {{ dataItem.qty }} {{ dataItem.uom }}"
-        "{{ dataItem.reference_designator ? ' · ' + dataItem.reference_designator : '' }}",
-        "This revision has no BOM lines",
-        buttons=[("Open", "ghost", _open_part("component"),
-                  "dataItem.component_type === 'PLM Item Revision'")])
-    changes = _listing(
+    component = ("{{ dataItem.component }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}")
+    lines = dict(_table(
+        "bom", "Components", "bom.data?.lines",
+        [_text_column("Component", "16rem", component),
+         _text_column("Quantity", "7rem", "{{ dataItem.qty }} {{ dataItem.uom }}"),
+         _text_column("Position", "8rem", "{{ dataItem.reference_designator }}"),
+         ("", "5rem", [_cell("link", "Open", _open_part("component"),
+                             "dataItem.component_type === 'PLM Item Revision'")])],
+        "This revision has no BOM lines"), key="bom_line_id")
+    changes = dict(_table(
         "bom", "Since the previous revision",
         "bom.data?.changes?.filter((c) => change === 'All' || c.startsWith(change))"
-        ".map((c) => ({ text: c }))", "text", "{{ dataItem.text }}", "", "Nothing to show here")
-    documents = _listing(
-        "part", "Documents", "part.data?.documents", "name", "{{ dataItem.title }}",
-        "{{ dataItem.doc_type }} · {{ dataItem.usage }} · {{ dataItem.state }} · "
-        "version {{ dataItem.version }}", "No document is linked",
-        buttons=[("Download", "outline",
-                  "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file"),
-                 ("Check in or out", "ghost", _page_url("document", "dataItem.name"),
-                  "part.data?.is_engineer")])
-    history = _listing(
-        "part", "Revisions", "part.data?.history", "name",
-        "Rev {{ dataItem.revision }} · {{ dataItem.state }}",
-        "{{ dataItem.title }}{{ dataItem.released_on ? ' · released ' + "
-        "String(dataItem.released_on).slice(0, 10) : '' }}",
-        "No revision to show", PART)
-    used = _listing(
-        "part", "Assemblies that use it", "part.data?.where_used", "parent",
-        "{{ dataItem.parent }} · {{ dataItem.title }}",
-        "{{ dataItem.state }} · {{ dataItem.level === 1 ? 'uses it directly' : "
-        "'level ' + dataItem.level }}", "No assembly uses this revision", PART, "parent")
-    return dict(zip(PART_TABS, (lines, changes, documents, history, used)))
+        ".map((c) => ({ text: c }))",
+        [_text_column("Change", "16rem", "{{ dataItem.text }}")],
+        "Nothing to show here"), key="text")
+    documents = _table(
+        "part", "Documents", "part.data?.documents",
+        [_text_column("Document", "16rem", "{{ dataItem.title }}"),
+         _text_column("Type", "10rem", "{{ dataItem.doc_type }} · {{ dataItem.usage }}"),
+         _text_column("Version", "5rem", "{{ dataItem.version }}"),
+         _state_column("dataItem.state"),
+         ("File", "7rem", [_cell(
+             "link", "Download",
+             "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file")]),
+         ("", "9rem", [_cell("link", "Check in or out", _page_url("document", "dataItem.name"),
+                             "part.data?.is_engineer")])],
+        "No document is linked")
+    used = dict(_table(
+        "part", "Assemblies that use it", "part.data?.where_used",
+        [("Assembly", "16rem", [_cell("link", "{{ dataItem.parent }} · {{ dataItem.title }}",
+                                      _open_part("parent"))]),
+         _text_column("Level", "8rem",
+                      "{{ dataItem.level === 1 ? 'uses it directly' : 'level ' + dataItem.level }}"),
+         _state_column("dataItem.state")],
+        "No assembly uses this revision"), key="parent")
+    return dict(zip(PART_TABS, (lines, changes, documents, used)))
+
+
+def _part_history():
+    """The other revisions, in the narrow column beside the part."""
+    return _table(
+        "part", "History", "part.data?.history",
+        [("Revision", "6rem", [
+            _cell("link", "Rev {{ dataItem.revision }}", _open_part("name")),
+            _cell("text", "{{ dataItem.released_on ? "
+                          "String(dataItem.released_on).slice(0, 10) : '' }}")]),
+         _state_column("dataItem.state")],
+        "No revision to show")
 
 
 class _Page:
@@ -1149,26 +1175,51 @@ class _Page:
             "options": [{"label": v, "value": v} for v in values],
             "modelValue": {"$type": "variable", "name": variable}})
 
+    def part_header(self):
+        """Breadcrumbs back to the parts, and what can be done with this revision."""
+        crumbs = self.block("Breadcrumbs", {"items": (
+            "{{ [{ label: 'Parts', route: '/parts' }, { label: part.data?.part ? "
+            "part.data.part.part_number + ' ' + part.data.part.title : '', "
+            "route: '/part/' + route.params.name }] }}")})
+
+        def offered(label, variant, path, condition):
+            return self.button(label, variant, _page_url(path, "route.params.name"),
+                               visibilityCondition=condition)
+
+        engineer = "part.data?.can_raise_change"
+        moves = self.repeater("part.data?.actions?.map((a) => ({ action: a }))", "action",
+                              self.button("{{ dataItem.action }}", "outline", PART_ACTION),
+                              visibilityCondition="part.data?.actions?.length")
+        moves["baseStyles"].update(flexDirection="row", flexWrap="wrap", width="auto")
+        return crumbs, [
+            offered("Compare BOM", "outline", "compare", "part.data?.part?.previous_revision"),
+            offered("Edit BOM", "outline", "bom", engineer),
+            offered("Edit details", "outline", "edit-part", engineer),
+            offered("Add document", "outline", "add-document", engineer),
+            moves,
+            self.button("New revision", "solid", NEW_REVISION,
+                        visibilityCondition="part.data?.can_revise"),
+            offered("Raise change", "solid", "new-change", engineer),
+        ]
+
     def part_body(self):
         def fact(text, condition=None, size="text-sm", color=MUTED, **styles):
             extra = {"visibilityCondition": condition} if condition else {}
             return self.text(text, size, color, styles=styles, **extra)
 
         no_bom = "part.fetched && part.data?.where_used === null"
+        state = self.block("Badge", {"label": "{{ part.data?.part?.state }}", "size": "lg",
+                                     "theme": PART_THEME % (("part.data?.part?.state",) * 2)})
         head = self.box([
-            fact("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}",
-                 size="text-2xl", color=INK, fontWeight="600"),
-            fact("{{ part.data?.part?.title }}", size="text-lg", color=INK),
-            fact("{{ part.data?.part?.state }} · {{ part.data?.part?.item_group }} · "
-                 "{{ part.data?.part?.stock_uom }}"),
+            self.box([state, fact("Rev {{ part.data?.part?.revision }} · "
+                                  "{{ part.data?.part?.item_group }} · "
+                                  "{{ part.data?.part?.stock_uom }}")],
+                     direction="row", alignItems="center"),
             fact("{{ part.data?.part?.description_text }}", "part.data?.part?.description_text",
-                 whiteSpace="pre-line"),
-        ], gap="4px", extra={"visibilityCondition": "part.data?.part"})
-        failed = self.box([
-            fact("Could not load this part. It may not exist, or you may not see it.",
-                 color="var(--ink-red-5)"),
-            self.button("Try again", "outline", "part.reload()"),
-        ], extra={"visibilityCondition": "part.error"})
+                 size="text-base", color=INK, whiteSpace="pre-line"),
+        ], extra={"visibilityCondition": "part.data?.part"})
+        failed = self.load_error(
+            "part", "Could not load this part. It may not exist, or you may not see it.")
         sections = []
         for tab, spec in _part_sections().items():
             parts = [self.listing(spec)]
@@ -1184,32 +1235,17 @@ class _Page:
                 shown = self.box(parts, extra={"visibilityCondition": "!(%s)" % no_bom})
                 parts = [hidden, shown]
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
-        actions = self.box([
-            self.button("Back", "ghost", "window.history.back()"),
-            self.button("Compare BOM", "outline", _page_url("compare", "route.params.name"),
-                        visibilityCondition="part.data?.part?.previous_revision"),
-            self.button("Edit BOM", "outline", _page_url("bom", "route.params.name"),
-                        visibilityCondition="part.data?.can_raise_change"),
-            self.button("Raise change", "solid", _page_url("new-change", "route.params.name"),
-                        visibilityCondition="part.data?.can_raise_change"),
-            self.button("Edit details", "outline", _page_url("edit-part", "route.params.name"),
-                        visibilityCondition="part.data?.can_raise_change"),
-            self.button("Add document", "outline",
-                        _page_url("add-document", "route.params.name"),
-                        visibilityCondition="part.data?.can_raise_change"),
-        ], direction="row", flexWrap="wrap")
-        moves = self.repeater("part.data?.actions?.map((a) => ({ action: a }))", "action",
-                              self.button("{{ dataItem.action }}", "outline", PART_ACTION),
-                              visibilityCondition="part.data?.actions?.length")
-        moves["baseStyles"].update(flexDirection="row", flexWrap="wrap")
-        revise = self.box([self.button("New revision", "solid", NEW_REVISION,
-                                       visibilityCondition="part.data?.can_revise")],
-                          direction="row")
+        main = self.box([head, self.tabs("tab", PART_TABS), *sections], gap="24px",
+                        flex="1 1 0", minWidth="0px")
         next_up = self.block("Alert", {"title": "Next step: {{ part.data?.next_step }}",
                                        "theme": "amber"},
                              visibilityCondition="part.data?.next_step")
-        return [actions, failed, head, next_up, moves, revise,
-                self.tabs("tab", PART_TABS)] + sections
+        side = self.box([next_up, self.listing(_part_history())], gap="24px",
+                        width="320px", flexShrink=0,
+                        extra={"mobileStyles": {"width": "100%"}})
+        columns = self.box([main, side], direction="row", gap="28px", alignItems="flex-start",
+                           extra={"mobileStyles": {"flexDirection": "column"}})
+        return [failed, columns]
 
     def compare_body(self):
         back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
@@ -1507,10 +1543,10 @@ class _Page:
             body.extend(lists)
         return self.shell(key, spec.get("heading", heading), spec["hint"], body, actions)
 
-    def shell(self, current, heading, hint, body, actions=()):
+    def shell(self, current, heading, hint, body, actions=(), title=None):
         """Side bar, then the page header with the page's actions above the body."""
         narrow = {"mobileStyles": {"padding": "16px 12px"}}
-        title = self.text(heading, "text-xl", styles={"fontWeight": "600"})
+        title = title or self.text(heading, "text-xl", styles={"fontWeight": "600"})
         # On phones the side bar is off, and this is the way out.
         sign_out = self.button("Sign out", "ghost", SIGN_OUT, baseStyles={"display": "none"},
                                mobileStyles={"display": "inline-flex"})
@@ -1553,8 +1589,9 @@ def _page_record(who):
 
 def _part_record():
     page = _Page()
+    crumbs, actions = page.part_header()
     blocks = page.shell("part", "Part", "One revision: what it is made of, its files and where it "
-                        "is used.", page.part_body())
+                        "is used.", page.part_body(), actions, crumbs)
     return _record(
         "Part", "plm-part", "/part/:name", blocks,
         {"part": ("engineer.get_part", {"name": "{{ route.params.name }}"}),
