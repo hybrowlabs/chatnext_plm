@@ -371,9 +371,21 @@ def get_document(name):
         "version": doc.version, "checked_out_by": doc.checked_out_by,
         "can_check_out": draft and not doc.checked_out_by,
         "can_check_in": draft and doc.checked_out_by == session_user(),
-        "versions": [{f: v.get(f) for f in ("version", "file", "comment", "checked_in_by",
-                                            "checked_in_on")}
-                     for v in reversed(doc.get("versions") or [])]}
+        "versions": _version_rows(doc)}
+
+
+def _version_rows(doc):
+    """Newest first, with who checked each version in by name and on which day."""
+    today = today_date()
+    return [dict({f: v.get(f) for f in ("version", "file", "comment", "checked_in_by",
+                                        "checked_in_on")},
+                 by=_full_name(v.get("checked_in_by")),
+                 date=persona.short_date(v.get("checked_in_on"), today))
+            for v in reversed(doc.get("versions") or [])]
+
+
+def _full_name(user):
+    return user and (frappe.db.get_value("User", user, "full_name") or user)
 
 
 # The document's own methods check write permission and the check-out rules.
