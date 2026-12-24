@@ -249,7 +249,7 @@ class TestAutoRelease(ECOControllerCase):
         self.frappe.utils.get_url_to_form = lambda doctype, name: "https://site/" + name
         self.frappe.tables["Has Role"] = [{"role": "PLM Manager", "parenttype": "User", "parent": "m@example.com"}]
         self.frappe.tables["User"] = [{"name": "m@example.com", "enabled": 1}]
-        doc = self.approve()
+        self.approve()
         self.frappe.tables["PLM Item Revision"][1]["state"] = "Cancelled"
         self.run_job()
         self.assertEqual(self.rolled_back, [True])

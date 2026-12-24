@@ -8,7 +8,7 @@ Status is one of **Done**, **In progress** or **Not started**. Done means merged
 
 | Milestone | Scope | Status | Remaining |
 |---|---|---|---|
-| M0 | Foundations: app scaffold, CI, roles, permissions, test data generator | In progress | A lint step in the checks (B1) |
+| M0 | Foundations: app scaffold, CI, roles, permissions, test data generator | Done | — |
 | M1 | Revision control: PLM Item Revision, naming, lifecycle states, PLM Document with versioned files | Done | — |
 | M2 | BOM management: PLM BOM with multi-level lines, compare, where-used | Done | — |
 | M3 | Change management: PLM ECO, approval workflow, impact analysis, release | Done | — |
@@ -20,7 +20,7 @@ Status is one of **Done**, **In progress** or **Not started**. Done means merged
 
 | ID | Milestone | Pri | Item | Status |
 |---|---|---|---|---|
-| B1 | M0 | P0 | Scaffold Frappe app, packaging, lint and test CI | In progress |
+| B1 | M0 | P0 | Scaffold Frappe app, packaging, lint and test CI | Done |
 | B2 | M0 | P0 | Roles and permission matrix (Engineer, Approver, PLM Manager, PLM Sync, Viewer) | Done |
 | B3 | M0 | P1 | Synthetic data generator for tests and demos | Done |
 | B4 | M1 | P0 | PLM Item Revision DocType with naming series and lifecycle states | Done |

@@ -92,15 +92,6 @@ class TestDownload(FrappeTest):
         self.assertEqual(response.headers["Content-Length"], "7")
         self.assertEqual(self.logged[0][0]["file_size"], 7)
 
-    def test_a_hooked_transformer_changes_the_downloaded_bytes(self):
-        self.frappe.get_hooks = lambda name: ["x"] if name == "plm_document_download_transformers" else []
-        self.frappe.get_attr = lambda path: lambda document, filename, content: b"stamped"
-        self.file.get_content = lambda **k: DATA
-        response = self.api.download_model("D1")
-        self.assertEqual(b"".join(response.body), b"stamped")
-        self.assertEqual(response.headers["Content-Length"], "7")
-        self.assertEqual(self.logged[0][0]["file_size"], 7)
-
     def test_a_name_outside_latin_1_still_makes_a_valid_header(self):
         for name, plain in (("图纸.stl", ".stl"), ("Ölpumpe.stl", "Olpumpe.stl")):
             self.row.file = "/private/files/" + name

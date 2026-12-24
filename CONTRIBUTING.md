@@ -25,4 +25,4 @@ and backlog statuses it changes in `docs/04-roadmap.md`. One file per issue avoi
     pip install -r requirements-dev.txt
     sh scripts/check.sh
 
-It runs the suite and fails if line coverage drops below 70%.
+It lints for errors with ruff, runs the suite and fails if line coverage drops below 70%.
