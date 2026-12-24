@@ -11,6 +11,13 @@ from tests.test_studio_app import pages
 INTERNAL = [p.role for p in persona.PERSONAS if p.key != "supplier"]
 
 
+def desk_buttons(node):
+    if node.get("componentProps", {}).get("label") == "Open in desk":
+        yield node
+    for child in node.get("children") or []:
+        yield from desk_buttons(child)
+
+
 class TestChangeList(FrappeTest):
     def setUp(self):
         super().setUp()
@@ -30,6 +37,14 @@ class TestChangeList(FrappeTest):
             self.assertEqual(
                 (row["raised_by"], row["submitted"], row["due"]),
                 ("Asha Rao", "2026-03-01", "2026-03-09"), role)
+
+    def test_names_are_read_once_for_the_whole_list(self):
+        self.frappe.roles = ["PLM Viewer"]
+        self.frappe.tables["PLM ECO"].append(dict(self.frappe.tables["PLM ECO"][0], name="E2",
+                                                  requested_by="gone@example.com"))
+        self.frappe.db.get_value = lambda *args, **kwargs: self.fail("one query per row")
+        self.assertEqual([row["raised_by"] for row in self.common.get_changes()],
+                         ["Asha Rao", "gone@example.com"])
 
     def test_a_supplier_does_not(self):
         self.frappe.roles = ["PLM Supplier"]
@@ -55,6 +70,11 @@ class TestChangeList(FrappeTest):
             self.assertNotIn("'/desk/plm-eco'", built[key], key)
         for key in ("/quality", "/review/:name"):
             self.assertNotIn("/desk/plm-eco", built[key], key)
+
+    def test_only_someone_who_can_still_edit_is_offered_the_desk_form(self):
+        change = next(p for p in pages().values() if p["route"] == "/change/:name")
+        (button,) = desk_buttons(change["blocks"][0])
+        self.assertEqual(button["visibilityCondition"], "change.data?.can_submit")
 
 
 if __name__ == "__main__":

@@ -37,9 +37,11 @@ def get_changes():
         fields=["name", "title", "state", "owner", "requested_by", "submitted_on",
                 "effective_date", "released_on"],
         order_by="modified desc", limit=CHANGES_SHOWN)
-    for change in changes:
-        user = change["requested_by"] or change["owner"]
-        change["raised_by"] = frappe.db.get_value("User", user, "full_name") or user
+    users = [change["requested_by"] or change["owner"] for change in changes]
+    names = {u["name"]: u["full_name"] for u in frappe.get_all(
+        "User", filters={"name": ["in", users or [""]]}, fields=["name", "full_name"])}
+    for change, user in zip(changes, users):
+        change["raised_by"] = names.get(user) or user
         change["submitted"] = str(change["submitted_on"] or "")[:10]
         change["due"] = str(change["released_on"] or change["effective_date"] or "")[:10]
     return changes

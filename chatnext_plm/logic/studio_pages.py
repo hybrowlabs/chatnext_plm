@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-24 00:00:00.000000"
+MODIFIED = "2027-01-25 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -715,9 +715,11 @@ class _Page:
             self.button("Back", "ghost", "window.history.back()"),
             self.button("Submit for approval", "solid", SUBMIT_CHANGE,
                         visibilityCondition="change.data?.can_submit"),
+            # The desk form is for editing a draft; readers may have no desk access.
             self.button("Open in desk", "outline",
                         "window.location.assign('/desk/plm-eco/' + "
-                        "encodeURIComponent(route.params.name))"),
+                        "encodeURIComponent(route.params.name))",
+                        visibilityCondition="change.data?.can_submit"),
         ], direction="row", flexWrap="wrap")
         failed = self.load_error(
             "change", "Could not load this change. It may not exist, or you may not see it.")
