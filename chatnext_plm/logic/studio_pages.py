@@ -13,7 +13,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-18 00:00:00.000000"
+MODIFIED = "2027-02-24 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -767,7 +767,7 @@ class _Page:
         mark = self.box(
             [self.block("Icon", {"icon": "lucide-layers"}, {"width": "16px", "height": "16px"})],
             justifyContent="center", alignItems="center", height="100%",
-            backgroundColor="var(--surface-gray-7)", color="var(--ink-white)")
+            backgroundColor="var(--surface-gray-7)", color="var(--ink-base)")
         header = self.block(
             "SidebarHeader",
             {"title": "Chatnext PLM", "subtitle": "{{ whoami.data?.full_name || '' }}"},
@@ -814,7 +814,7 @@ class _Page:
                 "mobileStyles": {"display": "flex", "position": "fixed", "bottom": "0px",
                                  "left": "0px", "zIndex": 10}},
             display="none", borderStyle="solid", borderWidth="0px", borderTopWidth="1px",
-            borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-white)")
+            borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-base)")
 
     def review(self, opened, reject, approve):
         def line(field, color=INK):
@@ -1480,17 +1480,20 @@ class _Page:
                                mobileStyles={"display": "inline-flex"})
         buttons = self.box([sign_out, *actions],
                            direction="row", flexWrap="wrap", justifyContent="flex-end",
-                           width="auto")
+                           width="auto", margin="0 0 0 auto")
         header = [title, buttons]
         body = [self.text(hint, "text-sm", MUTED), *body]
         main = [
             self.block("header", children=header, mobileStyles={"padding": "8px 12px"}, styles={
                 "display": "flex", "flexDirection": "row", "justifyContent": "space-between",
                 "alignItems": "center", "gap": "8px", "width": "100%", "minHeight": "48px",
+                # The column scrolls: without these the header is squeezed and its buttons
+                # spill over the hint. On a phone they wrap below the title instead.
+                "flexShrink": 0, "flexWrap": "wrap",
                 "padding": "8px 20px", "borderStyle": "solid", "borderWidth": "0px 0px 1px 0px",
                 "borderColor": "var(--outline-gray-1)"}),
             self.box(body, gap="24px", extra=narrow, maxWidth="1200px", margin="0 auto",
-                     padding="24px 20px 48px"),
+                     padding="24px 20px 48px", flexShrink=0),
         ]
         children = [
             self.sidebar(current),
