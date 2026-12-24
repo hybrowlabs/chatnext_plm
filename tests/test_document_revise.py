@@ -19,7 +19,7 @@ class TestRevise(unittest.TestCase):
     def setup_doc(self, roles=("PLM Engineer",), successor=None, may_create=True, **values):
         mod = base._install_stub(list(roles), "eng@example.com")
         frappe = sys.modules["frappe"]
-        self.inserted, self.notes, self.locked = [], [], []
+        self.inserted, self.notes = [], []
 
         def has_permission(doctype, ptype="read", throw=False):
             if not may_create:
@@ -27,10 +27,6 @@ class TestRevise(unittest.TestCase):
             return True
 
         def get_value(doctype, filters, field="name", for_update=False):
-            if isinstance(filters, str):
-                self.assertTrue(for_update)
-                self.locked.append(filters)
-                return filters
             # A plain read can miss a successor committed while this request waited.
             self.assertTrue(for_update, "successor lookup must be a locking read")
             self.assertEqual(filters["state"], ["!=", "Obsolete"])
@@ -76,7 +72,7 @@ class TestRevise(unittest.TestCase):
         # Showing it to outside parties is decided again, and the old one is untouched.
         self.assertFalse(new.get("external_visible"))
         self.assertEqual((doc.state, doc.saved), ("Released", 0))
-        self.assertEqual(self.locked, ["PLMDOC-1"])
+        self.assertEqual(sys.modules["frappe"].locked, ["PLMDOC-1"])
 
     def test_only_a_released_document_is_revised(self):
         for state in ("Draft", "Obsolete"):
