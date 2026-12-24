@@ -21,6 +21,7 @@
        "componentId": "SidebarHeader-20",
        "componentName": "SidebarHeader",
        "componentProps": {
+        "menuItems": "{{ [{ label: 'Sign out', icon: 'lucide-log-out', onClick: () => call('logout').then(() => window.location.assign('/login')) }] }}",
         "subtitle": "{{ whoami.data?.full_name || '' }}",
         "title": "Chatnext PLM"
        },
@@ -30,7 +31,7 @@
           {
            "baseStyles": {
             "alignItems": "center",
-            "backgroundColor": "var(--surface-gray-7)",
+            "backgroundColor": "var(--surface-gray-10)",
             "color": "var(--ink-base)",
             "display": "flex",
             "flexDirection": "column",
@@ -92,6 +93,9 @@
            },
            "children": [
             {
+             "baseStyles": {
+              "marginTop": "12px"
+             },
              "children": [
               {
                "baseStyles": {
@@ -236,26 +240,40 @@
          "children": [
           {
            "baseStyles": {
-            "height": "20px",
-            "width": "20px"
+            "alignItems": "center",
+            "display": "flex",
+            "flexDirection": "column",
+            "gap": "4px",
+            "width": "100%"
            },
-           "componentId": "Icon-32",
-           "componentName": "Icon",
-           "componentProps": {
-            "icon": "{{ dataItem.icon }}"
-           }
-          },
-          {
-           "baseStyles": {
-            "color": "{{ dataItem.key === 'engineer' || dataItem.covers?.includes('engineer') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
-            "whiteSpace": "nowrap"
-           },
-           "componentId": "TextBlock-33",
-           "componentName": "TextBlock",
-           "componentProps": {
-            "fontSize": "text-xs",
-            "text": "{{ dataItem.label }}"
-           }
+           "children": [
+            {
+             "baseStyles": {
+              "height": "20px",
+              "width": "20px"
+             },
+             "componentId": "Icon-32",
+             "componentName": "Icon",
+             "componentProps": {
+              "icon": "{{ dataItem.icon }}"
+             }
+            },
+            {
+             "baseStyles": {
+              "color": "{{ dataItem.key === 'engineer' || dataItem.covers?.includes('engineer') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
+              "whiteSpace": "nowrap"
+             },
+             "componentId": "TextBlock-33",
+             "componentName": "TextBlock",
+             "componentProps": {
+              "fontSize": "text-xs",
+              "text": "{{ dataItem.label }}"
+             }
+            }
+           ],
+           "componentId": "div-35",
+           "componentName": "div",
+           "originalElement": "div"
           }
          ],
          "componentEvents": {
@@ -274,7 +292,7 @@
          }
         }
        ],
-       "componentId": "Repeater-35",
+       "componentId": "Repeater-36",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ (nav.data || []).filter((i) => !i.no_tab) || [] }}",
@@ -282,7 +300,7 @@
        }
       }
      ],
-     "componentId": "div-36",
+     "componentId": "div-37",
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
@@ -610,7 +628,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-37",
+     "componentId": "div-38",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -629,7 +647,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:04.780903",
+ "modified": "2027-02-28 00:00:06.726826",
  "name": "add_document",
  "page_name": "plm-add-document",
  "page_title": "Add document",

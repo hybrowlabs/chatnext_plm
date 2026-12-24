@@ -899,13 +899,16 @@ class _Page:
         mark = self.box(
             [self.block("Icon", {"icon": "lucide-layers"}, {"width": "16px", "height": "16px"})],
             justifyContent="center", alignItems="center", height="100%",
-            backgroundColor="var(--surface-gray-7)", color="var(--ink-base)")
+            backgroundColor="var(--surface-gray-10)", color="var(--ink-base)")
         header = self.block(
             "SidebarHeader",
-            {"title": "Chatnext PLM", "subtitle": "{{ whoami.data?.full_name || '' }}"},
+            {"title": "Chatnext PLM", "subtitle": "{{ whoami.data?.full_name || '' }}",
+             "menuItems": "{{ [{ label: 'Sign out', icon: 'lucide-log-out', onClick: () => %s }] }}"
+                          % SIGN_OUT},
             componentSlots={"prefix": {"slotName": "prefix", "slotContent": [mark]}})
         heading = self.block(
-            "SidebarLabel", children=[self.text("{{ dataItem.heading }}", color=FAINT)],
+            "SidebarLabel", styles={"marginTop": "12px"},
+            children=[self.text("{{ dataItem.heading }}", color=FAINT)],
             visibilityCondition="dataItem.heading")
         item = self.block(
             "SidebarItem",
@@ -936,7 +939,8 @@ class _Page:
                           "? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}" % (current, current),
                           styles={"whiteSpace": "nowrap"})
         tab = self.button("{{ dataItem.label }}", "ghost", "window.location.assign(dataItem.route)")
-        tab["children"] = [icon, label]
+        # Button wraps its children in a span of its own, which does not centre them.
+        tab["children"] = [self.box([icon, label], gap="4px", alignItems="center")]
         tab["baseStyles"] = {"display": "flex", "flexDirection": "column", "height": "auto",
                              "gap": "4px", "padding": "6px 4px", "flex": "1 0 auto",
                              "alignItems": "center"}
