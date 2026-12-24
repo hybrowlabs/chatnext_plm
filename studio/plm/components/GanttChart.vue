@@ -55,7 +55,7 @@ const todayAt = computed(() => percent(between(columns.value[0], today) + 0.5))
 					<div class="scale"><span v-for="week in columns" :key="week">{{ short(week) }}</span></div>
 				</div>
 				<div v-for="item in dated" :key="item.row.name" class="track">
-					<a class="name" @click="open(item.row)">{{ heading(item.row) }}</a>
+					<a class="name" :title="heading(item.row)" @click="open(item.row)">{{ heading(item.row) }}</a>
 					<div class="scale">
 						<i class="today" :style="{ left: todayAt }" />
 						<span class="bar" :class="{ late: late(item) }" :style="{ ...bar(item), ...tint(item.row) }">
@@ -79,16 +79,16 @@ a { cursor: pointer; font-weight: 500; }
 .name { flex: 0 0 248px; padding: 10px 12px; border-right: 1px solid var(--outline-gray-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .scale { position: relative; flex: 1; display: flex; align-items: center; min-height: 36px; }
 .scale > span:not(.bar) { flex: 1; padding-left: 6px; }
-.bar { position: absolute; padding: 2px 6px; border-radius: 6px; font-size: 11px; white-space: nowrap; overflow: hidden; }
+/* A short bar keeps its length; its dates run past it, away from the edge of the chart. */
+.bar { position: absolute; display: flex; padding: 2px 6px; border-radius: 6px; font-size: 11px; white-space: nowrap; }
+.bar.late { justify-content: flex-end; }
 .today { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink-gray-5); }
 
 @media (max-width: 640px) {
 	.scroll .gantt { min-width: 0 !important; }
 	.track { flex-direction: column; }
 	.track.head { display: none; }
-	/* A short bar keeps its length; its dates run past it, away from the edge of the screen. */
-	.bar { display: flex; overflow: visible; }
-	.bar.late { justify-content: flex-end; }
+	.scale { margin-right: 8px; }
 	.name { flex: none; border-right: 0; padding-bottom: 0; white-space: normal; }
 }
 </style>

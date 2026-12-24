@@ -152,14 +152,13 @@ def get_old_bom_work_orders():
         start, end = (str(dates[f])[:10] if dates.get(f) else None
                       for f in ("planned_start_date", "planned_end_date"))
         row["name"] = row["work_order"]
-        row["title"] = "%s · %g %s" % (row["work_order"], row["qty"] or 0,
+        row["title"] = "%s · %s %s" % (row["work_order"], quantity(row["qty"] or 0),
                                        units.get(row["production_item"]) or "")
         # Without a planned end it stands on its first day.
         row["starts_on"], row["lands_on"] = start or end, end or start
         row["theme"], row["color"] = ("blue" if row["status"] == IN_PROCESS else "gray"), "blue"
         row["planned"] = " to ".join(
-            persona.short_date(dates[f], today)
-            for f in ("planned_start_date", "planned_end_date") if dates.get(f))
+            persona.short_date(day, today) for day in sorted({d for d in (start, end) if d}))
     return {"can_read_work_orders": True, "rows": rows}
 
 
