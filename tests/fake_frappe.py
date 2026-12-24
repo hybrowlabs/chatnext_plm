@@ -100,6 +100,7 @@ class FakeFrappe(types.ModuleType):
         self.utils.now_datetime = lambda: NOW
         self.utils.get_url_to_form = lambda doctype, name: "https://site/%s" % name
         self.utils.getdate = lambda value=None: str(value or NOW)[:10]
+        self.utils.nowdate = lambda: str(NOW)[:10]
 
     def _select(self, doctype, filters=None):
         if isinstance(filters, str):

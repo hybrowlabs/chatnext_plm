@@ -61,5 +61,5 @@ def today_date():
 def with_release_dates(revisions):
     today = today_date()
     for revision in revisions:
-        revision["released"] = persona.short_date(revision["released_on"], today)
+        revision["released"] = persona.short_date(revision.get("released_on"), today)
     return revisions
