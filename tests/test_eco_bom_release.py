@@ -45,6 +45,7 @@ class TestBOMRelease(ECOControllerCase):
             self.frappe.db.set_value("PLM BOM", name, {"state": doc.state, "eco": doc.eco})
 
         doc.save = save
+        doc.add_comment = lambda kind, text: None  # a state written directly is noted on the timeline
         return doc
 
     def states(self):
