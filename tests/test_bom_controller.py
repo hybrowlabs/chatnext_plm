@@ -55,7 +55,7 @@ class TestBomWrites(FrappeTest):
     def _bom(self, stored, **changes):
         """A stored BOM in ``state`` and the copy about to be saved over it."""
         doc = self.controller.PLMBOM(
-            item_revision="PN-1-A", bom_type="Manufacturing", quantity=1, state=stored,
+            name="BOM-PN-1-A", item_revision="PN-1-A", bom_type="Manufacturing", quantity=1, state=stored,
             eco=None, lines=[_line()])
         before = copy.deepcopy(doc)
         doc._before = before
@@ -99,7 +99,7 @@ class TestBomWrites(FrappeTest):
     def test_deleting_a_draft_bom_unlinks_the_copies_made_from_it(self):
         copy_of_it = {"name": "BOM-PN-3-A", "source_bom": "BOM-PN-1-A"}
         self.frappe.tables["PLM BOM"] = [copy_of_it]
-        doc = self._bom("Draft", name="BOM-PN-1-A")
+        doc = self._bom("Draft")
         doc.on_trash()
         self.assertIsNone(copy_of_it["source_bom"])
 
