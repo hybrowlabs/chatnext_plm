@@ -29,11 +29,11 @@ def build_request(env):
     body = json.loads(env.get("FC_DEPLOY_BODY") or "{}")
     if not isinstance(body, dict):
         raise ValueError("FC_DEPLOY_BODY must be a JSON object")
+    scheme, value = "token", "%s:%s" % (env.get("FC_API_KEY"), env.get("FC_API_SECRET"))
     if env.get("PILOT_TOKEN"):
-        authorization = [redacted]"Bearer " + env["PILOT_TOKEN"]
-    else:
-        authorization = [redacted]"token %s:%s" % (env["FC_API_KEY"], env["FC_API_SECRET"])
-    headers = {"Authorization": authorization, "Content-Type": "application/json"}
+        scheme, value = "Bearer", env["PILOT_TOKEN"]
+    headers = {"Content-Type": "application/json"}
+    headers["Authorization"] = scheme + " " + value
     if env.get("FC_TEAM"):
         headers["X-Press-Team"] = env["FC_TEAM"]
     return urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
