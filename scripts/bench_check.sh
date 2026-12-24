@@ -2,7 +2,8 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 # The real-site check: install, migrate twice, demo data, sync, CAD preview, a browser
-# check of the persona pages, the CAD viewer and a 50 MB download, uninstall.
+# check of the persona pages, the CAD viewer and a 50 MB download, three persona flows
+# (approve, release, supplier view), uninstall.
 # Run from a bench directory that has erpnext and the chatnext_plm commit to test
 # in apps/, with MariaDB and Redis running. It makes a new site and drops it.
 #   DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
@@ -79,6 +80,13 @@ if "$BROWSER_PYTHON" -c "import playwright"; then
     ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/viewer_check.py \
         "http://127.0.0.1:$PORT"
     site execute chatnext_plm.bench_check.downloads_logged
+    FLOW_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+    export FLOW_PASSWORD
+    site execute chatnext_plm.bench_flows.setup
+    bench worker --queue default --burst
+    "$BROWSER_PYTHON" apps/chatnext_plm/scripts/flow_check.py "http://127.0.0.1:$PORT"
+    bench worker --queue default --burst
+    site execute chatnext_plm.bench_flows.released
     NOTE=
 fi
 [ -z "$HEAD_REF" ] || NOTE="$NOTE (upgraded from $UPGRADE_FROM)"

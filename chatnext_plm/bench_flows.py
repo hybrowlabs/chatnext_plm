@@ -1,0 +1,73 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""The records behind scripts/flow_check.py, and what its clicks must have changed.
+
+Run by scripts/bench_check.sh on a throwaway site. Each run of the flow releases one
+change order, so it cannot be repeated on the same site.
+"""
+import os
+
+import frappe
+
+from chatnext_plm.bench_check import _expect, _named, _part, _release_part, _throwaway_only
+
+USERS = {"approver": "PLM Approver", "manager": "PLM Manager", "supplier": "PLM Supplier"}
+CHANGE = "Gate flow change"
+
+
+def email(who):
+    return "gate-%s@example.com" % who
+
+
+def setup():
+    """One user per persona, a change order waiting for approval and a shared part."""
+    _throwaway_only()
+    for who, role in USERS.items():
+        _user(who, role)
+    _submitted_change()
+    shared = _release_part(_part("Gate shared part"))
+    _release_part(_part("Gate hidden part"))
+    frappe.get_doc({"doctype": "PLM Supplier Share", "item_revision": shared.name,
+                    "user": email("supplier")}).insert()
+    frappe.db.commit()
+
+
+def released():
+    """The clicks released the change, and ERPNext has the new revision."""
+    _throwaway_only()
+    eco = frappe.get_doc("PLM ECO", _named("PLM ECO", title=CHANGE))
+    _expect(eco.state == "Released", "The change order is %s" % eco.state)
+    deciders = [(row.decision, row.user) for row in eco.approvals]
+    _expect(deciders == [("Approved", email("approver"))], "Wrong approvals: %s" % deciders)
+    row, = eco.affected_items
+    old = frappe.get_doc("PLM Item Revision", row.item_revision_from)
+    new = frappe.get_doc("PLM Item Revision", row.item_revision_to)
+    _expect((old.state, new.state) == ("Obsolete", "Released"),
+            "The revisions are %s and %s" % (old.state, new.state))
+    _expect(new.sync_status == "Synced", "%s is %s: %s" % (new.name, new.sync_status, new.sync_error))
+    item = frappe.db.get_value("Item", new.erpnext_item, ["plm_item_revision", "plm_revision_label"])
+    _expect(tuple(item) == (new.name, new.revision), "The ERPNext Item still shows %s" % (item,))
+
+
+def _user(who, role):
+    # The password comes from the script's environment, so it is in no file or command line.
+    frappe.get_doc({"doctype": "User", "email": email(who), "first_name": "Gate " + who,
+                    "new_password": os.environ["FLOW_PASSWORD"], "send_welcome_email": 0,
+                    "roles": [{"role": role}]}).insert()
+
+
+def _submitted_change():
+    from frappe.model.workflow import apply_workflow
+
+    from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+
+    old = _release_part(_part("Gate changed part"))
+    eco_type = frappe.get_doc({"doctype": "PLM ECO Type", "type_name": "Gate change",
+                               "requires_impact_analysis": 0, "auto_release": 0,
+                               "approver_roles": [{"role": "PLM Approver"}]}).insert()
+    eco = frappe.get_doc({
+        "doctype": "PLM ECO", "title": CHANGE, "eco_type": eco_type.name, "reason": "Bench check",
+        "affected_items": [{"item_revision_from": old.name,
+                            "item_revision_to": new_revision(old.name),
+                            "disposition_of_stock": "Use as is"}]}).insert()
+    apply_workflow(eco, "Submit for Approval")
