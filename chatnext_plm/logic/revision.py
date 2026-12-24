@@ -22,7 +22,6 @@ MANAGER_ROLES = frozenset({"PLM Manager", "PLM Administrator", "System Manager"}
 TRANSITION_ROLES = {
     ("Draft", "In Review"): {"PLM Engineer"},
     ("Draft", "Cancelled"): {"PLM Engineer"},
-    ("In Review", "Draft"): {"PLM Approver"},
 }
 
 
