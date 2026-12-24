@@ -126,6 +126,15 @@ class TestHooks(FrappeTest):
     def test_download_transformers_change_the_served_bytes(self):
         self.assertEqual(self.ext.transform_download("D1", "a.stl", b"x"), b"x [copy]")
 
+    def test_a_cad_preview_shows_only_the_transformed_file(self):
+        api = self.load("api.cad")
+        self.frappe.roles = ["PLM Engineer"]
+        self.frappe.tables["PLM Document"] = [{"name": "D1", "version": 1, "versions": [
+            Row(version=1, file="/private/files/a.obj", checked_in_by="me@example.com")]}]
+        api.read_version_file = lambda *a: b"v 0 0 0\nv 1 0 0\nl 1 2\n"
+        api.extensions.transform_download = lambda *a: b"v 0 0 0\nv 9 0 0\nl 1 2\n"
+        self.assertEqual(api.get_preview("D1")["geometry"]["segments"][3], 9.0)
+
     def test_cad_parsers_add_a_format_and_cannot_replace_one(self):
         extra = self.ext.cad_parsers()
         preview = cad.parse("/private/files/a.XYZ", b"", extra)

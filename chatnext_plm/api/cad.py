@@ -36,13 +36,14 @@ def get_preview(document, version=None):
         frappe.throw(_("The document has no such version."))
     try:
         data = read_version_file(doc.name, row.file, row.checked_in_by)
+        # Everything shown comes from the transformed bytes, the parsed geometry included.
+        data = extensions.transform_download(doc.name, row.file, data)
         preview = cad.parse(row.file, data, extensions.cad_parsers())
     except cad.CadError as e:
         frappe.throw(_(str(e)))
-    served = extensions.transform_download(doc.name, row.file, data)
     # The drawing renderer only pans and zooms, so 3D faces stay in the rotating viewer.
     if preview["summary"]["format"] == "DXF" and not preview["geometry"]["triangles"]:
-        preview["drawing"] = cad.drawing_text(served)
+        preview["drawing"] = cad.drawing_text(data)
     if preview["summary"]["format"] in ("STL", "STEP", "GLB"):
-        preview["model"] = base64.b64encode(served).decode("ascii")
+        preview["model"] = base64.b64encode(data).decode("ascii")
     return preview
