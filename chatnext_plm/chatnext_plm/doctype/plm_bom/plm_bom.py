@@ -65,6 +65,7 @@ class PLMBOM(Document):
 			if not revision_logic.role_may_transition(old, self.state, frappe.get_roles()):
 				frappe.throw(_("Your role cannot move a BOM from {0} to {1}").format(old, self.state))
 		if self.state == "Released":
+			self._check_revision_current()
 			self._check_components_released()
 
 	def _check_content(self, before, old):
@@ -91,6 +92,12 @@ class PLMBOM(Document):
 		a = [tuple(l.get(k) or None for k in keys) for l in before.lines]
 		b = [tuple(l.get(k) or None for k in keys) for l in self.lines]
 		return a != b
+
+	def _check_revision_current(self):
+		"""Its sync would replace the Item's default BOM with a superseded structure."""
+		state = frappe.db.get_value("PLM Item Revision", self.item_revision, "state")
+		if state in ("Obsolete", "Cancelled"):
+			frappe.throw(_("{0} is {1}; its BOM cannot be released").format(self.item_revision, _(state)))
 
 	def _check_components_released(self):
 		bad = []
