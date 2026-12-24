@@ -65,6 +65,13 @@ class TestReviewerApi(FrappeTest):
         self.frappe.has_permission = lambda doctype, ptype="read", doc=None, throw=False: doc != "B1"
         self.assertEqual(self.api.get_eco_review("E1")["bom_rows"], [])
 
+    def test_review_gives_the_facts_in_readable_form(self):
+        self.frappe.tables["User"] = [{"name": "asha@example.com", "full_name": "Asha Rao"}]
+        self.frappe.tables["PLM ECO"][0].update(effective_date="2099-01-04",
+                                                requested_by="asha@example.com")
+        eco = self.api.get_eco_review("E1")["eco"]
+        self.assertEqual((eco["effective"], eco["raised_by"]), ("4 Jan 2099", "Asha Rao"))
+
     def test_review_lists_the_approvals(self):
         self.frappe.tables["PLM ECO Approval"] = [self.approval("E1", "ann@example.com", "Approved")]
         self.assertEqual([a["user"] for a in self.api.get_eco_review("E1")["approvals"]], ["ann@example.com"])
