@@ -30,7 +30,10 @@ PLM_CONTROLLED_ITEM_FIELDS = ITEM_PLM_FIELDS + UPDATABLE_ITEM_FIELDS + ("stock_u
 
 def item_values_from_revision(rev, disabled=0):
     """Item field values derived from a PLM Item Revision dict."""
+    # A revision without a mass says nothing about the Item's weight.
+    weight = {"weight_per_unit": rev["mass_kg"], "weight_uom": "Kg"} if rev.get("mass_kg") else {}
     return {
+        **weight,
         "item_code": rev["part_number"],
         "item_name": rev.get("title") or rev["part_number"],
         "description": rev.get("description") or rev.get("title") or rev["part_number"],
@@ -69,6 +72,7 @@ def plan_item_sync(rev, item=None, has_stock=False):
         return {"action": "blocked", "values": {}, "errors": errors}
 
     fields = UPDATABLE_ITEM_FIELDS + ITEM_PLM_FIELDS + ("disabled",)
+    fields += tuple(f for f in ("weight_per_unit", "weight_uom") if f in wanted)
     changes = {f: wanted[f] for f in fields if item.get(f) != wanted[f]}
     return {"action": "update" if changes else "noop", "values": changes, "errors": []}
 
