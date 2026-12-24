@@ -54,7 +54,15 @@ every 50 merged pull requests, or by hand for a security or stability fix or a d
     git push origin origin/main:refs/heads/Release.X.Y.Z
 
 The checks on the branch install the app on a site, open its pages and keep the screenshots; someone
-reviews the screens and their usability. Open an issue titled `URGENT: ...` for each problem, fix it on
+reviews the screens and their usability. One person owns that review and says who on the release issue.
+A release is blocked by these, not by taste:
+
+- a page or action of a role's task fails, or shows an error;
+- content is cut off, overlaps or scrolls sideways at 1280 px or 390 px;
+- a role sees data or an action it must not;
+- a label or value is missing or wrong.
+
+Open an issue titled `URGENT: ...` for each such problem, fix it on
 `main`, then `git cherry-pick -x` only that commit (`-m 1` for a merge) into the release branch.
 
 This needs [release-workflow.yml](docs/design/release-workflow.yml) installed by an administrator
