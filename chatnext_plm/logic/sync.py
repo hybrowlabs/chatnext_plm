@@ -11,7 +11,7 @@ makes the sync idempotent and testable without a site (docs/03 sections 3, 4).
 
 import math
 
-from chatnext_plm.logic.bom_types import is_manufacturing
+from chatnext_plm.logic.bom_types import takes_default
 from chatnext_plm.logic.bom import BOMCycleError
 
 SYNC_STATUSES = ("Not Synced", "Queued", "Synced", "Failed")
@@ -148,7 +148,7 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
                 "errors": ["BOM has no lines."]}
     payload = {
         "item": parent_item, "quantity": float(plm_bom.get("quantity", 1) or 1),
-        "is_active": 1, "is_default": int(is_manufacturing(plm_bom.get("bom_type"))),
+        "is_active": 1, "is_default": int(takes_default(plm_bom)),
         "items": items,
         "plm_bom": plm_bom["name"], "plm_revision_label": plm_bom.get("revision"),
     }

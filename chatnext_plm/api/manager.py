@@ -25,14 +25,14 @@ def get_stuck_ecos(min_days=AGING_DAYS):
     for row in frappe.get_all(
             "PLM ECO Approval",
             filters={"parent": ["in", [e["name"] for e in ecos] or [""]], "parenttype": "PLM ECO"},
-            fields=["parent", "approver_role", "user", "decision"]):
-        if (row.get("decision") or "Pending") == "Pending":
-            pending.setdefault(row["parent"], []).append(row.get("user") or row.get("approver_role"))
+            fields=["parent", "approver_role", "user", "decision", "stage"]):
+        pending.setdefault(row["parent"], []).append(row)
     for eco in ecos:
         if eco["state"] == "Approved":
             eco["waiting_on"] = "release"
         else:
-            eco["waiting_on"] = ", ".join(pending.get(eco["name"], [])) if eco["state"] == "In Approval" else ""
+            rows = eco_logic.current_rows(pending.get(eco["name"], [])) if eco["state"] == "In Approval" else []
+            eco["waiting_on"] = ", ".join(r.get("user") or r.get("approver_role") for r in rows)
     return ecos
 
 
