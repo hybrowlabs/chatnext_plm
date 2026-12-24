@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from frappe.model.naming import make_autoname
 from frappe.utils import now_datetime
 
+from chatnext_plm import extensions
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import revision as rev
 from chatnext_plm.logic import revision_diff as rdiff
@@ -140,6 +141,7 @@ class PLMItemRevision(Document):
                                   fields=["name", "state"], as_list=True)
         for name in rev.released_to_obsolete(siblings, self.name):
             frappe.db.set_value(self.doctype, name, "state", "Obsolete", update_modified=True)
+            extensions.state_written(self.doctype, name, "Released", "Obsolete")
         self.db_set("released_on", now_datetime(), update_modified=False)
         bom_data.retire_replaced_boms(self.name)
 

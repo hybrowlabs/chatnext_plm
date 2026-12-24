@@ -72,6 +72,12 @@ def would_create_cycle(structure, parent, component):
     return False
 
 
+def per_unit(lines, quantity):
+    """Lines of a BOM that makes ``quantity`` units, restated for one unit (0 or unset is 1)."""
+    made = float(quantity or 1)
+    return [dict(line, qty=float(line.get("qty") or 0) / made) for line in lines]
+
+
 def explode(structure, root, qty=1.0, max_depth=50):
     """Multi-level explosion. Returns rows {component, level, qty, parent}
     in depth-first order; qty is the total for the requested root quantity,
@@ -139,46 +145,65 @@ def where_used(structure, target, multi_level=True):
 
 
 # What an author sets on a BOM line.
-LINE_FIELDS = ("sequence", "component_type", "component", "qty", "uom", "scrap_percent",
+LINE_FIELDS = ("sequence", "find_number", "bom_line_id", "component_type", "component", "qty", "uom", "scrap_percent",
                "reference_designator", "is_phantom", "notes")
 
 
 def diff_lines(old_lines, new_lines):
     """Compare two line lists keyed by component. Returns dict with
     added, removed, changed (each change lists field deltas).
-    Duplicate components are summed by qty and otherwise first-wins.
+    The lines of a repeated component are compared as one: quantities are
+    summed, and each other field lists the distinct values of those lines.
     """
-    fields = ("qty", "uom", "scrap_percent", "reference_designator", "is_phantom")
-
-    def index(lines):
-        out = {}
-        for l in lines:
-            c = l["component"]
-            if c in out:
-                out[c]["qty"] = float(out[c].get("qty") or 0) + float(l.get("qty") or 0)
-            else:
-                out[c] = dict(l)
-        return out
-
-    a, b = index(old_lines), index(new_lines)
+    a, b = _by_component(old_lines), _by_component(new_lines)
     added = [b[c] for c in sorted(b) if c not in a]
     removed = [a[c] for c in sorted(a) if c not in b]
     changed = []
     for c in sorted(set(a) & set(b)):
-        deltas = {}
-        for f in fields:
-            o, n = a[c].get(f), b[c].get(f)
-            if f in ("qty", "scrap_percent"):
-                o, n = float(o or 0), float(n or 0)
-            elif f == "is_phantom":
-                o, n = bool(o), bool(n)
-            else:
-                o, n = o or None, n or None
-            if o != n:
-                deltas[f] = {"from": o, "to": n}
+        deltas = {f: {"from": a[c][f], "to": b[c][f]}
+                  for f in ("qty",) + COMPARED_FIELDS if a[c][f] != b[c][f]}
         if deltas:
             changed.append({"component": c, "changes": deltas})
     return {"added": added, "removed": removed, "changed": changed}
+
+
+COMPARED_FIELDS = ("uom", "scrap_percent", "reference_designator", "is_phantom", "find_number")
+
+
+def _by_component(lines):
+    grouped = defaultdict(list)
+    for line in lines:
+        grouped[line["component"]].append(line)
+    return {component: _as_one_line(found) for component, found in grouped.items()}
+
+
+def _as_one_line(lines):
+    # rounded after adding up, so float error does not show as a difference
+    merged = dict(lines[0], qty=round(sum(float(l.get("qty") or 0) for l in lines), 9))
+    for field in COMPARED_FIELDS:
+        merged[field] = _combined(field, lines)
+    return merged
+
+
+def _combined(field, lines):
+    """The one value of ``field`` across the lines, or all of them as text."""
+    if field == "scrap_percent":
+        values = {float(l.get(field) or 0) for l in lines}
+    elif field == "is_phantom":
+        values = {bool(l.get(field)) for l in lines}
+    else:
+        values = {l.get(field) for l in lines if l.get(field)}
+    if len(values) > 1:
+        return ", ".join(_as_text(v) for v in sorted(values))
+    return values.pop() if values else None
+
+
+def _as_text(value):
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, (int, float)):
+        return "%.15g" % value
+    return value or "none"
 
 
 def release_order(structure, roots):
@@ -210,17 +235,12 @@ def release_order(structure, roots):
 
 def describe_diff(diff):
     """``diff_lines`` output as short sentences, one per component."""
-    def value(v):
-        if isinstance(v, bool):
-            return "yes" if v else "no"
-        if isinstance(v, (int, float)):
-            return "%.15g" % v
-        return v or "none"
-
-    out = ["%s %s: qty %s" % (kind, line["component"], value(float(line.get("qty") or 0)))
+    out = ["%s %s: qty per unit %s" % (kind, line["component"], _as_text(float(line.get("qty") or 0)))
            for kind, key in (("Added", "added"), ("Removed", "removed")) for line in diff[key]]
     for change in diff["changed"]:
-        deltas = ", ".join("%s %s → %s" % (f.replace("_", " "), value(d["from"]), value(d["to"]))
-                           for f, d in change["changes"].items())
+        deltas = ", ".join(
+            "%s %s → %s" % ("qty per unit" if f == "qty" else f.replace("_", " "),
+                            _as_text(d["from"]), _as_text(d["to"]))
+            for f, d in change["changes"].items())
         out.append("Changed %s: %s" % (change["component"], deltas))
     return out

@@ -65,12 +65,39 @@ class TestBomWrites(FrappeTest):
         with self.assertRaises(self.frappe.ValidationError):
             doc.validate()
 
+    def test_a_bom_quantity_of_zero_or_less_is_refused_on_save_and_release(self):
+        for quantity in (0, -2, None):
+            self._refused(self._bom("Draft", quantity=quantity))
+        self.frappe.roles = ["PLM Manager"]
+        self._refused(self._bom("In Review", state="Released", quantity=-1))
+
+    def test_negative_scrap_is_refused(self):
+        self._refused(self._bom("Draft", lines=[_line(scrap_percent=-100)]))
+        self.frappe.roles = ["PLM Manager"]
+        self._refused(self._bom("In Review", state="Released", lines=[_line(scrap_percent=-1)]))
+
+    def test_a_fraction_of_a_unit_is_allowed(self):
+        self._bom("Draft", quantity=0.5).validate()
+
+    def test_an_old_bom_with_a_bad_quantity_can_still_be_retired(self):
+        self.frappe.roles = ["PLM Manager"]
+        doc = self._bom("Released", state="Obsolete")
+        doc.quantity = doc.get_doc_before_save().quantity = -1
+        doc.lines[0]["scrap_percent"] = doc.get_doc_before_save().lines[0]["scrap_percent"] = -5
+        doc.validate()
+
     def test_engineer_submits_but_cannot_release_return_or_obsolete(self):
         self._bom("Draft", state="In Review").validate()
         self._bom("Draft", state="Cancelled").validate()
         for old, new in (("In Review", "Released"), ("In Review", "Draft"),
                          ("In Review", "Cancelled"), ("Released", "Obsolete")):
             self._refused(self._bom(old, state=new))
+
+    def test_order_find_number_and_notes_are_frozen_with_the_content(self):
+        for change in ({"sequence": 20}, {"find_number": "7"}, {"notes": "other"}):
+            doc = self._bom("Released")
+            doc.lines[0].update(change)
+            self._refused(doc)
 
     def test_the_bom_of_a_superseded_revision_cannot_be_released(self):
         self.frappe.roles = ["PLM Manager"]
@@ -131,7 +158,7 @@ class TestBomWrites(FrappeTest):
         self._refused(self._bom("Draft", eco="ECO-9"))
 
     def test_new_bom_starts_as_draft_without_an_eco(self):
-        doc = self.controller.PLMBOM(item_revision="PN-1-A", state="Released", eco="ECO-9",
+        doc = self.controller.PLMBOM(item_revision="PN-1-A", quantity=1, state="Released", eco="ECO-9",
                                      lines=[_line()])
         doc.validate()
         self.assertEqual((doc.state, doc.eco), ("Draft", None))

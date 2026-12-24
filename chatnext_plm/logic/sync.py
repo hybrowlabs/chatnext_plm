@@ -9,6 +9,9 @@ change, or which blockers stop it). The Frappe-side service in
 makes the sync idempotent and testable without a site (docs/03 sections 3, 4).
 """
 
+import math
+
+from chatnext_plm.logic.bom_types import is_manufacturing
 from chatnext_plm.logic.bom import BOMCycleError
 
 SYNC_STATUSES = ("Not Synced", "Queued", "Synced", "Failed")
@@ -86,18 +89,24 @@ def plan_item_obsolete(item, newer_released_exists, open_work_orders=0, stock_qt
     return {"action": "update", "values": {"disabled": 1, "plm_lifecycle_state": "Obsolete"}, "blockers": []}
 
 
+REFERENCE_ONLY, ADJUST_QTY = "Reference Only", "Adjust Qty"
+
+
 def _num(v):
     return ("%g" % v)
 
 
 def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previous_bom=None,
-                  previous_has_open_work_orders=False):
+                  previous_has_open_work_orders=False, scrap_sync_mode=REFERENCE_ONLY, whole_number=lambda uom, item_code: False):
     """Plan the ERPNext BOM created for a Released PLM BOM.
 
     ``resolve_item(component)`` returns an Item code or ``None``. If a BOM is
     already linked (``existing_bom``) the plan is ``noop`` so retries are safe.
-    The previous PLM-created BOM is deactivated unless open Work Orders use it,
+    Only a Manufacturing BOM becomes the default. ``previous_bom`` is the BOM of the
+    same type that this one replaces. The previous PLM-created BOM is deactivated unless open Work Orders use it,
     in which case only its default flag moves (docs/03 section 4).
+    Lines follow ``sequence``; with ``scrap_sync_mode`` "Adjust Qty" the quantity includes
+    scrap, rounded up where ``whole_number(uom, item_code)`` says the unit takes no fractions.
     """
     if plm_bom.get("state") != "Released":
         return {"action": "blocked", "payload": None, "previous": None,
@@ -109,14 +118,28 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
                 "errors": ["Parent item has not been synced."]}
 
     unresolved, items = [], []
-    for i, line in enumerate(plm_bom.get("lines") or [], 1):
+    # Unnumbered lines keep their order after the numbered ones.
+    ordered = sorted(plm_bom.get("lines") or [],
+                     key=lambda l: (not l.get("sequence"), l.get("sequence") or 0))
+    for i, line in enumerate(ordered, 1):
         code = resolve_item(line["component"])
         if not code:
             unresolved.append(line["component"])
             continue
-        items.append({"item_code": code, "qty": float(line.get("qty", 1) or 0),
-                      "uom": line.get("uom"), "plm_scrap_percent": float(line.get("scrap_percent", 0) or 0),
-                      "idx": i})
+        qty = float(line.get("qty", 1) or 0)
+        scrap = float(line.get("scrap_percent", 0) or 0)
+        if scrap_sync_mode == ADJUST_QTY:
+            adjusted = round(qty * (1 + scrap / 100.0), 9)
+            if qty.is_integer() and whole_number(line.get("uom"), code):
+                adjusted = float(math.ceil(adjusted))
+            qty = adjusted
+        items.append({"item_code": code, "qty": qty, "uom": line.get("uom"), "idx": i,
+                      "plm_scrap_percent": scrap,
+                      "plm_reference_designator": line.get("reference_designator"),
+                      "plm_is_phantom": 1 if line.get("is_phantom") else 0,
+                      "plm_find_number": line.get("find_number"),
+                      "plm_notes": line.get("notes"),
+                      "plm_bom_line_id": line.get("bom_line_id")})
     if unresolved:
         return {"action": "blocked", "payload": None, "previous": None,
                 "errors": ["Unresolved component(s): " + ", ".join(sorted(set(unresolved)))]}
@@ -125,7 +148,8 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
                 "errors": ["BOM has no lines."]}
     payload = {
         "item": parent_item, "quantity": float(plm_bom.get("quantity", 1) or 1),
-        "is_active": 1, "is_default": 1, "items": items,
+        "is_active": 1, "is_default": int(is_manufacturing(plm_bom.get("bom_type"))),
+        "items": items,
         "plm_bom": plm_bom["name"], "plm_revision_label": plm_bom.get("revision"),
     }
     previous = None
@@ -217,7 +241,8 @@ def release_jobs(affected_rows):
 
     Returns ``{"items": [...], "boms": [...], "obsolete": [...]}`` with
     de-duplicated names in a stable order: new revisions are synced before
-    their BOMs, and replaced revisions are obsoleted last.
+    their BOMs, and replaced revisions are obsoleted last. A ``bom_from`` with no
+    ``bom_to`` is synced too, which retires its ERPNext BOM.
     """
     out = {"items": [], "boms": [], "obsolete": []}
 
@@ -228,6 +253,8 @@ def release_jobs(affected_rows):
     for row in affected_rows:
         add("items", row.get("item_revision_to"))
         add("boms", row.get("bom_to"))
+        if not row.get("bom_to"):
+            add("boms", row.get("bom_from"))  # retired with no replacement to take over its default
     for row in affected_rows:
         old = row.get("item_revision_from")
         if old and old not in out["items"]:
