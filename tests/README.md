@@ -37,10 +37,18 @@ ends with `(browser check skipped)`. It stops at the first failure and ends with
 
     DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
 
+With `BROWSER_CHECKS=1`, as the release job sets it every 15 pull requests, it also runs
+`scripts/page_shots.py`: every page at 1280 px and 390 px, failing on a script error, a call that
+answers an error, sideways scrolling or an empty page. `PAGE_SHOTS_DIR=<directory>` keeps one
+picture of each. Compare them with
+`docs/design/mockups/screens` before merging a UI change. Against a site that is already served:
+
+    ADMIN_PASSWORD=... python scripts/page_shots.py http://127.0.0.1:8899 shots
+
 It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. In CI only the release job
 (`.gitea/workflows/release.yml`) runs it, when a release is due (every 15 merged pull
-requests), and without `UPGRADE_FROM`: CI does not test an upgrade of an existing site. Before
-a pull request is merged, the install and migrate gate (#110) checks it on a site by hand.
+requests), and without `UPGRADE_FROM`: CI does not test an upgrade of an existing site. Pull
+requests are merged on peer review and the site-less tests.
 
 ## Needs a real bench (not covered here)
 

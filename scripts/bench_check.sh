@@ -14,6 +14,8 @@
 # it was skipped. CHROMIUM names a browser binary if
 # Playwright's own is not installed, PORT the web server's port (default 8899).
 # SCREENSHOTS_DIR=<directory> also retakes the README screenshots into it.
+# It also opens every page at desktop and phone width and fails on a broken one.
+# PAGE_SHOTS_DIR=<directory> keeps the picture of each page.
 # UPGRADE_FROM=<commit> installs that commit first, makes demo data, then migrates to the
 # commit under test. The clone in apps/ needs that commit in its history.
 set -eu
@@ -92,6 +94,8 @@ if [ "${BROWSER_CHECKS:-}" = 1 ]; then
         ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/capture_screens.py \
             "http://127.0.0.1:$PORT" "$SCREENSHOTS_DIR"
     fi
+    ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/page_shots.py \
+        "http://127.0.0.1:$PORT" "${PAGE_SHOTS_DIR:-$(mktemp -d)}"
     FLOW_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
     export FLOW_PASSWORD
     site execute chatnext_plm.bench_flows.setup
