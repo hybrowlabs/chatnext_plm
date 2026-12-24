@@ -48,7 +48,7 @@ All are read-only in the ERPNext form to prevent drift; edits go through PLM.
 5. Multi-level: a released ECO with several BOMs syncs children before parents so every sub-assembly BOM exists first.
 6. Operations/routing, scrap items, and alternative items: v1 copies operations only if present in the PLM BOM; otherwise left for manual completion in ERPNext.
 
-Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (with `sync_error` text). A "Retry sync" button re-queues a failed object.
+Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (with `sync_error` text). A "Retry sync" button re-queues a failed object. A release made while release sync was off stays `Not Synced`; its form offers "Sync to ERPNext".
 
 ## 5. Read-only impact data from ERPNext
 
