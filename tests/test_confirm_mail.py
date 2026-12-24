@@ -21,6 +21,10 @@ class TestConfirmMail(FrappeTest):
             "PLM Supplier Share": [self.share],
             "PLM Item Revision": [{"name": "P-1-A", "part_number": "P-1", "revision": "A",
                                    "state": "Released"}],
+            "PLM Document Link": [{"parent": "P-1-A", "parenttype": "PLM Item Revision",
+                                   "document": "D"}],
+            "PLM Document": [{"name": "D", "state": "Released", "external_visible": 1,
+                              "file": "/private/files/d.pdf"}],
             "User": [self.buyer]})
         self.acknowledge = self.load("api.supplier").acknowledge
 

@@ -82,6 +82,11 @@ class TestRelease(Screen):
         self.assertEqual(alert["componentProps"]["theme"], "red")
         self.assertIn("Released", alert["visibilityCondition"])
 
+    def test_the_confirmation_warns_of_an_early_release(self):
+        release = next(s for s in scripts(self.page) if "action: 'Release'" in s)
+        self.assertIn("preview.data.early_for", release)
+        self.assertIn("Releasing now applies it today", release)
+
     def test_shows_the_steps_to_release(self):
         steps, = [b for b in self.all if b.get("blockName") == "steps"]
         self.assertEqual([b["componentProps"]["label"] for b in steps["children"]],
