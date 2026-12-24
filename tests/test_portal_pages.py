@@ -103,10 +103,15 @@ class TestDocumentControllerHome(unittest.TestCase):
         self.assertIn("item_revision: item.current_revision, user: item.user", self.scripts)
 
     def test_lists_every_share_with_its_confirmation(self):
+        page = named_page("plm-shares")
         self.assertIn("chatnext_plm.api.doccontrol.get_shares",
-                      [r["url"] for r in self.page["resources"]])
-        badges = [b["componentProps"]["label"] for b in named(self.page, "Badge")]
+                      [r["url"] for r in page["resources"]])
+        badges = [b["componentProps"]["label"] for b in named(page, "Badge")]
         self.assertTrue([t for t in badges if "Not confirmed" in t])
+
+    def test_checks_and_releases_from_the_header(self):
+        self.assertIn("Check and release", labels(self.page))
+        self.assertIn("documents.data[0].name", self.scripts)
 
     def test_counts_what_waits(self):
         titles = [b["children"][1]["componentProps"]["text"]
@@ -133,8 +138,10 @@ class TestActingOnThePage(unittest.TestCase):
         self.assertIn("chatnext_plm.api.planner.set_disposition", " ".join(scripts(page)))
 
     def test_controller_releases_a_lock_after_confirming(self):
-        self.check("doccontrol", "Release lock", "doccontrol.force_release_lock")
-        self.assertIn("dialog.confirm(", " ".join(scripts(page_of("doccontrol"))))
+        page = named_page("plm-checkouts")
+        self.assertIn("Release lock", labels(page))
+        self.assertIn("chatnext_plm.api.doccontrol.force_release_lock", " ".join(scripts(page)))
+        self.assertIn("dialog.confirm(", " ".join(scripts(page)))
 
     def test_admin_retries_a_sync(self):
         self.check("admin", "Retry", "admin.retry_sync")
@@ -203,6 +210,17 @@ class TestSupplierPartScreen(unittest.TestCase):
         self.assertEqual(info("/private/files/a.step", 1258291), "STEP · 1.2 MB")
         self.assertEqual(info("/files/a.pdf", 500), "PDF · 500 B")
         self.assertEqual(info("/files/noextension", None), "")
+
+
+class TestDocumentsRowActions(unittest.TestCase):
+    """#548: the three actions of a row were drawn over the next row."""
+
+    def test_the_actions_have_room_and_the_row_grows_when_they_wrap(self):
+        (page,) = [p for p in pages().values() if p["route"] == "/documents"]
+        (table,) = named(page, "List")
+        self.assertEqual(table["componentProps"]["columns"][-1], "minmax(0, 1fr)")
+        (row,) = named(page, "ListRow")
+        self.assertEqual(row["baseStyles"]["height"], "auto")
 
 
 class TestVersionsTable(unittest.TestCase):
@@ -365,4 +383,6 @@ class TestRoleListsAreTables(unittest.TestCase):
 
     def test_quality_and_document_control_lists_are_tables(self):
         self.assertEqual(len(self.headers("quality")), 3)  # the queue opens in place
-        self.assertEqual(len(self.headers("doccontrol")), 6)
+        self.assertEqual(self.headers("doccontrol")[:2], [
+            ["Document", "Part", "State", "Checked in by"], ["Part", "Supplier", "Has", "Action"]])
+        self.assertEqual(self.headers("shares"), [["Part", "Supplier", "Shared", "State"]])

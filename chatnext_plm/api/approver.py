@@ -125,12 +125,18 @@ def get_eco_review(eco):
     return {
         "eco": dict({k: doc.get(k) for k in ("name", "title", "eco_type", "reason", "priority", "state",
                                               "impact_summary", "effective_date")},
-                    terms=eco_logic.signoff_terms(doc)),
+                    terms=eco_logic.signoff_terms(doc),
+                    effective=persona.short_date(doc.get("effective_date"), today_date()),
+                    raised_by=_full_name(doc.get("requested_by") or doc.get("owner"))),
         "items": items,
         "bom_rows": _bom_rows(items),
         "approvals": approvals,
         "can_decide": can_decide,
     }
+
+
+def _full_name(user):
+    return (user and frappe.db.get_value("User", user, "full_name")) or user
 
 
 @frappe.whitelist()
