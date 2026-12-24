@@ -14,7 +14,7 @@ from frappe import _
 from chatnext_plm.integration import item_files
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.logic import revision_record, variants
-from chatnext_plm.logic.bom_types import is_manufacturing, kind
+from chatnext_plm.logic.bom_types import key, takes_default
 from chatnext_plm.logic import sync as plan
 from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
 
@@ -179,20 +179,21 @@ def sync_bom(name):
 
 
 def _replaced_erp_bom(item, bom):
-    """The ERPNext BOM a release of ``bom`` replaces: PLM-made, of the same type.
+    """The ERPNext BOM a release of ``bom`` replaces: PLM-made, of the same type and plant.
 
-    Manufacturing replaces the current default; other types are never the default,
-    so theirs is the latest one still active.
+    Manufacturing for all plants replaces the current default; others are never the
+    default, so theirs is the latest one still active.
     """
     if not item:
         return None
-    manufacturing = is_manufacturing(bom.get("bom_type"))
+    default = takes_default(bom)
     filters = {"item": item, "docstatus": 1, "plm_bom": ["is", "set"],
-               "is_default" if manufacturing else "is_active": 1}
+               "is_default" if default else "is_active": 1}
     for erp in frappe.get_all("BOM", filters=filters, fields=["name", "plm_bom"], order_by="creation desc"):
         if erp.name == bom.get("erpnext_bom"):
             continue
-        if kind(frappe.db.get_value("PLM BOM", erp.plm_bom, "bom_type")) == kind(bom.get("bom_type")):
+        other = frappe.db.get_value("PLM BOM", erp.plm_bom, ["bom_type", "plant"], as_dict=True)
+        if key(other or {}) == key(bom):
             return erp.name
     return None
 
