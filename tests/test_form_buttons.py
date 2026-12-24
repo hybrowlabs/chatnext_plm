@@ -11,21 +11,32 @@ DOCTYPES = pathlib.Path(__file__).resolve().parents[1] / "chatnext_plm/chatnext_
 
 HARNESS = r"""
 const [script, scenario] = process.argv.slice(1);
-const { doc, write = false, create = false, roles = [] } = JSON.parse(scenario);
+const { doc, write = false, create = false, roles = [], press } = JSON.parse(scenario);
 const buttons = [];
+const actions = {};
+const opened = [];
 let handlers;
 global.__ = (text) => text;
 global.frappe = {
   ui: { form: { on: (doctype, h) => { handlers = h; } } },
-  model: { can_write: () => write, can_create: () => create },
+  model: {
+    can_write: () => write,
+    can_create: () => create,
+    with_doctype: (doctype, done) => done(),
+    get_new_doc: (doctype) => { const d = { doctype, affected_items: [] }; opened.push(d); return d; },
+    add_child: (parent, field) => { const row = {}; parent[field].push(row); return row; },
+  },
+  set_route: () => {},
   user: { has_role: (wanted) => [].concat(wanted).some((r) => roles.includes(r)) },
   session: { user: "me@example.com" },
   utils: { escape_html: (s) => s },
 };
 require(script);
-handlers.refresh({ doc, is_new: () => false, add_custom_button: (label) => buttons.push(label),
+handlers.refresh({ doc, is_new: () => false,
+                   add_custom_button: (label, action) => { buttons.push(label); actions[label] = action; },
                    dashboard: { set_headline() {} } });
-console.log(JSON.stringify(buttons));
+if (press) actions[press]();
+console.log(JSON.stringify(press ? opened.map((d) => [d.doctype, d.affected_items]) : buttons));
 """
 
 
@@ -37,10 +48,30 @@ class TestFormButtons(unittest.TestCase):
                              capture_output=True, text=True, check=True).stdout
         return json.loads(out)
 
+    def press(self, label, name, **scenario):
+        """The new records that pressing the button prepares."""
+        return self.buttons(name, press=label, **scenario)
+
     def test_a_reader_is_not_offered_a_new_revision(self):
         doc = {"state": "Released", "part_number": "PN-1"}
         self.assertEqual(self.buttons("plm_item_revision", doc=doc), ["Revision History"])
         self.assertIn("New Revision", self.buttons("plm_item_revision", doc=doc, create=True))
+
+    def test_a_change_order_starts_from_a_draft_revision(self):
+        doc = {"state": "Draft", "part_number": "PN-1", "previous_revision": "PN-1-A"}
+        self.assertNotIn("Raise Change Order", self.buttons("plm_item_revision", doc=doc))
+        self.assertIn("Raise Change Order",
+                      self.buttons("plm_item_revision", doc=doc, create=True))
+        for state in ("In Review", "Released", "Obsolete", "Cancelled"):
+            self.assertNotIn("Raise Change Order", self.buttons(
+                "plm_item_revision", doc=dict(doc, state=state), create=True), state)
+
+    def test_the_new_change_order_carries_both_revisions(self):
+        doc = {"name": "PN-1-B", "state": "Draft", "part_number": "PN-1",
+               "previous_revision": "PN-1-A"}
+        prefill = self.press("Raise Change Order", "plm_item_revision", doc=doc, create=True)
+        self.assertEqual(prefill, [["PLM ECO", [
+            {"item_revision_from": "PN-1-A", "item_revision_to": "PN-1-B"}]]])
 
     def test_a_reader_is_offered_no_document_actions(self):
         for doc in ({"state": "Draft"}, {"state": "Draft", "checked_out_by": "you@example.com"},

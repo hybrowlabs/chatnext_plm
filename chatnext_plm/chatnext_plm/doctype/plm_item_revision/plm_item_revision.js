@@ -13,6 +13,17 @@ frappe.ui.form.on("PLM Item Revision", {
 				})
 			);
 		}
+		if (frm.doc.state === "Draft" && frappe.model.can_create("PLM ECO")) {
+			frm.add_custom_button(__("Raise Change Order"), () =>
+				frappe.model.with_doctype("PLM ECO", () => {
+					const eco = frappe.model.get_new_doc("PLM ECO");
+					const row = frappe.model.add_child(eco, "affected_items");
+					row.item_revision_from = frm.doc.previous_revision;
+					row.item_revision_to = frm.doc.name;
+					frappe.set_route("Form", "PLM ECO", eco.name);
+				})
+			);
+		}
 		frm.add_custom_button(__("Revision History"), () =>
 			frappe.call({ method: PLM_REV + ".get_revision_history", args: { part_number: frm.doc.part_number } }).then((r) => {
 				const rows = (r.message || []).map(
@@ -50,7 +61,8 @@ frappe.ui.form.on("PLM Item Revision", {
 			);
 		}
 		if (frm.doc.sync_status === "Failed" && frm.doc.sync_error) {
-			frm.dashboard.set_headline(__("Sync failed: {0}", [frappe.utils.escape_html(frm.doc.sync_error)]));
+			// Without a tag the desk inserts this as text and the entities would show.
+			frm.dashboard.set_headline(`<div>${__("Sync failed: {0}", [frappe.utils.escape_html(frm.doc.sync_error)])}</div>`);
 		}
 	},
 });

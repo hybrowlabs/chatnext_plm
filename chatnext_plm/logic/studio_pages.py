@@ -12,7 +12,7 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2026-12-27 00:00:00.000000"
+MODIFIED = "2026-12-28 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -107,7 +107,7 @@ ACKNOWLEDGE = _call("supplier.acknowledge", "{share: dataItem.share}", "Receipt 
                     ("parts",))
 RELEASE_LOCK = ("if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + "
                 "'?')) { %s }" % _call("doccontrol.force_release_lock", "{document: dataItem.name}",
-                                       "Check-out released", ("stale", "checkouts")))
+                                       "Check-out released", ("stale", "checkouts", "unlinked")))
 RETRY = _call("admin.retry_sync",
               "{doctype: dataItem.source_doctype, name: dataItem.source}", "Retry started",
               ("health",))
@@ -166,7 +166,8 @@ SPECS = {
     "doccontrol": dict(
         hint="Free documents that are locked for too long.",
         resources={"stale": ("doccontrol.card_stale_checkouts", None),
-                   "checkouts": ("doccontrol.get_checkouts", None)},
+                   "checkouts": ("doccontrol.get_checkouts", None),
+                   "unlinked": ("doccontrol.get_unlinked_documents", None)},
         actions=[("Open documents", _go("plm-document")),
                  _new("New document", "plm-document")],
         cards=[_card("Stale check-outs", "stale", "stale.data?.value")],
@@ -174,7 +175,10 @@ SPECS = {
                         "{{ dataItem.title }}",
                         "{{ dataItem.checked_out_by }} · {{ dataItem.days_waiting }} days",
                         "No document is checked out", "plm-document",
-                        buttons=[("Release lock", "subtle", RELEASE_LOCK, None)])]),
+                        buttons=[("Release lock", "subtle", RELEASE_LOCK, None)]),
+               _listing("unlinked", "Not linked to a part", "unlinked.data", "name",
+                        "{{ dataItem.title }}", "{{ dataItem.doc_type }} · {{ dataItem.state }}",
+                        "Every current document is linked to a part", "plm-document")]),
     "planner": dict(
         hint="Decide what happens to stock hit by a pending change.",
         resources={"affected": ("planner.card_ecos_with_open_wos", None),
