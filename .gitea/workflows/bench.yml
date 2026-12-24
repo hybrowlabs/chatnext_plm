@@ -22,6 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: chatnext_plm
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
@@ -35,6 +36,8 @@ jobs:
           $SUDO apt-get install -y libmariadb-dev mariadb-client pkg-config redis-server cron
           npm install -g yarn
           pip install frappe-bench
+          pip install playwright==1.66.1
+          python -m playwright install-deps chromium
       # bench refuses to run as root, and job containers here run as root.
       - name: Unprivileged user
         run: |
@@ -53,12 +56,15 @@ jobs:
           bench set-config -g redis_queue redis://redis:6379
           bench get-app --branch version-16 erpnext
           bench get-app /home/frappe/ci/chatnext_plm
+          env/bin/pip install playwright==1.66.1
+          env/bin/python -m playwright install chromium
           EOF
       - name: Check
         env:
           DB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}
           NEW_SITE_ARGS: --mariadb-user-host-login-scope=%
+          UPGRADE_FROM: ${{ github.event.pull_request.base.sha }}
         run: |
           runuser -u frappe -- env HOME=/home/frappe PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
-            DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" NEW_SITE_ARGS="$NEW_SITE_ARGS" \
+            DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" UPGRADE_FROM="$UPGRADE_FROM" NEW_SITE_ARGS="$NEW_SITE_ARGS" \
             sh -c 'cd /home/frappe/ci/frappe-bench && sh apps/chatnext_plm/scripts/bench_check.sh'
