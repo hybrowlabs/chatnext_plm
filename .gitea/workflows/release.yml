@@ -7,7 +7,9 @@
 # Secrets, named as in the infra request on #392: DB_ROOT_PASSWORD, CI_PUSH_TOKEN and, for
 # the deployment, FC_API_KEY, FC_API_SECRET and FC_TEAM, plus FC_DEPLOY_URL (the API method
 # that starts it) and optionally FC_DEPLOY_BODY. Without FC_DEPLOY_URL nothing is deployed.
-# The screenshots are retaken by a script and committed to `release`, not to main.
+# The screenshots are retaken by a script and committed to `release`, not to main. With
+# MODEL_API_BASE, MODEL_API_KEY and MODEL_API_NAME, scripts/release_agent.py has a model check
+# them and write the release notes.
 name: release
 on:
   push:
@@ -96,6 +98,9 @@ jobs:
         working-directory: chatnext_plm
         env:
           CI_PUSH_TOKEN: ${{ secrets.CI_PUSH_TOKEN }}
+          MODEL_API_BASE: ${{ secrets.MODEL_API_BASE }}
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          MODEL_API_NAME: ${{ secrets.MODEL_API_NAME }}
         run: |
           git config user.name "release job"
           git config user.email "release@example.com"
@@ -103,12 +108,15 @@ jobs:
           plan=$(python3 scripts/release.py --write)
           version=$(printf '%s\n' "$plan" | sed -n 's/^version=//p')
           [ -n "$version" ]
+          # Before the tag, which would hide the merged changes. A rejected picture stops here.
+          python3 scripts/release_agent.py /home/frappe/ci/screenshots "$version"
           git tag "v$version" HEAD
           for shot in /home/frappe/ci/screenshots/*.png; do
             cp "$shot" docs/images/
             python3 scripts/readme_screens.py "docs/images/$(basename "$shot")"
           done
-          git commit -am "Release $version"  # includes the pictures and their notes
+          git add -A docs chatnext_plm/__init__.py README.md
+          git commit -m "Release $version"  # the pictures, their notes and the release notes
           auth=$(printf 'x-access-token:%s' "$CI_PUSH_TOKEN" | base64 -w0)
           git -c http.extraHeader="Authorization: Basic $auth" \
             push --atomic origin "v$version" +HEAD:refs/heads/release
