@@ -76,6 +76,22 @@
        },
        "children": [
         {
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "window.location.assign(nav.data?.find((i) => i.key === 'plm-item-revision').route)"
+          }
+         },
+         "componentId": "SidebarItem-118",
+         "componentName": "SidebarItem",
+         "componentProps": {
+          "icon": "lucide-search",
+          "label": "Search"
+         },
+         "visibilityCondition": "nav.data?.find((i) => i.key === 'plm-item-revision') && nav.data[0].key !== 'viewer'"
+        },
+        {
          "baseStyles": {
           "display": "flex",
           "flexDirection": "column",
@@ -126,7 +142,8 @@
              "componentProps": {
               "active": "{{ dataItem.key === 'quality' }}",
               "icon": "{{ dataItem.icon }}",
-              "label": "{{ dataItem.label }}"
+              "label": "{{ dataItem.label }}",
+              "suffix": "{{ counts.data?.[dataItem.key] > 99 ? '99+' : String(counts.data?.[dataItem.key] || '') }}"
              }
             }
            ],
@@ -147,7 +164,7 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-118",
+         "componentId": "TextBlock-119",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -156,7 +173,7 @@
          "visibilityCondition": "nav.error"
         }
        ],
-       "componentId": "div-119",
+       "componentId": "div-120",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -178,7 +195,7 @@
            "script": "call('logout').then(() => window.location.assign('/login'))"
           }
          },
-         "componentId": "SidebarItem-120",
+         "componentId": "SidebarItem-121",
          "componentName": "SidebarItem",
          "componentProps": {
           "icon": "lucide-log-out",
@@ -186,16 +203,16 @@
          }
         },
         {
-         "componentId": "SidebarCollapseToggle-121",
+         "componentId": "SidebarCollapseToggle-122",
          "componentName": "SidebarCollapseToggle"
         }
        ],
-       "componentId": "div-122",
+       "componentId": "div-123",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "Sidebar-123",
+     "componentId": "Sidebar-124",
      "componentName": "Sidebar",
      "componentProps": {
       "width": "220px"
@@ -235,7 +252,7 @@
           "flexDirection": "column",
           "gap": "4px",
           "height": "auto",
-          "padding": "6px 4px"
+          "padding": "0px 0px 6px"
          },
          "children": [
           {
@@ -244,26 +261,62 @@
             "display": "flex",
             "flexDirection": "column",
             "gap": "4px",
+            "minWidth": "64px",
+            "padding": "6px 4px 0px",
             "width": "100%"
            },
            "children": [
             {
              "baseStyles": {
-              "height": "20px",
+              "display": "flex",
+              "flexDirection": "column",
+              "gap": "8px",
+              "position": "relative",
               "width": "20px"
              },
-             "componentId": "Icon-124",
-             "componentName": "Icon",
-             "componentProps": {
-              "icon": "{{ dataItem.icon }}"
-             }
+             "children": [
+              {
+               "baseStyles": {
+                "height": "20px",
+                "width": "20px"
+               },
+               "componentId": "Icon-125",
+               "componentName": "Icon",
+               "componentProps": {
+                "icon": "{{ dataItem.icon }}"
+               }
+              },
+              {
+               "baseStyles": {
+                "backgroundColor": "var(--surface-gray-10)",
+                "borderRadius": "99px",
+                "color": "var(--ink-base)",
+                "left": "8px",
+                "minWidth": "16px",
+                "padding": "0px 4px",
+                "position": "absolute",
+                "textAlign": "center",
+                "top": "-6px"
+               },
+               "componentId": "TextBlock-128",
+               "componentName": "TextBlock",
+               "componentProps": {
+                "fontSize": "text-xs",
+                "text": "{{ counts.data?.[dataItem.key] > 99 ? '99+' : String(counts.data?.[dataItem.key] || '') }}"
+               },
+               "visibilityCondition": "counts.data?.[dataItem.key]"
+              }
+             ],
+             "componentId": "div-129",
+             "componentName": "div",
+             "originalElement": "div"
             },
             {
              "baseStyles": {
               "color": "{{ dataItem.key === 'quality' || dataItem.covers?.includes('quality') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
               "whiteSpace": "nowrap"
              },
-             "componentId": "TextBlock-125",
+             "componentId": "TextBlock-126",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-xs",
@@ -271,7 +324,7 @@
              }
             }
            ],
-           "componentId": "div-127",
+           "componentId": "div-130",
            "componentName": "div",
            "originalElement": "div"
           }
@@ -283,7 +336,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-126",
+         "componentId": "Button-127",
          "componentName": "Button",
          "componentProps": {
           "label": "{{ dataItem.label }}",
@@ -292,7 +345,7 @@
          }
         }
        ],
-       "componentId": "Repeater-128",
+       "componentId": "Repeater-131",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ (nav.data || []).filter((i) => !i.no_tab) || [] }}",
@@ -300,7 +353,7 @@
        }
       }
      ],
-     "componentId": "div-129",
+     "componentId": "div-132",
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
@@ -772,7 +825,7 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "call('chatnext_plm.api.approver.decide', {eco: dataItem.name, decision: 'Approved', comment: comment.value}).then(() => { toast.success('Approved'); picked.value = ''; comment.value = ''; open.reload(); queue.reload(); summary.reload(); decided.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                     "script": "call('chatnext_plm.api.approver.decide', {eco: dataItem.name, decision: 'Approved', comment: comment.value}).then(() => { toast.success('Approved'); picked.value = ''; comment.value = ''; open.reload(); queue.reload(); summary.reload(); decided.reload(); counts.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                     }
                    },
                    "componentId": "Button-15",
@@ -788,7 +841,7 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { call('chatnext_plm.api.approver.decide', {eco: dataItem.name, decision: 'Rejected', comment: comment.value}).then(() => { toast.success('Rejected'); picked.value = ''; comment.value = ''; open.reload(); queue.reload(); summary.reload(); decided.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+                     "script": "if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { call('chatnext_plm.api.approver.decide', {eco: dataItem.name, decision: 'Rejected', comment: comment.value}).then(() => { toast.success('Rejected'); picked.value = ''; comment.value = ''; open.reload(); queue.reload(); summary.reload(); decided.reload(); counts.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
                     }
                    },
                    "componentId": "Button-16",
@@ -1103,7 +1156,9 @@
                   "display": "flex",
                   "flexWrap": "wrap",
                   "height": "auto",
-                  "padding": "12px"
+                  "marginBottom": "8px",
+                  "padding": "12px",
+                  "rowGap": "6px"
                  }
                 }
                ],
@@ -1360,7 +1415,9 @@
                   "display": "flex",
                   "flexWrap": "wrap",
                   "height": "auto",
-                  "padding": "12px"
+                  "marginBottom": "8px",
+                  "padding": "12px",
+                  "rowGap": "6px"
                  }
                 }
                ],
@@ -1713,7 +1770,9 @@
                   "display": "flex",
                   "flexWrap": "wrap",
                   "height": "auto",
-                  "padding": "12px"
+                  "marginBottom": "8px",
+                  "padding": "12px",
+                  "rowGap": "6px"
                  }
                 }
                ],
@@ -1794,7 +1853,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-130",
+     "componentId": "div-133",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "56px"
@@ -1813,7 +1872,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:08.325622",
+ "modified": "2027-02-28 00:00:12.427912",
  "name": "quality_manager_home",
  "page_name": "plm-quality-home",
  "page_title": "Quality manager home",
@@ -1873,6 +1932,16 @@
    "auto": 1,
    "doctype": "Studio Page Resource",
    "idx": 6,
+   "method": "GET",
+   "params": null,
+   "resource_name": "counts",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.counts.get_counts"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 7,
    "method": "GET",
    "params": null,
    "resource_name": "whoami",

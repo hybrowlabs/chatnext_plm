@@ -82,6 +82,11 @@ class TestRelease(Screen):
         self.assertEqual(alert["componentProps"]["theme"], "red")
         self.assertIn("Released", alert["visibilityCondition"])
 
+    def test_the_confirmation_warns_of_an_early_release(self):
+        release = next(s for s in scripts(self.page) if "action: 'Release'" in s)
+        self.assertIn("preview.data.early_for", release)
+        self.assertIn("Releasing now applies it today", release)
+
     def test_shows_the_steps_to_release(self):
         steps, = [b for b in self.all if b.get("blockName") == "steps"]
         self.assertEqual([b["componentProps"]["label"] for b in steps["children"]],
@@ -153,6 +158,12 @@ class TestSync(Screen):
         self.assertEqual(self.resources["recent"][0], "chatnext_plm.api.manager.get_recent_syncs")
         items = [b["componentProps"]["items"] for b in self.all if b["componentName"] == "ListRows"]
         self.assertEqual(items, ["{{ recent.data || [] }}"])
+
+    def test_the_failures_show_only_when_there_are_some(self):
+        (section,) = [b for b in self.all if "Failed syncs" in
+                      [(c.get("componentProps") or {}).get("text") for c in b.get("children") or []]]
+        self.assertEqual(section["visibilityCondition"], "sync.error || sync.data?.length")
+        self.assertNotIn("Nothing failed to sync", str(self.page))
 
     def test_a_failed_sync_can_be_retried(self):
         self.assertEqual(self.resources["sync"][0], "chatnext_plm.api.manager.get_release_sync")

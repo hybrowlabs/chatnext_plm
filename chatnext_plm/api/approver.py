@@ -15,15 +15,20 @@ TERM_FIELDS = ("change_class", "effectivity_mode", "effective_from", "effective_
 
 def _waiting_ecos(user, roles):
     names = []
-    for eco in frappe.get_list("PLM ECO", filters={"state": "In Approval"},
-                               fields=["name", "title", "eco_type", "priority", "state", "submitted_on", "modified", "owner",
-                                       "requested_by",
-                                       "reason", "impact_summary", *TERM_FIELDS]):
+    ecos = frappe.get_list("PLM ECO", filters={"state": "In Approval"},
+                           fields=["name", "title", "eco_type", "priority", "state", "submitted_on",
+                                   "modified", "owner", "requested_by", "reason", "impact_summary",
+                                   *TERM_FIELDS])
+    approvals = {}
+    for row in frappe.get_all(
+            "PLM ECO Approval",
+            filters={"parent": ["in", [e["name"] for e in ecos] or [""]], "parenttype": "PLM ECO"},
+            fields=["parent", "approver_role", "user", "decision", "stage", "decided_on"]):
+        approvals.setdefault(row["parent"], []).append(row)
+    for eco in ecos:
         if eco_logic.is_own_eco(user, eco.pop("owner", None), eco.pop("requested_by", None)):
             continue
-        rows = frappe.get_all(
-            "PLM ECO Approval", filters={"parent": eco["name"], "parenttype": "PLM ECO"},
-            fields=["approver_role", "user", "decision", "stage", "decided_on"])
+        rows = approvals.get(eco["name"], [])
         if persona.pending_rows_for(rows, user, roles):
             eco["asked_on"] = eco_logic.asked_on(eco, rows)
             eco["terms"] = eco_logic.signoff_terms(eco)
