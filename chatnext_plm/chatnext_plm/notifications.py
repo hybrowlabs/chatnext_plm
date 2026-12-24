@@ -296,6 +296,19 @@ def on_revision_update(doc, method=None):
 	before = doc.get_doc_before_save()
 	if doc.state == "Released" and not (before and before.state == "Released"):
 		tell_reshare(doc.name)
+		# A record inserted as Released was adopted or imported, not released just now.
+		if before:
+			_tell_owner_of_release(doc)
+
+
+def _tell_owner_of_release(doc):
+	by = frappe.session.user
+	owner = doc.get("owner")
+	if owner in (None, by, "Administrator") or not frappe.db.get_value("User", owner, "enabled"):
+		return
+	subject = "%s has been released by %s" % (doc.name, by)
+	_send(recipients=[owner], subject=subject, message=linked(subject, doc.doctype, doc.name),
+		reference_doctype=doc.doctype, reference_name=doc.name)
 
 
 def tell_reshare_after_eco(eco):
