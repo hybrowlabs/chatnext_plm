@@ -357,7 +357,7 @@ def auto_release(name):
 	try:
 		doc.save()
 	except Exception as e:
-		frappe.db.rollback()
+		frappe.db.rollback()  # gate: ok - background job: undo the failed release before recording why
 		doc.add_comment("Comment", _(FAILED_COMMENT + ": {0}").format(e))
 		frappe.log_error(title="ECO auto release failed")
 		from chatnext_plm.chatnext_plm.notifications import tell_release_failed

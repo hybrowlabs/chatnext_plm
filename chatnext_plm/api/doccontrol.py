@@ -57,7 +57,7 @@ def force_release_lock(document):
     doc = frappe.get_doc("PLM Document", document)
     doc.check_permission("write")
     if not doc.checked_out_by:
-        frappe.throw("Document is not checked out")
+        frappe.throw(frappe._("Document is not checked out"))
     holder = doc.checked_out_by
     doc.add_comment("Info", "Check-out by %s released by document controller" % holder)
     doc.checked_out_by = None
@@ -137,7 +137,7 @@ def share(item_revision, user, notes=None):
     """Give a supplier a Released revision. Inserting checks create permission and the rest."""
     require_roles(*ROLES)
     if frappe.db.get_value("PLM Item Revision", item_revision, "state") != "Released":
-        frappe.throw("Only a Released revision can be shared")
+        frappe.throw(frappe._("Only a Released revision can be shared"))
     doc = frappe.new_doc("PLM Supplier Share")
     doc.update({"item_revision": item_revision, "user": user, "notes": notes})
     doc.insert()

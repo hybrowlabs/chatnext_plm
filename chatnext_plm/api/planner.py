@@ -92,7 +92,7 @@ def get_impact(eco):
         "PLM ECO", filters={"name": eco, "state": ["in", list(persona.ECO_OPEN_STATES)]},
         fields=["name", "title", "state", "effective_date"])
     if not found:
-        frappe.throw("Unknown or closed ECO")
+        frappe.throw(frappe._("Unknown or closed ECO"))
     visible = _reads_work_orders()
     items = []
     for line in frappe.get_all(
@@ -137,9 +137,9 @@ def set_disposition(eco, row, disposition):
     line = frappe.db.get_value("PLM ECO Item", {"name": row, "parent": eco},
                                ["item_revision_from", "disposition_of_stock"], as_dict=True)
     if not line:
-        frappe.throw("Unknown ECO line")
+        frappe.throw(frappe._("Unknown ECO line"))
     if frappe.db.get_value("PLM ECO", eco, "state") in ("Released", "Cancelled"):
-        frappe.throw("The ECO is closed")
+        frappe.throw(frappe._("The ECO is closed"))
     before = line["disposition_of_stock"]
     if before != disposition:
         frappe.db.set_value("PLM ECO Item", row, "disposition_of_stock", disposition)

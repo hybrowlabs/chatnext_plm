@@ -25,7 +25,9 @@ and backlog statuses it changes in `docs/04-roadmap.md`. One file per issue avoi
     pip install -r requirements-dev.txt
     sh scripts/check.sh
 
-It lints for errors with ruff, runs the suite and fails if line coverage drops below 70%.
+It lints for errors with ruff, runs the suite and fails if line coverage drops below 70%. `scripts/quality_gate.py`
+refuses manual commits, built SQL strings, guest methods, `eval` and untranslated messages; a line
+that is safe says why with `# gate: ok - <reason>`.
 
 ## Screenshots in the README
 
