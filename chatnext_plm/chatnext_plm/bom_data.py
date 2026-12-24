@@ -88,8 +88,8 @@ def lines_of(bom_name):
 
 def component_titles(lines):
 	"""Name of each component on BOM lines the caller may read."""
-	revisions = [l["component"] for l in lines if l["component_type"] != "Item"]
-	items = [l["component"] for l in lines if l["component_type"] == "Item"]
+	revisions = [l.get("component") for l in lines if l.get("component_type") != "Item"]
+	items = [l.get("component") for l in lines if l.get("component_type") == "Item"]
 	titles = {r["name"]: r["title"] for r in frappe.get_list(
 		"PLM Item Revision", filters={"name": ["in", revisions or [""]]},
 		fields=["name", "title"])}
