@@ -13,8 +13,9 @@ Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
 
 | Field | Type | Notes |
 |---|---|---|
-| part_number | Data, reqd | Generated from a naming series; becomes ERPNext item_code. |
-| revision | Data, reqd | A, B, C… or numeric; next value computed on "New revision". |
+| part_number | Data | Left empty on a new part, it is generated from the naming series in PLM Settings; becomes ERPNext item_code. |
+| revision | Data | Assigned on insert: A, B, C… or 1, 2, 3…; next value computed on "New revision". |
+| revision_scheme | Select | alpha (default) / numeric. |
 | title | Data | |
 | description | Text Editor | |
 | item_group | → Item Group | |
@@ -27,6 +28,12 @@ Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
 | sync_error | Small Text | |
 | released_on | Datetime | |
 | documents | Table → PLM Document Link | Attached controlled documents. |
+| is_template | Check | A template part declares attributes; its variants fill them in. |
+| variant_of | Data | Part number of the template. |
+| attributes | Small Text | On a template, one attribute name per line. |
+| attribute_values | JSON | On a variant, a value for each attribute of its template. |
+| sync_attempts, last_sync_attempt | Int, Datetime | Used to space and limit sync retries. |
+| adopted | Check | Set when the revision was created from an existing ERPNext Item. |
 
 Rules: unique (part_number, revision); only one *Released* revision per part number (previous becomes Obsolete on release).
 
@@ -44,7 +51,7 @@ Rules: unique (part_number, revision); only one *Released* revision per part num
 | file | Attach | Current file; prior versions kept in `versions`. |
 | state | Select | Draft / Released / Obsolete. |
 | checked_out_by | → User | Empty if not checked out. |
-| versions | Table → PLM Document Version | version, file, checked_in_by, checked_in_on, comment (all read-only). |
+| versions | Table → PLM Document Version | version, file, checked_in_by, checked_in_on, comment, cad_summary (JSON read from a CAD file at check-in) (all read-only). |
 
 Child `PLM Document Link`: document (→ PLM Document), usage (Select: Primary, Reference), plus fetched read-only title, doc_type and state.
 
@@ -60,7 +67,7 @@ Naming: `BOM-{item_revision}-{type code}`, with `MFG` or `ENG` (the revision nam
 | state | Select | Lifecycle states. |
 | lines | Table → PLM BOM Line | |
 | erpnext_bom | → BOM | Set on sync. |
-| sync_status, sync_error | as above | |
+| sync_status, sync_error, sync_attempts, last_sync_attempt | as above | |
 | eco | → PLM ECO | |
 
 Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with component (Dynamic Link to that type, so non-PLM parts link to ERPNext Item), qty (Float), uom (→ UOM), scrap_percent (Percent), reference_designator (Data), sequence (Int), is_phantom (Check), notes (Small Text).
@@ -133,6 +140,7 @@ Role names: `PLM Engineer`, `PLM Approver`, `PLM Manager`, `PLM Sync`, `PLM View
 
 | Field | Type | Default | Used by |
 |---|---|---|---|
+| part_number_series | Data | PN-.##### | naming series for new part numbers; field placeholders in braces are refused and existing numbers stay |
 | stale_checkout_days | Int | 7 | daily `remind_stale_checkouts`; 0 disables. Also the threshold of the Stale Checkouts card (7 when 0) |
 | approval_reminder_days | Int | 3 | daily `remind_aging_approvals`; 0 disables |
 | notify_manager_on_stale | Check | 0 | copies PLM Managers on stale check-out reminders |
