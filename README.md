@@ -3,7 +3,8 @@
 Product lifecycle management for ERPNext: revisions, engineering changes and controlled documents,
 built only on Frappe and ERPNext primitives.
 
-Version 0.1.0, a first base version. Frappe and ERPNext v16. Licence: AGPL-3.0-or-later.
+Version 0.1.0, a first base version. Frappe and ERPNext v16. Dual licence: AGPL-3.0-or-later (free) or a custom licence with paid support;
+see [Licence and support](#licence-and-support).
 
 ## Contents
 
@@ -190,8 +191,11 @@ The [user guide](docs/08-user-guide.md) covers everyday tasks and sync problems.
 
 ## Development and contributing
 
-Open an issue, then a small pull request from a branch (or your fork). Tests come first; see
-[`CONTRIBUTING.md`](CONTRIBUTING.md). No bench is needed for the test suite:
+**We do not accept pull requests on GitHub.** To contribute, open an issue with details, screenshots
+and videos. Business use cases with example workflows help most; see
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+To run the tests (no bench is needed):
 
     python3 -m venv .venv
     .venv/bin/pip install -r requirements-dev.txt
@@ -211,7 +215,18 @@ Use synthetic data only and commit no secrets.
 
 ## Licence and support
 
-GNU Affero General Public License v3.0 or later; see [`LICENSE`](LICENSE).
+Chatnext PLM has two licences. Use it under one of them.
+
+| Licence | Price | Support | Terms |
+|---|---|---|---|
+| GNU Affero General Public License v3.0 or later | Free | Not included | [`LICENSE`](LICENSE) |
+| Custom licence | Paid | Paid support | A written agreement with Hybrowlabs |
+
+The AGPL is the licence of the code in this repository. Among other conditions, if you change the
+app and let people use it over a network, you must offer them the source of your version.
+
+If those conditions do not suit you, or you need paid support, ask Hybrowlabs for a custom licence.
+It covers Chatnext PLM only. Frappe, ERPNext and other dependencies keep their own licences.
 
 Maintained by Hybrowlabs. Ask questions and report bugs as issues on this repository, with your
 Frappe, ERPNext and app versions and the traceback. For a security problem, contact the maintainers
