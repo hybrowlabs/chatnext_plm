@@ -4,11 +4,18 @@
 import unittest
 
 from chatnext_plm.logic import persona
+from chatnext_plm.logic.studio_pages import _Page
 from tests.test_studio_app import blocks, pages, scripts, sources
 
 
 def page_of(name):
     return next(p for p in pages().values() if p["page_name"] == name)
+
+
+def blocks_under(block):
+    yield block
+    for child in block.get("children", []):
+        yield from blocks_under(child)
 
 
 class TestPartPage(unittest.TestCase):
@@ -32,11 +39,40 @@ class TestPartPage(unittest.TestCase):
         tabs = next(b for b in self.all if b["componentName"] == "TabButtons")
         self.assertEqual(tabs["componentProps"]["modelValue"], {"$type": "variable", "name": "tab"})
         values = [o["value"] for o in tabs["componentProps"]["options"]]
-        self.assertEqual(values, ["BOM", "Changes", "Documents", "History", "Used in"])
+        self.assertEqual(values, ["BOM", "Changes", "Documents", "Used in"])
         for value in values:
             self.assertIn("tab === '%s'" % value, self.conditions)
         self.assertIn(("tab", '"BOM"'), [(v["variable_name"], v["initial_value"])
                                          for v in self.page["variables"]])
+
+    def test_history_stands_beside_the_tabs_with_the_next_step(self):
+        side = next(b for b in self.all
+                    if b.get("baseStyles", {}).get("width") == "320px")
+        names = [b["componentName"] for b in blocks_under(side)]
+        self.assertIn("Alert", names)
+        self.assertIn("List", names)
+
+    def test_breadcrumbs_lead_back_to_the_parts(self):
+        crumbs, = [b for b in self.all if b["componentName"] == "Breadcrumbs"]
+        self.assertIn("route: '/parts'", crumbs["componentProps"]["items"])
+        self.assertNotIn("window.history.back()", " ".join(scripts(self.page)))
+
+    def test_only_the_main_action_is_in_the_page_header(self):
+        _, actions = _Page().part_header()
+        self.assertEqual([a["componentProps"]["label"] for a in actions],
+                         ["New revision", "Raise change"])
+
+    def test_the_other_actions_stand_beside_what_they_act_on(self):
+        def labels_in(condition):
+            section, = [b for b in self.all if b.get("visibilityCondition") == condition]
+            return {b.get("componentProps", {}).get("label") for b in blocks_under(section)}
+
+        self.assertLessEqual({"Edit BOM", "Compare BOM"}, labels_in("tab === 'BOM'"))
+        self.assertIn("Add document", labels_in("tab === 'Documents'"))
+        self.assertIn("Edit details", labels_in("part.data?.part"))
+        side = next(b for b in self.all if b.get("baseStyles", {}).get("width") == "320px")
+        self.assertIn("{{ dataItem.action }}",
+                      {b.get("componentProps", {}).get("label") for b in blocks_under(side)})
 
     def test_each_section_lists_its_rows(self):
         for rows in ("bom.data?.lines", "bom.data?.changes", "part.data?.documents",
@@ -55,8 +91,8 @@ class TestPartPage(unittest.TestCase):
 
     def test_other_revisions_and_assemblies_open_on_the_same_page(self):
         found = " ".join(scripts(self.page))
-        self.assertIn("'/plm/part/' + encodeURIComponent(dataItem.name)", found)
-        self.assertIn("'/plm/part/' + encodeURIComponent(dataItem.parent)", found)
+        self.assertIn("'/plm/part/' + encodeURIComponent(item.name)", found)
+        self.assertIn("'/plm/part/' + encodeURIComponent(item.parent)", found)
 
     def test_persona_pages_open_parts_here(self):
         for key, row in (("viewer", "dataItem"), ("engineer", "item")):  # cards, then a table

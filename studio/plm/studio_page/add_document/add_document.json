@@ -18,7 +18,7 @@
      },
      "children": [
       {
-       "componentId": "SidebarHeader-19",
+       "componentId": "SidebarHeader-14",
        "componentName": "SidebarHeader",
        "componentProps": {
         "subtitle": "{{ whoami.data?.full_name || '' }}",
@@ -45,14 +45,14 @@
               "height": "16px",
               "width": "16px"
              },
-             "componentId": "Icon-17",
+             "componentId": "Icon-12",
              "componentName": "Icon",
              "componentProps": {
               "icon": "lucide-layers"
              }
             }
            ],
-           "componentId": "div-18",
+           "componentId": "div-13",
            "componentName": "div",
            "originalElement": "div"
           }
@@ -97,7 +97,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-5)"
                },
-               "componentId": "TextBlock-20",
+               "componentId": "TextBlock-15",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-base",
@@ -105,7 +105,7 @@
                }
               }
              ],
-             "componentId": "SidebarLabel-21",
+             "componentId": "SidebarLabel-16",
              "componentName": "SidebarLabel",
              "visibilityCondition": "dataItem.heading"
             },
@@ -117,7 +117,7 @@
                "script": "window.location.assign(dataItem.route)"
               }
              },
-             "componentId": "SidebarItem-22",
+             "componentId": "SidebarItem-17",
              "componentName": "SidebarItem",
              "componentProps": {
               "active": "{{ dataItem.key === 'engineer' }}",
@@ -126,12 +126,12 @@
              }
             }
            ],
-           "componentId": "div-23",
+           "componentId": "div-18",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "Repeater-24",
+         "componentId": "Repeater-19",
          "componentName": "Repeater",
          "componentProps": {
           "data": "{{ nav.data || [] }}",
@@ -143,7 +143,7 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-25",
+         "componentId": "TextBlock-20",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -152,7 +152,7 @@
          "visibilityCondition": "nav.error"
         }
        ],
-       "componentId": "div-26",
+       "componentId": "div-21",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -174,7 +174,7 @@
            "script": "call('logout').then(() => window.location.assign('/login'))"
           }
          },
-         "componentId": "SidebarItem-27",
+         "componentId": "SidebarItem-22",
          "componentName": "SidebarItem",
          "componentProps": {
           "icon": "lucide-log-out",
@@ -182,16 +182,16 @@
          }
         },
         {
-         "componentId": "SidebarCollapseToggle-28",
+         "componentId": "SidebarCollapseToggle-23",
          "componentName": "SidebarCollapseToggle"
         }
        ],
-       "componentId": "div-29",
+       "componentId": "div-24",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "Sidebar-30",
+     "componentId": "Sidebar-25",
      "componentName": "Sidebar",
      "componentProps": {
       "width": "220px"
@@ -231,7 +231,7 @@
           "flexDirection": "column",
           "gap": "4px",
           "height": "auto",
-          "padding": "6px 8px"
+          "padding": "6px 4px"
          },
          "children": [
           {
@@ -239,7 +239,7 @@
             "height": "20px",
             "width": "20px"
            },
-           "componentId": "Icon-31",
+           "componentId": "Icon-26",
            "componentName": "Icon",
            "componentProps": {
             "icon": "{{ dataItem.icon }}"
@@ -250,7 +250,7 @@
             "color": "{{ dataItem.key === 'engineer' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
             "whiteSpace": "nowrap"
            },
-           "componentId": "TextBlock-32",
+           "componentId": "TextBlock-27",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-xs",
@@ -265,7 +265,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-33",
+         "componentId": "Button-28",
          "componentName": "Button",
          "componentProps": {
           "label": "{{ dataItem.label }}",
@@ -274,7 +274,7 @@
          }
         }
        ],
-       "componentId": "Repeater-34",
+       "componentId": "Repeater-29",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -282,7 +282,7 @@
        }
       }
      ],
-     "componentId": "div-35",
+     "componentId": "div-30",
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
@@ -324,15 +324,10 @@
        },
        "children": [
         {
-         "baseStyles": {
-          "color": "var(--ink-gray-8)",
-          "fontWeight": "600"
-         },
-         "componentId": "TextBlock-11",
-         "componentName": "TextBlock",
+         "componentId": "Breadcrumbs-1",
+         "componentName": "Breadcrumbs",
          "componentProps": {
-          "fontSize": "text-xl",
-          "text": "Add document"
+          "items": "{{ [{ label: 'Parts', route: '/parts' }, { label: route.params.name, route: '/part/' + route.params.name }, { label: 'Add document', route: route.path }] }}"
          }
         },
         {
@@ -357,7 +352,7 @@
              "script": "call('logout').then(() => window.location.assign('/login'))"
             }
            },
-           "componentId": "Button-12",
+           "componentId": "Button-7",
            "componentName": "Button",
            "componentProps": {
             "label": "Sign out",
@@ -367,14 +362,30 @@
            "mobileStyles": {
             "display": "inline-flex"
            }
+          },
+          {
+           "componentEvents": {
+            "click": {
+             "action": "Run Script",
+             "event": "click",
+             "script": "if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.engineer.add_document', {item_revision: route.params.name, title: title.value, doc_type: doc_type.value, usage: usage.value}).then((name) => { window.location.assign('/plm/document/' + encodeURIComponent(name)) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
+            }
+           },
+           "componentId": "Button-2",
+           "componentName": "Button",
+           "componentProps": {
+            "label": "Add and upload a file",
+            "size": "md",
+            "variant": "solid"
+           }
           }
          ],
-         "componentId": "div-13",
+         "componentId": "div-8",
          "componentName": "div",
          "originalElement": "div"
         }
        ],
-       "componentId": "header-15",
+       "componentId": "header-10",
        "componentName": "header",
        "mobileStyles": {
         "padding": "8px 12px"
@@ -397,7 +408,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-6)"
          },
-         "componentId": "TextBlock-14",
+         "componentId": "TextBlock-9",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -407,37 +418,8 @@
         {
          "baseStyles": {
           "display": "flex",
-          "flexDirection": "row",
-          "gap": "8px",
-          "width": "100%"
-         },
-         "children": [
-          {
-           "componentEvents": {
-            "click": {
-             "action": "Run Script",
-             "event": "click",
-             "script": "window.history.back()"
-            }
-           },
-           "componentId": "Button-1",
-           "componentName": "Button",
-           "componentProps": {
-            "label": "Back",
-            "size": "md",
-            "variant": "ghost"
-           }
-          }
-         ],
-         "componentId": "div-2",
-         "componentName": "div",
-         "originalElement": "div"
-        },
-        {
-         "baseStyles": {
-          "display": "flex",
           "flexDirection": "column",
-          "gap": "8px",
+          "gap": "16px",
           "width": "100%"
          },
          "children": [
@@ -448,120 +430,59 @@
            "componentId": "TextInput-3",
            "componentName": "TextInput",
            "componentProps": {
+            "label": "Title",
             "modelValue": {
              "$type": "variable",
              "name": "title"
             },
-            "placeholder": "Title",
             "size": "lg"
            }
           },
           {
            "baseStyles": {
-            "color": "var(--ink-gray-6)"
+            "width": "100%"
            },
-           "componentId": "TextBlock-4",
-           "componentName": "TextBlock",
+           "componentId": "Select-4",
+           "componentName": "Select",
            "componentProps": {
-            "fontSize": "text-sm",
-            "text": "Type"
-           }
-          },
-          {
-           "componentId": "TabButtons-5",
-           "componentName": "TabButtons",
-           "componentProps": {
+            "label": "Type",
             "modelValue": {
              "$type": "variable",
              "name": "doc_type"
             },
             "options": [
-             {
-              "label": "Drawing",
-              "value": "Drawing"
-             },
-             {
-              "label": "Specification",
-              "value": "Specification"
-             },
-             {
-              "label": "Procedure",
-              "value": "Procedure"
-             },
-             {
-              "label": "Other",
-              "value": "Other"
-             }
+             "Drawing",
+             "Specification",
+             "Procedure",
+             "Other"
             ]
            }
           },
           {
            "baseStyles": {
-            "color": "var(--ink-gray-6)"
+            "width": "100%"
            },
-           "componentId": "TextBlock-6",
-           "componentName": "TextBlock",
+           "componentId": "Select-5",
+           "componentName": "Select",
            "componentProps": {
-            "fontSize": "text-sm",
-            "text": "Use on this part"
-           }
-          },
-          {
-           "componentId": "TabButtons-7",
-           "componentName": "TabButtons",
-           "componentProps": {
+            "label": "Use on this part",
             "modelValue": {
              "$type": "variable",
              "name": "usage"
             },
             "options": [
-             {
-              "label": "Primary",
-              "value": "Primary"
-             },
-             {
-              "label": "Reference",
-              "value": "Reference"
-             }
+             "Primary",
+             "Reference"
             ]
            }
-          },
-          {
-           "baseStyles": {
-            "display": "flex",
-            "flexDirection": "row",
-            "gap": "8px",
-            "width": "100%"
-           },
-           "children": [
-            {
-             "componentEvents": {
-              "click": {
-               "action": "Run Script",
-               "event": "click",
-               "script": "if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.engineer.add_document', {item_revision: route.params.name, title: title.value, doc_type: doc_type.value, usage: usage.value}).then((name) => { window.location.assign('/plm/document/' + encodeURIComponent(name)) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
-              }
-             },
-             "componentId": "Button-8",
-             "componentName": "Button",
-             "componentProps": {
-              "label": "Add and upload a file",
-              "size": "md",
-              "variant": "solid"
-             }
-            }
-           ],
-           "componentId": "div-9",
-           "componentName": "div",
-           "originalElement": "div"
           }
          ],
-         "componentId": "div-10",
+         "componentId": "div-6",
          "componentName": "div",
          "originalElement": "div"
         }
        ],
-       "componentId": "div-16",
+       "componentId": "div-11",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -569,7 +490,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-36",
+     "componentId": "div-31",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -588,7 +509,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:00.000000",
+ "modified": "2027-02-28 00:00:02.983410",
  "name": "add_document",
  "page_name": "plm-add-document",
  "page_title": "Add document",
