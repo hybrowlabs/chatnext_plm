@@ -244,6 +244,13 @@ def get_pending_approvals():
     return sorted(rows, key=lambda r: -r["days_waiting"])
 
 
+#: Badge theme and Calendar colour of each change state; any other state is blue.
+STATE_COLOURS = {
+    "Draft": ("gray", "blue"), "Submitted": ("orange", "orange"), "In Approval": ("orange", "orange"),
+    "Approved": ("green", "green"), "Released": ("green", "green"), "Rejected": ("red", "pink"),
+}
+
+
 @frappe.whitelist()
 def get_schedule():
     """Every change that is not cancelled, with the dates a table, Gantt or calendar needs."""
@@ -259,6 +266,11 @@ def get_schedule():
         decided = [r["decided_on"] for r in approvals.get(eco["name"], []) if r.get("decided_on")]
         eco["decided_on"] = max(decided) if decided else None
         eco["requested_by_name"] = names.get(eco.get("requested_by"))
+        # The day it was decided or takes effect; an open change without a date has none.
+        landed = eco["decided_on"] if eco["state"] == "Rejected" else (
+            eco.get("effective_date") or eco.get("released_on") or eco["decided_on"])
+        eco["lands_on"] = str(landed)[:10] if landed else None
+        eco["theme"], eco["color"] = STATE_COLOURS.get(eco["state"], ("blue", "blue"))
     return ecos
 
 

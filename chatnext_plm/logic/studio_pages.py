@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-30 00:00:00.000000"
+MODIFIED = "2027-02-06 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -552,8 +552,8 @@ MANAGER_SCREENS = {
         hint="Every change, from submission to decision or effective date.",
         resources={"schedule": ("manager.get_schedule", None)},
         lists=[],
-        # Our own component, studio/plm/components/DateViews.vue.
-        component=("DateViews", "schedule")),
+        variables=[("view", "String", "Table")],
+        date_views="schedule"),
     "sync": dict(
         heading="ERPNext sync", hint="Releases that did not reach ERPNext.",
         resources={"sync": ("manager.get_release_sync", None)},
@@ -596,6 +596,9 @@ def _part_sections():
         "{{ dataItem.state }} · {{ dataItem.level === 1 ? 'uses it directly' : "
         "'level ' + dataItem.level }}", "No assembly uses this revision", PART, "parent")
     return dict(zip(PART_TABS, (lines, changes, documents, history, used)))
+
+
+DATE_VIEWS = ("Table", "Gantt", "Calendar")
 
 
 class _Page:
@@ -1059,6 +1062,61 @@ class _Page:
         rows["baseStyles"]["gap"] = "0px"
         return [self.box([head], extra={"visibilityCondition": "%s?.length" % spec["items"]}), rows]
 
+    def list_view(self, items, columns, on_click):
+        """A frappe-ui List. ``columns`` are (heading, grid track, cell block) triples."""
+        def cells(name, blocks):
+            return [self.block(name, children=[found]) for found in blocks]
+
+        header = self.block("ListHeader", children=cells(
+            "ListHeaderCell", [self.text(heading, "text-sm", MUTED) for heading, _, _ in columns]))
+        row = self.block("ListRow", {"value": "{{ value }}"},
+                         children=cells("ListCell", [cell for _, _, cell in columns]),
+                         componentEvents={"click": {"action": "Run Script", "event": "click",
+                                                    "script": on_click}})
+        rows = self.block("ListRows", {"items": "{{ %s || [] }}" % items, "rowKey": "name"},
+                          componentSlots={"default": {"slotName": "default", "slotContent": [row]}})
+        return self.block("List", {"columns": [track for _, track, _ in columns], "rowHeight": 56},
+                          {"width": "100%"}, [header, rows])
+
+    def date_views(self, source):
+        """Records as a table, a Gantt chart or a calendar, chosen with tabs."""
+        def shown(view, blocks, **styles):
+            return self.box(blocks, extra={"visibilityCondition": "%s.data?.length && view === '%s'"
+                                           % (source, view)}, **styles)
+
+        def open_change(expression):
+            return "window.location.assign('/%s/change/' + encodeURIComponent(%s))" % (APP, expression)
+
+        # Two columns, so the list fits a phone without scrolling sideways.
+        meta = ("{{ [item.requested_by_name, item.submitted_on && 'Submitted ' + item.submitted_on.slice(0, 10), "
+                "item.lands_on && 'Decided or effective ' + item.lands_on].filter(Boolean).join(' · ') }}")
+        change = self.box([self.text("{{ item.title }}", styles={"fontWeight": "500"}),
+                           self.text(meta, "text-sm", MUTED)], gap="2px", minWidth="0px")
+        table = self.list_view("%s.data" % source, [
+            ("Change", "minmax(0, 1fr)", change),
+            ("State", "7rem", self.block("Badge", {"label": "{{ item.state }}", "theme": "{{ item.theme }}",
+                                                   "variant": "subtle"}))], open_change("item.name"))
+        # The Gantt chart is our own component: frappe-ui has none.
+        gantt = self.block("ChangeGantt", {"rows": "{{ %s.data }}" % source}, isCustomVueComponent=True)
+        events = ("{{ (%s.data || []).filter((r) => r.lands_on).map((r) => ({ id: r.name, title: r.title, "
+                  "fromDate: r.lands_on, toDate: r.lands_on, isFullDay: true, color: r.color })) }}" % source)
+        calendar = self.block(
+            "Calendar",
+            {"events": events, "config": {"defaultMode": "Month", "disableModes": ["Day", "Week"],
+                                          "isEditMode": False, "enableShortcuts": False}},
+            componentEvents={"click": {"action": "Run Script", "event": "click",
+                                       "script": open_change("eventArgs[0].calendarEvent.id")}})
+        return [
+            self.load_error(source, "Could not load this page. Reload it to try again."),
+            self.text("No change order yet", "text-sm", MUTED,
+                      visibilityCondition="%s.data && !%s.data.length" % (source, source)),
+            self.box([self.tabs("view", DATE_VIEWS)], width="auto", alignSelf="flex-start",
+                     extra={"visibilityCondition": "%s.data?.length" % source}),
+            shown("Table", [table]),
+            shown("Gantt", [gantt]),
+            shown("Calendar", [calendar], height="640px"),
+        ]
+
     def listing(self, spec):
         source, items = spec["source"], spec["items"]
         if "columns" in spec:
@@ -1282,12 +1340,8 @@ def _manager_record(key, spec):
     page = _Page()
     back = page.button("Back", "ghost", "window.location.assign('/%s/manager')" % APP)
     body = [page.box([back], direction="row")] + [page.listing(item) for item in spec["lists"]]
-    if spec.get("component"):
-        name, source = spec["component"]
-        body.append(page.load_error(source, "Could not load this page. Reload it to try again."))
-        body.append(page.box([page.block(name, {"rows": "{{ %s.data }}" % source},
-                                         isCustomVueComponent=True)],
-                             extra={"visibilityCondition": "%s.data" % source}))
+    if spec.get("date_views"):
+        body.extend(page.date_views(spec["date_views"]))
     blocks = page.shell("manager", spec["heading"], spec["hint"], body)
     return _record(spec["heading"].replace("ERPNext ", ""), "plm-" + key, "/" + key, blocks,
                    spec["resources"], spec.get("variables", []))

@@ -95,12 +95,27 @@ class TestStuck(Screen):
 class TestSchedule(Screen):
     name = "plm-schedule"
 
-    def test_hands_the_changes_to_the_date_views(self):
+    def one(self, name):
+        (found,) = [b for b in self.all if b["componentName"] == name]
+        return found
+
+    def test_offers_table_gantt_and_calendar_tabs(self):
         self.assertEqual(self.resources["schedule"][0], "chatnext_plm.api.manager.get_schedule")
-        (found,) = [b for b in self.all if b["componentName"] == "DateViews"]
+        self.assertEqual([o["value"] for o in self.one("TabButtons")["componentProps"]["options"]],
+                         ["Table", "Gantt", "Calendar"])
+
+    def test_the_table_is_a_frappe_ui_list(self):
+        self.assertEqual(len(self.one("List")["componentProps"]["columns"]), 2)
+        self.assertEqual(self.one("ListRows")["componentProps"]["items"], "{{ schedule.data || [] }}")
+
+    def test_the_calendar_is_built_in_and_the_gantt_is_ours(self):
+        script = self.one("Calendar")["componentEvents"]["click"]["script"]
+        self.assertIn("eventArgs[0].calendarEvent.id", script)
+        self.assertNotIn("isCustomVueComponent", self.one("Calendar"))
+        gantt = self.one("ChangeGantt")
         # Studio builds the .vue file only for blocks carrying this flag.
-        self.assertTrue(found["isCustomVueComponent"])
-        self.assertEqual(found["componentProps"], {"rows": "{{ schedule.data }}"})
+        self.assertTrue(gantt["isCustomVueComponent"])
+        self.assertEqual(gantt["componentProps"], {"rows": "{{ schedule.data }}"})
 
 
 class TestSync(Screen):

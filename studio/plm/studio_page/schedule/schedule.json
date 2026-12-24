@@ -35,7 +35,7 @@
         "fontWeight": "600",
         "padding": "4px 8px 12px"
        },
-       "componentId": "TextBlock-20",
+       "componentId": "TextBlock-50",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-base",
@@ -70,7 +70,7 @@
             "color": "var(--ink-gray-5)",
             "padding": "12px 8px 4px"
            },
-           "componentId": "TextBlock-15",
+           "componentId": "TextBlock-45",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-sm",
@@ -89,7 +89,7 @@
              "script": "window.location.assign(dataItem.route)"
             }
            },
-           "componentId": "Button-14",
+           "componentId": "Button-44",
            "componentName": "Button",
            "componentProps": {
             "icon": "{{ mini ? dataItem.icon : '' }}",
@@ -100,7 +100,7 @@
            }
           }
          ],
-         "componentId": "div-16",
+         "componentId": "div-46",
          "componentName": "div",
          "mobileStyles": {
           "flex": "1 0 auto",
@@ -109,7 +109,7 @@
          "originalElement": "div"
         }
        ],
-       "componentId": "Repeater-17",
+       "componentId": "Repeater-47",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -124,7 +124,7 @@
        "baseStyles": {
         "color": "var(--ink-red-5)"
        },
-       "componentId": "TextBlock-18",
+       "componentId": "TextBlock-48",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-sm",
@@ -140,7 +140,7 @@
          "script": "mini.value = mini.value ? '' : '1'"
         }
        },
-       "componentId": "Button-19",
+       "componentId": "Button-49",
        "componentName": "Button",
        "componentProps": {
         "icon": "{{ mini ? 'lucide-panel-left-open' : '' }}",
@@ -154,7 +154,7 @@
        }
       }
      ],
-     "componentId": "div-21",
+     "componentId": "div-51",
      "componentName": "div",
      "mobileStyles": {
       "borderRightWidth": "0px",
@@ -205,7 +205,7 @@
           "color": "var(--ink-gray-8)",
           "fontWeight": "600"
          },
-         "componentId": "TextBlock-8",
+         "componentId": "TextBlock-38",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-xl",
@@ -230,7 +230,7 @@
              "script": "call('logout').then(() => window.location.assign('/login'))"
             }
            },
-           "componentId": "Button-9",
+           "componentId": "Button-39",
            "componentName": "Button",
            "componentProps": {
             "label": "Sign out",
@@ -239,12 +239,12 @@
            }
           }
          ],
-         "componentId": "div-10",
+         "componentId": "div-40",
          "componentName": "div",
          "originalElement": "div"
         }
        ],
-       "componentId": "div-12",
+       "componentId": "div-42",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -266,7 +266,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-6)"
          },
-         "componentId": "TextBlock-11",
+         "componentId": "TextBlock-41",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -314,7 +314,7 @@
            "baseStyles": {
             "color": "var(--ink-red-5)"
            },
-           "componentId": "TextBlock-3",
+           "componentId": "TextBlock-29",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-sm",
@@ -329,7 +329,7 @@
              "script": "schedule.reload()"
             }
            },
-           "componentId": "Button-4",
+           "componentId": "Button-30",
            "componentName": "Button",
            "componentProps": {
             "label": "Try again",
@@ -338,10 +338,302 @@
            }
           }
          ],
-         "componentId": "div-5",
+         "componentId": "div-31",
          "componentName": "div",
          "originalElement": "div",
          "visibilityCondition": "schedule.error"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-6)"
+         },
+         "componentId": "TextBlock-32",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-sm",
+          "text": "No change order yet"
+         },
+         "visibilityCondition": "schedule.data && !schedule.data.length"
+        },
+        {
+         "baseStyles": {
+          "alignSelf": "flex-start",
+          "display": "flex",
+          "flexDirection": "column",
+          "gap": "8px",
+          "width": "auto"
+         },
+         "children": [
+          {
+           "componentId": "TabButtons-33",
+           "componentName": "TabButtons",
+           "componentProps": {
+            "modelValue": {
+             "$type": "variable",
+             "name": "view"
+            },
+            "options": [
+             {
+              "label": "Table",
+              "value": "Table"
+             },
+             {
+              "label": "Gantt",
+              "value": "Gantt"
+             },
+             {
+              "label": "Calendar",
+              "value": "Calendar"
+             }
+            ]
+           }
+          }
+         ],
+         "componentId": "div-34",
+         "componentName": "div",
+         "originalElement": "div",
+         "visibilityCondition": "schedule.data?.length"
+        },
+        {
+         "baseStyles": {
+          "display": "flex",
+          "flexDirection": "column",
+          "gap": "8px",
+          "overflowX": "auto",
+          "width": "100%"
+         },
+         "children": [
+          {
+           "baseStyles": {
+            "minWidth": "640px",
+            "width": "100%"
+           },
+           "children": [
+            {
+             "children": [
+              {
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-8",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Change"
+                 }
+                }
+               ],
+               "componentId": "ListHeaderCell-13",
+               "componentName": "ListHeaderCell"
+              },
+              {
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-9",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "State"
+                 }
+                }
+               ],
+               "componentId": "ListHeaderCell-14",
+               "componentName": "ListHeaderCell"
+              },
+              {
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-10",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Raised by"
+                 }
+                }
+               ],
+               "componentId": "ListHeaderCell-15",
+               "componentName": "ListHeaderCell"
+              },
+              {
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-11",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Submitted"
+                 }
+                }
+               ],
+               "componentId": "ListHeaderCell-16",
+               "componentName": "ListHeaderCell"
+              },
+              {
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-12",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Decision or effective"
+                 }
+                }
+               ],
+               "componentId": "ListHeaderCell-17",
+               "componentName": "ListHeaderCell"
+              }
+             ],
+             "componentId": "ListHeader-18",
+             "componentName": "ListHeader"
+            },
+            {
+             "componentId": "ListRows-25",
+             "componentName": "ListRows",
+             "componentProps": {
+              "items": "{{ schedule.data || [] }}",
+              "rowKey": "name"
+             },
+             "componentSlots": {
+              "default": {
+               "slotContent": [
+                {
+                 "children": [
+                  {
+                   "children": [
+                    {
+                     "baseStyles": {
+                      "color": "var(--ink-gray-8)",
+                      "fontWeight": "500"
+                     },
+                     "componentId": "TextBlock-3",
+                     "componentName": "TextBlock",
+                     "componentProps": {
+                      "fontSize": "text-base",
+                      "text": "{{ item.title }}"
+                     }
+                    }
+                   ],
+                   "componentId": "ListCell-19",
+                   "componentName": "ListCell"
+                  },
+                  {
+                   "children": [
+                    {
+                     "componentId": "Badge-4",
+                     "componentName": "Badge",
+                     "componentProps": {
+                      "label": "{{ item.state }}",
+                      "theme": "{{ item.theme }}",
+                      "variant": "subtle"
+                     }
+                    }
+                   ],
+                   "componentId": "ListCell-20",
+                   "componentName": "ListCell"
+                  },
+                  {
+                   "children": [
+                    {
+                     "baseStyles": {
+                      "color": "var(--ink-gray-6)"
+                     },
+                     "componentId": "TextBlock-5",
+                     "componentName": "TextBlock",
+                     "componentProps": {
+                      "fontSize": "text-sm",
+                      "text": "{{ item.requested_by_name }}"
+                     }
+                    }
+                   ],
+                   "componentId": "ListCell-21",
+                   "componentName": "ListCell"
+                  },
+                  {
+                   "children": [
+                    {
+                     "baseStyles": {
+                      "color": "var(--ink-gray-6)"
+                     },
+                     "componentId": "TextBlock-6",
+                     "componentName": "TextBlock",
+                     "componentProps": {
+                      "fontSize": "text-sm",
+                      "text": "{{ item.submitted_on?.slice(0, 10) }}"
+                     }
+                    }
+                   ],
+                   "componentId": "ListCell-22",
+                   "componentName": "ListCell"
+                  },
+                  {
+                   "children": [
+                    {
+                     "baseStyles": {
+                      "color": "var(--ink-gray-6)"
+                     },
+                     "componentId": "TextBlock-7",
+                     "componentName": "TextBlock",
+                     "componentProps": {
+                      "fontSize": "text-sm",
+                      "text": "{{ item.lands_on?.slice(0, 10) }}"
+                     }
+                    }
+                   ],
+                   "componentId": "ListCell-23",
+                   "componentName": "ListCell"
+                  }
+                 ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/plm/change/' + encodeURIComponent(item.name))"
+                  }
+                 },
+                 "componentId": "ListRow-24",
+                 "componentName": "ListRow",
+                 "componentProps": {
+                  "value": "{{ value }}"
+                 }
+                }
+               ],
+               "slotName": "default"
+              }
+             }
+            }
+           ],
+           "componentId": "List-26",
+           "componentName": "List",
+           "componentProps": {
+            "columns": [
+             "minmax(0, 2fr)",
+             "8rem",
+             "10rem",
+             "7rem",
+             "10rem"
+            ],
+            "rowHeight": 44
+           }
+          }
+         ],
+         "componentId": "div-35",
+         "componentName": "div",
+         "originalElement": "div",
+         "visibilityCondition": "schedule.data?.length && view === 'Table'"
         },
         {
          "baseStyles": {
@@ -352,21 +644,59 @@
          },
          "children": [
           {
-           "componentId": "DateViews-6",
-           "componentName": "DateViews",
+           "componentId": "ChangeGantt-27",
+           "componentName": "ChangeGantt",
            "componentProps": {
             "rows": "{{ schedule.data }}"
            },
            "isCustomVueComponent": true
           }
          ],
-         "componentId": "div-7",
+         "componentId": "div-36",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "schedule.data"
+         "visibilityCondition": "schedule.data?.length && view === 'Gantt'"
+        },
+        {
+         "baseStyles": {
+          "display": "flex",
+          "flexDirection": "column",
+          "gap": "8px",
+          "height": "640px",
+          "width": "100%"
+         },
+         "children": [
+          {
+           "componentEvents": {
+            "click": {
+             "action": "Run Script",
+             "event": "click",
+             "script": "window.location.assign('/plm/change/' + encodeURIComponent(eventArgs[0].calendarEvent.id))"
+            }
+           },
+           "componentId": "Calendar-28",
+           "componentName": "Calendar",
+           "componentProps": {
+            "config": {
+             "defaultMode": "Month",
+             "disableModes": [
+              "Day",
+              "Week"
+             ],
+             "enableShortcuts": false,
+             "isEditMode": false
+            },
+            "events": "{{ (schedule.data || []).filter((r) => r.lands_on).map((r) => ({ id: r.name, title: r.title, fromDate: r.lands_on, toDate: r.lands_on, isFullDay: true, color: r.color })) }}"
+           }
+          }
+         ],
+         "componentId": "div-37",
+         "componentName": "div",
+         "originalElement": "div",
+         "visibilityCondition": "schedule.data?.length && view === 'Calendar'"
         }
        ],
-       "componentId": "div-13",
+       "componentId": "div-43",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -374,7 +704,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-22",
+     "componentId": "div-52",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -393,7 +723,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-01-30 00:00:00.000000",
+ "modified": "2027-02-06 00:00:00.000000",
  "name": "schedule",
  "page_name": "plm-schedule",
  "page_title": "Schedule",
@@ -426,6 +756,13 @@
   {
    "doctype": "Studio Page Variable",
    "idx": 1,
+   "initial_value": "\"Table\"",
+   "variable_name": "view",
+   "variable_type": "String"
+  },
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 2,
    "initial_value": "\"\"",
    "variable_name": "mini",
    "variable_type": "String"

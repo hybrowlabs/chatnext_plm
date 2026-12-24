@@ -28,8 +28,11 @@ def labels(page):
 
 class TestPhoneLayout(unittest.TestCase):
     def test_no_fixed_column_tables(self):
+        # A List is fine when one column takes the free width and at most one narrow one follows.
         for page in pages().values():
-            self.assertFalse(named(page, "List"), page["page_name"])
+            for block in named(page, "List"):
+                first, *rest = block["componentProps"]["columns"]
+                self.assertEqual((first, len(rest) <= 1), ("minmax(0, 1fr)", True), page["page_name"])
 
     def test_every_page_tightens_its_gutters_on_a_phone(self):
         for page in pages().values():
