@@ -33,7 +33,7 @@ def tell_holder(document, title, holder):
 def tell_sharer(share, supplier):
 	"""Tell whoever shared a part that the supplier has confirmed it."""
 	row = frappe.db.get_value("PLM Supplier Share", share, ["owner", "item_revision"], as_dict=True)
-	if row.owner == supplier or not frappe.db.get_value("User", row.owner, "enabled"):
+	if row.owner in (supplier, "Administrator") or not frappe.db.get_value("User", row.owner, "enabled"):
 		return
 	part = frappe.db.get_value("PLM Item Revision", row.item_revision,
 			["part_number", "revision"], as_dict=True)

@@ -36,6 +36,12 @@ class TestConfirmMail(FrappeTest):
         self.acknowledge("S1")
         self.assertEqual(self.mail, [])
 
+    def test_shares_created_by_administrator_mail_nobody(self):
+        self.share["owner"] = "Administrator"
+        self.frappe.tables["User"].append({"name": "Administrator", "enabled": 1})
+        self.acknowledge("S1")
+        self.assertEqual(self.mail, [])
+
     def test_a_site_without_mail_still_confirms(self):
         def broken(**kwargs):
             raise RuntimeError("no email account")
