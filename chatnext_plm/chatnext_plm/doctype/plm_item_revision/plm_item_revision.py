@@ -19,7 +19,7 @@ SYSTEM_FIELDS = ("previous_revision", "eco", "released_on", "revision", "part_nu
 # Written only by the server, with direct database writes.
 SYNC_FIELDS = ("erpnext_item", "sync_status", "sync_error", "sync_attempts",
                "last_sync_attempt", "adopted")
-PART_NUMBER_SERIES = "PN-.#####"
+PART_NUMBER_SERIES = "PN-.#####"  # when PLM Settings has none
 
 
 class PLMItemRevision(Document):
@@ -27,13 +27,25 @@ class PLMItemRevision(Document):
 
     def autoname(self):
         if not self.part_number:
-            self.part_number = make_autoname(PART_NUMBER_SERIES)
+            self.part_number = self._next_part_number()
         if not self.revision:
             existing = frappe.get_all(
                 self.doctype, filters={"part_number": self.part_number}, pluck="revision")
             self.revision = rev.next_revision(
                 rev.latest_revision(existing), self.revision_scheme or "alpha")
         self.name = rev.make_name(self.part_number, self.revision)
+
+    def _next_part_number(self):
+        """Next number of the series that no part and no ERPNext Item already uses."""
+        series = (frappe.db.get_single_value("PLM Settings", "part_number_series")
+                  or PART_NUMBER_SERIES)
+        for _attempt in range(1000):
+            number = make_autoname(series, doc=self)
+            if not (frappe.db.exists(self.doctype, {"part_number": number})
+                    or frappe.db.exists("Item", number)):
+                return number
+        frappe.throw(_("No free part number in series {0}. Change it in PLM Settings.")
+                     .format(series))
 
     def validate(self):
         self._validate_variant()
