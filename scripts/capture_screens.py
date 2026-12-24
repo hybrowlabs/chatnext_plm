@@ -16,6 +16,7 @@ import viewer_check as viewer
 
 VIEWPORT = {"width": 1280, "height": 800}
 VIEWER = "gate-viewer@example.com"  # bench_check.SCREENSHOT_USER; this script cannot import the app
+MODEL = "Demo box"  # bench_check.SCREENSHOT_MODEL
 
 
 def read_only(page, base, out):
@@ -28,7 +29,7 @@ def read_only(page, base, out):
 
 
 def cad(page, base, out):
-    document = viewer.document_name(page.request, base, "Gate model")
+    document = viewer.document_name(page.request, base, MODEL)
     viewer.check_viewer(page, base, document)
     page.wait_for_load_state("networkidle")
     page.screenshot(path=str(out / "view-cad.png"))
