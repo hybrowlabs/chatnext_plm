@@ -25,6 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: chatnext_plm
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
@@ -52,6 +53,8 @@ jobs:
         env:
           DB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}
           NEW_SITE_ARGS: --mariadb-user-host-login-scope=%
+          # Empty on a push to main, which skips the upgrade.
+          UPGRADE_FROM: ${{ github.event.pull_request.base.sha }}
         run: |
           cd frappe-bench
           sh apps/chatnext_plm/scripts/bench_check.sh

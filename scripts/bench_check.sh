@@ -2,7 +2,8 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 # The real-site check: install, migrate twice, demo data, sync, CAD preview, a browser
-# check of the CAD viewer and a 50 MB download, uninstall.
+# check of the persona pages, the CAD viewer and a 50 MB download, three persona flows
+# (approve, release, supplier view), uninstall.
 # Run from a bench directory that has erpnext and the chatnext_plm commit to test
 # in apps/, with MariaDB and Redis running. It makes a new site and drops it.
 #   DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
@@ -11,6 +12,8 @@
 # The browser check runs when BROWSER_PYTHON (default env/bin/python) has Playwright;
 # otherwise the PASS line says it was skipped. CHROMIUM names a browser binary if
 # Playwright's own is not installed, PORT the web server's port (default 8899).
+# UPGRADE_FROM=<commit> installs that commit first, makes demo data, then migrates to the
+# commit under test. The clone in apps/ needs that commit in its history.
 set -eu
 : "${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD to the MariaDB root password}"
 [ -d apps/chatnext_plm ] && [ -d apps/erpnext ] || {
@@ -21,10 +24,19 @@ SITE="plm-gate-$$.localhost"
 [ ! -e "sites/$SITE" ] || { echo "sites/$SITE already exists" >&2; exit 2; }
 BROWSER_PYTHON=${BROWSER_PYTHON:-env/bin/python}
 PORT=${PORT:-8899}
+APP=apps/chatnext_plm
+UPGRADE_FROM=${UPGRADE_FROM:-}
+HEAD_REF=
+if [ -n "$UPGRADE_FROM" ]; then
+    git -C "$APP" rev-parse -q --verify "$UPGRADE_FROM^{commit}" >/dev/null || {
+        echo "UPGRADE_FROM $UPGRADE_FROM is not in the history of $APP" >&2; exit 2; }
+    HEAD_REF=$(git -C "$APP" symbolic-ref -q --short HEAD || git -C "$APP" rev-parse HEAD)
+fi
 SERVER=
 ADMIN_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 
 cleanup() {
+    [ -z "$HEAD_REF" ] || git -C "$APP" checkout -q "$HEAD_REF" || true
     [ -z "$SERVER" ] || kill "$SERVER" || true
     bench drop-site "$SITE" --force --no-backup --db-root-password "$DB_ROOT_PASSWORD" || true
 }
@@ -36,9 +48,16 @@ bench new-site "$SITE" --db-root-password "$DB_ROOT_PASSWORD" --admin-password "
     ${NEW_SITE_ARGS:-}
 site set-config allow_tests true
 site install-app erpnext
+[ -z "$HEAD_REF" ] || git -C "$APP" checkout -q "$UPGRADE_FROM"
 site install-app chatnext_plm
 # bench execute only runs methods of installed apps, so this follows the install.
 site execute chatnext_plm.bench_check.setup_site
+if [ -n "$HEAD_REF" ]; then
+    # Data made by the old code, for the patches and the migrate to carry over.
+    site execute chatnext_plm.demo.synthetic.generate_demo_data
+    git -C "$APP" checkout -q "$HEAD_REF"
+    env/bin/pip install -q -e "$APP"
+fi
 site migrate
 site migrate
 bench build --app chatnext_plm
@@ -61,8 +80,16 @@ if "$BROWSER_PYTHON" -c "import playwright"; then
     ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/viewer_check.py \
         "http://127.0.0.1:$PORT"
     site execute chatnext_plm.bench_check.downloads_logged
+    FLOW_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+    export FLOW_PASSWORD
+    site execute chatnext_plm.bench_flows.setup
+    bench worker --queue default --burst
+    "$BROWSER_PYTHON" apps/chatnext_plm/scripts/flow_check.py "http://127.0.0.1:$PORT"
+    bench worker --queue default --burst
+    site execute chatnext_plm.bench_flows.released
     NOTE=
 fi
+[ -z "$HEAD_REF" ] || NOTE="$NOTE (upgraded from $UPGRADE_FROM)"
 site uninstall-app chatnext_plm --yes --no-backup
 left=$(site execute frappe.db.count --args "['Custom Field', {'fieldname': ['like', 'plm_%']}]")
 [ "${left:-0}" = 0 ] || { echo "$left custom fields left after uninstall" >&2; exit 1; }
