@@ -37,10 +37,10 @@ ends with `(browser check skipped)`. It stops at the first failure and ends with
 
     DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
 
-It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. To run it on every pull
-request, an administrator copies [bench-workflow.yml](../docs/design/bench-workflow.yml) to
-`.gitea/workflows/bench.yml` (no pull request may change that directory) and makes its
-check required on `main`.
+It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. In CI only the release job
+(`.gitea/workflows/release.yml`) runs it, when a release is due (every 15 merged pull
+requests), and without `UPGRADE_FROM`: CI does not test an upgrade of an existing site. Before
+a pull request is merged, the install and migrate gate (#110) checks it on a site by hand.
 
 ## Needs a real bench (not covered here)
 
