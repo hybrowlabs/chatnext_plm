@@ -12,7 +12,7 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-06 00:00:00.000000"
+MODIFIED = "2027-01-13 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -35,6 +35,10 @@ PART = "part"
 
 def _open_part(field):
     return "window.location.assign('/%s/part/' + encodeURIComponent(dataItem.%s))" % (APP, field)
+
+
+OPEN_RELEASE = ("window.location.assign('/%s/release/' + encodeURIComponent(dataItem.name))"
+                % APP)
 
 
 def _new(label, doctype):
@@ -158,12 +162,31 @@ SPECS = {
                         "No failed syncs", "plm-sync-log",
                         buttons=[("Retry", "subtle", RETRY, "dataItem.source")])]),
     "manager": dict(
-        hint="Unblock change orders that have waited too long.",
-        resources={"aging": ("manager.card_aging_ecos", None),
+        hint="What only you can move: releases, stuck changes and failed syncs.",
+        resources={"today": ("manager.get_today", None),
                    "stuck": ("manager.get_stuck_ecos", None)},
-        actions=[("Open change orders", _go("plm-eco")), _new("New change", "plm-eco")],
-        cards=[_card("Aging change orders", "aging", "aging.data?.value")],
-        lists=[_listing("stuck", "Waiting too long", "stuck.data", "name", "{{ dataItem.title }}",
+        actions=[("Stuck changes", "window.location.assign('/%s/stuck')" % APP),
+                 ("Schedule", "window.location.assign('/%s/schedule')" % APP),
+                 ("ERPNext sync", "window.location.assign('/%s/sync')" % APP),
+                 _new("New change", "plm-eco")],
+        cards=[_card("Ready to release", "today", "today.data?.counts?.ready"),
+               _card("Waiting too long", "today", "today.data?.counts?.stuck"),
+               _card("Failed syncs", "today", "today.data?.counts?.failed_syncs")],
+        lists=[_listing("today", "Ready to release", "today.data?.ready", "name",
+                        "{{ dataItem.title }}",
+                        "{{ dataItem.approved }} of {{ dataItem.approvals }} approvals"
+                        "{{ dataItem.effective_date ? ' · effective ' + dataItem.effective_date : '' }}",
+                        "No change is waiting for release",
+                        buttons=[("Check and release", "solid", OPEN_RELEASE, None)]),
+               _listing("today", "Submitted for review, no change order",
+                        "today.data?.in_review", "name",
+                        "{{ dataItem.name }} · {{ dataItem.title }}", "By {{ dataItem.by }}",
+                        "Nothing is waiting without a change order",
+                        buttons=[("Open part", "ghost", _open_part("name"),
+                                  "dataItem.doctype === 'PLM Item Revision'"),
+                                 ("Open BOM", "ghost", _go("plm-bom", "name"),
+                                  "dataItem.doctype === 'PLM BOM'")]),
+               _listing("stuck", "Waiting too long", "stuck.data", "name", "{{ dataItem.title }}",
                         "{{ dataItem.state }} · {{ dataItem.days_waiting }} days"
                         "{{ dataItem.waiting_on ? ' · waiting on ' + dataItem.waiting_on : '' }}",
                         "No change order is stuck", "plm-eco")]),
@@ -301,6 +324,60 @@ SPECS = {
 
 
 # The part page: one tab per section, shared by every role that may read parts.
+RELEASE = ("if (window.confirm('Release ' + route.params.name + '? This goes to ERPNext.')) "
+           "{ call('frappe.model.workflow.apply_workflow', "
+           "{doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'})"
+           ".then(() => { toast.success('Released'); preview.reload() })"
+           ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }")
+CHECK_NAME = ("{{ dataItem.check === 'approvals' ? 'Approvals complete' : "
+              "dataItem.check === 'impact' ? 'Impact analysed' : 'Stock decision' }}")
+REASSIGN = _call("manager.reassign_approver",
+                 "{eco: dataItem.eco, approval_row: dataItem.row, user: dataItem.user}",
+                 "Approver changed", ("stuck", "pending"))
+RETRY_RELEASE = ("call('chatnext_plm.sync_jobs.retry_sync', "
+                 "{doctype: dataItem.doctype, name: dataItem.name})"
+                 ".then(() => { toast.success('Retry started'); sync.reload() })"
+                 ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))")
+
+
+def _day(field, label):
+    return "{{ dataItem.%s ? ' · %s ' + String(dataItem.%s).slice(0, 10) : '' }}" % (field, label, field)
+
+
+# The PLM manager's further screens: heading, hint, resources, variables and lists.
+MANAGER_SCREENS = {
+    "stuck": dict(
+        heading="Stuck", hint="Changes waiting too long, and who else could approve them.",
+        resources={"stuck": ("manager.get_stuck_ecos", None),
+                   "pending": ("manager.get_pending_approvals", None)},
+        variables=[("selected", "String", "")],
+        lists=[_listing("stuck", "Waiting too long", "stuck.data", "name", "{{ dataItem.title }}",
+                        "{{ dataItem.state }} · {{ dataItem.days_waiting }} days",
+                        "No change order is stuck", "plm-eco"),
+               _listing("pending", "Pending approvals", "pending.data", "row",
+                        "{{ dataItem.title }}",
+                        "{{ dataItem.role }} · waiting on {{ dataItem.waiting_on }} · "
+                        "{{ dataItem.days_waiting }} days",
+                        "No approval is overdue",
+                        buttons=[("Give to someone else", "subtle",
+                                  "selected.value = selected.value === dataItem.row ? '' : dataItem.row",
+                                  None)],
+                        extra=("reassign",))]),
+    "schedule": dict(
+        heading="Schedule", hint="Every change and its dates.",
+        resources={"schedule": ("manager.get_schedule", None)},
+        lists=[_listing("schedule", "Changes", "schedule.data", "name", "{{ dataItem.title }}",
+                        "{{ dataItem.state }}" + _day("submitted_on", "submitted")
+                        + _day("effective_date", "effective") + _day("released_on", "released")
+                        + "{{ dataItem.requested_by_name ? ' · ' + dataItem.requested_by_name : '' }}",
+                        "No change order yet", "plm-eco")]),
+    "sync": dict(
+        heading="ERPNext sync", hint="Releases that did not reach ERPNext.",
+        resources={"sync": ("manager.get_release_sync", None)},
+        lists=[_listing("sync", "Failed syncs", "sync.data", "name", "{{ dataItem.name }}",
+                        "{{ dataItem.sync_error }}", "Nothing failed to sync",
+                        buttons=[("Retry", "solid", RETRY_RELEASE, None)])]),
+}
 PART_TABS = ("BOM", "Changes", "Documents", "History", "Used in")
 CHANGE_FILTERS = ("All", "Added", "Removed", "Changed")
 
@@ -469,7 +546,7 @@ class _Page:
             fact("{{ part.data?.part?.title }}", size="text-lg", color=INK),
             fact("{{ part.data?.part?.state }} · {{ part.data?.part?.item_group }} · "
                  "{{ part.data?.part?.stock_uom }}"),
-            fact("{{ part.data?.part?.description }}", "part.data?.part?.description",
+            fact("{{ part.data?.part?.description_text }}", "part.data?.part?.description_text",
                  whiteSpace="pre-line"),
         ], gap="4px", extra={"visibilityCondition": "part.data?.part"})
         failed = self.box([
@@ -495,6 +572,40 @@ class _Page:
         ], direction="row", flexWrap="wrap")
         return [actions, failed, head, self.tabs("tab", PART_TABS)] + sections
 
+    def release_body(self):
+        actions = self.box([
+            self.button("Back", "ghost", "window.history.back()"),
+            self.button("Release now", "solid", RELEASE,
+                        visibilityCondition="preview.data?.can_release"),
+            self.button("Open in desk", "outline",
+                        "window.location.assign('/desk/plm-eco/' + "
+                        "encodeURIComponent(route.params.name))"),
+        ], direction="row", flexWrap="wrap")
+        head = self.text("{{ preview.data?.title }} · {{ preview.data?.state }}", "text-lg",
+                         visibilityCondition="preview.data")
+        blockers = self.text(
+            "{{ preview.data?.blockers?.join('\\n') }}", color="var(--ink-red-5)",
+            styles={"whiteSpace": "pre-line"},
+            visibilityCondition="preview.data?.blockers?.length && "
+                                "preview.data?.state !== 'Released'")
+        changes = self.listing(_listing(
+            "preview", "What will happen", "preview.data?.changes", "name", "{{ dataItem.name }}",
+            "{{ dataItem.now }} → {{ dataItem.after }}", "This release changes nothing"))
+        checks = self.listing(_listing(
+            "preview", "Checks", "preview.data?.checks", "check", CHECK_NAME,
+            "{{ dataItem.ok ? 'OK' : 'Open' }}", "No checks"))
+        return [actions, head, blockers, changes, checks]
+
+    def approver_choices(self):
+        """Who can take the approval of the card that was opened."""
+        choose = self.button("{{ dataItem.full_name }}", "outline", REASSIGN)
+        return self.box([
+            self.repeater("dataItem.approvers", "user", choose,
+                          visibilityCondition="dataItem.approvers?.length"),
+            self.text("Nobody else can approve this.", "text-sm", MUTED,
+                      visibilityCondition="!dataItem.approvers?.length"),
+        ], extra={"visibilityCondition": "selected === dataItem.row"})
+
     def card(self, spec):
         parts = [self.text(spec["heading"], "text-lg", styles={"fontWeight": "600"})]
         if spec["meta"]:
@@ -513,6 +624,8 @@ class _Page:
                             **({"visibilityCondition": condition} if condition else {}))
                 for label, variant, script, condition in spec["buttons"]],
                 direction="row", flexWrap="wrap"))
+        if extra and extra[0] == "reassign":
+            parts.append(self.approver_choices())
         if extra and extra[0] == "review":
             parts.append(self.review(*extra[1:]))
         return self.box(parts, padding="12px", borderWidth="1px", borderStyle="solid",
@@ -611,6 +724,24 @@ def _part_record():
         [("tab", "String", PART_TABS[0]), ("change", "String", CHANGE_FILTERS[0])])
 
 
+def _release_record():
+    page = _Page()
+    blocks = page.shell("manager", "Release", "Read this before it goes to ERPNext.",
+                        page.release_body())
+    return _record(
+        "Release", "plm-release", "/release/:name", blocks,
+        {"preview": ("manager.get_release_preview", {"eco": "{{ route.params.name }}"})}, [])
+
+
+def _manager_record(key, spec):
+    page = _Page()
+    back = page.button("Back", "ghost", "window.location.assign('/%s/manager')" % APP)
+    body = [page.box([back], direction="row")] + [page.listing(item) for item in spec["lists"]]
+    blocks = page.shell("manager", spec["heading"], spec["hint"], body)
+    return _record(spec["heading"].replace("ERPNext ", ""), "plm-" + key, "/" + key, blocks,
+                   spec["resources"], spec.get("variables", []))
+
+
 def _record(title, page_name, route, tree, resources, variables):
     return {
         "doctype": "Studio Page",
@@ -658,7 +789,8 @@ def files():
         "frappe_app": "chatnext_plm", "show_on_desktop": 1, "modified": MODIFIED,
     }
     records = {"studio/%s/%s.json" % (APP, APP): app}
-    for page in [_page_record(who) for who in persona.PERSONAS] + [_part_record()]:
+    for page in [_page_record(who) for who in persona.PERSONAS] + [_part_record(), _release_record()] + [
+            _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}
     written["studio/%s/icon_classes.js" % APP] = _icon_classes()

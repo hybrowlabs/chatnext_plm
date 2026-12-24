@@ -13,12 +13,12 @@ from chatnext_plm.logic import bom_types, eco_release, sync
 
 class TestNames(unittest.TestCase):
     def test_new_names_carry_the_type(self):
-        self.assertEqual(bom_types.bom_name("P-1-A", "Manufacturing"), "BOM-P-1-A-MFG")
-        self.assertEqual(bom_types.bom_name("P-1-A", "Engineering"), "BOM-P-1-A-ENG")
+        self.assertEqual(bom_types.bom_name("P-1-A", "Manufacturing"), "BOM-P-1-A-MBOM")
+        self.assertEqual(bom_types.bom_name("P-1-A", "Engineering"), "BOM-P-1-A-EBOM")
 
     def test_untyped_is_manufacturing(self):
         self.assertTrue(bom_types.is_manufacturing(None))
-        self.assertEqual(bom_types.bom_name("P-1-A", ""), "BOM-P-1-A-MFG")
+        self.assertEqual(bom_types.bom_name("P-1-A", ""), "BOM-P-1-A-MBOM")
 
     def test_manufacturing_stands_for_the_revision(self):
         eng, mfg = {"bom_type": "Engineering"}, {"bom_type": "Manufacturing"}
@@ -64,7 +64,7 @@ class TestEcoBoms(unittest.TestCase):
         revisions = {"A": {"state": "Released", "part_number": "P"}, "B": {"state": "Draft", "part_number": "P"}}
         plan = eco_release.plan_release("E", [{"item_revision_from": "A", "item_revision_to": "B",
                                                "bom_from": "OM", "bom_to": "NE"}], revisions, boms)
-        self.assertEqual(plan["errors"], ["OM and NE are BOMs of different types."])
+        self.assertEqual(plan["errors"], ["OM and NE are BOMs of different types or plants."])
 
 
 class TestSite(FrappeTest):
@@ -115,12 +115,25 @@ class TestHooks(unittest.TestCase):
             self.assertEqual(hooks.doc_events["BOM"][event], "chatnext_plm.integration.guards.bom_refuse_default")
 
 
+class TestPatch(FrappeTest):
+    def test_only_engineering_defaults_are_taken_back(self):
+        self.frappe.tables = {
+            "PLM BOM": [{"name": "PE", "bom_type": "Engineering"}, {"name": "PM", "bom_type": "Manufacturing"}],
+            "BOM": [{"name": "E1", "item": "I", "plm_bom": "PE", "docstatus": 1, "is_default": 1},
+                    {"name": "M2", "item": "J", "plm_bom": "PM", "docstatus": 1, "is_default": 1}],
+            "Item": [{"name": "I", "default_bom": "E1"}, {"name": "J", "default_bom": "M2"}],
+        }
+        self.load("patches.drop_engineering_defaults").execute()
+        self.assertEqual([b["is_default"] for b in self.frappe.tables["BOM"]], [0, 1])
+        self.assertEqual([i["default_bom"] for i in self.frappe.tables["Item"]], [None, "M2"])
+
+
 class TestController(FrappeTest):
     def setUp(self):
         super().setUp()
         import types
         document = types.ModuleType("frappe.model.document")
-        document.Document = type("Document", (), {})
+        document.Document = type("Document", (), {"get": lambda self, key: getattr(self, key, None)})
         sys.modules.update({"frappe.model": types.ModuleType("frappe.model"), "frappe.model.document": document})
         self.frappe.tables = {"PLM BOM": [{"name": "BOM-A", "item_revision": "A", "bom_type": "Manufacturing"}]}
         self.BOM = self.load("chatnext_plm.doctype.plm_bom.plm_bom").PLMBOM
@@ -133,12 +146,36 @@ class TestController(FrappeTest):
     def test_the_name_carries_the_type(self):
         doc = self.bom("Engineering")
         doc.autoname()
-        self.assertEqual(doc.name, "BOM-A-ENG")
+        self.assertEqual(doc.name, "BOM-A-EBOM")
 
     def test_a_second_bom_of_a_type_is_refused_even_under_an_old_name(self):
         with self.assertRaises(self.frappe.ValidationError):
-            self.bom("Manufacturing", "BOM-A-MFG")._check_only_of_type()
-        self.bom("Engineering", "BOM-A-ENG")._check_only_of_type()
+            self.bom("Manufacturing", "BOM-A-MFG")._check_only_one()
+        self.bom("Engineering", "BOM-A-ENG")._check_only_one()
+
+
+class TestPlant(unittest.TestCase):
+    def test_the_name_carries_a_plant_only_when_there_is_one(self):
+        self.assertEqual(bom_types.bom_name("P-1-A", "Software", "Pune - X"), "BOM-P-1-A-SWBOM-Pune - X")
+        self.assertEqual(bom_types.bom_name("P-1-A", "Process", ""), "BOM-P-1-A-PBOM")
+
+    def test_the_manufacturing_bom_for_all_plants_is_preferred(self):
+        boms = [{"name": "S", "bom_type": "Service"}, {"name": "P", "bom_type": "Manufacturing", "plant": "A"},
+                {"name": "G", "bom_type": "Manufacturing"}]
+        self.assertEqual(bom_types.preferred(boms)["name"], "G")
+        self.assertEqual(bom_types.preferred(boms[:2])["name"], "P")
+
+    def test_only_manufacturing_for_all_plants_takes_the_erpnext_default(self):
+        self.assertTrue(bom_types.takes_default({}))
+        self.assertFalse(bom_types.takes_default({"plant": "A"}))
+        self.assertFalse(bom_types.takes_default({"bom_type": "Service"}))
+
+    def test_a_release_replaces_only_the_bom_of_the_same_plant(self):
+        boms = [{"name": "old-all", "item_revision": "A", "state": "Released"},
+                {"name": "old-pune", "item_revision": "A", "state": "Released", "plant": "Pune"},
+                {"name": "new-pune", "item_revision": "B", "state": "Draft", "plant": "Pune"}]
+        rows = [{"item_revision_from": "A", "item_revision_to": "B"}]
+        self.assertEqual(eco_release.affected_boms(rows, boms), [("old-pune", "new-pune")])
 
 
 class TestEngineerScreens(FrappeTest):
@@ -148,7 +185,7 @@ class TestEngineerScreens(FrappeTest):
             {"name": "M", "item_revision": "A", "bom_type": "Manufacturing", "state": "Draft"}]}
         api = self.load("api.engineer")
         self.assertEqual(api._bom_of("A"), "M")
-        self.assertEqual(api._bom_of("A", "Engineering"), "E")
+        self.assertEqual(api._bom_of("A", {"bom_type": "Engineering"}), "E")
 
 
 if __name__ == "__main__":

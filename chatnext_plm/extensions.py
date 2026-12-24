@@ -67,8 +67,16 @@ def on_update(doc, method=None):
     state_changed(doc.doctype, doc.name, before.get("state") if before else None, doc.get("state"))
 
 
+def state_written(doctype, name, old_state, new_state):
+    """For a state written directly: no Version row is made, so the timeline is told here."""
+    if old_state != new_state:
+        frappe.get_doc(doctype, name).add_comment(
+            "Info", _("State changed from {0} to {1}.").format(_(old_state), _(new_state)))
+    state_changed(doctype, name, old_state, new_state)
+
+
 def state_changed(doctype, name, old_state, new_state):
-    """Also called where a state is written directly, without saving the document."""
+    """Tell other apps. A direct write goes through state_written."""
     if old_state == new_state:
         return
     for handler in handlers("plm_lifecycle_events"):
