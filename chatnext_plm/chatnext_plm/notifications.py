@@ -237,8 +237,16 @@ def on_share_update(doc, method=None):
 
 def tell_planners(eco):
 	"""chatnext_plm_on_eco_release hook: name the open Work Orders still on a replaced BOM."""
-	old = [r.bom_from for r in eco.affected_items if r.bom_from and r.bom_from != r.bom_to]
-	old = old and frappe.get_all("PLM BOM", filters={"name": ["in", old], "state": "Obsolete"}, pluck="name")
+	# Imported here: bom_data loads the extension hooks, which load this module.
+	from chatnext_plm.chatnext_plm import bom_data
+
+	rows = eco.affected_items
+	old = [r.bom_from for r in rows if r.bom_from and r.bom_from != r.bom_to]
+	# A replaced revision can have more BOMs than the one the row names, for example a plant's.
+	revisions = [r.item_revision_from for r in rows if r.item_revision_from]
+	if revisions:
+		old += frappe.get_all("PLM BOM", filters={"item_revision": ["in", revisions]}, pluck="name")
+	old = sorted(bom_data.superseded(old))
 	erp = old and frappe.get_all("BOM", filters={"plm_bom": ["in", old]}, pluck="name")
 	orders = erp and frappe.get_all("Work Order", filters={
 			"bom_no": ["in", erp], "status": ["in", list(OPEN_WORK_ORDER_STATUSES)]}, pluck="name")

@@ -24,7 +24,7 @@
 - **Suppliers** see only Released documents shared with them. **Details** on a part lists its files with type and size; the confirm button names the revision. If a list cannot load, press **Try again**.
 
 ## Reports
-PLM ECO History (audit), PLM Open ECOs, PLM Aging Approvals (one line per pending approval, counted from submission), PLM Superseded BOM Work Orders (open Work Orders still on an obsolete BOM), PLM Outdated Supplier Shares (suppliers who were given an earlier revision and not the current one; they no longer see the part until it is shared again), PLM Superseded Components (released assemblies that still use an obsolete component revision, with the current one), PLM Where Used, PLM BOM Compare. When a change order release leaves open Work Orders on a replaced BOM, Production Planners are mailed their names.
+PLM ECO History (audit), PLM Open ECOs, PLM Aging Approvals (one line per pending approval, counted from submission), PLM Superseded BOM Work Orders (open Work Orders still on an obsolete BOM, or on any BOM of a revision that a newer Released one replaced), PLM Outdated Supplier Shares (suppliers who were given an earlier revision and not the current one; they no longer see the part until it is shared again), PLM Superseded Components (released assemblies that still use an obsolete component revision, with the current one), PLM Where Used, PLM BOM Compare. When a change order release leaves open Work Orders on a replaced BOM, Production Planners are mailed their names.
 
 PLM Superseded BOM Work Orders reads ERPNext Work Orders, so the user also needs an ERPNext role that can read them (for example Manufacturing User).
 

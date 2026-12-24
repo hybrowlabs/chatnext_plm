@@ -8,7 +8,7 @@ import frappe
 from chatnext_plm import extensions
 from chatnext_plm import permissions_matrix as pm
 from chatnext_plm.logic import bom as bom_logic
-from chatnext_plm.logic import bom_types
+from chatnext_plm.logic import bom_types, open_work
 
 ACTIVE_STATES = ("Draft", "In Review", "Released")
 
@@ -84,3 +84,16 @@ def lines_of(bom_name):
 	)
 	quantity = frappe.db.get_value("PLM BOM", bom_name, "quantity")
 	return bom_logic.per_unit([dict(r) for r in rows], quantity)
+
+
+def superseded(names):
+	"""Which of these PLM BOMs a Work Order should no longer use."""
+	boms = names and frappe.get_all("PLM BOM", filters={"name": ["in", names]},
+		fields=["name", "state", "item_revision"])
+	if not boms:
+		return set()
+	parts = frappe.get_all("PLM Item Revision",
+		filters={"name": ["in", [b.get("item_revision") for b in boms]]}, pluck="part_number")
+	revisions = frappe.get_all("PLM Item Revision", filters={"part_number": ["in", parts]},
+		fields=["name", "part_number", "state"])
+	return open_work.superseded_boms(boms, revisions)

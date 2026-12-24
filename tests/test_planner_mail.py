@@ -36,6 +36,15 @@ class TestPlannerMail(FrappeTest):
         self.assertNotIn("WO-done", mail["message"])
         self.assertNotIn("WO-other", mail["message"])
 
+    def test_a_plant_bom_of_the_replaced_revision_counts(self):
+        self.frappe.tables.update({
+            "PLM BOM": [{"name": "BOM-A", "state": "Released", "item_revision": "P-A"}],
+            "PLM Item Revision": [{"name": "P-A", "part_number": "P", "state": "Obsolete"},
+                                  {"name": "P-B", "part_number": "P", "state": "Released"}]})
+        self.tell(self.eco({"item_revision_from": "P-A", "item_revision_to": "P-B"}))
+        (mail,) = self.mail
+        self.assertIn("WO-1, WO-2", mail["message"])
+
     def test_silent_when_no_open_work_order_is_hit(self):
         self.tell(self.eco({"bom_from": None, "bom_to": "BOM-B"}))
         self.old["state"] = "Released"
