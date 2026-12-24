@@ -979,7 +979,7 @@ class _Page:
                 "visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)",
                 "mobileStyles": {"display": "flex", "position": "fixed", "bottom": "0px",
                                  "left": "0px", "zIndex": 10}},
-            display="none", borderStyle="solid", borderWidth="0px", borderTopWidth="1px",
+            display="none", borderStyle="solid", borderWidth="1px 0px 0px 0px",
             borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-base)")
 
     def phone_only(self, block, display="flex"):

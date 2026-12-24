@@ -86,6 +86,12 @@ class TestPhoneHeader(unittest.TestCase):
         tab, = named(self.pages["parts"]["blocks"][0]["children"][1], "Button")
         self.assertEqual(tab["baseStyles"]["alignItems"], "center")
 
+    def test_a_line_separates_the_tabs_from_the_page(self):
+        bar = self.pages["parts"]["blocks"][0]["children"][1]
+        self.assertEqual(bar["baseStyles"]["borderWidth"], "1px 0px 0px 0px")
+        # it would be overridden: the JSON sorts it before borderWidth
+        self.assertNotIn("borderTopWidth", bar["baseStyles"])
+
     def test_a_copy_does_what_the_header_button_does(self):
         def behaviour(button):
             return (button["componentProps"], button["componentEvents"],
