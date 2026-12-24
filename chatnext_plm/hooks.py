@@ -53,6 +53,10 @@ fixtures = [
 ]
 
 app_include_js = "/assets/chatnext_plm/js/cad_viewer.js"
+doctype_js = {
+    "PLM Item Revision": "public/js/sync_status.js",
+    "PLM BOM": "public/js/sync_status.js",
+}
 
 after_install = "chatnext_plm.install.after_install"
 before_uninstall = "chatnext_plm.install.before_uninstall"
@@ -65,6 +69,7 @@ doc_events = {
         "on_trash": "chatnext_plm.integration.guards.item_on_trash",
     },
     "BOM": {"on_cancel": "chatnext_plm.integration.guards.bom_on_cancel"},
+    "Version": {"before_insert": "chatnext_plm.integration.guards.version_before_insert"},
     "Work Order": {"before_validate": "chatnext_plm.integration.guards.work_order_warning"},
     "File": {
         "before_validate": "chatnext_plm.integration.version_files.before_validate",
