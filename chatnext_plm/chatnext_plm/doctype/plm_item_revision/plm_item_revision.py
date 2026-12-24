@@ -69,9 +69,25 @@ class PLMItemRevision(Document):
             self._clear_server_fields()
             return
         before = self.get_doc_before_save()
-        if not before or self.flags.plm_internal:
+        if not before:
             return
-        self._guard(before)
+        self.check_unit(before)  # also on release, whoever saves
+        if not self.flags.plm_internal:
+            self._guard(before)
+
+    def check_unit(self, before):
+        """ERPNext cannot change an Item's unit, so no revision may ask for another one."""
+        if not rev.is_editable(before.state) and before.state != "In Review":
+            return
+        if self.state == "Cancelled":
+            return
+        items = frappe.get_all(self.doctype, filters={"part_number": self.part_number},
+                               pluck="erpnext_item")
+        item = next((i for i in items if i), None)
+        unit = item and frappe.db.get_value("Item", item, "stock_uom")
+        if unit and unit != self.stock_uom:
+            frappe.throw(_("{0} is stocked in {1} in ERPNext, which cannot be changed. "
+                           "Create a new part for {2}.").format(item, unit, self.stock_uom))
 
     def _refuse_live_part(self):
         """A typed part number must not add a revision behind new_revision()'s rules."""
