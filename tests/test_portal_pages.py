@@ -49,7 +49,7 @@ class TestPhoneLayout(unittest.TestCase):
                              ("ListHeader", "ListRows"))
             row, = rows["componentSlots"]["default"]["slotContent"]
             tracks = table["componentProps"]["columns"]
-            self.assertEqual(tracks[0], "minmax(0, 1fr)")
+            self.assertIn("minmax(0, 1fr)", tracks)
             self.assertEqual(row["componentName"], "ListRow")
             self.assertEqual(len(tracks), len(header["children"]))
             self.assertEqual(len(tracks), len(row["children"]))
@@ -203,6 +203,19 @@ class TestSupplierPartScreen(unittest.TestCase):
         self.assertEqual(info("/private/files/a.step", 1258291), "STEP · 1.2 MB")
         self.assertEqual(info("/files/a.pdf", 500), "PDF · 500 B")
         self.assertEqual(info("/files/noextension", None), "")
+
+
+class TestVersionsTable(unittest.TestCase):
+    """#555: the Version column took the spare width, and By showed an address."""
+
+    def test_the_comment_takes_the_spare_width_and_who_and_when_are_shown(self):
+        page = named_page("plm-document-check-in")
+        (table,) = named(page, "List")
+        self.assertEqual(table["componentProps"]["columns"],
+                         ["5rem", "minmax(0, 1fr)", "10rem", "6rem", "7rem"])
+        texts = [b["componentProps"]["text"] for b in named(page, "TextBlock")]
+        self.assertIn("{{ item.by }}", texts)
+        self.assertIn("{{ item.date }}", texts)
 
 
 class TestCardText(unittest.TestCase):

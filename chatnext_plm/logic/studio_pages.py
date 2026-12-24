@@ -1186,15 +1186,16 @@ class _Page:
         upload = self.block("CheckInFile", {"document": "{{ route.params.name }}"},
                             {"width": "100%"}, isCustomVueComponent=True,
                             visibilityCondition="document.data?.can_check_in")
-        versions = self.listing(_table(
+        versions = self.listing(dict(_table(
             "document", "Versions", "document.data?.versions",
-            [("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
+            [("Version", "5rem", [_cell("text", "v{{ dataItem.version }}")]),
              ("Comment", "16rem", [_cell("text", "{{ dataItem.comment }}")]),
-             ("By", "12rem", [_cell("text", "{{ dataItem.checked_in_by }}")]),
-             ("", "6rem", [_cell(
+             ("By", "10rem", [_cell("text", "{{ dataItem.by }}")]),
+             ("Date", "6rem", [_cell("text", "{{ dataItem.date }}")]),
+             ("", "7rem", [_cell(
                  "link", "Download",
                  "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file")])],
-            "Nothing was checked in yet"))
+            "Nothing was checked in yet"), stretch=1))  # the comment takes the spare width
         failed = self.load_error(
             "document", "Could not load this document. It may not exist, or you may not see it.")
         return [failed, head, held, upload, versions]
@@ -1234,6 +1235,21 @@ class _Page:
         return (self.crumbs(("'Changes'", "'/changes'"), ("route.params.name", "route.path")),
                 [desk, submit])
 
+    def status_steps(self, state, loaded):
+        """A badge for each step on the way to release, filled once the change has reached it.
+
+        A rejected or cancelled change is off that way, so it shows none.
+        """
+        reached = ("({ Draft: 0, Submitted: 1, 'In Approval': 1, Approved: 2, Released: 3 })"
+                   "[%s] >= %d")
+        return self.box(
+            [self.block("Badge", {"label": step, "size": "lg", "variant":
+                                  "{{ %s ? 'subtle' : 'outline' }}" % (reached % (state, i))})
+             for i, step in enumerate(("Draft", "In Approval", "Approved", "Released"))],
+            direction="row", flexWrap="wrap", extra={
+                "blockName": "steps", "visibilityCondition":
+                "%s && !['Rejected', 'Cancelled'].includes(%s)" % (loaded, state)})
+
     def change_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
             return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
@@ -1247,17 +1263,7 @@ class _Page:
             fact("Effective {{ change.data?.eco?.effective_date }}",
                  "change.data?.eco?.effective_date"),
         ], gap="4px")
-        # Where the change is on the way to release. A rejected or cancelled one is off it.
-        # A badge for each step, filled once the change has reached it.
-        reached = ("({ Draft: 0, Submitted: 1, 'In Approval': 1, Approved: 2, Released: 3 })"
-                   "[change.data?.eco?.state] >= %d")
-        steps = self.box(
-            [self.block("Badge", {"label": step, "size": "lg", "variant":
-                                  "{{ %s ? 'subtle' : 'outline' }}" % (reached % i)})
-             for i, step in enumerate(("Draft", "In Approval", "Approved", "Released"))],
-            direction="row", flexWrap="wrap", extra={
-                "blockName": "steps", "visibilityCondition":
-                "change.data && !['Rejected', 'Cancelled'].includes(change.data.eco.state)"})
+        steps = self.status_steps("change.data?.eco?.state", "change.data")
         pending = "(change.data?.approvals || []).filter((a) => a.decision === 'Pending').length"
         waiting = self.block("Alert", {
             "title": "Waiting for approvals: {{ %s }}" % pending, "theme": "amber"},
@@ -1491,16 +1497,26 @@ class _Page:
                          extra={"visibilityCondition": "compare.data?.rows?.length"})
         return [failed, head, missing, model, lines]
 
+    def release_button(self, **extra):
+        """Shown until the change has left the way to release, disabled while something stops it."""
+        button = self.button(
+            "Release now", "solid", RELEASE,
+            visibilityCondition="preview.data && !['Released', 'Rejected', 'Cancelled']"
+                                ".includes(preview.data.state)", **extra)
+        button["componentProps"]["disabled"] = "{{ !preview.data?.can_release }}"
+        return button
+
     def release_actions(self):
-        return [self.button("Release now", "solid", RELEASE,
-                            visibilityCondition="preview.data?.can_release")]
+        # On phones the button is at the foot instead, see release_body.
+        return [self.release_button(mobileStyles={"display": "none"})]
 
     def release_body(self):
         head = self.text("{{ preview.data?.title }} · {{ preview.data?.state }}", "text-lg",
                          visibilityCondition="preview.data")
-        blockers = self.text(
-            "{{ preview.data?.blockers?.join('\\n') }}", color="var(--ink-red-5)",
-            styles={"whiteSpace": "pre-line"},
+        blockers = self.block(
+            "Alert", {"title": "Cannot release yet", "theme": "red", "dismissible": False,
+                      "description": "{{ preview.data?.blockers?.join(' · ') }}"},
+            {"width": "100%"},
             visibilityCondition="preview.data?.blockers?.length && "
                                 "preview.data?.state !== 'Released'")
         state = ("{{ dataItem.%s === 'Released' ? 'green' : dataItem.%s === 'Obsolete' ? "
@@ -1518,7 +1534,20 @@ class _Page:
              ("Result", "5rem", [_cell("badge", "{{ dataItem.ok ? 'OK' : 'Open' }}",
                                        "{{ dataItem.ok ? 'green' : 'amber' }}")])],
             "No checks"), key="check"))
-        return [head, blockers, self.split([changes], [checks])]
+        steps = self.status_steps("preview.data?.state", "preview.data")
+        # Above the tab bar, with room under the checks so the last one can be scrolled to.
+        full = self.release_button()
+        full["baseStyles"] = {"width": "100%"}
+        foot = self.box(
+            [full], extra={"visibilityCondition": full["visibilityCondition"],
+                           "mobileStyles": {"display": "flex", "position": "fixed",
+                                            "bottom": "56px", "left": "0px", "zIndex": 9}},
+            display="none", width="100%", padding="8px 12px", borderStyle="solid",
+            borderWidth="0px", borderTopWidth="1px", borderColor="var(--outline-gray-1)",
+            backgroundColor="var(--surface-base)")
+        room = self.box([], display="none", extra={"mobileStyles": {"display": "flex"}},
+                        height="48px")
+        return [head, steps, blockers, self.split([changes], [checks]), room, foot]
 
     def document_release_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -1682,7 +1711,8 @@ class _Page:
         rows = self.block(
             "ListRows", {"items": "{{ %s || [] }}" % spec["items"], "rowKey": spec["key"]},
             componentSlots={"default": {"slotName": "default", "slotContent": [_as_item(row)]}})
-        tracks = ["minmax(0, 1fr)"] + [width for _, width, _ in spec["columns"][1:]]
+        tracks = [width for _, width, _ in spec["columns"]]
+        tracks[spec.get("stretch", 0)] = "minmax(0, 1fr)"
         return self.block("List", {"columns": tracks, "rowHeight": 40}, {"width": "100%"},
                           [header, rows], visibilityCondition="%s?.length" % spec["items"])
 
