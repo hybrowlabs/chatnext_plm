@@ -10,7 +10,7 @@ import unittest
 
 from chatnext_plm.logic import persona, studio_pages
 from tests.fake_frappe import FrappeTest
-from tests.test_studio_app import blocks, pages, scripts
+from tests.test_studio_app import blocks, pages, scripts, sources
 
 
 def page_of(key):
@@ -35,7 +35,7 @@ class TestPhoneLayout(unittest.TestCase):
         for page in pages().values():
             for table in named(page, "List"):
                 header, rows = table["children"]
-                row, = rows["children"]
+                row, = rows["componentSlots"]["default"]["slotContent"]
                 self.assertEqual(header["mobileStyles"]["display"], "none", page["page_name"])
                 self.assertEqual((row["mobileStyles"]["display"], row["mobileStyles"]["flexWrap"]),
                                  ("flex", "wrap"), page["page_name"])
@@ -46,14 +46,21 @@ class TestPhoneLayout(unittest.TestCase):
         for table in tables:
             header, rows = table["children"]
             self.assertEqual((header["componentName"], rows["componentName"]),
-                             ("ListHeader", "Repeater"))
-            row, = rows["children"]
+                             ("ListHeader", "ListRows"))
+            row, = rows["componentSlots"]["default"]["slotContent"]
             tracks = table["componentProps"]["columns"]
             self.assertEqual(tracks[0], "minmax(0, 1fr)")
             self.assertEqual(row["componentName"], "ListRow")
             self.assertEqual(len(tracks), len(header["children"]))
             self.assertEqual(len(tracks), len(row["children"]))
             self.assertEqual({c["componentName"] for c in row["children"]}, {"ListCell"})
+            # ListRows calls the row `item`; `dataItem` is only a Repeater's.
+            self.assertNotIn("dataItem", str(row))
+
+    def test_list_states_use_the_built_in_components(self):
+        page = page_of("admin")
+        self.assertTrue(named(page, "Spinner"))
+        self.assertTrue([a for a in named(page, "Alert") if a["componentProps"]["theme"] == "red"])
 
     def test_every_page_tightens_its_gutters_on_a_phone(self):
         for page in pages().values():
@@ -166,7 +173,7 @@ class TestAdminHome(unittest.TestCase):
 class TestSupplierGroups(unittest.TestCase):
     def test_open_parts_and_confirmed_parts_are_separate_counted_lists(self):
         page = page_of("supplier")
-        data = [b["componentProps"]["data"] for b in named(page, "Repeater")]
+        data = sources(blocks(page))
         self.assertIn("{{ parts.data?.filter((p) => !p.acknowledged) || [] }}", data)
         self.assertIn("{{ parts.data?.filter((p) => p.acknowledged) || [] }}", data)
         texts = " ".join(b["componentProps"]["text"] for b in named(page, "TextBlock"))

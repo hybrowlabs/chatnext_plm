@@ -6,13 +6,14 @@ Edit the specs here, then run scripts/build_studio.py. Frappe imports the files
 under studio/ on install and migrate. Nothing here imports frappe.
 """
 import json
+import re
 
 from chatnext_plm.logic import next_step, persona
 
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-12 00:00:00.000000"
+MODIFIED = "2027-02-16 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -116,6 +117,11 @@ def _sync_failures():
          ("Last tried", "10rem", [_cell("text", "{{ String(dataItem.timestamp).slice(0, 16) }}")]),
          ("Action", "5rem", [_cell("link", "Retry", RETRY)])],
         "No failed syncs")
+
+
+def _as_item(row):
+    """The row template with ListRows' names: it calls the current row `item`."""
+    return json.loads(re.sub(r"\bdataItem\b", "item", json.dumps(row)))
 
 
 def _engineer_tables():
@@ -722,8 +728,8 @@ class _Page:
     def block(self, name, props=None, styles=None, children=None, **extra):
         self.count += 1
         out = {"componentId": "%s-%d" % (name, self.count), "componentName": name}
-        if name == "div":
-            out["originalElement"] = "div"
+        if name in ("div", "header"):  # plain HTML elements, not components
+            out["originalElement"] = name
         if props:
             out["componentProps"] = props
         if styles:
@@ -1365,17 +1371,17 @@ class _Page:
                       for label, _, _ in spec["columns"]],
             mobileStyles={"display": "none"})
         row = self.block(
-            "ListRow", styles={"padding": "8px", "minHeight": "40px"},
+            "ListRow", {"value": "{{ value }}"}, {"padding": "0px 8px", "minHeight": "40px"},
             children=[self.list_cell(i, *column) for i, column in enumerate(spec["columns"])],
             mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
                           "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
-                          "borderColor": "var(--outline-gray-1)"})
-        rows = self.repeater(spec["items"], spec["key"], row)
-        rows["baseStyles"]["gap"] = "0px"
-        rows["mobileStyles"] = {"gap": "8px"}
+                          "borderColor": "var(--outline-gray-1)", "height": "auto"})
+        rows = self.block(
+            "ListRows", {"items": "{{ %s || [] }}" % spec["items"], "rowKey": spec["key"]},
+            componentSlots={"default": {"slotName": "default", "slotContent": [_as_item(row)]}})
         tracks = ["minmax(0, 1fr)"] + [width for _, width, _ in spec["columns"][1:]]
-        return self.block("List", {"columns": tracks}, {"width": "100%"}, [header, rows],
-                          visibilityCondition="%s?.length" % spec["items"])
+        return self.block("List", {"columns": tracks, "rowHeight": 40}, {"width": "100%"},
+                          [header, rows], visibilityCondition="%s?.length" % spec["items"])
 
     def list_cell(self, index, label, width, cells):
         parts = [self.cell(*cell) for cell in cells]
@@ -1397,16 +1403,26 @@ class _Page:
                                   visibilityCondition="%s?.length" % items)]
         return self.box([
             self.text(spec["title"], "text-lg", styles={"fontWeight": "600"}),
-            self.text("Loading…", color=FAINT,
-                      visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
+            self.block("Spinner", styles={"width": "16px", "height": "16px", "color": FAINT},
+                       visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
             *body,
-            self.text(spec["empty"], color=FAINT,
-                      visibilityCondition="%s.fetched && !%s?.length" % (source, items)),
-            self.text("Could not load this list. Reload the page to try again.",
-                      color="var(--ink-red-5)", visibilityCondition="%s.error" % source),
-            self.button("Try again", "outline", "%s.reload()" % source,
-                        visibilityCondition="%s.error" % source),
+            self.empty_state(spec["empty"], "%s.fetched && !%s?.length" % (source, items)),
+            self.list_error(source),
         ])
+
+    def empty_state(self, message, condition):
+        icon = self.block("Icon", {"icon": "lucide-inbox"},
+                          {"width": "20px", "height": "20px", "color": FAINT})
+        return self.box([icon, self.text(message, "text-sm", MUTED)], alignItems="center",
+                        padding="24px 0px", extra={"visibilityCondition": condition})
+
+    def list_error(self, source):
+        retry = self.button("Try again", "outline", "%s.reload()" % source)
+        return self.block(
+            "Alert", {"title": "Could not load this list. Reload the page to try again.",
+                      "theme": "red", "dismissible": False},
+            componentSlots={"actions": {"slotName": "actions", "slotContent": [retry]}},
+            visibilityCondition="%s.error" % source)
 
     def count_strip(self, cards):
         cells = []
@@ -1468,10 +1484,11 @@ class _Page:
         header = [title, buttons]
         body = [self.text(hint, "text-sm", MUTED), *body]
         main = [
-            self.box(header, direction="row", justifyContent="space-between", alignItems="center",
-                     extra=narrow, padding="12px 20px", borderBottomWidth="1px",
-                     borderStyle="solid", borderTopWidth="0px", borderLeftWidth="0px",
-                     borderRightWidth="0px", borderColor="var(--outline-gray-1)"),
+            self.block("header", children=header, mobileStyles={"padding": "8px 12px"}, styles={
+                "display": "flex", "flexDirection": "row", "justifyContent": "space-between",
+                "alignItems": "center", "gap": "8px", "width": "100%", "minHeight": "48px",
+                "padding": "8px 20px", "borderStyle": "solid", "borderWidth": "0px 0px 1px 0px",
+                "borderColor": "var(--outline-gray-1)"}),
             self.box(body, gap="24px", extra=narrow, maxWidth="1200px", margin="0 auto",
                      padding="24px 20px 48px"),
         ]
