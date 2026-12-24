@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-05 00:00:00.000000"
+MODIFIED = "2027-02-09 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -244,9 +244,15 @@ def _planner_tables():
 ACKNOWLEDGE = _call("supplier.acknowledge", "{share: dataItem.share}", "Receipt acknowledged",
                     ("parts",))
 DOC_DATA = ("stale", "documents", "outdated", "checkouts", "unconfirmed", "unlinked", "shares")
-RELEASE_LOCK = ("if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + "
-                "'?')) { %s }" % _call("doccontrol.force_release_lock", "{document: dataItem.name}",
-                                       "Check-out released", DOC_DATA))
+
+
+def _release_lock(reload):
+    """Script releasing a check-out after a confirmation. ``reload`` names this page's data."""
+    return ("if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + "
+            "'?')) { %s }" % _call("doccontrol.force_release_lock", "{document: dataItem.name}",
+                                   "Check-out released", reload))
+
+
 OPEN_DOCUMENT_RELEASE = ("window.location.assign('/%s/document-release/' + "
                          "encodeURIComponent(dataItem.name))" % APP)
 RELEASE_DOCUMENT = ("if (window.confirm('Release ' + subject.data.title + '?')) { "
@@ -395,7 +401,7 @@ SPECS = {
                         "{{ dataItem.title }}",
                         "{{ dataItem.checked_out_by }} · {{ dataItem.days_waiting }} days",
                         "No document is checked out", "plm-document",
-                        buttons=[("Release lock", "subtle", RELEASE_LOCK, None)]),
+                        buttons=[("Release lock", "subtle", _release_lock(DOC_DATA), None)]),
                _listing("unconfirmed", "Waiting for supplier confirmation", "unconfirmed.data",
                         "name", "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
                         "{{ dataItem.user }} · {{ dataItem.days_waiting }} days",
@@ -1548,7 +1554,7 @@ def _checkouts_record():
         [("Document", "18rem", [_cell("text", "{{ dataItem.title }}")]),
          ("Held by", "10rem", [_cell("text", "{{ dataItem.holder }}")]),
          ("For", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")]),
-         ("Action", "8rem", [_cell("link", "Release lock", RELEASE_LOCK)])],
+         ("Action", "8rem", [_cell("link", "Release lock", _release_lock(("checkouts",)))])],
         "No document is checked out")
     blocks = page.shell("doccontrol", "Check-outs", "Unlock only when the holder cannot.",
                         [page.listing(table)])

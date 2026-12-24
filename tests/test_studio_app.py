@@ -176,6 +176,13 @@ class TestStudioApp(unittest.TestCase):
         for icon in persona.NAV_ICONS.values():
             self.assertRegex(sources, r'"%s"' % re.escape(icon))
 
+    def test_scripts_reload_only_the_data_their_page_declares(self):
+        for path, page in pages().items():
+            declared = {r["resource_name"] for r in page["resources"]}
+            for script in scripts(page):
+                unknown = set(re.findall(r"\b(\w+)\.reload\(\)", script)) - declared
+                self.assertEqual(unknown, set(), (path, script))
+
     def test_old_fixture_is_gone(self):
         self.assertFalse(os.path.exists(
             os.path.join(ROOT, "chatnext_plm", "fixtures", "studio_page.json")))
