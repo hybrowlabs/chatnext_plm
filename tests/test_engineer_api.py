@@ -164,6 +164,9 @@ class TestEngineerApi(FrappeTest):
             [(r["component"], r["title"], r["before"], r["after"], r["status"]) for r in found["rows"]],
             [("BOLT", "Bolt", "2", "2", "Same"), ("NUT", None, "", "1", "Added"),
              ("Q-A", "Pin", "4", "6", "Changed"), ("R-A", "Old", "1", "", "Removed")])
+        self.assertEqual({r["component"]: (r["names"], r["groups"]) for r in found["rows"]}, {
+            "BOLT": (["BOLT", "Bolt"], ["Rev A", "Rev B"]), "NUT": (["NUT"], ["Rev B"]),
+            "Q-A": (["Q-A", "Q", "Pin"], ["Rev A", "Rev B"]), "R-A": (["R-A", "R", "Old"], ["Rev A"])})
         self.assertEqual(found["heading"], "P rev A with rev B")
         self.assertEqual(found["missing"], "")
 

@@ -34,15 +34,26 @@ function step_mesh(data) {
 	return new Mesh(geometry, material(data.color));
 }
 
+// The file's own tree of assemblies, so that a mesh can be found by the name of any of them.
+function step_group(node, meshes) {
+	const group = new Group();
+	group.name = node.name;
+	node.meshes.forEach((index) => {
+		const mesh = step_mesh(meshes[index]);
+		mesh.name = meshes[index].name;
+		group.add(mesh);
+	});
+	node.children.forEach((child) => group.add(step_group(child, meshes)));
+	return group;
+}
+
 function read_step(bytes) {
 	const worker = new Worker(STEP_READER);
 	const model = new Promise((resolve, reject) => {
 		worker.onerror = () => reject(new Error("The STEP reader could not be loaded."));
 		worker.onmessage = ({ data }) => {
 			if (!data.success) return reject(new Error("The STEP file could not be read."));
-			const group = new Group();
-			data.meshes.forEach((mesh) => group.add(step_mesh(mesh)));
-			resolve(group);
+			resolve(step_group(data.root, data.meshes));
 		};
 	}).finally(() => worker.terminate());
 	worker.postMessage({ format: "step", buffer: bytes, params: null });
@@ -84,6 +95,33 @@ function finish(model) {
 const VIEWS = { iso: [1, 0.8, 1], front: [0, 0, 1], top: [0, 1, 0], side: [1, 0, 0] };
 const UP = new Vector3(0, 1, 0);
 
+// Returns paint(pick), which colours the parts of a model. pick gets the names of a part, its
+// own first and then those of the assemblies around it, and returns a colour or nothing.
+// paint returns how many meshes it coloured; every other one gets its own look back.
+function painter(model) {
+	const parts = [];
+	model.traverse((child) => {
+		if (!child.isMesh) return;
+		const names = [];
+		for (let node = child; node; node = node.parent) {
+			// The GLB loader changes names it cannot use; the file's own is kept in userData.
+			const name = node.userData.name || node.name;
+			if (name) names.push(name);
+		}
+		parts.push({ mesh: child, own: child.material, names });
+	});
+	return (pick) => {
+		let count = 0;
+		parts.forEach(({ mesh, own, names }) => {
+			const color = pick(names);
+			if (mesh.material !== own) mesh.material.dispose();
+			mesh.material = color ? new MeshStandardMaterial({ color, roughness: 0.6, side: DoubleSide }) : own;
+			count += color ? 1 : 0;
+		});
+		return count;
+	};
+}
+
 function release_object(object) {
 	object.traverse((child) => {
 		if (!child.geometry) return;
@@ -100,7 +138,8 @@ function zoom_while_used(controls, canvas) {
 }
 
 // Returns a function that releases the view. It also carries `look(name)`, which moves the
-// camera to one of VIEWS, and `turn(degrees)`, which turns the model about its upright axis.
+// camera to one of VIEWS, `turn(degrees)`, which turns the model about its upright axis, and
+// `paint(pick)`, see painter.
 async function mount(container, format, url, { in_page = false } = {}) {
 	const response = await fetch(url, { credentials: "same-origin" });
 	if (!response.ok) throw new Error("The model could not be downloaded.");
@@ -109,6 +148,7 @@ async function mount(container, format, url, { in_page = false } = {}) {
 	// STL and STEP files have Z up.
 	if (format !== "GLB") model.rotation.x = -Math.PI / 2;
 	finish(model);
+	const color_parts = painter(model);
 	const box = new Box3().setFromObject(model);
 	if (box.isEmpty()) throw new Error("The model has nothing to draw.");
 
@@ -149,6 +189,11 @@ async function mount(container, format, url, { in_page = false } = {}) {
 		controls.update();
 		draw();
 	};
+	const paint = (pick) => {
+		const count = color_parts(pick);
+		draw();
+		return count;
+	};
 	look("iso");
 
 	const resized = new ResizeObserver(() => {
@@ -165,12 +210,13 @@ async function mount(container, format, url, { in_page = false } = {}) {
 	const release = () => {
 		resized.disconnect();
 		controls.dispose();
+		color_parts(() => null);
 		release_object(model);
 		renderer.dispose();
 		renderer.forceContextLoss();
 		renderer.domElement.remove();
 	};
-	return Object.assign(release, { look, turn });
+	return Object.assign(release, { look, turn, paint });
 }
 
 window.chatnext_plm_3d = { mount };

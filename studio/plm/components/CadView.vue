@@ -4,24 +4,39 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { Button, ErrorMessage, LoadingText, Select, TabButtons, call } from "frappe-ui"
+import { lineOf } from "./part_names.js"
 
 const CAD = /\.(stl|obj|dxf|stp|step|glb)$/i
 const DRAWING = /\.dxf$/i
 const VIEWS = ["Iso", "Front", "Top", "Side"]
+const CHANGES = "Changes"
+const COLORS = { Added: "#4cb782", Changed: "#eda12f", Selected: "#2b7fff" }
+// Every other part, as the file's own colours could pass for one of these.
+const PLAIN = "#b4bcc4"
 
 const props = defineProps({
 	documents: { type: Array, default: () => [] },
 	// The method that checks access and returns the preview.
 	preview: { type: String, default: "chatnext_plm.api.cad.get_preview" },
+	// BOM lines to find in the model: component, status, names (what a part may be called in
+	// the file) and groups (the document groups the line is in).
+	lines: { type: Array, default: () => [] },
+	// The component to light up.
+	selected: { type: String, default: "" },
 })
 
 const models = computed(() => props.documents.filter((d) => CAD.test(d.file || "")))
 // Documents may carry a group, a revision for instance: then one group shows at a time.
 const groups = computed(() => [...new Set(models.value.map((d) => d.group).filter(Boolean))])
+// The last group is the newest revision: it opens first, and the changes are shown on it.
+const newest = computed(() => groups.value.at(-1) || "")
+const offered = computed(() => [...groups.value, ...(props.lines.length ? [CHANGES] : [])])
+const tabs = computed(() => offered.value.map((g) => ({ label: g, value: g })))
 const picked = ref("")
-// The last group is the newest revision, and the one to open first.
-const group = computed(() => (groups.value.includes(picked.value) ? picked.value : groups.value.at(-1) || ""))
-const tabs = computed(() => groups.value.map((g) => ({ label: g, value: g })))
+const tab = computed(() => (offered.value.includes(picked.value) ? picked.value : newest.value))
+const changes = computed(() => tab.value === CHANGES)
+const group = computed(() => (changes.value ? newest.value : tab.value))
+const line = computed(() => props.lines.find((l) => l.component === props.selected))
 const files = computed(() => {
 	const found = models.value.filter((d) => (d.group || "") === group.value)
 	return [...found.filter((d) => !DRAWING.test(d.file)), ...found.filter((d) => DRAWING.test(d.file))]
@@ -49,6 +64,7 @@ function close() {
 	busy.value = false
 	error.value = ""
 	turns.value = false
+	note.value = ""
 }
 
 function look(name) {
@@ -59,6 +75,31 @@ function look(name) {
 function turn(degrees) {
 	view.value = ""
 	release.turn(degrees)
+}
+
+// Colours the picked line's parts, and in Changes what was added or changed. The note says
+// why nothing is coloured, so that a file without the names does not look like "no change".
+const note = ref("")
+function paint() {
+	note.value = ""
+	if (!release || (!line.value && !changes.value)) return release?.paint?.(() => null)
+	if (!release.paint) return (note.value = "Parts cannot be coloured in this kind of file.")
+	const here = props.lines.filter((l) => l.groups.includes(group.value))
+	let known = false
+	let lit = false
+	release.paint((names) => {
+		const found = lineOf(here, names)
+		known ||= Boolean(found)
+		if (found && found === line.value) {
+			lit = true
+			return COLORS.Selected
+		}
+		return (changes.value && COLORS[found?.status]) || PLAIN
+	})
+	if (!known || (!lit && !changes.value)) release.paint(() => null)
+	if (!known) note.value = "No part in this file is named after a BOM line, so none can be coloured."
+	else if (line.value && !here.includes(line.value)) note.value = `${line.value.component} is not in ${group.value}.`
+	else if (line.value && !lit) note.value = `No part in this file is named ${line.value.names.join(" or ")}.`
 }
 
 async function draw(container, { geometry, drawing, model, summary }) {
@@ -98,6 +139,7 @@ async function show(name) {
 		release = done
 		turns.value = Boolean(done?.look)
 		if (turns.value) look(standing)
+		paint()
 	} catch (e) {
 		if (mine !== latest) return
 		// The raised error is the last message; any before it are notices, and they carry HTML.
@@ -109,13 +151,18 @@ async function show(name) {
 }
 
 watch(() => files.value.map((d) => d.name + d.file).join(), () => show(files.value[0]?.name), { immediate: true })
+// A line that is in one revision only is shown on that one's model.
+watch(line, (now) => {
+	if (now && !now.groups.includes(group.value)) picked.value = now.groups.find((g) => groups.value.includes(g)) || picked.value
+})
+watch([line, tab], paint)
 onBeforeUnmount(close)
 </script>
 
 <template>
 	<div v-if="files.length" class="viewer">
 		<div class="bar">
-			<TabButtons v-if="groups.length" :options="tabs" :modelValue="group" @update:modelValue="picked = $event" />
+			<TabButtons v-if="groups.length" :options="tabs" :modelValue="tab" @update:modelValue="picked = $event" />
 			<template v-if="turns">
 				<Button
 					v-for="name in VIEWS"
@@ -135,6 +182,17 @@ onBeforeUnmount(close)
 		<LoadingText v-if="busy" class="note" text="Loading the model…" />
 		<div v-if="error" class="note"><ErrorMessage :message="error" /></div>
 		<div v-show="!error" ref="stage" class="stage" @pointerdown="view = ''"></div>
+		<div v-if="!busy && !error && (note || changes || line)" class="legend">
+			<span v-if="note">{{ note }}</span>
+			<template v-else>
+				<template v-if="changes">
+					<span><i :style="{ background: COLORS.Added }"></i>Added</span>
+					<span><i :style="{ background: COLORS.Changed }"></i>Changed</span>
+				</template>
+				<span v-if="line"><i :style="{ background: COLORS.Selected }"></i>{{ line.title || line.component }}</span>
+				<span v-if="changes && groups.length > 1">Removed parts show in {{ groups[0] }}</span>
+			</template>
+		</div>
 	</div>
 </template>
 
@@ -144,6 +202,8 @@ onBeforeUnmount(close)
 .file { margin-left: auto; padding: 0 6px; overflow: hidden; color: var(--ink-gray-5); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .files { margin-left: auto; }
 .note { padding: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 12px; border-top: 1px solid var(--outline-gray-1); color: var(--ink-gray-6); font-size: 13px; }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
 .stage { width: 100%; height: min(320px, 50vh); overflow: hidden; background: var(--surface-gray-1); }
 
 @media (max-width: 640px) {

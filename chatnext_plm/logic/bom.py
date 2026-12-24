@@ -226,6 +226,24 @@ def comparison_rows(old_lines, new_lines):
     return rows
 
 
+def cad_names(rows, part_numbers):
+    """{component: the names its part may carry in a CAD file}.
+
+    The code, the part number of a revision, and the title unless another part has it too.
+    """
+    number = {r["component"]: part_numbers.get(r["component"], r["component"]) for r in rows}
+    titled = defaultdict(set)
+    for row in rows:
+        titled[(row.get("title") or "").strip().lower()].add(number[row["component"]])
+    names = {}
+    for row in rows:
+        component, title = row["component"], (row.get("title") or "").strip()
+        alone = title and len(titled[title.lower()]) == 1
+        names[component] = list(dict.fromkeys(
+            [component, number[component], *([title] if alone else [])]))
+    return names
+
+
 def release_order(structure, roots):
     """Revisions to release, children before parents.
 
