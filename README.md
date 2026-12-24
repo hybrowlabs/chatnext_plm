@@ -190,8 +190,11 @@ The [user guide](docs/08-user-guide.md) covers everyday tasks and sync problems.
 
 ## Development and contributing
 
-Open an issue, then a small pull request from a branch (or your fork). Tests come first; see
-[`CONTRIBUTING.md`](CONTRIBUTING.md). No bench is needed for the test suite:
+We do not accept pull requests on GitHub. To contribute, create an issue with details, screenshots
+and videos, ideally with the business use case and an example workflow; see
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+Maintainers write tests first. No bench is needed for the test suite:
 
     python3 -m venv .venv
     .venv/bin/pip install -r requirements-dev.txt
