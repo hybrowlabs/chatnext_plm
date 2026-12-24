@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 
-from chatnext_plm.api.guard import now, require_roles
+from chatnext_plm.api.guard import now, require_roles, session_user
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.logic import eco_logic, persona
 
@@ -103,6 +103,20 @@ def _without_change_order():
     return [dict(r, by=names.get(r["by"])) for r in rows]
 
 
+def _waiting_change_requests():
+    """Submitted requests the caller may decide, and approved ones that no ECO answers yet."""
+    rows = []
+    for rec in frappe.get_list(
+            "PLM ECR", filters={"state": ["in", ["Submitted", "Approved"]]},
+            fields=["name", "title", "severity", "state", "owner", "linked_eco"]):
+        if rec["state"] == "Submitted" and rec.get("owner") != session_user():
+            rows.append(dict(rec, next="To decide"))
+        elif rec["state"] == "Approved" and not rec.get("linked_eco"):
+            rows.append(dict(rec, next="Approved, needs a change order"))
+    names = _names(r.get("owner") for r in rows)
+    return [dict(r, by=names.get(r.get("owner"))) for r in rows]
+
+
 @frappe.whitelist()
 def get_today():
     """What only a Manager can move."""
@@ -119,6 +133,7 @@ def get_today():
     return {
         "ready": ready,
         "in_review": _without_change_order(),
+        "change_requests": _waiting_change_requests(),
         "counts": {"ready": len(ready), "stuck": len(persona.aging(_open_ecos(), now(), AGING_DAYS)),
                    "failed_syncs": failed},
     }
