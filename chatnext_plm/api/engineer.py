@@ -258,9 +258,8 @@ def get_compare(item_revision):
         titles = bom_data.component_titles([*old.lines, *bom.lines])
         for row in rows:
             row["title"] = titles.get(row["component"])
-    shown = [r for r in (revision, previous) if r]
-    documents = [dict(d, title="Rev %s · %s" % (r.revision, d["title"]))
-                 for r in shown for d in _documents_of(r)]
+    documents = [dict(d, group="Rev %s" % r.revision)
+                 for r in (previous, revision) if r for d in _documents_of(r)]
     heading = "%s rev %s" % (revision.part_number, previous.revision if previous else revision.revision)
     if previous:
         heading += " with rev %s" % revision.revision

@@ -22,6 +22,12 @@ class TestCompareScreen(unittest.TestCase):
         self.assertIn("CadView", components)
         self.assertIn("show === 'All'", str(self.page))
 
+    def test_the_model_switches_between_the_revisions(self):
+        with open("studio/plm/components/CadView.vue") as handle:
+            viewer = handle.read()
+        self.assertIn('<TabButtons v-if="groups.length"', viewer)
+        self.assertIn('(d.group || "") === group.value', viewer)
+
     def test_the_part_page_opens_it(self):
         self.assertIn("/plm/compare/", " ".join(scripts(page_of("plm-part"))))
 

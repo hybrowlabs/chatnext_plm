@@ -171,8 +171,8 @@ class TestEngineerApi(FrappeTest):
         self.two_revisions()
         self.frappe.tables["PLM Item Revision"][0]["documents"] = [Row(document="D0", usage="Primary")]
         self.frappe.tables["PLM Document"].append({"name": "D0", "title": "Drawing", "file": "/a.stl"})
-        self.assertEqual([d["title"] for d in self.api.get_compare("P-B")["documents"]],
-                         ["Rev B · Drawing", "Rev A · Drawing"])
+        self.assertEqual([(d["group"], d["title"]) for d in self.api.get_compare("P-B")["documents"]],
+                         [("Rev A", "Drawing"), ("Rev B", "Drawing")])
 
     def test_compare_says_why_there_is_nothing_to_compare(self):
         self.assertIn("previous revision", self.api.get_compare("Q-A")["missing"])

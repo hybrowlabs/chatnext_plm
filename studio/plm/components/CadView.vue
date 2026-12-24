@@ -3,7 +3,7 @@
 <!-- The model of a part, open on the page and drawn by the desk form's viewers. -->
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
-import { Button, ErrorMessage, LoadingText, Select, call } from "frappe-ui"
+import { Button, ErrorMessage, LoadingText, Select, TabButtons, call } from "frappe-ui"
 
 const CAD = /\.(stl|obj|dxf|stp|step|glb)$/i
 const DRAWING = /\.dxf$/i
@@ -15,8 +15,15 @@ const props = defineProps({
 	preview: { type: String, default: "chatnext_plm.api.cad.get_preview" },
 })
 
+const models = computed(() => props.documents.filter((d) => CAD.test(d.file || "")))
+// Documents may carry a group, a revision for instance: then one group shows at a time.
+const groups = computed(() => [...new Set(models.value.map((d) => d.group).filter(Boolean))])
+const picked = ref("")
+// The last group is the newest revision, and the one to open first.
+const group = computed(() => (groups.value.includes(picked.value) ? picked.value : groups.value.at(-1) || ""))
+const tabs = computed(() => groups.value.map((g) => ({ label: g, value: g })))
 const files = computed(() => {
-	const found = props.documents.filter((d) => CAD.test(d.file || ""))
+	const found = models.value.filter((d) => (d.group || "") === group.value)
 	return [...found.filter((d) => !DRAWING.test(d.file)), ...found.filter((d) => DRAWING.test(d.file))]
 })
 const choices = computed(() => files.value.map((d) => ({ label: d.title || d.name, value: d.name })))
@@ -78,6 +85,8 @@ async function show(name) {
 	close()
 	if (!name) return
 	const mine = latest
+	// The next file opens in the same view, so that two revisions can be told apart.
+	const standing = view.value || "Iso"
 	open.value = name
 	busy.value = true
 	try {
@@ -88,7 +97,7 @@ async function show(name) {
 		if (mine !== latest) return done?.()
 		release = done
 		turns.value = Boolean(done?.look)
-		view.value = "Iso"
+		if (turns.value) look(standing)
 	} catch (e) {
 		if (mine !== latest) return
 		// The raised error is the last message; any before it are notices, and they carry HTML.
@@ -106,6 +115,7 @@ onBeforeUnmount(close)
 <template>
 	<div v-if="files.length" class="viewer">
 		<div class="bar">
+			<TabButtons v-if="groups.length" :options="tabs" :modelValue="group" @update:modelValue="picked = $event" />
 			<template v-if="turns">
 				<Button
 					v-for="name in VIEWS"
