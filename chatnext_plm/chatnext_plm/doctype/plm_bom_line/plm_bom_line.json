@@ -2,7 +2,7 @@
  "doctype": "DocType",
  "module": "Chatnext PLM",
  "creation": "2026-12-23 00:00:00",
- "modified": "2026-12-23 00:00:00",
+ "modified": "2026-12-24 00:00:00",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "docstatus": 0,
@@ -10,6 +10,7 @@
  "name": "PLM BOM Line",
  "field_order": [
   "sequence",
+  "find_number",
   "component_type",
   "component",
   "qty",
@@ -17,7 +18,8 @@
   "scrap_percent",
   "reference_designator",
   "is_phantom",
-  "notes"
+  "notes",
+  "bom_line_id"
  ],
  "istable": 1,
  "editable_grid": 1,
@@ -32,6 +34,11 @@
    "fieldtype": "Int",
    "label": "Seq",
    "in_list_view": 1
+  },
+  {
+   "fieldname": "find_number",
+   "fieldtype": "Data",
+   "label": "Find Number"
   },
   {
    "fieldname": "component_type",
@@ -83,6 +90,12 @@
    "fieldname": "notes",
    "fieldtype": "Small Text",
    "label": "Notes"
+  },
+  {
+   "fieldname": "bom_line_id",
+   "fieldtype": "Data",
+   "label": "Line ID",
+   "read_only": 1
   }
  ]
 }

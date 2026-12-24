@@ -13,7 +13,7 @@ class TestSyncGiveUpMail(FrappeTest):
         super().setUp()
         self.mails = []
         self.frappe.tables[BOM] = [{"name": "B1", "owner": "eng@example.com", "sync_attempts": 0}]
-        self.frappe.get_hooks = lambda name: {BOM: ["handler"]}
+        self.frappe.get_hooks = lambda name: {BOM: ["handler"]} if name == "plm_sync_handlers" else []
         self.frappe.get_attr = lambda path: self.fail_sync
         self.frappe.db.savepoint = lambda name: None
         self.frappe.db.rollback = lambda save_point: None

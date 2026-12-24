@@ -9,7 +9,7 @@ from tests.fake_frappe import FrappeTest
 
 
 def pages():
-    records = (json.loads(c) for c in studio_pages.files().values())
+    records = (json.loads(c) for path, c in studio_pages.files().items() if path.endswith(".json"))
     return {r["route"].strip("/"): r for r in records if r["doctype"] == "Studio Page"}
 
 
@@ -34,6 +34,55 @@ class TestNavigationOnThePages(unittest.TestCase):
                               [r["url"] for r in page["resources"]])
 
 
+class TestSidebar(unittest.TestCase):
+    """The menu is a side bar that collapses to icons; on phones it is a bottom bar."""
+
+    def setUp(self):
+        self.pages = pages()
+
+    def parts(self, key):
+        root = self.pages[key]["blocks"][0]
+        bar, main = root["children"]
+        return root, bar, main
+
+    def test_the_bar_sits_beside_the_page_and_holds_the_menu(self):
+        for key in self.pages:
+            with self.subTest(page=key):
+                root, bar, main = self.parts(key)
+                self.assertEqual(root["baseStyles"]["flexDirection"], "row")
+                self.assertEqual(root["mobileStyles"]["flexDirection"], "column")
+                self.assertTrue(any(b["componentName"] == "Repeater" for b in blocks(bar)))
+                self.assertNotIn("nav.data", json.dumps(main))
+                self.assertIn("Sign out", json.dumps(main))
+
+    def test_it_collapses_to_icons(self):
+        for key, page in self.pages.items():
+            with self.subTest(page=key):
+                _, bar, _ = self.parts(key)
+                self.assertIn(("mini", '""'), [(v["variable_name"], v["initial_value"])
+                                               for v in page["variables"]])
+                # As wide as what it shows: labels, or icons alone.
+                self.assertEqual(bar["baseStyles"]["width"], "auto")
+                buttons = [b for b in blocks(bar) if b["componentName"] == "Button"]
+                item, toggle = buttons
+                self.assertEqual(item["componentProps"]["icon"], "{{ mini ? dataItem.icon : '' }}")
+                self.assertEqual(item["componentProps"]["iconLeft"], "{{ mini ? '' : dataItem.icon }}")
+                self.assertEqual(item["componentProps"]["label"], "{{ dataItem.label }}")
+                self.assertEqual(toggle["componentEvents"]["click"]["script"],
+                                 "mini.value = mini.value ? '' : '1'")
+
+    def test_on_phones_it_is_a_bottom_bar_that_covers_nothing(self):
+        for key in self.pages:
+            with self.subTest(page=key):
+                _, bar, main = self.parts(key)
+                self.assertEqual((bar["mobileStyles"]["position"], bar["mobileStyles"]["bottom"]),
+                                 ("fixed", "0px"))
+                self.assertEqual(bar["mobileStyles"]["width"], "100%")
+                toggle = [b for b in blocks(bar) if b["componentName"] == "Button"][1]
+                self.assertEqual(toggle["mobileStyles"]["display"], "none")
+                self.assertIn("paddingBottom", main["mobileStyles"])
+
+
 class TestNavigationItems(FrappeTest):
     def menu(self, roles, user_type="System User", readable=()):
         self.frappe.roles = roles
@@ -52,6 +101,13 @@ class TestNavigationItems(FrappeTest):
     def test_portal_users_get_no_desk_links(self):
         items = self.menu(["PLM Supplier"], "Website User", readable=("PLM Item Revision",))
         self.assertEqual([i["route"] for i in items], ["/plm/supplier"])
+
+    def test_every_item_has_an_icon(self):
+        items = self.menu([p.role for p in persona.PERSONAS],
+                          readable=[doctype for _, doctype in persona.NAV_LISTS])
+        self.assertEqual(len(items), len(persona.PERSONAS) + len(persona.NAV_LISTS))
+        for item in items:
+            self.assertTrue(item["icon"].startswith("lucide-"), item)
 
     def test_every_persona_has_a_menu_label(self):
         for who in persona.PERSONAS:

@@ -226,6 +226,7 @@ class TestECOGuards(unittest.TestCase):
         with self.assertRaises(_Throw):
             manager.reassign_approver("ECO-1", "row1", "")
         self.assertIsNone(doc.approvals[0].user)
+        self.frappe.db.get_value = lambda doctype, *a, **k: 1 if doctype == "User" else None
         manager.reassign_approver("ECO-1", "row1", "b@example.com")
         self.assertEqual(doc.approvals[0].user, "b@example.com")
 
