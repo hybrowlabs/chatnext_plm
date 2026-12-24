@@ -106,7 +106,7 @@ def main(base):
             executable_path=os.environ.get("CHROMIUM") or None,
             # WebGL without a graphics card.
             args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-        page = browser.new_page()
+        page = browser.new_context().new_page()
         wait_for_server(page.request, base)
         login = page.request.post(base + "/api/method/login", form={
             "usr": "Administrator", "pwd": os.environ["ADMIN_PASSWORD"]})
