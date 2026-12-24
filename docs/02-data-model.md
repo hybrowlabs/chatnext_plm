@@ -150,3 +150,4 @@ Role names: `PLM Engineer`, `PLM Approver`, `PLM Manager`, `PLM Sync`, `PLM View
 | notify_manager_on_stale | Check | 0 | copies PLM Managers on stale check-out reminders |
 | enable_release_sync | Check | 1 | when off, release does not queue an ERPNext sync |
 | scrap_sync_mode | Select | Reference Only | Adjust Qty adds each line's scrap % to the ERPNext BOM quantity, for BOMs synced from then on |
+| cad_max_file_mb | Int | 25 | largest CAD file for preview and download, at most 50; 0 or empty means 25 |
