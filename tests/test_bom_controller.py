@@ -75,7 +75,7 @@ class TestBomWrites(FrappeTest):
     def test_order_find_number_and_notes_are_frozen_with_the_content(self):
         for change in ({"sequence": 20}, {"find_number": "7"}, {"notes": "other"}):
             doc = self._bom("Released")
-            doc.lines[0].__dict__.update(change)
+            doc.lines[0].update(change)
             self._refused(doc)
 
     def test_the_bom_of_a_superseded_revision_cannot_be_released(self):
