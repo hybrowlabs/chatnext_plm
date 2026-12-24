@@ -13,7 +13,7 @@ ROLES = ("PLM Approver", "PLM Quality Manager")
 def _waiting_ecos(user, roles):
     names = []
     for eco in frappe.get_list("PLM ECO", filters={"state": "In Approval"},
-                               fields=["name", "title", "eco_type", "priority", "modified", "owner",
+                               fields=["name", "title", "eco_type", "priority", "state", "submitted_on", "modified", "owner",
                                        "requested_by",
                                        "reason", "impact_summary"]):
         if eco_logic.is_own_eco(user, eco.pop("owner", None), eco.pop("requested_by", None)):

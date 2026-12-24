@@ -3,6 +3,8 @@
 
 """Framework-free row builders for the open-ECO and superseded-BOM reports."""
 
+from chatnext_plm.logic.eco_logic import waiting_since
+
 OPEN_ECO_STATES = ("Draft", "Submitted", "In Approval", "Approved")
 #: Submitted Work Orders that still have production to do. ERPNext moves a
 #: not-started order to one of the "Reserved" statuses when stock is reserved.
@@ -21,7 +23,7 @@ def open_eco_rows(ecos, now):
         rows.append({
             "eco": e["name"], "title": e.get("title"), "state": e["state"],
             "priority": e.get("priority"), "requested_by": e.get("requested_by"),
-            "age_days": max(0, int((now - e["modified"]).total_seconds() // 86400)),
+            "age_days": max(0, int((now - waiting_since(e)).total_seconds() // 86400)),
         })
     return sorted(rows, key=lambda r: (-r["age_days"], r["eco"]))
 
@@ -43,3 +45,29 @@ def superseded_work_orders(work_orders, erp_bom_to_plm, plm_bom_state):
                          "bom_no": wo["bom_no"], "plm_bom": plm, "status": wo["status"],
                          "qty": wo.get("qty")})
     return sorted(rows, key=lambda r: r["work_order"])
+
+
+def aging_approval_rows(ecos, approvals, now, min_days=0):
+    """One row per Pending approval of an ECO in approval, longest wait first.
+
+    ecos: [{name, title, eco_type, priority, state, submitted_on, modified}]
+    approvals: [{parent, approver_role, user, decision}]
+    """
+    waiting = {}
+    for e in ecos:
+        if e.get("state") != "In Approval":
+            continue
+        days = max(0, int((now - waiting_since(e)).total_seconds() // 86400))
+        if days >= min_days:
+            waiting[e["name"]] = (e, days)
+    rows = []
+    for a in approvals:
+        if a["parent"] not in waiting or (a.get("decision") or "Pending") != "Pending":
+            continue
+        eco, days = waiting[a["parent"]]
+        rows.append({
+            "eco": eco["name"], "title": eco.get("title"), "eco_type": eco.get("eco_type"),
+            "priority": eco.get("priority"), "approver_role": a.get("approver_role"),
+            "user": a.get("user"), "submitted_on": eco.get("submitted_on"), "days_waiting": days,
+        })
+    return sorted(rows, key=lambda r: (-r["days_waiting"], r["eco"]))

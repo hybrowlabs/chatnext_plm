@@ -157,3 +157,11 @@ def validate_affected_items(items):
 			problems.append(f"Row {idx}: duplicate target revision {to_rev}")
 		seen.add(to_rev)
 	return problems
+
+
+def waiting_since(record):
+    """When the current wait began. An ECO in approval has waited since it was
+    submitted: each decision saves it, so ``modified`` would restart the clock."""
+    if record.get("state") == IN_APPROVAL and record.get("submitted_on"):
+        return record["submitted_on"]
+    return record["modified"]

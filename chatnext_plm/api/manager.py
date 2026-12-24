@@ -12,7 +12,7 @@ AGING_DAYS = 5
 def _open_ecos():
     return frappe.get_list(
         "PLM ECO", filters={"state": ["in", list(persona.ECO_OPEN_STATES)]},
-        fields=["name", "title", "state", "modified"])
+        fields=["name", "title", "state", "submitted_on", "modified"])
 
 
 @frappe.whitelist()
