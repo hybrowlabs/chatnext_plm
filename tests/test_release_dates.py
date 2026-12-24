@@ -22,6 +22,13 @@ class TestPartsListDates(FrappeTest):
         (row,) = self.load("api.engineer").search_parts("")
         self.assertEqual(row["released"], "1 Mar")
 
+    def test_the_viewer_search_sends_it_too(self):
+        self.frappe.roles = ["PLM Viewer"]
+        (row,) = self.load("api.viewer").search_parts("")
+        self.assertEqual(row["released"], "1 Mar")
+        (page,) = [json.dumps(p) for p in pages().values() if p["route"] == "/viewer"]
+        self.assertIn("{{ item.released }}", page)
+
     def test_the_parts_list_shows_it(self):
         (page,) = [json.dumps(p) for p in pages().values() if p["route"] == "/parts"]
         self.assertIn("released || 'Not yet'", page)
