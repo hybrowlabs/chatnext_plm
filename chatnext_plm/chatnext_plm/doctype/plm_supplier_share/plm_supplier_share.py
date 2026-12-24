@@ -7,9 +7,14 @@ class PLMSupplierShare(Document):
     def validate(self):
         """read_only is a form hint only. Acknowledging is done by the supplier API, which
         writes directly, so a save never changes it except to reset it."""
+        import frappe
         import frappe.utils
 
         before = self.get_doc_before_save()
+        # Anyone else would see nothing. Checked when the user is set, so an old share
+        # of someone who has since lost the role can still be edited.
+        if (not before or before.user != self.user) and "PLM Supplier" not in frappe.get_roles(self.user):
+            frappe.throw(frappe._("{0} does not have the PLM Supplier role").format(self.user))
         if before and (before.user, before.item_revision) == (self.user, self.item_revision):
             self.acknowledged, self.acknowledged_on = before.acknowledged, before.acknowledged_on
             self.shared_on = before.shared_on

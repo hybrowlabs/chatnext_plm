@@ -59,3 +59,18 @@ def acknowledge(share):
         frappe.throw("Not permitted", frappe.PermissionError)
     frappe.db.set_value("PLM Supplier Share", share, {"acknowledged": 1, "acknowledged_on": now()})
     return {"share": share}
+
+
+@frappe.whitelist()
+def supplier_users(doctype, txt, searchfield, start, page_len, filters):
+    """Link search for whoever may create a share: enabled users with the supplier role."""
+    require_roles("PLM Document Controller")  # with managers, the roles that create shares
+    holders = frappe.get_all(
+        "Has Role", filters={"role": "PLM Supplier", "parenttype": "User"}, pluck="parent")
+    users = frappe.get_all(
+        "User", filters={"name": ["in", holders or [""]], "enabled": 1},
+        fields=["name", "full_name"], order_by="name")
+    wanted = (txt or "").lower()
+    found = [[u["name"], u.get("full_name")] for u in users
+             if wanted in (u["name"] + " " + (u.get("full_name") or "")).lower()]
+    return found[int(start):int(start) + int(page_len)]
