@@ -78,6 +78,7 @@ class TestForceRelease(_ControllerTest):
         doc.add_comment = lambda kind, text: None
         doc.save = doc.validate
         self.frappe.get_doc = lambda *a: doc
+        self.frappe.sendmail = lambda **message: None
         api.force_release_lock("DOC-1")
         self.assertIsNone(doc.checked_out_by)
         self.assertIsNone(doc.checked_out_on)
