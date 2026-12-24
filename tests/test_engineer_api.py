@@ -135,8 +135,46 @@ class TestEngineerApi(FrappeTest):
         self.assertEqual(change["rejection"], "ann@example.com: too thin")
         self.assertEqual(self.api.get_workbench()["ecos"][0]["rejection"], "ann@example.com: too thin")
 
-    def test_other_roles_are_refused(self):
+    def test_every_reader_role_opens_the_part_but_cannot_write(self):
+        for role in ("PLM Approver", "PLM Viewer", "PLM Planner", "PLM Quality Manager",
+                     "PLM Document Controller"):
+            self.frappe.roles = [role]
+            self.assertEqual(self.api.get_part("P-B")["part"]["name"], "P-B", role)
+            self.assertIsNone(self.api.get_bom("P-B")["name"], role)
+            for call in (lambda: self.api.save_part({"title": "x"}), lambda: self.api.save_bom("P-B", []),
+                         self.api.search_components,
+                         lambda: self.api.create_change("P-B", "t", "Change", "r")):
+                with self.assertRaises(self.frappe.PermissionError, msg=role):
+                    call()
+        self.assertEqual(self.frappe.written, [])
+
+    def test_a_reader_without_bom_access_gets_no_bom(self):
+        self.frappe.roles = ["PLM Document Controller"]
+        self.frappe.denied.add(("PLM BOM", "read"))
+        self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B", "item_revision": "P-B", "state": "Draft"}]
+        part = self.api.get_part("P-B")
+        self.assertIsNone(part["bom"])
+        self.assertIsNone(part["where_used"])
+        self.assertEqual(self.api.get_bom("P-B")["lines"], [])
+
+    def test_a_bom_the_reader_may_not_list_is_not_named(self):
         self.frappe.roles = ["PLM Viewer"]
+        self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B", "item_revision": "P-B", "state": "Draft"}]
+        listed = self.frappe.get_list
+        self.frappe.get_list = lambda doctype, **kw: [] if doctype == "PLM BOM" else listed(doctype, **kw)
+        self.assertIsNone(self.api.get_part("P-B")["bom"])
+        self.assertIsNone(self.api.get_bom("P-B")["name"])
+
+    def test_part_says_where_it_is_used(self):
+        self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B", "item_revision": "P-B", "state": "Draft"}]
+        self.frappe.tables["PLM BOM Line"] = [
+            {"parent": "BOM-P-B", "parenttype": "PLM BOM", "component": "Q-A",
+             "component_type": "PLM Item Revision", "qty": 1}]
+        self.assertEqual(self.api.get_part("Q-A")["where_used"],
+                         [{"parent": "P-B", "title": "Plate", "state": "Draft", "level": 1}])
+
+    def test_other_roles_are_refused(self):
+        self.frappe.roles = ["PLM Supplier"]
         for call in (self.api.search_parts, lambda: self.api.get_part("P-B"),
                      lambda: self.api.save_part({"title": "x"}), lambda: self.api.get_bom("P-B"),
                      lambda: self.api.save_bom("P-B", []), self.api.search_components,

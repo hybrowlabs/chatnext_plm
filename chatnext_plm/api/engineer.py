@@ -8,6 +8,9 @@ from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, revision_diff
 
 ROLES = ("PLM Engineer",)
+# The part page is shared; what each of them sees is up to the document permissions.
+READERS = ROLES + ("PLM Approver", "PLM Quality Manager", "PLM Planner", "PLM Document Controller",
+                   "PLM Viewer")
 UNFINISHED = tuple(s for s in eco_logic.STATES
                    if s not in (eco_logic.RELEASED, eco_logic.CANCELLED))
 # What an engineer types on a part; everything else is set by the server.
@@ -43,8 +46,26 @@ def _read(doctype, name):
 
 
 def _bom_of(item_revision):
-    return item_revision and frappe.db.get_value(
-        "PLM BOM", {"item_revision": item_revision, "state": ["!=", "Cancelled"]}, "name")
+    """Name of the revision's BOM, if the caller may see one."""
+    if not (item_revision and frappe.has_permission("PLM BOM", "read")):
+        return None
+    names = frappe.get_list(
+        "PLM BOM", filters={"item_revision": item_revision, "state": ["!=", "Cancelled"]}, pluck="name")
+    return names[0] if names else None
+
+
+def _where_used(name):
+    """Assemblies holding this revision, direct or not; None without BOM access."""
+    if not frappe.has_permission("PLM BOM", "read"):
+        return None
+    structure = bom_data.load_structure(states=bom_data.readable(bom_data.ACTIVE_STATES))
+    rows = bom_logic.where_used(structure, name)
+    parents = {p["name"]: p for p in frappe.get_list(
+        "PLM Item Revision", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
+        fields=["name", "title", "state"], limit_page_length=0)}
+    return [{"parent": r["parent"], "title": parents[r["parent"]]["title"],
+             "state": parents[r["parent"]]["state"], "level": r["level"]}
+            for r in rows if r["parent"] in parents]
 
 
 def _matching(text):
@@ -64,8 +85,8 @@ def search_parts(text=""):
 
 @frappe.whitelist()
 def get_part(name):
-    """One revision with its documents, BOM and history."""
-    require_roles(*ROLES)
+    """One revision with its documents, BOM, history and where it is used."""
+    require_roles(*READERS)
     doc = _read("PLM Item Revision", name)
     links = {r.document: r.usage for r in doc.get("documents") or []}
     documents = frappe.get_list(
@@ -78,7 +99,7 @@ def get_part(name):
         fields=["name", "revision", "title", "state", "released_on", "eco", "previous_revision"])
     part = {k: doc.get(k) for k in ("name", "part_number", "revision", "state", "previous_revision",
                                     "eco", "released_on", "revision_scheme", *PART_FIELDS)}
-    return {"part": part, "documents": documents, "bom": _bom_of(name),
+    return {"part": part, "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
             "history": revision_diff.order_history(history)}
 
 
@@ -104,7 +125,7 @@ def save_part(values, name=None):
 @frappe.whitelist()
 def get_bom(item_revision):
     """The revision's BOM lines, and what differs from the previous revision's BOM."""
-    require_roles(*ROLES)
+    require_roles(*READERS)
     revision = _read("PLM Item Revision", item_revision)
     name = _bom_of(item_revision)
     bom = _read("PLM BOM", name) if name else None
@@ -115,8 +136,6 @@ def get_bom(item_revision):
     for line in lines:
         line["title"] = titles.get(line["component"])
     previous = _bom_of(revision.get("previous_revision"))
-    if previous and not frappe.has_permission("PLM BOM", "read", doc=previous):
-        previous = None
     changes = []
     if name and previous:
         changes = bom_logic.describe_diff(
