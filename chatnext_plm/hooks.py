@@ -77,8 +77,14 @@ doc_events = {
     },
     "PLM ECO": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_eco_update"},
     "PLM Supplier Share": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_share_update"},
-    "PLM Item Revision": {"on_update": "chatnext_plm.integration.triggers.on_state_change"},
-    "PLM BOM": {"on_update": "chatnext_plm.integration.triggers.on_state_change"},
+    "PLM Item Revision": {"on_update": [
+        "chatnext_plm.integration.triggers.on_state_change",
+        "chatnext_plm.chatnext_plm.notifications.on_review_update",
+    ]},
+    "PLM BOM": {"on_update": [
+        "chatnext_plm.integration.triggers.on_state_change",
+        "chatnext_plm.chatnext_plm.notifications.on_review_update",
+    ]},
 }
 scheduler_events = {
     "hourly": ["chatnext_plm.sync_jobs.retry_due_syncs"],
