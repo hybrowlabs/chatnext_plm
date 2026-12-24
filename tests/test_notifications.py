@@ -4,6 +4,7 @@
 import sys
 import types
 import unittest
+from datetime import timedelta
 
 from tests.fake_frappe import NOW, FrappeTest, Row
 
@@ -52,6 +53,30 @@ class TestApprovalAssignments(FrappeTest):
         self.on_update(eco("In Approval", [approval()], before=eco("Submitted", [approval()])))
         self.assertEqual((self.added, self.closed), ([["a@example.com", "b@example.com"]], []))
 
+    def add_holder(self, user, *roles):
+        self.frappe.tables["User"].append({"name": user, "enabled": 1})
+        self.frappe.tables["Has Role"] += [{"role": r, "parenttype": "User", "parent": user}
+                                           for r in roles]
+
+    def test_only_people_who_can_decide_are_asked(self):
+        # The requester cannot approve their own ECO; an engineer alone is offered no action.
+        self.add_holder("eng@example.com", "PLM Approver", "PLM Engineer")
+        self.add_holder("c@example.com", "PLM Engineer")
+        self.add_holder("d@example.com", "PLM Engineer", "PLM Manager")
+        rows = [approval(), approval(role="PLM Engineer")]
+        self.on_update(eco("In Approval", rows, before=eco("Submitted", rows)))
+        self.assertEqual(self.added, [["a@example.com", "b@example.com", "d@example.com"]])
+
+    def test_reminder_skips_the_requester(self):
+        self.add_holder("eng@example.com", "PLM Approver")
+        doc = eco("In Approval", [approval()])
+        self.frappe.db.get_single_value = lambda doctype, field: 1
+        self.frappe.get_doc = lambda doctype, name: doc
+        self.frappe.tables["PLM ECO"] = [{"name": "ECO-1", "title": "Widget", "state": "In Approval",
+                                          "submitted_on": NOW - timedelta(days=5), "modified": NOW}]
+        self.load("chatnext_plm.notifications").remind_aging_approvals()
+        self.assertEqual(self.mail[0]["recipients"], ["a@example.com", "b@example.com"])
+
     def test_reassignment_moves_the_assignment(self):
         before = eco("In Approval", [approval("a@example.com")])
         self.on_update(eco("In Approval", [approval("b@example.com")], before=before))
@@ -95,6 +120,25 @@ class TestApprovalAssignments(FrappeTest):
         message = self.decision_mail("Approved", [approval("a@example.com", decision="Approved", comment="fine")])
         self.assertIn('href="https://site/eco/ECO-1"', message)
         self.assertNotIn("fine", message)
+
+    def approve_with_manager(self, auto_release):
+        self.frappe.tables["Has Role"].append(
+            {"role": "PLM Manager", "parenttype": "User", "parent": "m@example.com"})
+        self.frappe.tables["User"].append({"name": "m@example.com", "enabled": 1})
+        self.frappe.tables["PLM ECO Type"] = [{"name": "Change", "auto_release": auto_release}]
+        doc = eco("Approved", [approval("a@example.com", decision="Approved")],
+                  before=eco("In Approval", [approval("a@example.com")]))
+        doc.eco_type = "Change"
+        self.on_update(doc)
+        return [m for m in self.mail if m["recipients"] == ["m@example.com"]]
+
+    def test_managers_are_told_an_approved_change_awaits_release(self):
+        (mail,) = self.approve_with_manager(auto_release=0)
+        self.assertEqual(mail["subject"], "ECO-1 is approved and waiting to be released")
+        self.assertIn('href="https://site/eco/ECO-1"', mail["message"])
+
+    def test_managers_are_not_told_when_it_releases_itself(self):
+        self.assertEqual(self.approve_with_manager(auto_release=1), [])
 
     def test_unrelated_save_changes_nothing(self):
         same = [approval()]

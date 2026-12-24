@@ -92,6 +92,8 @@ class TestActingOnThePage(unittest.TestCase):
             for script in scripts(page):
                 if "call('chatnext_plm." in script:
                     for resource in page["resources"]:
+                        if resource["resource_name"] == "nav":  # no action changes the menu
+                            continue
                         self.assertIn("%s.reload()" % resource["resource_name"], script, who.key)
 
 

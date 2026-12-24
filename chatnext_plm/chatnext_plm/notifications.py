@@ -8,7 +8,7 @@ from html import escape
 import frappe
 from frappe.utils import now_datetime
 
-from chatnext_plm.logic import notify
+from chatnext_plm.logic import eco_logic, notify
 from chatnext_plm.logic.open_work import OPEN_WORK_ORDER_STATUSES
 
 
@@ -31,6 +31,25 @@ def tell_holder(document, title, holder):
 		reference_doctype="PLM Document", reference_name=document)
 
 
+def tell_sharer(share, supplier):
+	"""Tell whoever shared a part that the supplier has confirmed it."""
+	row = frappe.db.get_value("PLM Supplier Share", share, ["owner", "item_revision"], as_dict=True)
+	if row.owner in (supplier, "Administrator") or not frappe.db.get_value("User", row.owner, "enabled"):
+		return
+	part = frappe.db.get_value("PLM Item Revision", row.item_revision,
+			["part_number", "revision"], as_dict=True)
+	subject = "%s confirmed %s revision %s" % (supplier, part.part_number, part.revision)
+	_send(
+		recipients=[row.owner],
+		subject=subject,
+		message='%s<br><a href="%s">Open the share</a>' % (
+			escape(subject), escape(frappe.utils.get_url_to_form("PLM Supplier Share", share))),
+		reference_doctype="PLM Supplier Share",
+		reference_name=share,
+		now=False,
+	)
+
+
 def users_by_role(roles):
 	out = {}
 	for role in {r for r in roles if r}:
@@ -46,36 +65,45 @@ def users_by_role(roles):
 	return out
 
 
+def _who_can_decide(doc):
+	"""Users to ask about the pending rows. Authors cannot approve their own ECO, and
+	without a decider role nobody is offered Approve or Reject."""
+	rows = [r.as_dict() for r in doc.approvals]
+	holders = users_by_role([*(r.get("approver_role") for r in rows), *eco_logic.DECIDER_ROLES])
+	deciders = {u for role in eco_logic.DECIDER_ROLES for u in holders.get(role, [])}
+	return [u for u in notify.pending_approvers(rows, holders)
+		if u in deciders and not eco_logic.is_own_eco(u, doc.get("owner"), doc.get("requested_by"))]
+
+
 def _approvers(doc):
 	"""Users with a decision to make on this document; none outside In Approval."""
 	if not doc or doc.state != "In Approval":
 		return []
-	rows = [r.as_dict() for r in doc.approvals]
-	return notify.pending_approvers(rows, users_by_role(r.get("approver_role") for r in rows))
+	return _who_can_decide(doc)
 
 
 def _sync_assignments(doc, before):
 	"""Open and close approval ToDos as the set of pending approvers changes."""
 	had, wanted = _approvers(before), _approvers(doc)
-	gone = [u for u in had if u not in wanted]
+	left = bool(before) and before.state == "In Approval" and doc.state != "In Approval"
 	new = [u for u in wanted if u not in had]
-	if not gone and not new:
+	if not left and not new and all(u in wanted for u in had):
 		return
 	from frappe.desk.form import assign_to
 
-	if gone:
-		# The description prefix keeps assignments people made by hand open.
-		for todo in frappe.get_all(
-			"ToDo",
-			filters={
-				"reference_type": doc.doctype,
-				"reference_name": doc.name,
-				"status": "Open",
-				"allocated_to": ["in", gone],
-				"description": ["like", notify.APPROVAL_PREFIX + "%"],
-			},
-			fields=["name", "allocated_to"],
-		):
+	# Every approval assignment of someone no longer asked, also one whose holder has
+	# since lost a role. The description prefix keeps assignments made by hand open.
+	for todo in frappe.get_all(
+		"ToDo",
+		filters={
+			"reference_type": doc.doctype,
+			"reference_name": doc.name,
+			"status": "Open",
+			"description": ["like", notify.APPROVAL_PREFIX + "%"],
+		},
+		fields=["name", "allocated_to"],
+	):
+		if todo.allocated_to not in wanted:
 			assign_to.set_status(
 				doc.doctype, doc.name, todo=todo.name, assign_to=todo.allocated_to,
 				status="Closed", ignore_permissions=True,
@@ -90,6 +118,26 @@ def _sync_assignments(doc, before):
 		})
 
 
+def _ask_for_release(doc):
+	"""Release is a manager's action; without this an approved change just sits."""
+	if frappe.db.get_value("PLM ECO Type", doc.eco_type, "auto_release"):
+		return
+	managers = [u for u in users_by_role(["PLM Manager"])["PLM Manager"] if u != frappe.session.user]
+	if not managers:
+		return
+	subject = "%s is approved and waiting to be released" % doc.name
+	_send(
+		recipients=managers,
+		subject=subject,
+		message='%s<br>%s<br><a href="%s">%s</a>' % (
+			escape(subject), escape(doc.title or ""),
+			escape(frappe.utils.get_url_to_form(doc.doctype, doc.name)), escape(doc.name)),
+		reference_doctype=doc.doctype,
+		reference_name=doc.name,
+		now=False,
+	)
+
+
 def on_eco_update(doc, method=None):
 	"""doc_events hook: keep approver assignments current and notify the
 	requester on a final decision."""
@@ -97,6 +145,8 @@ def on_eco_update(doc, method=None):
 	_sync_assignments(doc, before)
 	if (before.state if before else None) == doc.state:
 		return
+	if doc.state == "Approved":
+		_ask_for_release(doc)
 	if doc.state in ("Approved", "Rejected", "Released") and doc.requested_by:
 		_send(
 			recipients=[doc.requested_by],
@@ -109,6 +159,27 @@ def on_eco_update(doc, method=None):
 			reference_name=doc.name,
 			now=False,
 		)
+
+
+def on_review_update(doc, method=None):
+	"""doc_events hook: only managers can release, so tell them what was submitted."""
+	before = doc.get_doc_before_save()
+	if doc.state != "In Review" or (before and before.state == doc.state):
+		return
+	by = frappe.session.user
+	managers = [u for u in users_by_role(["PLM Manager"]).get("PLM Manager", []) if u != by]
+	if not managers:
+		return
+	subject = notify.review_subject(doc.name, by)
+	_send(
+		recipients=managers,
+		subject=subject,
+		message='%s<br><a href="%s">%s</a>' % (
+			escape(subject), escape(frappe.utils.get_url_to_form(doc.doctype, doc.name)), escape(doc.name)),
+		reference_doctype=doc.doctype,
+		reference_name=doc.name,
+		now=False,
+	)
 
 
 def on_share_update(doc, method=None):
@@ -168,8 +239,7 @@ def remind_aging_approvals():
 	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval"}, fields=["name", "title", "state", "submitted_on", "modified"])
 	for r in notify.aging_approvals(rows, now_datetime(), days):
 		eco = frappe.get_doc("PLM ECO", r["name"])
-		approvals = [a.as_dict() for a in eco.approvals]
-		users = notify.pending_approvers(approvals, users_by_role(a.get("approver_role") for a in approvals))
+		users = _who_can_decide(eco)
 		if users:
 			_send(
 				recipients=users,

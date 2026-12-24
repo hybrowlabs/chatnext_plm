@@ -44,6 +44,10 @@ def decision_message(eco_name, state, approvals, url):
     return "<br>".join(lines)
 
 
+def review_subject(name, by):
+    return "%s was submitted for review by %s" % (name, by)
+
+
 def aging_approvals(rows, now, max_age_days=3):
     """rows: [{name, state, submitted_on, modified (datetimes)}]; returns ECOs In Approval
     older than max_age_days."""
