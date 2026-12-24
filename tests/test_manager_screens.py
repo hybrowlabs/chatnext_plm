@@ -4,7 +4,7 @@
 import unittest
 
 from tests.test_part_page import page_of
-from tests.test_studio_app import blocks, scripts
+from tests.test_studio_app import blocks, scripts, sources
 
 
 class Screen(unittest.TestCase):
@@ -13,7 +13,7 @@ class Screen(unittest.TestCase):
     def setUp(self):
         self.page = page_of(self.name)
         self.all = list(blocks(self.page))
-        self.data = [b["componentProps"]["data"] for b in self.all if b["componentName"] == "Repeater"]
+        self.data = sources(self.all)
         self.resources = {r["resource_name"]: (r["url"], r.get("params")) for r in self.page["resources"]}
 
     def button(self, label):
@@ -23,6 +23,11 @@ class Screen(unittest.TestCase):
 
 class TestToday(Screen):
     name = "plm-manager-home"
+
+    def opens(self, path, field):
+        script = "'/plm/%s/' + encodeURIComponent(item.%s)" % (path, field)
+        return [b for b in self.all
+                if script in str(b.get("componentEvents", {}).get("click", {}).get("script"))]
 
     def test_shows_what_only_a_manager_can_move(self):
         self.assertEqual(self.resources["today"][0], "chatnext_plm.api.manager.get_today")
@@ -35,16 +40,18 @@ class TestToday(Screen):
                                   for k in ("ready", "stuck", "failed_syncs")])
 
     def test_a_ready_change_opens_the_release_screen(self):
-        script = self.button("Check and release")["componentEvents"]["click"]["script"]
-        self.assertIn("'/plm/release/' + encodeURIComponent(dataItem.name)", script)
+        button = self.button("Check and release")
+        self.assertEqual(button["visibilityCondition"], "today.data?.ready?.length")
+        self.assertIn("'/plm/release/' + encodeURIComponent(today.data.ready[0].name)",
+                      button["componentEvents"]["click"]["script"])
+        self.assertTrue(self.opens("release", "name"))
 
     def test_a_change_request_opens(self):
-        script = self.button("Open request")["componentEvents"]["click"]["script"]
-        self.assertIn("plm-ecr", script)
+        self.assertTrue(self.opens("request", "name"))
 
     def test_a_submitted_part_or_bom_opens(self):
-        self.assertIn("PLM Item Revision", self.button("Open part")["visibilityCondition"])
-        self.assertIn("PLM BOM", self.button("Open BOM")["visibilityCondition"])
+        self.assertTrue(self.opens("part", "part"))
+        self.assertNotIn("/desk/plm-bom", self.data)
 
 
 class TestRelease(Screen):

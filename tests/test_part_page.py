@@ -4,7 +4,7 @@
 import unittest
 
 from chatnext_plm.logic import persona
-from tests.test_studio_app import blocks, pages, scripts
+from tests.test_studio_app import blocks, pages, scripts, sources
 
 
 def page_of(name):
@@ -18,8 +18,7 @@ class TestPartPage(unittest.TestCase):
         self.conditions = [b.get("visibilityCondition", "") for b in self.all]
         self.texts = " ".join(b["componentProps"]["text"] for b in self.all
                               if b["componentName"] == "TextBlock")
-        self.data = " ".join(b["componentProps"]["data"] for b in self.all
-                             if b["componentName"] == "Repeater")
+        self.data = " ".join(sources(self.all))
 
     def test_it_reads_the_revision_named_in_the_address(self):
         self.assertEqual(self.page["route"], "/part/:name")
@@ -60,9 +59,9 @@ class TestPartPage(unittest.TestCase):
         self.assertIn("'/plm/part/' + encodeURIComponent(dataItem.parent)", found)
 
     def test_persona_pages_open_parts_here(self):
-        for key, field in (("viewer", "name"), ("engineer", "name")):
+        for key, row in (("viewer", "dataItem"), ("engineer", "item")):  # cards, then a table
             found = " ".join(scripts(page_of(persona.BY_KEY[key].home_page)))
-            self.assertIn("'/plm/part/' + encodeURIComponent(dataItem.%s)" % field, found, key)
+            self.assertIn("'/plm/part/' + encodeURIComponent(%s.name)" % row, found, key)
             self.assertNotIn("'/desk/plm-item-revision/'", found, key)
 
 
