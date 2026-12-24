@@ -28,5 +28,28 @@ class TestImpactVisibility(unittest.TestCase):
                           if p["permlevel"] == 1 and p.get("write")], [])
 
 
+
+class TestImpactStaysOutOfHistory(unittest.TestCase):
+    """Frappe returns a record's Version rows without field-level filtering."""
+
+    def version(self, doctype):
+        from chatnext_plm.logic import history
+
+        data = {"changed": [["impact_summary", None, "Open work orders: 1"],
+                            ["state", "Draft", "In Approval"]], "added": []}
+        return json.loads(history.without_private_changes(doctype, json.dumps(data)))
+
+    def test_the_figures_are_dropped_and_other_changes_kept(self):
+        self.assertEqual(self.version("PLM ECO")["changed"], [["state", "Draft", "In Approval"]])
+
+    def test_other_doctypes_are_left_alone(self):
+        self.assertEqual(len(self.version("PLM BOM")["changed"]), 2)
+
+    def test_the_hook_is_registered(self):
+        from chatnext_plm import hooks
+
+        self.assertEqual(hooks.doc_events["Version"]["before_insert"],
+                         "chatnext_plm.integration.guards.version_before_insert")
+
 if __name__ == "__main__":
     unittest.main()
