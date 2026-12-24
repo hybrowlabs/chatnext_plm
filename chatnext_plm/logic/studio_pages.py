@@ -1777,6 +1777,8 @@ class _Page:
             self.block("header", children=header, mobileStyles={"padding": "8px 12px"}, styles={
                 "display": "flex", "flexDirection": "row", "justifyContent": "space-between",
                 "alignItems": "center", "gap": "8px", "width": "100%", "minHeight": "48px",
+                # Actions that wrap on a phone need the height; the scrolling column must not take it.
+                "flexShrink": 0,
                 "padding": "8px 20px", "borderStyle": "solid", "borderWidth": "0px 0px 1px 0px",
                 "borderColor": "var(--outline-gray-1)"}),
             self.box(body, gap="24px", extra=narrow, maxWidth="1200px", margin="0 auto",
