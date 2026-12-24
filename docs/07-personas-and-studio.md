@@ -80,7 +80,7 @@ No-code: cards, lists, quick-action buttons that open forms. API: `chatnext_plm.
 ```
 Flow: open Stuck ECOs -> reassign or force-obsolete -> check sync failures -> retry.
 Reads: PLM ECO, PLM ECO Approval, PLM Sync Log, all revisions/BOMs. Writes: PLM ECO Type, ECO reassignments, force-obsolete transition.
-Actions: Reassign approver, Force Obsolete, Retry sync. No-code: cards and charts (Number Card / Dashboard Chart on PLM ECO). API: `chatnext_plm.api.manager.get_stuck_ecos` (each with the days waited and whom it waits on: the pending approvers, or the release), `reassign_approver`.
+Actions: Reassign approver, Force Obsolete, Retry sync. No-code: cards and charts (Number Card / Dashboard Chart on PLM ECO). API: `chatnext_plm.api.manager.get_stuck_ecos` (each with the days waited and whom it waits on: the pending approvers, or the release), `reassign_approver`. For the custom screens of docs/12 (no pages use them yet): `get_release_lists`, `get_release_preview`, `get_eligible_approvers`, `get_schedule`, `get_release_sync` (retry is `admin.retry_sync`).
 
 ## 3. ECO approver / reviewer
 

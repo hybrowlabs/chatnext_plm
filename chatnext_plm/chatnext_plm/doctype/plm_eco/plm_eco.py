@@ -175,22 +175,26 @@ class PLMECO(Document):
 				row.decided_on = now_datetime()
 		self.state = new_state
 
-	def _check_release(self):
+	def release_check(self, state=None):
+		"""Why a release would be refused, and what it would change. Writes nothing."""
 		eco_type = frappe.db.get_value(
 			"PLM ECO Type", self.eco_type, "requires_impact_analysis"
 		)
 		problems = eco_logic.release_blockers(
-			eco_logic.APPROVED,
+			state or self.state,
 			[r.as_dict() for r in self.approvals],
 			[r.as_dict() for r in self.affected_items],
 			requires_impact=bool(eco_type),
 			impact_summary=self.impact_summary,
 		)
+		_rows, plan = self._release_plan()
+		return problems + plan["errors"], plan
+
+	def _check_release(self):
+		# The state already says Released here; the transition was checked before.
+		problems, _plan = self.release_check(eco_logic.APPROVED)
 		if problems:
 			frappe.throw("<br>".join(problems), title=_("Cannot release"))
-		_rows, plan = self._release_plan()
-		if plan["errors"]:
-			frappe.throw("<br>".join(plan["errors"]), title=_("Cannot release"))
 		self.released_on = now_datetime()
 
 	def on_trash(self):

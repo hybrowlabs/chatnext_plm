@@ -111,6 +111,15 @@ class TestRelease(ECOControllerCase):
         self.assertEqual(self.state_of("PLM Item Revision", "P-B"), "Draft")
         self.assertEqual(self.released, [])
 
+    def test_release_check_reports_without_changing_anything(self):
+        doc = self.eco(state="In Approval", decision="Pending")
+        problems, plan = doc.release_check()
+        self.assertIn("ECO is In Approval, not Approved", problems)
+        self.assertIn("Not all approvals are Approved", problems)
+        self.assertEqual(plan["revisions"]["P-B"], "Released")
+        self.assertEqual(self.state_of("PLM Item Revision", "P-B"), "Draft")
+        self.assertIsNone(doc.released_on)
+
     def test_an_unapproved_eco_cannot_be_released(self):
         for state in ("Draft", "In Approval", "Rejected", "Cancelled"):
             self.eco(state=state)

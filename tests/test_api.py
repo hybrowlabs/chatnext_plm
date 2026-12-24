@@ -186,6 +186,79 @@ class TestManagerApi(FrappeTest):
         waiting = {r["name"]: r["waiting_on"] for r in self.api.get_stuck_ecos()}
         self.assertEqual(waiting, {"E1": "ann@example.com, PLM Quality Manager", "E2": "release", "E3": ""})
 
+    def test_release_lists_split_approved_from_waiting(self):
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "ok", "state": "Approved"}, {"name": "sub", "state": "Submitted"},
+            {"name": "review", "state": "In Approval"}, {"name": "draft", "state": "Draft"}]
+        lists = self.api.get_release_lists()
+        self.assertEqual([e.name for e in lists["ready"]], ["ok"])
+        self.assertEqual([e.name for e in lists["in_review"]], ["sub", "review"])
+
+    def test_release_preview_lists_effects_and_problems(self):
+        eco = Row(name="E1", state="Approved", effective_date=None, impact_summary="2 orders",
+                  affected_items=[Row(bom_from="B-A", bom_to="B-B"), Row(bom_from="B-C", bom_to="B-C"),
+                                  Row(bom_from="B-D", bom_to=None)],
+                  check_permission=lambda ptype: None,
+                  release_check=lambda state=None: (
+                      ["No"], {"revisions": {"P-B": "Released", "P-A": "Obsolete"}}))
+        self.frappe.get_doc = lambda doctype, name: eco
+        preview = self.api.get_release_preview("E1")
+        self.assertEqual(preview["problems"], ["No"])
+        self.assertEqual(preview["revisions"], [
+            {"name": "P-B", "new_state": "Released"}, {"name": "P-A", "new_state": "Obsolete"}])
+        self.assertEqual(preview["boms"], [{"release": "B-B", "replaces": "B-A"},
+                                           {"release": "B-C", "replaces": None}])
+        self.assertEqual(preview["impact_summary"], "2 orders")
+
+    def test_eligible_approvers_are_those_who_could_decide(self):
+        def has(user, role):
+            return {"parent": user, "role": role, "parenttype": "User"}
+
+        self.row.update(user="now@example.com", approver_role="Toolmaker")
+        self.frappe.tables["PLM ECO"][0].update(owner="author@example.com")
+        users = ("good", "now", "author", "off", "nodecide", "other")
+        self.frappe.tables["User"] = [
+            {"name": u + "@example.com", "enabled": u != "off", "full_name": u.title()} for u in users]
+        self.frappe.tables["Has Role"] = [
+            has(u + "@example.com", role) for u in users for role in ("Toolmaker", "PLM Approver")
+            if not (u == "nodecide" and role == "PLM Approver") and not (u == "other" and role == "Toolmaker")]
+        self.assertEqual(self.api.get_eligible_approvers("E1", "r1"),
+                         [{"user": "good@example.com", "full_name": "Good"}])
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.get_eligible_approvers("E1", "nope")
+
+    def test_schedule_runs_from_submission_to_release_or_effective_date(self):
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "done", "creation": "2026-01-01 09:00:00", "submitted_on": "2026-01-02 09:00:00",
+             "released_on": "2026-01-09 09:00:00", "effective_date": "2026-02-01"},
+            {"name": "planned", "creation": "2026-01-03 09:00:00", "effective_date": "2026-02-01"},
+            {"name": "open", "creation": "2026-01-04 09:00:00"}]
+        dates = {e.name: (e.start, e.end) for e in self.api.get_schedule()}
+        self.assertEqual(dates, {"done": ("2026-01-02", "2026-01-09"),
+                                 "planned": ("2026-01-03", "2026-02-01"),
+                                 "open": ("2026-01-04", None)})
+
+    def test_release_sync_shows_each_released_record(self):
+        self.frappe.tables["PLM ECO"][0]["affected_items"] = [
+            Row(item_revision_to="P-B", bom_to="B-B"), Row(item_revision_to="Q-B", bom_to=None)]
+        self.frappe.tables.update({
+            "PLM Item Revision": [
+                {"name": "P-B", "sync_status": "Synced", "erpnext_item": "P"},
+                {"name": "Q-B", "sync_status": "Failed", "sync_error": "no group"}],
+            "PLM BOM": [{"name": "B-B", "sync_status": "Queued"}]})
+        rows = self.api.get_release_sync("E1")
+        self.assertEqual([(r["name"], r["sync_status"], r["target"], r["can_retry"]) for r in rows], [
+            ("P-B", "Synced", "P", False), ("Q-B", "Failed", None, True), ("B-B", "Queued", None, False)])
+
+    def test_manager_screens_are_closed_to_others(self):
+        self.frappe.roles = ["PLM Viewer"]
+        for call in (self.api.get_release_lists, self.api.get_schedule,
+                     lambda: self.api.get_release_preview("E1"),
+                     lambda: self.api.get_eligible_approvers("E1", "r1"),
+                     lambda: self.api.get_release_sync("E1")):
+            with self.assertRaises(self.frappe.PermissionError):
+                call()
+
     def test_reassigns_to_a_holder_of_the_role(self):
         self.api.reassign_approver("E1", "r1", "good@example.com")
         self.assertEqual(self.row.user, "good@example.com")
