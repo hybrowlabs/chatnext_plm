@@ -408,7 +408,7 @@
               "click": {
                "action": "Run Script",
                "event": "click",
-               "script": "call('chatnext_plm.api.engineer.add_document', {item_revision: route.params.name, title: title.value, doc_type: doc_type.value, usage: usage.value}).then((name) => { window.location.assign('/plm/document/' + encodeURIComponent(name)) }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+               "script": "if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.engineer.add_document', {item_revision: route.params.name, title: title.value, doc_type: doc_type.value, usage: usage.value}).then((name) => { window.location.assign('/plm/document/' + encodeURIComponent(name)) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
               }
              },
              "componentId": "Button-8",
@@ -501,6 +501,13 @@
   {
    "doctype": "Studio Page Variable",
    "idx": 4,
+   "initial_value": "\"\"",
+   "variable_name": "saving",
+   "variable_type": "String"
+  },
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 5,
    "initial_value": "\"\"",
    "variable_name": "mini",
    "variable_type": "String"

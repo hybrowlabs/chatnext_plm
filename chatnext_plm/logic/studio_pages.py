@@ -398,11 +398,18 @@ SPECS = {
 }
 
 
-CREATE_PART = (
+def _once(script, done):
+    """Run a create call, ignoring further taps until it is refused; success leaves the page."""
+    return ("if (!saving.value) { saving.value = '1'; %s.then(%s)"
+            ".catch((e) => { saving.value = ''; "
+            "toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }" % (script, done))
+
+
+CREATE_PART = _once(
     "call('%sengineer.save_part', {values: {part_number: part_number.value, title: title.value, "
     "stock_uom: stock_uom.value, item_group: item_group.value, description: description.value}})"
-    ".then((name) => { window.location.assign('/%s/part/' + encodeURIComponent(name)) })"
-    ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))" % (API, APP))
+    % API,
+    "(name) => { window.location.assign('/%s/part/' + encodeURIComponent(name)) }" % APP)
 
 
 def _found_parts():
@@ -478,11 +485,10 @@ def _document_call(method):
             % (API, method))
 
 
-ADD_DOCUMENT = (
+ADD_DOCUMENT = _once(
     "call('%sengineer.add_document', {item_revision: route.params.name, title: title.value, "
-    "doc_type: doc_type.value, usage: usage.value})"
-    ".then((name) => { window.location.assign('/%s/document/' + encodeURIComponent(name)) })"
-    ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))" % (API, APP))
+    "doc_type: doc_type.value, usage: usage.value})" % API,
+    "(name) => { window.location.assign('/%s/document/' + encodeURIComponent(name)) }" % APP)
 DOCUMENT_TYPES = ("Drawing", "Specification", "Procedure", "Other")
 
 
@@ -1276,7 +1282,7 @@ def _new_part_record():
         "New part", "plm-new-part", "/new-part", blocks,
         {"options": ("engineer.get_new_part_options", None)},
         [(name, "String", "Nos" if name == "stock_uom" else "")
-         for name in ("title", "part_number", "stock_uom", "item_group", "description")])
+         for name in ("title", "part_number", "stock_uom", "item_group", "description", "saving")])
 
 
 def _bom_editor_record():
@@ -1316,7 +1322,7 @@ def _add_document_record():
     return _record(
         "Add document", "plm-add-document", "/add-document/:name", blocks, {},
         [("title", "String", ""), ("doc_type", "String", DOCUMENT_TYPES[0]),
-         ("usage", "String", "Primary")])
+         ("usage", "String", "Primary"), ("saving", "String", "")])
 
 
 def _change_record():
