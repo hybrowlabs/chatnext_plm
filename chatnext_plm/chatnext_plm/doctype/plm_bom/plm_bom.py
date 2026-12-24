@@ -18,6 +18,11 @@ class PLMBOM(Document):
 		self._check_cycle()
 		self._check_state()
 
+	def on_update(self):
+		before = self.get_doc_before_save()
+		if self.state == "Released" and before and before.state != "Released":
+			bom_data.retire_replaced_boms(self.item_revision)
+
 	def _line_dicts(self):
 		return [l.as_dict() for l in self.lines]
 
