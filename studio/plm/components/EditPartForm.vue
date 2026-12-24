@@ -33,7 +33,8 @@ onMounted(async () => {
 		form.item_group = found.part.item_group || ""
 		form.description = loaded
 		units.value = options.units
-		groups.value = ["", ...options.item_groups]
+		// An empty string is dropped from a select, and a chosen group could not be cleared.
+		groups.value = [{ label: "None", value: "" }, ...options.item_groups]
 		ready.value = true
 	} catch (e) {
 		show(e)

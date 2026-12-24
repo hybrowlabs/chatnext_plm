@@ -486,6 +486,23 @@ ADD_DOCUMENT = (
 DOCUMENT_TYPES = ("Drawing", "Specification", "Procedure", "Other")
 
 
+FAILED = "toast.error(e.messages?.[0] || 'That did not work. Try again.')"
+# Nothing brings a revision back from these.
+PART_ACTION = (
+    "if (!['Cancel', 'Obsolete'].includes(dataItem.action) || "
+    "window.confirm(dataItem.action + ' this revision? This cannot be undone.')) { "
+    "call('%sengineer.apply_part_action', {name: route.params.name, action: dataItem.action})"
+    ".then(() => part.reload()).catch((e) => %s) }" % (API, FAILED))
+NEW_REVISION = (
+    "call('chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision.new_revision', "
+    "{source: route.params.name})"
+    ".then((name) => { window.location.assign('/%s/part/' + encodeURIComponent(name)) })"
+    ".catch((e) => %s)" % (APP, FAILED))
+COPY_BOM = (
+    "call('chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom.copy_previous', "
+    "{item_revision: route.params.name}).then(() => bom.reload()).catch((e) => %s)" % FAILED)
+
+
 def _raise_change(submit):
     return ("if (!title.value.trim() || !eco_type.value || !reason.value.trim()) "
             "{ toast.error('Give a title, a change type and a reason') } else { "
@@ -820,7 +837,10 @@ class _Page:
             self.field("TextInput", "add_qty", type="number", size="lg"),
             self.listing(_components()),
         ], extra={"visibilityCondition": EDITABLE})
-        return [back, head, locked, self.listing(_bom_lines()), quantity, add]
+        copy = self.box(
+            [self.button("Copy previous BOM", "outline", COPY_BOM)], direction="row",
+            extra={"visibilityCondition": "bom.fetched && !bom.data?.name && bom.data?.previous"})
+        return [back, head, locked, copy, self.listing(_bom_lines()), quantity, add]
 
     def document_body(self):
         back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
@@ -1002,7 +1022,15 @@ class _Page:
                         _page_url("add-document", "route.params.name"),
                         visibilityCondition="part.data?.can_raise_change"),
         ], direction="row", flexWrap="wrap")
-        return [actions, failed, head, self.tabs("tab", PART_TABS)] + sections
+        moves = self.repeater("part.data?.actions?.map((a) => ({ action: a }))", "action",
+                              self.button("{{ dataItem.action }}", "outline", PART_ACTION),
+                              visibilityCondition="part.data?.actions?.length")
+        moves["baseStyles"].update(flexDirection="row", flexWrap="wrap")
+        revise = self.box([self.button("New revision", "solid", NEW_REVISION,
+                                       visibilityCondition="part.data?.can_revise")],
+                          direction="row")
+        return [actions, failed, head, moves, revise,
+                self.tabs("tab", PART_TABS)] + sections
 
     def release_body(self):
         actions = self.box([

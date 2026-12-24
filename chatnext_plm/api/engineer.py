@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 
-from chatnext_plm.api.guard import require_names, require_roles, session_user
+from chatnext_plm.api.guard import SUPERVISORS, require_names, require_roles, session_user
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import bom as bom_logic
@@ -146,7 +146,33 @@ def get_part(name):
     can_raise = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
     return {"part": part, "can_raise_change": can_raise,
             "is_engineer": bool(set(ROLES) & set(frappe.get_roles())), "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
-            "history": revision_diff.order_history(history)}
+            "history": revision_diff.order_history(history),
+            "actions": _part_actions(doc), "can_revise": _can_revise(doc, history)}
+
+
+def _part_actions(doc):
+    """Workflow actions on this revision that the caller may take."""
+    if not persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS):
+        return []
+    from frappe.model.workflow import get_transitions
+
+    return list(dict.fromkeys(t["action"] for t in get_transitions(doc)))
+
+
+def _can_revise(doc, history):
+    allowed, _reason = revision_diff.can_start_new_revision(doc.state, [r["state"] for r in history])
+    return bool(allowed and persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS)
+                and frappe.has_permission("PLM Item Revision", "create"))
+
+
+@frappe.whitelist()
+def apply_part_action(name, action):
+    """Move a revision along its workflow, which decides who may do what."""
+    require_roles(*ROLES)
+    require_names(name, action)
+    from frappe.model.workflow import apply_workflow
+
+    apply_workflow(frappe.get_doc("PLM Item Revision", name), action)
 
 
 @frappe.whitelist()

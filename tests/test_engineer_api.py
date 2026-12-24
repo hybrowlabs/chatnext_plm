@@ -43,6 +43,7 @@ class TestEngineerApi(FrappeTest):
         frappe.utils.cint = lambda value: int(value or 0)
         workflow = types.ModuleType("frappe.model.workflow")
         workflow.apply_workflow = lambda doc, action: self.actions.append((doc.name, action)) or doc
+        workflow.get_transitions = lambda doc: []
         sys.modules.update({"frappe.model": types.ModuleType("frappe.model"), "frappe.model.workflow": workflow})
         frappe.tables.update({
             "PLM Item Revision": [
