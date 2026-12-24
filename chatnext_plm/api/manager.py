@@ -118,6 +118,23 @@ def _waiting_change_requests():
 
 
 @frappe.whitelist()
+def get_request(name):
+    """One change request, with the workflow actions the caller may take on it now."""
+    require_roles(*ROLES, "PLM Quality Manager")
+    from frappe.model.workflow import get_transitions
+
+    doc = frappe.get_doc("PLM ECR", name)
+    doc.check_permission("read")
+    own = doc.owner == session_user()
+    fields = ("name", "title", "state", "severity", "source_type", "source_ref_doctype",
+              "source_ref_name", "problem_statement", "proposed_solution", "linked_eco")
+    return dict({f: doc.get(f) for f in fields},
+                by=_names([doc.owner]).get(doc.owner),
+                actions=[t["action"] for t in get_transitions(doc)
+                         if t.get("allow_self_approval") or not own])
+
+
+@frappe.whitelist()
 def get_today():
     """What only a Manager can move."""
     require_roles(*ROLES)

@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-21 00:00:00.000000"
+MODIFIED = "2027-01-22 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -264,7 +264,7 @@ SPECS = {
                         "name", "{{ dataItem.title }}",
                         "{{ dataItem.next }} · {{ dataItem.severity }} · by {{ dataItem.by }}",
                         "No change request is waiting",
-                        buttons=[("Open request", "ghost", _go("plm-ecr", "name"), None)]),
+                        buttons=[("Open request", "ghost", _page_url("request", "dataItem.name"), None)]),
                _listing("stuck", "Waiting too long", "stuck.data", "name", "{{ dataItem.title }}",
                         "{{ dataItem.state }} · {{ dataItem.days_waiting }} days"
                         "{{ dataItem.waiting_on ? ' · waiting on ' + dataItem.waiting_on : '' }}",
@@ -427,6 +427,28 @@ RETRY_RELEASE = ("call('chatnext_plm.sync_jobs.retry_sync', "
                  "{doctype: dataItem.doctype, name: dataItem.name})"
                  ".then(() => { toast.success('Retry started'); sync.reload() })"
                  ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))")
+
+
+def _move_request(action):
+    """Script taking one workflow action on the request the page shows, after a confirmation."""
+    return ("if (window.confirm('%s this change request?')) "
+            "{ call('frappe.model.workflow.apply_workflow', "
+            "{doc: {doctype: 'PLM ECR', name: route.params.name}, action: '%s'})"
+            ".then(() => { toast.success('Done'); request.reload() })"
+            ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+            % (action, action))
+
+
+REJECT_REQUEST = (
+    "if (!reason.value.trim()) { toast.error('Give a reason for the rejection') } else { "
+    "call('chatnext_plm.chatnext_plm.doctype.plm_ecr.plm_ecr.reject', "
+    "{name: route.params.name, reason: reason.value})"
+    ".then(() => { toast.success('Rejected'); reason.value = ''; request.reload() })"
+    ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }")
+
+
+def _can(action):
+    return "request.data?.actions?.includes('%s')" % action
 
 
 def _day(field, label):
@@ -730,6 +752,48 @@ class _Page:
         for listing in (items, approvals):  # one message is enough when the change does not load
             listing["visibilityCondition"] = "!change.error"
         return [actions, failed, head, items, approvals]
+
+    def request_body(self):
+        def fact(text, condition, size="text-sm", color=MUTED):
+            return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
+                             visibilityCondition=condition)
+
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        failed = self.load_error(
+            "request", "Could not load this request. It may not exist, or you may not see it.")
+        head = self.box([
+            fact("{{ request.data?.title }}", "request.data", "text-lg", INK),
+            self.block("Badge", {"label": "{{ request.data?.state }}", "variant": "subtle",
+                                 "theme": "{{ request.data?.state === 'Rejected' ? 'red' : "
+                                          "request.data?.state === 'Approved' ? 'green' : "
+                                          "'blue' }}"},
+                       visibilityCondition="request.data"),
+            fact("{{ request.data?.severity }} severity · {{ request.data?.source_type }} · "
+                 "by {{ request.data?.by }}", "request.data"),
+            fact("About {{ request.data?.source_ref_doctype }} "
+                 "{{ request.data?.source_ref_name }}", "request.data?.source_ref_name"),
+        ], gap="4px", alignItems="flex-start")
+        sections = [self.box(
+            [self.text(label, "text-lg", styles={"fontWeight": "600"}),
+             fact("{{ request.data?.%s }}" % field, "request.data?.%s" % field, "text-base", INK)],
+            extra={"visibilityCondition": "request.data?.%s" % field})
+            for label, field in (("Problem", "problem_statement"),
+                                 ("Proposed solution", "proposed_solution"))]
+        change = self.button("Open the change order", "outline",
+                             _page_url("change", "request.data.linked_eco"),
+                             visibilityCondition="request.data?.linked_eco")
+        reject = self.box([
+            self.field("Textarea", "reason", placeholder="Why is it rejected?"),
+            self.box([self.button("Reject", "subtle", REJECT_REQUEST)], direction="row"),
+        ], extra={"visibilityCondition": _can("Reject")})
+        return [back, failed, head, *sections, change, reject]
+
+    def request_actions(self):
+        """The header buttons of a change request; the main one is solid."""
+        return [self.button(action, variant, _move_request(action),
+                            visibilityCondition=_can(action))
+                for action, variant in (("Return to Draft", "outline"),
+                                        ("Submit for Review", "solid"), ("Approve", "solid"))]
 
     def differences(self):
         """BOM line and document differences of one affected item."""
@@ -1060,6 +1124,16 @@ def _review_record():
         [("comment", "String", "")])
 
 
+def _request_record():
+    page = _Page()
+    blocks = page.shell("manager", "Change request", "What is asked for, and your decision.",
+                        page.request_body(), page.request_actions())
+    return _record(
+        "Request", "plm-request", "/request/:name", blocks,
+        {"request": ("manager.get_request", {"name": "{{ route.params.name }}"})},
+        [("reason", "String", "")])
+
+
 def _new_change_record():
     page = _Page()
     blocks = page.shell("engineer", "Raise change", "Say what has to change and why.",
@@ -1138,7 +1212,8 @@ def files():
     records = {"studio/%s/%s.json" % (APP, APP): app}
     for page in [_page_record(who) for who in persona.PERSONAS] + [
             _part_record(), _release_record(), _review_record(),
-            _new_change_record(), _change_record()] + [
+            _new_change_record(), _change_record(),
+            _request_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}

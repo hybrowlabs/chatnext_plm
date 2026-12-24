@@ -40,7 +40,7 @@ class TestToday(Screen):
 
     def test_a_change_request_opens(self):
         script = self.button("Open request")["componentEvents"]["click"]["script"]
-        self.assertIn("plm-ecr", script)
+        self.assertIn("'/plm/request/' + encodeURIComponent(dataItem.name)", script)
 
     def test_a_submitted_part_or_bom_opens(self):
         self.assertIn("PLM Item Revision", self.button("Open part")["visibilityCondition"])

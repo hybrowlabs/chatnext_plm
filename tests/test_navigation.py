@@ -29,7 +29,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 self.assertEqual(len(menu), 1)
                 button = menu[0]["children"][0]["children"][1]
                 # A screen reached from a persona's home keeps that persona marked.
-                current = {k: "manager" for k in ("release", "stuck", "schedule", "sync")}
+                current = {k: "manager" for k in ("release", "stuck", "schedule", "sync", "request")}
                 current["review"] = "approver"
                 current.update({"change": "engineer", "new-change": "engineer"})
                 current = current.get(key, key)
