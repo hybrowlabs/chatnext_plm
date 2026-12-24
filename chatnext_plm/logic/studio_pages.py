@@ -284,7 +284,8 @@ SPECS = {
         heading="My work",
         hint="Drafts, check-outs and change orders that are yours",
         resources={"work": ("engineer.get_workbench", None)},
-        actions=[_new("New part", "plm-item-revision")],
+        actions=[("New part", "window.location.assign('/%s/new-part')" % APP),
+                 ("Find a part", "window.location.assign('/%s/parts')" % APP)],
         cards=[_card("Draft revisions", "work", "work.data?.drafts?.length"),
                _card("Checked out by you", "work", "work.data?.checked_out?.length"),
                _card("Change orders open", "work", "work.data?.ecos?.length")],
@@ -395,6 +396,27 @@ SPECS = {
                         RELEASED_LINE,
                         "No released part matches", PART)]),
 }
+
+
+CREATE_PART = (
+    "call('%sengineer.save_part', {values: {part_number: part_number.value, title: title.value, "
+    "stock_uom: stock_uom.value, item_group: item_group.value, description: description.value}})"
+    ".then((name) => { window.location.assign('/%s/part/' + encodeURIComponent(name)) })"
+    ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))" % (API, APP))
+
+
+def _found_parts():
+    return _table(
+        "parts", "Parts", "parts.data",
+        [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
+                                  _open_part("name"))]),
+         ("Rev", "3rem", [_cell("text", "{{ dataItem.revision }}")]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
+         ("Unit", "4rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
+         ("Released", "7rem", [_cell(
+             "text", "{{ dataItem.released_on ? String(dataItem.released_on).slice(0, 10) "
+                     ": 'Not yet' }}")])],
+        "No part matches")
 
 
 def _raise_change(submit):
@@ -689,6 +711,24 @@ class _Page:
         failed = self.load_error("options",
                                  "Could not load this part. It may not exist, or you may not see it.")
         return [back, failed, head, already, frozen, untyped, form]
+
+    def new_part_body(self):
+        def labelled(label, component, variable, **props):
+            return [self.text(label, "text-sm", MUTED), self.field(component, variable, **props)]
+
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        form = self.box([
+            *labelled("Title", "TextInput", "title", size="lg"),
+            *labelled("Part number (leave empty to number it for you)", "TextInput",
+                      "part_number", size="lg"),
+            *labelled("Unit", "Select", "stock_uom", options="{{ options.data?.units || [] }}"),
+            *labelled("Item group (optional)", "Select", "item_group",
+                      options="{{ options.data?.item_groups || [] }}"),
+            *labelled("Description (optional)", "Textarea", "description"),
+            self.box([self.button("Create part", "solid", CREATE_PART)], direction="row"),
+        ])
+        failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
+        return [back, failed, form]
 
     def change_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -1071,6 +1111,28 @@ def _new_change_record():
         [(name, "String", "") for name in ("title", "eco_type", "reason", "effective_date")])
 
 
+def _parts_record():
+    page = _Page()
+    search = page.field("TextInput", "search", placeholder="Search by part number or title",
+                        size="lg")
+    blocks = page.shell("engineer", "Parts", "Search by number or title, drafts included.",
+                        [search, page.listing(_found_parts())])
+    return _record(
+        "Parts", "plm-parts", "/parts", blocks,
+        {"parts": ("engineer.search_parts", {"text": "{{ search }}"})}, [("search", "String", "")])
+
+
+def _new_part_record():
+    page = _Page()
+    blocks = page.shell("engineer", "New part", "It starts as a Draft, revision A.",
+                        page.new_part_body())
+    return _record(
+        "New part", "plm-new-part", "/new-part", blocks,
+        {"options": ("engineer.get_new_part_options", None)},
+        [(name, "String", "Nos" if name == "stock_uom" else "")
+         for name in ("title", "part_number", "stock_uom", "item_group", "description")])
+
+
 def _change_record():
     page = _Page()
     blocks = page.shell("engineer", "Change", "Where it is and who has decided.",
@@ -1138,7 +1200,7 @@ def files():
     records = {"studio/%s/%s.json" % (APP, APP): app}
     for page in [_page_record(who) for who in persona.PERSONAS] + [
             _part_record(), _release_record(), _review_record(),
-            _new_change_record(), _change_record()] + [
+            _new_change_record(), _change_record(), _parts_record(), _new_part_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}
