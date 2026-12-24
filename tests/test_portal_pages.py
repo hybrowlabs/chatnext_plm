@@ -8,7 +8,7 @@ import json
 import re
 import unittest
 
-from chatnext_plm.logic import persona, studio_pages
+from chatnext_plm.logic import persona
 from tests.fake_frappe import FrappeTest
 from tests.test_studio_app import blocks, pages, scripts
 
@@ -65,11 +65,6 @@ class TestPhoneLayout(unittest.TestCase):
     def test_every_page_tightens_its_gutters_on_a_phone(self):
         for page in pages().values():
             self.assertTrue([b for b in blocks(page) if b.get("mobileStyles")], page["page_name"])
-
-    def test_every_page_says_what_it_is_for(self):
-        for who in persona.PERSONAS:
-            texts = [b["componentProps"]["text"] for b in named(page_of(who.key), "TextBlock")]
-            self.assertIn(studio_pages.SPECS[who.key]["hint"], texts, who.key)
 
 
 class TestQuickActions(unittest.TestCase):
@@ -183,8 +178,8 @@ class TestSupplierHome(unittest.TestCase):
         (table,) = named(page, "List")
         heads = [c["children"][0]["componentProps"]["text"] for c in table["children"][0]["children"]]
         self.assertEqual(heads, ["Part", "Rev", "State", "Shared"])
-        self.assertIn("a.acknowledged - b.acknowledged", table["children"][1]["componentProps"]["items"])
-        self.assertIn("picked.value = parts.data?.find((p) => !p.acknowledged).name", scripts(page))
+        self.assertIn("b.to_confirm - a.to_confirm", table["children"][1]["componentProps"]["items"])
+        self.assertIn("picked.value = parts.data?.find((p) => p.to_confirm).name", scripts(page))
 
 
 class TestSupplierPartScreen(unittest.TestCase):
@@ -204,6 +199,14 @@ class TestSupplierPartScreen(unittest.TestCase):
         confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")
                    if "supplier.acknowledge" in b["componentEvents"]["click"]["script"]]
         self.assertEqual(confirm, ["Confirm I have rev {{ dataItem.revision }}"])
+
+    def test_a_part_with_no_file_says_so_and_is_not_asked_about(self):
+        button = next(b for b in named(self.page, "Button")
+                      if "supplier.acknowledge" in b["componentEvents"]["click"]["script"])
+        self.assertEqual(button["visibilityCondition"], "dataItem.to_confirm")
+        said = [str(b["componentProps"]) for b in blocks(self.page) if "componentProps" in b]
+        self.assertTrue([x for x in said if "There is no file for this revision yet." in x])
+        self.assertTrue([x for x in said if "No file yet" in x])
 
     def test_files_show_type_and_size_and_a_failed_list_can_be_retried(self):
         self.assertTrue([x for x in labels(self.page) if "dataItem.info" in x])
@@ -246,10 +249,9 @@ class TestCardText(unittest.TestCase):
         return [b["componentProps"]["text"] for b in named(page_of(key), "TextBlock")]
 
     def test_release_dates_are_shown_without_the_time(self):
-        shown = [t for t in self.texts("supplier") if "released_on" in t]
-        self.assertTrue(shown)
-        for text in shown:
-            self.assertIn("String(dataItem.released_on || '').slice(0, 10)", text)
+        shown = self.texts("supplier")
+        self.assertIn("{{ dataItem.title }} · released {{ dataItem.released }}", shown)
+        self.assertFalse([t for t in shown if "released_on" in t])
 
 
 class TestRevisionNotice(FrappeTest):

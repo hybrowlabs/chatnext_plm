@@ -75,6 +75,7 @@ def get_shared_parts():
         share = min(mine, key=lambda s: bool(s["acknowledged"]))  # an open one first
         r["share"], r["acknowledged"] = share["name"], share["acknowledged"]
         confirmed = share.get("acknowledged_on") if share["acknowledged"] else None
+        r["released"] = persona.short_date(r.get("released_on"), today)
         r["confirmed_on"] = persona.short_date(confirmed, today) or None
         r["shared_on"] = persona.short_date(share.get("shared_on"), today) or None
         r["previous_revision"] = persona.previous_confirmed_revision(r, revs, shares, user)
@@ -82,6 +83,7 @@ def get_shared_parts():
             {"document": d["name"], "title": d.get("title") or d["name"], "file": _download_path(d),
              "info": _file_info(d)}
             for d in _visible_documents(r["name"])]
+        r["to_confirm"] = int(not share["acknowledged"] and any(d["file"] for d in r["documents"]))
     return allowed
 
 
@@ -121,6 +123,8 @@ def acknowledge(share):
     if (not row or not persona.can_supplier_acknowledge(row, user)
             or frappe.db.get_value("PLM Item Revision", row["item_revision"], "state") != "Released"):
         frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
+    if not any(_download_path(d) for d in _visible_documents(row["item_revision"])):
+        frappe.throw(frappe._("There is no file to confirm for this revision yet."))
     frappe.db.set_value("PLM Supplier Share", share, {"acknowledged": 1, "acknowledged_on": now()})
     from chatnext_plm.chatnext_plm import notifications
 
