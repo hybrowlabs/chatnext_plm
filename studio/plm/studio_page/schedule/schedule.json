@@ -26,9 +26,26 @@
       "height": "100%",
       "maxWidth": "220px",
       "padding": "12px 8px",
-      "width": "auto"
+      "width": "{{ mini ? 'auto' : '220px' }}"
      },
      "children": [
+      {
+       "baseStyles": {
+        "color": "var(--ink-gray-8)",
+        "fontWeight": "600",
+        "padding": "4px 8px 12px"
+       },
+       "componentId": "TextBlock-27",
+       "componentName": "TextBlock",
+       "componentProps": {
+        "fontSize": "text-base",
+        "text": "Chatnext PLM"
+       },
+       "mobileStyles": {
+        "display": "none"
+       },
+       "visibilityCondition": "!mini"
+      },
       {
        "baseStyles": {
         "display": "flex",
@@ -41,25 +58,58 @@
        },
        "children": [
         {
-         "componentEvents": {
-          "click": {
-           "action": "Run Script",
-           "event": "click",
-           "script": "window.location.assign(dataItem.route)"
-          }
+         "baseStyles": {
+          "display": "flex",
+          "flexDirection": "column",
+          "gap": "2px",
+          "width": "100%"
          },
-         "componentId": "Button-21",
-         "componentName": "Button",
-         "componentProps": {
-          "icon": "{{ mini ? dataItem.icon : '' }}",
-          "iconLeft": "{{ mini ? '' : dataItem.icon }}",
-          "label": "{{ dataItem.label }}",
-          "size": "md",
-          "variant": "{{ dataItem.key === 'manager' ? 'subtle' : 'ghost' }}"
-         }
+         "children": [
+          {
+           "baseStyles": {
+            "color": "var(--ink-gray-5)",
+            "padding": "12px 8px 4px"
+           },
+           "componentId": "TextBlock-22",
+           "componentName": "TextBlock",
+           "componentProps": {
+            "fontSize": "text-sm",
+            "text": "{{ dataItem.heading }}"
+           },
+           "mobileStyles": {
+            "display": "none"
+           },
+           "visibilityCondition": "dataItem.heading && !mini"
+          },
+          {
+           "componentEvents": {
+            "click": {
+             "action": "Run Script",
+             "event": "click",
+             "script": "window.location.assign(dataItem.route)"
+            }
+           },
+           "componentId": "Button-21",
+           "componentName": "Button",
+           "componentProps": {
+            "icon": "{{ mini ? dataItem.icon : '' }}",
+            "iconLeft": "{{ mini ? '' : dataItem.icon }}",
+            "label": "{{ dataItem.label }}",
+            "size": "md",
+            "variant": "{{ dataItem.key === 'manager' ? 'subtle' : 'ghost' }}"
+           }
+          }
+         ],
+         "componentId": "div-23",
+         "componentName": "div",
+         "mobileStyles": {
+          "flex": "1 0 auto",
+          "width": "auto"
+         },
+         "originalElement": "div"
         }
        ],
-       "componentId": "Repeater-22",
+       "componentId": "Repeater-24",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -74,7 +124,7 @@
        "baseStyles": {
         "color": "var(--ink-red-5)"
        },
-       "componentId": "TextBlock-23",
+       "componentId": "TextBlock-25",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-sm",
@@ -90,7 +140,7 @@
          "script": "mini.value = mini.value ? '' : '1'"
         }
        },
-       "componentId": "Button-24",
+       "componentId": "Button-26",
        "componentName": "Button",
        "componentProps": {
         "icon": "{{ mini ? 'lucide-panel-left-open' : '' }}",
@@ -104,7 +154,7 @@
        }
       }
      ],
-     "componentId": "div-25",
+     "componentId": "div-28",
      "componentName": "div",
      "mobileStyles": {
       "borderRightWidth": "0px",
@@ -152,55 +202,46 @@
        "children": [
         {
          "baseStyles": {
+          "color": "var(--ink-gray-8)",
+          "fontWeight": "600"
+         },
+         "componentId": "TextBlock-15",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-xl",
+          "text": "Schedule"
+         }
+        },
+        {
+         "baseStyles": {
           "display": "flex",
-          "flexDirection": "column",
-          "gap": "4px",
-          "width": "100%"
+          "flexDirection": "row",
+          "flexWrap": "wrap",
+          "gap": "8px",
+          "justifyContent": "flex-end",
+          "width": "auto"
          },
          "children": [
           {
-           "baseStyles": {
-            "color": "var(--ink-gray-8)",
-            "fontWeight": "600"
+           "componentEvents": {
+            "click": {
+             "action": "Run Script",
+             "event": "click",
+             "script": "call('logout').then(() => window.location.assign('/login'))"
+            }
            },
-           "componentId": "TextBlock-15",
-           "componentName": "TextBlock",
+           "componentId": "Button-16",
+           "componentName": "Button",
            "componentProps": {
-            "fontSize": "text-xl",
-            "text": "Schedule"
-           }
-          },
-          {
-           "baseStyles": {
-            "color": "var(--ink-gray-6)"
-           },
-           "componentId": "TextBlock-16",
-           "componentName": "TextBlock",
-           "componentProps": {
-            "fontSize": "text-sm",
-            "text": "Every change and its dates."
+            "label": "Sign out",
+            "size": "md",
+            "variant": "ghost"
            }
           }
          ],
          "componentId": "div-17",
          "componentName": "div",
          "originalElement": "div"
-        },
-        {
-         "componentEvents": {
-          "click": {
-           "action": "Run Script",
-           "event": "click",
-           "script": "call('logout').then(() => window.location.assign('/login'))"
-          }
-         },
-         "componentId": "Button-18",
-         "componentName": "Button",
-         "componentProps": {
-          "label": "Sign out",
-          "size": "md",
-          "variant": "ghost"
-         }
         }
        ],
        "componentId": "div-19",
@@ -216,11 +257,22 @@
         "flexDirection": "column",
         "gap": "24px",
         "margin": "0 auto",
-        "maxWidth": "896px",
+        "maxWidth": "1200px",
         "padding": "24px 20px 48px",
         "width": "100%"
        },
        "children": [
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-6)"
+         },
+         "componentId": "TextBlock-18",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-sm",
+          "text": "Every change and its dates."
+         }
+        },
         {
          "baseStyles": {
           "display": "flex",
@@ -263,7 +315,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-3",
+           "componentId": "TextBlock-9",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-lg",
@@ -274,7 +326,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-4",
+           "componentId": "TextBlock-10",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -309,7 +361,7 @@
                 "color": "var(--ink-gray-8)",
                 "fontWeight": "600"
                },
-               "componentId": "TextBlock-5",
+               "componentId": "TextBlock-3",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-lg",
@@ -320,7 +372,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-6)"
                },
-               "componentId": "TextBlock-6",
+               "componentId": "TextBlock-4",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-sm",
@@ -344,7 +396,7 @@
                    "script": "window.location.assign('/desk/plm-eco/' + encodeURIComponent(dataItem.name))"
                   }
                  },
-                 "componentId": "Button-7",
+                 "componentId": "Button-5",
                  "componentName": "Button",
                  "componentProps": {
                   "label": "Open",
@@ -353,17 +405,17 @@
                  }
                 }
                ],
-               "componentId": "div-8",
+               "componentId": "div-6",
                "componentName": "div",
                "originalElement": "div"
               }
              ],
-             "componentId": "div-9",
+             "componentId": "div-7",
              "componentName": "div",
              "originalElement": "div"
             }
            ],
-           "componentId": "Repeater-10",
+           "componentId": "Repeater-8",
            "componentName": "Repeater",
            "componentProps": {
             "data": "{{ schedule.data || [] }}",
@@ -426,7 +478,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-26",
+     "componentId": "div-29",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -445,7 +497,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-01-20 00:00:00.000000",
+ "modified": "2027-01-21 00:00:00.000000",
  "name": "schedule",
  "page_name": "plm-schedule",
  "page_title": "Schedule",

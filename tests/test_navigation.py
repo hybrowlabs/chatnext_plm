@@ -27,7 +27,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 menu = [b for b in found if b["componentName"] == "Repeater"
                         and "nav.data" in b["componentProps"]["data"]]
                 self.assertEqual(len(menu), 1)
-                button = menu[0]["children"][0]
+                button = menu[0]["children"][0]["children"][1]
                 # A screen reached from a persona's home keeps that persona marked.
                 current = {k: "manager" for k in ("release", "stuck", "schedule", "sync")}
                 current["review"] = "approver"
@@ -35,6 +35,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 current = current.get(key, key)
                 self.assertIn("=== '%s'" % current, button["componentProps"]["variant"])
                 self.assertIn("Sign out", [b.get("componentProps", {}).get("label") for b in found])
+                self.assertIn("Chatnext PLM", [b.get("componentProps", {}).get("text") for b in found])
                 self.assertIn("chatnext_plm.api.common.get_navigation",
                               [r["url"] for r in page["resources"]])
 
@@ -66,8 +67,8 @@ class TestSidebar(unittest.TestCase):
                 _, bar, _ = self.parts(key)
                 self.assertIn(("mini", '""'), [(v["variable_name"], v["initial_value"])
                                                for v in page["variables"]])
-                # As wide as what it shows: labels, or icons alone.
-                self.assertEqual(bar["baseStyles"]["width"], "auto")
+                # A fixed column for labels, or as narrow as the icons.
+                self.assertEqual(bar["baseStyles"]["width"], "{{ mini ? 'auto' : '220px' }}")
                 buttons = [b for b in blocks(bar) if b["componentName"] == "Button"]
                 item, toggle = buttons
                 self.assertEqual(item["componentProps"]["icon"], "{{ mini ? dataItem.icon : '' }}")

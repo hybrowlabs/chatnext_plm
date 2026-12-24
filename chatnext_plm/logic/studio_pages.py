@@ -7,12 +7,12 @@ under studio/ on install and migrate. Nothing here imports frappe.
 """
 import json
 
-from chatnext_plm.logic import persona
+from chatnext_plm.logic import next_step, persona
 
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-20 00:00:00.000000"
+MODIFIED = "2027-01-21 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -81,6 +81,59 @@ def _supplier_part():
         "parts", "Part", "parts.data?.filter((p) => p.name === selected)", "name",
         "{{ dataItem.part_number }} rev {{ dataItem.revision }}", RELEASED_LINE,
         "This part is no longer shared with you", extra=("part",), note=REPLACED)
+
+
+def _table(source, title, items, columns, empty):
+    """Rows under one header. columns are (label, width, cells); the first names the row.
+
+    A cell is (kind, value, argument, visibility): text, link (argument: script) or
+    badge (argument: theme).
+    """
+    return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty)
+
+
+def _cell(kind, value, argument=None, condition=None):
+    return (kind, value, argument, condition)
+
+
+STATE_THEME = ("{{ dataItem.state === 'Rejected' ? 'red' : "
+               "dataItem.state === 'Draft' ? 'gray' : 'blue' }}")
+
+
+def _engineer_tables():
+    state = ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])
+    drafts = _table(
+        "work", "Continue", "work.data?.drafts",
+        [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
+                                  _open_part("name"))]),
+         ("Rev", "3rem", [_cell("text", "{{ dataItem.revision }}")]),
+         state,
+         ("Waiting on", "14rem", [
+             _cell("text", "{{ dataItem.waiting_on }}",
+                   condition="dataItem.waiting_on !== '%s'" % next_step.RAISE),
+             _cell("link", next_step.RAISE, _page_url("new-change", "dataItem.name"),
+                   "dataItem.waiting_on === '%s'" % next_step.RAISE)])],
+        "You have no drafts")
+    rejected = _table(
+        "work", "Sent back to you", "work.data?.ecos?.filter((e) => e.state === 'Rejected')",
+        [("Change", "16rem", [
+            _cell("link", "{{ dataItem.title }}", _page_url("change", "dataItem.name")),
+            _cell("text", "{{ dataItem.rejection }}", condition="dataItem.rejection")]),
+         state],
+        "Nothing was sent back")
+    changes = _table(
+        "work", "My change orders", "work.data?.ecos?.filter((e) => e.state !== 'Rejected')",
+        [("Change", "16rem", [_cell("link", "{{ dataItem.title }}",
+                                    _page_url("change", "dataItem.name"))]),
+         state],
+        "You have no other open change orders")
+    held = _table(
+        "work", "Checked out by you", "work.data?.checked_out",
+        [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
+                                      _go("plm-document", "name"))]),
+         ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")])],
+        "You hold no documents")
+    return [drafts, changes, held], [rejected]
 
 
 def _card(title, source, value):
@@ -228,25 +281,14 @@ SPECS = {
                _card("Oldest, in days", "oldest", "oldest.data?.value")],
         lists=[_approval_queue(QUEUE), _decided()]),
     "engineer": dict(
-        hint="Start something new or pick up where you left off.",
+        heading="My work",
+        hint="Drafts, check-outs and change orders that are yours",
         resources={"work": ("engineer.get_workbench", None)},
-        actions=[_new("New part", "plm-item-revision"), _new("New BOM", "plm-bom"),
-                 _new("New change", "plm-eco"), _new("New document", "plm-document")],
-        cards=[_card("Draft parts", "work", "work.data?.drafts?.length"),
-               _card("My open changes", "work", "work.data?.ecos?.length"),
-               _card("Checked out", "work", "work.data?.checked_out?.length")],
-        lists=[_listing("work", "My drafts", "work.data?.drafts", "name",
-                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        "{{ dataItem.title }}", "You have no drafts", PART,
-                        buttons=[("Raise change", "subtle",
-                                  _page_url("new-change", "dataItem.name"), None)]),
-               _listing("work", "My change orders", "work.data?.ecos", "name",
-                        "{{ dataItem.title }}", "{{ dataItem.state }}",
-                        "You have no open change orders",
-                        buttons=[("Open", "ghost", _page_url("change", "dataItem.name"), None)]),
-               _listing("work", "Checked out by me", "work.data?.checked_out", "name",
-                        "{{ dataItem.title }}", "Version {{ dataItem.version }}",
-                        "You hold no documents", "plm-document")]),
+        actions=[_new("New part", "plm-item-revision")],
+        cards=[_card("Draft revisions", "work", "work.data?.drafts?.length"),
+               _card("Checked out by you", "work", "work.data?.checked_out?.length"),
+               _card("Change orders open", "work", "work.data?.ecos?.length")],
+        lists=_engineer_tables()[0], aside=_engineer_tables()[1]),
     "doccontrol": dict(
         hint="Release, share and keep files unlocked.",
         resources={"stale": ("doccontrol.card_stale_checkouts", None),
@@ -513,7 +555,11 @@ class _Page:
                            "window.location.assign(dataItem.route)")
         item["componentProps"].update(icon="{{ mini ? dataItem.icon : '' }}",
                                       iconLeft="{{ mini ? '' : dataItem.icon }}")
-        links = self.repeater("nav.data", "key", item)
+        group = self.text("{{ dataItem.heading }}", "text-sm", FAINT,
+                          styles={"padding": "12px 8px 4px"}, mobileStyles={"display": "none"},
+                          visibilityCondition="dataItem.heading && !mini")
+        links = self.repeater("nav.data", "key", self.box(
+            [group, item], gap="2px", extra={"mobileStyles": {"width": "auto", "flex": "1 0 auto"}}))
         links["baseStyles"].update(gap="2px", flex="1 1 auto", overflowY="auto")
         links["mobileStyles"] = {"flexDirection": "row", "overflowX": "auto"}
         error = self.text("Could not load the menu. Reload the page to try again.", "text-sm",
@@ -524,14 +570,17 @@ class _Page:
         toggle["componentProps"].update(
             icon="{{ mini ? 'lucide-panel-left-open' : '' }}",
             iconLeft="{{ mini ? '' : 'lucide-panel-left-close' }}")
+        brand = self.text("Chatnext PLM", "text-base",
+                          styles={"fontWeight": "600", "padding": "4px 8px 12px"},
+                          mobileStyles={"display": "none"}, visibilityCondition="!mini")
         phone = {"position": "fixed", "bottom": "0px", "left": "0px", "width": "100%",
                  "height": "auto", "maxWidth": "100%", "padding": "6px 8px", "zIndex": 10,
                  "borderRightWidth": "0px", "borderTopWidth": "1px"}
         return self.box(
-            [links, error, toggle],
+            [brand, links, error, toggle],
             extra={"visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)",
                    "mobileStyles": phone},
-            width="auto", maxWidth="220px", flexShrink=0, height="100%", padding="12px 8px",
+            width="{{ mini ? 'auto' : '220px' }}", maxWidth="220px", flexShrink=0, height="100%", padding="12px 8px",
             borderStyle="solid", borderWidth="0px", borderRightWidth="1px",
             borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-gray-1)")
 
@@ -830,14 +879,63 @@ class _Page:
         return self.box(parts, padding="12px", borderWidth="1px", borderStyle="solid",
                         borderColor="var(--outline-gray-1)", borderRadius="12px")
 
+    def cell(self, kind, value, argument, condition):
+        extra = {"visibilityCondition": condition} if condition else {}
+        if kind == "badge":
+            return self.block("Badge", {"label": value, "theme": argument, "variant": "subtle"},
+                              **extra)
+        if kind == "link":
+            return self.button(value, "ghost", argument, size="sm", **extra)
+        return self.text(value, "text-sm", MUTED, **extra)
+
+    def columns(self, columns, filled, **extra):
+        """One line of a table. On phones the cells wrap under the first one."""
+        out = []
+        for i, (label, width, cells) in enumerate(columns):
+            if filled:
+                parts = [self.cell(*cell) for cell in cells]
+                if i and cells[0][0] != "badge":  # the header is hidden on phones
+                    parts.insert(0, self.text(label, "text-sm", FAINT, styles={"display": "none"},
+                                              mobileStyles={"display": "block"}))
+            else:
+                parts = [self.text(label, "text-sm", MUTED)]
+            first = not i
+            out.append(self.box(
+                parts, gap="2px", alignItems="flex-start",
+                direction="column" if first or not filled else "row",
+                extra={"mobileStyles": dict({"flex": "0 0 100%" if first else "0 0 auto",
+                                             "width": "100%" if first else "auto"},
+                                            **({} if first else {"alignItems": "center",
+                                                                 "gap": "6px"}))},
+                flex="%d 1 %s" % (2 if first else 1, width) if first else "0 0 %s" % width,
+                width="auto", minWidth="0px"))
+        return self.box(out, direction="row", alignItems="center", gap="12px", **extra)
+
+    def table(self, spec):
+        head = self.columns(
+            spec["columns"], False, extra={"mobileStyles": {"display": "none"}},
+            padding="6px 8px", borderRadius="8px", backgroundColor="var(--surface-gray-2)")
+        row = self.columns(
+            spec["columns"], True, extra={"mobileStyles": {"flexWrap": "wrap"}},
+            padding="8px", borderStyle="solid", borderWidth="0px", borderBottomWidth="1px",
+            borderColor="var(--outline-gray-1)")
+        rows = self.repeater(spec["items"], spec["key"], row,
+                             visibilityCondition="%s?.length" % spec["items"])
+        rows["baseStyles"]["gap"] = "0px"
+        return [self.box([head], extra={"visibilityCondition": "%s?.length" % spec["items"]}), rows]
+
     def listing(self, spec):
         source, items = spec["source"], spec["items"]
+        if "columns" in spec:
+            body = self.table(spec)
+        else:
+            body = [self.repeater(items, spec["key"], self.card(spec),
+                                  visibilityCondition="%s?.length" % items)]
         return self.box([
             self.text(spec["title"], "text-lg", styles={"fontWeight": "600"}),
             self.text("Loading…", color=FAINT,
                       visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
-            self.repeater(items, spec["key"], self.card(spec),
-                          visibilityCondition="%s?.length" % items),
+            *body,
             self.text(spec["empty"], color=FAINT,
                       visibilityCondition="%s.fetched && !%s?.length" % (source, items)),
             self.text("Could not load this list. Reload the page to try again.",
@@ -846,47 +944,67 @@ class _Page:
                         visibilityCondition="%s.error" % source),
         ])
 
+    def count_strip(self, cards):
+        cells = []
+        for i, card in enumerate(cards):
+            value = self.text("{{ %s ?? 0 }}" % card["value"], "text-xl",
+                              styles={"fontWeight": "600"},
+                              visibilityCondition="%s.fetched" % card["source"])
+            cells.append(self.box(
+                [value, self.text(card["title"], "text-sm", MUTED)], direction="row",
+                alignItems="center", extra={"blockName": "count", "mobileStyles": {
+                    "flexDirection": "column", "alignItems": "flex-start", "gap": "2px"}},
+                flex="1 1 0", minWidth="0px", padding="14px 16px", borderStyle="solid",
+                borderWidth="0px", borderLeftWidth="1px" if i else "0px",
+                borderColor="var(--outline-gray-1)"))
+        return self.box(cells, direction="row", gap="0px", borderStyle="solid",
+                        borderWidth="1px", borderColor="var(--outline-gray-1)",
+                        borderRadius="8px")
+
     def tree(self, key, heading, spec):
         body = []
-        if spec["actions"]:
-            body.append(self.box(
-                [self.button(label, "solid" if i == 0 else "outline", script, size="lg")
-                 for i, (label, script) in enumerate(spec["actions"])],
-                extra={"mobileStyles": {"gridTemplateColumns": "1fr 1fr"}},
-                display="grid", gridTemplateColumns="repeat(auto-fit, minmax(10rem, 1fr))"))
+        actions = [self.button(label, "solid" if i == 0 else "outline", script)
+                   for i, (label, script) in enumerate(spec["actions"])]
         if spec.get("search"):
             body.append(self.block(
                 "TextInput", {"placeholder": spec["search"], "size": "lg",
                               "modelValue": {"$type": "variable", "name": "search"}},
                 {"width": "100%"}))
         if spec["cards"]:
-            body.append(self.box(
-                [self.block("NumberCard", {"title": c["title"], "value": "{{ %s ?? 0 }}" % c["value"]},
-                            {"flex": "1 1 140px"}, visibilityCondition="%s.fetched" % c["source"])
-                 for c in spec["cards"]],
-                direction="row", gap="12px", flexWrap="wrap"))
+            body.append(self.count_strip(spec["cards"]))
         lists = [self.listing(item) for item in spec["lists"]]
         if spec.get("detail"):
             back = self.button("Back to all parts", "ghost", "selected.value = ''")
             body.append(self.box(lists, gap="24px", extra={"visibilityCondition": "!selected"}))
             body.append(self.box([back, self.listing(spec["detail"])],
                                  extra={"visibilityCondition": "selected"}))
+        elif spec.get("aside"):
+            column = {"mobileStyles": {"flex": "0 0 auto", "width": "100%"}}
+            body.append(self.box(
+                [self.box(lists, gap="24px", extra=column, flex="1 1 0", minWidth="0px"),
+                 self.box([self.listing(item) for item in spec["aside"]], gap="24px",
+                          extra=column, flex="0 0 20rem", width="20rem")],
+                direction="row", gap="28px", alignItems="flex-start",
+                extra={"mobileStyles": {"flexDirection": "column"}}))
         else:
             body.extend(lists)
-        return self.shell(key, heading, spec["hint"], body)
+        return self.shell(key, spec.get("heading", heading), spec["hint"], body, actions)
 
-    def shell(self, current, heading, hint, body):
-        """Side bar, then the page header above the body."""
+    def shell(self, current, heading, hint, body, actions=()):
+        """Side bar, then the page header with the page's actions above the body."""
         narrow = {"mobileStyles": {"padding": "16px 12px"}}
-        title = [self.text(heading, "text-xl", styles={"fontWeight": "600"}),
-                 self.text(hint, "text-sm", MUTED)]
-        header = [self.box(title, gap="4px"), self.button("Sign out", "ghost", SIGN_OUT)]
+        title = self.text(heading, "text-xl", styles={"fontWeight": "600"})
+        buttons = self.box([self.button("Sign out", "ghost", SIGN_OUT), *actions],
+                           direction="row", flexWrap="wrap", justifyContent="flex-end",
+                           width="auto")
+        header = [title, buttons]
+        body = [self.text(hint, "text-sm", MUTED), *body]
         main = [
             self.box(header, direction="row", justifyContent="space-between", alignItems="center",
                      extra=narrow, padding="12px 20px", borderBottomWidth="1px",
                      borderStyle="solid", borderTopWidth="0px", borderLeftWidth="0px",
                      borderRightWidth="0px", borderColor="var(--outline-gray-1)"),
-            self.box(body, gap="24px", extra=narrow, maxWidth="896px", margin="0 auto",
+            self.box(body, gap="24px", extra=narrow, maxWidth="1200px", margin="0 auto",
                      padding="24px 20px 48px"),
         ]
         children = [

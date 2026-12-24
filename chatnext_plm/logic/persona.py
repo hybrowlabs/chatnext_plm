@@ -70,6 +70,8 @@ def navigation(roles, desk_doctypes):
             slug = doctype.lower().replace(" ", "-")
             items.append({"key": slug, "label": label, "route": "/desk/" + slug,
                           "icon": NAV_ICONS[doctype]})
+    if len(items) > len(own):
+        items[len(own)]["heading"] = "Library"
     return items
 
 

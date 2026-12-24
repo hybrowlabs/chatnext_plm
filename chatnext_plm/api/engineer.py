@@ -7,7 +7,7 @@ from chatnext_plm.api.guard import require_roles, session_user
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import bom as bom_logic
-from chatnext_plm.logic import eco_logic, persona, revision_diff
+from chatnext_plm.logic import eco_logic, next_step, persona, revision_diff
 
 ROLES = ("PLM Engineer",)
 # The part page is shared; what each of them sees is up to the document permissions.
@@ -29,7 +29,7 @@ def get_workbench():
     user = session_user()
     drafts = frappe.get_list(
         "PLM Item Revision", filters={"owner": user, "state": "Draft"},
-        fields=["name", "part_number", "revision", "title", "state", "modified"],
+        fields=["name", "part_number", "revision", "title", "state", "source_type", "modified"],
         order_by="modified desc", limit=50)
     ecos = frappe.get_list(
         "PLM ECO", filters={"requested_by": user, "state": ["in", list(UNFINISHED)]},
@@ -37,10 +37,32 @@ def get_workbench():
     docs = frappe.get_list(
         "PLM Document", filters={"checked_out_by": user},
         fields=["name", "title", "version"], limit=50)
+    _add_next_steps(drafts, docs)
     for eco in ecos:
         if eco["state"] == eco_logic.REJECTED:
             eco["rejection"] = _rejection(_approvals(eco["name"]))
     return {"drafts": drafts, "ecos": ecos, "checked_out": docs}
+
+
+def _add_next_steps(drafts, checked_out):
+    """Set ``waiting_on`` on each draft, reading all drafts at once."""
+    names = [d["name"] for d in drafts] or [""]
+    titles = {d["name"]: d["title"] for d in checked_out}
+    held = {r["parent"]: titles[r["document"]] for r in frappe.get_all(
+        "PLM Document Link", fields=["parent", "document"],
+        filters={"parent": ["in", names], "parenttype": "PLM Item Revision"})
+        if r["document"] in titles}
+    with_bom = None
+    if frappe.has_permission("PLM BOM", "read"):
+        with_bom = set(frappe.get_list(
+            "PLM BOM", pluck="item_revision", limit_page_length=0,
+            filters={"item_revision": ["in", names], "state": ["!=", "Cancelled"]}))
+    changes = _open_changes(names)
+    for draft in drafts:
+        needs_bom = (with_bom is not None and draft["name"] not in with_bom
+                     and draft.get("source_type") not in ("Buy", "Customer Supplied"))
+        draft["waiting_on"] = next_step.waiting_on(
+            changes.get(draft["name"]), held.get(draft["name"]), needs_bom)
 
 
 def _read(doctype, name):
@@ -235,14 +257,23 @@ def _submit(doc):
 
 def _open_change(item_revision):
     """A change that is still on its way with this revision; a second one could never be released."""
-    parents = frappe.get_all("PLM ECO Item", pluck="parent",
-                             filters={"item_revision_to": item_revision, "parenttype": "PLM ECO"})
-    if not parents:
-        return None
+    change = _open_changes([item_revision]).get(item_revision)
+    return change[0] if change else None
+
+
+def _open_changes(revisions):
+    """{revision: (change order, its state)} for the revisions on a change that is under way."""
+    lines = frappe.get_all(
+        "PLM ECO Item", fields=["parent", "item_revision_to"],
+        filters={"item_revision_to": ["in", revisions], "parenttype": "PLM ECO"})
+    if not lines:
+        return {}
     states = [s for s in UNFINISHED if s != eco_logic.REJECTED]
-    found = frappe.get_all("PLM ECO", pluck="name", limit=1,
-                           filters={"name": ["in", sorted(set(parents))], "state": ["in", states]})
-    return found[0] if found else None
+    found = {r["name"]: r["state"] for r in frappe.get_all(
+        "PLM ECO", fields=["name", "state"],
+        filters={"name": ["in", sorted({l["parent"] for l in lines})], "state": ["in", states]})}
+    return {l["item_revision_to"]: (l["parent"], found[l["parent"]])
+            for l in lines if l["parent"] in found}
 
 
 @frappe.whitelist()
