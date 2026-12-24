@@ -48,9 +48,6 @@ def _open_review(field):
     return "window.location.assign('/%s/review/' + encodeURIComponent(dataItem.%s))" % (APP, field)
 
 
-OPEN_CHANGES = "window.location.assign('/%s/changes')" % APP
-
-
 def _page_url(path, value):
     return "window.location.assign('/%s/%s/' + encodeURIComponent(%s))" % (APP, path, value)
 
@@ -303,7 +300,6 @@ DISPOSE = [
            "{eco: route.params.name, row: dataItem.row, disposition: '%s'}" % value,
            "Stock decision saved", ("impact",)), None)
     for value in ("Use as is", "Rework", "Scrap")]
-OPEN_WORK_ORDERS = "window.location.assign('/%s/work-orders')" % APP
 
 
 def _planner_tables():
@@ -499,9 +495,6 @@ SPECS = {
         resources={"today": ("manager.get_today", None),
                    "stuck": ("manager.get_stuck_ecos", None)},
         actions=[("Check and release", OPEN_FIRST_READY, "today.data?.ready?.length"),
-                 ("Stuck changes", "window.location.assign('/%s/stuck')" % APP),
-                 ("Schedule", "window.location.assign('/%s/schedule')" % APP),
-                 ("ERPNext sync", "window.location.assign('/%s/sync')" % APP),
                  _new("New change", "plm-eco")],
         cards=[_card("Ready to release", "today", "today.data?.counts?.ready"),
                _card("Waiting too long", "today", "today.data?.counts?.stuck"),
@@ -513,15 +506,14 @@ SPECS = {
                    "queue": ("approver.get_queue", None),
                    "decided": ("approver.get_decisions", None)},
         variables=_variables_for_queue(),
-        actions=[("All change orders", OPEN_CHANGES)],
+        actions=[],
         cards=[_card("Waiting for me", "waiting", "waiting.data?.value"),
                _card("Oldest, in days", "oldest", "oldest.data?.value")],
         lists=[_approval_queue(QUEUE), _decided()]),
     "engineer": dict(
         heading="My work",
         resources={"work": ("engineer.get_workbench", None)},
-        actions=[("New part", "window.location.assign('/%s/new-part')" % APP),
-                 ("Find a part", "window.location.assign('/%s/parts')" % APP)],
+        actions=[("New part", "window.location.assign('/%s/new-part')" % APP)],
         cards=[_card("Draft revisions", "work", "work.data?.drafts?.length"),
                _card("Checked out by you", "work", "work.data?.checked_out?.length"),
                _card("Change orders open", "work", "work.data?.ecos?.length")],
@@ -541,7 +533,7 @@ SPECS = {
     "planner": dict(
         resources={"planner": ("planner.get_planner_home", None),
                    "upcoming": ("planner.get_upcoming_releases", None)},
-        actions=[("Work orders on old BOMs", OPEN_WORK_ORDERS)],
+        actions=[],
         cards=[_card("Need a decision", "planner", "planner.data?.needs_decision"),
                _card("Orders on a replaced BOM", "planner", "planner.data?.on_old_bom"),
                _card("Due in seven days", "planner", "planner.data?.due_this_week")],
@@ -552,7 +544,7 @@ SPECS = {
                    "summary": ("quality.get_summary", None),
                    "decided": ("approver.get_decisions", None)},
         variables=_variables_for_queue(),
-        actions=[("All change orders", OPEN_CHANGES)],
+        actions=[],
         cards=[_card("Open quality changes", "open", "open.data?.value")],
         lists=[_approval_queue(("open", "queue", "summary")),
                *_quality_tables(),
@@ -863,6 +855,18 @@ def _part_history():
 DATE_VIEWS = ("Table", "Gantt", "Calendar")
 
 
+PHONE_COPY = "phone-copy"
+LIBRARY_PAGES = ("plm-item-revision", "plm-eco", "plm-document")
+
+
+def _shown_with_any(block, buttons):
+    """Show block only while one of its buttons would show."""
+    conditions = [b.get("visibilityCondition") for b in buttons]
+    if all(conditions):
+        block["visibilityCondition"] = " || ".join("(%s)" % c for c in conditions)
+    return block
+
+
 class _Page:
     """Builds one block tree with stable, unique component ids."""
 
@@ -924,7 +928,8 @@ class _Page:
             {"label": "{{ dataItem.label }}", "icon": "{{ dataItem.icon }}",
              "active": "{{ dataItem.key === '%s' }}" % current},
             componentEvents=self.on_click("window.location.assign(dataItem.route)"))
-        links = self.repeater("nav.data", "key", self.box([heading, item], gap="2px"),
+        links = self.repeater("(nav.data || []).filter((i) => !i.tab_only)", "key",
+                              self.box([heading, item], gap="2px"),
                               visibilityCondition="nav.fetched")
         links["baseStyles"]["gap"] = "2px"
         error = self.text("Could not load the menu. Reload the page to try again.", "text-sm",
@@ -943,13 +948,15 @@ class _Page:
         icon = self.block("Icon", {"icon": "{{ dataItem.icon }}"},
                           {"width": "20px", "height": "20px"})
         label = self.text("{{ dataItem.label }}", "text-xs",
-                          "{{ dataItem.key === '%s' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}"
-                          % current, styles={"whiteSpace": "nowrap"})
+                          "{{ dataItem.key === '%s' || dataItem.covers?.includes('%s') "
+                          "? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}" % (current, current),
+                          styles={"whiteSpace": "nowrap"})
         tab = self.button("{{ dataItem.label }}", "ghost", "window.location.assign(dataItem.route)")
         tab["children"] = [icon, label]
         tab["baseStyles"] = {"display": "flex", "flexDirection": "column", "height": "auto",
-                             "gap": "4px", "padding": "6px 4px", "flex": "1 0 auto"}
-        tabs = self.repeater("nav.data", "key", tab)
+                             "gap": "4px", "padding": "6px 4px", "flex": "1 0 auto",
+                             "alignItems": "center"}
+        tabs = self.repeater("(nav.data || []).filter((i) => !i.no_tab)", "key", tab)
         tabs["baseStyles"].update(flexDirection="row", gap="0px", overflowX="auto",
                                   overflowY="hidden")
         return self.box(
@@ -957,8 +964,71 @@ class _Page:
                 "visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)",
                 "mobileStyles": {"display": "flex", "position": "fixed", "bottom": "0px",
                                  "left": "0px", "zIndex": 10}},
-            display="none", borderStyle="solid", borderWidth="0px", borderTopWidth="1px",
+            display="none", borderStyle="solid", borderWidth="1px 0px 0px 0px",
             borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-base)")
+
+    def phone_only(self, block, display="flex"):
+        block.setdefault("baseStyles", {})["display"] = "none"
+        block.setdefault("mobileStyles", {})["display"] = display
+        return block
+
+    def copied(self, button, **styles):
+        """The same button a second time, for the phone's foot bar or menu."""
+        copy = json.loads(json.dumps(button))
+        copy["componentId"] = self.block("Button")["componentId"]
+        copy["baseStyles"] = {**copy.get("baseStyles", {}), **styles}
+        copy["blockName"] = PHONE_COPY
+        return copy
+
+    def popover(self, name, trigger, items, everywhere=False):
+        menu = self.box(items, gap="4px", padding="8px", width="14rem",
+                        backgroundColor="var(--surface-base)", borderStyle="solid",
+                        borderWidth="1px", borderColor="var(--outline-gray-2)",
+                        borderRadius="8px")
+        block = self.block("Popover", {"side": "bottom", "align": "end"}, componentSlots={
+            "trigger": {"slotName": "trigger", "slotContent": [trigger]},
+            "default": {"slotName": "default", "slotContent": [menu]}})
+        box = self.box([block], width="auto", extra={"blockName": name})
+        return box if everywhere else self.phone_only(box)
+
+    def library_row(self, current):
+        """On phones, switches between the lists behind the Library tab."""
+        tab = self.button("{{ dataItem.label }}", "ghost",
+                          "window.location.assign(dataItem.route)")
+        tab["componentProps"]["variant"] = (
+            "{{ dataItem.key === '%s' ? 'subtle' : 'ghost' }}" % current)
+        tabs = self.repeater("nav.data?.find((i) => i.key === 'library')?.lists", "key", tab)
+        tabs["baseStyles"].update(flexDirection="row", gap="4px", overflowX="auto")
+        # An engineer has no Library tab, and an empty Repeater would say "No data".
+        return self.phone_only(self.box([tabs], extra={
+            "blockName": "library",
+            "visibilityCondition": "nav.data?.some((i) => i.key === 'library')"}))
+
+    def account_menu(self):
+        """On phones the side bar is off, so the user's initials hold the way out."""
+        initials = ("{{ (whoami.data?.full_name || '').split(' ').map((w) => w[0]).join('')"
+                    ".slice(0, 2).toUpperCase() }}")
+        trigger = self.block("Button", {"label": initials, "variant": "subtle",
+                                        "ariaLabel": "Account"}, {"borderRadius": "999px"})
+        return self.popover("account", trigger,
+                            [self.button("Sign out", "ghost", SIGN_OUT)])
+
+    def more_menu(self, actions, everywhere=False):
+        """The header actions that are not the main one; on phones unless everywhere."""
+        trigger = self.block("Button", {"icon": "lucide-ellipsis", "variant": "ghost",
+                                        "label": "More actions"})
+        for action in actions:
+            action.setdefault("baseStyles", {})["width"] = "100%"
+        menu = self.popover("more", trigger, actions, everywhere)
+        return _shown_with_any(menu, actions)
+
+    def foot_bar(self, actions):
+        bar = self.box(
+            [self.copied(a, flex="1 1 0") for a in actions], direction="row",
+            extra={"blockName": "foot"}, position="sticky", bottom="0px", marginTop="auto",
+            flexShrink=0, padding="8px 12px", zIndex=5, backgroundColor="var(--surface-base)",
+            borderStyle="solid", borderWidth="1px 0px 0px 0px", borderColor="var(--outline-gray-1)")
+        return _shown_with_any(self.phone_only(bar), actions)
 
     def review(self, opened, reject, approve):
         def line(field, color=INK):
@@ -1896,19 +1966,33 @@ class _Page:
             body.append(self.split(lists, [self.listing(item) for item in spec["aside"]]))
         else:
             body.extend(lists)
-        return self.shell(key, spec.get("heading", heading), body, actions)
+        return self.shell(key, spec.get("heading", heading), body, actions[:1],
+                          menu=actions[1:])
 
-    def shell(self, current, heading, body, actions=(), title=None):
+    def shell(self, current, heading, body, actions=(), title=None, menu=()):
         """Side bar, then the page header with the page's actions above the body."""
         narrow = {"mobileStyles": {"padding": "16px 12px"}}
         title = title or self.text(heading, "text-xl", styles={"fontWeight": "600"})
-        # On phones the side bar is off, and this is the way out.
-        sign_out = self.button("Sign out", "ghost", SIGN_OUT, baseStyles={"display": "none"},
-                               mobileStyles={"display": "inline-flex"})
-        buttons = self.box([sign_out, *actions],
-                           direction="row", flexWrap="wrap", justifyContent="flex-end",
-                           width="auto", margin="0 0 0 auto")
-        header = [title, buttons]
+        # On phones the main action is at the foot and the others are in a menu.
+        # An action already hidden there is one the page places for phones itself.
+        movable = [a for a in actions if a.get("mobileStyles", {}).get("display") != "none"]
+        primary = [a for a in movable if a["componentProps"]["variant"] == "solid"
+                   or a["componentProps"]["label"] == "Reject"]
+        others = [a for a in movable if a not in primary]
+        buttons = self.box(list(actions), direction="row", flexWrap="wrap",
+                           justifyContent="flex-end", width="auto", margin="0 0 0 auto",
+                           extra={"blockName": "actions", "mobileStyles": {"display": "none"}})
+        more = []
+        if menu:
+            more = [self.more_menu(list(menu), everywhere=True)]
+        elif others:
+            more = [self.more_menu([self.copied(a) for a in others])]
+        menus = self.box([*more, self.account_menu()],
+                         direction="row", alignItems="center", width="auto",
+                         extra={"mobileStyles": {"margin": "0 0 0 auto"}})
+        header = [title, buttons, menus]
+        if current in LIBRARY_PAGES:
+            body = [self.library_row(current), *body]
         main = [
             self.block("header", children=header, mobileStyles={"padding": "8px 12px"}, styles={
                 "display": "flex", "flexDirection": "row", "justifyContent": "space-between",
@@ -1920,6 +2004,7 @@ class _Page:
                 "borderColor": "var(--outline-gray-1)"}),
             self.box(body, gap="24px", extra=dict(narrow, blockName="content"), width="100%",
                      padding="24px 20px 48px", flexShrink=0),
+            *([self.foot_bar(primary)] if primary else []),
         ]
         children = [
             self.sidebar(current),
