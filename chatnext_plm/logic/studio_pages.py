@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-11 00:00:00.000000"
+MODIFIED = "2027-02-14 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -104,6 +104,7 @@ def _cell(kind, value, argument=None, condition=None):
     return (kind, value, argument, condition)
 
 
+DECISION_THEME = "{{ dataItem.decision === 'Rejected' ? 'red' : 'green' }}"
 STATE_THEME = ("{{ dataItem.state === 'Rejected' ? 'red' : "
                "dataItem.state === 'Draft' ? 'gray' : 'blue' }}")
 
@@ -201,11 +202,15 @@ def _approval_queue(reload):
 
 
 def _decided():
-    return _listing(
-        "decided", "Decided by you", "decided.data", "row", "{{ dataItem.title }}",
-        "{{ dataItem.decision }} on {{ String(dataItem.decided_on || '').slice(0, 10) }} · "
-        "now {{ dataItem.state }}", "You have not decided a change yet",
-        buttons=[("Details", "ghost", _open_review("eco"), None)])
+    table = _table(
+        "decided", "Decided by you", "decided.data",
+        [("Change", "16rem", [_cell("link", "{{ dataItem.eco }} {{ dataItem.title }}",
+                                    _open_review("eco"))]),
+         ("Decision", "7rem", [_cell("badge", "{{ dataItem.decision }}", DECISION_THEME)]),
+         ("When", "7rem", [_cell("text", "{{ String(dataItem.decided_on || '').slice(0, 10) }}")]),
+         ("Your comment", "16rem", [_cell("text", "{{ dataItem.comment || 'None' }}")])],
+        "You have not decided a change yet")
+    return dict(table, key="row")
 
 
 def _variables_for_queue():
@@ -317,6 +322,85 @@ def _manager_tables():
 
 # Per persona key: a one-line hint, resources {name: (method, params)}, quick actions
 # (label, script, optional visibility; the first is the solid one), number cards and card lists.
+def _doccontrol_tables():
+    part = "{{ dataItem.part_number }} rev {{ dataItem.revision }}"
+    supplier = ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")])
+    waiting = ("Waiting", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")])
+    to_release = _table(
+        "documents", "To release", "documents.data",
+        [("Document", "16rem", [_cell("text", "{{ dataItem.title }}")]),
+         ("Type", "8rem", [_cell("text", "{{ dataItem.doc_type }}")]),
+         ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
+         ("Action", "11rem", [_cell("link", "Review and release", OPEN_DOCUMENT_RELEASE)])],
+        "No draft is ready to release")
+    outdated = _table(
+        "outdated", "Suppliers holding an older revision", "outdated.data",
+        [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} · {{ dataItem.title }}",
+                                  _open_part("current_revision"))]),
+         supplier,
+         ("Has", "8rem", [_cell("text", "{{ dataItem.shared_revision }}")]),
+         ("Action", "11rem", [_cell("link", "Share {{ dataItem.current_revision }}",
+                                    SHARE_CURRENT)])],
+        "Every supplier has the current revision")
+    checkouts = _table(
+        "checkouts", "Checked-out documents", "checkouts.data",
+        [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
+                                      _go("plm-document", "name"))]),
+         ("Held by", "12rem", [_cell("text", "{{ dataItem.checked_out_by }}")]),
+         ("For", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")]),
+         ("Action", "8rem", [_cell("link", "Release lock", RELEASE_LOCK)])],
+        "No document is checked out")
+    share = _go("plm-supplier-share", "name")
+    unconfirmed = _table(
+        "unconfirmed", "Waiting for supplier confirmation", "unconfirmed.data",
+        [("Part", "12rem", [_cell("link", part, share)]), supplier, waiting],
+        "Every supplier has confirmed")
+    unlinked = _table(
+        "unlinked", "Not linked to a part", "unlinked.data",
+        [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
+                                      _go("plm-document", "name"))]),
+         ("Type", "8rem", [_cell("text", "{{ dataItem.doc_type }}")]),
+         ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])],
+        "Every current document is linked to a part")
+    shares = _table(
+        "shares", "All shares", "shares.data",
+        [("Part", "12rem", [_cell("link", part, share)]), supplier,
+         ("State", "9rem", [_cell("badge",
+                                  "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
+                                  "{{ dataItem.acknowledged ? 'green' : 'orange' }}")])],
+        "No part is shared with a supplier")
+    return [to_release, dict(outdated, key="row"), checkouts, unconfirmed, unlinked, shares]
+
+
+def _quality_tables():
+    changes = _table(
+        "summary", "Open quality changes", "summary.data?.open_ecos",
+        [("Change", "16rem", [_cell("link", "{{ dataItem.title }}",
+                                    _page_url("change", "dataItem.name"))]),
+         ("Type", "8rem", [_cell("text", "{{ dataItem.eco_type }}")]),
+         ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])],
+        "No quality change is open")
+    documents = _table(
+        "summary", "Released documents", "summary.data?.released_documents",
+        [("Type", "16rem", [_cell("text", "{{ dataItem.doc_type }}")]),
+         ("Released", "8rem", [_cell("text", "{{ dataItem.n }}")])],
+        "No document is released yet")
+    return [changes, dict(documents, key="doc_type")]
+
+
+def _viewer_table():
+    return _table(
+        "parts", "Released parts", "parts.data",
+        [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
+                                  _open_part("name"))]),
+         ("Rev", "5rem", [_cell("text", "{{ dataItem.revision }}")]),
+         ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", "green")]),
+         ("Unit", "5rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
+         ("Released", "8rem",
+          [_cell("text", "{{ String(dataItem.released_on || '').slice(0, 10) }}")])],
+        "No released part matches")
+
+
 SPECS = {
     "admin": dict(
         hint="See what failed to reach ERPNext and retry it.",
@@ -380,34 +464,7 @@ SPECS = {
         cards=[_card("To release", "documents", "documents.data?.length"),
                _card("To re-share", "outdated", "outdated.data?.length"),
                _card("Stale check-outs", "stale", "stale.data?.value")],
-        lists=[_listing("documents", "To release", "documents.data", "name",
-                        "{{ dataItem.title }}",
-                        "{{ dataItem.doc_type }} · version {{ dataItem.version }}",
-                        "No draft is ready to release",
-                        buttons=[("Review and release", "subtle", OPEN_DOCUMENT_RELEASE, None)]),
-               _listing("outdated", "Suppliers holding an older revision", "outdated.data", "row",
-                        "{{ dataItem.part_number }} · {{ dataItem.title }}",
-                        "{{ dataItem.user }} has {{ dataItem.shared_revision }}",
-                        "Every supplier has the current revision", PART, "current_revision",
-                        buttons=[("Share {{ dataItem.current_revision }}", "subtle",
-                                  SHARE_CURRENT, None)]),
-               _listing("checkouts", "Checked-out documents", "checkouts.data", "name",
-                        "{{ dataItem.title }}",
-                        "{{ dataItem.checked_out_by }} · {{ dataItem.days_waiting }} days",
-                        "No document is checked out", "plm-document",
-                        buttons=[("Release lock", "subtle", RELEASE_LOCK, None)]),
-               _listing("unconfirmed", "Waiting for supplier confirmation", "unconfirmed.data",
-                        "name", "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        "{{ dataItem.user }} · {{ dataItem.days_waiting }} days",
-                        "Every supplier has confirmed", "plm-supplier-share"),
-               _listing("unlinked", "Not linked to a part", "unlinked.data", "name",
-                        "{{ dataItem.title }}", "{{ dataItem.doc_type }} · {{ dataItem.state }}",
-                        "Every current document is linked to a part", "plm-document"),
-               _listing("shares", "All shares", "shares.data", "name",
-                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        "{{ dataItem.user }} · "
-                        "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
-                        "No part is shared with a supplier", "plm-supplier-share")]),
+        lists=_doccontrol_tables()),
     "planner": dict(
         hint="Decide what happens to stock hit by a pending change.",
         resources={"planner": ("planner.get_planner_home", None),
@@ -427,13 +484,7 @@ SPECS = {
         actions=[("All change orders", OPEN_CHANGES)],
         cards=[_card("Open quality changes", "open", "open.data?.value")],
         lists=[_approval_queue(("open", "queue", "summary")),
-               _listing("summary", "Open quality changes", "summary.data?.open_ecos", "name",
-                        "{{ dataItem.title }}",
-                        "{{ dataItem.eco_type }} · {{ dataItem.state }}",
-                        "No quality change is open", CHANGE),
-               _listing("summary", "Released documents", "summary.data?.released_documents",
-                        "doc_type", "{{ dataItem.doc_type }}", "{{ dataItem.n }} released",
-                        "No document is released yet"),
+               *_quality_tables(),
                _decided()]),
     "supplier": dict(
         hint="Download the files shared with you and confirm you received them.",
@@ -458,10 +509,7 @@ SPECS = {
         search="Search by part number or title",
         actions=[],
         cards=[],
-        lists=[_listing("parts", "Released parts", "parts.data", "name",
-                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        RELEASED_LINE,
-                        "No released part matches", PART)]),
+        lists=[_viewer_table()]),
 }
 
 

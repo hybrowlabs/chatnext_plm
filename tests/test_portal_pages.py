@@ -103,8 +103,8 @@ class TestDocumentControllerHome(unittest.TestCase):
     def test_lists_every_share_with_its_confirmation(self):
         self.assertIn("chatnext_plm.api.doccontrol.get_shares",
                       [r["url"] for r in self.page["resources"]])
-        texts = [b["componentProps"].get("text", "") for b in named(self.page, "TextBlock")]
-        self.assertTrue([t for t in texts if "Not confirmed" in t])
+        badges = [b["componentProps"]["label"] for b in named(self.page, "Badge")]
+        self.assertTrue([t for t in badges if "Not confirmed" in t])
 
     def test_counts_what_waits(self):
         titles = [b["children"][1]["componentProps"]["text"]
@@ -317,3 +317,21 @@ class TestPortalData(FrappeTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRoleListsAreTables(unittest.TestCase):
+    def headers(self, key):
+        page = next(p for p in pages().values() if p["route"] == "/" + key)
+        return [[c["children"][0]["componentProps"]["text"] for c in table["children"][0]["children"]]
+                for table in named(page, "List")]
+
+    def test_viewer_parts_follow_the_mockup_columns(self):
+        self.assertEqual(self.headers("viewer"), [["Part", "Rev", "State", "Unit", "Released"]])
+
+    def test_past_decisions_show_the_comment(self):
+        for key in ("approver", "quality"):
+            self.assertIn(["Change", "Decision", "When", "Your comment"], self.headers(key))
+
+    def test_quality_and_document_control_lists_are_tables(self):
+        self.assertEqual(len(self.headers("quality")), 3)  # the queue opens in place
+        self.assertEqual(len(self.headers("doccontrol")), 6)
