@@ -420,11 +420,17 @@ def _found_parts():
 
 
 def _save_lines(lines, done=""):
-    """Save the revision's BOM as the lines shown, changed by one edit."""
+    """Save the revision's BOM as the lines shown, changed by one edit.
+
+    No other edit is offered until the list is read again: it would be built on the old one.
+    """
     return (
-        "call('%sengineer.save_bom', {item_revision: route.params.name, lines: %s})"
-        ".then(() => { %sbom.reload() })"
-        ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+        "saving.value = '1'; "
+        "call('%sengineer.save_bom', {item_revision: route.params.name, lines: %s, "
+        "modified: bom.data?.modified || ''})"
+        ".then(() => bom.reload()).then(() => { %sreturn true })"
+        ".catch((e) => { toast.error(e.messages?.[0] || 'That did not work. Try again.') })"
+        ".finally(() => { saving.value = '' })"
         % (API, lines, done))
 
 
@@ -437,6 +443,7 @@ SET_QUANTITY = _save_lines(
     "bom.data.lines.map((l) => l.bom_line_id === line_id.value "
     "? {...l, qty: Number(line_qty.value)} : l)", "line_id.value = ''; ")
 EDITABLE = "bom.fetched && (!bom.data?.state || bom.data.state === 'Draft')"
+IDLE_EDITABLE = EDITABLE + " && !saving"
 
 
 def _bom_lines():
@@ -448,8 +455,8 @@ def _bom_lines():
          ("Unit", "4rem", [_cell("text", "{{ dataItem.uom }}")]),
          ("", "8rem", [_cell("link", "Change quantity",
                              "line_id.value = dataItem.bom_line_id; "
-                             "line_qty.value = String(dataItem.qty)", EDITABLE)]),
-         ("", "5rem", [_cell("link", "Remove", REMOVE_LINE, EDITABLE)])],
+                             "line_qty.value = String(dataItem.qty)", IDLE_EDITABLE)]),
+         ("", "5rem", [_cell("link", "Remove", REMOVE_LINE, IDLE_EDITABLE)])],
         "No component yet")
     return dict(spec, key="bom_line_id")
 
@@ -461,7 +468,7 @@ def _components():
             "text", "{{ dataItem.name }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}")]),
          ("State", "7rem", [_cell("text", "{{ dataItem.state || 'ERPNext item' }}")]),
          ("Unit", "4rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
-         ("", "4rem", [_cell("link", "Add", ADD_LINE)])],
+         ("", "4rem", [_cell("link", "Add", ADD_LINE, "!saving")])],
         "Nothing matches")
 
 
@@ -787,7 +794,8 @@ class _Page:
         quantity = self.box([
             self.text("New quantity", "text-sm", MUTED),
             self.field("TextInput", "line_qty", type="number", size="lg"),
-            self.box([self.button("Save quantity", "solid", SET_QUANTITY),
+            self.box([self.button("Save quantity", "solid", SET_QUANTITY,
+                                  visibilityCondition="!saving"),
                       self.button("Cancel", "ghost", "line_id.value = ''")], direction="row"),
         ], extra={"visibilityCondition": "line_id"})
         add = self.box([
@@ -1214,7 +1222,7 @@ def _bom_editor_record():
          "components": ("engineer.search_components", {
              "text": "{{ search }}", "item_revision": "{{ route.params.name }}"})},
         [("search", "String", ""), ("add_qty", "String", "1"), ("line_id", "String", ""),
-         ("line_qty", "String", "")])
+         ("line_qty", "String", ""), ("saving", "String", "")])
 
 
 def _change_record():
