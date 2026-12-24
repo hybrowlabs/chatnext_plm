@@ -101,7 +101,7 @@ class TestDocumentControllerHome(unittest.TestCase):
         page = named_page("plm-document-release")
         self.assertIn("Release", labels(page))
         (release,) = [s for s in scripts(page) if "chatnext_plm.api.doccontrol.release'" in s]
-        self.assertIn("window.confirm", release)
+        self.assertIn("dialog.confirm(", release)
 
     def test_shares_the_current_revision_with_a_supplier_left_behind(self):
         self.assertIn("chatnext_plm.api.doccontrol.share'", self.scripts)
@@ -139,7 +139,7 @@ class TestActingOnThePage(unittest.TestCase):
 
     def test_controller_releases_a_lock_after_confirming(self):
         self.check("doccontrol", "Release lock", "doccontrol.force_release_lock")
-        self.assertIn("window.confirm", " ".join(scripts(page_of("doccontrol"))))
+        self.assertIn("dialog.confirm(", " ".join(scripts(page_of("doccontrol"))))
 
     def test_admin_retries_a_sync(self):
         self.check("admin", "Retry", "admin.retry_sync")
@@ -157,6 +157,17 @@ class TestActingOnThePage(unittest.TestCase):
                         if resource["resource_name"] in ("nav", "whoami"):  # no action changes the side bar
                             continue
                         self.assertIn("%s.reload()" % resource["resource_name"], script, who.key)
+
+
+class TestAdminHome(unittest.TestCase):
+    def test_failed_syncs_are_a_table_with_a_retry_on_each_row(self):
+        table, = named(page_of("admin"), "List")
+        header, rows = table["children"]
+        self.assertEqual([t["componentProps"]["text"] for t in named({"blocks": [header]}, "TextBlock")],
+                         ["Record", "What went wrong", "Last tried", "Action"])
+        retry, = named({"blocks": [rows]}, "Button")
+        self.assertEqual(retry["componentProps"]["label"], "Retry")
+        self.assertIn("admin.retry_sync", retry["componentEvents"]["click"]["script"])
 
 
 class TestSupplierGroups(unittest.TestCase):
