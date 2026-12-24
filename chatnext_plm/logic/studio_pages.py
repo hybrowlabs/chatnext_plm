@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-21 00:00:00.000000"
+MODIFIED = "2027-01-22 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -528,13 +528,12 @@ MANAGER_SCREENS = {
                                   None)],
                         extra=("reassign",))]),
     "schedule": dict(
-        heading="Schedule", hint="Every change and its dates.",
+        heading="Schedule",
+        hint="Every change, from submission to decision or effective date.",
         resources={"schedule": ("manager.get_schedule", None)},
-        lists=[_listing("schedule", "Changes", "schedule.data", "name", "{{ dataItem.title }}",
-                        "{{ dataItem.state }}" + _day("submitted_on", "submitted")
-                        + _day("effective_date", "effective") + _day("released_on", "released")
-                        + "{{ dataItem.requested_by_name ? ' · ' + dataItem.requested_by_name : '' }}",
-                        "No change order yet", "plm-eco")]),
+        lists=[],
+        # Our own component, studio/plm/components/DateViews.vue.
+        component=("DateViews", "schedule")),
     "sync": dict(
         heading="ERPNext sync", hint="Releases that did not reach ERPNext.",
         resources={"sync": ("manager.get_release_sync", None)},
@@ -1238,6 +1237,12 @@ def _manager_record(key, spec):
     page = _Page()
     back = page.button("Back", "ghost", "window.location.assign('/%s/manager')" % APP)
     body = [page.box([back], direction="row")] + [page.listing(item) for item in spec["lists"]]
+    if spec.get("component"):
+        name, source = spec["component"]
+        body.append(page.load_error(source, "Could not load this page. Reload it to try again."))
+        body.append(page.box([page.block(name, {"rows": "{{ %s.data }}" % source},
+                                         isCustomVueComponent=True)],
+                             extra={"visibilityCondition": "%s.data" % source}))
     blocks = page.shell("manager", spec["heading"], spec["hint"], body)
     return _record(spec["heading"].replace("ERPNext ", ""), "plm-" + key, "/" + key, blocks,
                    spec["resources"], spec.get("variables", []))

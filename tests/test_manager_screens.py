@@ -95,11 +95,12 @@ class TestStuck(Screen):
 class TestSchedule(Screen):
     name = "plm-schedule"
 
-    def test_lists_changes_with_their_dates(self):
+    def test_hands_the_changes_to_the_date_views(self):
         self.assertEqual(self.resources["schedule"][0], "chatnext_plm.api.manager.get_schedule")
-        card = str(self.all)
-        for field in ("submitted_on", "effective_date", "released_on", "requested_by_name"):
-            self.assertIn("dataItem." + field, card)
+        (found,) = [b for b in self.all if b["componentName"] == "DateViews"]
+        # Studio builds the .vue file only for blocks carrying this flag.
+        self.assertTrue(found["isCustomVueComponent"])
+        self.assertEqual(found["componentProps"], {"rows": "{{ schedule.data }}"})
 
 
 class TestSync(Screen):
