@@ -47,7 +47,7 @@ class TestPartPage(unittest.TestCase):
 
     def test_history_stands_beside_the_tabs_with_the_next_step(self):
         side = next(b for b in self.all
-                    if b.get("baseStyles", {}).get("width") == "320px")
+                    if b.get("baseStyles", {}).get("flex") == "1 1 20rem")
         names = [b["componentName"] for b in blocks_under(side)]
         self.assertIn("Alert", names)
         self.assertIn("List", names)
@@ -70,7 +70,7 @@ class TestPartPage(unittest.TestCase):
         self.assertLessEqual({"Edit BOM", "Compare BOM"}, labels_in("tab === 'BOM'"))
         self.assertIn("Add document", labels_in("tab === 'Documents'"))
         self.assertIn("Edit details", labels_in("part.data?.part"))
-        side = next(b for b in self.all if b.get("baseStyles", {}).get("width") == "320px")
+        side = next(b for b in self.all if b.get("baseStyles", {}).get("flex") == "1 1 20rem")
         self.assertIn("{{ dataItem.action }}",
                       {b.get("componentProps", {}).get("label") for b in blocks_under(side)})
 
