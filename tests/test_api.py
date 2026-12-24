@@ -85,6 +85,13 @@ class TestPersonaApis(FrappeTest):
             {"name": "c", "part_number": "PN-2", "state": "Released"}]
         self.assertEqual([r.name for r in self.load("api.viewer").search_parts("pn-1")], ["a"])
 
+    def test_viewer_search_rows_carry_state_and_unit(self):
+        self.frappe.roles = ["PLM Viewer"]
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": "a", "part_number": "PN-1", "state": "Released", "stock_uom": "Nos"}]
+        row, = self.load("api.viewer").search_parts()
+        self.assertEqual((row["state"], row["stock_uom"]), ("Released", "Nos"))
+
     def test_viewer_finds_released_parts_by_title_too(self):
         self.frappe.roles = ["PLM Viewer"]
         self.frappe.tables["PLM Item Revision"] = [
