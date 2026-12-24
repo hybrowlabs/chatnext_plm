@@ -55,7 +55,11 @@ fixtures = [
     {"dt": "Workflow", "filters": [["name", "in", ["PLM ECO Workflow", "PLM Item Revision Workflow"]]]},
 ]
 
-app_include_js = "/assets/chatnext_plm/js/cad_viewer.js"
+app_include_js = [
+    "/assets/chatnext_plm/js/cad_viewer.js",
+    "/assets/chatnext_plm/js/form_sections.js",
+]
+extend_bootinfo = "chatnext_plm.extensions.extend_bootinfo"
 doctype_js = {
     "PLM Item Revision": "public/js/sync_status.js",
     "PLM BOM": "public/js/sync_status.js",
@@ -78,14 +82,20 @@ doc_events = {
         "before_validate": "chatnext_plm.integration.version_files.before_validate",
         "on_trash": "chatnext_plm.integration.version_files.on_trash",
     },
-    "PLM ECO": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_eco_update"},
+    "PLM ECO": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+        "chatnext_plm.chatnext_plm.notifications.on_eco_update",
+        "chatnext_plm.extensions.on_update",
+    ]},
+    "PLM Document": {"validate": "chatnext_plm.extensions.validate_document", "on_update": "chatnext_plm.extensions.on_update"},
     "PLM Supplier Share": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_share_update"},
-    "PLM Item Revision": {"on_update": [
+    "PLM Item Revision": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+        "chatnext_plm.extensions.on_update",
         "chatnext_plm.integration.triggers.on_state_change",
         "chatnext_plm.chatnext_plm.notifications.on_revision_update",
         "chatnext_plm.chatnext_plm.notifications.on_review_update",
     ]},
-    "PLM BOM": {"on_update": [
+    "PLM BOM": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+        "chatnext_plm.extensions.on_update",
         "chatnext_plm.integration.triggers.on_state_change",
         "chatnext_plm.chatnext_plm.notifications.on_review_update",
     ]},

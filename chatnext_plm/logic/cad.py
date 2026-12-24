@@ -32,10 +32,20 @@ class CadError(Exception):
     """The file cannot be parsed; the message is user-facing."""
 
 
-def format_of(filename):
-    """Format name for a supported file name or URL, else None."""
+def _extension(filename):
     name = (filename or "").split("?")[0]
-    return EXTENSIONS.get(name.rsplit(".", 1)[-1].lower()) if "." in name else None
+    return name.rsplit(".", 1)[-1].lower() if "." in name else None
+
+
+def format_of(filename, extra=None):
+    """Format name for a supported file name or URL, else None.
+
+    ``extra`` maps further extensions to parsers; it cannot replace a built-in one.
+    """
+    extension = _extension(filename)
+    if extension in EXTENSIONS:
+        return EXTENSIONS[extension]
+    return extension.upper() if extra and extension in extra else None
 
 
 class _Shapes:
@@ -77,13 +87,15 @@ def size_limit(setting_mb):
     return min((mb if mb > 0 else DEFAULT_MB) * 1024 * 1024, MAX_BYTES)
 
 
-def parse(filename, data):
-    fmt = format_of(filename)
+def parse(filename, data, extra=None):
+    """``extra``: ``{extension: parser(data, triangles, segments) -> summary dict}``."""
+    fmt = format_of(filename, extra)
     if not fmt:
         raise CadError("Unsupported CAD format. Use STL, OBJ, DXF, STEP or GLB.")
     if len(data) > MAX_BYTES:
         raise CadError("The file is too large to parse.")
-    parser = {"STL": _stl, "OBJ": _obj, "DXF": _dxf, "STEP": _step, "GLB": _glb}[fmt]
+    parser = {"STL": _stl, "OBJ": _obj, "DXF": _dxf, "STEP": _step, "GLB": _glb}.get(fmt)
+    parser = parser or extra[_extension(filename)]
     try:
         triangles, segments = _Shapes(MAX_TRIANGLES), _Shapes(MAX_SEGMENTS)
         result = parser(data, triangles, segments)

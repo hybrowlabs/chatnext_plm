@@ -8,6 +8,7 @@ from urllib.parse import quote, urlencode
 import frappe
 from frappe import _
 
+from chatnext_plm import extensions
 from chatnext_plm import permissions_matrix as pm
 from chatnext_plm.api.guard import require_roles
 from chatnext_plm.integration import cad_files
@@ -29,7 +30,9 @@ def get_preview(document, version=None):
     doc, row = _version(document, version)
     try:
         data = cad_files.read_version_file(doc.name, row.file, row.checked_in_by)
-        preview = cad.parse(row.file, data)
+        # Everything shown comes from the transformed bytes, the parsed geometry included.
+        data = extensions.transform_download(doc.name, row.file, data)
+        preview = cad.parse(row.file, data, extensions.cad_parsers())
     except cad.CadError as e:
         frappe.throw(_(str(e)))
     # The drawing renderer only pans and zooms, so 3D faces stay in the rotating viewer.
@@ -49,9 +52,26 @@ def download_model(document, version=None):
     from werkzeug.wrappers import Response
 
     doc, row = _version(document, version)
-    if not cad.format_of(row.file):
+    if not cad.format_of(row.file, extensions.cad_parsers()):
         frappe.throw(_("This is not a CAD file."))
+    size, chunks = _content(doc, row)
+    _log(doc, row, size)
+
+    response = Response(chunks, mimetype="application/octet-stream", direct_passthrough=True)
+    response.headers["Content-Length"] = str(size)
+    response.headers.add("Content-Disposition", "attachment", **_filename(os.path.basename(row.file)))
+    response.headers.add("Cache-Control", "private, no-store")
+    response.headers.add("X-Content-Type-Options", "nosniff")
+    return response
+
+
+def _content(doc, row):
+    """Size and chunks of the file to send. Only a hooked transformer needs it in memory."""
     try:
+        if extensions.handlers("plm_document_download_transformers"):
+            data = cad_files.read_version_file(doc.name, row.file, row.checked_in_by)
+            data = extensions.transform_download(doc.name, row.file, data)
+            return len(data), (data[i:i + CHUNK] for i in range(0, len(data), CHUNK))
         path = cad_files.version_file(doc.name, row.file, row.checked_in_by).get_full_path()
         if not os.path.isfile(path):
             frappe.throw(_("The file is not stored on this server."))
@@ -59,21 +79,14 @@ def download_model(document, version=None):
         cad_files.check_size(size)
     except cad.CadError as e:
         frappe.throw(_(str(e)))
-    handle = open(path, "rb")
-    _log(doc, row, size)
+    return size, _read_chunks(open(path, "rb"))
 
-    def chunks():
-        # Runs after the request has ended, so it must not touch frappe.
-        with handle:
-            while part := handle.read(CHUNK):
-                yield part
 
-    response = Response(chunks(), mimetype="application/octet-stream", direct_passthrough=True)
-    response.headers["Content-Length"] = str(size)
-    response.headers.add("Content-Disposition", "attachment", **_filename(os.path.basename(row.file)))
-    response.headers.add("Cache-Control", "private, no-store")
-    response.headers.add("X-Content-Type-Options", "nosniff")
-    return response
+def _read_chunks(handle):
+    # Runs after the request has ended, so it must not touch frappe.
+    with handle:
+        while part := handle.read(CHUNK):
+            yield part
 
 
 def _version(document, version):
