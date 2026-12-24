@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 
-from chatnext_plm.api.guard import SUPERVISORS, require_roles, session_user
+from chatnext_plm.api.guard import SUPERVISORS, require_names, require_roles, session_user
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import bom as bom_logic
@@ -144,8 +144,35 @@ def get_part(name):
                                     "eco", "released_on", "revision_scheme", *PART_FIELDS)}
     part["description_text"] = persona.plain_text(part["description"])
     can_raise = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
-    return {"part": part, "can_raise_change": can_raise, "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
-            "history": revision_diff.order_history(history)}
+    return {"part": part, "can_raise_change": can_raise,
+            "is_engineer": bool(set(ROLES) & set(frappe.get_roles())), "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
+            "history": revision_diff.order_history(history),
+            "actions": _part_actions(doc), "can_revise": _can_revise(doc, history)}
+
+
+def _part_actions(doc):
+    """Workflow actions on this revision that the caller may take."""
+    if not persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS):
+        return []
+    from frappe.model.workflow import get_transitions
+
+    return list(dict.fromkeys(t["action"] for t in get_transitions(doc)))
+
+
+def _can_revise(doc, history):
+    allowed, _reason = revision_diff.can_start_new_revision(doc.state, [r["state"] for r in history])
+    return bool(allowed and persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS)
+                and frappe.has_permission("PLM Item Revision", "create"))
+
+
+@frappe.whitelist()
+def apply_part_action(name, action):
+    """Move a revision along its workflow, which decides who may do what."""
+    require_roles(*ROLES)
+    require_names(name, action)
+    from frappe.model.workflow import apply_workflow
+
+    apply_workflow(frappe.get_doc("PLM Item Revision", name), action)
 
 
 @frappe.whitelist()
@@ -253,6 +280,65 @@ def search_components(text="", item_revision=None):
         out += [{"name": i["name"], "title": i.get("item_name"), "state": None,
                  "stock_uom": i.get("stock_uom"), "component_type": "Item"} for i in items]
     return out
+
+
+@frappe.whitelist()
+def add_document(item_revision, title, doc_type, usage="Reference"):
+    """A new document linked to a Draft revision; returns its name."""
+    require_roles(*ROLES)
+    require_names(item_revision)
+    revision = frappe.get_doc("PLM Item Revision", item_revision)
+    revision.check_permission("write")
+    if revision.state != "Draft":
+        frappe.throw(_("Documents can only be added to a Draft revision."))
+    document = frappe.new_doc("PLM Document")
+    document.title, document.doc_type = title, doc_type
+    document.insert()
+    # A refused save rolls the request back, the new document with it.
+    revision.append("documents", {"document": document.name, "usage": usage})
+    revision.save()
+    return document.name
+
+
+def _document(name):
+    require_names(name)
+    return frappe.get_doc("PLM Document", name)
+
+
+@frappe.whitelist()
+def get_document(name):
+    """One document: who holds it, its versions and what the caller may do."""
+    require_roles(*ROLES)
+    doc = _document(name)
+    doc.check_permission("read")
+    draft = doc.state == "Draft"
+    return {
+        "name": doc.name, "title": doc.title, "doc_type": doc.doc_type, "state": doc.state,
+        "version": doc.version, "checked_out_by": doc.checked_out_by,
+        "can_check_out": draft and not doc.checked_out_by,
+        "can_check_in": draft and doc.checked_out_by == session_user(),
+        "versions": [{f: v.get(f) for f in ("version", "file", "comment", "checked_in_by",
+                                            "checked_in_on")}
+                     for v in reversed(doc.get("versions") or [])]}
+
+
+# The document's own methods check write permission and the check-out rules.
+@frappe.whitelist()
+def check_out(name):
+    require_roles(*ROLES)
+    _document(name).check_out()
+
+
+@frappe.whitelist()
+def check_in(name, file_url, comment=""):
+    require_roles(*ROLES)
+    _document(name).check_in(file_url, comment)
+
+
+@frappe.whitelist()
+def undo_check_out(name):
+    require_roles(*ROLES)
+    _document(name).undo_check_out()
 
 
 def _approvals(eco):
