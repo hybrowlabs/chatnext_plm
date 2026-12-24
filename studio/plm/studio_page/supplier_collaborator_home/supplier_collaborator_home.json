@@ -370,7 +370,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "selected.value = parts.data?.find((p) => !p.acknowledged).name"
+             "script": "picked.value = parts.data?.find((p) => !p.acknowledged).name"
             }
            },
            "componentId": "Button-1",
@@ -380,7 +380,7 @@
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "!selected && parts.data?.find((p) => !p.acknowledged)"
+           "visibilityCondition": "!picked && parts.data?.find((p) => !p.acknowledged)"
           }
          ],
          "componentId": "div-52",
@@ -505,8 +505,6 @@
         "flexDirection": "column",
         "flexShrink": 0,
         "gap": "24px",
-        "margin": "0 auto",
-        "maxWidth": "1200px",
         "padding": "24px 20px 48px",
         "width": "100%"
        },
@@ -666,19 +664,14 @@
                        },
                        "children": [
                         {
-                         "componentEvents": {
-                          "click": {
-                           "action": "Run Script",
-                           "event": "click",
-                           "script": "selected.value = item.name"
-                          }
+                         "baseStyles": {
+                          "color": "var(--ink-gray-6)"
                          },
-                         "componentId": "Button-11",
-                         "componentName": "Button",
+                         "componentId": "TextBlock-11",
+                         "componentName": "TextBlock",
                          "componentProps": {
-                          "label": "{{ item.part_number }} {{ item.title }}",
-                          "size": "sm",
-                          "variant": "ghost"
+                          "fontSize": "text-sm",
+                          "text": "{{ item.part_number }} {{ item.title }}"
                          }
                         }
                        ],
@@ -788,6 +781,13 @@
                      "componentName": "ListCell"
                     }
                    ],
+                   "componentEvents": {
+                    "click": {
+                     "action": "Run Script",
+                     "event": "click",
+                     "script": "picked.value = item.name"
+                    }
+                   },
                    "componentId": "ListRow-22",
                    "componentName": "ListRow",
                    "componentProps": {
@@ -877,7 +877,7 @@
          "componentId": "div-32",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "!selected"
+         "visibilityCondition": "!picked"
         },
         {
          "baseStyles": {
@@ -892,7 +892,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "selected.value = ''"
+             "script": "picked.value = ''"
             }
            },
            "componentId": "Button-31",
@@ -975,7 +975,7 @@
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-sm",
-                  "text": "{{ dataItem.title }} \u00b7 released {{ String(dataItem.released_on || '').slice(0, 10) }}"
+                  "text": "{{ dataItem.title }} \u00b7 released {{ dataItem.released }}"
                  }
                 },
                 {
@@ -1091,10 +1091,10 @@
              "componentId": "Repeater-43",
              "componentName": "Repeater",
              "componentProps": {
-              "data": "{{ parts.data?.filter((p) => p.name === selected) || [] }}",
+              "data": "{{ parts.data?.filter((p) => p.name === picked) || [] }}",
               "dataKey": "name"
              },
-             "visibilityCondition": "parts.data?.filter((p) => p.name === selected)?.length"
+             "visibilityCondition": "parts.data?.filter((p) => p.name === picked)?.length"
             },
             {
              "baseStyles": {
@@ -1106,7 +1106,7 @@
               "fontSize": "text-sm",
               "text": "This part is no longer shared with you"
              },
-             "visibilityCondition": "parts.fetched && !parts.data?.filter((p) => p.name === selected)?.length"
+             "visibilityCondition": "parts.fetched && !parts.data?.filter((p) => p.name === picked)?.length"
             },
             {
              "componentId": "Alert-48",
@@ -1150,7 +1150,7 @@
          "componentId": "div-50",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "selected"
+         "visibilityCondition": "picked"
         }
        ],
        "componentId": "div-60",
@@ -1188,7 +1188,7 @@
           "click": {
            "action": "Run Script",
            "event": "click",
-           "script": "selected.value = parts.data?.find((p) => !p.acknowledged).name"
+           "script": "picked.value = parts.data?.find((p) => !p.acknowledged).name"
           }
          },
          "componentId": "Button-61",
@@ -1198,7 +1198,7 @@
           "size": "md",
           "variant": "solid"
          },
-         "visibilityCondition": "!selected && parts.data?.find((p) => !p.acknowledged)"
+         "visibilityCondition": "!picked && parts.data?.find((p) => !p.acknowledged)"
         }
        ],
        "componentId": "div-62",
@@ -1207,7 +1207,7 @@
         "display": "flex"
        },
        "originalElement": "div",
-       "visibilityCondition": "(!selected && parts.data?.find((p) => !p.acknowledged))"
+       "visibilityCondition": "(!picked && parts.data?.find((p) => !p.acknowledged))"
       }
      ],
      "componentId": "div-83",
@@ -1229,7 +1229,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:06.014426",
+ "modified": "2027-02-28 00:00:06.227790",
  "name": "supplier_collaborator_home",
  "page_name": "plm-supplier-home",
  "page_title": "Supplier collaborator home",
@@ -1273,7 +1273,7 @@
    "doctype": "Studio Page Variable",
    "idx": 1,
    "initial_value": "\"\"",
-   "variable_name": "selected",
+   "variable_name": "picked",
    "variable_type": "String"
   }
  ]

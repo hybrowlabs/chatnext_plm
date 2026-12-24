@@ -83,6 +83,14 @@ class TestPhoneHeader(unittest.TestCase):
                 self.assertEqual(click(tab), "window.location.assign(dataItem.route)")
         self.assertIsNone(named_block(self.main("new-part"), "library"))
 
+    def test_the_library_row_is_absent_without_a_library_tab(self):
+        # An engineer has no such tab, and an empty Repeater says "No data".
+        self.assertNotIn("library", [i["key"] for i in persona.navigation(["PLM Engineer"], list(persona.APP_LISTS))])
+        for key in ("parts", "changes", "documents"):
+            row = named_block(self.main(key), "library")
+            self.assertEqual(row.get("visibilityCondition"),
+                             "nav.data?.some((i) => i.key === 'library')")
+
     def test_a_tab_centres_its_icon_over_its_label(self):
         tab, = named(self.pages["parts"]["blocks"][0]["children"][1], "Button")
         # On the tab itself it does nothing: Button wraps its children in a span.

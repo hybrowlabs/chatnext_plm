@@ -486,8 +486,6 @@
         "flexDirection": "column",
         "flexShrink": 0,
         "gap": "24px",
-        "margin": "0 auto",
-        "maxWidth": "1200px",
         "padding": "24px 20px 48px",
         "width": "100%"
        },
@@ -542,7 +540,8 @@
          "mobileStyles": {
           "display": "flex"
          },
-         "originalElement": "div"
+         "originalElement": "div",
+         "visibilityCondition": "nav.data?.some((i) => i.key === 'library')"
         },
         {
          "baseStyles": {
@@ -1004,7 +1003,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-03-14 00:00:08.028619",
+ "modified": "2027-03-14 00:00:08.717239",
  "name": "documents",
  "page_name": "plm-documents",
  "page_title": "Documents",

@@ -586,8 +586,6 @@
         "flexDirection": "column",
         "flexShrink": 0,
         "gap": "24px",
-        "margin": "0 auto",
-        "maxWidth": "1200px",
         "padding": "24px 20px 48px",
         "width": "100%"
        },
@@ -909,19 +907,14 @@
                      },
                      "children": [
                       {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "window.location.assign('/plm/release/' + encodeURIComponent(item.name))"
-                        }
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "Button-22",
-                       "componentName": "Button",
+                       "componentId": "TextBlock-22",
+                       "componentName": "TextBlock",
                        "componentProps": {
-                        "label": "{{ item.name }} {{ item.title }}",
-                        "size": "sm",
-                        "variant": "ghost"
+                        "fontSize": "text-sm",
+                        "text": "{{ item.name }} {{ item.title }}"
                        }
                       }
                      ],
@@ -1013,7 +1006,7 @@
                      "mobileStyles": {
                       "display": "block"
                      },
-                     "visibilityCondition": "[item.effective_date].some((v) => v || v === 0)"
+                     "visibilityCondition": "[item.effective].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1023,7 +1016,7 @@
                      "componentName": "TextBlock",
                      "componentProps": {
                       "fontSize": "text-sm",
-                      "text": "{{ item.effective_date }}"
+                      "text": "{{ item.effective }}"
                      }
                     }
                    ],
@@ -1031,6 +1024,13 @@
                    "componentName": "ListCell"
                   }
                  ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/plm/release/' + encodeURIComponent(item.name))"
+                  }
+                 },
                  "componentId": "ListRow-33",
                  "componentName": "ListRow",
                  "componentProps": {
@@ -1245,19 +1245,14 @@
                      },
                      "children": [
                       {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "window.location.assign('/plm/part/' + encodeURIComponent(item.part))"
-                        }
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "Button-49",
-                       "componentName": "Button",
+                       "componentId": "TextBlock-49",
+                       "componentName": "TextBlock",
                        "componentProps": {
-                        "label": "{{ item.name }} \u00b7 {{ item.title }}",
-                        "size": "sm",
-                        "variant": "ghost"
+                        "fontSize": "text-sm",
+                        "text": "{{ item.name }} \u00b7 {{ item.title }}"
                        }
                       }
                      ],
@@ -1330,6 +1325,13 @@
                    "componentName": "ListCell"
                   }
                  ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/plm/part/' + encodeURIComponent(item.part))"
+                  }
+                 },
                  "componentId": "ListRow-57",
                  "componentName": "ListRow",
                  "componentProps": {
@@ -1560,19 +1562,14 @@
                      },
                      "children": [
                       {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "window.location.assign('/plm/request/' + encodeURIComponent(item.name))"
-                        }
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "Button-75",
-                       "componentName": "Button",
+                       "componentId": "TextBlock-75",
+                       "componentName": "TextBlock",
                        "componentProps": {
-                        "label": "{{ item.title }}",
-                        "size": "sm",
-                        "variant": "ghost"
+                        "fontSize": "text-sm",
+                        "text": "{{ item.title }}"
                        }
                       }
                      ],
@@ -1700,6 +1697,13 @@
                    "componentName": "ListCell"
                   }
                  ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/plm/request/' + encodeURIComponent(item.name))"
+                  }
+                 },
                  "componentId": "ListRow-87",
                  "componentName": "ListRow",
                  "componentProps": {
@@ -1931,19 +1935,14 @@
                      },
                      "children": [
                       {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "window.location.assign('/plm/change/' + encodeURIComponent(item.name))"
-                        }
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "Button-105",
-                       "componentName": "Button",
+                       "componentId": "TextBlock-105",
+                       "componentName": "TextBlock",
                        "componentProps": {
-                        "label": "{{ item.title }}",
-                        "size": "sm",
-                        "variant": "ghost"
+                        "fontSize": "text-sm",
+                        "text": "{{ item.title }}"
                        }
                       }
                      ],
@@ -2053,6 +2052,13 @@
                    "componentName": "ListCell"
                   }
                  ],
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/plm/change/' + encodeURIComponent(item.name))"
+                  }
+                 },
                  "componentId": "ListRow-116",
                  "componentName": "ListRow",
                  "componentProps": {
@@ -2215,7 +2221,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:07.645409",
+ "modified": "2027-02-28 00:00:09.440381",
  "name": "plm_manager_home",
  "page_name": "plm-manager-home",
  "page_title": "PLM manager home",

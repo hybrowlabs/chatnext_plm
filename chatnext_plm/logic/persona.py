@@ -213,6 +213,11 @@ def short_date(value, today):
     return text if day.year == today.year else "%s %d" % (text, day.year)
 
 
+def short_time(value, today):
+    """"24 Dec, 17:30" for a stored time."""
+    return value and "%s, %s" % (short_date(value, today), str(value)[11:16]) or ""
+
+
 def days_between(since, now):
     return max((_dt(now) - _dt(since)).days, 0)
 
