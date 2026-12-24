@@ -985,13 +985,19 @@ class _Page:
                            direction="row", flexWrap="wrap")
         return [comment, buttons]
 
+    def review_actions(self):
+        send = [_decide(value, value, ("review",), "route.params.name", "; comment.value = ''")
+                for value in ("Approved", "Rejected")]
+        return [self.button(label, variant, script,
+                            visibilityCondition="review.data?.can_decide")
+                for label, variant, script in (("Reject", "subtle", _reject(send[1])),
+                                               ("Approve", "solid", send[0]))]
+
     def review_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
             return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
                              visibilityCondition=condition)
 
-        actions = self.box([self.button("Back", "ghost", "window.history.back()")],
-                           direction="row", flexWrap="wrap")
         failed = self.box([
             fact("Could not load this change. It may not exist, or you may not see it.",
                  "review.error", color="var(--ink-red-5)"),
@@ -1005,7 +1011,6 @@ class _Page:
                  "review.data?.eco?.effective_date"),
             fact("{{ review.data?.eco?.reason }}", "review.data?.eco?.reason", "text-base", INK),
             fact("{{ review.data?.eco?.terms }}", "review.data?.eco?.terms", color=INK),
-            fact("{{ review.data?.eco?.impact_summary }}", "review.data?.eco?.impact_summary"),
         ], gap="4px")
         items = self.listing(_listing(
             "review", "What changes", "review.data?.items", "name",
@@ -1015,16 +1020,25 @@ class _Page:
             buttons=[("Open part", "ghost", _open_part("item_revision_to"),
                       "dataItem.item_revision_to")],
             extra=("differences",)))
-        approvals = self.listing(_listing(
-            "review", "Approvals", "review.data?.approvals", "name",
-            "{{ dataItem.user || dataItem.approver_role }}",
-            "{{ dataItem.decision }}{{ dataItem.comment ? ' · ' + dataItem.comment : '' }}",
+        impact = self.box([
+            self.text("Impact at submission", "text-lg", styles={"fontWeight": "600"}),
+            fact("{{ review.data?.eco?.impact_summary }}", "review.data?.eco?.impact_summary"),
+        ], extra={"visibilityCondition": "review.data?.eco?.impact_summary"})
+        approvals = self.listing(_table(
+            "review", "Approvals", "review.data?.approvals",
+            [("Approver", "10rem", [
+                _cell("text", "{{ dataItem.user || dataItem.approver_role }}"),
+                _cell("text", "{{ dataItem.comment }}", condition="dataItem.comment")]),
+             ("Decision", "6rem", [_cell(
+                 "badge", "{{ dataItem.decision }}",
+                 "{{ dataItem.decision === 'Approved' ? 'green' : "
+                 "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")])],
             "No approval was asked for"))
-        send = [_decide(value, value, ("review",), "route.params.name", "; comment.value = ''")
-                for value in ("Approved", "Rejected")]
-        decide = self.box(self.decision(_reject(send[1]), send[0]),
-                          extra={"visibilityCondition": "review.data?.can_decide"})
-        return [actions, failed, head, items, approvals, decide]
+        comment = self.block(
+            "Textarea", {"placeholder": "Comment (needed to reject)",
+                         "modelValue": {"$type": "variable", "name": "comment"}},
+            {"width": "100%"}, visibilityCondition="review.data?.can_decide")
+        return [failed, head, self.split([items], [impact, approvals, comment])]
 
     def alert(self, title, theme, condition, actions=()):
         slots = {"actions": {"slotName": "actions", "slotContent": list(actions)}} if actions else {}
@@ -1252,7 +1266,6 @@ class _Page:
             return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
                              visibilityCondition=condition)
 
-        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         failed = self.load_error(
             "request", "Could not load this request. It may not exist, or you may not see it.")
         head = self.box([
@@ -1280,7 +1293,7 @@ class _Page:
             self.field("Textarea", "reason", label="Reason for rejection"),
             self.box([self.button("Reject", "subtle", REJECT_REQUEST)], direction="row"),
         ], extra={"visibilityCondition": _can("Reject")})
-        return [back, failed, head, *sections, change, reject]
+        return [failed, head, *sections, change, reject]
 
     def request_actions(self):
         """The header buttons of a change request; the main one is solid."""
@@ -1452,15 +1465,11 @@ class _Page:
                          extra={"visibilityCondition": "compare.data?.rows?.length"})
         return [back, failed, head, missing, model, lines]
 
+    def release_actions(self):
+        return [self.button("Release now", "solid", RELEASE,
+                            visibilityCondition="preview.data?.can_release")]
+
     def release_body(self):
-        actions = self.box([
-            self.button("Back", "ghost", "window.history.back()"),
-            self.button("Release now", "solid", RELEASE,
-                        visibilityCondition="preview.data?.can_release"),
-            self.button("Open in desk", "outline",
-                        "window.location.assign('/desk/plm-eco/' + "
-                        "encodeURIComponent(route.params.name))"),
-        ], direction="row", flexWrap="wrap")
         head = self.text("{{ preview.data?.title }} · {{ preview.data?.state }}", "text-lg",
                          visibilityCondition="preview.data")
         blockers = self.text(
@@ -1468,19 +1477,27 @@ class _Page:
             styles={"whiteSpace": "pre-line"},
             visibilityCondition="preview.data?.blockers?.length && "
                                 "preview.data?.state !== 'Released'")
-        changes = self.listing(_listing(
-            "preview", "What will happen", "preview.data?.changes", "name", "{{ dataItem.name }}",
-            "{{ dataItem.now }} → {{ dataItem.after }}", "This release changes nothing"))
-        checks = self.listing(_listing(
-            "preview", "Checks", "preview.data?.checks", "check", CHECK_NAME,
-            "{{ dataItem.ok ? 'OK' : 'Open' }}", "No checks"))
-        return [actions, head, blockers, changes, checks]
+        state = ("{{ dataItem.%s === 'Released' ? 'green' : dataItem.%s === 'Obsolete' ? "
+                 "'red' : 'gray' }}")
+        changes = self.listing(_table(
+            "preview", "What will happen", "preview.data?.changes",
+            [("Item", "14rem", [_cell("text", "{{ dataItem.name }}")]),
+             ("Now", "7rem", [_cell("badge", "{{ dataItem.now }}", state % ("now", "now"))]),
+             ("After release", "8rem",
+              [_cell("badge", "{{ dataItem.after }}", state % ("after", "after"))])],
+            "This release changes nothing"))
+        checks = self.listing(dict(_table(
+            "preview", "Checks", "preview.data?.checks",
+            [("Check", "12rem", [_cell("text", CHECK_NAME)]),
+             ("Result", "5rem", [_cell("badge", "{{ dataItem.ok ? 'OK' : 'Open' }}",
+                                       "{{ dataItem.ok ? 'green' : 'amber' }}")])],
+            "No checks"), key="check"))
+        return [head, blockers, self.split([changes], [checks])]
 
     def document_release_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
             return self.text(text, size, color, visibilityCondition=condition)
 
-        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         failed = self.load_error(
             "subject", "Could not load this document. It may not exist, or you may not see it.")
         head = self.box([
@@ -1507,13 +1524,12 @@ class _Page:
             "file: subject.data.file}] : [] }}")}, isCustomVueComponent=True)
         seen = fact("Visible to suppliers: {{ subject.data?.external_visible ? 'Yes' : 'No' }}",
                     "subject.data")
-        return [back, failed, head, part, file, model, seen]
+        return [failed, head, part, file, model, seen]
 
     def share_body(self):
         def choose(label, variable, options):
             return self.field("Select", variable, label=label, options=options)
 
-        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
         form = self.box([
             choose("Released part", "item_revision", "{{ options.data?.parts || [] }}"),
@@ -1531,10 +1547,9 @@ class _Page:
             "{{ dataItem.title }}", "Version {{ dataItem.version }} · {{ dataItem.file_name }}",
             "No document of this part goes to suppliers"))
         receive["visibilityCondition"] = "preview.data"
-        return [back, failed, form, nobody, holders, receive]
+        return [failed, form, nobody, holders, receive]
 
     def impact_body(self):
-        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         failed = self.load_error(
             "impact", "Could not load this change. It may be closed, or you may not see it.")
         head = self.text("{{ impact.data?.title }} · {{ impact.data?.state }}", "text-lg",
@@ -1554,11 +1569,10 @@ class _Page:
             "{{ dataItem.item_code }} rev {{ dataItem.revision }}",
             "{{ dataItem.disposition || 'Not decided' }}", "No line of this change has a part",
             buttons=DISPOSE)
-        return [back, failed, head, unseen, self.listing(dict(where, key="key")),
-                self.listing(decide)]
+        return [failed, head, unseen,
+                self.split([self.listing(dict(where, key="key"))], [self.listing(decide)])]
 
     def work_orders_body(self):
-        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         unseen = self.text(
             "Your role cannot read Work Orders. Ask an administrator for an ERPNext "
             "manufacturing role.", color=MUTED,
@@ -1572,7 +1586,7 @@ class _Page:
              ("Quantity", "5rem", [_cell("text", "{{ dataItem.qty }}")]),
              ("Planned", "11rem", [_cell("text", "{{ dataItem.planned }}")])],
             "No open work order uses a replaced BOM")
-        return [back, unseen, self.listing(dict(table, key="work_order"))]
+        return [unseen, self.listing(dict(table, key="work_order"))]
 
     def approver_choices(self):
         """Who can take the approval of the card that was opened."""
@@ -1746,6 +1760,15 @@ class _Page:
                         borderWidth="1px", borderColor="var(--outline-gray-1)",
                         borderRadius="8px")
 
+    def split(self, main, aside):
+        """A main column with a narrower one beside it. On phones they stack."""
+        column = {"mobileStyles": {"flex": "0 0 auto", "width": "100%"}}
+        return self.box(
+            [self.box(main, gap="24px", extra=column, flex="1 1 0", minWidth="0px"),
+             self.box(aside, gap="24px", extra=column, flex="0 0 20rem", width="20rem")],
+            direction="row", gap="28px", alignItems="flex-start",
+            extra={"mobileStyles": {"flexDirection": "column"}})
+
     def tree(self, key, heading, spec):
         body = []
         actions = [self.button(label, "solid" if i == 0 else "outline", script,
@@ -1765,13 +1788,7 @@ class _Page:
             body.append(self.box([back, self.listing(spec["detail"])],
                                  extra={"visibilityCondition": "selected"}))
         elif spec.get("aside"):
-            column = {"mobileStyles": {"flex": "0 0 auto", "width": "100%"}}
-            body.append(self.box(
-                [self.box(lists, gap="24px", extra=column, flex="1 1 0", minWidth="0px"),
-                 self.box([self.listing(item) for item in spec["aside"]], gap="24px",
-                          extra=column, flex="0 0 20rem", width="20rem")],
-                direction="row", gap="28px", alignItems="flex-start",
-                extra={"mobileStyles": {"flexDirection": "column"}}))
+            body.append(self.split(lists, [self.listing(item) for item in spec["aside"]]))
         else:
             body.extend(lists)
         return self.shell(key, spec.get("heading", heading), spec["hint"], body, actions)
@@ -1849,7 +1866,8 @@ def _compare_record():
 def _release_record():
     page = _Page()
     blocks = page.shell("manager", "Release", "Read this before it goes to ERPNext.",
-                        page.release_body())
+                        page.release_body(), page.release_actions(),
+                        title=page.crumbs(("'Today'", "'/manager'"), ("'Release ' + route.params.name", "route.path")))
     return _record(
         "Release", "plm-release", "/release/:name", blocks,
         {"preview": ("manager.get_release_preview", {"eco": "{{ route.params.name }}"})}, [])
@@ -1858,7 +1876,8 @@ def _release_record():
 def _review_record():
     page = _Page()
     blocks = page.shell("approver", "Review", "What changes, who has decided, and your decision.",
-                        page.review_body())
+                        page.review_body(), page.review_actions(),
+                        title=page.crumbs(("'To review'", "'/approver'"), ("route.params.name", "route.path")))
     return _record(
         "Review", "plm-review", "/review/:name", blocks,
         {"review": ("approver.get_eco_review", {"eco": "{{ route.params.name }}"})},
@@ -1868,7 +1887,8 @@ def _review_record():
 def _request_record():
     page = _Page()
     blocks = page.shell("manager", "Change request", "What is asked for, and your decision.",
-                        page.request_body(), page.request_actions())
+                        page.request_body(), page.request_actions(),
+                        title=page.crumbs(("'Today'", "'/manager'"), ("'Change request'", "route.path")))
     return _record(
         "Request", "plm-request", "/request/:name", blocks,
         {"request": ("manager.get_request", {"name": "{{ route.params.name }}"})},
@@ -1880,7 +1900,8 @@ def _document_release_record():
     release = page.button("Release", "solid", RELEASE_DOCUMENT,
                           visibilityCondition="subject.data?.state === 'Draft'")
     blocks = page.shell("doccontrol", "Release document", "Check the file before it is released.",
-                        page.document_release_body(), [release])
+                        page.document_release_body(), [release],
+                        title=page.crumbs(("'Documents'", "'/doccontrol'"), ("'Release document'", "route.path")))
     return _record(
         "Document release", "plm-document-release", "/document-release/:name", blocks,
         {"subject": ("doccontrol.get_release_document", {"document": "{{ route.params.name }}"})},
@@ -1892,7 +1913,8 @@ def _share_record():
     share = page.button("Share", "solid", SHARE_PART)
     blocks = page.shell("doccontrol", "Share a part",
                         "Only Released documents marked visible to suppliers go out.",
-                        page.share_body(), [share])
+                        page.share_body(), [share],
+                        title=page.crumbs(("'Documents'", "'/doccontrol'"), ("'Share a part'", "route.path")))
     return _record(
         "Share", "plm-share", "/share", blocks,
         {"options": ("doccontrol.get_share_options", None),
@@ -1919,7 +1941,8 @@ def _checkouts_record():
 def _impact_record():
     page = _Page()
     blocks = page.shell("planner", "Impact", "Stock and production hit by one pending change.",
-                        page.impact_body())
+                        page.impact_body(),
+                        title=page.crumbs(("'Changes'", "'/planner'"), ("route.params.name + ' impact'", "route.path")))
     return _record(
         "Impact", "plm-impact", "/impact/:name", blocks,
         {"impact": ("planner.get_impact", {"eco": "{{ route.params.name }}"})}, [])
@@ -1928,7 +1951,8 @@ def _impact_record():
 def _work_orders_record():
     page = _Page()
     blocks = page.shell("work-orders", "Work orders", "Nothing is changed for you.",
-                        page.work_orders_body())
+                        page.work_orders_body(),
+                        title=page.crumbs(("'Changes'", "'/planner'"), ("'Work Orders'", "route.path")))
     return _record("Work orders", "plm-work-orders", "/work-orders", blocks,
                    {"orders": ("planner.get_old_bom_work_orders", None)}, [])
 
@@ -2063,11 +2087,11 @@ def _sync_log_record():
 
 def _manager_record(key, spec):
     page = _Page()
-    back = page.button("Back", "ghost", "window.location.assign('/%s/manager')" % APP)
-    body = [page.box([back], direction="row")] + [page.listing(item) for item in spec["lists"]]
+    body = [page.listing(item) for item in spec["lists"]]
     if spec.get("date_views"):
         body.extend(page.date_views(spec["date_views"]))
-    blocks = page.shell(key, spec["heading"], spec["hint"], body)
+    crumbs = page.crumbs(("'Today'", "'/manager'"), ("'%s'" % spec["heading"], "route.path"))
+    blocks = page.shell(key, spec["heading"], spec["hint"], body, title=crumbs)
     return _record(spec["heading"].replace("ERPNext ", ""), "plm-" + key, "/" + key, blocks,
                    spec["resources"], spec.get("variables", []))
 
