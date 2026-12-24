@@ -673,7 +673,7 @@
                       "click": {
                        "action": "Run Script",
                        "event": "click",
-                       "script": "if (window.confirm('Release the check-out held by ' + item.checked_out_by + '?')) { call('chatnext_plm.api.doccontrol.force_release_lock', {document: item.name}).then(() => { toast.success('Check-out released'); checkouts.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+                       "script": "dialog.confirm({title: 'Release lock', message: 'Release the check-out held by ' + item.checked_out_by + '?', confirmLabel: 'Release lock', onConfirm: () => call('chatnext_plm.api.doccontrol.force_release_lock', {document: item.name}).then(() => { toast.success('Check-out released'); checkouts.reload() })})"
                       }
                      },
                      "componentId": "Button-19",

@@ -14,7 +14,7 @@ class TestSharePages(unittest.TestCase):
             "chatnext_plm.api.doccontrol.get_share_preview",
             '{"item_revision": "{{ item_revision }}"}'))
         (share,) = [s for s in scripts(page) if "doccontrol.share'" in s]
-        self.assertIn("window.confirm", share)
+        self.assertIn("dialog.confirm(", share)
 
     def test_check_outs_can_be_ended(self):
         found = " ".join(scripts(page_of("plm-checkouts")))
