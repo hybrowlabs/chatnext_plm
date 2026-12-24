@@ -9,6 +9,7 @@ loader lives in chatnext_plm/chatnext_plm/impact.py.
 
 import json
 
+from chatnext_plm.logic.numbers import quantity
 from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
 
 OPEN_WORK_ORDER_STATES = SUBMITTED_OPEN_STATUSES
@@ -120,10 +121,11 @@ def format_summary(impact):
     lines.append("Open work orders: %d" % len(wos))
     for wo in wos:
         remaining = float(wo.get("qty") or 0) - float(wo.get("produced_qty") or 0)
-        lines.append("  - %s: %s (%s), %g remaining" % (wo["name"], wo["production_item"], wo["status"], remaining))
+        lines.append("  - %s: %s (%s), %s remaining" % (
+            wo["name"], wo["production_item"], wo["status"], quantity(remaining)))
     lines.append("On-hand stock:")
     for code, qty in sorted(impact["stock"].items()):
-        lines.append("  - %s: %g" % (code, qty))
+        lines.append("  - %s: %s" % (code, quantity(qty)))
     for field, title in (("purchase", "On open purchase orders"), ("sales", "On open sales orders")):
         found = [(r["item"], r[field]) for r in impact.get("rows") or [] if r[field][0]]
         lines.append("%s:%s" % (title, "" if found else " none"))
@@ -134,14 +136,10 @@ def format_summary(impact):
     return "\n".join(lines)
 
 
-def _number(value):
-    return ("%.3f" % value).rstrip("0").rstrip(".")
-
-
 def _orders(value):
     """(orders, quantity) as "120 in 2 orders"."""
     count, qty = value
-    return "%s in %d order%s" % (_number(qty), count, "" if count == 1 else "s") if count else "None"
+    return "%s in %d order%s" % (quantity(qty), count, "" if count == 1 else "s") if count else "None"
 
 
 def _amount(value, unit):
@@ -151,7 +149,7 @@ def _amount(value, unit):
     count, qty = value
     if not count:
         return {"qty": "", "note": "None"}
-    return {"qty": " ".join(filter(None, [_number(qty), unit])),
+    return {"qty": " ".join(filter(None, [quantity(qty), unit])),
             "note": "%d open" % count}
 
 
@@ -159,8 +157,8 @@ def _on_hand(row):
     if not row["stock"]:
         return {"qty": "", "note": "None"}
     places = row.get("warehouses") or []
-    note = places[0][0] if len(places) == 1 else ", ".join("%s %s" % (name, _number(qty)) for name, qty in places)
-    return {"qty": " ".join(filter(None, [_number(row["stock"]), row.get("uom")])), "note": note}
+    note = places[0][0] if len(places) == 1 else ", ".join("%s %s" % (name, quantity(qty)) for name, qty in places)
+    return {"qty": " ".join(filter(None, [quantity(row["stock"]), row.get("uom")])), "note": note}
 
 
 def impact_table(impact_json):

@@ -37,6 +37,7 @@ class TestSyncRollback(unittest.TestCase):
     def setUp(self):
         self.db = FakeDB()
         frappe = types.ModuleType("frappe")
+        frappe._ = lambda s: s
         frappe.db = self.db
         frappe.whitelist = lambda *a, **k: (lambda f: f)
         frappe.get_hooks = lambda name: {"PLM BOM": ["handler"]} if name == "plm_sync_handlers" else []

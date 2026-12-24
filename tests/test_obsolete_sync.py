@@ -28,6 +28,7 @@ class TestObsoleteSync(unittest.TestCase):
         frappe = types.ModuleType("frappe")
         frappe.flags = {}
         frappe._ = lambda s: s
+        frappe.get_all = lambda *a, **k: []
         frappe.get_doc = lambda doctype, name: self.item if doctype == "Item" else self.rev
         frappe.db = types.SimpleNamespace(
             exists=lambda *a, **k: None,
