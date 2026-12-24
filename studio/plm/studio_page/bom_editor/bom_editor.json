@@ -772,8 +772,9 @@
                "slotContent": [
                 {
                  "baseStyles": {
+                  "height": "auto",
                   "minHeight": "40px",
-                  "padding": "0px 8px"
+                  "padding": "4px 8px"
                  },
                  "children": [
                   {
@@ -909,9 +910,6 @@
                      "visibilityCondition": "[bom.fetched && (!bom.data?.state || bom.data.state === 'Draft') && !saving].some((v) => v || v === 0)"
                     },
                     {
-                     "baseStyles": {
-                      "maxWidth": "100%"
-                     },
                      "componentEvents": {
                       "click": {
                        "action": "Run Script",
@@ -955,9 +953,6 @@
                      "visibilityCondition": "[bom.fetched && (!bom.data?.state || bom.data.state === 'Draft') && !saving].some((v) => v || v === 0)"
                     },
                     {
-                     "baseStyles": {
-                      "maxWidth": "100%"
-                     },
                      "componentEvents": {
                       "click": {
                        "action": "Run Script",
@@ -1351,8 +1346,9 @@
                      "slotContent": [
                       {
                        "baseStyles": {
+                        "height": "auto",
                         "minHeight": "40px",
-                        "padding": "0px 8px"
+                        "padding": "4px 8px"
                        },
                        "children": [
                         {
@@ -1488,9 +1484,6 @@
                            "visibilityCondition": "[!saving].some((v) => v || v === 0)"
                           },
                           {
-                           "baseStyles": {
-                            "maxWidth": "100%"
-                           },
                            "componentEvents": {
                             "click": {
                              "action": "Run Script",
@@ -1650,7 +1643,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:17.956432",
+ "modified": "2027-02-28 00:00:19.401324",
  "name": "bom_editor",
  "page_name": "plm-bom-editor",
  "page_title": "BOM editor",
