@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 """The PLM Manager's Today and Release screens."""
+import re
 import unittest
 
 from chatnext_plm.logic import persona
@@ -89,14 +90,27 @@ class TestRelease(Screen):
 
     def test_shows_the_steps_to_release(self):
         steps, = [b for b in self.all if b.get("blockName") == "steps"]
-        ticked = [b for b in steps["children"] if "componentSlots" in b]
-        plain = [b for b in steps["children"] if "componentSlots" not in b]
-        for badges in (ticked, plain):
-            self.assertEqual([b["componentProps"]["label"] for b in badges],
-                             ["Draft", "In Approval", "Approved", "Released"])
-        for reached, ahead in zip(ticked, plain):  # exactly one of the two shows
-            self.assertEqual(ahead["visibilityCondition"],
-                             "!(%s)" % reached["visibilityCondition"])
+        order = {"Draft": 0, "Submitted": 1, "In Approval": 1, "Approved": 2, "Released": 3}
+
+        def looks(state):
+            """(label, look) of the badges that show for a change in this state."""
+            found = []
+            for b in steps["children"]:
+                negated, sign, limit = re.fullmatch(
+                    r"(!\()?\(\{.*\}\)\[preview\.data\?\.state\] (>=|===) (\d)\)?",
+                    b["visibilityCondition"]).groups()
+                here = order[state] >= int(limit) if sign == ">=" else order[state] == int(limit)
+                if here != bool(negated):
+                    look = "ticked" if "componentSlots" in b else b["componentProps"]["variant"]
+                    found.append((b["componentProps"]["label"], look))
+            return found
+        names = ["Draft", "In Approval", "Approved", "Released"]
+        for state, expected in (
+                ("Draft", ["subtle", "outline", "outline", "outline"]),
+                ("In Approval", ["ticked", "subtle", "outline", "outline"]),
+                ("Approved", ["ticked", "ticked", "ticked", "outline"]),
+                ("Released", ["ticked"] * 4)):
+            self.assertEqual(looks(state), list(zip(names, expected)), state)
         self.assertIn("preview.data?.state", steps["visibilityCondition"])
 
     def row_of(self, items):
@@ -113,7 +127,7 @@ class TestRelease(Screen):
     def test_the_checks_are_plain_lines_on_a_phone(self):
         row = self.row_of("preview.data?.checks")
         self.assertNotIn("borderWidth", row["mobileStyles"])
-        self.assertIn("The planner has not decided", str(row))
+        self.assertIn("Not decided for every item", str(row))
 
     def test_release_is_at_the_foot_on_a_phone(self):
         header, foot = [b for b in self.all if b.get("componentName") == "Button"
