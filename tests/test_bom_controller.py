@@ -71,6 +71,11 @@ class TestBomWrites(FrappeTest):
         self.frappe.roles = ["PLM Manager"]
         self._refused(self._bom("In Review", state="Released", quantity=-1))
 
+    def test_negative_scrap_is_refused(self):
+        self._refused(self._bom("Draft", lines=[_line(scrap_percent=-100)]))
+        self.frappe.roles = ["PLM Manager"]
+        self._refused(self._bom("In Review", state="Released", lines=[_line(scrap_percent=-1)]))
+
     def test_a_fraction_of_a_unit_is_allowed(self):
         self._bom("Draft", quantity=0.5).validate()
 
@@ -78,6 +83,7 @@ class TestBomWrites(FrappeTest):
         self.frappe.roles = ["PLM Manager"]
         doc = self._bom("Released", state="Obsolete")
         doc.quantity = doc.get_doc_before_save().quantity = -1
+        doc.lines[0]["scrap_percent"] = doc.get_doc_before_save().lines[0]["scrap_percent"] = -5
         doc.validate()
 
     def test_engineer_submits_but_cannot_release_return_or_obsolete(self):
