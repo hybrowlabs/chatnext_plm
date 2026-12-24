@@ -86,7 +86,7 @@ def _supplier_part():
 def _table(source, title, items, columns, empty, opens=None, grow=False):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
-    A cell is (kind, value, argument, visibility): text, link (argument: script) or
+    A cell is (kind, value, argument, visibility): text, strong (what to read first), link (argument: script) or
     badge (argument: theme). opens is the script a click on the row runs; such a
     row holds no link cell of its own. grow lets a row get taller when its cells wrap.
     """
@@ -1189,7 +1189,7 @@ class _Page:
                          "modelValue": {"$type": "variable", "name": "comment"}},
             {"width": "100%"}, visibilityCondition="review.data?.can_decide")
         impact = self.impact("review", "Impact at submission")
-        return [failed, head, self.split([items, lines, impact], [approvals, comment]),
+        return [failed, head, impact, self.split([items, lines], [approvals, comment]),
                 self.reject_dialog()]
 
     def impact(self, source, title):
@@ -1198,17 +1198,18 @@ class _Page:
         summary = "%s.data?.eco?.impact_summary" % source
         table = _table(
             source, title, rows,
-            [("Item", "12rem", [_cell("text", "{{ dataItem.title }}"),
-                                _cell("text", "{{ dataItem.about }}")]),
-             ("On hand", "5rem", [_cell("text", "{{ dataItem.stock }}")]),
-             ("Work orders", "8rem", [_cell("text", "{{ dataItem.work }}")]),
-             ("Purchases", "8rem", [_cell("text", "{{ dataItem.purchase }}")]),
-             ("Sales", "8rem", [_cell("text", "{{ dataItem.sales }}")])],
-            "No item in stock or on order")
+            [("Item", "minmax(0, 1fr)", [_cell("strong", "{{ dataItem.title }}"),
+                                         _cell("text", "{{ dataItem.about }}")]),
+             *[(label, "minmax(0, 1fr)", [
+                 _cell("strong", "{{ dataItem.%s.qty }}" % field, condition="dataItem.%s.qty" % field),
+                 _cell("text", "{{ dataItem.%s.note }}" % field, condition="dataItem.%s.note" % field)])
+               for label, field in (("In stock", "stock"), ("Work orders", "work"),
+                                    ("Purchases", "purchase"), ("Sales", "sales"))]],
+            "No item in stock or on order", grow=True)
         text = lambda value, condition: self.text(
             value, "text-sm", MUTED, styles={"whiteSpace": "pre-line"}, visibilityCondition=condition)
         return self.box([
-            self.box([self.listing(dict(table, key="item")),
+            self.box([self.listing(dict(table, key="item", padding="8px")),
                       text("{{ %s.data?.impact?.extra }}" % source, "%s.data?.impact?.extra" % source)],
                      extra={"visibilityCondition": "%s?.length" % rows}),
             self.box([self.text(title, "text-lg", styles={"fontWeight": "600"}),
@@ -1848,6 +1849,8 @@ class _Page:
                               **extra)
         if kind == "link":
             return self.button(value, "ghost", argument, size="sm", **extra)
+        if kind == "strong":
+            return self.text(value, "text-sm", INK, styles={"fontWeight": "500"}, **extra)
         return self.text(value, "text-sm", MUTED, **extra)
 
     def table(self, spec):
@@ -1862,7 +1865,7 @@ class _Page:
             mobileStyles={"display": "none"})
         row = self.block(
             "ListRow", {"value": "{{ value }}"},
-            {"padding": "0px 8px", "minHeight": "40px",
+            {"padding": spec.get("padding", "0px 8px"), "minHeight": "40px",
              **({"height": "auto"} if spec.get("grow") else {})},
             children=[self.list_cell(i, *column) for i, column in enumerate(spec["columns"])],
             mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
