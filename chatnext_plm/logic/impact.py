@@ -85,4 +85,7 @@ def format_summary(impact):
     lines.append("On-hand stock:")
     for code, qty in sorted(impact["stock"].items()):
         lines.append("  - %s: %g" % (code, qty))
+    for section in impact.get("extensions") or []:
+        lines.append("%s:" % section["title"])
+        lines.extend("  - %s" % line for line in section["lines"])
     return "\n".join(lines)
