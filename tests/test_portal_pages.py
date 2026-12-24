@@ -178,8 +178,8 @@ class TestSupplierHome(unittest.TestCase):
         (table,) = named(page, "List")
         heads = [c["children"][0]["componentProps"]["text"] for c in table["children"][0]["children"]]
         self.assertEqual(heads, ["Part", "Rev", "State", "Shared"])
-        self.assertIn("a.acknowledged - b.acknowledged", table["children"][1]["componentProps"]["items"])
-        self.assertIn("picked.value = parts.data?.find((p) => !p.acknowledged).name", scripts(page))
+        self.assertIn("b.to_confirm - a.to_confirm", table["children"][1]["componentProps"]["items"])
+        self.assertIn("picked.value = parts.data?.find((p) => p.to_confirm).name", scripts(page))
 
 
 class TestSupplierPartScreen(unittest.TestCase):
@@ -199,6 +199,14 @@ class TestSupplierPartScreen(unittest.TestCase):
         confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")
                    if "supplier.acknowledge" in b.get("componentEvents", {}).get("click", {}).get("script", "")]
         self.assertEqual(confirm, ["Confirm I have rev {{ dataItem.revision }}"])
+
+    def test_a_part_with_no_file_says_so_and_is_not_asked_about(self):
+        button = next(b for b in named(self.page, "Button")
+                      if "supplier.acknowledge" in b.get("componentEvents", {}).get("click", {}).get("script", ""))
+        self.assertEqual(button["visibilityCondition"], "dataItem.to_confirm")
+        said = [str(b["componentProps"]) for b in blocks(self.page) if "componentProps" in b]
+        self.assertTrue([x for x in said if "There is no file for this revision yet." in x])
+        self.assertTrue([x for x in said if "No file yet" in x])
 
     def test_files_show_type_and_size_and_a_failed_list_can_be_retried(self):
         self.assertTrue([x for x in labels(self.page) if "dataItem.info" in x])

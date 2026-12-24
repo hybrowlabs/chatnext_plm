@@ -374,11 +374,11 @@ RETRY = _call("admin.retry_sync",
 REPLACED = ("New revision: you confirmed rev {{ dataItem.previous_revision }}",
             "dataItem.previous_revision", "var(--ink-amber-6)")
 CONFIRM = "Confirm I have rev {{ dataItem.revision }}"
-TO_CONFIRM = "parts.data?.find((p) => !p.acknowledged)"
 # What waits on the page a menu item opens, as text; empty when nothing does.
 COUNT = ("{{ counts.data?.[dataItem.key] > 99 ? '99+' : "
          "String(counts.data?.[dataItem.key] || '') }}")
 PARTS_ITEM = "nav.data?.find((i) => i.key === 'plm-item-revision')"
+TO_CONFIRM = "parts.data?.find((p) => p.to_confirm)"
 SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
 
 OPEN_FIRST_READY = ("window.location.assign('/%s/release/' + "
@@ -425,15 +425,16 @@ def _manager_tables():
 def _supplier_table():
     """Every part shared with the supplier, the ones still to confirm first."""
     return _table(
-        "parts", "Your parts", "parts.data?.slice().sort((a, b) => a.acknowledged - b.acknowledged)",
+        "parts", "Your parts", "parts.data?.slice().sort((a, b) => b.to_confirm - a.to_confirm)",
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
                                   "picked.value = dataItem.name")]),
          ("Rev", "9rem",
           [_cell("text", "{{ dataItem.revision }}{{ dataItem.previous_revision "
                          "? ', replaces ' + dataItem.previous_revision : '' }}")]),
          ("State", "8rem",
-          [_cell("badge", "{{ dataItem.acknowledged ? 'Confirmed' : 'Confirm' }}",
-                 "{{ dataItem.acknowledged ? 'green' : 'amber' }}")]),
+          [_cell("badge", "{{ dataItem.acknowledged ? 'Confirmed' : "
+                          "dataItem.to_confirm ? 'Confirm' : 'No file yet' }}",
+                 "{{ dataItem.acknowledged ? 'green' : dataItem.to_confirm ? 'amber' : 'gray' }}")]),
          ("Shared", "8rem", [_cell("text", "{{ dataItem.shared_on }}")])],
         "Nothing is shared with you yet")
 
@@ -1224,6 +1225,18 @@ class _Page:
         retry = self.button("Try again", "outline", "%s.reload()" % source)
         return self.alert(message, "red", "%s.error" % source, [retry])
 
+    def form_errors(self):
+        """Why a form's options did not load: a refusal gets a way out, a failure a retry."""
+        refused = "options.error?.exc_type === 'PermissionError'"
+        # The role_home_page hook decides where "/" leads.
+        home = self.button("Go to my home page", "outline", "window.location.assign('/')")
+        failed = self.load_error("options", "Could not load the form.")
+        failed["visibilityCondition"] = "options.error && !(%s)" % refused
+        denied = self.alert("You do not have access to this page.", "red", refused, [home])
+        # A description stacks the Alert, so a phone wraps the title instead of cutting it.
+        denied["componentProps"]["description"] = "Ask your administrator if you need it."
+        return [denied, failed]
+
     def field(self, component, variable, **props):
         props["modelValue"] = {"$type": "variable", "name": variable}
         return self.block(component, props, {"width": "100%"})
@@ -1269,7 +1282,8 @@ class _Page:
 
     def new_part_header(self):
         return (self.crumbs(PARTS_CRUMB, ("'New part'", "'/new-part'")),
-                [self.button("Create part", "solid", CREATE_PART)])
+                [self.button("Create part", "solid", CREATE_PART,
+                             visibilityCondition="options.data")])
 
     def new_part_body(self):
         form = self.box([
@@ -1282,9 +1296,8 @@ class _Page:
             self.field("Select", "item_group", label="Item group (optional)",
                        options="{{ options.data?.item_groups || [] }}"),
             self.field("Textarea", "description", label="Description (optional)"),
-        ], gap="16px")
-        failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
-        return [failed, form]
+        ], gap="16px", extra={"visibilityCondition": "options.data"})
+        return [*self.form_errors(), form]
 
     def bom_editor_body(self):
         head = self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
@@ -1499,13 +1512,14 @@ class _Page:
         """Files with type and size, then the confirmation at the bottom."""
         full = {"baseStyles": {"width": "100%"}}
         confirm = self.button(CONFIRM, "solid", ACKNOWLEDGE, size="lg",
-                              visibilityCondition="!dataItem.acknowledged", **full)
+                              visibilityCondition="dataItem.to_confirm", **full)
         return [
             self.text("Download the new files before you make more parts.", "text-sm", MUTED,
-                      visibilityCondition="dataItem.previous_revision"),
+                      visibilityCondition="dataItem.previous_revision "
+                                          "&& dataItem.documents?.some((d) => d.file)"),
             self.files("{{ dataItem.title }}{{ dataItem.info ? ' · ' + dataItem.info : '' }}"),
-            self.text("No files are shared for this part.", color=FAINT,
-                      visibilityCondition="!dataItem.documents?.length"),
+            self.text("There is no file for this revision yet.", color=FAINT,
+                      visibilityCondition="!dataItem.documents?.some((d) => d.file)"),
             self.text("Confirmed on {{ dataItem.confirmed_on }}. You are up to date.", "text-sm",
                       visibilityCondition="dataItem.acknowledged"),
             confirm,
@@ -1735,7 +1749,6 @@ class _Page:
         def choose(label, variable, options):
             return self.field("Select", variable, label=label, options=options)
 
-        failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
         form = self.box([
             choose("Released part", "item_revision", "{{ options.data?.parts || [] }}"),
             choose("Supplier user", "supplier", "{{ options.data?.suppliers || [] }}"),
@@ -1752,7 +1765,7 @@ class _Page:
             "{{ dataItem.title }}", "Version {{ dataItem.version }} · {{ dataItem.file_name }}",
             "No document of this part goes to suppliers"))
         receive["visibilityCondition"] = "preview.data"
-        return [failed, form, nobody, holders, receive]
+        return [*self.form_errors(), form, nobody, holders, receive]
 
     def impact_body(self):
         failed = self.load_error(
@@ -2137,7 +2150,7 @@ def _document_release_record():
 
 def _share_record():
     page = _Page()
-    share = page.button("Share", "solid", SHARE_PART)
+    share = page.button("Share", "solid", SHARE_PART, visibilityCondition="options.data")
     blocks = page.shell("doccontrol", "Share a part",
                         page.share_body(), [share],
                         title=page.crumbs(("'Documents'", "'/doccontrol'"), ("'Share a part'", "route.path")))
