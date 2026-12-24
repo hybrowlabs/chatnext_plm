@@ -179,11 +179,28 @@ def new_revision(source):
                               pluck="revision")
     doc.revision = rev.next_revision(rev.latest_revision(existing), src.revision_scheme or "alpha")
     doc.previous_revision = src.name
+    linked = set()
     for row in src.documents:
-        doc.append("documents", {"document": row.document, "usage": row.usage})
+        document = _current_document(row.document)
+        if document not in linked:
+            linked.add(document)
+            doc.append("documents", {"document": document, "usage": row.usage})
     doc.flags.plm_internal = True
     doc.insert()
     return doc.name
+
+
+def _current_document(name):
+    """The furthest Released successor of a controlled document, or the document itself."""
+    current, older, seen = name, [name], {name}
+    while older:
+        newer = [r for r in frappe.get_all(
+            "PLM Document", filters={"supersedes": ["in", older]}, fields=["name", "state"])
+            if r["name"] not in seen]
+        older = [r["name"] for r in newer]
+        seen.update(older)
+        current = next((r["name"] for r in newer if r["state"] == "Released"), current)
+    return current
 
 
 @frappe.whitelist()

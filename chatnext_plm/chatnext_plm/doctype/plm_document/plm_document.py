@@ -148,7 +148,8 @@ class PLMDocument(Document):
         # Holds off a second Revise of this document until this one is committed.
         frappe.db.get_value("PLM Document", self.name, "name", for_update=True)
         successor = frappe.db.get_value(
-            "PLM Document", {"supersedes": self.name, "state": ["!=", "Obsolete"]}, "name")
+            "PLM Document", {"supersedes": self.name, "state": ["!=", "Obsolete"]}, "name",
+            for_update=True)
         if successor:
             frappe.throw(_("{0} already revises this document.").format(successor))
         doc = frappe.new_doc("PLM Document")
