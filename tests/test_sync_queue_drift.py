@@ -49,6 +49,14 @@ class TestSyncQueue(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			q.manual_retry(q.SYNCED, ["PLM Manager"])
 
+	def test_released_record_never_synced_can_be_synced_by_hand(self):
+		# Released while PLM Settings had release sync off: nothing else picks it up.
+		values = q.manual_retry(q.NOT_SYNCED, ["PLM Manager"], "Released")
+		self.assertEqual(values["sync_status"], q.QUEUED)
+		for state in (None, "Draft", "Obsolete"):
+			with self.assertRaises(ValueError):
+				q.manual_retry(q.NOT_SYNCED, ["PLM Manager"], state)
+
 
 class TestDrift(unittest.TestCase):
 	def test_item_diff(self):

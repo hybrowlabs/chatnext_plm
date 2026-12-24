@@ -8,6 +8,7 @@ yet, and a PLM BOM for each submitted ERPNext BOM, then links both ways. It is
 re-runnable: anything already linked is skipped (docs/04 backlog B20).
 """
 
+from chatnext_plm.logic.bom_types import bom_name
 from chatnext_plm.logic.revision import make_name
 
 FIRST_REVISION = "A"
@@ -101,7 +102,7 @@ def plan_adoption(items, boms, linked_items=None, linked_boms=None, existing_par
             out["skipped"].append(_skip("BOM", b["name"], reason))
             continue
         with_bom.add(parent)
-        plm_name = "BOM-%s" % parent  # must match the DocType naming rule
+        plm_name = bom_name(parent, "Manufacturing")  # must match the DocType naming rule
         out["boms"].append({
             "name": plm_name, "item_revision": parent, "bom_type": "Manufacturing",
             "quantity": b.get("quantity", 1) or 1,

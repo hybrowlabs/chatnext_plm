@@ -9,6 +9,9 @@ app_email = "plm@example.com"
 app_license = "AGPLv3"
 required_apps = ["erpnext"]
 
+# Download log rows outlive the document they name, and do not block deleting a draft.
+ignore_links_on_delete = ["PLM Document Download Log"]
+
 # No "route": the desk then opens the first page of the app that the user may see.
 add_to_apps_screen = [
     {
@@ -52,7 +55,11 @@ fixtures = [
     {"dt": "Workflow", "filters": [["name", "in", ["PLM ECO Workflow", "PLM Item Revision Workflow"]]]},
 ]
 
-app_include_js = "/assets/chatnext_plm/js/cad_viewer.js"
+app_include_js = [
+    "/assets/chatnext_plm/js/cad_viewer.js",
+    "/assets/chatnext_plm/js/form_sections.js",
+]
+extend_bootinfo = "chatnext_plm.extensions.extend_bootinfo"
 doctype_js = {
     "PLM Item Revision": "public/js/sync_status.js",
     "PLM BOM": "public/js/sync_status.js",
@@ -68,21 +75,38 @@ doc_events = {
         "validate": "chatnext_plm.integration.guards.item_validate",
         "on_trash": "chatnext_plm.integration.guards.item_on_trash",
     },
-    "BOM": {"on_cancel": "chatnext_plm.integration.guards.bom_on_cancel"},
+    "BOM": {
+        # Only a Manufacturing PLM BOM may be the default; ERPNext also picks one by itself.
+        "before_validate": "chatnext_plm.integration.guards.bom_refuse_default",
+        # An update after submit ("Set as default") does not run before_validate.
+        "before_update_after_submit": "chatnext_plm.integration.guards.bom_refuse_default",
+        "on_submit": "chatnext_plm.integration.guards.bom_drop_default",
+        "on_update_after_submit": "chatnext_plm.integration.guards.bom_drop_default",
+        "on_cancel": [
+            "chatnext_plm.integration.guards.bom_on_cancel",
+            "chatnext_plm.integration.guards.bom_drop_default",
+        ],
+    },
     "Version": {"before_insert": "chatnext_plm.integration.guards.version_before_insert"},
     "Work Order": {"before_validate": "chatnext_plm.integration.guards.work_order_warning"},
     "File": {
         "before_validate": "chatnext_plm.integration.version_files.before_validate",
         "on_trash": "chatnext_plm.integration.version_files.on_trash",
     },
-    "PLM ECO": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_eco_update"},
+    "PLM ECO": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+        "chatnext_plm.chatnext_plm.notifications.on_eco_update",
+        "chatnext_plm.extensions.on_update",
+    ]},
+    "PLM Document": {"validate": "chatnext_plm.extensions.validate_document", "on_update": "chatnext_plm.extensions.on_update"},
     "PLM Supplier Share": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_share_update"},
-    "PLM Item Revision": {"on_update": [
+    "PLM Item Revision": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+        "chatnext_plm.extensions.on_update",
         "chatnext_plm.integration.triggers.on_state_change",
         "chatnext_plm.chatnext_plm.notifications.on_revision_update",
         "chatnext_plm.chatnext_plm.notifications.on_review_update",
     ]},
-    "PLM BOM": {"on_update": [
+    "PLM BOM": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+        "chatnext_plm.extensions.on_update",
         "chatnext_plm.integration.triggers.on_state_change",
         "chatnext_plm.chatnext_plm.notifications.on_review_update",
     ]},

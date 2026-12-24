@@ -8,6 +8,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
+from chatnext_plm import extensions
 from chatnext_plm.chatnext_plm import impact, notifications
 from chatnext_plm.logic import eco_logic, eco_release
 from chatnext_plm.logic import impact as impact_logic
@@ -69,7 +70,7 @@ class PLMECO(Document):
 		picked = [r.get(f) for r in rows for f in ("bom_from", "bom_to") if r.get(f)]
 		boms = frappe.get_all(
 			"PLM BOM", or_filters={"item_revision": ["in", sorted(names)], "name": ["in", picked or [""]]},
-			fields=["name", "item_revision", "state"],
+			fields=["name", "item_revision", "state", "bom_type"],
 		)
 		for row, (bom_from, bom_to) in zip(self.affected_items, eco_release.affected_boms(rows, boms)):
 			row.bom_from, row.bom_to = bom_from, bom_to
@@ -231,7 +232,8 @@ class PLMECO(Document):
 		bom_names.discard(None)
 		boms = {
 			b.name: dict(b)
-			for b in frappe.get_all("PLM BOM", filters={"name": ["in", list(bom_names)]}, fields=["name", "state"])
+			for b in frappe.get_all(
+				"PLM BOM", filters={"name": ["in", list(bom_names)]}, fields=["name", "state", "bom_type"])
 		}
 		return rows, eco_release.plan_release(self.name, rows, revisions, boms)
 
@@ -242,10 +244,15 @@ class PLMECO(Document):
 			frappe.throw("<br>".join(plan["errors"]), title=_("Cannot release"))
 		now = now_datetime()
 		for name, state in plan["revisions"].items():
+			if state == "Released":
+				extensions.guard_release("PLM Item Revision", name)
+		for name, state in plan["revisions"].items():
 			values = {"state": state}
 			if state == "Released":
 				values.update({"released_on": now, "eco": self.name})
+			old = frappe.db.get_value("PLM Item Revision", name, "state")
 			frappe.db.set_value("PLM Item Revision", name, values)
+			extensions.state_written("PLM Item Revision", name, old, state)
 		self._release_affected_boms()
 		for method in frappe.get_hooks("chatnext_plm_on_eco_release"):
 			frappe.get_attr(method)(self)
@@ -260,16 +267,18 @@ class PLMECO(Document):
 		if not targets:
 			return
 		rev_of = {b: frappe.db.get_value("PLM BOM", b, "item_revision") for b in targets}
-		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES)
-		by_rev = {rev: b for b, rev in rev_of.items()}
+		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, every_type=True)
+		by_rev = {}
+		for b, rev in sorted(rev_of.items()):
+			by_rev.setdefault(rev, []).append(b)
 		try:
 			order = bom_logic.release_order(structure, list(by_rev))
 		except bom_logic.BOMCycleError as e:
 			frappe.throw(str(e))
 		frappe.flags.plm_eco_release = True
 		try:
-			for rev in order:
-				bom = frappe.get_doc("PLM BOM", by_rev[rev])
+			for name in (name for rev in order for name in by_rev[rev]):
+				bom = frappe.get_doc("PLM BOM", name)
 				if bom.state in ("Draft", "In Review"):
 					bom.state = "Released"
 					bom.eco = self.name
@@ -280,6 +289,7 @@ class PLMECO(Document):
 			if row.bom_from and row.bom_from != row.bom_to:
 				if frappe.db.get_value("PLM BOM", row.bom_from, "state") == "Released":
 					frappe.db.set_value("PLM BOM", row.bom_from, "state", "Obsolete")
+					extensions.state_written("PLM BOM", row.bom_from, "Released", "Obsolete")
 
 
 def auto_release(name):
