@@ -20,7 +20,7 @@ The UI is a set of persona-specific experiences. Each persona gets: a Role (fixt
 - Pages for personas with desk access open records in the desk (`/desk/...`). The supplier page has no desk links.
 - **Unverified until run on a real site:** the files follow the v16 export format (checked by reading Frappe's source and by structure tests), but import, rendering, event scripts and landing have not been exercised on a bench.
 - No-code means configurable in Studio/Workspace/Number Card using list/report data sources. "API" means it needs a whitelisted method. "Client script" means a DocType form script.
-- **Navigation:** every persona page carries the same bar under its heading: the pages the user's roles give (the current one marked), then Parts, BOMs, Changes and Documents for desk users who may read them, with Sign out in the heading. The bar is hidden when the page is all the user has, as for a supplier. It comes from `chatnext_plm.api.common.get_navigation`.
+- **Navigation:** every persona page carries the same side bar: the pages the user's roles give (the current one marked), then Parts, BOMs, Changes and Documents for desk users who may read them, each with an icon, with Sign out in the page heading. It collapses to icons; the choice is not yet remembered across pages. On a phone it is a bar fixed to the bottom. It is hidden when the page is all the user has, as for a supplier. It comes from `chatnext_plm.api.common.get_navigation` and is built by `_Page.sidebar` in `logic/studio_pages.py`, which new screens reuse. Its rendering has not been checked on a site.
 
 Journeys across personas, and where they stall: [11-journeys.md](11-journeys.md).
 

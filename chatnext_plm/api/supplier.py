@@ -9,7 +9,9 @@ from urllib.parse import urlencode
 
 import frappe
 
+from chatnext_plm import extensions
 from chatnext_plm.api.guard import now, require_roles, session_user
+from chatnext_plm.integration import download_log
 from chatnext_plm.logic import persona
 
 ROLES = ("PLM Supplier",)
@@ -57,7 +59,7 @@ def _visible_documents(revision):
     return frappe.get_all(
         "PLM Document",
         filters={"name": ["in", links or [""]], "state": "Released", "external_visible": 1},
-        fields=["name", "title", "file"])
+        fields=["name", "title", "file", "version"])
 
 
 @frappe.whitelist()
@@ -91,8 +93,12 @@ def download(document):
             if d["name"] == document and _stored_here(d.get("file")):
                 stored = frappe.get_all("File", filters={"file_url": d["file"]}, pluck="name")
                 if stored:
-                    frappe.local.response.filename = d["file"].rsplit("/", 1)[-1]
-                    frappe.local.response.filecontent = frappe.get_doc("File", stored[0]).get_content(encodings=[])  # bytes as stored
+                    filename = d["file"].rsplit("/", 1)[-1]
+                    content = frappe.get_doc("File", stored[0]).get_content(encodings=[])  # bytes as stored
+                    content = extensions.transform_download(document, filename, content)
+                    download_log.record(document, d.get("version"), d["file"], len(content))
+                    frappe.local.response.filename = filename
+                    frappe.local.response.filecontent = content
                     frappe.local.response.type = "download"
                     return
     frappe.throw("Not permitted", frappe.PermissionError)

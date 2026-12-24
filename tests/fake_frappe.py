@@ -74,6 +74,7 @@ class FakeFrappe(types.ModuleType):
         self.roles, self.session = [], types.SimpleNamespace(user="me@example.com")
         self.comments, self.saved, self.enqueued = [], [], []
         self.flags = Row()
+        self.generate_hash = lambda length=10: __import__("uuid").uuid4().hex[:length]
         self.singles = {}  # {(doctype, field): value}
         self.db = types.SimpleNamespace(
             get_value=self._get_value, set_value=self._set_value, commit=lambda: None,
@@ -132,6 +133,9 @@ class FakeFrappe(types.ModuleType):
     def whitelist(self, *args, **kwargs):
         return lambda function: function
 
+    def get_hooks(self, name):
+        return []
+
     def enqueue(self, method, **kwargs):
         self.enqueued.append(kwargs)
 
@@ -147,7 +151,8 @@ class FakeFrappe(types.ModuleType):
 
 def _fresh(name):
     return name.startswith(("chatnext_plm.api", "chatnext_plm.sync_jobs", "chatnext_plm.chatnext_plm.",
-                            "chatnext_plm.root_redirect"))
+                            "chatnext_plm.extensions", "chatnext_plm.permissions",
+                            "chatnext_plm.root_redirect", "chatnext_plm.integration.download_log")) and name != "chatnext_plm.permissions_matrix"
 
 
 def _forget_app_modules():
