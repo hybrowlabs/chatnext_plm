@@ -214,7 +214,8 @@ class TestPortalData(FrappeTest):
                  "state": "Released", "external_visible": 0}]})
         documents = self.load("api.supplier").get_shared_parts()[0]["documents"]
         self.assertEqual(documents, [
-            {"document": "open", "title": "Drawing", "file": "/private/files/a.pdf"}])
+            {"document": "open", "title": "Drawing",
+             "file": "/api/method/chatnext_plm.api.supplier.download?document=open"}])
 
     def test_admin_failures_name_the_object_to_retry(self):
         self.frappe.roles = ["PLM Administrator"]

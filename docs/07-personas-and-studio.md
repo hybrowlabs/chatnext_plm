@@ -142,7 +142,7 @@ Flow: open quality ECO -> check linked procedures/specs -> decide. Reads: PLM EC
 ```
 Flow: open shared part -> download current released document -> acknowledge a change notice.
 Reads: only PLM Item Revision and PLM Document in state Released and with a `PLM Supplier Share` record (supplier user + item revision). Never sees drafts, BOM costs, ECO internals, other suppliers or sync logs. Writes: acknowledgement record only.
-Enforcement: `permission_query_conditions` and `has_permission` hooks restrict all PLM DocTypes for this role to shared Released records; the API `chatnext_plm.api.supplier.get_shared_parts` and `acknowledge(share)` re-check the share. Workspace has no desk modules other than the shared view. Studio page uses only these API methods.
+Enforcement: the role has no read on any PLM DocType except its own share rows. Everything else comes from `chatnext_plm.api.supplier` (`get_shared_parts`, `download(document)`, `acknowledge(share)`), which checks the share on each call. `download` sends only the current file, so earlier versions and check-in comments stay internal. Workspace has no desk modules other than the shared view. Studio page uses only these API methods.
 
 ## 7. Document controller
 
@@ -192,9 +192,9 @@ Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configurati
 
 | DocType | Eng | Mgr | Appr | Planner | Quality | Supplier | DocCtl | Viewer | Admin |
 |---|---|---|---|---|---|---|---|---|---|
-| PLM Item Revision | CRW draft | all | R | R released | R released | R shared released | R | R released | all |
+| PLM Item Revision | CRW draft | all | R | R released | R released | none (page API) | R | R released | all |
 | PLM BOM | CRW draft | all | R | R released | R released | none | R | R released | all |
-| PLM Document | CRW draft | all | R | R | R | R shared released | all | R released | all |
+| PLM Document | CRW draft | all | R | R | R | none (page API) | all | R released | all |
 | PLM ECO | CRW own | all | R + decide | R | R + decide | none | R | R (title, state) | all |
 | PLM ECO Type | R | all | R | none | R | none | none | none | all |
 | PLM Sync Log | none | R | none | none | none | none | none | none | all |

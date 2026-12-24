@@ -21,7 +21,6 @@ class TestMatrix(unittest.TestCase):
             for roles in table.values():
                 used.update(roles)
         used.update(pm.STATE_RESTRICTED)
-        used.update(pm.EXTRA_FILTERS)
         self.assertLessEqual(used, set(pm.ROLES))
 
     def test_flags_are_known(self):
@@ -35,11 +34,9 @@ class TestMatrix(unittest.TestCase):
             for perm in ("write", "create", "delete"):
                 self.assertFalse(pm.can([pm.VIEWER], dt, perm), (dt, perm))
 
-    def test_supplier_only_sees_documents(self):
+    def test_supplier_reads_no_plm_records(self):
         for dt in pm.MATRIX:
-            expected = dt == pm.DOCUMENT
-            self.assertEqual(pm.can([pm.SUPPLIER], dt, "read"), expected, dt)
-        self.assertFalse(pm.can([pm.SUPPLIER], pm.DOCUMENT, "write"))
+            self.assertFalse(pm.can([pm.SUPPLIER], dt, "read"), dt)
 
     def test_only_privileged_roles_delete(self):
         deleters = {r for t in pm.MATRIX.values() for r, f in t.items() if "delete" in f}
@@ -78,18 +75,10 @@ class TestVisibility(unittest.TestCase):
         self.assertEqual(pm.query_condition([], pm.BOM), "1=0")
         self.assertFalse(pm.record_visible([pm.SUPPLIER], pm.BOM, "Released"))
 
-    def test_supplier_documents_need_flag_and_release(self):
-        cond = pm.query_condition([pm.SUPPLIER], pm.DOCUMENT)
-        self.assertIn("`state` in ('Released')", cond)
-        self.assertIn("`external_visible` = '1'", cond)
-        self.assertTrue(pm.record_visible([pm.SUPPLIER], pm.DOCUMENT, "Released", external_visible=1))
-        self.assertFalse(pm.record_visible([pm.SUPPLIER], pm.DOCUMENT, "Released", external_visible=0))
-        self.assertFalse(pm.record_visible([pm.SUPPLIER], pm.DOCUMENT, "Draft", external_visible=1))
-
-    def test_roles_combine_as_union(self):
-        # a user who also holds the Viewer role legitimately sees all Released documents
-        self.assertTrue(pm.record_visible([pm.SUPPLIER, pm.VIEWER], pm.DOCUMENT, "Released", external_visible=0))
-        self.assertFalse(pm.record_visible([pm.SUPPLIER, pm.VIEWER], pm.DOCUMENT, "Draft", external_visible=1))
+    def test_the_supplier_role_adds_nothing_to_other_roles(self):
+        self.assertEqual(pm.query_condition([pm.SUPPLIER], pm.DOCUMENT), "1=0")
+        self.assertIsNone(pm.visible_states([pm.SUPPLIER, pm.ENGINEER], pm.DOCUMENT))
+        self.assertEqual(pm.visible_states([pm.SUPPLIER, pm.VIEWER], pm.DOCUMENT), ("Released",))
 
     def test_quote_escapes(self):
         self.assertEqual(pm._quote("a'b"), "'a''b'")
