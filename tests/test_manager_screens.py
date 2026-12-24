@@ -70,5 +70,51 @@ class TestRelease(Screen):
         self.assertEqual(len([s for s in scripts(self.page) if "apply_workflow" in s]), 1)
 
 
+class TestStuck(Screen):
+    name = "plm-stuck"
+
+    def test_lists_stuck_changes_and_their_pending_approvals(self):
+        self.assertEqual(self.resources["pending"][0],
+                         "chatnext_plm.api.manager.get_pending_approvals")
+        for rows in ("stuck.data", "pending.data", "dataItem.approvers"):
+            self.assertIn("{{ %s || [] }}" % rows, self.data)
+
+    def test_an_approval_is_given_to_the_chosen_user(self):
+        script = self.button("{{ dataItem.full_name }}")["componentEvents"]["click"]["script"]
+        for part in ("chatnext_plm.api.manager.reassign_approver", "eco: dataItem.eco",
+                     "approval_row: dataItem.row", "user: dataItem.user", "pending.reload()"):
+            self.assertIn(part, script)
+
+
+class TestSchedule(Screen):
+    name = "plm-schedule"
+
+    def test_lists_changes_with_their_dates(self):
+        self.assertEqual(self.resources["schedule"][0], "chatnext_plm.api.manager.get_schedule")
+        card = str(self.all)
+        for field in ("submitted_on", "effective_date", "released_on", "requested_by_name"):
+            self.assertIn("dataItem." + field, card)
+
+
+class TestSync(Screen):
+    name = "plm-sync"
+
+    def test_a_failed_sync_can_be_retried(self):
+        self.assertEqual(self.resources["sync"][0], "chatnext_plm.api.manager.get_release_sync")
+        script = self.button("Retry")["componentEvents"]["click"]["script"]
+        for part in ("chatnext_plm.sync_jobs.retry_sync", "doctype: dataItem.doctype",
+                     "name: dataItem.name", "sync.reload()"):
+            self.assertIn(part, script)
+
+
+class TestManagerNavigation(Screen):
+    name = "plm-manager-home"
+
+    def test_the_home_page_leads_to_each_screen(self):
+        found = " ".join(scripts(self.page))
+        for route in ("stuck", "schedule", "sync"):
+            self.assertIn("'/plm/%s'" % route, found)
+
+
 if __name__ == "__main__":
     unittest.main()

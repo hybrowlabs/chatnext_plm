@@ -29,7 +29,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 self.assertEqual(len(menu), 1)
                 button = menu[0]["children"][0]
                 # A screen reached from a persona's home keeps that persona marked.
-                current = {"release": "manager"}.get(key, key)
+                current = {k: "manager" for k in ("release", "stuck", "schedule", "sync")}.get(key, key)
                 self.assertIn("=== '%s'" % current, button["componentProps"]["variant"])
                 self.assertIn("Sign out", [b.get("componentProps", {}).get("label") for b in found])
                 self.assertIn("chatnext_plm.api.common.get_navigation",
