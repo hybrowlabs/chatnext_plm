@@ -104,7 +104,7 @@ class TestStudioApp(unittest.TestCase):
             self.assertEqual(len(ids), len(set(ids)), page["page_name"])
             for block in blocks(page):
                 self.assertEqual(block.get("originalElement") is not None,
-                                 block["componentName"] == "div", block["componentId"])
+                                 block["componentName"] in ("div", "header"), block["componentId"])
 
     def test_resources_call_whitelisted_methods(self):
         for page in pages().values():
