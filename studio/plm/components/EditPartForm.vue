@@ -3,7 +3,7 @@
 <!-- The details of a Draft part, filled in with what it has now. -->
 <script setup>
 import { onMounted, reactive, ref, watch } from "vue"
-import { Button, FormControl, call } from "frappe-ui"
+import { Button, ErrorMessage, FormControl, LoadingText, call } from "frappe-ui"
 
 const props = defineProps({ part: { type: String, required: true } })
 
@@ -100,6 +100,8 @@ onMounted(async () => {
 	}
 })
 
+const leave = () => window.location.assign("/plm/part/" + encodeURIComponent(props.part))
+
 async function save() {
 	busy.value = true
 	error.value = ""
@@ -111,7 +113,7 @@ async function save() {
 	}
 	try {
 		await call("chatnext_plm.api.engineer.save_part", { values, name: props.part })
-		window.location.assign("/plm/part/" + encodeURIComponent(props.part))
+		leave()
 	} catch (e) {
 		show(e)
 		busy.value = false
@@ -120,8 +122,7 @@ async function save() {
 </script>
 
 <template>
-	<div style="display: flex; flex-direction: column; gap: 12px; width: 100%">
-		<p v-if="error" style="color: var(--ink-red-5)">{{ error }}</p>
+	<div style="display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 576px; margin: 0 auto">
 		<template v-if="ready">
 			<FormControl v-model="form.title" label="Title" size="lg" />
 			<FormControl v-model="form.stock_uom" type="select" label="Unit" :options="units" />
@@ -149,10 +150,12 @@ async function save() {
 					:label="labelOf(row)"
 				/>
 			</template>
-			<div>
-				<Button variant="solid" label="Save" :loading="busy" :disabled="!schemaReady" @click="save" />
-			</div>
 		</template>
-		<p v-else-if="!error" style="color: var(--ink-gray-5)">Loading…</p>
+		<LoadingText v-else-if="!error" />
+		<ErrorMessage :message="error" />
+		<div v-if="ready" style="display: flex; justify-content: flex-end; gap: 8px">
+			<Button variant="ghost" label="Cancel" @click="leave" />
+			<Button variant="solid" label="Save" :loading="busy" :disabled="!schemaReady" @click="save" />
+		</div>
 	</div>
 </template>
