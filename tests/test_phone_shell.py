@@ -120,6 +120,15 @@ class TestPhoneHeader(unittest.TestCase):
                 self.assertEqual(len(ids), len(set(ids)))
 
 
+class TestOwnFoot(unittest.TestCase):
+    def test_a_page_with_its_own_phone_button_gets_no_second_one(self):
+        page = next(p for p in pages().values() if p["page_name"] == "plm-release")
+        main = page["blocks"][0]["children"][-1]
+        self.assertIsNone(named_block(main, "foot"))
+        release = [b for b in named(main, "Button") if b["componentProps"]["label"] == "Release now"]
+        self.assertEqual(len(release), 2)  # the header's, and the page's own for phones
+
+
 class TestHomeHeader(unittest.TestCase):
     """One primary action in a home's header; the rest, if real, in a menu (#567)."""
 

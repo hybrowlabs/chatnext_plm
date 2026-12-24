@@ -68,7 +68,8 @@ class TestRelease(Screen):
 
     def test_release_runs_the_workflow_action_after_a_confirmation(self):
         button = self.button("Release now")
-        self.assertEqual(button["visibilityCondition"], "preview.data?.can_release")
+        self.assertEqual(button["componentProps"]["disabled"],
+                         "{{ !preview.data?.can_release }}")
         script = button["componentEvents"]["click"]["script"]
         self.assertTrue(script.startswith("dialog.confirm("))
         for part in ("frappe.model.workflow.apply_workflow", "doctype: 'PLM ECO'",
@@ -76,12 +77,26 @@ class TestRelease(Screen):
             self.assertIn(part, script)
 
     def test_says_what_stops_a_release(self):
-        text = [b for b in self.all if "preview.data?.blockers" in str(b.get("componentProps"))]
-        self.assertTrue(text)
-        self.assertIn("Released", text[0]["visibilityCondition"])
+        alert, = [b for b in self.all if b.get("componentName") == "Alert"
+                  and "preview.data?.blockers" in str(b["componentProps"])]
+        self.assertEqual(alert["componentProps"]["theme"], "red")
+        self.assertIn("Released", alert["visibilityCondition"])
+
+    def test_shows_the_steps_to_release(self):
+        steps, = [b for b in self.all if b.get("blockName") == "steps"]
+        self.assertEqual([b["componentProps"]["label"] for b in steps["children"]],
+                         ["Draft", "In Approval", "Approved", "Released"])
+        self.assertIn("preview.data?.state", steps["visibilityCondition"])
+
+    def test_release_is_at_the_foot_on_a_phone(self):
+        header, foot = [b for b in self.all if b.get("componentName") == "Button"
+                        and b["componentProps"]["label"] == "Release now"]
+        self.assertEqual(header["mobileStyles"]["display"], "none")
+        self.assertEqual(foot["baseStyles"]["width"], "100%")
 
     def test_only_the_release_button_writes(self):
-        self.assertEqual(len([s for s in scripts(self.page) if "apply_workflow" in s]), 1)
+        writes = [s for s in scripts(self.page) if "apply_workflow" in s]
+        self.assertEqual((len(writes), len(set(writes))), (2, 1))  # header and phone foot
 
 
 class TestStuck(Screen):
