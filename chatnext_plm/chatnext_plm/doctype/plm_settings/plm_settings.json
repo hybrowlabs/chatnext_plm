@@ -14,6 +14,7 @@
   "notify_manager_on_stale",
   "section_sync",
   "enable_release_sync",
+  "scrap_sync_mode",
   "cad_max_file_mb"
  ],
  "fields": [
@@ -64,6 +65,14 @@
    "fieldtype": "Check",
    "label": "Sync Released Records to ERPNext",
    "default": "1"
+  },
+  {
+   "fieldname": "scrap_sync_mode",
+   "fieldtype": "Select",
+   "label": "Scrap Sync Mode",
+   "options": "Reference Only\nAdjust Qty",
+   "default": "Reference Only",
+   "description": "Adjust Qty adds each line's scrap % to the ERPNext BOM quantity. Applies to BOMs synced from then on."
   },
   {
    "fieldname": "cad_max_file_mb",
