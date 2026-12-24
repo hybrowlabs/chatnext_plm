@@ -1474,6 +1474,7 @@
           "alignItems": "flex-start",
           "display": "flex",
           "flexDirection": "row",
+          "flexWrap": "wrap",
           "gap": "28px",
           "width": "100%"
          },
@@ -1481,7 +1482,7 @@
           {
            "baseStyles": {
             "display": "flex",
-            "flex": "1 1 0",
+            "flex": "999 1 40rem",
             "flexDirection": "column",
             "gap": "24px",
             "minWidth": "0px",
@@ -1600,6 +1601,7 @@
                    "slotContent": [
                     {
                      "baseStyles": {
+                      "height": "auto",
                       "minHeight": "40px",
                       "padding": "0px 8px"
                      },
@@ -1753,8 +1755,8 @@
                "componentProps": {
                 "columns": [
                  "minmax(0, 1fr)",
-                 "14rem",
-                 "14rem"
+                 "minmax(0, 1fr)",
+                 "minmax(0, 1fr)"
                 ],
                 "rowHeight": 40
                },
@@ -1992,6 +1994,7 @@
                    "slotContent": [
                     {
                      "baseStyles": {
+                      "height": "auto",
                       "minHeight": "40px",
                       "padding": "0px 8px"
                      },
@@ -2207,7 +2210,7 @@
                  "4rem",
                  "4rem",
                  "6rem",
-                 "10rem"
+                 "minmax(0, 1fr)"
                 ],
                 "rowHeight": 40
                },
@@ -2276,10 +2279,11 @@
           {
            "baseStyles": {
             "display": "flex",
-            "flex": "0 0 20rem",
+            "flex": "1 1 20rem",
             "flexDirection": "column",
             "gap": "24px",
-            "width": "20rem"
+            "minWidth": "0px",
+            "width": "100%"
            },
            "children": [
             {
@@ -2379,7 +2383,7 @@
                      "baseStyles": {
                       "height": "auto",
                       "minHeight": "40px",
-                      "padding": "0px 8px"
+                      "padding": "8px"
                      },
                      "children": [
                       {
@@ -2764,7 +2768,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:21.218957",
+ "modified": "2027-02-28 00:00:22.573732",
  "name": "review",
  "page_name": "plm-review",
  "page_title": "Review",

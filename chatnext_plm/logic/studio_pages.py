@@ -1164,12 +1164,12 @@ class _Page:
             [("From → to", "14rem", [_cell(
                 "text", "{{ [dataItem.item_revision_from || dataItem.bom_from, "
                         "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}")]),
-             ("Change", "14rem", [_cell("text", "{{ dataItem.change_description }}",
+             ("Change", "minmax(0, 1fr)", [_cell("text", "{{ dataItem.change_description }}",
                                         condition="dataItem.change_description")]),
-             ("Documents", "14rem", [_cell(
+             ("Documents", "minmax(0, 1fr)", [_cell(
                  "text", "{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join(', ') }}",
                  condition="dataItem.documents?.length > 0")])],
-            "No item is affected",
+            "No item is affected", grow=True,
             opens="if (dataItem.item_revision_to) { %s }" % _open_part("item_revision_to")))
         table = _table(
             "review", "BOM changes, quantity per unit made",
@@ -1183,12 +1183,12 @@ class _Page:
                                      "{{ dataItem.status === 'Same' ? 'gray' : "
                                      "dataItem.status === 'Removed' ? 'red' : "
                                      "dataItem.status === 'Added' ? 'green' : 'amber' }}")]),
-             ("Also", "10rem", [_cell("text", "{{ dataItem.detail }}")])],
-            "No line to show")
+             ("Also", "minmax(0, 1fr)", [_cell("text", "{{ dataItem.detail }}")])],
+            "No line to show", grow=True)
         lines = self.listing(dict(table, key="key"))
         lines["children"].insert(1, self.tabs("show", CHANGE_FILTERS))  # under the heading
         lines["visibilityCondition"] = "review.data?.bom_rows?.length"
-        approvals = self.listing(_table(
+        approvals = self.listing(dict(_table(
             "review", "Approvals", "review.data?.approvals",
             [("Approver", "10rem", [
                 _cell("text", "{{ dataItem.user_name || dataItem.approver_role }}"),
@@ -1197,7 +1197,7 @@ class _Page:
                  "badge", "{{ dataItem.decision }}",
                  "{{ dataItem.decision === 'Approved' ? 'green' : "
                  "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")])],
-            "No approval was asked for", grow=True))
+            "No approval was asked for", grow=True), padding="8px"))
         comment = self.block(
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}},
@@ -1879,7 +1879,9 @@ class _Page:
             return self.block("Badge", {"label": value, "theme": argument, "variant": "subtle"},
                               **extra)
         if kind == "link":
-            return self.button(value, "ghost", argument, size="sm", **extra)
+            # A long name is cut short instead of running over the next column.
+            return self.button(value, "ghost", argument, size="sm",
+                               baseStyles={"maxWidth": "100%"}, **extra)
         if kind == "strong":
             return self.text(value, "text-sm", INK, styles={"fontWeight": "500"}, **extra)
         return self.text(value, "text-sm", MUTED, **extra)
@@ -2021,12 +2023,13 @@ class _Page:
                         borderRadius="8px", **alone)
 
     def split(self, main, aside):
-        """A main column with a narrower one beside it. On phones they stack."""
+        """A main column with a narrower one beside it, or below it where both do not fit."""
         column = {"mobileStyles": {"flex": "0 0 auto", "width": "100%"}}
         return self.box(
-            [self.box(main, gap="24px", extra=column, flex="1 1 0", minWidth="0px"),
-             self.box(aside, gap="24px", extra=column, flex="0 0 20rem", width="20rem")],
-            direction="row", gap="28px", alignItems="flex-start",
+            # Side by side the main column takes the spare room; wrapped, each fills its line.
+            [self.box(main, gap="24px", extra=column, flex="999 1 40rem", minWidth="0px"),
+             self.box(aside, gap="24px", extra=column, flex="1 1 20rem", minWidth="0px")],
+            direction="row", gap="28px", alignItems="flex-start", flexWrap="wrap",
             extra={"mobileStyles": {"flexDirection": "column"}})
 
     def tree(self, key, heading, spec):
