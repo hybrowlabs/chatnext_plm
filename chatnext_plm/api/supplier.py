@@ -74,6 +74,7 @@ def get_shared_parts():
         r["share"], r["acknowledged"] = share["name"], share["acknowledged"]
         confirmed = share.get("acknowledged_on") if share["acknowledged"] else None
         r["confirmed_on"] = str(confirmed)[:10] if confirmed else None
+        r["shared_on"] = str(share["shared_on"])[:10] if share.get("shared_on") else None
         r["previous_revision"] = persona.previous_confirmed_revision(r, revs, shares, user)
         r["documents"] = [
             {"document": d["name"], "title": d.get("title") or d["name"], "file": _download_path(d),

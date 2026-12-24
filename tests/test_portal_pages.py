@@ -152,24 +152,21 @@ class TestActingOnThePage(unittest.TestCase):
                         self.assertIn("%s.reload()" % resource["resource_name"], script, who.key)
 
 
-class TestSupplierGroups(unittest.TestCase):
-    def test_open_parts_and_confirmed_parts_are_separate_counted_lists(self):
+class TestSupplierHome(unittest.TestCase):
+    def test_one_table_lists_the_parts_to_confirm_first(self):
         page = page_of("supplier")
-        data = [b["componentProps"]["data"] for b in named(page, "Repeater")]
-        self.assertIn("{{ parts.data?.filter((p) => !p.acknowledged) || [] }}", data)
-        self.assertIn("{{ parts.data?.filter((p) => p.acknowledged) || [] }}", data)
-        texts = " ".join(b["componentProps"]["text"] for b in named(page, "TextBlock"))
-        self.assertIn("Needs you ({{ parts.data?.filter((p) => !p.acknowledged)?.length || 0 }})",
-                      texts)
-        self.assertIn("{{ dataItem.previous_revision }}", texts)
-        self.assertIn("{{ dataItem.confirmed_on }}", texts)
+        (table,) = named(page, "List")
+        heads = [c["children"][0]["componentProps"]["text"] for c in table["children"][0]["children"]]
+        self.assertEqual(heads, ["Part", "Rev", "State", "Shared"])
+        self.assertIn("a.acknowledged - b.acknowledged", table["children"][1]["componentProps"]["data"])
+        self.assertIn("selected.value = parts.data?.find((p) => !p.acknowledged).name", scripts(page))
 
 
 class TestSupplierPartScreen(unittest.TestCase):
     def setUp(self):
         self.page = page_of("supplier")
 
-    def test_a_card_opens_the_part_and_back_returns(self):
+    def test_a_row_opens_the_part_and_back_returns(self):
         found = scripts(self.page)
         self.assertIn("selected.value = dataItem.name", found)
         self.assertIn("selected.value = ''", found)
@@ -181,7 +178,7 @@ class TestSupplierPartScreen(unittest.TestCase):
     def test_every_confirm_button_names_the_revision(self):
         confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")
                    if "supplier.acknowledge" in b["componentEvents"]["click"]["script"]]
-        self.assertEqual(confirm, ["Confirm I have rev {{ dataItem.revision }}"] * 2)
+        self.assertEqual(confirm, ["Confirm I have rev {{ dataItem.revision }}"])
 
     def test_files_show_type_and_size_and_a_failed_list_can_be_retried(self):
         self.assertTrue([x for x in labels(self.page) if "dataItem.info" in x])
@@ -205,9 +202,6 @@ class TestCardText(unittest.TestCase):
             self.assertTrue(shown, key)
             for text in shown:
                 self.assertIn("String(dataItem.released_on || '').slice(0, 10)", text, key)
-
-    def test_empty_confirmed_list_does_not_claim_nothing_was_ever_confirmed(self):
-        self.assertIn("No current revision is confirmed yet", self.texts("supplier"))
 
 
 class TestRevisionNotice(FrappeTest):
@@ -237,6 +231,7 @@ class TestRevisionNotice(FrappeTest):
                            self.REVISIONS)
         self.assertEqual(parts["P-C"]["previous_revision"], "B")
         self.assertIsNone(parts["P-C"]["confirmed_on"])
+        self.assertIn("shared_on", parts["P-C"])
         self.assertIsNone(parts["Q-A"]["previous_revision"])
         self.assertEqual(parts["Q-A"]["confirmed_on"], "2026-01-05")
 

@@ -72,17 +72,6 @@ def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
                 empty=empty, buttons=buttons, extra=extra, note=note)
 
 
-def _supplier_parts(title, keep, empty, note, buttons=()):
-    """One group of the supplier's parts, with its count in the title."""
-    items = "parts.data?.filter((p) => %s)" % keep
-    return _listing(
-        "parts", "%s ({{ %s?.length || 0 }})" % (title, items), items, "name",
-        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-        RELEASED_LINE, empty,
-        buttons=list(buttons) + [("Details", "ghost", "selected.value = dataItem.name", None)],
-        extra=("files",), note=note)
-
-
 def _supplier_part():
     """The part screen: the one part the supplier opened, with its files and the confirmation."""
     return _listing(
@@ -279,6 +268,7 @@ RETRY = _call("admin.retry_sync",
 REPLACED = ("New revision: you confirmed rev {{ dataItem.previous_revision }}",
             "dataItem.previous_revision", "var(--ink-amber-6)")
 CONFIRM = "Confirm I have rev {{ dataItem.revision }}"
+TO_CONFIRM = "parts.data?.find((p) => !p.acknowledged)"
 SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
 
 OPEN_FIRST_READY = ("window.location.assign('/%s/release/' + "
@@ -322,6 +312,22 @@ def _manager_tables():
 
 # Per persona key: a one-line hint, resources {name: (method, params)}, quick actions
 # (label, script, optional visibility; the first is the solid one), number cards and card lists.
+def _supplier_table():
+    """Every part shared with the supplier, the ones still to confirm first."""
+    return _table(
+        "parts", "Your parts", "parts.data?.slice().sort((a, b) => a.acknowledged - b.acknowledged)",
+        [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
+                                  "selected.value = dataItem.name")]),
+         ("Rev", "9rem",
+          [_cell("text", "{{ dataItem.revision }}{{ dataItem.previous_revision "
+                         "? ', replaces ' + dataItem.previous_revision : '' }}")]),
+         ("State", "8rem",
+          [_cell("badge", "{{ dataItem.acknowledged ? 'Confirmed' : 'Confirm' }}",
+                 "{{ dataItem.acknowledged ? 'green' : 'orange' }}")]),
+         ("Shared", "8rem", [_cell("text", "{{ dataItem.shared_on }}")])],
+        "Nothing is shared with you yet")
+
+
 def _doccontrol_tables():
     part = "{{ dataItem.part_number }} rev {{ dataItem.revision }}"
     supplier = ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")])
@@ -491,17 +497,10 @@ SPECS = {
         resources={"parts": ("supplier.get_shared_parts", None)},
         variables=[("selected", "String", "")],
         detail=_supplier_part(),
-        actions=[],
+        actions=[("Open {{ %s?.part_number }}" % TO_CONFIRM,
+                  "selected.value = %s.name" % TO_CONFIRM, "!selected && %s" % TO_CONFIRM)],
         cards=[],
-        lists=[
-            _supplier_parts(
-                "Needs you", "!p.acknowledged", "Nothing is waiting for you",
-                REPLACED,
-                buttons=[(CONFIRM, "solid", ACKNOWLEDGE, None)]),
-            _supplier_parts(
-                "Confirmed", "p.acknowledged", "No current revision is confirmed yet",
-                ("Confirmed on {{ dataItem.confirmed_on }}", "dataItem.confirmed_on",
-                 "var(--ink-gray-5)"))]),
+        lists=[_supplier_table()]),
     "viewer": dict(
         hint="Find a released part by number or name.",
         resources={"parts": ("viewer.search_parts", {"text": "{{ search }}"})},
