@@ -67,6 +67,23 @@ Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with com
 
 Rules: no cycles in the structure; a component must be Released before its parent BOM can be released.
 
+## PLM ECR
+
+Change request intake. Naming: `ECR-.YYYY.-.#####`.
+
+| Field | Type | Notes |
+|---|---|---|
+| title | Data, reqd | |
+| severity | Select | Low / Medium / High / Critical. |
+| source_type | Select, reqd | Internal / Customer / Supplier / Quality / Production / Other. |
+| source_ref_doctype, source_ref_name | Link DocType, Dynamic Link | The record that raised the request, if any. |
+| problem_statement | Small Text, reqd | |
+| proposed_solution | Small Text | |
+| state | Select | `Draft → Submitted → Approved` or `Rejected`, plus `Cancelled`. Only a Draft can be edited. |
+| linked_eco | → PLM ECO | Read-only, set by the ECO whose `source_ecr` names this request. |
+
+`PLM ECR Workflow`: engineers, planners, quality managers and PLM managers submit; a PLM Manager or Quality Manager approves, rejects or returns to Draft, never their own request.
+
 ## PLM ECO
 
 Naming: `ECO-.YYYY.-.#####`.
@@ -75,6 +92,7 @@ Naming: `ECO-.YYYY.-.#####`.
 |---|---|---|
 | title | Data, reqd | |
 | eco_type | → PLM ECO Type | |
+| source_ecr | → PLM ECR | Optional. Must be Approved, and only one ECO that is not Cancelled may answer a request. Fixed once the ECO leaves Draft. |
 | reason | Small Text | |
 | priority | Select | Low / Medium / High. |
 | requested_by | → User | fixed once the ECO leaves Draft |

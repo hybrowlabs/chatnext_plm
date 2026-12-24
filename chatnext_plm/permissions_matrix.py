@@ -76,6 +76,7 @@ DOCUMENT = "PLM Document"
 BOM = "PLM BOM"
 ECO = "PLM ECO"
 ECO_TYPE = "PLM ECO Type"
+ECR = "PLM ECR"
 SYNC_LOG = "PLM Sync Log"
 DOWNLOAD_LOG = "PLM Document Download Log"
 SETTINGS = "PLM Settings"
@@ -102,6 +103,10 @@ MATRIX: dict[str, dict[str, tuple[str, ...]]] = {
     ECO: {
         ENGINEER: RWC, APPROVER: RW, MANAGER: ALL, PLANNER: R, QUALITY: RW,
         VIEWER: R, ADMIN: ALL, DOC_CONTROLLER: R,
+    },
+    ECR: {
+        ENGINEER: RWC, APPROVER: R, MANAGER: ALL, PLANNER: RWC, QUALITY: RWC,
+        ADMIN: ALL, DOC_CONTROLLER: R,
     },
     ECO_TYPE: {
         MANAGER: ALL, ADMIN: ALL, ENGINEER: ("read",), APPROVER: ("read",),

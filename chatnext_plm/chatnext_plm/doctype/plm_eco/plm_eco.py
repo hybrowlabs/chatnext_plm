@@ -29,6 +29,7 @@ class PLMECO(Document):
 		self._fill_boms(before)
 		self._guard_content(before)
 		self._check_items(before)
+		self._check_source(before)
 		if old_state != self.state:
 			self._on_state_change(old_state)
 
@@ -54,7 +55,32 @@ class PLMECO(Document):
 			for row, saved in zip(self.approvals, before.approvals):
 				row.decided_on = saved.decided_on
 		if before.state != eco_logic.DRAFT and eco_logic.content_key(self.as_dict()) != eco_logic.content_key(before.as_dict()):
-			frappe.throw(_("The type, reason, requester and affected items can only be changed while the ECO is a Draft"))
+			frappe.throw(_("The type, reason, requester, change request and affected items can only be changed while the ECO is a Draft"))
+
+	def _check_source(self, before):
+		"""An ECO answers an Approved change request, and a request has one live ECO."""
+		source = self.get("source_ecr")
+		if not source or self.state == eco_logic.CANCELLED or (before and before.get("source_ecr") == source):
+			return
+		# The row lock makes a second ECO for the same request wait for this one.
+		if frappe.db.get_value("PLM ECR", source, "state", for_update=True) != "Approved":
+			frappe.throw(_("Change request {0} is not Approved").format(source))
+		other = frappe.db.get_value("PLM ECO", {
+			"source_ecr": source, "name": ["!=", self.name or ""], "state": ["!=", eco_logic.CANCELLED]})
+		if other:
+			frappe.throw(_("Change request {0} is already answered by {1}").format(source, other))
+
+	def _link_source(self, before):
+		old = before.get("source_ecr") if before else None
+		new = self.get("source_ecr") if self.state != eco_logic.CANCELLED else None
+		if old and old != new:
+			self._unlink_source(old)
+		if new:
+			frappe.db.set_value("PLM ECR", new, "linked_eco", self.name)
+
+	def _unlink_source(self, source):
+		if source and frappe.db.get_value("PLM ECR", source, "linked_eco") == self.name:
+			frappe.db.set_value("PLM ECR", source, "linked_eco", None)
 
 	def _editable(self, before):
 		return not before or before.state == eco_logic.DRAFT
@@ -197,9 +223,11 @@ class PLMECO(Document):
 	def on_trash(self):
 		if self.state != eco_logic.DRAFT:
 			frappe.throw(_("Only a Draft ECO can be deleted; its approval history is kept."))
+		self._unlink_source(self.get("source_ecr"))  # runs before Frappe's linked-record check
 
 	def on_update(self):
 		before = self.get_doc_before_save()
+		self._link_source(before)
 		if self.state == eco_logic.RELEASED and (not before or before.state != self.state):
 			self._release_affected_items()
 		if self.state == eco_logic.APPROVED and (not before or before.state != self.state):

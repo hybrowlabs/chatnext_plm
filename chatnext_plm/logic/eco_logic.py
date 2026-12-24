@@ -72,6 +72,7 @@ def content_key(eco):
 	"""What approvers sign off. Stock disposition stays editable by planners."""
 	fields = ("item_revision_from", "item_revision_to", "bom_from", "bom_to", "change_description")
 	return (_text(eco.get("eco_type")), _text(eco.get("reason")), _text(eco.get("requested_by")),
+		_text(eco.get("source_ecr")),
 		[tuple(_text(r.get(k)) for k in fields) for r in eco.get("affected_items") or []])
 
 

@@ -103,7 +103,7 @@ class FakeFrappe(types.ModuleType):
     def get_doc(self, doctype, name):
         return Doc(self, doctype, self._select(doctype, name)[0])
 
-    def _get_value(self, doctype, name, field="name", as_dict=False):
+    def _get_value(self, doctype, name, field="name", as_dict=False, for_update=False):
         rows = self._select(doctype, name)
         if not rows:
             return None
