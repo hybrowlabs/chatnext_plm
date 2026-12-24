@@ -88,8 +88,9 @@ class PLMBOM(Document):
 			frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
 
 	def on_trash(self):
-		if self.state != "Draft":
-			frappe.throw(_("Only a Draft BOM can be deleted"))
+		# A Cancelled BOM was never released, and it holds the revision's only BOM name.
+		if self.state not in ("Draft", "Cancelled"):
+			frappe.throw(_("Only a Draft or Cancelled BOM can be deleted"))
 
 	def _lines_changed(self, before):
 		keys = ("component_type", "component", "qty", "uom", "scrap_percent", "is_phantom", "reference_designator")

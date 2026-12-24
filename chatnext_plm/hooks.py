@@ -79,6 +79,7 @@ doc_events = {
     "PLM Supplier Share": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_share_update"},
     "PLM Item Revision": {"on_update": [
         "chatnext_plm.integration.triggers.on_state_change",
+        "chatnext_plm.chatnext_plm.notifications.on_revision_update",
         "chatnext_plm.chatnext_plm.notifications.on_review_update",
     ]},
     "PLM BOM": {"on_update": [
@@ -137,4 +138,7 @@ has_permission = {
 }
 
 # Called with the ECO document after its affected items were released.
-chatnext_plm_on_eco_release = ["chatnext_plm.integration.triggers.on_eco_release"]
+chatnext_plm_on_eco_release = [
+    "chatnext_plm.integration.triggers.on_eco_release",
+    "chatnext_plm.chatnext_plm.notifications.tell_reshare_after_eco",
+]

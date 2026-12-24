@@ -22,6 +22,7 @@ class TestBomCancelDrift(unittest.TestCase):
         frappe.clear_last_message = lambda: self.cleared.append(True)
         frappe.utils = types.ModuleType("frappe.utils")
         frappe.utils.now_datetime = datetime.datetime.now
+        frappe.utils.get_url_to_form = lambda doctype, name: "https://site/%s" % name
         frappe.sendmail = lambda **k: self.mail.append(k)
         frappe.db = types.SimpleNamespace(
             get_value=lambda *a: "engineer@example.com",
