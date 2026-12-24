@@ -62,3 +62,39 @@ class TestImpactLoader(FrappeTest):
         with self.assertRaises(self.frappe.ValidationError):
             self.impact.refresh_impact("ECO-1")
         self.assertIsNone(self.eco.impact_summary)
+
+
+class TestImpactTable(TestImpactLoader):
+    """#554: a row per item, with what is still on order."""
+
+    def setUp(self):
+        super().setUp()
+        line = dict(docstatus=1, conversion_factor=1)
+        self.frappe.tables.update({
+            "Item": [{"name": "P", "item_name": "Plate", "stock_uom": "Nos"}],
+            "Purchase Order": [{"name": "PO-1", "status": "To Receive"},
+                               {"name": "PO-2", "status": "Closed"}],
+            "Purchase Order Item": [
+                dict(line, parent="PO-1", item_code="C", qty=5, received_qty=2, conversion_factor=10),
+                dict(line, parent="PO-2", item_code="C", qty=9, received_qty=0)],
+            "Sales Order": [{"name": "SO-1", "status": "To Deliver and Bill"}],
+            "Sales Order Item": [dict(line, parent="SO-1", item_code="P", qty=4, delivered_qty=1)],
+        })
+
+    def test_each_item_has_its_stock_and_open_orders(self):
+        from chatnext_plm.logic.impact import impact_table
+
+        self.impact.refresh_impact("ECO-1")
+        plate, component = impact_table(self.eco.impact_json)["rows"]
+        self.assertEqual(plate, {"item": "P", "title": "Plate", "about": "P · Nos", "stock": "3",
+                                 "work": "6 in 1 order", "purchase": "None", "sales": "3 in 1 order"})
+        # A closed order is not material on the way; a component's work orders are not read.
+        self.assertEqual((component["about"], component["work"], component["purchase"]),
+                         ("C · component", "—", "30 in 1 order"))
+        self.assertIn("  - C: 30 in 1 order", self.eco.impact_summary)
+
+    def test_a_change_recorded_before_the_table_has_no_rows(self):
+        from chatnext_plm.logic.impact import impact_table
+
+        self.assertEqual(impact_table(None), {"rows": [], "extra": ""})
+        self.assertEqual(impact_table('{"stock": {"P": 1}}')["rows"], [])

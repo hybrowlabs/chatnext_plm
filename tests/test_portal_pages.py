@@ -184,7 +184,7 @@ class TestSupplierHome(unittest.TestCase):
         heads = [c["children"][0]["componentProps"]["text"] for c in table["children"][0]["children"]]
         self.assertEqual(heads, ["Part", "Rev", "State", "Shared"])
         self.assertIn("b.to_confirm - a.to_confirm", table["children"][1]["componentProps"]["items"])
-        self.assertIn("selected.value = parts.data?.find((p) => p.to_confirm).name", scripts(page))
+        self.assertIn("picked.value = parts.data?.find((p) => p.to_confirm).name", scripts(page))
 
 
 class TestSupplierPartScreen(unittest.TestCase):
@@ -193,12 +193,12 @@ class TestSupplierPartScreen(unittest.TestCase):
 
     def test_a_row_opens_the_part_and_back_returns(self):
         found = scripts(self.page)
-        self.assertIn("selected.value = item.name", found)
-        self.assertIn("selected.value = ''", found)
+        self.assertIn("picked.value = item.name", found)
+        self.assertIn("picked.value = ''", found)
         conditions = [b.get("visibilityCondition") for b in blocks(self.page)]
-        self.assertIn("selected", conditions)
-        self.assertIn("!selected", conditions)
-        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["selected"])
+        self.assertIn("picked", conditions)
+        self.assertIn("!picked", conditions)
+        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["picked"])
 
     def test_every_confirm_button_names_the_revision(self):
         confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")

@@ -79,7 +79,7 @@ def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
 def _supplier_part():
     """The part screen: the one part the supplier opened, with its files and the confirmation."""
     return _listing(
-        "parts", "Part", "parts.data?.filter((p) => p.name === selected)", "name",
+        "parts", "Part", "parts.data?.filter((p) => p.name === picked)", "name",
         "{{ dataItem.part_number }} rev {{ dataItem.revision }}", RELEASED_LINE,
         "This part is no longer shared with you", extra=("part",), note=REPLACED)
 
@@ -233,7 +233,7 @@ def _call(method, args, done, reload):
 QUEUE = ("waiting", "oldest", "queue")
 # Studio applies mobileStyles below this width.
 PHONE_WIDTH = 576
-CLOSE = "; selected.value = ''; comment.value = ''"
+CLOSE = "; picked.value = ''; comment.value = ''"
 
 
 def _decide(decision, done, reload, eco="dataItem.name", close=CLOSE):
@@ -257,8 +257,8 @@ def _approval_queue(reload):
     """The caller's pending approvals, decided without leaving the page."""
     reload = reload + ("decided",)
     reject = _reject(_decide("Rejected", "Rejected", reload))
-    opened = "selected === dataItem.name"
-    toggle = ("selected.value = selected.value === dataItem.name ? '' : dataItem.name; "
+    opened = "picked === dataItem.name"
+    toggle = ("picked.value = picked.value === dataItem.name ? '' : dataItem.name; "
               "comment.value = ''")
     return _listing(
         "queue", "Waiting for your decision", "queue.data", "name", "{{ dataItem.title }}",
@@ -283,7 +283,7 @@ def _decided():
 
 
 def _variables_for_queue():
-    return [("selected", "String", ""), ("comment", "String", "")]
+    return [("picked", "String", ""), ("comment", "String", "")]
 
 
 DISPOSE = [
@@ -408,7 +408,7 @@ def _supplier_table():
     return _table(
         "parts", "Your parts", "parts.data?.slice().sort((a, b) => b.to_confirm - a.to_confirm)",
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
-                                  "selected.value = dataItem.name")]),
+                                  "picked.value = dataItem.name")]),
          ("Rev", "9rem",
           [_cell("text", "{{ dataItem.revision }}{{ dataItem.previous_revision "
                          "? ', replaces ' + dataItem.previous_revision : '' }}")]),
@@ -557,10 +557,10 @@ SPECS = {
     "supplier": dict(
         hint="Download the files shared with you and confirm you received them.",
         resources={"parts": ("supplier.get_shared_parts", None)},
-        variables=[("selected", "String", "")],
+        variables=[("picked", "String", "")],
         detail=_supplier_part(),
         actions=[("Open {{ %s?.part_number }}" % TO_CONFIRM,
-                  "selected.value = %s.name" % TO_CONFIRM, "!selected && %s" % TO_CONFIRM)],
+                  "picked.value = %s.name" % TO_CONFIRM, "!picked && %s" % TO_CONFIRM)],
         cards=[],
         lists=[_supplier_table()]),
     "viewer": dict(
@@ -754,7 +754,7 @@ MANAGER_SCREENS = {
         heading="Stuck", hint="Changes waiting too long, and who else could approve them.",
         resources={"stuck": ("manager.get_stuck_ecos", None),
                    "pending": ("manager.get_pending_approvals", None)},
-        variables=[("selected", "String", "")],
+        variables=[("picked", "String", "")],
         lists=[_listing("stuck", "Waiting too long", "stuck.data", "name", "{{ dataItem.title }}",
                         "{{ dataItem.state }} · {{ dataItem.days_waiting }} days",
                         "No change order is stuck", "plm-eco"),
@@ -764,7 +764,7 @@ MANAGER_SCREENS = {
                         "{{ dataItem.days_waiting }} days",
                         "No approval is overdue",
                         buttons=[("Give to someone else", "subtle",
-                                  "selected.value = selected.value === dataItem.row ? '' : dataItem.row",
+                                  "picked.value = picked.value === dataItem.row ? '' : dataItem.row",
                                   None)],
                         extra=("reassign",))]),
     "schedule": dict(
@@ -1063,10 +1063,6 @@ class _Page:
         lines = self.box([self.tabs("show", CHANGE_FILTERS),
                           self.listing(dict(table, key="key"))],
                          extra={"visibilityCondition": "review.data?.bom_rows?.length"})
-        impact = self.box([
-            self.text("Impact at submission", "text-lg", styles={"fontWeight": "600"}),
-            fact("{{ review.data?.eco?.impact_summary }}", "review.data?.eco?.impact_summary"),
-        ], extra={"visibilityCondition": "review.data?.eco?.impact_summary"})
         approvals = self.listing(_table(
             "review", "Approvals", "review.data?.approvals",
             [("Approver", "10rem", [
@@ -1081,8 +1077,33 @@ class _Page:
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}},
             {"width": "100%"}, visibilityCondition="review.data?.can_decide")
-        return [failed, head, self.split([items, lines], [impact, approvals, comment]),
+        impact = self.impact("review", "Impact at submission")
+        return [failed, head, self.split([items, lines, impact], [approvals, comment]),
                 self.reject_dialog()]
+
+    def impact(self, source, title):
+        """What the change touches, a row per item. Older changes only have the text."""
+        rows = "%s.data?.impact?.rows" % source
+        summary = "%s.data?.eco?.impact_summary" % source
+        table = _table(
+            source, title, rows,
+            [("Item", "12rem", [_cell("text", "{{ dataItem.title }}"),
+                                _cell("text", "{{ dataItem.about }}")]),
+             ("On hand", "5rem", [_cell("text", "{{ dataItem.stock }}")]),
+             ("Work orders", "8rem", [_cell("text", "{{ dataItem.work }}")]),
+             ("Purchases", "8rem", [_cell("text", "{{ dataItem.purchase }}")]),
+             ("Sales", "8rem", [_cell("text", "{{ dataItem.sales }}")])],
+            "No item in stock or on order")
+        text = lambda value, condition: self.text(
+            value, "text-sm", MUTED, styles={"whiteSpace": "pre-line"}, visibilityCondition=condition)
+        return self.box([
+            self.box([self.listing(dict(table, key="item")),
+                      text("{{ %s.data?.impact?.extra }}" % source, "%s.data?.impact?.extra" % source)],
+                     extra={"visibilityCondition": "%s?.length" % rows}),
+            self.box([self.text(title, "text-lg", styles={"fontWeight": "600"}),
+                      text("{{ %s }}" % summary, summary)],
+                     extra={"visibilityCondition": "%s && !%s?.length" % (summary, rows)}),
+        ], extra={"visibilityCondition": summary})
 
     def alert(self, title, theme, condition, actions=()):
         slots = {"actions": {"slotName": "actions", "slotContent": list(actions)}} if actions else {}
@@ -1287,8 +1308,8 @@ class _Page:
                               visibilityCondition="change.data?.rejection")
         why = self.box([
             fact("{{ change.data?.eco?.reason }}", "change.data?.eco?.reason", "text-base", INK),
-            fact("{{ change.data?.eco?.impact_summary }}", "change.data?.eco?.impact_summary"),
         ], gap="4px")
+        impact = self.impact("change", "Impact")
         items = self.listing(_table(
             "change", "What changes", "change.data?.items",
             [("Change", "16rem", [_cell(
@@ -1309,7 +1330,7 @@ class _Page:
             "Not submitted yet"))
         for listing in (items, approvals):  # one message is enough when the change does not load
             listing["visibilityCondition"] = "!change.error"
-        return [failed, head, steps, waiting, rejected, why, items, approvals]
+        return [failed, head, steps, waiting, rejected, why, impact, items, approvals]
 
     def request_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -1659,7 +1680,7 @@ class _Page:
                           visibilityCondition="dataItem.approvers?.length"),
             self.text("Nobody else can approve this.", "text-sm", MUTED,
                       visibilityCondition="!dataItem.approvers?.length"),
-        ], extra={"visibilityCondition": "selected === dataItem.row"})
+        ], extra={"visibilityCondition": "picked === dataItem.row"})
 
     def card(self, spec):
         parts = [self.text(spec["heading"], "text-lg", styles={"fontWeight": "600"})]
@@ -1847,10 +1868,10 @@ class _Page:
             body.append(self.count_strip(spec["cards"]))
         lists = [self.listing(item) for item in spec["lists"]]
         if spec.get("detail"):
-            back = self.button("Back to all parts", "ghost", "selected.value = ''")
-            body.append(self.box(lists, gap="24px", extra={"visibilityCondition": "!selected"}))
+            back = self.button("Back to all parts", "ghost", "picked.value = ''")
+            body.append(self.box(lists, gap="24px", extra={"visibilityCondition": "!picked"}))
             body.append(self.box([back, self.listing(spec["detail"])],
-                                 extra={"visibilityCondition": "selected"}))
+                                 extra={"visibilityCondition": "picked"}))
         elif spec.get("aside"):
             body.append(self.split(lists, [self.listing(item) for item in spec["aside"]]))
         else:
