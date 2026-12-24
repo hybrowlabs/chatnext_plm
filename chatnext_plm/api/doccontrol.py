@@ -2,6 +2,7 @@
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
 
+from chatnext_plm.api import supplier
 from chatnext_plm.api.guard import now, require_roles
 from chatnext_plm.chatnext_plm.notifications import tell_holder
 from chatnext_plm.logic import open_work, persona
@@ -80,11 +81,84 @@ def card_stale_checkouts(filters=None):
 def get_documents_to_release():
     """Drafts with a checked-in version that nobody holds, longest untouched first."""
     require_roles(*ROLES)
-    return frappe.get_list(
+    documents = frappe.get_list(
         "PLM Document",
         filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"]},
         fields=["name", "title", "doc_type", "version", "file", "modified"],
         order_by="modified asc", limit_page_length=0)
+    names = [d["name"] for d in documents]
+    parts, versions = _parts_of(names), _versions_of(names)
+    for document in documents:
+        current = versions.get((document["name"], document["version"]), {})
+        document["part"] = parts.get(document["name"], "")
+        document["checked_in_by"] = _full_name(current.get("checked_in_by"))
+    return documents
+
+
+def _parts_of(documents):
+    """{document: "PN rev A, ..."} naming the part revisions that link each document."""
+    links = frappe.get_all(
+        "PLM Document Link",
+        filters={"parenttype": "PLM Item Revision", "document": ["in", documents]},
+        fields=["parent", "document"])
+    labels = {r["name"]: "%s rev %s" % (r["part_number"], r["revision"])
+              for r in _revisions({"name": ["in", [link["parent"] for link in links]]})}
+    parts = {}
+    for link in links:
+        if link["parent"] in labels:
+            parts.setdefault(link["document"], []).append(labels[link["parent"]])
+    return {document: ", ".join(sorted(found)) for document, found in parts.items()}
+
+
+def _versions_of(documents):
+    """{(document, version): checked-in version row}."""
+    rows = frappe.get_all(
+        "PLM Document Version",
+        filters={"parenttype": "PLM Document", "parent": ["in", documents]},
+        fields=["parent", "version", "checked_in_by", "checked_in_on", "file_size_bytes"])
+    return {(r["parent"], r["version"]): r for r in rows}
+
+
+def _full_name(user):
+    return user and (frappe.db.get_value("User", user, "full_name") or user)
+
+
+@frappe.whitelist()
+def get_release_document(document):
+    """What the controller reads before releasing one document."""
+    require_roles(*ROLES)
+    doc = frappe.get_doc("PLM Document", document)
+    doc.check_permission("read")
+    current = _versions_of([doc.name]).get((doc.name, doc.version), {})
+    return {
+        "document": doc.name, "title": doc.title, "doc_type": doc.doc_type, "state": doc.state,
+        "version": doc.version, "file": doc.file,
+        "file_name": (doc.file or "").rsplit("/", 1)[-1],
+        "size_bytes": current.get("file_size_bytes"),
+        "checked_in_by": _full_name(current.get("checked_in_by")),
+        "checked_in_on": current.get("checked_in_on"),
+        "external_visible": doc.external_visible,
+        "part": _parts_of([doc.name]).get(doc.name, ""),
+    }
+
+
+@frappe.whitelist()
+def get_share_preview(item_revision):
+    """What a supplier would receive for a Released revision, and who already has it."""
+    require_roles(*ROLES)
+    found = _revisions({"name": item_revision, "state": "Released"})
+    if not found:
+        frappe.throw(frappe._("Only a Released revision can be shared"))
+    part = found[0]
+    return {
+        "item_revision": part["name"], "part_number": part["part_number"],
+        "revision": part["revision"], "title": part["title"],
+        "documents": [{"document": d["name"], "title": d["title"], "version": d["version"],
+                       "file_name": (d["file"] or "").rsplit("/", 1)[-1]}
+                      for d in supplier._visible_documents(part["name"])],
+        "shared_with": sorted(frappe.get_list(
+            "PLM Supplier Share", filters={"item_revision": part["name"]}, pluck="user")),
+    }
 
 
 def _revisions(filters):
