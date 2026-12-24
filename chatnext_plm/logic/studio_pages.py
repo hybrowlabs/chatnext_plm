@@ -120,6 +120,16 @@ STATE_THEME = ("{{ dataItem.state === 'Rejected' ? 'red' : "
                "dataItem.state === 'Draft' ? 'gray' : 'blue' }}")
 
 
+def _sync_failures():
+    return _table(
+        "health", "Recent sync failures", "health.data?.sync_failures",
+        [("Record", "16rem", [_cell("text", "{{ dataItem.object_type }} {{ dataItem.source }}")]),
+         ("What went wrong", "minmax(0, 24rem)", [_cell("text", "{{ dataItem.message }}")]),
+         ("Last tried", "10rem", [_cell("text", "{{ String(dataItem.timestamp).slice(0, 16) }}")]),
+         ("Action", "5rem", [_cell("link", "Retry", RETRY)])],
+        "No failed syncs")
+
+
 def _as_item(row):
     """The row template with ListRows' names: it calls the current row `item`."""
     return json.loads(re.sub(r"\bdataItem\b", "item", json.dumps(row)))
@@ -347,11 +357,7 @@ SPECS = {
         actions=[("Open sync log", "window.location.assign('/%s/sync-log')" % APP)],
         cards=[_card("Failed item syncs", "health", "health.data?.failed_item_syncs"),
                _card("Failed BOM syncs", "health", "health.data?.failed_bom_syncs")],
-        lists=[_listing("health", "Recent sync failures", "health.data?.sync_failures", "name",
-                        "{{ dataItem.object_type }} {{ dataItem.source }}",
-                        "{{ dataItem.message }} · {{ dataItem.timestamp }}",
-                        "No failed syncs",
-                        buttons=[("Retry", "subtle", RETRY, "dataItem.source")])]),
+        lists=[_sync_failures()]),
     "manager": dict(
         heading="Today",
         hint="What only you can move: releases, stuck changes and failed syncs.",
