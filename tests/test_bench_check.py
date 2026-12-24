@@ -44,8 +44,8 @@ class TestScript(unittest.TestCase):
         subprocess.run(["sh", "-n", str(SCRIPT)], check=True)
 
     def test_runs_every_step_in_order_and_always_drops_its_site(self):
-        steps = ["new-site", "install-app erpnext", "bench_check.setup_site",
-                 "install-app chatnext_plm", "migrate", "migrate", "build --app chatnext_plm",
+        steps = ["new-site", "install-app erpnext", "install-app chatnext_plm",
+                 "bench_check.setup_site", "migrate", "migrate", "build --app chatnext_plm",
                  "generate_demo_data", "bench_check.records", "bench_check.release",
                  "bench worker", "bench_check.synced",
                  "bench_check.cad_preview", "uninstall-app chatnext_plm"]

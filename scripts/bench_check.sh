@@ -28,8 +28,9 @@ bench new-site "$SITE" --db-root-password "$DB_ROOT_PASSWORD" --admin-password "
     ${NEW_SITE_ARGS:-}
 site set-config allow_tests true
 site install-app erpnext
-site execute chatnext_plm.bench_check.setup_site
 site install-app chatnext_plm
+# bench execute only runs methods of installed apps, so this follows the install.
+site execute chatnext_plm.bench_check.setup_site
 site migrate
 site migrate
 bench build --app chatnext_plm
