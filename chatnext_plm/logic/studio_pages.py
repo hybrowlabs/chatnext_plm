@@ -13,7 +13,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-27 00:00:00.000000"
+MODIFIED = "2027-02-28 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -815,7 +815,7 @@ class _Page:
         tab = self.button("{{ dataItem.label }}", "ghost", "window.location.assign(dataItem.route)")
         tab["children"] = [icon, label]
         tab["baseStyles"] = {"display": "flex", "flexDirection": "column", "height": "auto",
-                             "gap": "4px", "padding": "6px 8px", "flex": "1 0 auto"}
+                             "gap": "4px", "padding": "6px 4px", "flex": "1 0 auto"}
         tabs = self.repeater("nav.data", "key", tab)
         tabs["baseStyles"].update(flexDirection="row", gap="0px", overflowX="auto",
                                   overflowY="hidden")
@@ -1608,7 +1608,7 @@ def _checkouts_record():
          ("For", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")]),
          ("Action", "8rem", [_cell("link", "Release lock", _release_lock(("checkouts",)))])],
         "No document is checked out")
-    blocks = page.shell("doccontrol", "Check-outs", "Unlock only when the holder cannot.",
+    blocks = page.shell("checkouts", "Check-outs", "Unlock only when the holder cannot.",
                         [page.listing(table)])
     return _record("Checkouts", "plm-checkouts", "/checkouts", blocks,
                    {"checkouts": ("doccontrol.get_checkouts", None)}, [])
@@ -1625,7 +1625,7 @@ def _impact_record():
 
 def _work_orders_record():
     page = _Page()
-    blocks = page.shell("planner", "Work orders", "Nothing is changed for you.",
+    blocks = page.shell("work-orders", "Work orders", "Nothing is changed for you.",
                         page.work_orders_body())
     return _record("Work orders", "plm-work-orders", "/work-orders", blocks,
                    {"orders": ("planner.get_old_bom_work_orders", None)}, [])
@@ -1744,7 +1744,7 @@ def _manager_record(key, spec):
     page = _Page()
     back = page.button("Back", "ghost", "window.location.assign('/%s/manager')" % APP)
     body = [page.box([back], direction="row")] + [page.listing(item) for item in spec["lists"]]
-    blocks = page.shell("manager", spec["heading"], spec["hint"], body)
+    blocks = page.shell(key, spec["heading"], spec["hint"], body)
     return _record(spec["heading"].replace("ERPNext ", ""), "plm-" + key, "/" + key, blocks,
                    spec["resources"], spec.get("variables", []))
 
