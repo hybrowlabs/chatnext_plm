@@ -17,7 +17,8 @@ CAD files are checked in to a PLM Document like any other file.
   the same permissions and streams the file in 64 KB chunks.
 - PLM Settings **Largest CAD File (MB)** (default 25, at most 50) limits preview
   and download. Uploading a large file also needs the site's own upload limit.
-- Each file that leaves the server (a download, or the source of a flat DXF) adds
+- Each file that leaves the server (a download, including a supplier's, or the
+  source of a flat DXF) adds
   a **PLM Document Download Log** row: document, version, user, time, size. No
   role can edit or delete rows. The 3D preview's own geometry (up to 40,000
   triangles, which is all of a small model) is not logged. Downloading the attachment itself from the desk's

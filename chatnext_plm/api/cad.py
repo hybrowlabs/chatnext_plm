@@ -11,7 +11,7 @@ from frappe import _
 from chatnext_plm import extensions
 from chatnext_plm import permissions_matrix as pm
 from chatnext_plm.api.guard import require_roles
-from chatnext_plm.integration import cad_files
+from chatnext_plm.integration import cad_files, download_log
 from chatnext_plm.logic import cad
 
 CHUNK = 64 * 1024
@@ -38,7 +38,7 @@ def get_preview(document, version=None):
     # The drawing renderer only pans and zooms, so 3D faces stay in the rotating viewer.
     if preview["summary"]["format"] == "DXF" and not preview["geometry"]["triangles"]:
         preview["drawing"] = cad.drawing_text(data)
-        _log(doc, row, len(data))  # the whole file leaves the server
+        download_log.record(doc.name, row.version, row.file, len(data))  # the whole file leaves the server
     if preview["summary"]["format"] in ("STL", "STEP", "GLB"):
         preview["model"] = "/api/method/chatnext_plm.api.cad.download_model?" + urlencode(
             {"document": doc.name, "version": int(row.version)})
@@ -55,7 +55,7 @@ def download_model(document, version=None):
     if not cad.format_of(row.file, extensions.cad_parsers()):
         frappe.throw(_("This is not a CAD file."))
     size, chunks = _content(doc, row)
-    _log(doc, row, size)
+    download_log.record(doc.name, row.version, row.file, size)
 
     response = Response(chunks, mimetype="application/octet-stream", direct_passthrough=True)
     response.headers["Content-Length"] = str(size)
@@ -111,12 +111,3 @@ def _filename(name):
         return {"filename": name}
     plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
     return {"filename": plain, "filename*": "UTF-8''" + quote(name)}
-
-
-def _log(doc, row, size):
-    frappe.get_doc({
-        "doctype": "PLM Document Download Log", "document": doc.name, "version": int(row.version),
-        "file": row.file, "file_size": size, "user": frappe.session.user,
-        "downloaded_on": frappe.utils.now_datetime(),
-    }).insert(ignore_permissions=True)
-    frappe.local.flags.commit = True  # a GET request is otherwise rolled back

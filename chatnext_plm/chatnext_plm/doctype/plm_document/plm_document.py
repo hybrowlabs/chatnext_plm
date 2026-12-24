@@ -69,12 +69,25 @@ class PLMDocument(Document):
             frappe.throw(_("Only Draft documents without versions can be deleted; make it Obsolete instead."))
 
     # ---- lifecycle actions (called from the form or whitelisted API) ----
+    def _load_stored(self):
+        """Read the record again, locked, before an action looks at it.
+
+        A form call builds ``self`` from what the browser sent, and the actions skip
+        ``_guard_changes``, so anything altered there would be stored.
+        """
+        self.flags.for_update = True
+        self.reload()
+        self.flags.for_update = False
+        # reload keeps keys that are not columns; this one would turn the save into an insert.
+        self.__dict__.pop("__islocal", None)
+
     def _save_internal(self):
         self.flags.plm_internal = True
         self.save()
 
     @frappe.whitelist()
     def check_out(self):
+        self._load_stored()
         self.check_permission("write")
         try:
             self.checked_out_by = dc.check_out(self.state, self.checked_out_by, frappe.session.user)
@@ -86,6 +99,7 @@ class PLMDocument(Document):
 
     @frappe.whitelist()
     def check_in(self, file_url=None, comment=None):
+        self._load_stored()
         self.check_permission("write")
         now = now_datetime()
         try:
@@ -109,6 +123,7 @@ class PLMDocument(Document):
 
     @frappe.whitelist()
     def undo_check_out(self):
+        self._load_stored()
         self.check_permission("write")
         previous = self.checked_out_by
         try:
@@ -123,6 +138,7 @@ class PLMDocument(Document):
 
     @frappe.whitelist()
     def release(self):
+        self._load_stored()
         self.check_permission("write")
         if not (RELEASE_ROLES & set(frappe.get_roles())):
             frappe.throw(_("Only a PLM Document Controller or PLM Manager can release documents."), frappe.PermissionError)
@@ -141,12 +157,11 @@ class PLMDocument(Document):
     @frappe.whitelist()
     def revise(self):
         """Start a Draft successor of a Released document and return its name."""
+        self._load_stored()  # its lock also holds off a second Revise
         self.check_permission("write")
         frappe.has_permission("PLM Document", "create", throw=True)
         if self.state != "Released":
             frappe.throw(_("Only Released documents can be revised."))
-        # Holds off a second Revise of this document until this one is committed.
-        frappe.db.get_value("PLM Document", self.name, "name", for_update=True)
         successor = frappe.db.get_value(
             "PLM Document", {"supersedes": self.name, "state": ["!=", "Obsolete"]}, "name",
             for_update=True)
@@ -161,6 +176,7 @@ class PLMDocument(Document):
 
     @frappe.whitelist()
     def make_obsolete(self):
+        self._load_stored()
         self.check_permission("write")
         if not (RELEASE_ROLES & set(frappe.get_roles())):
             frappe.throw(_("Only a PLM Document Controller or PLM Manager can obsolete documents."), frappe.PermissionError)
