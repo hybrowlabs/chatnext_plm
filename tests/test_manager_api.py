@@ -136,7 +136,7 @@ class TestManagerApi(ECOControllerCase):
             {"parent": "E3", "parenttype": "PLM ECO", "decided_on": "2026-12-12 10:00:00"}]
         self.assertEqual(
             [(e["lands_on"], e["theme"], e["color"]) for e in self.api.get_schedule()],
-            [(None, "orange", "orange"), ("2027-01-04", "green", "green"), ("2026-12-12", "red", "pink")])
+            [(None, "amber", "orange"), ("2027-01-04", "green", "green"), ("2026-12-12", "red", "pink")])
 
     def test_release_sync_shows_the_eco_records_or_every_failure(self):
         self.frappe.tables["PLM Item Revision"] = [

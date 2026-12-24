@@ -265,7 +265,7 @@ def get_pending_approvals():
 
 #: Badge theme and Calendar colour of each change state; any other state is blue.
 STATE_COLOURS = {
-    "Draft": ("gray", "blue"), "Submitted": ("orange", "orange"), "In Approval": ("orange", "orange"),
+    "Draft": ("gray", "blue"), "Submitted": ("amber", "orange"), "In Approval": ("amber", "orange"),
     "Approved": ("green", "green"), "Released": ("green", "green"), "Rejected": ("red", "pink"),
 }
 
