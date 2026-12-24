@@ -18,8 +18,9 @@ class TestManagerApi(ECOControllerCase):
         })
         self.revisions(("P-A", "Released"), ("P-B", "Draft"))
 
-    def preview(self, **values):
+    def preview(self, effective_date=None, **values):
         doc = self.eco(**values)
+        doc.effective_date = effective_date
         doc.check_permission = lambda ptype: None
         doc.title = "Thicker plate"
         self.frappe.get_doc = lambda doctype, name: doc
@@ -49,6 +50,11 @@ class TestManagerApi(ECOControllerCase):
         result = self.preview(state="Released")
         self.assertEqual([(c["name"], c["now"], c["after"]) for c in result["changes"]],
                          [("P-B", "", "Released"), ("P-A", "", "Obsolete")])
+
+    def test_preview_flags_a_release_before_the_effective_date(self):
+        self.assertEqual(self.preview(effective_date="2099-01-04")["early_for"], "2099-01-04")
+        for date in (None, "2000-01-04"):
+            self.assertIsNone(self.preview(effective_date=date)["early_for"])
 
     def test_preview_says_what_stops_the_release(self):
         result = self.preview(state="In Approval", decision="Pending")
