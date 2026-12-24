@@ -44,6 +44,19 @@ class TestReviewerApi(FrappeTest):
         self.frappe.has_permission = lambda doctype, ptype="read", doc=None, throw=False: doc != "P-A"
         self.assertEqual(self.api.get_eco_review("E1")["items"][0]["documents"], [])
 
+    def test_the_models_are_those_of_the_new_revision(self):
+        self.assertEqual([(d["name"], d["title"]) for d in self.api.get_eco_review("E1")["documents"]],
+                         [("D2", "P-B · D2 title"), ("D3", "P-B · D3 title")])
+
+    def test_the_models_of_an_unreadable_revision_or_document_are_left_out(self):
+        self.frappe.has_permission = lambda doctype, ptype="read", doc=None, throw=False: doc != "P-B"
+        self.assertEqual(self.api.get_eco_review("E1")["documents"], [])
+        self.frappe.has_permission = lambda *a, **k: True
+        listed = self.frappe.get_list
+        self.frappe.get_list = lambda doctype, **kw: (
+            [] if doctype == "PLM Document" else listed(doctype, **kw))
+        self.assertEqual(self.api.get_eco_review("E1")["documents"], [])
+
     def test_bom_rows_compare_the_two_boms_with_component_names(self):
         def lines(name, *wanted):
             return [Row(parent=name, parenttype="PLM BOM", component=c, component_type="Item",

@@ -360,7 +360,7 @@ class TestPortalData(FrappeTest):
         self.assertEqual(documents, [
             {"document": "open", "title": "Drawing",
              "file": "/api/method/chatnext_plm.api.supplier.download?document=open",
-             "info": "PDF · 2 KB"}])
+             "file_name": "a.pdf", "info": "PDF · 2 KB"}])
 
     def test_admin_failures_name_the_object_to_retry(self):
         self.frappe.roles = ["PLM Administrator"]
