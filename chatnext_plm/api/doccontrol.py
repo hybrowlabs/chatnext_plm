@@ -210,8 +210,9 @@ def get_shares():
     shares = _shares()
     parts = {r["name"]: r for r in _revisions(
         {"name": ["in", [s["item_revision"] for s in shares]]})}
-    return [dict(s, **{f: parts[s["item_revision"]].get(f)
-                       for f in ("part_number", "revision", "title", "state")})
+    return [dict(s, supplier=_full_name(s["user"]),
+                 **{f: parts[s["item_revision"]].get(f)
+                    for f in ("part_number", "revision", "title", "state")})
             for s in shares if s["item_revision"] in parts]
 
 
@@ -223,7 +224,8 @@ def get_outdated_shares():
     numbers = [r["part_number"] for r in _revisions(
         {"name": ["in", [s["item_revision"] for s in shares]]})]
     rows = open_work.outdated_share_rows(shares, _revisions({"part_number": ["in", numbers]}))
-    return [dict(r, row="%s %s" % (r["user"], r["part_number"])) for r in rows]
+    return [dict(r, row="%s %s" % (r["user"], r["part_number"]), supplier=_full_name(r["user"]))
+            for r in rows]
 
 
 @frappe.whitelist()

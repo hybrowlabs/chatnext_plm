@@ -80,10 +80,12 @@ class TestDocumentControllerHome(unittest.TestCase):
         self.assertIn("item_revision: dataItem.current_revision, user: dataItem.user", self.scripts)
 
     def test_lists_every_share_with_its_confirmation(self):
+        self.assertIn("/plm/shares", self.scripts)
+        page = named_page("plm-shares")
         self.assertIn("chatnext_plm.api.doccontrol.get_shares",
-                      [r["url"] for r in self.page["resources"]])
-        texts = [b["componentProps"].get("text", "") for b in named(self.page, "TextBlock")]
-        self.assertTrue([t for t in texts if "Not confirmed" in t])
+                      [r["url"] for r in page["resources"]])
+        badges = [b["componentProps"]["label"] for b in named(page, "Badge")]
+        self.assertTrue([t for t in badges if "Not confirmed" in t])
 
     def test_counts_what_waits(self):
         titles = [b["children"][1]["componentProps"]["text"]
@@ -110,8 +112,11 @@ class TestActingOnThePage(unittest.TestCase):
         self.assertIn("chatnext_plm.api.planner.set_disposition", " ".join(scripts(page)))
 
     def test_controller_releases_a_lock_after_confirming(self):
-        self.check("doccontrol", "Release lock", "doccontrol.force_release_lock")
-        self.assertIn("window.confirm", " ".join(scripts(page_of("doccontrol"))))
+        self.assertIn("/plm/checkouts", " ".join(scripts(page_of("doccontrol"))))
+        page = named_page("plm-checkouts")
+        self.assertIn("Release lock", labels(page))
+        (lock,) = [s for s in scripts(page) if "doccontrol.force_release_lock" in s]
+        self.assertIn("window.confirm", lock)
 
     def test_admin_retries_a_sync(self):
         self.check("admin", "Retry", "admin.retry_sync")

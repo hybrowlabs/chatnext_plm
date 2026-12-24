@@ -31,7 +31,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 # A screen reached from a persona's home keeps that persona marked.
                 current = {k: "manager" for k in ("release", "stuck", "schedule", "sync", "request")}
                 current["review"] = "approver"
-                current.update({k: "doccontrol" for k in ("document-release", "share", "checkouts")})
+                current.update({k: "doccontrol" for k in ("document-release", "share", "checkouts", "shares")})
                 current.update({k: "planner" for k in ("impact", "work-orders")})
                 current.update({"change": "engineer", "new-change": "engineer"})
                 current = current.get(key, key)

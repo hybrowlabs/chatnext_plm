@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-22 00:00:00.000000"
+MODIFIED = "2027-01-23 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -221,12 +221,55 @@ def _planner_tables():
         "No open change has an effective date")
     return [dict(changes, key="row"), upcoming]
 
+def _controller_tables():
+    to_release = _table(
+        "documents", "To release", "documents.data",
+        [("Document", "16rem", [_cell("link", "{{ dataItem.title }}, version {{ dataItem.version }}",
+                                      OPEN_DOCUMENT_RELEASE)]),
+         ("Part", "10rem", [_cell("text", "{{ dataItem.part }}")]),
+         ("State", "6rem", [_cell("badge", "Draft", "gray")]),
+         ("Checked in by", "9rem", [_cell("text", "{{ dataItem.checked_in_by }}")])],
+        "No draft is ready to release")
+    outdated = _table(
+        "outdated", "Suppliers holding an older revision", "outdated.data",
+        [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
+                                  _open_part("current_revision"))]),
+         ("Supplier", "10rem", [_cell("text", "{{ dataItem.supplier }}")]),
+         ("Has", "8rem", [_cell("text", "{{ dataItem.shared_revision }}")]),
+         ("Action", "10rem", [_cell("link", "Share {{ dataItem.current_revision }}",
+                                    SHARE_CURRENT)])],
+        "Every supplier has the current revision")
+    unlinked = _table(
+        "unlinked", "Not linked to a part", "unlinked.data",
+        [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
+                                      _go("plm-document", "name"))]),
+         ("Type", "10rem", [_cell("text", "{{ dataItem.doc_type }}")]),
+         ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])],
+        "Every current document is linked to a part")
+    return [to_release, dict(outdated, key="row"), unlinked]
+
+
+def _released_parts():
+    return _table(
+        "parts", "Released parts", "parts.data",
+        [("Part", "18rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
+                                  _open_part("name"))]),
+         ("Rev", "3rem", [_cell("text", "{{ dataItem.revision }}")]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", "green")]),
+         ("Unit", "4rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
+         ("Released", "7rem", [_cell("text",
+                                     "{{ String(dataItem.released_on || '').slice(0, 10) }}")])],
+        "No released part matches")
+
+
 ACKNOWLEDGE = _call("supplier.acknowledge", "{share: dataItem.share}", "Receipt acknowledged",
                     ("parts",))
-DOC_DATA = ("stale", "documents", "outdated", "checkouts", "unconfirmed", "unlinked", "shares")
+DOC_DATA = ("stale", "documents", "outdated", "unlinked")
+OPEN_FIRST_TO_RELEASE = ("window.location.assign('/%s/document-release/' + "
+                         "encodeURIComponent(documents.data[0].name))" % APP)
 RELEASE_LOCK = ("if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + "
                 "'?')) { %s }" % _call("doccontrol.force_release_lock", "{document: dataItem.name}",
-                                       "Check-out released", DOC_DATA))
+                                       "Check-out released", ("checkouts",)))
 OPEN_DOCUMENT_RELEASE = ("window.location.assign('/%s/document-release/' + "
                          "encodeURIComponent(dataItem.name))" % APP)
 RELEASE_DOCUMENT = ("if (window.confirm('Release ' + subject.data.title + '?')) { "
@@ -348,45 +391,17 @@ SPECS = {
         resources={"stale": ("doccontrol.card_stale_checkouts", None),
                    "documents": ("doccontrol.get_documents_to_release", None),
                    "outdated": ("doccontrol.get_outdated_shares", None),
-                   "checkouts": ("doccontrol.get_checkouts", None),
-                   "unconfirmed": ("doccontrol.get_unconfirmed_shares", None),
-                   "unlinked": ("doccontrol.get_unlinked_documents", None),
-                   "shares": ("doccontrol.get_shares", None)},
-        actions=[("Open documents", _go("plm-document")),
-                 _new("New document", "plm-document"),
+                   "unlinked": ("doccontrol.get_unlinked_documents", None)},
+        actions=[("Check and release", OPEN_FIRST_TO_RELEASE, "documents.data?.length"),
                  ("Share a part", "window.location.assign('/%s/share')" % APP),
-                 ("Check-outs", "window.location.assign('/%s/checkouts')" % APP)],
+                 ("Shares", "window.location.assign('/%s/shares')" % APP),
+                 ("Check-outs", "window.location.assign('/%s/checkouts')" % APP),
+                 ("Open documents", _go("plm-document")),
+                 _new("New document", "plm-document")],
         cards=[_card("To release", "documents", "documents.data?.length"),
                _card("To re-share", "outdated", "outdated.data?.length"),
                _card("Stale check-outs", "stale", "stale.data?.value")],
-        lists=[_listing("documents", "To release", "documents.data", "name",
-                        "{{ dataItem.title }}",
-                        "{{ dataItem.doc_type }} · version {{ dataItem.version }}",
-                        "No draft is ready to release",
-                        buttons=[("Review and release", "subtle", OPEN_DOCUMENT_RELEASE, None)]),
-               _listing("outdated", "Suppliers holding an older revision", "outdated.data", "row",
-                        "{{ dataItem.part_number }} · {{ dataItem.title }}",
-                        "{{ dataItem.user }} has {{ dataItem.shared_revision }}",
-                        "Every supplier has the current revision", PART, "current_revision",
-                        buttons=[("Share {{ dataItem.current_revision }}", "subtle",
-                                  SHARE_CURRENT, None)]),
-               _listing("checkouts", "Checked-out documents", "checkouts.data", "name",
-                        "{{ dataItem.title }}",
-                        "{{ dataItem.checked_out_by }} · {{ dataItem.days_waiting }} days",
-                        "No document is checked out", "plm-document",
-                        buttons=[("Release lock", "subtle", RELEASE_LOCK, None)]),
-               _listing("unconfirmed", "Waiting for supplier confirmation", "unconfirmed.data",
-                        "name", "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        "{{ dataItem.user }} · {{ dataItem.days_waiting }} days",
-                        "Every supplier has confirmed", "plm-supplier-share"),
-               _listing("unlinked", "Not linked to a part", "unlinked.data", "name",
-                        "{{ dataItem.title }}", "{{ dataItem.doc_type }} · {{ dataItem.state }}",
-                        "Every current document is linked to a part", "plm-document"),
-               _listing("shares", "All shares", "shares.data", "name",
-                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        "{{ dataItem.user }} · "
-                        "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
-                        "No part is shared with a supplier", "plm-supplier-share")]),
+        lists=_controller_tables()),
     "planner": dict(
         hint="Decide what happens to stock hit by a pending change.",
         resources={"planner": ("planner.get_planner_home", None),
@@ -437,10 +452,7 @@ SPECS = {
         search="Search by part number or title",
         actions=[],
         cards=[],
-        lists=[_listing("parts", "Released parts", "parts.data", "name",
-                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
-                        RELEASED_LINE,
-                        "No released part matches", PART)]),
+        lists=[_released_parts()]),
 }
 
 
@@ -1318,6 +1330,23 @@ def _checkouts_record():
                    {"checkouts": ("doccontrol.get_checkouts", None)}, [])
 
 
+def _shares_record():
+    page = _Page()
+    table = _table(
+        "shares", "All shares", "shares.data",
+        [("Part", "18rem", [_cell("link", "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
+                                  _open_part("item_revision"))]),
+         ("Supplier", "10rem", [_cell("text", "{{ dataItem.supplier }}")]),
+         ("Shared", "7rem", [_cell("text", "{{ String(dataItem.shared_on || '').slice(0, 10) }}")]),
+         ("State", "8rem", [_cell(
+             "badge", "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
+             "{{ dataItem.acknowledged ? 'green' : 'orange' }}")])],
+        "No part is shared with a supplier")
+    blocks = page.shell("doccontrol", "Shares", "Who has confirmed what.", [page.listing(table)])
+    return _record("Shares", "plm-shares", "/shares", blocks,
+                   {"shares": ("doccontrol.get_shares", None)}, [])
+
+
 def _impact_record():
     page = _Page()
     blocks = page.shell("planner", "Impact", "Stock and production hit by one pending change.",
@@ -1415,7 +1444,7 @@ def files():
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(),
             _request_record(), _document_release_record(),
-            _share_record(), _checkouts_record(),
+            _share_record(), _checkouts_record(), _shares_record(),
             _impact_record(), _work_orders_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
