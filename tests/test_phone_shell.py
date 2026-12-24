@@ -184,7 +184,7 @@ class TestPhoneTabs(FrappeTest):
         tab = self.menu(["PLM Planner"])[-1]
         self.assertEqual([i["label"] for i in tab["lists"]],
                          ["Parts", "BOMs", "Changes", "Documents"])
-        # Parts is a desk list for a planner, so the tab opens one the app has.
+        # Parts comes first, and the app has a page for it.
         self.assertEqual(tab["route"], "/plm/parts")
         self.assertEqual(tab["covers"], [i["key"] for i in tab["lists"]])
 
