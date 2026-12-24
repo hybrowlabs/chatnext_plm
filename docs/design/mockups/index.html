@@ -115,6 +115,25 @@ td a{color:var(--ink9);font-weight:500}
 .ev{display:block;margin-top:3px;padding:1px 5px;border-radius:5px;background:var(--g3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev.ok{background:var(--greens);color:var(--green)}.ev.warn{background:var(--ambers);color:var(--amber)}.ev.bad{background:var(--reds);color:var(--red)}.ev.info{background:var(--blues);color:var(--blue)}
 .agenda{display:none}
+.viewer{border:1px solid var(--g4);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.viewer .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px;border-bottom:1px solid var(--g3)}
+.viewer .tools .mute{margin-left:auto;padding-right:6px}
+.m3d{display:block;width:100%;height:280px;background:var(--g1);touch-action:pan-y;cursor:grab}
+.legend{display:flex;flex-wrap:wrap;gap:12px;padding:8px 12px;border-top:1px solid var(--g3);color:var(--ink5);font-size:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+button.btn,button.chip,.seg button,button.line{font:inherit;letter-spacing:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink4);outline-offset:1px}
+button.btn.on{background:var(--ink9);color:var(--white)}
+.seg button{display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:8px;background:none;color:var(--ink6)}
+.seg button.on{background:var(--white);color:var(--ink9);box-shadow:0 0 1px #0003,0 1px 3px #0002}
+button.chip{height:26px;padding:0 10px;border-radius:99px;background:var(--g2);color:var(--ink6)}
+button.chip.on{background:var(--ink9);color:var(--white)}
+button.line{display:grid;grid-template-columns:minmax(0,1fr) 90px 96px 18px;gap:8px;align-items:center;width:100%;text-align:left;padding:10px 6px;background:none;color:var(--ink8);border-top:1px solid var(--g3)}
+button.line:hover{background:var(--g1)}
+button.line.on{background:var(--g2)}
+button.line .tag{justify-self:start}
+.detail{padding:8px 12px 12px;background:var(--g1);display:flex;flex-wrap:wrap;gap:16px;color:var(--ink5)}
+.detail b{display:block}
 @media (max-width:720px){
  body{font-size:14px}
  .app{display:block;padding-bottom:128px}
@@ -159,6 +178,11 @@ td a{color:var(--ink9);font-weight:500}
  .cal .ev{display:inline-block;width:6px;height:6px;padding:0;margin:0 1px;border-radius:50%;font-size:0;background:var(--ink6)}
  .cal .ev.ok{background:var(--green)}.cal .ev.warn{background:var(--amber)}.cal .ev.bad{background:var(--red)}.cal .ev.info{background:var(--blue)}
  .agenda{display:block;margin-top:12px}
+ .m3d{height:230px}
+ .viewer .tools .seg{flex:1 0 100%}.seg button{flex:1;justify-content:center;white-space:nowrap}
+ .viewer .tools .mute{display:none}
+ button.chip,.seg button{height:34px}
+ button.line{grid-template-columns:minmax(0,1fr) 64px 84px 14px}
 }
 </style>
 </head>
@@ -192,6 +216,8 @@ const PATHS={
  next:"M5 12h14 M13 6l6 6-6 6",
  layers:"M12 4l9 5-9 5-9-5z M3 14l9 5 9-5",
  panel:"M4 5h16v14H4z M10 5v14",
+ rotl:"M5 9a8 8 0 1 1-1 6 M4 4v5h5",
+ rotr:"M19 9a8 8 0 1 0 1 6 M20 4v5h-5",
  list:"M9 6h11 M9 12h11 M9 18h11 M4 6h.5 M4 12h.5 M4 18h.5",
  gantt:"M4 4v16h16 M8 8h7 M11 12h7 M9 16h5",
  bell:"M6 17V11a6 6 0 0 1 12 0v6 M4 17h16 M10 20h4",
@@ -257,23 +283,85 @@ const bomChanges=()=>table(["Component","Was","Now","Change"],[
 const partRows=(u)=>[[to("PN-00042 Mounting bracket",u),"C",tag("Released","ok"),"Nos","24 Dec"],[to("PN-00057 Bracket spacer",u),"A",tag("Released","ok"),"Nos","3 Nov"],[to("PN-00012 Sensor assembly",u),"D",tag("Released","ok"),"Nos","18 Oct"]];
 const PARTCOLS=["Part","Rev","State","Unit","Released"];
 
+
+// A small 3D sketch of the bracket, standing in for a STEP model. Drag to turn it.
+const ui={yaw:35,pitch:28,view:"changes",hl:"",filter:"all"};
+function set(k,v){ui[k]=v;render(true);}
+function look(yaw,pitch){ui.yaw=yaw;ui.pitch=pitch;render(true);}
+function pickLine(id){ui.hl=ui.hl===id?"":id;render(true);}
+const box=(x0,x1,y0,y1,z0,z1)=>{const P=(x,y,z)=>[x,y,z];return[
+ [[0,1,0],[P(x0,y1,z0),P(x0,y1,z1),P(x1,y1,z1),P(x1,y1,z0)]],[[0,-1,0],[P(x0,y0,z0),P(x1,y0,z0),P(x1,y0,z1),P(x0,y0,z1)]],
+ [[1,0,0],[P(x1,y0,z0),P(x1,y1,z0),P(x1,y1,z1),P(x1,y0,z1)]],[[-1,0,0],[P(x0,y0,z0),P(x0,y0,z1),P(x0,y1,z1),P(x0,y1,z0)]],
+ [[0,0,1],[P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)]],[[0,0,-1],[P(x0,y0,z0),P(x0,y1,z0),P(x1,y1,z0),P(x1,y0,z0)]]]};
+const disc=(x,z,r,y0,y1,n)=>{const ring=[...Array(n)].map((_,i)=>[x+r*Math.cos(2*Math.PI*i/n),z+r*Math.sin(2*Math.PI*i/n)]);
+ return[[[0,1,0],ring.map(([a,b])=>[a,y1,b]).reverse()],...ring.map(([a,b],i)=>{const[c,d]=ring[(i+1)%n],m=Math.PI*(2*i+1)/n;return[[Math.cos(m),0,Math.sin(m)],[[a,y0,b],[c,y0,d],[c,y1,d],[a,y1,b]]]})]};
+const HOLES6=[-22,12,46].flatMap(x=>[[x,-15],[x,15]]), HOLES4=[-12,36].flatMap(x=>[[x,-15],[x,15]]);
+const TINT={same:[220,6,72],added:[140,45,58],removed:[4,65,62],qty:[38,85,58],hl:[215,85,55]};
+function solids(mode){
+ const rev=mode==="B"?"B":"C", t=rev==="B"?9:13, diff=mode==="changes";
+ const plate=rev==="B"?"plate3":"plate4";
+ const out=[{id:plate,kind:diff?"added":"same",faces:box(-60,60,0,t,-32,32),layer:0},
+  {id:plate,kind:diff?"added":"same",faces:box(-60,-60+t,t,62,-32,32),layer:1,wall:true}];
+ HOLES6.forEach(([x,z])=>out.push({id:"washer",kind:"same",faces:disc(x,z,9,t,t+2,14),layer:2}));
+ (rev==="B"?HOLES4:HOLES6).forEach(([x,z])=>out.push({id:"bolt",kind:diff?"qty":"same",faces:disc(x,z,6,t+2,t+10,6),layer:3}));
+ return out;
+}
+function model(mode){
+ const a=ui.yaw*Math.PI/180, b=ui.pitch*Math.PI/180;
+ const turn=([x,y,z])=>{const X=x*Math.cos(a)-z*Math.sin(a), Z=x*Math.sin(a)+z*Math.cos(a);return[X,y*Math.cos(b)-Z*Math.sin(b),y*Math.sin(b)+Z*Math.cos(b)]};
+ const faces=[], behind=turn([1,0,0])[2]<0; // seen from the wall's side, the wall is drawn last
+ solids(mode).forEach(o=>o.faces.forEach(([n,pts])=>{
+  const N=turn(n); if(N[2]<=0.001) return;
+  const q=pts.map(p=>turn([p[0],p[1]-22,p[2]])), depth=q.reduce((s,p)=>s+p[2],0)/q.length;
+  const [hu,sa,li]=TINT[ui.hl===o.id?"hl":o.kind], light=li-16+22*Math.max(0,0.3*N[0]+0.6*N[1]+0.7*N[2]);
+  faces.push({layer:o.wall&&behind?4:o.layer,depth,d:`<polygon points="${q.map(p=>p[0].toFixed(1)+","+(-p[1]).toFixed(1)).join(" ")}" fill="hsl(${hu} ${sa}% ${light.toFixed(0)}%)" stroke="hsl(${hu} ${sa}% 30%)" stroke-width=".5"/>`});
+ }));
+ faces.sort((x,y)=>x.layer-y.layer||x.depth-y.depth);
+ return `<svg class="m3d" data-mode="${mode}" viewBox="-85 -68 170 136" role="img" aria-label="3D model of the bracket">${faces.map(f=>f.d).join("")}</svg>`;
+}
+const VIEWPOINTS=[["Iso",35,28],["Front",0,8],["Top",0,90],["Side",90,8]];
+const viewer=(mode,file,extra="")=>`<div class="viewer"><div class="tools">${extra}${VIEWPOINTS.map(([t,y,p])=>`<button type="button" class="btn ${ui.yaw===y&&ui.pitch===p?"on":""}" onclick="look(${y},${p})">${t}</button>`).join("")}<button type="button" class="btn" title="Turn left" onclick="look(ui.yaw-20,ui.pitch)">${icon("rotl")}</button><button type="button" class="btn" title="Turn right" onclick="look(ui.yaw+20,ui.pitch)">${icon("rotr")}</button><span class="mute">${file}</span></div>${model(mode)}${mode==="changes"?`<div class="legend"><span><i style="background:hsl(140 45% 58%)"></i>Added</span><span><i style="background:hsl(38 85% 58%)"></i>Quantity changed</span><span><i style="background:hsl(215 85% 55%)"></i>Selected</span><span>Removed parts show in Rev B</span></div>`:""}</div>`;
+
+// BOM comparison: filter the lines, pick one to see its detail and light it up on the model.
+const LINES=[["bolt","M6 flange bolt","4 to 6","qty","Quantity","warn",[["Scrap","2%"],["Also used in","PN-00057"]]],
+ ["plate3","Steel plate 3 mm","1 to 0","removed","Removed","bad",[["Replaced by","Steel plate 4 mm"],["On hand","340 Nos of rev B"]]],
+ ["plate4","Steel plate 4 mm","0 to 1","added","Added","ok",[["Scrap","5%"],["Replaces","Steel plate 3 mm"]]],
+ ["washer","Washer M6","6","same","Same","",[["Scrap","0%"],["Also used in","PN-00012"]]]];
+const FILTERS=[["all","All"],["changed","Changed"],["added","Added"],["removed","Removed"],["qty","Quantity"]];
+const bomDiff=()=>{
+ const mode=ui.hl==="plate3"?"B":ui.view;
+ const shown=LINES.filter(l=>ui.filter==="all"||(ui.filter==="changed"?l[3]!=="same":l[3]===ui.filter));
+ const sw=`<div class="seg">${[["B","Rev B"],["C","Rev C"],["changes","Changes"]].map(([k,t])=>`<button type="button" class="${mode===k?"on":""}" onclick="ui.hl='';set('view','${k}')">${t}</button>`).join("")}</div>`;
+ return viewer(mode,mode==="B"?"bracket-b.step":"bracket-c.step",sw)
+  +`<div class="bar">${FILTERS.map(([k,t])=>`<button type="button" class="chip ${ui.filter===k?"on":""}" onclick="set('filter','${k}')">${t}</button>`).join("")}</div>`
+  +`<div class="list">${shown.map(([id,name,qty,,label,tone,more])=>`<button type="button" class="line ${ui.hl===id?"on":""}" aria-expanded="${ui.hl===id}" onclick="pickLine('${id}')"><b>${name}</b><span>${qty}</span>${tag(label,tone)}${icon("chevron")}</button>`+(ui.hl===id?`<div class="detail">${more.map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join("")}</div>`:"")).join("")||`<p class="mute">No lines of this kind.</p>`}</div>`;
+};
+
+// One Released part page for every role that may read it; only the main action differs.
+const PARTACTION={engineer:["New revision","engineer/part","main"],controller:["Share with supplier","controller/share","main"],planner:["Work Orders","planner/orders","main"],manager:["Change history","manager/lib-changes",""]};
+const partPage=(r)=>page("PN-00042",tag("Released","ok")+" Mounting bracket, rev C",two(
+  viewer("C","bracket-c.step")+h("Components")+table(["Component","Qty","Unit"],[["M6 flange bolt","6","Nos"],["Steel plate 4 mm","1","Nos"],["Washer M6","6","Nos"]]),
+  h("Documents")+list(item("Bracket drawing","Version 4, PDF",btn("Open",r+"/"+(r==="viewer"?"part":"lib-part"))),item("Bracket model","Version 4, STEP",btn("Download",r+"/"+(r==="viewer"?"part":"lib-part"))))+h("Used in")+list(item("PN-00012 Sensor assembly","Rev D"))+h("Revisions")+list(item("Rev C","24 Dec 2026",tag("Released","ok")),item("Rev B","3 Nov 2026",tag("Obsolete")))),
+ {crumbs:[r==="viewer"?["Search","viewer/home"]:["Parts",r+"/lib-parts"]],...(PARTACTION[r]?{actions:[PARTACTION[r]]}:{})});
+
 const ROLES={
 engineer:{name:"Design engineer",nav:[["My work","home"],["Parts","parts"],["Changes","change-status"]],screens:{
  home:["My work","1",()=>page("My work","Drafts, check-outs and change orders that are yours",figs([2,"Draft revisions"],[1,"Checked out by you"],[1,"Change orders open"])
   +two(h("Continue")+table(["Part","Rev","State","Waiting on"],[[to("PN-00042 Mounting bracket","engineer/part"),"C",tag("Draft"),"Check in the drawing"],[to("PN-00061 Sensor cover","engineer/part"),"A",tag("Draft"),"Add a BOM"]]),
   h("Sent back to you")+list(item("ECO-0031 Cover screws","“Torque value missing” (quality)",tag("Rejected","bad"),"engineer/change"))),{actions:[["New part","engineer/part","main"]]})],
- parts:["Find a part","1",()=>page("Parts","Search by number or title",field("Search","bracket","search")+table(PARTCOLS,[[to("PN-00042 Mounting bracket","engineer/part"),"C",tag("Draft"),"Nos","Not yet"],...partRows("engineer/part").slice(1)]))],
+ parts:["Find a part","1",()=>page("Parts","Search by number or title",field("Search","bracket","search")+table(PARTCOLS,[[to("PN-00042 Mounting bracket","engineer/part"),"C",tag("Draft"),"Nos","Not yet"],...partRows("engineer/lib-part").slice(1)]))],
  part:["Part","2",()=>page("PN-00042 Mounting bracket",tag("Draft")+" Rev C replaces rev B",two(
-  h("Details")+field("Title","Mounting bracket")+field("Description","Bracket, 4 mm steel")+field("Unit (fixed: the part is in ERPNext)","Nos","lock")+h("Documents")+list(item("Bracket drawing","Version 3 · checked out by you",btn("Check in","engineer/document")))+h("Bill of materials")+list(item("3 lines, 2 changed from rev B","",btn("Edit BOM","engineer/bom"))),
+  h("Details")+field("Title","Mounting bracket")+field("Description","Bracket, 4 mm steel")+field("Unit (fixed: the part is in ERPNext)","Nos","lock")+h("Model")+viewer("C","bracket-c.step")+h("Documents")+list(item("Bracket drawing","Version 3 · checked out by you",btn("Check in","engineer/document")))+h("Bill of materials")+list(item("3 lines, 2 changed from rev B","",btn("Edit BOM","engineer/bom")))+acts(btn("Compare BOM with rev B","engineer/compare")),
   h("Next step")+note("Check in the drawing, then raise the change order.")+h("History")+list(item("Rev B","3 Nov 2026",tag("Released","ok")),item("Rev A","12 Aug 2026",tag("Obsolete")))),{crumbs:[["Parts","engineer/parts"]],actions:[["Raise change order","engineer/change","main"]]})],
- bom:["Edit BOM","2",()=>page("BOM, rev C","Copied from rev B",table(["Component","Qty","Unit","Scrap %","Compared with B"],[["M6 flange bolt","6","Nos","2",tag("Quantity","warn")],["Steel plate 4 mm","1","Nos","5",tag("Added","ok")],["Washer M6","6","Nos","0",tag("Same")]])+note("Removed since rev B: Steel plate 3 mm")+acts(btn("Add component","engineer/bom"),btn("Show all levels","engineer/bom")),{crumbs:[["PN-00042","engineer/part"]],actions:[["Save","engineer/part","main"]]})],
+ compare:["Compare BOM","2",()=>page("Compare BOM","PN-00042, rev B with rev C",bomDiff(),{crumbs:[["PN-00042","engineer/part"]]})],
+ bom:["Edit BOM","2",()=>page("BOM, rev C","Copied from rev B",table(["Component","Qty","Unit","Scrap %","Compared with B"],[["M6 flange bolt","6","Nos","2",tag("Quantity","warn")],["Steel plate 4 mm","1","Nos","5",tag("Added","ok")],["Washer M6","6","Nos","0",tag("Same")]])+note("Removed since rev B: Steel plate 3 mm")+acts(btn("Add component","engineer/bom"),btn("Show all levels","engineer/bom"),btn("Compare in 3D","engineer/compare")),{crumbs:[["PN-00042","engineer/part"]],actions:[["Save","engineer/part","main"]]})],
  document:["Check in","3",()=>page("Check in drawing","You hold this document; others cannot replace it",field("New file","bracket-c.pdf · 214 KB","file")+field("What changed","Plate thickness 3 to 4 mm"),{crumbs:[["PN-00042","engineer/part"]],actions:[["Release lock","engineer/part",""],["Check in","engineer/change","main"]]})],
  change:["Raise change","4",()=>page("New change order","Filled in from the Draft revision",steps(1)+field("Title","Bracket: thicker plate")+field("Type","Design change · approvals: ECO approver, quality")+field("Reason","Plate bends under load test")+h("Affected parts")+list(item("PN-00042 Mounting bracket","Rev B to rev C, BOM included")),{crumbs:[["PN-00042","engineer/part"]],actions:[["Save draft","engineer/home",""],["Submit for approval","engineer/change-status","main"]]})],
  "change-status":["Change status","4",()=>page("ECO-0042","Bracket: thicker plate, submitted today",steps(2)+note("Waiting for 2 approvals. You are mailed the decision.")+list(item("ECO approver","R. Menon",tag("Pending","warn")),item("Quality","S. Iyer",tag("Pending","warn"))),{crumbs:[["My work","engineer/home"]],actions:[["Next: review as approver","reviewer/home","main"]]})]}},
 reviewer:{name:"ECO approver / quality",nav:[["To review","home"],["Decided","decided"]],screens:{
  home:["Review queue","5",()=>page("To review","Oldest first; quality managers see the types they approve",figs([2,"Waiting for you"],["3 d","Oldest"])+table(["Change","Priority","What changes","Waiting"],[[to("ECO-0040 Label artwork","reviewer/review"),tag("Normal"),"Documents only","3 days"],[to("ECO-0042 Bracket: thicker plate","reviewer/review"),tag("High","warn"),"1 part, 3 BOM lines","today"]]),{actions:[["Review next","reviewer/review","main"]]})],
  review:["Review","5",()=>page("ECO-0042","Bracket: thicker plate. Design change raised by A. Rao",two(
-  h("Why")+list(item("Plate bends under load test",""))+h("BOM changes, rev B to C")+bomChanges()+h("Documents")+list(item("Bracket drawing","Version 3 to 4: “Plate thickness 3 to 4 mm”",btn("View","reviewer/review"))),
+  h("Why")+list(item("Plate bends under load test",""))+h("BOM changes, rev B to C")+bomDiff()+h("Documents")+list(item("Bracket drawing","Version 3 to 4: “Plate thickness 3 to 4 mm”",btn("View","reviewer/review"))),
   h("Impact at submission")+list(item("2 open Work Orders","120 units still on rev B"),item("Stock of rev B","340 Nos on hand"))+h("Approvals")+list(item("You","Comment optional to approve",tag("Pending","warn")))),{crumbs:[["To review","reviewer/home"]],actions:[["Reject","reviewer/reject","bad"],["Approve","reviewer/decided","main"]]})],
  reject:["Reject","5",()=>page("Reject ECO-0042","The engineer sees your reason",field("Reason (required)","Load test report is not attached"),{crumbs:[["ECO-0042","reviewer/review"]],actions:[["Keep reviewing","reviewer/review",""],["Reject change","engineer/home","bad"]]})],
  decided:["Decided","5",()=>page("Decided","Your past decisions",note("Approved ECO-0042. Both approvals are in; the PLM manager is mailed.","ok")+table(["Change","Decision","When","Your comment"],[["ECO-0042 Bracket: thicker plate",tag("Approved","ok"),"today","None"],["ECO-0031 Cover screws",tag("Rejected","bad"),"12 Dec","Torque value missing"]]),{actions:[["Next: release as PLM manager","manager/home","main"]]})]}},
@@ -288,7 +376,7 @@ manager:{name:"PLM manager",nav:[["Today","home"],["Stuck","stuck"],["Schedule",
  sync:["Sync","7",()=>page("ERPNext sync","After a release",note("ECO-0042 released. Item and BOM are up to date in ERPNext.","ok")+table(["Record","What happened","State"],[["PN-00042 rev C","Item updated",tag("Synced","ok")],["BOM of rev C","Now the default BOM",tag("Synced","ok")]]),{actions:[["Next: documents","controller/home","main"]]})]}},
 controller:{name:"Document controller",nav:[["Documents","home"],["Shares","shares"],["Check-outs","checkouts"]],screens:{
  home:["Controller home","8",()=>page("Documents","Release, share and keep files unlocked",figs([1,"To release"],[1,"To re-share"],[1,"Stale check-outs"])+h("To release")+table(["Document","Part","State","Checked in by"],[[to("Bracket drawing, version 4","controller/release"),"PN-00042 rev C",tag("Draft"),"A. Rao"]])+h("Suppliers holding an older revision")+table(["Part","Supplier","Has","Action"],[["PN-00042 Mounting bracket","Metalworks Ltd","rev B",btn("Share rev C","controller/share")]]),{actions:[["Check and release","controller/release","main"]]})],
- release:["Release document","8",()=>page("Release drawing","Bracket drawing, version 4",list(item("bracket-c.pdf","214 KB, checked in by A. Rao",btn("Open","controller/release")))+field("Visible to suppliers","Yes"),{crumbs:[["Documents","controller/home"]],actions:[["Release","controller/share","main"]]})],
+ release:["Release document","8",()=>page("Release drawing","Bracket drawing, version 4",list(item("bracket-c.pdf","214 KB, checked in by A. Rao",btn("Open","controller/release")))+viewer("C","bracket-c.step")+field("Visible to suppliers","Yes"),{crumbs:[["Documents","controller/home"]],actions:[["Release","controller/share","main"]]})],
  share:["Share","9",()=>page("Share PN-00042 rev C","Only Released documents marked visible go out",field("Supplier user","buyer@metalworks.example","user")+field("Note","Please quote for the 4 mm plate")+h("They will receive")+list(item("Bracket drawing","Version 4, PDF")),{crumbs:[["Documents","controller/home"]],actions:[["Share and mail","controller/shares","main"]]})],
  shares:["Shares","9",()=>page("Shares","Who has confirmed what",note("Shared. Metalworks Ltd has been mailed.","ok")+table(["Part","Supplier","Shared","State"],[["PN-00042 rev C","Metalworks Ltd","today",tag("Not confirmed","warn")],["PN-00057 rev A","Metalworks Ltd","2 Dec",tag("Confirmed","ok")]]),{actions:[["Next: stock decision","planner/home","main"]]})],
  checkouts:["Check-outs","8",()=>page("Check-outs","Unlock only when the holder cannot",table(["Document","Held by","For","Action"],[["Cover drawing","A. Rao","12 days",btn("Release lock","controller/checkouts","bad")]]))]}},
@@ -301,20 +389,19 @@ planner:{name:"Production planner",nav:[["Changes","home"],["Work Orders","order
  upcoming:["Upcoming","10",(v)=>page("Upcoming releases","Approved, with a future effective date",changesView("planner/upcoming",v,ECOS.filter(e=>e[2]==="Approved"&&e[6]>TODAY)))]}},
 supplier:{name:"Supplier (external)",nav:[["My parts","home"]],screens:{
  home:["Supplier home","12",()=>page("Shared with you","Confirm once you have the current files",table(["Part","Rev","State","Shared"],[[to("PN-00042 Mounting bracket","supplier/part"),"C, replaces B",tag("Confirm","warn"),"today"],[to("PN-00057 Bracket spacer","supplier/part"),"A",tag("Confirmed","ok"),"2 Dec"]]),{actions:[["Open PN-00042","supplier/part","main"]]})],
- part:["Part","12",()=>page("PN-00042 rev C","Mounting bracket",note("Rev C replaces rev B. Stop using rev B files.")+list(item("Bracket drawing","PDF, 214 KB",btn("Download","supplier/part"))),{crumbs:[["My parts","supplier/home"]],actions:[["Confirm I have rev C","supplier/done","main"]]})],
+ part:["Part","12",()=>page("PN-00042 rev C","Mounting bracket",note("Rev C replaces rev B. Stop using rev B files.")+viewer("C","bracket-c.step")+list(item("Bracket drawing","PDF, 214 KB",btn("Download","supplier/part")),item("Bracket model","STEP, 1.2 MB",btn("Download","supplier/part"))),{crumbs:[["My parts","supplier/home"]],actions:[["Confirm I have rev C","supplier/done","main"]]})],
  done:["Confirmed","12",()=>page("Confirmed","You are up to date",note("Rev C confirmed. The person who shared it is mailed.","ok"),{crumbs:[["My parts","supplier/home"]],actions:[["Next: look it up","viewer/home","main"]]})]}},
 viewer:{name:"Read-only stakeholder",nav:[["Search","home"]],screens:{
  home:["Search","13",()=>page("Released parts","Drafts and change orders are not shown",field("Search","bracket","search")+table(PARTCOLS,partRows("viewer/part")))],
- part:["Part","13",()=>page("PN-00042",tag("Released","ok")+" Mounting bracket, rev C",two(
-  h("Components")+table(["Component","Qty","Unit"],[["M6 flange bolt","6","Nos"],["Steel plate 4 mm","1","Nos"],["Washer M6","6","Nos"]]),
-  h("Documents")+list(item("Bracket drawing","Version 4, PDF",btn("Open","viewer/part")))+h("Used in")+list(item("PN-00012 Sensor assembly","Rev D"))),{crumbs:[["Search","viewer/home"]]})]}}
+ part:["Part","13",()=>partPage("viewer")]}}
 };
 
 const LIBRARY=[["Parts","lib-parts","cube"],["Changes","lib-changes","change"],["Documents","lib-docs","file"]];
 const tabs=(on,r)=>r==="engineer"?"":`<div class="bar lib"><div class="seg">${LIBRARY.map(([t,k,i])=>`<a class="${k===on?"on":""}" href="#${r}/${k}">${icon(i)}${t}</a>`).join("")}</div></div>`;
 const libSub="Everything you may read, the same for every role";
 const libFor=(r)=>({
- "lib-parts":["Library: parts","-",()=>page("Parts",libSub,tabs("lib-parts",r)+field("Search","Number or title","search")+table(PARTCOLS,partRows(r+"/lib-parts")))],
+ "lib-part":["Library: one part","-",()=>partPage(r)],
+ "lib-parts":["Library: parts","-",()=>page("Parts",libSub,tabs("lib-parts",r)+field("Search","Number or title","search")+table(PARTCOLS,partRows(r+"/lib-part")))],
  "lib-changes":["Library: changes","-",(v)=>page("Changes",libSub,tabs("lib-changes",r)+changesView(r+"/lib-changes",v,ECOS))],
  "lib-docs":["Library: documents","-",()=>page("Documents",libSub,tabs("lib-docs",r)+table(["Document","Version","State","Checked out by"],[["Bracket drawing","4",tag("Released","ok"),"Nobody"],["Cover drawing","2",tag("Draft"),"A. Rao"],["Label artwork","1",tag("Released","ok"),"Nobody"]]))]});
 const INTERNAL=["engineer","reviewer","manager","controller","planner"];
@@ -323,8 +410,8 @@ const WHO={engineer:["A. Rao","AR"],reviewer:["R. Menon","RM"],manager:["P. Shah
 const NAVICON={"My work":"home","Parts":"cube","Changes":"change","To review":"check","Decided":"clock","Today":"home","Stuck":"alert","Schedule":"calendar","Sync":"sync","Documents":"file","Shares":"share","Check-outs":"lock","Work Orders":"gear","Upcoming":"calendar","My parts":"cube","Search":"search"};
 const COUNTS={"engineer/home":1,"reviewer/home":2,"manager/home":1,"manager/stuck":2,"controller/home":1,"controller/checkouts":1,"planner/home":1,"planner/orders":2,"supplier/home":1};
 // Detail screens light up the section they belong to.
-const PARENT={engineer:{parts:"lib-parts",part:"lib-parts",bom:"lib-parts",document:"lib-docs",change:"lib-changes","change-status":"lib-changes"},
- reviewer:{review:"home",reject:"home"},manager:{release:"home",reassign:"stuck"},controller:{release:"home",share:"home"},planner:{impact:"home"},supplier:{part:"home",done:"home"},viewer:{part:"home"}};
+const PARENT={engineer:{parts:"lib-parts",part:"lib-parts",bom:"lib-parts",compare:"lib-parts","lib-part":"lib-parts",document:"lib-docs",change:"lib-changes","change-status":"lib-changes"},
+ reviewer:{review:"home",reject:"home","lib-part":"lib-parts"},manager:{release:"home",reassign:"stuck","lib-part":"lib-parts"},controller:{release:"home",share:"home","lib-part":"lib-parts"},planner:{impact:"home","lib-part":"lib-parts"},supplier:{part:"home",done:"home"},viewer:{part:"home"}};
 // The choice is remembered between visits where the browser allows it.
 let mini=false;
 try{mini=localStorage.getItem("plm-mini")==="1"}catch(e){}
@@ -350,7 +437,7 @@ const header=(r,p)=>{
   +(p.actions?`<div class="acts">${p.actions.map(([t,u,k])=>btn(t,u,k)).join("")}</div>`:"");
 };
 
-function render(){
+function render(keep){
  let [r,s,v]=location.hash.slice(1).split("/");
  if(!ROLES[r]) r="engineer";
  const role=ROLES[r]; if(!role.screens[s]) s="home";
@@ -365,11 +452,16 @@ function render(){
  document.getElementById("nav").className=role.nav.length<2&&!INTERNAL.includes(r)?"one":"";
  document.getElementById("top").innerHTML=header(r,p);
  document.getElementById("main").innerHTML=`<p class="sub">${p.sub}</p>${p.body}`;
- window.scrollTo(0,0);
+ if(keep!==true) window.scrollTo(0,0);
 }
 document.getElementById("role").onchange=e=>location.hash=`${e.target.value}/home`;
 document.getElementById("screen").onchange=e=>location.hash=`${location.hash.slice(1).split("/")[0]||"engineer"}/${e.target.value}`;
-window.addEventListener("hashchange",render); render();
+window.addEventListener("hashchange",()=>{ui.hl="";ui.view="changes";ui.filter="all";render()}); render();
+let drag=null;
+window.addEventListener("pointerdown",e=>{const m=e.target.closest&&e.target.closest("svg.m3d");if(m){drag={x:e.clientX,y:e.clientY,yaw:ui.yaw,pitch:ui.pitch,m};e.preventDefault()}});
+window.addEventListener("pointermove",e=>{if(!drag)return;ui.yaw=drag.yaw+(e.clientX-drag.x)*.6;ui.pitch=Math.min(90,Math.max(8,drag.pitch+(e.clientY-drag.y)*.4));
+ const t=document.createElement("div");t.innerHTML=model(drag.m.dataset.mode);drag.m.innerHTML=t.firstChild.innerHTML;});
+["pointerup","pointercancel"].forEach(n=>window.addEventListener(n,()=>{drag=null}));
 </script>
 </body>
 </html>

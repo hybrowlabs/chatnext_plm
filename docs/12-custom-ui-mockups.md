@@ -50,6 +50,12 @@ Find or create a part, edit its BOM, check in the drawing, raise and submit the 
 |---|---|
 | <img src="design/mockups/screens/desktop-engineer-part.png" alt="One revision: details, documents, BOM, history, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-part.png" alt="One revision: details, documents, BOM, history, phone" width="200"> |
 
+### Design engineer: compare
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-engineer-compare.png" alt="BOM comparison with the 3D model, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-compare.png" alt="BOM comparison with the 3D model, phone" width="200"> |
+
 ### Design engineer: bom
 
 | Desktop | Phone |
@@ -306,7 +312,7 @@ Search released parts and open one.
 | Screen | Shows | Already there | New |
 |---|---|---|---|
 | home | Search released parts | `viewer.search_parts` | - |
-| part | Components, documents, where used | `explode`, Where Used report | released part detail for viewers |
+| part | The shared part page below | `explode`, Where Used report | released part detail |
 
 ### Read-only stakeholder: home
 
@@ -318,7 +324,7 @@ Search released parts and open one.
 
 | Desktop | Phone |
 |---|---|
-| <img src="design/mockups/screens/desktop-viewer-part.png" alt="Components, documents, where used, desktop" width="640"> | <img src="design/mockups/screens/phone-viewer-part.png" alt="Components, documents, where used, phone" width="200"> |
+| <img src="design/mockups/screens/desktop-viewer-part.png" alt="Shared part page as the viewer sees it, desktop" width="640"> | <img src="design/mockups/screens/phone-viewer-part.png" alt="Shared part page as the viewer sees it, phone" width="200"> |
 
 ## Shared library
 
@@ -331,3 +337,19 @@ The same three lists for every internal role, limited by that role's permissions
 | <img src="design/mockups/screens/desktop-engineer-lib-docs.png" alt="Library docs, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-lib-docs.png" alt="Library docs, phone" width="200"> |
 | <img src="design/mockups/screens/desktop-engineer-lib-changes-gantt.png" alt="Library changes as a gantt, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-lib-changes-gantt.png" alt="Library changes as a gantt, phone" width="200"> |
 | <img src="design/mockups/screens/desktop-engineer-lib-changes-calendar.png" alt="Library changes as a calendar, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-lib-changes-calendar.png" alt="Library changes as a calendar, phone" width="200"> |
+
+### Shared part page
+
+One page for a Released part, used by every internal role (from Library, Parts) and by the read-only viewer: 3D model, components, documents, where used and revisions. Only the main action differs: engineer New revision, document controller Share with supplier, planner Work Orders, manager Change history; approver and viewer read only.
+
+### Shared: lib-part
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-engineer-lib-part.png" alt="Shared part page as the engineer sees it, desktop" width="640"> | <img src="design/mockups/screens/phone-engineer-lib-part.png" alt="Shared part page as the engineer sees it, phone" width="200"> |
+
+## 3D models and BOM comparison
+
+- The model view is on the shared part page, the engineer's part page, the BOM comparison, the approver's review, the controller's release and the supplier's part. It turns by dragging or with the view buttons. A supplier sees only the models of Released documents shared with them.
+- The BOM comparison switches the model between Rev B, Rev C and Changes, filters the lines, and picking a line opens its detail and highlights it on the model.
+- **The mockup's model is a hand-drawn sketch, not a reading of a STEP file.** Browsers cannot read STEP by themselves. Building this needs a STEP reader that runs in the browser (for example the npm package `occt-import-js`: WebAssembly, about 12 MB unpacked, LGPL-2.1), or a converted mesh stored at check-in. This adds a dependency and needs your decision before building. Lighting up a BOM line on a real model also needs the parts in the STEP file to be matched to Item numbers.
