@@ -3,11 +3,12 @@
 """The numbers beside the menu's pages: what waits for the caller there.
 
 Every page asks for these, so each one is a few queries, and none goes past LIMIT rows
-where only the number of rows matters.
+where only the number of rows matters. _on_old_bom is the exception.
 """
 import frappe
+from frappe.utils.caching import redis_cache
 
-from chatnext_plm.api import approver, manager, planner, supplier
+from chatnext_plm.api import approver, common, manager, planner, supplier
 from chatnext_plm.api.guard import now, session_roles, session_user
 from chatnext_plm.logic import eco_logic, persona
 
@@ -58,7 +59,9 @@ def _without_stock_decision():
     return len(set(lines))
 
 
+@redis_cache(ttl=60, user=True)
 def _on_old_bom():
+    """Kept for a minute: the report reads every open Work Order, and no page here changes one."""
     if not planner._reads_work_orders():
         return 0
     return len(planner.old_bom_report.execute()[1])
@@ -89,6 +92,10 @@ COUNTERS = {
 def get_counts():
     """{menu page key: how many things wait there}, only for the caller's own pages."""
     out = {}
+    unread = len(frappe.get_all("Notification Log", filters=common.my_notifications(read=0),
+                                pluck="name", limit=LIMIT))
+    if unread:
+        out["notifications"] = unread
     for role in session_roles():
         for key, count in COUNTERS.get(role, {}).items():
             waiting = count()

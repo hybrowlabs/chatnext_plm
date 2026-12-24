@@ -56,6 +56,11 @@ class TestCounts(FrappeTest):
         self.assertEqual(self.counts("PLM Planner", PLM_ECO=ecos, PLM_ECO_Item=lines),
                          {"planner": 1})
 
+    def test_the_work_order_report_is_not_run_on_every_page(self):
+        self.load("api.counts")
+        # Per user, because the report shows only what its reader may read.
+        self.assertEqual(self.cached, {"_on_old_bom": {"ttl": 60, "user": True}})
+
     def test_a_supplier_sees_the_parts_to_confirm(self):
         me = self.frappe.session.user
         shares = [{"name": n, "user": u, "item_revision": r, "acknowledged": a} for n, u, r, a in
