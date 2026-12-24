@@ -42,7 +42,12 @@ and backlog statuses it changes in `docs/04-roadmap.md`. One file per issue avoi
     pip install -r requirements-dev.txt
     sh scripts/check.sh
 
-It lints for errors with ruff, runs the suite and fails if line coverage drops below 70%. `scripts/quality_gate.py`
+It first checks the generated pages against the layout rules in `scripts/ui_rules.py`: no Back button, no
+sentence under the header, one primary and at most two header actions, a side bar of Studio Sidebar
+components, no stored dates and no repeated heading. Failures older than their rule are listed in
+`scripts/ui_known_failures.json`, which may only shrink: fix the page, then delete its line.
+
+It then lints for errors with ruff, runs the suite and fails if line coverage drops below 70%. `scripts/quality_gate.py`
 refuses manual commits, built SQL strings, guest methods, `eval` and untranslated messages; a line
 that is safe says why with `# gate: ok - <reason>`.
 

@@ -9,6 +9,7 @@ if [ -n "$GITHUB_BASE_REF" ]; then
   git fetch -q --unshallow origin 2>/dev/null || true
   git fetch -q origin "+refs/heads/$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
 fi
+"${PYTHON:-python3}" scripts/ui_rules.py
 "${PYTHON:-python3}" -m ruff check --no-cache .
 "${PYTHON:-python3}" scripts/quality_gate.py
 "${PYTHON:-python3}" -m coverage run --source=chatnext_plm -m pytest -q
