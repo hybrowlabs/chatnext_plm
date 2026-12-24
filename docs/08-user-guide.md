@@ -9,7 +9,7 @@
 
 ## Everyday tasks
 
-- **Move around**: every home page has the same bar under its heading, with your other home pages and, for desk users, Parts, BOMs, Changes and Documents. **Sign out** is at the top right.
+- **Move around**: every page has the same side bar, with your other pages and, for desk users, Parts, BOMs, Changes and Documents. **Sign out** is at its foot, and in the menu under your name at its top. On a phone the pages are tabs at the bottom, and your initials at the top right open **Sign out**.
 - **Revise an item**: create a PLM Item Revision (next letter is assigned automatically), edit while Draft, submit for review. Only one revision per item is Released at a time. A new revision has no BOM yet: on the Draft, **Copy Previous BOM** creates a Draft copy of each of the previous revision's BOMs for you to edit, and opens the Manufacturing one. It skips a type and plant the Draft already has. A revision has one BOM for each type and plant, so to start over after **Cancel BOM**, a Manager or Administrator deletes the cancelled one. Components are copied as they were, so update any that have since been revised before releasing.
 - **Find where a part is used**: **Where Used** on the part's form lists the assemblies above it, bought-in parts included, with the title and state of each.
 - **Find what belongs to a part**: **Connections** on a part revision lists its BOM and its supplier shares, as far as your role may see them.

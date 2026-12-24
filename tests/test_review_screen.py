@@ -57,6 +57,34 @@ class TestReviewPage(unittest.TestCase):
                       [{k: v[k] for k in ("variable_name", "variable_type", "initial_value")}
                        for v in self.page["variables"]])
 
+    def test_the_filter_sits_under_the_heading_of_its_table(self):
+        section = next(b for b in blocks(self.page)
+                       if b.get("visibilityCondition") == "review.data?.bom_rows?.length")
+        heading, tabs = section["children"][:2]
+        self.assertIn("BOM changes", heading["componentProps"]["text"])
+        self.assertEqual(tabs["componentName"], "TabButtons")
+
+    def test_a_phone_card_has_no_label_for_an_empty_list_of_documents(self):
+        label = next(b for b in blocks(self.page) if b.get("componentProps", {}).get("text") == "Documents"
+                     and "mobileStyles" in b)
+        # 0 documents is not a value to show.
+        self.assertIn("documents?.length > 0", label["visibilityCondition"])
+
+    def test_the_row_of_an_item_opens_its_part(self):
+        opens = [s for s in scripts(self.page) if "/part/" in s]
+        self.assertEqual(len(opens), 1)
+        self.assertIn("if (item.item_revision_to)", opens[0])
+
+    def test_the_account_button_shows_an_icon_when_the_name_is_missing(self):
+        button = next(b for b in blocks(self.page)
+                      if b.get("componentProps", {}).get("ariaLabel") == "Account")
+        self.assertIn("lucide-user", button["componentProps"]["icon"])
+
+    def test_the_phone_tab_bar_is_as_tall_as_the_room_kept_for_it(self):
+        styles = [b.get("mobileStyles", {}) for b in blocks(self.page)]
+        bar = next(s for s in styles if s.get("position") == "fixed")
+        self.assertIn(bar["height"], [s.get("paddingBottom") for s in styles])
+
     def test_it_shows_the_terms_being_signed_off(self):
         self.assertIn("review.data?.eco?.terms", self.shown)
         for key in ("approver", "quality"):
