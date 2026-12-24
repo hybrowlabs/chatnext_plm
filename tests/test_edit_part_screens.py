@@ -48,6 +48,27 @@ class TestPages(unittest.TestCase):
             self.assertIn(value, create)
 
 
+class TestBuiltIns(unittest.TestCase):
+    """Errors, loading and fields come from frappe-ui, not from hand-built markup."""
+
+    def source(self, name):
+        with open(os.path.join(APP_DIR, "components", name)) as handle:
+            return handle.read()
+
+    def test_messages_are_built_ins(self):
+        for name in ("EditPartForm.vue", "CheckInFile.vue"):
+            source = self.source(name)
+            self.assertIn('<ErrorMessage :message="error" />', source)
+            self.assertNotIn("<p ", source)
+        self.assertIn("<LoadingText", self.source("EditPartForm.vue"))
+        self.assertIn('label="What changed? (optional)"', self.source("CheckInFile.vue"))
+
+    def test_the_edit_form_is_one_column_that_can_be_left(self):
+        source = self.source("EditPartForm.vue")
+        self.assertIn("max-width: 576px", source)
+        self.assertIn('variant="ghost" label="Cancel"', source)
+
+
 class TestAddDocument(FrappeTest):
     def setUp(self):
         super().setUp()
