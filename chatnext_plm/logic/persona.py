@@ -75,10 +75,14 @@ NAV_LISTS = (("Parts", "PLM Item Revision"), ("BOMs", "PLM BOM"), ("Changes", "P
 # Pass every role guard.
 SUPERVISORS = ("PLM Administrator", "PLM Manager", "System Manager")
 
+# Internal roles that read parts: the parts list and the part page are theirs.
+PART_READERS = ("PLM Engineer", "PLM Approver", "PLM Quality Manager", "PLM Planner",
+                "PLM Document Controller", "PLM Viewer")
+
 # The lists that have a page of their own in the app, and the roles it serves (None: everyone).
 APP_LISTS = {"PLM ECO": ("/%s/changes" % STUDIO_APP_ROUTE, None),
              "PLM Document": ("/%s/documents" % STUDIO_APP_ROUTE, None),
-             "PLM Item Revision": ("/%s/parts" % STUDIO_APP_ROUTE, ("PLM Engineer",) + SUPERVISORS)}
+             "PLM Item Revision": ("/%s/parts" % STUDIO_APP_ROUTE, PART_READERS + SUPERVISORS)}
 
 
 def navigation(roles, desk_doctypes):
@@ -184,6 +188,11 @@ def short_date(value, today):
     day = date.fromisoformat(str(value)[:10])
     text = "%d %s" % (day.day, MONTHS[day.month - 1])
     return text if day.year == today.year else "%s %d" % (text, day.year)
+
+
+def short_time(value, today):
+    """"24 Dec, 17:30" for a stored time."""
+    return value and "%s, %s" % (short_date(value, today), str(value)[11:16]) or ""
 
 
 def days_between(since, now):

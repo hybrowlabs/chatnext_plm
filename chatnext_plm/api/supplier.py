@@ -75,6 +75,7 @@ def get_shared_parts():
         share = min(mine, key=lambda s: bool(s["acknowledged"]))  # an open one first
         r["share"], r["acknowledged"] = share["name"], share["acknowledged"]
         confirmed = share.get("acknowledged_on") if share["acknowledged"] else None
+        r["released"] = persona.short_date(r.get("released_on"), today)
         r["confirmed_on"] = persona.short_date(confirmed, today) or None
         r["shared_on"] = persona.short_date(share.get("shared_on"), today) or None
         r["previous_revision"] = persona.previous_confirmed_revision(r, revs, shares, user)

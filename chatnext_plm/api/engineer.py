@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 
 from chatnext_plm.api.guard import (SUPERVISORS, require_names, require_roles, session_user,
-                                     with_release_dates, today_date)
+                                    with_release_dates, today_date)
 from chatnext_plm.chatnext_plm import bom_data, part_classes
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import impact as impact_logic
@@ -13,8 +13,7 @@ from chatnext_plm.logic import eco_logic, next_step, persona, revision_diff
 
 ROLES = ("PLM Engineer",)
 # The part page is shared; what each of them sees is up to the document permissions.
-READERS = ROLES + ("PLM Approver", "PLM Quality Manager", "PLM Planner", "PLM Document Controller",
-                   "PLM Viewer")
+READERS = persona.PART_READERS
 UNFINISHED = tuple(s for s in eco_logic.STATES
                    if s not in (eco_logic.RELEASED, eco_logic.CANCELLED))
 # What an engineer types on a part; everything else is set by the server.
@@ -122,7 +121,7 @@ def _matching(text):
 @frappe.whitelist()
 def search_parts(text=""):
     """Every revision the caller may read, drafts included."""
-    require_roles(*ROLES)
+    require_roles(*READERS)
     return with_release_dates(frappe.get_list(
         "PLM Item Revision", or_filters=_matching(text),
         fields=["name", "part_number", "revision", "title", "state", "stock_uom", "released_on"],
@@ -166,7 +165,7 @@ def get_part(name):
     return {"part": part, "can_raise_change": can_raise,
             "next_step": _next_step(doc) if can_raise else None,
             "is_engineer": bool(set(ROLES) & set(frappe.get_roles())), "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
-            "history": revision_diff.order_history(history),
+            "history": with_release_dates(revision_diff.order_history(history)),
             "actions": _part_actions(doc), "can_revise": _can_revise(doc, history)}
 
 
@@ -499,9 +498,11 @@ def get_change(eco):
     # submit_change takes the engineer's roles only.
     submitter = persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS)
     approvals = _approvals(doc.name)
+    eco_fields = ("name", "title", "state", "eco_type", "reason", "requested_by", "submitted_on",
+                  "effective_date", "released_on", "impact_summary")
     return {
-        "eco": {k: doc.get(k) for k in ("name", "title", "state", "eco_type", "reason", "requested_by",
-                                         "submitted_on", "effective_date", "released_on", "impact_summary")},
+        "eco": dict({k: doc.get(k) for k in eco_fields},
+                    effective=persona.short_date(doc.get("effective_date"), today_date())),
         "items": [{k: r.get(k) for k in ("name", "item_revision_from", "item_revision_to", "bom_from", "bom_to",
                                          "change_description", "disposition_of_stock")}
                   for r in doc.get("affected_items") or []],
