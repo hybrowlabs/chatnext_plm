@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-10 00:00:00.000000"
+MODIFIED = "2027-02-14 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -716,8 +716,8 @@ class _Page:
     def block(self, name, props=None, styles=None, children=None, **extra):
         self.count += 1
         out = {"componentId": "%s-%d" % (name, self.count), "componentName": name}
-        if name == "div":
-            out["originalElement"] = "div"
+        if name in ("div", "header"):  # plain HTML elements, not components
+            out["originalElement"] = name
         if props:
             out["componentProps"] = props
         if styles:
@@ -1465,10 +1465,11 @@ class _Page:
         header = [title, buttons]
         body = [self.text(hint, "text-sm", MUTED), *body]
         main = [
-            self.box(header, direction="row", justifyContent="space-between", alignItems="center",
-                     extra=narrow, padding="12px 20px", borderBottomWidth="1px",
-                     borderStyle="solid", borderTopWidth="0px", borderLeftWidth="0px",
-                     borderRightWidth="0px", borderColor="var(--outline-gray-1)"),
+            self.block("header", children=header, mobileStyles={"padding": "8px 12px"}, styles={
+                "display": "flex", "flexDirection": "row", "justifyContent": "space-between",
+                "alignItems": "center", "gap": "8px", "width": "100%", "minHeight": "48px",
+                "padding": "8px 20px", "borderStyle": "solid", "borderWidth": "0px 0px 1px 0px",
+                "borderColor": "var(--outline-gray-1)"}),
             self.box(body, gap="24px", extra=narrow, maxWidth="1200px", margin="0 auto",
                      padding="24px 20px 48px"),
         ]
