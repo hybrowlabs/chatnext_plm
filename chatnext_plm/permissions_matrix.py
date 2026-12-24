@@ -80,6 +80,7 @@ SYNC_LOG = "PLM Sync Log"
 DOWNLOAD_LOG = "PLM Document Download Log"
 SETTINGS = "PLM Settings"
 PART_CLASS = "PLM Part Class"
+REGISTRY = "PLM Extension Registry"
 
 R = ("read", "report", "print")
 RW = ("read", "write", "report", "print", "email", "share", "export")
@@ -119,6 +120,8 @@ MATRIX: dict[str, dict[str, tuple[str, ...]]] = {
     },
     # Audit trail: rows are inserted by the server only.
     DOWNLOAD_LOG: {role: ("read", "report", "export") for role in (MANAGER, DOC_CONTROLLER, ADMIN)},
+    # Holds outbound endpoints and their secrets.
+    REGISTRY: {ADMIN: ("read", "write", "create"), MANAGER: ("read",)},
     SETTINGS: {ADMIN: ("read", "write", "create"), MANAGER: ("read",)},
 }
 
@@ -138,6 +141,7 @@ PERMLEVEL1: dict[str, dict[str, tuple[str, ...]]] = {
 CHILD_DOCTYPES = frozenset({
     "PLM BOM Line", "PLM ECO Item", "PLM ECO Approval", "PLM Document Link",
     "PLM Document Version", "PLM ECO Type Approver", "PLM Part Class Attribute",
+    "PLM Extension", "PLM Webhook Endpoint",
 })
 
 #: Document state that restricted roles are limited to.

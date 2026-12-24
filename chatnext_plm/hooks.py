@@ -162,6 +162,8 @@ has_permission = {
 }
 
 # Called with the ECO document after its affected items were released.
+plm_webhook_events = ["chatnext_plm.webhooks.deliver"]
+
 plm_release_guards = ["chatnext_plm.chatnext_plm.part_classes.release_guard"]
 
 chatnext_plm_on_eco_release = [
