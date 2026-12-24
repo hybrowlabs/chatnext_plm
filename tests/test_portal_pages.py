@@ -156,9 +156,9 @@ class TestAdminHome(unittest.TestCase):
     def test_failed_syncs_are_a_table_with_a_retry_on_each_row(self):
         table, = named(page_of("admin"), "List")
         header, rows = table["children"]
-        self.assertEqual([t["componentProps"]["text"] for t in named(header, "TextBlock")],
+        self.assertEqual([t["componentProps"]["text"] for t in named({"blocks": [header]}, "TextBlock")],
                          ["Record", "What went wrong", "Last tried", "Action"])
-        retry, = named(rows, "Button")
+        retry, = named({"blocks": [rows]}, "Button")
         self.assertEqual(retry["componentProps"]["label"], "Retry")
         self.assertIn("admin.retry_sync", retry["componentEvents"]["click"]["script"])
 
