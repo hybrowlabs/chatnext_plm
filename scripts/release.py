@@ -1,0 +1,69 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""Decide whether a release is due and what its version is.
+
+A release is due once ``--every`` pull requests have been merged since the last ``v*``
+tag. Prints ``due``, ``count`` and ``version`` as ``key=value`` lines, the format of
+``$GITHUB_OUTPUT``. ``--write`` also sets ``__version__``.
+"""
+import argparse
+import pathlib
+import re
+import subprocess
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+VERSION_FILE = "chatnext_plm/__init__.py"
+VERSION = re.compile(r'__version__ = "(\d+\.\d+\.\d+)"')
+# Gitea's merge commit, and the merge of one pull request into a batch branch.
+MERGED = re.compile(r"^Merge pull request .*\(#(\d+)\)|^Merge #(\d+) ", re.M)
+BREAKING = re.compile(r"^\w+(\([^)]*\))?!:|^BREAKING CHANGE", re.M)
+FEATURE = re.compile(r"^(feat\b|Add )|^Merge pull request .* from feat/", re.M)
+
+
+def git(*args, root=ROOT):
+    return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True,
+                          text=True).stdout
+
+
+def merged_count(log):
+    return len({a or b for a, b in MERGED.findall(log)})
+
+
+def bump(version, log):
+    """The version after the changes in ``log``. Before 1.0 a breaking change is a minor one."""
+    major, minor, patch = (int(n) for n in version.split("."))
+    if BREAKING.search(log) and major:
+        return "%d.0.0" % (major + 1)
+    if BREAKING.search(log) or FEATURE.search(log):
+        return "%d.%d.0" % (major, minor + 1)
+    return "%d.%d.%d" % (major, minor, patch + 1)
+
+
+def plan(every, root=ROOT):
+    tags = git("tag", "--list", "v*", "--merged", "HEAD", "--sort=-v:refname", root=root).split()
+    last = next((t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)), None)
+    log = git("log", "--format=%B", "%s..HEAD" % last if last else "HEAD", root=root)
+    current = last[1:] if last else VERSION.search((root / VERSION_FILE).read_text()).group(1)
+    count = merged_count(log)
+    return {"due": count >= every, "count": count, "version": bump(current, log)}
+
+
+def write_version(version, root=ROOT):
+    path = root / VERSION_FILE
+    path.write_text(VERSION.sub('__version__ = "%s"' % version, path.read_text()))
+
+
+def main(argv=None, root=ROOT):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--every", type=int, default=15)
+    parser.add_argument("--write", action="store_true")
+    args = parser.parse_args(argv)
+    result = plan(args.every, root)
+    if args.write:
+        write_version(result["version"], root)
+    for key, value in result.items():
+        print("%s=%s" % (key, str(value).lower()))
+
+
+if __name__ == "__main__":
+    main()

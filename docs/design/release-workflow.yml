@@ -1,0 +1,108 @@
+# Proposed .gitea/workflows/release.yml (#426); an administrator installs it. Not yet run.
+# Every merge to main asks scripts/release.py whether 15 pull requests have landed since
+# the last v* tag. If so, the browser checks run on a real bench (as in #392),
+# main is tagged with the new version, and the `release` branch moves to a commit that
+# carries it. main itself is not written to.
+#
+# Secrets, named as in the infra request on #392: DB_ROOT_PASSWORD and CI_PUSH_TOKEN.
+# Not in this file, because neither can be written or tested without what it needs:
+# - Screenshots: needs an agent command (MODEL_API_BASE, MODEL_API_KEY, MODEL_NAME).
+# - Frappe Cloud: the call that starts a deployment of the `release` branch (FC_API_KEY,
+#   FC_API_SECRET, FC_TEAM, FC_BENCH, FC_SITE). Until then, deploy from the dashboard.
+name: release
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: release
+jobs:
+  due:
+    runs-on: ubuntu-latest
+    outputs:
+      due: ${{ steps.plan.outputs.due }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        run: python3 scripts/release.py --every 15 >> "$GITHUB_OUTPUT"
+  release:
+    needs: due
+    if: needs.due.outputs.due == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # The bench steps follow .gitea/workflows/bench.yml (#392): jobs run in containers as
+    # root, and services are reached by name.
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}
+      redis:
+        image: redis:7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: chatnext_plm
+          fetch-depth: 0
+          # No token is left in .git/config while third-party code runs.
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: System packages
+        run: |
+          SUDO=$(command -v sudo || true)
+          $SUDO apt-get update
+          $SUDO apt-get install -y libmariadb-dev mariadb-client pkg-config redis-server cron
+          npm install -g yarn
+          pip install frappe-bench playwright==1.66.1
+          python -m playwright install-deps chromium
+      # bench refuses to run as root.
+      - name: Unprivileged user
+        run: |
+          id frappe >/dev/null 2>&1 || useradd -m -s /bin/bash frappe
+          mkdir -p /home/frappe/ci
+          cp -a "$GITHUB_WORKSPACE/chatnext_plm" /home/frappe/ci/chatnext_plm
+          chown -R frappe:frappe /home/frappe
+      - name: Bench
+        run: |
+          runuser -u frappe -- env HOME=/home/frappe PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" bash -e <<'EOF'
+          cd /home/frappe/ci
+          bench init --frappe-branch version-16 --python "$(which python)" --skip-redis-config-generation frappe-bench
+          cd frappe-bench
+          bench set-config -g db_host mariadb
+          bench set-config -g redis_cache redis://redis:6379
+          bench set-config -g redis_queue redis://redis:6379
+          bench get-app --branch version-16 erpnext
+          bench get-app /home/frappe/ci/chatnext_plm
+          env/bin/pip install playwright==1.66.1
+          env/bin/python -m playwright install chromium
+          EOF
+      - name: End-to-end check
+        env:
+          DB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}
+          NEW_SITE_ARGS: --mariadb-user-host-login-scope=%
+        run: |
+          runuser -u frappe -- env HOME=/home/frappe PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
+            DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" NEW_SITE_ARGS="$NEW_SITE_ARGS" \
+            sh -c 'cd /home/frappe/ci/frappe-bench && sh apps/chatnext_plm/scripts/bench_check.sh'
+      - name: Tag and publish
+        working-directory: chatnext_plm
+        env:
+          CI_PUSH_TOKEN: ${{ secrets.CI_PUSH_TOKEN }}
+        run: |
+          git config user.name "release job"
+          git config user.email "release@example.com"
+          # A failure here stops the step; in a pipe it would be hidden.
+          plan=$(python3 scripts/release.py --write)
+          version=$(printf '%s\n' "$plan" | sed -n 's/^version=//p')
+          [ -n "$version" ]
+          git tag "v$version" HEAD
+          git commit -am "Release $version"
+          auth=$(printf 'x-access-token:%s' "$CI_PUSH_TOKEN" | base64 -w0)
+          git -c http.extraHeader="Authorization: Basic $auth" \
+            push --atomic origin "v$version" +HEAD:refs/heads/release
