@@ -9,7 +9,7 @@ from tests.fake_frappe import FrappeTest
 
 
 def pages():
-    records = (json.loads(c) for c in studio_pages.files().values())
+    records = (json.loads(c) for path, c in studio_pages.files().items() if path.endswith(".json"))
     return {r["route"].strip("/"): r for r in records if r["doctype"] == "Studio Page"}
 
 
