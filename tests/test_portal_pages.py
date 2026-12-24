@@ -10,7 +10,7 @@ import unittest
 
 from chatnext_plm.logic import persona, studio_pages
 from tests.fake_frappe import FrappeTest
-from tests.test_studio_app import blocks, pages, scripts, sources
+from tests.test_studio_app import blocks, pages, scripts
 
 
 def page_of(key):
@@ -105,13 +105,13 @@ class TestDocumentControllerHome(unittest.TestCase):
 
     def test_shares_the_current_revision_with_a_supplier_left_behind(self):
         self.assertIn("chatnext_plm.api.doccontrol.share'", self.scripts)
-        self.assertIn("item_revision: dataItem.current_revision, user: dataItem.user", self.scripts)
+        self.assertIn("item_revision: item.current_revision, user: item.user", self.scripts)
 
     def test_lists_every_share_with_its_confirmation(self):
         self.assertIn("chatnext_plm.api.doccontrol.get_shares",
                       [r["url"] for r in self.page["resources"]])
-        texts = [b["componentProps"].get("text", "") for b in named(self.page, "TextBlock")]
-        self.assertTrue([t for t in texts if "Not confirmed" in t])
+        badges = [b["componentProps"]["label"] for b in named(self.page, "Badge")]
+        self.assertTrue([t for t in badges if "Not confirmed" in t])
 
     def test_counts_what_waits(self):
         titles = [b["children"][1]["componentProps"]["text"]
@@ -170,26 +170,23 @@ class TestAdminHome(unittest.TestCase):
         self.assertIn("admin.retry_sync", retry["componentEvents"]["click"]["script"])
 
 
-class TestSupplierGroups(unittest.TestCase):
-    def test_open_parts_and_confirmed_parts_are_separate_counted_lists(self):
+class TestSupplierHome(unittest.TestCase):
+    def test_one_table_lists_the_parts_to_confirm_first(self):
         page = page_of("supplier")
-        data = sources(blocks(page))
-        self.assertIn("{{ parts.data?.filter((p) => !p.acknowledged) || [] }}", data)
-        self.assertIn("{{ parts.data?.filter((p) => p.acknowledged) || [] }}", data)
-        texts = " ".join(b["componentProps"]["text"] for b in named(page, "TextBlock"))
-        self.assertIn("Needs you ({{ parts.data?.filter((p) => !p.acknowledged)?.length || 0 }})",
-                      texts)
-        self.assertIn("{{ dataItem.previous_revision }}", texts)
-        self.assertIn("{{ dataItem.confirmed_on }}", texts)
+        (table,) = named(page, "List")
+        heads = [c["children"][0]["componentProps"]["text"] for c in table["children"][0]["children"]]
+        self.assertEqual(heads, ["Part", "Rev", "State", "Shared"])
+        self.assertIn("a.acknowledged - b.acknowledged", table["children"][1]["componentProps"]["items"])
+        self.assertIn("selected.value = parts.data?.find((p) => !p.acknowledged).name", scripts(page))
 
 
 class TestSupplierPartScreen(unittest.TestCase):
     def setUp(self):
         self.page = page_of("supplier")
 
-    def test_a_card_opens_the_part_and_back_returns(self):
+    def test_a_row_opens_the_part_and_back_returns(self):
         found = scripts(self.page)
-        self.assertIn("selected.value = dataItem.name", found)
+        self.assertIn("selected.value = item.name", found)
         self.assertIn("selected.value = ''", found)
         conditions = [b.get("visibilityCondition") for b in blocks(self.page)]
         self.assertIn("selected", conditions)
@@ -199,7 +196,7 @@ class TestSupplierPartScreen(unittest.TestCase):
     def test_every_confirm_button_names_the_revision(self):
         confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")
                    if "supplier.acknowledge" in b["componentEvents"]["click"]["script"]]
-        self.assertEqual(confirm, ["Confirm I have rev {{ dataItem.revision }}"] * 2)
+        self.assertEqual(confirm, ["Confirm I have rev {{ dataItem.revision }}"])
 
     def test_files_show_type_and_size_and_a_failed_list_can_be_retried(self):
         self.assertTrue([x for x in labels(self.page) if "dataItem.info" in x])
@@ -218,14 +215,11 @@ class TestCardText(unittest.TestCase):
         return [b["componentProps"]["text"] for b in named(page_of(key), "TextBlock")]
 
     def test_release_dates_are_shown_without_the_time(self):
-        for key in ("supplier", "viewer"):
+        for key, row in (("supplier", "dataItem"), ("viewer", "item")):  # cards, then a table
             shown = [t for t in self.texts(key) if "released_on" in t]
             self.assertTrue(shown, key)
             for text in shown:
-                self.assertIn("String(dataItem.released_on || '').slice(0, 10)", text, key)
-
-    def test_empty_confirmed_list_does_not_claim_nothing_was_ever_confirmed(self):
-        self.assertIn("No current revision is confirmed yet", self.texts("supplier"))
+                self.assertIn("String(%s.released_on || '').slice(0, 10)" % row, text, key)
 
 
 class TestRevisionNotice(FrappeTest):
@@ -255,6 +249,7 @@ class TestRevisionNotice(FrappeTest):
                            self.REVISIONS)
         self.assertEqual(parts["P-C"]["previous_revision"], "B")
         self.assertIsNone(parts["P-C"]["confirmed_on"])
+        self.assertIn("shared_on", parts["P-C"])
         self.assertIsNone(parts["Q-A"]["previous_revision"])
         self.assertEqual(parts["Q-A"]["confirmed_on"], "2026-01-05")
 
@@ -335,3 +330,21 @@ class TestPortalData(FrappeTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRoleListsAreTables(unittest.TestCase):
+    def headers(self, key):
+        page = next(p for p in pages().values() if p["route"] == "/" + key)
+        return [[c["children"][0]["componentProps"]["text"] for c in table["children"][0]["children"]]
+                for table in named(page, "List")]
+
+    def test_viewer_parts_follow_the_mockup_columns(self):
+        self.assertEqual(self.headers("viewer"), [["Part", "Rev", "State", "Unit", "Released"]])
+
+    def test_past_decisions_show_the_comment(self):
+        for key in ("approver", "quality"):
+            self.assertIn(["Change", "Decision", "When", "Your comment"], self.headers(key))
+
+    def test_quality_and_document_control_lists_are_tables(self):
+        self.assertEqual(len(self.headers("quality")), 3)  # the queue opens in place
+        self.assertEqual(len(self.headers("doccontrol")), 6)
