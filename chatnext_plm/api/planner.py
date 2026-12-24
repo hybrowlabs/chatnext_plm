@@ -1,8 +1,13 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
+import datetime
+
 import frappe
 
 from chatnext_plm.api.guard import require_roles
+from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
+    plm_superseded_bom_work_orders as old_bom_report,
+)
 from chatnext_plm.logic import persona
 from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
 
@@ -51,6 +56,77 @@ def get_upcoming_releases():
                             "effective_date": ["is", "set"]},
         fields=["name", "title", "state", "effective_date"])
     return sorted(ecos, key=lambda e: str(e["effective_date"]))
+
+
+def _reads_work_orders():
+    """Work Orders need an ERPNext role besides PLM Planner."""
+    return bool(frappe.has_permission("Work Order", "read"))
+
+
+@frappe.whitelist()
+def get_planner_home():
+    """Counts per kind and the affected lines of open changes, with their titles."""
+    require_roles(*ROLES)
+    changes = _impact()
+    titles = {r["name"]: r["title"] for r in frappe.get_list(
+        "PLM ECO", filters={"name": ["in", [c["eco"] for c in changes]]},
+        fields=["name", "title"])}
+    for change in changes:
+        change["title"] = titles.get(change["eco"])
+    today = datetime.date.fromisoformat(str(frappe.utils.getdate()))
+    week_end = str(today + datetime.timedelta(days=7))
+    return {
+        "needs_decision": len({c["eco"] for c in changes if not c["disposition"]}),
+        # None, not 0, when the caller cannot see Work Orders at all.
+        "on_old_bom": len(old_bom_report.execute()[1]) if _reads_work_orders() else None,
+        "due_this_week": sum(str(e["effective_date"]) <= week_end for e in get_upcoming_releases()),
+        "changes": changes,
+    }
+
+
+@frappe.whitelist()
+def get_impact(eco):
+    """Stock by warehouse and open Work Orders for each line of one open change."""
+    require_roles(*ROLES)
+    found = frappe.get_list(
+        "PLM ECO", filters={"name": eco, "state": ["in", list(persona.ECO_OPEN_STATES)]},
+        fields=["name", "title", "state", "effective_date"])
+    if not found:
+        frappe.throw("Unknown or closed ECO")
+    visible = _reads_work_orders()
+    items = []
+    for line in frappe.get_all(
+            "PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
+            fields=["name", "item_revision_from", "disposition_of_stock"], order_by="idx"):
+        part = frappe.db.get_value("PLM Item Revision", line["item_revision_from"],
+                                   ["part_number", "revision"], as_dict=True)
+        if not part:
+            continue
+        code = part["part_number"]
+        stock = frappe.get_all("Bin", filters={"item_code": code},
+                               fields=["warehouse", "actual_qty"], order_by="warehouse")
+        orders = frappe.get_list(
+            "Work Order", filters={"production_item": code,
+                                   "status": ["in", list(SUBMITTED_OPEN_STATUSES)]},
+            fields=["name", "qty", "produced_qty", "status"], order_by="name") if visible else []
+        items.append({
+            "row": line["name"], "item_code": code, "revision": part["revision"],
+            "disposition": line["disposition_of_stock"] or "",
+            "uom": frappe.db.get_value("Item", code, "stock_uom"),
+            "stock": [{"warehouse": b["warehouse"], "qty": b["actual_qty"]}
+                      for b in stock if b["actual_qty"]],
+            "work_orders": orders,
+        })
+    return dict(found[0], can_read_work_orders=visible, items=items)
+
+
+@frappe.whitelist()
+def get_old_bom_work_orders():
+    """Open Work Orders still on a replaced BOM: the report's rows, for the page."""
+    require_roles(*ROLES)
+    if not _reads_work_orders():
+        return {"can_read_work_orders": False, "rows": []}
+    return {"can_read_work_orders": True, "rows": old_bom_report.execute()[1]}
 
 
 @frappe.whitelist()
