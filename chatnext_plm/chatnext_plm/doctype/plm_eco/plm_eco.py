@@ -264,8 +264,6 @@ class PLMECO(Document):
 		from chatnext_plm.logic import bom as bom_logic
 
 		targets = {r.bom_to for r in self.affected_items if r.bom_to}
-		if not targets:
-			return
 		rev_of = {b: frappe.db.get_value("PLM BOM", b, "item_revision") for b in targets}
 		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, every_type=True)
 		by_rev = {}
