@@ -34,6 +34,23 @@ def get_unlinked_documents():
 
 
 @frappe.whitelist()
+def get_unconfirmed_shares():
+    """Released parts a supplier has been given and not yet confirmed, longest waiting first."""
+    require_roles(*ROLES)
+    shares = frappe.get_list("PLM Supplier Share", filters={"acknowledged": 0},
+                             fields=["name", "user", "item_revision", "shared_on"],
+                             limit_page_length=0)
+    parts = {r["name"]: r for r in frappe.get_list(
+        "PLM Item Revision",
+        filters={"name": ["in", [s["item_revision"] for s in shares]], "state": "Released"},
+        fields=["name", "part_number", "revision"], limit_page_length=0)}
+    rows = [dict(s, part_number=parts[s["item_revision"]]["part_number"],
+                 revision=parts[s["item_revision"]]["revision"])
+            for s in shares if s["item_revision"] in parts]
+    return persona.aging(rows, now(), 0, since_field="shared_on")
+
+
+@frappe.whitelist()
 def force_release_lock(document):
     """Clear a check-out held by someone else (audited through track_changes)."""
     require_roles(*ROLES)
