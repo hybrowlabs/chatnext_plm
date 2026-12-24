@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-13 00:00:00.000000"
+MODIFIED = "2027-02-14 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -520,9 +520,15 @@ def _save_lines(lines, done=""):
         % (API, lines, done))
 
 
-ADD_LINE = _save_lines(
-    "[...(bom.data?.lines || []), {component_type: dataItem.component_type, "
-    "component: dataItem.name, qty: Number(add_qty.value), uom: dataItem.stock_uom}]")
+# A component may sit on two lines (two positions), but not by an unnoticed second tap on Add.
+ADD_LINE = (
+    "const add = () => { %s }; if (bom.data?.lines?.some((l) => l.component === dataItem.name "
+    "&& l.component_type === dataItem.component_type)) { %s } else { add() }"
+    % (_save_lines(
+        "[...(bom.data?.lines || []), {component_type: dataItem.component_type, "
+        "component: dataItem.name, qty: Number(add_qty.value), uom: dataItem.stock_uom}]"),
+       _confirm("'Add a second line?'", "dataItem.name + ' is already on this BOM.'",
+                "'Add line'", "Promise.resolve().then(add)")))
 REMOVE_LINE = _save_lines(
     "bom.data.lines.filter((l) => l.bom_line_id !== dataItem.bom_line_id)")
 SET_QUANTITY = _save_lines(
@@ -945,25 +951,25 @@ class _Page:
         head = self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
                          " · {{ part.data?.part?.title }}", "text-lg",
                          visibilityCondition="part.data?.part")
-        locked = self.text(
-            "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it.",
-            color=MUTED, visibilityCondition="bom.data?.state && bom.data.state !== 'Draft'")
+        locked = self.block("Alert", {
+            "title": "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it."},
+            visibilityCondition="bom.data?.state && bom.data.state !== 'Draft'")
         quantity = self.box([
-            self.text("New quantity", "text-sm", MUTED),
-            self.field("TextInput", "line_qty", type="number", size="lg"),
+            self.field("TextInput", "line_qty", label="New quantity", type="number", size="lg"),
             self.box([self.button("Save quantity", "solid", SET_QUANTITY,
                                   visibilityCondition="!saving"),
                       self.button("Cancel", "ghost", "line_id.value = ''")], direction="row"),
         ], extra={"visibilityCondition": "line_id"})
         add = self.box([
             self.field("TextInput", "search", placeholder="Search parts to add", size="lg"),
-            self.text("Quantity to add", "text-sm", MUTED),
-            self.field("TextInput", "add_qty", type="number", size="lg"),
+            self.field("TextInput", "add_qty", label="Quantity to add", type="number", size="lg"),
             self.listing(_components()),
         ], extra={"visibilityCondition": EDITABLE})
         copy = self.box(
             [self.button("Copy previous BOM", "outline", COPY_BOM)], direction="row",
-            extra={"visibilityCondition": "bom.fetched && !bom.data?.name && bom.data?.previous"})
+            extra={"blockName": "copy-bom", "visibilityCondition":
+                   "part.data?.can_raise_change && bom.fetched && !bom.data?.name "
+                   "&& bom.data?.previous"})
         return [back, head, locked, copy, self.listing(_bom_lines()), quantity, add]
 
     def document_body(self):
@@ -1180,6 +1186,8 @@ class _Page:
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
         actions = self.box([
             self.button("Back", "ghost", "window.history.back()"),
+            self.button("Compare BOM", "outline", _page_url("compare", "route.params.name"),
+                        visibilityCondition="part.data?.part?.previous_revision"),
             self.button("Edit BOM", "outline", _page_url("bom", "route.params.name"),
                         visibilityCondition="part.data?.can_raise_change"),
             self.button("Raise change", "solid", _page_url("new-change", "route.params.name"),
@@ -1197,8 +1205,39 @@ class _Page:
         revise = self.box([self.button("New revision", "solid", NEW_REVISION,
                                        visibilityCondition="part.data?.can_revise")],
                           direction="row")
-        return [actions, failed, head, moves, revise,
+        next_up = self.block("Alert", {"title": "Next step: {{ part.data?.next_step }}",
+                                       "theme": "amber"},
+                             visibilityCondition="part.data?.next_step")
+        return [actions, failed, head, next_up, moves, revise,
                 self.tabs("tab", PART_TABS)] + sections
+
+    def compare_body(self):
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        failed = self.load_error(
+            "compare", "Could not load this comparison. You may not see one of the revisions.")
+        head = self.text("{{ compare.data?.heading }}", "text-lg",
+                         visibilityCondition="compare.data")
+        missing = self.text("{{ compare.data?.missing }}", color=MUTED,
+                            visibilityCondition="compare.data?.missing")
+        # Our own component, studio/plm/components/CadView.vue.
+        model = self.block("CadView", {"documents": "{{ compare.data?.documents || [] }}"},
+                           isCustomVueComponent=True)
+        table = _table(
+            "compare", "BOM lines, quantity per unit made",
+            "compare.data?.rows?.filter((r) => show === 'All' || r.status === show)",
+            [("Component", "16rem", [_cell("text", "{{ dataItem.component }} "
+                                                   "{{ dataItem.title }}")]),
+             ("Before", "5rem", [_cell("text", "{{ dataItem.before }}")]),
+             ("After", "5rem", [_cell("text", "{{ dataItem.after }}")]),
+             ("What", "7rem", [_cell("badge", "{{ dataItem.status }}",
+                                     "{{ dataItem.status === 'Same' ? 'gray' : "
+                                     "dataItem.status === 'Removed' ? 'red' : 'orange' }}")]),
+             ("Also", "14rem", [_cell("text", "{{ dataItem.detail }}")])],
+            "No line to show")
+        lines = self.box([self.tabs("show", CHANGE_FILTERS),
+                          self.listing(dict(table, key="component"))],
+                         extra={"visibilityCondition": "compare.data?.rows?.length"})
+        return [back, failed, head, missing, model, lines]
 
     def release_body(self):
         actions = self.box([
@@ -1523,6 +1562,16 @@ def _part_record():
         [("tab", "String", PART_TABS[0]), ("change", "String", CHANGE_FILTERS[0])])
 
 
+def _compare_record():
+    page = _Page()
+    blocks = page.shell("part", "Compare BOM", "A revision against the one before it.",
+                        page.compare_body())
+    return _record(
+        "Compare", "plm-compare", "/compare/:name", blocks,
+        {"compare": ("engineer.get_compare", {"item_revision": "{{ route.params.name }}"})},
+        [("show", "String", CHANGE_FILTERS[0])])
+
+
 def _release_record():
     page = _Page()
     blocks = page.shell("manager", "Release", "Read this before it goes to ERPNext.",
@@ -1795,7 +1844,7 @@ def files():
             _share_record(), _checkouts_record(),
             _impact_record(), _work_orders_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
-            _changes_record(), _sync_log_record()] + [
+            _compare_record(), _changes_record(), _sync_log_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}

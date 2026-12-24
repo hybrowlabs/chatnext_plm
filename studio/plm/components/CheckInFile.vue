@@ -3,7 +3,7 @@
 <!-- Uploads the new file of a checked-out document and checks it in. -->
 <script setup>
 import { ref } from "vue"
-import { Button, FileUploader, TextInput, call } from "frappe-ui"
+import { Button, ErrorMessage, FileUploader, TextInput, call } from "frappe-ui"
 
 const props = defineProps({ document: { type: String, required: true } })
 
@@ -33,7 +33,7 @@ async function checkIn(file) {
 
 <template>
 	<div style="display: flex; flex-direction: column; gap: 8px; width: 100%">
-		<TextInput v-model="comment" size="lg" placeholder="What changed? (optional)" />
+		<TextInput v-model="comment" size="lg" label="What changed? (optional)" />
 		<FileUploader
 			:upload-args="uploadArgs"
 			@success="checkIn"
@@ -48,6 +48,6 @@ async function checkIn(file) {
 				/>
 			</template>
 		</FileUploader>
-		<p v-if="error" style="color: var(--ink-red-5)">{{ error }}</p>
+		<ErrorMessage :message="error" />
 	</div>
 </template>

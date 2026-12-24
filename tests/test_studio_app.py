@@ -71,7 +71,7 @@ class TestStudioApp(unittest.TestCase):
         self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-release", "plm-document-release", "plm-share", "plm-checkouts",
                                       "plm-impact", "plm-work-orders", "plm-review",
                                       "plm-new-change", "plm-change", "plm-changes", "plm-sync-log",
-                                      "plm-parts", "plm-new-part",
+                                      "plm-parts", "plm-new-part", "plm-compare",
                                       "plm-bom-editor", "plm-document-check-in",
                                       "plm-edit-part", "plm-add-document",
                                       "plm-stuck", "plm-schedule", "plm-sync", "plm-request"})

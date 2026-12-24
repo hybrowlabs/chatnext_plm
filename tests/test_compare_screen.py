@@ -1,0 +1,30 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+"""The engineer compares a BOM with the previous revision on their own screen (#482)."""
+import unittest
+
+from tests.test_change_screens import blocks, page_of, resources, scripts
+
+
+class TestCompareScreen(unittest.TestCase):
+    def setUp(self):
+        self.page = page_of("plm-compare")
+
+    def test_reads_the_revision_of_the_route(self):
+        self.assertEqual(self.page["route"], "/compare/:name")
+        self.assertEqual(resources(self.page)["compare"], (
+            "chatnext_plm.api.engineer.get_compare",
+            '{"item_revision": "{{ route.params.name }}"}'))
+
+    def test_filters_the_lines_and_shows_the_model(self):
+        components = [b["componentName"] for b in blocks(self.page)]
+        self.assertIn("TabButtons", components)
+        self.assertIn("CadView", components)
+        self.assertIn("show === 'All'", str(self.page))
+
+    def test_the_part_page_opens_it(self):
+        self.assertIn("/plm/compare/", " ".join(scripts(page_of("plm-part"))))
+
+
+if __name__ == "__main__":
+    unittest.main()
