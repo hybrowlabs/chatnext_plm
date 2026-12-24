@@ -30,8 +30,9 @@ class TestSharePages(unittest.TestCase):
     def test_the_home_opens_them_and_not_the_desk(self):
         found = " ".join(scripts(page_of("plm-doccontrol-home")))
         self.assertIn("/plm/share", found)
-        self.assertIn(("checkouts", "Check-outs"), persona.NAV_PAGES["doccontrol"])
-        self.assertIn(("shares", "Shares"), persona.NAV_PAGES["doccontrol"])
+        menu = persona.navigation(["PLM Document Controller"], [])
+        for route in ("/plm/checkouts", "/plm/shares"):
+            self.assertIn(route, [i["route"] for i in menu])
         self.assertNotIn("plm-supplier-share/new", found)
 
 
