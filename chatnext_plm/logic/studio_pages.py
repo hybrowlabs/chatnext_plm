@@ -1461,7 +1461,7 @@ class _Page:
                   "fromDate: r.lands_on, toDate: r.lands_on, isFullDay: true, color: r.color })) }}" % source)
         calendar = self.block(
             "Calendar",
-            {"events": events, "config": {"defaultMode": "Month", "disableModes": ["Day", "Week"],
+            {"events": events, "config": {"defaultMode": "Month", "disableModes": ["Day", "Week", "Agenda"],
                                           "isEditMode": False, "enableShortcuts": False}},
             componentEvents={"click": {"action": "Run Script", "event": "click",
                                        "script": open_change("eventArgs[0].calendarEvent.id")}})

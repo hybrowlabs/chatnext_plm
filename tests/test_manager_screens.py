@@ -124,6 +124,11 @@ class TestSchedule(Screen):
         self.assertTrue(gantt["isCustomVueComponent"])
         self.assertEqual(gantt["componentProps"], {"rows": "{{ schedule.data }}"})
 
+    def test_the_calendar_offers_only_the_month_view(self):
+        # A second view button pushes the calendar's toolbar off a phone screen.
+        config = self.one("Calendar")["componentProps"]["config"]
+        self.assertEqual(config["disableModes"], ["Day", "Week", "Agenda"])
+
 
 class TestSync(Screen):
     name = "plm-sync"
