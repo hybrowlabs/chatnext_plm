@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 
+import datetime
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -8,7 +10,13 @@ from frappe.model.document import Document
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import bom_types
+from chatnext_plm.logic import effectivity
 from chatnext_plm.logic import revision as revision_logic
+
+
+#: What is locked with the lines once a BOM leaves Draft.
+HEADER_FIELDS = ("effective_from", "effective_to", "serial_from", "serial_to", "lot_from", "lot_to",
+				 "source_bom", "source_bom_modified", "bom_metadata_json")
 
 
 class PLMBOM(Document):
@@ -22,6 +30,7 @@ class PLMBOM(Document):
 		before = None if self.is_new() else self.get_doc_before_save()
 		assign_line_ids(self.lines, before.lines if before else ())
 		self._check_lines()
+		self._check_effectivity()
 		self._check_cycle()
 		self._check_state()
 
@@ -47,6 +56,13 @@ class PLMBOM(Document):
 				frappe.throw(_("Row {0}: scrap cannot be negative").format(l.idx))
 			if l.component_type == "PLM Item Revision" and l.component == self.item_revision:
 				frappe.throw(_("Row {0}: a BOM cannot contain its own item revision").format(l.idx))
+
+	def _check_effectivity(self):
+		found = effectivity.problems(self)
+		for l in self.lines:
+			found += [_("Row {0}: {1}").format(l.idx, problem) for problem in effectivity.problems(l)]
+		if found:
+			frappe.throw("<br>".join(found))
 
 	def _check_cycle(self):
 		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, extra={self.item_revision: self._line_dicts()},
@@ -112,6 +128,7 @@ class PLMBOM(Document):
 			frappe.throw(_("The ECO of a BOM is set by its release"))
 		if old != "Draft" and (
 			float(before.quantity or 0) != float(self.quantity or 0)
+			or _values(before, HEADER_FIELDS) != _values(self, HEADER_FIELDS)
 			or self._lines_changed(before)
 		):
 			frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
@@ -120,13 +137,14 @@ class PLMBOM(Document):
 		# A Cancelled BOM was never released, and it holds the revision's only BOM name.
 		if self.state not in ("Draft", "Cancelled"):
 			frappe.throw(_("Only a Draft or Cancelled BOM can be deleted"))
+		# Where a copy came from is a note; it must not keep the source from being deleted.
+		for name in frappe.get_all("PLM BOM", filters={"source_bom": self.name}, pluck="name"):
+			frappe.db.set_value("PLM BOM", name, "source_bom", None, update_modified=False)
 
 	def _lines_changed(self, before):
-		keys = ("sequence", "find_number", "component_type", "component", "qty", "uom", "scrap_percent",
-				"is_phantom", "reference_designator", "notes")
-		a = [tuple(l.get(k) or None for k in keys) for l in before.lines]
-		b = [tuple(l.get(k) or None for k in keys) for l in self.lines]
-		return a != b
+		# The line id is assigned by the server, so it is not an edit.
+		keys = [k for k in bom_logic.LINE_FIELDS if k != "bom_line_id"]
+		return [_values(l, keys) for l in before.lines] != [_values(l, keys) for l in self.lines]
 
 	def _check_revision_current(self):
 		"""Its sync would replace the Item's default BOM with a superseded structure."""
@@ -144,6 +162,15 @@ class PLMBOM(Document):
 				bad.append("{0} ({1})".format(l.component, state))
 		if bad:
 			frappe.throw(_("Components must be Released first: {0}").format(", ".join(bad)))
+
+
+def _values(record, fields):
+	"""Field values to compare; a stored date equals the same date sent as text."""
+	out = []
+	for field in fields:
+		value = record.get(field) or None
+		out.append(str(value) if isinstance(value, (datetime.date, datetime.datetime)) else value)
+	return out
 
 
 def assign_line_ids(lines, before):
@@ -192,6 +219,8 @@ def copy_previous(item_revision):
 	doc.bom_type = source.bom_type
 	doc.plant = source.plant
 	doc.quantity = source.quantity
+	doc.source_bom = source.name
+	doc.source_bom_modified = source.modified
 	for line in source.lines:
 		doc.append("lines", {field: line.get(field) for field in bom_logic.LINE_FIELDS})
 	doc.insert()

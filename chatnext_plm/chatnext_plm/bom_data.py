@@ -79,7 +79,7 @@ def lines_of(bom_name):
 	rows = frappe.get_all(
 		"PLM BOM Line",
 		filters={"parenttype": "PLM BOM", "parent": bom_name},
-		fields=["component", "qty", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number"],
+		fields=["component", "qty", *bom_logic.COMPARED_FIELDS],
 		order_by="idx",
 	)
 	quantity = frappe.db.get_value("PLM BOM", bom_name, "quantity")

@@ -78,8 +78,14 @@ Naming: `BOM-{item_revision}-{type code}`, with `-{plant}` added when a plant is
 | erpnext_bom | → BOM | Set on sync. |
 | sync_status, sync_error | as above | |
 | eco | → PLM ECO | |
+| effective_from, effective_to | Date | Effectivity range; an empty end is open. |
+| serial_from, serial_to, lot_from, lot_to | Data | As above, for serial and lot numbers. |
+| source_bom, source_bom_modified | → PLM BOM, Datetime | Read only. The BOM this one was copied from, and when that one was last changed at the time. |
+| bom_metadata_json | JSON | An object for extensions. |
 
-Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with component (Dynamic Link to that type, so non-PLM parts link to ERPNext Item), qty (Float), uom (→ UOM), scrap_percent (Percent), reference_designator (Data), sequence (Int, row order), find_number (Data), is_phantom (Check), notes (Small Text), bom_line_id (Data, read only; set on save, kept when the line is edited or copied to a later revision's BOM).
+Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with component (Dynamic Link to that type, so non-PLM parts link to ERPNext Item), qty (Float), uom (→ UOM), scrap_percent (Percent), reference_designator (Data), sequence (Int, row order), find_number (Data), is_phantom (Check), notes (Small Text), bom_line_id (Data, read only; set on save, kept when the line is edited or copied to a later revision's BOM), effective_from, effective_to (Date), serial_from, serial_to (Data), condition_expr (Small Text), line_metadata_json (JSON).
+
+`logic/effectivity.py` answers which lines apply on a date, serial number, lot number or set of configuration values. A condition compares names and values with `and`, `or` and `not`; it cannot call anything. Explode, comparison and ERPNext sync do not filter by effectivity yet. Fields can be edited while the BOM is Draft only.
 
 Rules: no cycles in the structure; a component must be Released before its parent BOM can be released.
 
