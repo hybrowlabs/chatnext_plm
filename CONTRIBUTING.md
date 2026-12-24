@@ -35,3 +35,5 @@ If a change alters a screen, retake its picture on a test site with synthetic da
 file in `docs/images/`, run `python3 scripts/readme_screens.py docs/images/<name>.png` and remove
 the older-screen note under it. Without a site, add that note instead; the tests print the exact
 line. A new page or form script needs a picture or an entry in `docs/images/screens.json`.
+The release job retakes the pictures with `scripts/capture_screens.py`; a new picture needs a function
+there.

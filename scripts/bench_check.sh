@@ -12,6 +12,7 @@
 # The browser check runs when BROWSER_PYTHON (default env/bin/python) has Playwright;
 # otherwise the PASS line says it was skipped. CHROMIUM names a browser binary if
 # Playwright's own is not installed, PORT the web server's port (default 8899).
+# SCREENSHOTS_DIR=<directory> also retakes the README screenshots into it.
 # UPGRADE_FROM=<commit> installs that commit first, makes demo data, then migrates to the
 # commit under test. The clone in apps/ needs that commit in its history.
 set -eu
@@ -80,6 +81,9 @@ if "$BROWSER_PYTHON" -c "import playwright"; then
     ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/viewer_check.py \
         "http://127.0.0.1:$PORT"
     site execute chatnext_plm.bench_check.downloads_logged
+    # Before the flows, which change the demo records.
+    [ -z "${SCREENSHOTS_DIR:-}" ] || ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" \
+        apps/chatnext_plm/scripts/capture_screens.py "http://127.0.0.1:$PORT" "$SCREENSHOTS_DIR"
     FLOW_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
     export FLOW_PASSWORD
     site execute chatnext_plm.bench_flows.setup
