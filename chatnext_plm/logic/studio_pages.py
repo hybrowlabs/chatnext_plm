@@ -482,7 +482,7 @@ def _viewer_table():
          ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", "green")]),
          ("Unit", "5rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
          ("Released", "8rem",
-          [_cell("text", "{{ String(dataItem.released_on || '').slice(0, 10) }}")])],
+          [_cell("text", "{{ dataItem.released }}")])],
         "No released part matches")
 
 

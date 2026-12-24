@@ -713,7 +713,7 @@
                      "mobileStyles": {
                       "display": "block"
                      },
-                     "visibilityCondition": "[String(item.released_on || '').slice(0, 10)].some((v) => v || v === 0)"
+                     "visibilityCondition": "[item.released].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -723,7 +723,7 @@
                      "componentName": "TextBlock",
                      "componentProps": {
                       "fontSize": "text-sm",
-                      "text": "{{ String(item.released_on || '').slice(0, 10) }}"
+                      "text": "{{ item.released }}"
                      }
                     }
                    ],
@@ -845,7 +845,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:04.752694",
+ "modified": "2027-02-28 00:00:04.899598",
  "name": "read_only_stakeholder_home",
  "page_name": "plm-viewer-home",
  "page_title": "Read-only stakeholder home",
