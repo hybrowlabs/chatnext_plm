@@ -95,7 +95,7 @@ def get_impact(eco):
     if not found:
         frappe.throw(frappe._("Unknown or closed ECO"))
     visible = _reads_work_orders()
-    items = []
+    items, rows = [], []
     for line in frappe.get_all(
             "PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
             fields=["name", "item_revision_from", "disposition_of_stock"], order_by="idx"):
@@ -110,15 +110,28 @@ def get_impact(eco):
             "Work Order", filters={"production_item": code,
                                    "status": ["in", list(SUBMITTED_OPEN_STATUSES)]},
             fields=["name", "qty", "produced_qty", "status"], order_by="name") if visible else []
-        items.append({
+        item = {
             "row": line["name"], "item_code": code, "revision": part["revision"],
             "disposition": line["disposition_of_stock"] or "",
             "uom": frappe.db.get_value("Item", code, "stock_uom"),
             "stock": [{"warehouse": b["warehouse"], "qty": b["actual_qty"]}
                       for b in stock if b["actual_qty"]],
             "work_orders": orders,
-        })
-    return dict(found[0], can_read_work_orders=visible, items=items)
+        }
+        items.append(item)
+        rows += _where(item)
+    return dict(found[0], can_read_work_orders=visible, items=items, rows=rows)
+
+
+def _where(item):
+    """One table row per warehouse that holds the part and per open Work Order for it."""
+    found = [(s["warehouse"], s["qty"], frappe._("on hand")) for s in item["stock"]]
+    found += [(w["name"], w["qty"] - (w["produced_qty"] or 0), w["status"])
+              for w in item["work_orders"]]
+    part = "%s rev %s" % (item["item_code"], item["revision"])
+    return [{"key": "%s %s" % (item["row"], where), "part": part, "where": where,
+             "quantity": "%g %s" % (quantity, item["uom"] or ""), "detail": detail}
+            for where, quantity, detail in found]
 
 
 @frappe.whitelist()
@@ -127,7 +140,15 @@ def get_old_bom_work_orders():
     require_roles(*ROLES)
     if not _reads_work_orders():
         return {"can_read_work_orders": False, "rows": []}
-    return {"can_read_work_orders": True, "rows": old_bom_report.execute()[1]}
+    rows = old_bom_report.execute()[1]
+    planned = {w["name"]: w for w in frappe.get_list(
+        "Work Order", filters={"name": ["in", [r["work_order"] for r in rows] or [""]]},
+        fields=["name", "planned_start_date", "planned_end_date"], limit_page_length=0)}
+    for row in rows:
+        dates = planned.get(row["work_order"], {})
+        row["planned"] = " to ".join(
+            str(dates[f])[:10] for f in ("planned_start_date", "planned_end_date") if dates.get(f))
+    return {"can_read_work_orders": True, "rows": rows}
 
 
 @frappe.whitelist()

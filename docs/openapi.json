@@ -442,6 +442,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.common.get_user_name": {
+   "post": {
+    "operationId": "chatnext_plm.api.common.get_user_name",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The caller's own name, shown at the head of the side bar.",
+    "tags": [
+     "api.common"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.doccontrol.card_stale_checkouts": {
    "post": {
     "operationId": "chatnext_plm.api.doccontrol.card_stale_checkouts",
@@ -604,6 +624,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.doccontrol.get_share_options": {
+   "post": {
+    "operationId": "chatnext_plm.api.doccontrol.get_share_options",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What can be shared and with whom: Released revisions and enabled supplier users.",
+    "tags": [
+     "api.doccontrol"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.doccontrol.get_share_preview": {
    "post": {
     "operationId": "chatnext_plm.api.doccontrol.get_share_preview",
@@ -614,9 +654,6 @@
         "properties": {
          "item_revision": {}
         },
-        "required": [
-         "item_revision"
-        ],
         "type": "object"
        }
       }
@@ -1541,6 +1578,41 @@
      }
     },
     "summary": "ERPNext sync of what an ECO released; without one, everything that failed.",
+    "tags": [
+     "api.manager"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.manager.get_request": {
+   "post": {
+    "operationId": "chatnext_plm.api.manager.get_request",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "name": {}
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "One change request, with the workflow actions the caller may take on it now.",
     "tags": [
      "api.manager"
     ]

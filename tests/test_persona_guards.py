@@ -9,7 +9,8 @@ from tests.fake_frappe import FrappeTest
 from tests.test_studio_app import pages
 
 #: Filter the answer by the caller, or check the document permission in place of a role.
-NO_ROLE_GUARD = {"chatnext_plm.api.common.get_navigation", "chatnext_plm.sync_jobs.retry_sync"}
+NO_ROLE_GUARD = {"chatnext_plm.api.common.get_navigation", "chatnext_plm.api.common.get_user_name",
+                 "chatnext_plm.sync_jobs.retry_sync"}
 METHOD = re.compile(r"chatnext_plm\.(?:api\.\w+|sync_jobs)\.\w+")
 
 
@@ -21,7 +22,7 @@ def reachable(home_page, role):
     """The persona's home page and every detail page it links to, as page JSON text."""
     texts = {page["route"].split("/:")[0].strip("/"): (page["page_name"], str(page))
              for page in pages().values()}
-    detail = re.compile(r"/plm/(part|review|release|stuck|schedule|sync-log|sync|new-change|changes|change|parts|new-part|bom|documents|document|edit-part|add-document)\b")
+    detail = re.compile(r"/plm/(part|review|impact|work-orders|share|checkouts|document-release|release|stuck|schedule|sync-log|sync|new-change|changes|change|request|parts|new-part|bom|documents|document|edit-part|add-document)\b")
     todo = [route for route, (name, _) in texts.items() if name == home_page]
     seen = []
     while todo:
