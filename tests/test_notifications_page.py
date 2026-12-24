@@ -5,7 +5,7 @@ import unittest
 
 from chatnext_plm.logic import notify, persona
 from tests.fake_frappe import NOW, FrappeTest
-from tests.test_navigation import named, pages
+from tests.test_navigation import blocks, named, pages
 
 ME = "me@example.com"
 
@@ -112,6 +112,19 @@ class TestPage(unittest.TestCase):
         self.assertEqual(len(links), 1)
         # Without its own brackets the count's comparison takes in the text before it.
         self.assertIn("' (' + (counts.data?.notifications > 99", links[0]["componentProps"]["label"])
+
+    def test_a_phone_shows_mark_all_as_read_without_a_menu(self):
+        page = self.pages["/notifications"]
+        self.assertNotIn("more", [b.get("blockName") for b in blocks(page)])
+        shown = [b for b in named(page, "Button") if b["componentProps"].get("label") == "Mark all as read"]
+        self.assertEqual([b.get("mobileStyles", {}).get("display") for b in shown], ["none", "flex"])
+
+    def test_menu_entries_start_at_the_left(self):
+        for route, page in self.pages.items():
+            for menu in (b for b in blocks(page) if b.get("blockName") in ("account", "more")):
+                entries = [b for b in named(menu["children"][0]["componentSlots"]["default"]["slotContent"][0],
+                                            "Button")]
+                self.assertEqual({b["baseStyles"].get("justifyContent") for b in entries}, {"flex-start"}, route)
 
     def test_a_row_is_marked_and_then_opens(self):
         text = str(self.pages["/notifications"])
