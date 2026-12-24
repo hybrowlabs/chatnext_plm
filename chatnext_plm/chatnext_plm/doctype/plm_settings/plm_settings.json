@@ -6,6 +6,8 @@
  "custom": 0,
  "engine": "InnoDB",
  "field_order": [
+  "section_numbering",
+  "part_number_series",
   "section_reminders",
   "stale_checkout_days",
   "approval_reminder_days",
@@ -14,6 +16,18 @@
   "enable_release_sync"
  ],
  "fields": [
+  {
+   "fieldname": "section_numbering",
+   "fieldtype": "Section Break",
+   "label": "Numbering"
+  },
+  {
+   "fieldname": "part_number_series",
+   "fieldtype": "Data",
+   "label": "Part Number Series",
+   "default": "PN-.#####",
+   "description": "Frappe naming series for new parts, for example PN-.##### or ASM-.YY.-.####. Existing numbers are not changed."
+  },
   {
    "fieldname": "section_reminders",
    "fieldtype": "Section Break",
