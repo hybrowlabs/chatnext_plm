@@ -27,9 +27,12 @@ class TestRevise(unittest.TestCase):
             return True
 
         def get_value(doctype, filters, field="name", for_update=False):
-            if for_update:
+            if isinstance(filters, str):
+                self.assertTrue(for_update)
                 self.locked.append(filters)
                 return filters
+            # A plain read can miss a successor committed while this request waited.
+            self.assertTrue(for_update, "successor lookup must be a locking read")
             self.assertEqual(filters["state"], ["!=", "Obsolete"])
             return successor
 

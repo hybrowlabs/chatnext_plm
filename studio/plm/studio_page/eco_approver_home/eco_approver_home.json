@@ -66,7 +66,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-29",
+     "componentId": "div-30",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -428,14 +428,31 @@
           "text": "Could not load this list. Reload the page to try again."
          },
          "visibilityCondition": "queue.error"
+        },
+        {
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "queue.reload()"
+          }
+         },
+         "componentId": "Button-28",
+         "componentName": "Button",
+         "componentProps": {
+          "label": "Try again",
+          "size": "md",
+          "variant": "outline"
+         },
+         "visibilityCondition": "queue.error"
         }
        ],
-       "componentId": "div-28",
+       "componentId": "div-29",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "div-30",
+     "componentId": "div-31",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -451,7 +468,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-29 00:00:00.000000",
+ "modified": "2026-12-30 00:00:00.000000",
  "name": "eco_approver_home",
  "page_name": "plm-approver-home",
  "page_title": "ECO approver home",

@@ -33,6 +33,14 @@ def _download_path(document):
     return "/api/method/chatnext_plm.api.supplier.download?" + query
 
 
+def _file_info(document):
+    url = document.get("file")
+    if not _stored_here(url):
+        return ""
+    sizes = frappe.get_all("File", filters={"file_url": url}, pluck="file_size")
+    return persona.file_info(url, sizes[0] if sizes else None)
+
+
 def _released_shared(user, shares):
     """(every revision shared with the user, the ones they may see)."""
     revs = frappe.get_all(
@@ -66,7 +74,8 @@ def get_shared_parts():
         r["confirmed_on"] = str(confirmed)[:10] if confirmed else None
         r["previous_revision"] = persona.previous_confirmed_revision(r, revs, shares, user)
         r["documents"] = [
-            {"document": d["name"], "title": d.get("title") or d["name"], "file": _download_path(d)}
+            {"document": d["name"], "title": d.get("title") or d["name"], "file": _download_path(d),
+             "info": _file_info(d)}
             for d in _visible_documents(r["name"])]
     return allowed
 
