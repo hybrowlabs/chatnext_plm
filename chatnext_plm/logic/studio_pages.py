@@ -541,7 +541,7 @@ class _Page:
                              styles={"whiteSpace": "pre-line"},
                              visibilityCondition="dataItem.%s" % field)
 
-        return self.box([line("reason"), line("changes", MUTED), line("impact_summary", MUTED),
+        return self.box([line("reason"), line("terms"), line("changes", MUTED), line("impact_summary", MUTED),
                          *self.decision(reject, approve)], extra={"visibilityCondition": opened})
 
     def decision(self, reject, approve):
@@ -576,6 +576,7 @@ class _Page:
             fact("Effective {{ review.data?.eco?.effective_date }}",
                  "review.data?.eco?.effective_date"),
             fact("{{ review.data?.eco?.reason }}", "review.data?.eco?.reason", "text-base", INK),
+            fact("{{ review.data?.eco?.terms }}", "review.data?.eco?.terms", color=INK),
             fact("{{ review.data?.eco?.impact_summary }}", "review.data?.eco?.impact_summary"),
         ], gap="4px")
         items = self.listing(_listing(

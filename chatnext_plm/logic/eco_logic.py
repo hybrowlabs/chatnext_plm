@@ -112,6 +112,21 @@ def effectivity_errors(eco):
 	return problems
 
 
+def signoff_terms(eco):
+	"""Class, effectivity and source request, a line each; empty when none is recorded."""
+	lines = []
+	if eco.get("change_class"):
+		lines.append(f"{eco.get('change_class')} change")
+	mode = eco.get("effectivity_mode")
+	if mode in EFFECTIVITY_RANGES:
+		start, end = (_text(eco.get(k)) for k in EFFECTIVITY_RANGES[mode])
+		span = f"{start} to {end}" if end else f"{start} onwards"
+		lines.append(f"Effective for {mode.lower()} {span}")
+	if eco.get("source_ecr"):
+		lines.append(f"Answers {eco.get('source_ecr')}")
+	return "\n".join(lines)
+
+
 def content_key(eco):
 	"""What approvers sign off. Stock disposition stays editable by planners."""
 	fields = ("item_revision_from", "item_revision_to", "bom_from", "bom_to", "change_description")
