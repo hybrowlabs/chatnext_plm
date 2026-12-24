@@ -35,7 +35,7 @@
         "fontWeight": "600",
         "padding": "4px 8px 12px"
        },
-       "componentId": "TextBlock-34",
+       "componentId": "TextBlock-33",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-base",
@@ -70,7 +70,7 @@
             "color": "var(--ink-gray-5)",
             "padding": "12px 8px 4px"
            },
-           "componentId": "TextBlock-29",
+           "componentId": "TextBlock-28",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-sm",
@@ -89,7 +89,7 @@
              "script": "window.location.assign(dataItem.route)"
             }
            },
-           "componentId": "Button-28",
+           "componentId": "Button-27",
            "componentName": "Button",
            "componentProps": {
             "icon": "{{ mini ? dataItem.icon : '' }}",
@@ -100,7 +100,7 @@
            }
           }
          ],
-         "componentId": "div-30",
+         "componentId": "div-29",
          "componentName": "div",
          "mobileStyles": {
           "flex": "1 0 auto",
@@ -109,7 +109,7 @@
          "originalElement": "div"
         }
        ],
-       "componentId": "Repeater-31",
+       "componentId": "Repeater-30",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -124,7 +124,7 @@
        "baseStyles": {
         "color": "var(--ink-red-5)"
        },
-       "componentId": "TextBlock-32",
+       "componentId": "TextBlock-31",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-sm",
@@ -140,7 +140,7 @@
          "script": "mini.value = mini.value ? '' : '1'"
         }
        },
-       "componentId": "Button-33",
+       "componentId": "Button-32",
        "componentName": "Button",
        "componentProps": {
         "icon": "{{ mini ? 'lucide-panel-left-open' : '' }}",
@@ -154,7 +154,7 @@
        }
       }
      ],
-     "componentId": "div-35",
+     "componentId": "div-34",
      "componentName": "div",
      "mobileStyles": {
       "borderRightWidth": "0px",
@@ -205,7 +205,7 @@
           "color": "var(--ink-gray-8)",
           "fontWeight": "600"
          },
-         "componentId": "TextBlock-22",
+         "componentId": "TextBlock-21",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-xl",
@@ -230,7 +230,7 @@
              "script": "call('logout').then(() => window.location.assign('/login'))"
             }
            },
-           "componentId": "Button-23",
+           "componentId": "Button-22",
            "componentName": "Button",
            "componentProps": {
             "label": "Sign out",
@@ -243,7 +243,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "window.location.assign('/desk/plm-sync-log')"
+             "script": "window.location.assign('/plm/sync-log')"
             }
            },
            "componentId": "Button-1",
@@ -255,12 +255,12 @@
            }
           }
          ],
-         "componentId": "div-24",
+         "componentId": "div-23",
          "componentName": "div",
          "originalElement": "div"
         }
        ],
-       "componentId": "div-26",
+       "componentId": "div-25",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -282,7 +282,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-6)"
          },
-         "componentId": "TextBlock-25",
+         "componentId": "TextBlock-24",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -421,7 +421,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-16",
+           "componentId": "TextBlock-15",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-lg",
@@ -432,7 +432,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-17",
+           "componentId": "TextBlock-16",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -510,35 +510,19 @@
                   "variant": "subtle"
                  },
                  "visibilityCondition": "dataItem.source"
-                },
-                {
-                 "componentEvents": {
-                  "click": {
-                   "action": "Run Script",
-                   "event": "click",
-                   "script": "window.location.assign('/desk/plm-sync-log/' + encodeURIComponent(dataItem.name))"
-                  }
-                 },
-                 "componentId": "Button-12",
-                 "componentName": "Button",
-                 "componentProps": {
-                  "label": "Open",
-                  "size": "md",
-                  "variant": "ghost"
-                 }
                 }
                ],
-               "componentId": "div-13",
+               "componentId": "div-12",
                "componentName": "div",
                "originalElement": "div"
               }
              ],
-             "componentId": "div-14",
+             "componentId": "div-13",
              "componentName": "div",
              "originalElement": "div"
             }
            ],
-           "componentId": "Repeater-15",
+           "componentId": "Repeater-14",
            "componentName": "Repeater",
            "componentProps": {
             "data": "{{ health.data?.sync_failures || [] }}",
@@ -550,7 +534,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-18",
+           "componentId": "TextBlock-17",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -562,7 +546,7 @@
            "baseStyles": {
             "color": "var(--ink-red-5)"
            },
-           "componentId": "TextBlock-19",
+           "componentId": "TextBlock-18",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -578,7 +562,7 @@
              "script": "health.reload()"
             }
            },
-           "componentId": "Button-20",
+           "componentId": "Button-19",
            "componentName": "Button",
            "componentProps": {
             "label": "Try again",
@@ -588,12 +572,12 @@
            "visibilityCondition": "health.error"
           }
          ],
-         "componentId": "div-21",
+         "componentId": "div-20",
          "componentName": "div",
          "originalElement": "div"
         }
        ],
-       "componentId": "div-27",
+       "componentId": "div-26",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -601,7 +585,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-36",
+     "componentId": "div-35",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -620,7 +604,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-01-28 00:00:00.000000",
+ "modified": "2027-01-29 00:00:00.000000",
  "name": "administrator_home",
  "page_name": "plm-admin-home",
  "page_title": "Administrator home",
