@@ -3,7 +3,7 @@
  "name": "PLM ECO",
  "module": "Chatnext PLM",
  "creation": "2026-12-23 00:00:00",
- "modified": "2026-12-24 06:00:00.000000",
+ "modified": "2026-12-24 09:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "docstatus": 0,
@@ -125,6 +125,7 @@
   },
   {
    "fieldname": "impact_summary",
+   "permlevel": 1,
    "fieldtype": "Text",
    "label": "Impact Summary",
    "read_only": 1
@@ -237,6 +238,46 @@
    "print": 1,
    "email": 1,
    "share": 1
+  },
+  {
+   "role": "PLM Administrator",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Approver",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Document Controller",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Engineer",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Manager",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Planner",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "PLM Quality Manager",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "System Manager",
+   "permlevel": 1,
+   "read": 1
   }
  ],
  "sort_field": "modified",

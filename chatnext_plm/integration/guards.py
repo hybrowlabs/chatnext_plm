@@ -6,6 +6,7 @@
 import frappe
 from frappe import _
 
+from chatnext_plm.logic import history
 from chatnext_plm.logic import sync as plan
 from chatnext_plm.logic.sync_queue import MAX_ATTEMPTS
 
@@ -24,6 +25,10 @@ def item_validate(doc, method=None):
     errors = plan.guard_item_edit(changed, True, from_sync=bool(frappe.flags.get(SYNC_FLAG)))
     if errors:
         frappe.throw("<br>".join(_(e) for e in errors), title=_("Controlled by PLM"))
+
+
+def version_before_insert(doc, method=None):
+    doc.data = history.without_private_changes(doc.ref_doctype, doc.data)
 
 
 def item_on_trash(doc, method=None):

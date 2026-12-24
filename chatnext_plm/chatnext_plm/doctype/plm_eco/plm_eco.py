@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 
+from html import escape
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -83,9 +85,21 @@ class PLMECO(Document):
 			elif eco_logic.approval_status([r.as_dict() for r in self.approvals]) != decision.lower():
 				frappe.throw(_("The recorded approvals do not support this decision"))
 		elif self.state == eco_logic.DRAFT and old_state == eco_logic.REJECTED:
+			self._keep_decisions()
 			self.approvals = []
 		elif self.state == eco_logic.RELEASED:
 			self._check_release()
+
+	def _keep_decisions(self):
+		"""The next round replaces the approval rows, so the last one goes to the timeline."""
+		lines = [
+			escape("{0}: {1} ({2}) {3}".format(r.get("approver_role"), r.get("decision"),
+				r.get("user") or "", r.get("comment") or ""))
+			for r in (row.as_dict() for row in self.approvals)
+			if (r.get("decision") or eco_logic.PENDING) != eco_logic.PENDING
+		]
+		if lines:
+			self.add_comment("Comment", _("Returned to Draft after rejection:") + "<br>" + "<br>".join(lines))
 
 	def _build_approvals(self):
 		roles = frappe.get_all(
