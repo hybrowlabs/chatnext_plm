@@ -25,6 +25,9 @@ class TestShareIntegrity(FrappeTest):
         document.Document = Document
         sys.modules.update({"frappe.model": model, "frappe.model.document": document})
         self.frappe.utils.today = lambda: "2026-01-20"
+        self.frappe.tables["roles"] = {"s@example.com": ["PLM Supplier"],
+                                       "other@example.com": ["PLM Supplier"],
+                                       "staff@example.com": ["PLM Engineer"]}
         self.cls = self.load(CONTROLLER).PLMSupplierShare
 
     def share(self, **changes):
@@ -52,6 +55,44 @@ class TestShareIntegrity(FrappeTest):
     def test_sharing_something_else_needs_a_new_acknowledgement(self):
         for change in ({"item_revision": "P-B"}, {"user": "other@example.com"}):
             self.assertEqual(self.ack(self.share(**change)), (0, None, "2026-01-20"), change)
+
+    def test_only_a_supplier_can_be_given_a_share(self):
+        new = self.share(user="staff@example.com")
+        new["_before"] = None
+        for doc in (new, self.share(user="staff@example.com")):
+            with self.assertRaises(self.frappe.ValidationError):
+                doc.validate()
+
+    def test_an_old_share_stays_editable_after_the_role_is_gone(self):
+        self.frappe.tables["roles"]["s@example.com"] = []
+        self.share(notes="kept").validate()
+
+
+class TestSupplierSearch(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.frappe.tables["Has Role"] = [
+            {"role": "PLM Supplier", "parenttype": "User", "parent": p}
+            for p in ("a@example.com", "b@example.com", "off@example.com")]
+        self.frappe.tables["User"] = [
+            {"name": "a@example.com", "full_name": "Acme Buyer", "enabled": 1},
+            {"name": "b@example.com", "full_name": None, "enabled": 1},
+            {"name": "off@example.com", "full_name": "Gone", "enabled": 0},
+            {"name": "staff@example.com", "full_name": "Acme Staff", "enabled": 1}]
+        self.frappe.roles = ["PLM Document Controller"]
+        self.api = self.load("api.supplier")
+
+    def search(self, txt=""):
+        return [u for u, _ in self.api.supplier_users("User", txt, "name", 0, 20, {})]
+
+    def test_only_enabled_suppliers_are_offered(self):
+        self.assertEqual(self.search(), ["a@example.com", "b@example.com"])
+        self.assertEqual(self.search("acme"), ["a@example.com"])
+
+    def test_it_needs_the_right_to_create_a_share(self):
+        self.frappe.roles = ["PLM Supplier"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.search()
 
 
 if __name__ == "__main__":

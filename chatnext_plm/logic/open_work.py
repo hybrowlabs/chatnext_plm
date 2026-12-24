@@ -71,3 +71,30 @@ def aging_approval_rows(ecos, approvals, now, min_days=0):
             "user": a.get("user"), "submitted_on": eco.get("submitted_on"), "days_waiting": days,
         })
     return sorted(rows, key=lambda r: (-r["days_waiting"], r["eco"]))
+
+
+def outdated_share_rows(shares, revisions):
+    """One row per supplier and part where a shared revision is Obsolete and the
+    part's current Released revision has not been shared with that supplier.
+
+    shares: [{user, item_revision, acknowledged}]; revisions: every revision of
+    the shared parts, [{name, part_number, revision, title, state, released_on}].
+    """
+    by_name = {r["name"]: r for r in revisions}
+    current = {r["part_number"]: r for r in revisions if r.get("state") == "Released"}
+    given = {(s["user"], s["item_revision"]) for s in shares}
+    latest = {}
+    for share in shares:
+        old = by_name.get(share["item_revision"])
+        new = current.get(old["part_number"]) if old else None
+        if not new or old.get("state") != "Obsolete" or (share["user"], new["name"]) in given:
+            continue
+        key = (share["user"], old["part_number"])
+        kept = latest.get(key)
+        if not kept or str(old.get("released_on") or "") > str(kept[0].get("released_on") or ""):
+            latest[key] = (old, new, share)
+    return [
+        {"user": user, "part_number": part, "title": new.get("title"),
+         "shared_revision": old["name"], "confirmed": 1 if share.get("acknowledged") else 0,
+         "current_revision": new["name"], "released_on": new.get("released_on")}
+        for (user, part), (old, new, share) in sorted(latest.items())]
