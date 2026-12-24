@@ -3,8 +3,7 @@
 """Role guard shared by the persona APIs. frappe is imported lazily."""
 from chatnext_plm.logic import persona
 
-#: Pass every role guard.
-SUPERVISORS = ("PLM Administrator", "PLM Manager", "System Manager")
+SUPERVISORS = persona.SUPERVISORS
 
 
 def session_roles():
