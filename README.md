@@ -3,7 +3,8 @@
 Product lifecycle management for ERPNext: revisions, engineering changes and controlled documents,
 built only on Frappe and ERPNext primitives.
 
-Version 0.1.0, a first base version. Frappe and ERPNext v16. Licence: AGPL-3.0-or-later.
+Version 0.1.0, a first base version. Frappe and ERPNext v16. Dual licence: AGPL-3.0-or-later (free) or a custom licence with paid support;
+see [Licence and support](#licence-and-support).
 
 ## Contents
 
@@ -211,7 +212,18 @@ Use synthetic data only and commit no secrets.
 
 ## Licence and support
 
-GNU Affero General Public License v3.0 or later; see [`LICENSE`](LICENSE).
+Chatnext PLM has two licences. Use it under one of them.
+
+| Licence | Price | Support | Terms |
+|---|---|---|---|
+| GNU Affero General Public License v3.0 or later | Free | Not included | [`LICENSE`](LICENSE) |
+| Custom licence | Paid | Paid support | A written agreement with Hybrowlabs |
+
+The AGPL is the licence of the code in this repository. Among other conditions, if you change the
+app and let people use it over a network, you must offer them the source of your version.
+
+If those conditions do not suit you, or you need paid support, ask Hybrowlabs for a custom licence.
+It covers Chatnext PLM only. Frappe, ERPNext and other dependencies keep their own licences.
 
 Maintained by Hybrowlabs. Ask questions and report bugs as issues on this repository, with your
 Frappe, ERPNext and app versions and the traceback. For a security problem, contact the maintainers
