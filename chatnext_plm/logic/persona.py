@@ -55,6 +55,9 @@ NAV_LABELS = {"admin": "Admin", "manager": "Manage", "approver": "Approvals", "e
 HOME_LABELS = {"manager": "Today", "approver": "To review", "engineer": "My work",
                "doccontrol": "Documents", "planner": "Changes", "supplier": "My parts",
                "viewer": "Search"}
+# And its icon there, where the mock-ups differ from the role's own.
+HOME_ICONS = {"manager": "lucide-house", "engineer": "lucide-house",
+              "doccontrol": "lucide-file-text", "supplier": "lucide-package"}
 # A role's other pages, listed under its home: (page route, label).
 NAV_PAGES = {"manager": (("stuck", "Stuck"), ("schedule", "Schedule"), ("sync", "Sync")),
              "doccontrol": (("shares", "Shares"), ("checkouts", "Check-outs")),
@@ -92,7 +95,8 @@ def navigation(roles, desk_doctypes):
     for p in own:
         label = HOME_LABELS.get(p.key) if len(own) == 1 else None
         items.append({"key": p.key, "label": label or NAV_LABELS[p.key], "route": page_route(p),
-                      "icon": NAV_ICONS[p.key]})
+                      "icon": HOME_ICONS.get(p.key, NAV_ICONS[p.key])
+                      if len(own) == 1 else NAV_ICONS[p.key]})
         items += [{"key": key, "label": label, "route": "/%s/%s" % (STUDIO_APP_ROUTE, key),
                    "icon": NAV_ICONS[key]} for key, label in NAV_PAGES.get(p.key, ())]
     if own:
@@ -105,7 +109,26 @@ def navigation(roles, desk_doctypes):
                           "icon": NAV_ICONS[doctype]})
     if len(items) > pages_listed:
         items[pages_listed]["heading"] = "Library"
+        _fit_tabs(items, pages_listed, [p.key for p in own])
     return items
+
+
+def _fit_tabs(items, pages_listed, own):
+    """Mark what the phone's tabs leave out; the side bar ignores what is only a tab."""
+    lists = items[pages_listed:]
+    if own == ["engineer"]:
+        for item in lists:
+            if item["label"] == "BOMs":
+                item["no_tab"] = True
+        return
+    in_app = [i for i in lists if i["route"].startswith("/%s/" % STUDIO_APP_ROUTE)]
+    library = {"key": "library", "label": "Library", "route": (in_app or lists)[0]["route"],
+               "icon": "lucide-layers", "tab_only": True,
+               "lists": [{k: i[k] for k in ("key", "label", "route")} for i in lists],
+               "covers": [i["key"] for i in lists]}
+    for item in lists:
+        item["no_tab"] = True
+    items.append(library)
 
 
 def _list_route(roles, doctype, slug):

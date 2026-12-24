@@ -3,6 +3,7 @@
 """The planner reads one change's impact and the orders on old BOMs on their own screens (#453)."""
 import unittest
 
+from chatnext_plm.logic import persona
 from tests.fake_frappe import FrappeTest
 from tests.test_change_screens import page_of, resources, scripts
 
@@ -19,7 +20,8 @@ class TestPlannerPages(unittest.TestCase):
     def test_the_home_opens_both(self):
         found = " ".join(scripts(page_of("plm-planner-home")))
         self.assertIn("/plm/impact/", found)
-        self.assertIn("/plm/work-orders", found)
+        menu = persona.navigation(["PLM Planner"], [])
+        self.assertIn("/plm/work-orders", [i["route"] for i in menu])
 
 
 class TestImpactRows(FrappeTest):

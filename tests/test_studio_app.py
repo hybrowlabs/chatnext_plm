@@ -31,6 +31,9 @@ def pages():
 
 
 def walk(block):
+    """The page's blocks, without the phone's second copy of a header button."""
+    if block.get("blockName") == "phone-copy":  # test_phone_shell holds these to the originals
+        return
     yield block
     for child in block.get("children", []):
         yield from walk(child)
