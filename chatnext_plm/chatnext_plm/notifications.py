@@ -296,6 +296,14 @@ def tell_reshare(revision):
 	)
 
 
+def on_bom_update(doc, method=None):
+	"""doc_events hook: a BOM released from its form. An ECO release tells its requester instead."""
+	before = doc.get_doc_before_save()
+	if doc.state == "Released" and before and before.state != "Released":
+		if not frappe.flags.get("plm_eco_release"):
+			_tell_owner_of_release(doc)
+
+
 def on_revision_update(doc, method=None):
 	"""doc_events hook: a revision released from its form."""
 	before = doc.get_doc_before_save()
