@@ -110,6 +110,7 @@ doc_events = {
     "PLM BOM": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.extensions.on_update",
         "chatnext_plm.integration.triggers.on_state_change",
+        "chatnext_plm.chatnext_plm.notifications.on_bom_update",
         "chatnext_plm.chatnext_plm.notifications.on_review_update",
     ]},
 }

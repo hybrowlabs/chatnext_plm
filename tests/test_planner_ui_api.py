@@ -39,6 +39,7 @@ class TestPlannerScreens(FrappeTest):
                          (1, 1, 1))
         self.assertEqual([(c["row"], c["title"], c["open_work_orders"]) for c in home["changes"]],
                          [("L1", "Thicker plate", 1), ("L2", "Thicker plate", 0)])
+        self.assertEqual(home["changes"][0]["uom"], "Nos")
 
     def test_impact_lists_stock_and_work_orders_with_quantities(self):
         impact = self.api.get_impact("E1")
