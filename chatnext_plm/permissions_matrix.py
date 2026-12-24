@@ -122,6 +122,8 @@ PERMLEVEL1: dict[str, dict[str, tuple[str, ...]]] = {
     BOM: {SYNC: ("read", "write"), MANAGER: ("read", "write"),
           ADMIN: ("read", "write"), ENGINEER: ("read",), APPROVER: ("read",),
           QUALITY: ("read",), PLANNER: ("read",)},
+    # impact_summary: ERPNext figures, written by the server, hidden from Viewers.
+    ECO: {role: ("read",) for role in (ENGINEER, APPROVER, MANAGER, QUALITY, PLANNER, DOC_CONTROLLER, ADMIN)},
 }
 
 #: Child tables carry no permissions of their own (they inherit the parent).
