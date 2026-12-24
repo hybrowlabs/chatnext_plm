@@ -86,10 +86,11 @@ jobs:
           DB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}
           NEW_SITE_ARGS: --mariadb-user-host-login-scope=%
           SCREENSHOTS_DIR: /home/frappe/ci/screenshots
+          BROWSER_CHECKS: "1"
         run: |
           runuser -u frappe -- env HOME=/home/frappe PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
             DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" NEW_SITE_ARGS="$NEW_SITE_ARGS" \
-            SCREENSHOTS_DIR="$SCREENSHOTS_DIR" \
+            SCREENSHOTS_DIR="$SCREENSHOTS_DIR" BROWSER_CHECKS="$BROWSER_CHECKS" \
             sh -c 'cd /home/frappe/ci/frappe-bench && sh apps/chatnext_plm/scripts/bench_check.sh'
       - name: Tag and publish
         working-directory: chatnext_plm

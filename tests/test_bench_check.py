@@ -193,7 +193,9 @@ class TestScript(unittest.TestCase):
         self.assertIn('checkout -q "$HEAD_REF"', cleanup)
 
     def test_a_skipped_browser_check_is_named_in_the_result(self):
-        self.assertIn('-c "import playwright"', self.text)
+        self.assertIn('[ "${BROWSER_CHECKS:-}" = 1 ]', self.text)
+        workflow = (ROOT / "docs" / "design" / "release-workflow.yml").read_text()
+        self.assertIn('BROWSER_CHECKS="$BROWSER_CHECKS"', workflow)
         self.assertIn("browser check skipped", self.text)
 
     def test_the_browser_check_compiles_and_looks_for_the_3d_renderer(self):
