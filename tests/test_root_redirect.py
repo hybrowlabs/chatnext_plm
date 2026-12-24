@@ -12,47 +12,57 @@ from chatnext_plm import hooks
 from tests.fake_frappe import FrappeTest, Row
 
 
-class RedirectPage:
-    def __init__(self, path, http_status_code=301):
-        self.path, self.status = path, http_status_code
+class Redirect(Exception):
+    def __init__(self, http_status_code=301):
+        self.http_status_code = http_status_code
 
-    def render(self):
-        return self.status, sys.modules["frappe"].flags.redirect_location
+
+class RequestRedirect(Exception):
+    code, new_url = 308, "/moved"
+
+
+def route_rules(path):
+    if path == "old":
+        raise RequestRedirect
+    return "resolved:" + path
 
 
 class TestRootRedirect(FrappeTest):
-    def renderer(self, request_path, home):
-        path, name = hooks.page_renderer[0].removeprefix("chatnext_plm.").rsplit(".", 1)
-        module = self.load(path)
-        self.frappe.local = Row(request=Row(path=request_path))
-        utils = types.ModuleType("frappe.website.utils")
-        utils.get_home_page = lambda: home
-        redirect = types.ModuleType("frappe.website.page_renderers.redirect_page")
-        redirect.RedirectPage = RedirectPage
-        stubs = {"frappe.website": types.ModuleType("frappe.website"), utils.__name__: utils,
-                 "frappe.website.page_renderers": types.ModuleType("frappe.website.page_renderers"),
-                 redirect.__name__: redirect}
-        patcher = mock.patch.dict(sys.modules, stubs)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        # Frappe hands the renderer the resolved endpoint, not the requested path.
-        return getattr(module, name)("plm", 200)
+    def resolve(self, request_path, home="plm/supplier", path=None):
+        """What the hook answers: an endpoint, or (status, location) for a redirect."""
+        module, name = hooks.website_path_resolver[0].removeprefix("chatnext_plm.").rsplit(".", 1)
+        handler = getattr(self.load(module), name)
+        self.frappe.Redirect = Redirect
+        self.frappe.local = Row(request=Row(path=request_path) if request_path is not None else None)
+        stubs = {n: types.ModuleType(n) for n in (
+            "frappe.website", "frappe.website.utils", "frappe.website.path_resolver",
+            "werkzeug", "werkzeug.routing", "werkzeug.routing.exceptions")}
+        stubs["frappe.website.utils"].get_home_page = lambda: home
+        stubs["frappe.website.path_resolver"].resolve_path = route_rules
+        stubs["werkzeug.routing.exceptions"].RequestRedirect = RequestRedirect
+        with mock.patch.dict(sys.modules, stubs):
+            try:
+                return handler((request_path or "").strip("/") if path is None else path)
+            except Redirect as e:
+                return e.http_status_code, self.frappe.flags.redirect_location
 
     def test_persona_is_sent_to_own_page(self):
         for request_path in ("/", "/index", "/plm", "/plm/"):
-            page = self.renderer(request_path, "plm/supplier")
-            self.assertTrue(page.can_render(), request_path)
-            self.assertEqual(page.render(), (302, "/plm/supplier"), request_path)
+            self.assertEqual(self.resolve(request_path), (302, "/plm/supplier"), request_path)
 
-    def test_other_pages_and_other_users_are_left_alone(self):
+    def test_other_pages_and_other_users_resolve_as_before(self):
         for request_path, home in (("/plm/supplier", "plm/supplier"), ("/plm/viewer", "plm/engineer"),
                                    ("/login", "plm/engineer"), ("/", "desk"), ("/", "login")):
-            self.assertFalse(self.renderer(request_path, home).can_render(), (request_path, home))
+            self.assertEqual(self.resolve(request_path, home),
+                             "resolved:" + request_path.strip("/"), (request_path, home))
 
-    def test_rendering_outside_a_request(self):
-        page = self.renderer("/", "plm/supplier")
-        del self.frappe.local["request"]
-        self.assertFalse(page.can_render())
+    def test_route_rule_redirects_still_work(self):
+        self.assertEqual(self.resolve("/old"), (308, "/moved"))
+
+    def test_validating_a_path_during_another_request(self):
+        # Role and Portal Settings validate home pages through the same resolver.
+        for request_path in ("/api/method/x", None):
+            self.assertEqual(self.resolve(request_path, path="plm"), "resolved:plm")
 
 
 if __name__ == "__main__":

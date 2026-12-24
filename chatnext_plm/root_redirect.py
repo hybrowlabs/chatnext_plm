@@ -5,6 +5,9 @@
 
 Frappe serves the home page at ``/`` without redirecting. The Studio router then
 sees ``/`` and opens the app's home, the Viewer page, whoever is logged in.
+
+This is a ``website_path_resolver`` hook rather than a ``page_renderer``: Frappe's
+Studio renderer is listed before any app's and claims these paths first.
 """
 
 import frappe
@@ -14,24 +17,26 @@ from chatnext_plm.logic.persona import STUDIO_APP_ROUTE
 ENTRY_PATHS = ("", "index", STUDIO_APP_ROUTE)
 
 
-class PersonaHomeRedirect:
-    """``page_renderer`` hook. It is asked about every website request."""
+def resolve(path):
+    """Replaces Frappe's ``resolve_path`` for every website request, so it must fall back to it."""
+    from werkzeug.routing.exceptions import RequestRedirect
 
-    def __init__(self, path=None, http_status_code=None):
-        self.home = None
+    from frappe.website.path_resolver import resolve_path
+    from frappe.website.utils import get_home_page
 
-    def can_render(self):
-        request = getattr(frappe.local, "request", None)
-        if not request or request.path.strip("/") not in ENTRY_PATHS:
-            return False
-        from frappe.website.utils import get_home_page
+    # The request path, not ``path``: saving a Role also resolves paths, and must not redirect.
+    request = getattr(frappe.local, "request", None)
+    if request and request.path.strip("/") in ENTRY_PATHS:
+        home = get_home_page()
+        if home.startswith(STUDIO_APP_ROUTE + "/"):
+            # Temporary: the target depends on who is logged in.
+            _redirect("/" + home, 302)
+    try:
+        return resolve_path(path)
+    except RequestRedirect as e:
+        _redirect(e.new_url, e.code)
 
-        self.home = get_home_page()
-        return self.home.startswith(STUDIO_APP_ROUTE + "/")
 
-    def render(self):
-        from frappe.website.page_renderers.redirect_page import RedirectPage
-
-        frappe.flags.redirect_location = "/" + self.home
-        # Temporary: the target depends on who is logged in.
-        return RedirectPage(self.home, 302).render()
+def _redirect(location, status):
+    frappe.flags.redirect_location = location
+    raise frappe.Redirect(status)
