@@ -56,15 +56,19 @@ class TestPersonaGuards(FrappeTest):
         self.fail(method + " has no role guard")
 
     def test_every_persona_may_call_what_its_pages_call(self):
-        refused = []
+        refused, visited, checked = [], set(), 0
         for who in persona.PERSONAS:
             found = reachable(who.home_page)
             self.assertTrue(found, who.home_page)
+            visited.update(found)
             for route, text in found.items():
                 for method in sorted(set(METHOD.findall(text)) - NO_ROLE_GUARD):
+                    checked += 1
                     if self.refusal(method, who.role):
                         refused.append((who.key, route, method))
         self.assertEqual(refused, [])
+        self.assertEqual(len(visited), len(pages()), "a page no persona reaches is not checked")
+        self.assertGreater(checked, 0)
 
     def test_the_check_sees_a_refusal(self):
         self.assertTrue(self.refusal("chatnext_plm.api.admin.get_health", "PLM Supplier"))
