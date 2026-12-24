@@ -3,6 +3,7 @@
 """The controller shares a part and ends check-outs on their own screens (#453)."""
 import unittest
 
+from chatnext_plm.logic import persona
 from tests.fake_frappe import FrappeTest
 from tests.test_change_screens import page_of, resources, scripts
 
@@ -20,10 +21,17 @@ class TestSharePages(unittest.TestCase):
         found = " ".join(scripts(page_of("plm-checkouts")))
         self.assertIn("doccontrol.force_release_lock", found)
 
+    def test_shares_lists_who_has_confirmed(self):
+        page = page_of("plm-shares")
+        self.assertEqual([r["url"] for r in page["resources"] if r["resource_name"] == "shares"],
+                         ["chatnext_plm.api.doccontrol.get_shares"])
+        self.assertIn("/plm/share", " ".join(scripts(page)))
+
     def test_the_home_opens_them_and_not_the_desk(self):
         found = " ".join(scripts(page_of("plm-doccontrol-home")))
         self.assertIn("/plm/share", found)
-        self.assertIn("/plm/checkouts", found)
+        self.assertIn(("checkouts", "Check-outs"), persona.NAV_PAGES["doccontrol"])
+        self.assertIn(("shares", "Shares"), persona.NAV_PAGES["doccontrol"])
         self.assertNotIn("plm-supplier-share/new", found)
 
 
