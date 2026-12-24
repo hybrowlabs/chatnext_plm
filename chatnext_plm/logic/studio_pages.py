@@ -207,6 +207,11 @@ SPECS = {
                                   "dataItem.doctype === 'PLM Item Revision'"),
                                  ("Open BOM", "ghost", _go("plm-bom", "name"),
                                   "dataItem.doctype === 'PLM BOM'")]),
+               _listing("today", "Change requests waiting", "today.data?.change_requests",
+                        "name", "{{ dataItem.title }}",
+                        "{{ dataItem.next }} · {{ dataItem.severity }} · by {{ dataItem.by }}",
+                        "No change request is waiting",
+                        buttons=[("Open request", "ghost", _go("plm-ecr", "name"), None)]),
                _listing("stuck", "Waiting too long", "stuck.data", "name", "{{ dataItem.title }}",
                         "{{ dataItem.state }} · {{ dataItem.days_waiting }} days"
                         "{{ dataItem.waiting_on ? ' · waiting on ' + dataItem.waiting_on : '' }}",

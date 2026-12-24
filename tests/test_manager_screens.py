@@ -26,7 +26,8 @@ class TestToday(Screen):
 
     def test_shows_what_only_a_manager_can_move(self):
         self.assertEqual(self.resources["today"][0], "chatnext_plm.api.manager.get_today")
-        for rows in ("today.data?.ready", "today.data?.in_review", "stuck.data"):
+        for rows in ("today.data?.ready", "today.data?.in_review",
+                     "today.data?.change_requests", "stuck.data"):
             self.assertIn("{{ %s || [] }}" % rows, self.data)
         values = [b["componentProps"]["value"] for b in self.all if b["componentName"] == "NumberCard"]
         self.assertEqual(values, ["{{ today.data?.counts?.%s ?? 0 }}" % k
@@ -35,6 +36,10 @@ class TestToday(Screen):
     def test_a_ready_change_opens_the_release_screen(self):
         script = self.button("Check and release")["componentEvents"]["click"]["script"]
         self.assertIn("'/plm/release/' + encodeURIComponent(dataItem.name)", script)
+
+    def test_a_change_request_opens(self):
+        script = self.button("Open request")["componentEvents"]["click"]["script"]
+        self.assertIn("plm-ecr", script)
 
     def test_a_submitted_part_or_bom_opens(self):
         self.assertIn("PLM Item Revision", self.button("Open part")["visibilityCondition"])
