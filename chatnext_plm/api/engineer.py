@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 
-from chatnext_plm.api.guard import require_roles, session_user
+from chatnext_plm.api.guard import SUPERVISORS, require_roles, session_user
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import bom as bom_logic
@@ -112,8 +112,18 @@ def search_parts(text=""):
     require_roles(*ROLES)
     return frappe.get_list(
         "PLM Item Revision", or_filters=_matching(text),
-        fields=["name", "part_number", "revision", "title", "state", "modified"],
+        fields=["name", "part_number", "revision", "title", "state", "stock_uom", "released_on"],
         order_by="modified desc", limit=50)
+
+
+@frappe.whitelist()
+def get_new_part_options():
+    """Choices of the new part form."""
+    require_roles(*ROLES)
+    # get_all: PLM roles have no permission on these setup lists, and only names are read.
+    return {"units": frappe.get_all("UOM", filters={"enabled": 1}, pluck="name", order_by="name"),
+            "item_groups": frappe.get_all(
+                "Item Group", filters={"is_group": 0}, pluck="name", order_by="name")}
 
 
 @frappe.whitelist()
@@ -183,12 +193,17 @@ def get_bom(item_revision):
             bom_logic.diff_lines(bom_data.lines_of(previous), bom_data.lines_of(name)))
     return {"name": name, "state": bom.state if bom else None, "quantity": bom.quantity if bom else 1,
             "bom_type": bom.bom_type if bom else None, "lines": lines,
-            "previous": previous, "changes": changes}
+            "previous": previous, "changes": changes,
+            "modified": str(bom.modified) if bom else ""}
 
 
 @frappe.whitelist()
-def save_bom(item_revision, lines, quantity=None):
-    """Replace all lines of the revision's BOM, creating the BOM when there is none."""
+def save_bom(item_revision, lines, quantity=None, modified=None):
+    """Replace all lines of the revision's BOM, creating the BOM when there is none.
+
+    ``modified`` is the stamp of the BOM the lines were read from ("" for none); a save
+    over a BOM that has changed since is refused.
+    """
     require_roles(*ROLES)
     lines = frappe.parse_json(lines)
     _read("PLM Item Revision", item_revision)
@@ -207,6 +222,8 @@ def save_bom(item_revision, lines, quantity=None):
     else:
         doc = frappe.new_doc("PLM BOM")
         doc.item_revision = item_revision
+    if modified is not None and modified != (str(doc.modified) if name else ""):
+        frappe.throw(_("The BOM has changed since you opened it. Reload the page and try again."))
     if quantity is not None:
         doc.quantity = quantity
     doc.set("lines", [])
@@ -322,9 +339,12 @@ def submit_change(eco):
 
 @frappe.whitelist()
 def get_change(eco):
-    """Where a change is, for the person who raised it."""
-    require_roles(*ROLES)
+    """Where a change is, for anyone who may read it."""
+    require_roles(*READERS)
     doc = _read("PLM ECO", eco)
+    doc.apply_fieldlevel_read_permissions()
+    # submit_change takes the engineer's roles only.
+    submitter = persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS)
     approvals = _approvals(doc.name)
     return {
         "eco": {k: doc.get(k) for k in ("name", "title", "state", "eco_type", "reason", "requested_by",
@@ -334,6 +354,6 @@ def get_change(eco):
                   for r in doc.get("affected_items") or []],
         "approvals": approvals,
         "rejection": _rejection(approvals),
-        "can_submit": doc.state == eco_logic.DRAFT
+        "can_submit": submitter and doc.state == eco_logic.DRAFT
         and bool(frappe.has_permission("PLM ECO", "write", doc.name)),
     }

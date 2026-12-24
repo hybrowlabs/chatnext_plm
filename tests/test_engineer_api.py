@@ -13,6 +13,9 @@ class Doc(Row):
         super().__init__(values)
         self.__dict__["_frappe"], self.__dict__["_doctype"] = frappe, doctype
 
+    def apply_fieldlevel_read_permissions(self):
+        pass
+
     def set(self, field, value):
         self[field] = value
 
@@ -94,6 +97,17 @@ class TestEngineerApi(FrappeTest):
         self.api.save_bom("P-B", [dict(line, qty=5)], quantity=10)
         kind, doc = self.frappe.written[1]
         self.assertEqual((kind, doc.quantity, [l.qty for l in doc.lines]), ("save", 10, [5]))
+
+    def test_a_save_from_a_stale_screen_is_refused(self):
+        line = {"component_type": "PLM Item Revision", "component": "Q-A", "qty": 2}
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "BOM-P-B", "item_revision": "P-B", "lines": [Row(line)], "modified": "t2"}]
+        for stale in ("t1", ""):
+            with self.assertRaisesRegex(Exception, "changed"):
+                self.api.save_bom("P-B", [line], modified=stale)
+        self.assertEqual(self.frappe.written, [])
+        self.api.save_bom("P-B", [line], modified="t2")
+        self.assertEqual(self.frappe.written[0][0], "save")
 
     def cancelled_bom(self, bom_type):
         self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B-X", "item_revision": "P-B", "state": "Cancelled",

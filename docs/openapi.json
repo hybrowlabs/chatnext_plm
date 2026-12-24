@@ -36,6 +36,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.admin.get_sync_log": {
+   "post": {
+    "operationId": "chatnext_plm.api.admin.get_sync_log",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The latest attempts to reach ERPNext, newest first.",
+    "tags": [
+     "api.admin"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.admin.retry_sync": {
    "post": {
     "operationId": "chatnext_plm.api.admin.retry_sync",
@@ -319,6 +339,26 @@
     "summary": "Summary and display geometry of a version (default: the current one).",
     "tags": [
      "api.cad"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.common.get_changes": {
+   "post": {
+    "operationId": "chatnext_plm.api.common.get_changes",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The change orders the caller may read, the most recently changed first.",
+    "tags": [
+     "api.common"
     ]
    }
   },
@@ -816,7 +856,7 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "Where a change is, for the person who raised it.",
+    "summary": "Where a change is, for anyone who may read it.",
     "tags": [
      "api.engineer"
     ]
@@ -852,6 +892,26 @@
      }
     },
     "summary": "What the form that raises a change for a revision needs.",
+    "tags": [
+     "api.engineer"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.engineer.get_new_part_options": {
+   "post": {
+    "operationId": "chatnext_plm.api.engineer.get_new_part_options",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Choices of the new part form.",
     "tags": [
      "api.engineer"
     ]
@@ -922,6 +982,7 @@
         "properties": {
          "item_revision": {},
          "lines": {},
+         "modified": {},
          "quantity": {}
         },
         "required": [

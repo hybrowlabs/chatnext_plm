@@ -21,7 +21,7 @@ def reachable(home_page, role):
     """The persona's home page and every detail page it links to, as page JSON text."""
     texts = {page["route"].split("/:")[0].strip("/"): (page["page_name"], str(page))
              for page in pages().values()}
-    detail = re.compile(r"/plm/(part|review|impact|work-orders|share|checkouts|shares|document-release|release|stuck|schedule|sync|new-change|change|request)\b")
+    detail = re.compile(r"/plm/(part|review|impact|work-orders|share|checkouts|shares|document-release|release|stuck|schedule|sync-log|sync|new-change|changes|change|request|parts|new-part|bom)\b")
     todo = [route for route, (name, _) in texts.items() if name == home_page]
     seen = []
     while todo:
@@ -30,7 +30,7 @@ def reachable(home_page, role):
             seen.append(route)
             links = detail.findall(texts[route][1])
             if route == "part" and role != "PLM Engineer":
-                links = [link for link in links if link != "new-change"]  # hidden by can_raise_change
+                links = [link for link in links if link not in ("new-change", "bom")]  # can_raise_change
             todo.extend(links)
     return {route: texts[route][1] for route in seen}
 
@@ -65,7 +65,10 @@ class TestPersonaGuards(FrappeTest):
             self.assertTrue(found, who.home_page)
             visited.update(found)
             for route, text in found.items():
-                for method in sorted(set(METHOD.findall(text)) - NO_ROLE_GUARD):
+                methods = set(METHOD.findall(text)) - NO_ROLE_GUARD
+                if who.role != "PLM Engineer":
+                    methods.discard("chatnext_plm.api.engineer.submit_change")  # hidden by can_submit
+                for method in sorted(methods):
                     checked += 1
                     if self.refusal(method, who.role):
                         refused.append((who.key, route, method))

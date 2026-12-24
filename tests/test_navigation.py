@@ -33,7 +33,8 @@ class TestNavigationOnThePages(unittest.TestCase):
                 current["review"] = "approver"
                 current.update({k: "doccontrol" for k in ("document-release", "share", "checkouts", "shares")})
                 current.update({k: "planner" for k in ("impact", "work-orders")})
-                current.update({"change": "engineer", "new-change": "engineer"})
+                current.update({"change": "engineer", "new-change": "engineer", "changes": "plm-eco",
+                                "parts": "engineer", "new-part": "engineer", "bom": "engineer", "sync-log": "admin"})
                 current = current.get(key, key)
                 self.assertIn("=== '%s'" % current, button["componentProps"]["variant"])
                 self.assertIn("Sign out", [b.get("componentProps", {}).get("label") for b in found])
@@ -103,7 +104,7 @@ class TestNavigationItems(FrappeTest):
                           readable=("PLM Item Revision", "PLM ECO"))
         self.assertEqual([(i["label"], i["route"]) for i in items],
                          [("Approvals", "/plm/approver"), ("Design", "/plm/engineer"),
-                          ("Parts", "/desk/plm-item-revision"), ("Changes", "/desk/plm-eco")])
+                          ("Parts", "/desk/plm-item-revision"), ("Changes", "/plm/changes")])
         self.assertEqual([i["key"] for i in items[:2]], ["approver", "engineer"])
 
     def test_portal_users_get_no_desk_links(self):
