@@ -72,11 +72,12 @@ class TestBomWrites(FrappeTest):
                          ("In Review", "Cancelled"), ("Released", "Obsolete")):
             self._refused(self._bom(old, state=new))
 
-    def test_approver_returns_and_manager_releases(self):
+    def test_manager_returns_and_releases(self):
         self.frappe.roles = ["PLM Approver"]
-        self._bom("In Review", state="Draft").validate()
+        self._refused(self._bom("In Review", state="Draft"))
         self._refused(self._bom("In Review", state="Released"))
         self.frappe.roles = ["PLM Manager"]
+        self._bom("In Review", state="Draft").validate()
         self._bom("In Review", state="Released").validate()
         self._bom("Released", state="Obsolete").validate()
 

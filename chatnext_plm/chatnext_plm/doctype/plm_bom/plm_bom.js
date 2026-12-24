@@ -16,7 +16,7 @@ const STATE_ACTIONS = {
 	],
 	"In Review": [
 		["Release", "Released", []],
-		["Return to Draft", "Draft", ["PLM Approver"]],
+		["Return to Draft", "Draft", []],
 		["Cancel BOM", "Cancelled", []],
 	],
 	Released: [["Make Obsolete", "Obsolete", []]],
