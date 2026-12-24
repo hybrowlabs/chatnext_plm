@@ -70,7 +70,7 @@ Naming: `BOM-{item_revision}-{type code}`, with `MFG` or `ENG` (the revision nam
 | sync_status, sync_error, sync_attempts, last_sync_attempt | as above | |
 | eco | → PLM ECO | |
 
-Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with component (Dynamic Link to that type, so non-PLM parts link to ERPNext Item), qty (Float), uom (→ UOM), scrap_percent (Percent), reference_designator (Data), sequence (Int), is_phantom (Check), notes (Small Text).
+Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with component (Dynamic Link to that type, so non-PLM parts link to ERPNext Item), qty (Float), uom (→ UOM), scrap_percent (Percent), reference_designator (Data), sequence (Int, row order), find_number (Data), is_phantom (Check), notes (Small Text), bom_line_id (Data, read only; set on save, kept when the line is edited or copied to a later revision's BOM).
 
 Rules: no cycles in the structure; a component must be Released before its parent BOM can be released.
 
