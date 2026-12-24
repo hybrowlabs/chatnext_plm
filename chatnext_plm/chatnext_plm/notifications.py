@@ -8,7 +8,7 @@ from html import escape
 import frappe
 from frappe.utils import now_datetime
 
-from chatnext_plm.logic import notify
+from chatnext_plm.logic import eco_logic, notify
 
 
 def _send(**message):
@@ -45,36 +45,45 @@ def users_by_role(roles):
 	return out
 
 
+def _who_can_decide(doc):
+	"""Users to ask about the pending rows. Authors cannot approve their own ECO, and
+	without a decider role nobody is offered Approve or Reject."""
+	rows = [r.as_dict() for r in doc.approvals]
+	holders = users_by_role([*(r.get("approver_role") for r in rows), *eco_logic.DECIDER_ROLES])
+	deciders = {u for role in eco_logic.DECIDER_ROLES for u in holders.get(role, [])}
+	return [u for u in notify.pending_approvers(rows, holders)
+		if u in deciders and not eco_logic.is_own_eco(u, doc.get("owner"), doc.get("requested_by"))]
+
+
 def _approvers(doc):
 	"""Users with a decision to make on this document; none outside In Approval."""
 	if not doc or doc.state != "In Approval":
 		return []
-	rows = [r.as_dict() for r in doc.approvals]
-	return notify.pending_approvers(rows, users_by_role(r.get("approver_role") for r in rows))
+	return _who_can_decide(doc)
 
 
 def _sync_assignments(doc, before):
 	"""Open and close approval ToDos as the set of pending approvers changes."""
 	had, wanted = _approvers(before), _approvers(doc)
-	gone = [u for u in had if u not in wanted]
+	left = bool(before) and before.state == "In Approval" and doc.state != "In Approval"
 	new = [u for u in wanted if u not in had]
-	if not gone and not new:
+	if not left and not new and all(u in wanted for u in had):
 		return
 	from frappe.desk.form import assign_to
 
-	if gone:
-		# The description prefix keeps assignments people made by hand open.
-		for todo in frappe.get_all(
-			"ToDo",
-			filters={
-				"reference_type": doc.doctype,
-				"reference_name": doc.name,
-				"status": "Open",
-				"allocated_to": ["in", gone],
-				"description": ["like", notify.APPROVAL_PREFIX + "%"],
-			},
-			fields=["name", "allocated_to"],
-		):
+	# Every approval assignment of someone no longer asked, also one whose holder has
+	# since lost a role. The description prefix keeps assignments made by hand open.
+	for todo in frappe.get_all(
+		"ToDo",
+		filters={
+			"reference_type": doc.doctype,
+			"reference_name": doc.name,
+			"status": "Open",
+			"description": ["like", notify.APPROVAL_PREFIX + "%"],
+		},
+		fields=["name", "allocated_to"],
+	):
+		if todo.allocated_to not in wanted:
 			assign_to.set_status(
 				doc.doctype, doc.name, todo=todo.name, assign_to=todo.allocated_to,
 				status="Closed", ignore_permissions=True,
@@ -144,8 +153,7 @@ def remind_aging_approvals():
 	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval"}, fields=["name", "title", "state", "submitted_on", "modified"])
 	for r in notify.aging_approvals(rows, now_datetime(), days):
 		eco = frappe.get_doc("PLM ECO", r["name"])
-		approvals = [a.as_dict() for a in eco.approvals]
-		users = notify.pending_approvers(approvals, users_by_role(a.get("approver_role") for a in approvals))
+		users = _who_can_decide(eco)
 		if users:
 			_send(
 				recipients=users,

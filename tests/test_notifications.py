@@ -4,6 +4,7 @@
 import sys
 import types
 import unittest
+from datetime import timedelta
 
 from tests.fake_frappe import NOW, FrappeTest, Row
 
@@ -51,6 +52,30 @@ class TestApprovalAssignments(FrappeTest):
     def test_entering_approval_assigns_pending_approvers(self):
         self.on_update(eco("In Approval", [approval()], before=eco("Submitted", [approval()])))
         self.assertEqual((self.added, self.closed), ([["a@example.com", "b@example.com"]], []))
+
+    def add_holder(self, user, *roles):
+        self.frappe.tables["User"].append({"name": user, "enabled": 1})
+        self.frappe.tables["Has Role"] += [{"role": r, "parenttype": "User", "parent": user}
+                                           for r in roles]
+
+    def test_only_people_who_can_decide_are_asked(self):
+        # The requester cannot approve their own ECO; an engineer alone is offered no action.
+        self.add_holder("eng@example.com", "PLM Approver", "PLM Engineer")
+        self.add_holder("c@example.com", "PLM Engineer")
+        self.add_holder("d@example.com", "PLM Engineer", "PLM Manager")
+        rows = [approval(), approval(role="PLM Engineer")]
+        self.on_update(eco("In Approval", rows, before=eco("Submitted", rows)))
+        self.assertEqual(self.added, [["a@example.com", "b@example.com", "d@example.com"]])
+
+    def test_reminder_skips_the_requester(self):
+        self.add_holder("eng@example.com", "PLM Approver")
+        doc = eco("In Approval", [approval()])
+        self.frappe.db.get_single_value = lambda doctype, field: 1
+        self.frappe.get_doc = lambda doctype, name: doc
+        self.frappe.tables["PLM ECO"] = [{"name": "ECO-1", "title": "Widget", "state": "In Approval",
+                                          "submitted_on": NOW - timedelta(days=5), "modified": NOW}]
+        self.load("chatnext_plm.notifications").remind_aging_approvals()
+        self.assertEqual(self.mail[0]["recipients"], ["a@example.com", "b@example.com"])
 
     def test_reassignment_moves_the_assignment(self):
         before = eco("In Approval", [approval("a@example.com")])
