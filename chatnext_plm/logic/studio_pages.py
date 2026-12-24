@@ -581,7 +581,8 @@ def _once(script, done):
             "toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }" % (script, done))
 
 
-CREATE_PART = _once(
+# The server's own refusal for a missing title names the DocType, so the field says it first.
+CREATE_PART = "if (!title.value.trim()) { tried.value = '1' } else { %s }" % _once(
     "call('%sengineer.save_part', {values: {part_number: part_number.value, title: title.value, "
     "stock_uom: stock_uom.value, item_group: item_group.value, description: description.value}})"
     % API,
@@ -617,7 +618,7 @@ def _save_lines(lines, done=""):
 
 # A component may sit on two lines (two positions), but not by an unnoticed second tap on Add.
 ADD_LINE = (
-    "const add = () => { %s }; if (bom.data?.lines?.some((l) => l.component === dataItem.name "
+    "picking.value = false; const add = () => { %s }; if (bom.data?.lines?.some((l) => l.component === dataItem.name "
     "&& l.component_type === dataItem.component_type)) { %s } else { add() }"
     % (_save_lines(
         "[...(bom.data?.lines || []), {component_type: dataItem.component_type, "
@@ -650,7 +651,7 @@ def _bom_lines():
 
 def _components():
     return _table(
-        "components", "Add a component", "components.data",
+        "components", "Matches", "components.data",
         [("Component", "16rem", [_cell(
             "text", "{{ dataItem.name }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}")]),
          ("State", "7rem", [_cell("text", "{{ dataItem.state || 'ERPNext item' }}")]),
@@ -1163,7 +1164,8 @@ class _Page:
 
     def new_part_body(self):
         form = self.box([
-            self.field("TextInput", "title", label="Title", size="lg"),
+            self.field("TextInput", "title", label="Title", size="lg", required=True,
+                       error="{{ tried && !title.trim() ? 'Enter a title' : '' }}"),
             self.field("TextInput", "part_number",
                        label="Part number (leave empty to number it for you)", size="lg"),
             self.field("Select", "stock_uom", label="Unit",
@@ -1188,17 +1190,28 @@ class _Page:
                                   visibilityCondition="!saving"),
                       self.button("Cancel", "ghost", "line_id.value = ''")], direction="row"),
         ], extra={"visibilityCondition": "line_id"})
-        add = self.listing(_components())
-        add["children"][1:1] = [
-            self.field("TextInput", "search", placeholder="Search parts to add", size="lg"),
-            self.field("TextInput", "add_qty", label="Quantity to add", type="number", size="lg")]
-        add["visibilityCondition"] = EDITABLE
         copy = self.box(
             [self.button("Copy previous BOM", "outline", COPY_BOM)], direction="row",
             extra={"blockName": "copy-bom", "visibilityCondition":
                    "part.data?.can_raise_change && bom.fetched && !bom.data?.name "
                    "&& bom.data?.previous"})
-        return [head, locked, copy, self.listing(_bom_lines()), quantity, add]
+        add = self.box(
+            [self.button("Add component", "subtle", "search.value = ''; picking.value = true",
+                         visibilityCondition=EDITABLE)], direction="row")
+        return [head, locked, copy, self.listing(_bom_lines()), quantity, add,
+                self.component_picker()]
+
+    def component_picker(self):
+        """A dialog that lists components once something is typed."""
+        fields = [
+            self.field("TextInput", "search", placeholder="Search parts to add", size="lg"),
+            self.field("TextInput", "add_qty", label="Quantity to add", type="number", size="lg")]
+        results = self.box([self.listing(_components())],
+                           extra={"visibilityCondition": "search.trim()"})
+        return self.block(
+            "Dialog", {"modelValue": {"$type": "variable", "name": "picking"},
+                       "title": "Add a component", "size": "2xl"},
+            children=[self.box([*fields, results], gap="12px")])
 
     def document_header(self):
         take = self.button("Check out", "solid", _document_call("check_out"),
@@ -2077,7 +2090,7 @@ def _parts_record():
     page = _Page()
     search = page.field("TextInput", "search", placeholder="Search by part number or title",
                         size="lg")
-    blocks = page.shell("plm-item-revision", "Parts", "Search by number or title, drafts included.",
+    blocks = page.shell("plm-item-revision", "Parts", "Search by number or title.",
                         [search, page.listing(_found_parts())])
     return _record(
         "Parts", "plm-parts", "/parts", blocks,
@@ -2093,7 +2106,8 @@ def _new_part_record():
         "New part", "plm-new-part", "/new-part", blocks,
         {"options": ("engineer.get_new_part_options", None)},
         [(name, "String", "Nos" if name == "stock_uom" else "")
-         for name in ("title", "part_number", "stock_uom", "item_group", "description", "saving")])
+         for name in ("title", "part_number", "stock_uom", "item_group", "description", "saving",
+                      "tried")])
 
 
 def _bom_editor_record():
@@ -2110,7 +2124,7 @@ def _bom_editor_record():
          "components": ("engineer.search_components", {
              "text": "{{ search }}", "item_revision": "{{ route.params.name }}"})},
         [("search", "String", ""), ("add_qty", "String", "1"), ("line_id", "String", ""),
-         ("line_qty", "String", ""), ("saving", "String", "")])
+         ("line_qty", "String", ""), ("saving", "String", ""), ("picking", "Boolean", "false")])
 
 
 def _document_record():

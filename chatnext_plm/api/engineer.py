@@ -13,8 +13,7 @@ from chatnext_plm.logic import eco_logic, next_step, persona, revision_diff
 
 ROLES = ("PLM Engineer",)
 # The part page is shared; what each of them sees is up to the document permissions.
-READERS = ROLES + ("PLM Approver", "PLM Quality Manager", "PLM Planner", "PLM Document Controller",
-                   "PLM Viewer")
+READERS = persona.PART_READERS
 UNFINISHED = tuple(s for s in eco_logic.STATES
                    if s not in (eco_logic.RELEASED, eco_logic.CANCELLED))
 # What an engineer types on a part; everything else is set by the server.
@@ -122,7 +121,7 @@ def _matching(text):
 @frappe.whitelist()
 def search_parts(text=""):
     """Every revision the caller may read, drafts included."""
-    require_roles(*ROLES)
+    require_roles(*READERS)
     return with_release_dates(frappe.get_list(
         "PLM Item Revision", or_filters=_matching(text),
         fields=["name", "part_number", "revision", "title", "state", "stock_uom", "released_on"],

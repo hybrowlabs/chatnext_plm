@@ -59,10 +59,17 @@ class TestBuiltInControls(unittest.TestCase):
         self.assertIn("'/part/' + route.params.name", crumbs["componentProps"]["items"])
         self.assertNotIn("Back", [b.get("componentProps", {}).get("label") for b in self.blocks])
 
-    def test_the_heading_stands_above_the_search_it_names(self):
-        order = [b.get("componentProps", {}).get("placeholder") or b.get("componentProps", {}).get("text")
-                 for b in self.blocks]
-        self.assertLess(order.index("Add a component"), order.index("Search parts to add"))
+    def test_the_picker_is_a_dialog_opened_from_add_component(self):
+        (dialog,) = [b for b in self.blocks if b["componentName"] == "Dialog"]
+        self.assertEqual(dialog["componentProps"]["modelValue"], {"$type": "variable", "name": "picking"})
+        (button,) = [b for b in self.blocks if b.get("componentProps", {}).get("label") == "Add component"]
+        self.assertIn("picking.value = true", button["componentEvents"]["click"]["script"])
+        self.assertIn("bom.data.state === 'Draft'", button["visibilityCondition"])
+        inside = [b.get("componentProps", {}).get("placeholder") for b in blocks({"blocks": [dialog]})]
+        self.assertIn("Search parts to add", inside)
+
+    def test_parts_are_listed_only_after_typing(self):
+        self.assertIn("search.trim()", [b.get("visibilityCondition") for b in self.blocks])
 
     def test_the_locked_note_is_an_alert(self):
         (note,) = [b for b in self.blocks if b["componentName"] == "Alert"
