@@ -8,7 +8,7 @@ import json
 import re
 import unittest
 
-from chatnext_plm.logic import persona, studio_pages
+from chatnext_plm.logic import persona
 from tests.fake_frappe import FrappeTest
 from tests.test_studio_app import blocks, pages, scripts
 
@@ -65,11 +65,6 @@ class TestPhoneLayout(unittest.TestCase):
     def test_every_page_tightens_its_gutters_on_a_phone(self):
         for page in pages().values():
             self.assertTrue([b for b in blocks(page) if b.get("mobileStyles")], page["page_name"])
-
-    def test_every_page_says_what_it_is_for(self):
-        for who in persona.PERSONAS:
-            texts = [b["componentProps"]["text"] for b in named(page_of(who.key), "TextBlock")]
-            self.assertIn(studio_pages.SPECS[who.key]["hint"], texts, who.key)
 
 
 class TestQuickActions(unittest.TestCase):
