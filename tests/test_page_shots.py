@@ -6,6 +6,7 @@ import pathlib
 import unittest
 from unittest import mock
 
+from chatnext_plm.logic import persona
 from tests.test_bench_check import SCRIPT
 from tests.test_release_steps import script_with_siblings
 
@@ -27,13 +28,25 @@ class TestPageShots(unittest.TestCase):
 
     def test_a_record_page_takes_the_first_record(self):
         found = list(self.shots.addresses(["/plm/part/:name", "/plm/admin"],
-                                          lambda doctype: "A/1"))
+                                          lambda doctype, filters: "A/1"))
         self.assertEqual(found, [("/plm/part/:name", "/plm/part/A%2F1"),
                                  ("/plm/admin", "/plm/admin")])
 
     def test_a_page_without_a_record_has_no_address(self):
-        found = list(self.shots.addresses(["/plm/request/:name"], lambda doctype: None))
+        found = list(self.shots.addresses(["/plm/request/:name"], lambda doctype, filters: None))
         self.assertEqual(found, [("/plm/request/:name", None)])
+
+    def test_the_impact_page_takes_an_open_change(self):
+        # The page refuses a Draft or finished change, which is not a broken page.
+        asked = []
+        list(self.shots.addresses(["/plm/impact/:name", "/plm/change/:name"],
+                                  lambda *args: asked.append(args)))
+        self.assertEqual(asked, [
+            ("PLM ECO", {"state": ["in", list(persona.ECO_OPEN_STATES)]}), ("PLM ECO", {})])
+
+    def test_a_layer_that_ignores_the_pointer_is_not_the_content(self):
+        # A closed Dialog leaves one over the whole window.
+        self.assertIn('pointerEvents !== "none"', self.shots.MEASURE)
 
     def test_it_names_what_is_broken(self):
         problems = self.shots.problems_of(
