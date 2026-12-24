@@ -99,6 +99,26 @@ class TestSidebar(unittest.TestCase):
                 self.assertIn("label: 'Sign out'", menu)
                 self.assertIn("call('logout')", menu)
 
+    def test_the_menu_and_the_tabs_show_what_waits(self):
+        for key, page in self.pages.items():
+            with self.subTest(page=key):
+                _, bar, phone, _ = self.parts(key)
+                self.assertIn("chatnext_plm.api.counts.get_counts",
+                              [r["url"] for r in page["resources"]])
+                repeater, = named(bar, "Repeater")
+                item, = named(repeater, "SidebarItem")
+                self.assertIn("counts.data?.[dataItem.key]", item["componentProps"]["suffix"])
+                badge = [t for t in named(phone, "TextBlock") if "counts" in json.dumps(t)]
+                self.assertEqual([b["visibilityCondition"] for b in badge],
+                                 ["counts.data?.[dataItem.key]"])
+
+    def test_search_opens_the_parts_page_of_the_callers_menu(self):
+        search, = [i for i in named(self.parts("schedule")[1], "SidebarItem")
+                   if i["componentProps"]["label"] == "Search"]
+        parts = "nav.data?.find((i) => i.key === 'plm-item-revision')"
+        self.assertEqual(click(search), "window.location.assign(%s.route)" % parts)
+        self.assertTrue(search["visibilityCondition"].startswith(parts))
+
     def test_the_page_title_is_in_a_header_element(self):
         for key in self.pages:
             with self.subTest(page=key):

@@ -462,6 +462,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.counts.get_counts": {
+   "post": {
+    "operationId": "chatnext_plm.api.counts.get_counts",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "{menu page key: how many things wait there}, only for the caller's own pages.",
+    "tags": [
+     "api.counts"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.doccontrol.card_stale_checkouts": {
    "post": {
     "operationId": "chatnext_plm.api.doccontrol.card_stale_checkouts",

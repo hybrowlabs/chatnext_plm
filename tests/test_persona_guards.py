@@ -10,6 +10,7 @@ from tests.test_studio_app import pages
 
 #: Filter the answer by the caller, or check the document permission in place of a role.
 NO_ROLE_GUARD = {"chatnext_plm.api.common.get_navigation", "chatnext_plm.api.common.get_user_name",
+                 "chatnext_plm.api.counts.get_counts",
                  "chatnext_plm.sync_jobs.retry_sync"}
 METHOD = re.compile(r"chatnext_plm\.(?:api\.\w+|sync_jobs)\.\w+")
 

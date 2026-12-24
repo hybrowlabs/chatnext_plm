@@ -137,6 +137,7 @@ Naming: `ECO-.YYYY.-.#####`.
 | impact_json | JSON (read-only, permission level 1) | The impact as data, stored with impact_summary. |
 | submitted_on | Datetime | Set by the server when the ECO enters In Approval; approval ageing is measured from it. |
 | released_on | Datetime | |
+| release_changes | JSON | Each record the release moved, with its old and new state. Written at release. |
 
 Child `PLM ECO Item`: item_revision_from (→ PLM Item Revision), item_revision_to (→ PLM Item Revision), bom_from / bom_to (→ PLM BOM), change_description (Small Text), disposition_of_stock (Select: Use as is, Rework, Scrap).
 

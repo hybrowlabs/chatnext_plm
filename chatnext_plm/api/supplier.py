@@ -64,6 +64,11 @@ def _visible_documents(revision):
         fields=["name", "title", "file", "version"])
 
 
+def _has_file(revision):
+    """A supplier confirms a file, so a revision without one has nothing to confirm yet."""
+    return any(_download_path(d) for d in _visible_documents(revision))
+
+
 @frappe.whitelist()
 def get_shared_parts():
     require_roles(*ROLES)
@@ -85,6 +90,7 @@ def get_shared_parts():
              "file_name": d["file"].rsplit("/", 1)[-1] if _stored_here(d.get("file")) else "",
              "info": _file_info(d)}
             for d in _visible_documents(r["name"])]
+        r["to_confirm"] = int(not share["acknowledged"] and any(d["file"] for d in r["documents"]))
     return allowed
 
 
@@ -145,6 +151,8 @@ def acknowledge(share):
     if (not row or not persona.can_supplier_acknowledge(row, user)
             or frappe.db.get_value("PLM Item Revision", row["item_revision"], "state") != "Released"):
         frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
+    if not _has_file(row["item_revision"]):
+        frappe.throw(frappe._("There is no file to confirm for this revision yet."))
     frappe.db.set_value("PLM Supplier Share", share, {"acknowledged": 1, "acknowledged_on": now()})
     from chatnext_plm.chatnext_plm import notifications
 
