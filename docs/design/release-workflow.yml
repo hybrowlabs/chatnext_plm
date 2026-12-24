@@ -4,10 +4,11 @@
 # main is tagged with the new version, and the `release` branch moves to a commit that
 # carries it. main itself is not written to.
 #
+# Secrets, named as in the infra request on #392: DB_ROOT_PASSWORD and CI_PUSH_TOKEN.
 # Not in this file, because neither can be written or tested without what it needs:
-# - Screenshots: needs an agent command and a model key as a CI secret.
-# - Frappe Cloud: point the app source at the `release` branch and deploy from the
-#   dashboard, or add the API call once an API key is available as a CI secret.
+# - Screenshots: needs an agent command (MODEL_API_BASE, MODEL_API_KEY, MODEL_NAME).
+# - Frappe Cloud: the call that starts a deployment of the `release` branch (FC_API_KEY,
+#   FC_API_SECRET, FC_TEAM, FC_BENCH, FC_SITE). Until then, deploy from the dashboard.
 name: release
 on:
   push:
@@ -30,8 +31,6 @@ jobs:
     if: needs.due.outputs.due == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: write
     services:
       mariadb:
         image: mariadb:11.8
@@ -46,6 +45,7 @@ jobs:
         with:
           path: chatnext_plm
           fetch-depth: 0
+          token: ${{ secrets.CI_PUSH_TOKEN }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
