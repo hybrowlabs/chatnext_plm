@@ -63,7 +63,7 @@ Naming: `BOM-{item_revision}-{type code}`, with `MFG` or `ENG` (the revision nam
 | sync_status, sync_error | as above | |
 | eco | → PLM ECO | |
 
-Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with component (Dynamic Link to that type, so non-PLM parts link to ERPNext Item), qty (Float), uom (→ UOM), scrap_percent (Percent), reference_designator (Data), sequence (Int), is_phantom (Check), notes (Small Text).
+Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with component (Dynamic Link to that type, so non-PLM parts link to ERPNext Item), qty (Float), uom (→ UOM), scrap_percent (Percent), reference_designator (Data), sequence (Int, row order), find_number (Data), is_phantom (Check), notes (Small Text), bom_line_id (Data, read only; set on save, kept when the line is edited or copied to a later revision's BOM).
 
 Rules: no cycles in the structure; a component must be Released before its parent BOM can be released.
 
@@ -95,6 +95,10 @@ Child `PLM ECO Approval`: approver_role (→ Role), user (→ User), decision (S
 ## PLM Sync Log
 
 object_type (Select: Item / BOM), source_doctype + source (Dynamic Link), target_doctype + target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Auto-increment naming. Created by the sync job; read-only.
+
+## PLM Document Download Log
+
+One row per model file served by `api.cad`: document, version, file, file_size, user, downloaded_on. Written by the server only; no role may edit or delete it, and rows remain after a draft document is deleted. PLM Manager, Document Controller and Administrator can read it.
 
 ## PLM Supplier Share
 

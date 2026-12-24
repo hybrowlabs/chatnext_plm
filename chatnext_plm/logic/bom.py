@@ -139,7 +139,7 @@ def where_used(structure, target, multi_level=True):
 
 
 # What an author sets on a BOM line.
-LINE_FIELDS = ("sequence", "component_type", "component", "qty", "uom", "scrap_percent",
+LINE_FIELDS = ("sequence", "find_number", "bom_line_id", "component_type", "component", "qty", "uom", "scrap_percent",
                "reference_designator", "is_phantom", "notes")
 
 
@@ -148,7 +148,7 @@ def diff_lines(old_lines, new_lines):
     added, removed, changed (each change lists field deltas).
     Duplicate components are summed by qty and otherwise first-wins.
     """
-    fields = ("qty", "uom", "scrap_percent", "reference_designator", "is_phantom")
+    fields = ("qty", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number")
 
     def index(lines):
         out = {}
