@@ -18,6 +18,36 @@ def desk_buttons(node):
         yield from desk_buttons(child)
 
 
+class TestRequestList(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.frappe.tables.update({
+            "PLM ECR": [{"name": "R1", "title": "Cracked bracket", "state": "Submitted",
+                         "severity": "High", "linked_eco": None, "owner": "eng@example.com"}],
+            "User": [{"name": "eng@example.com", "full_name": "Asha Rao"}]})
+        self.common = self.load("api.common")
+
+    def test_a_reader_of_requests_gets_them_with_who_raised_each(self):
+        self.frappe.roles = ["PLM Engineer"]
+        (row,) = self.common.get_requests()
+        self.assertEqual((row["name"], row["raised_by"]), ("R1", "Asha Rao"))
+
+    def test_a_role_without_read_access_gets_an_empty_list_not_an_error(self):
+        self.frappe.roles = ["PLM Viewer"]
+        self.frappe.denied.add(("PLM ECR", "read"))
+        self.assertEqual(self.common.get_requests(), [])
+
+    def test_a_supplier_is_refused(self):
+        self.frappe.roles = ["PLM Supplier"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.common.get_requests()
+
+    def test_the_changes_page_lists_them_and_opens_one(self):
+        (page,) = [json.dumps(p) for p in pages().values() if p["page_name"] == "plm-changes"]
+        self.assertIn("common.get_requests", page)
+        self.assertIn("/plm/request/", page)
+
+
 class TestChangeList(FrappeTest):
     def setUp(self):
         super().setUp()
