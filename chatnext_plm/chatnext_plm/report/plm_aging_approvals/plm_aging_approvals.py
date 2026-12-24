@@ -25,7 +25,7 @@ def execute(filters=None):
     approvals = frappe.get_all(
         "PLM ECO Approval",
         filters={"parent": ["in", [e["name"] for e in ecos] or [""]], "parenttype": "PLM ECO"},
-        fields=["parent", "approver_role", "user", "decision"])
+        fields=["parent", "approver_role", "user", "decision", "stage"])
     columns = [dict(fieldname=f, label=l, fieldtype=t, options=o, width=w) for f, l, t, o, w in COLUMNS]
     rows = open_work.aging_approval_rows(
         ecos, approvals, now_datetime(), int(filters.get("min_days") or 0))

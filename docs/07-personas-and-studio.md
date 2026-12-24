@@ -21,6 +21,7 @@ The UI is a set of persona-specific experiences. Each persona gets: a Role (fixt
 - **Unverified until run on a real site:** the files follow the v16 export format (checked by reading Frappe's source and by structure tests), but import, rendering, event scripts and landing have not been exercised on a bench.
 - No-code means configurable in Studio/Workspace/Number Card using list/report data sources. "API" means it needs a whitelisted method. "Client script" means a DocType form script.
 - **Navigation:** every persona page carries the same side bar: the pages the user's roles give (the current one marked), then Parts, BOMs, Changes and Documents for desk users who may read them, each with an icon, with Sign out in the page heading. It collapses to icons; the choice is not yet remembered across pages. On a phone it is a bar fixed to the bottom. It is hidden when the page is all the user has, as for a supplier. It comes from `chatnext_plm.api.common.get_navigation` and is built by `_Page.sidebar` in `logic/studio_pages.py`, which new screens reuse. Its rendering has not been checked on a site.
+- **Part page** (`/plm/part/<revision>`): one page for every role that may read parts, not one per persona. Tabs show the BOM, what changed since the previous revision (filtered by added, removed, changed), documents with download, the revision history and the assemblies that use it. A part in the viewer's search or the engineer's drafts opens here. It reads `engineer.get_part` and `engineer.get_bom`, which apply each reader's record permissions; a role without BOM access is told so. The supplier has no part page. There is no 3D view on it yet, and its rendering has not been checked on a site.
 
 Journeys across personas, and where they stall: [11-journeys.md](11-journeys.md).
 
@@ -80,7 +81,7 @@ No-code: cards, lists, quick-action buttons that open forms. API: `chatnext_plm.
 ```
 Flow: open Stuck ECOs -> reassign or force-obsolete -> check sync failures -> retry.
 Reads: PLM ECO, PLM ECO Approval, PLM Sync Log, all revisions/BOMs. Writes: PLM ECO Type, ECO reassignments, force-obsolete transition.
-Actions: Reassign approver, Force Obsolete, Retry sync. No-code: cards and charts (Number Card / Dashboard Chart on PLM ECO). API: `chatnext_plm.api.manager.get_stuck_ecos` (each with the days waited and whom it waits on: the pending approvers, or the release), `reassign_approver`.
+Actions: Reassign approver, Force Obsolete, Retry sync. No-code: cards and charts (Number Card / Dashboard Chart on PLM ECO). API: `chatnext_plm.api.manager.get_stuck_ecos` (each with the days waited and whom it waits on: the pending approvers, or the release), `reassign_approver`. For the screens in docs/12: `get_today`, `get_release_preview`, `get_approvers`, `get_schedule` and `get_release_sync` (retry with `chatnext_plm.sync_jobs.retry_sync`); no page uses these yet.
 
 ## 3. ECO approver / reviewer
 

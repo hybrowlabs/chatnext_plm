@@ -1,8 +1,10 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
+from frappe import _
 
 from chatnext_plm.api.guard import now, require_roles
+from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.logic import eco_logic, persona
 
 ROLES = ("PLM Manager",)
@@ -23,14 +25,14 @@ def get_stuck_ecos(min_days=AGING_DAYS):
     for row in frappe.get_all(
             "PLM ECO Approval",
             filters={"parent": ["in", [e["name"] for e in ecos] or [""]], "parenttype": "PLM ECO"},
-            fields=["parent", "approver_role", "user", "decision"]):
-        if (row.get("decision") or "Pending") == "Pending":
-            pending.setdefault(row["parent"], []).append(row.get("user") or row.get("approver_role"))
+            fields=["parent", "approver_role", "user", "decision", "stage"]):
+        pending.setdefault(row["parent"], []).append(row)
     for eco in ecos:
         if eco["state"] == "Approved":
             eco["waiting_on"] = "release"
         else:
-            eco["waiting_on"] = ", ".join(pending.get(eco["name"], [])) if eco["state"] == "In Approval" else ""
+            rows = eco_logic.current_rows(pending.get(eco["name"], [])) if eco["state"] == "In Approval" else []
+            eco["waiting_on"] = ", ".join(r.get("user") or r.get("approver_role") for r in rows)
     return ecos
 
 
@@ -66,3 +68,159 @@ def reassign_approver(eco, approval_row, user):
 def card_aging_ecos(filters=None):
     require_roles(*ROLES)
     return {"value": len(persona.aging(_open_ecos(), now(), AGING_DAYS)), "fieldtype": "Int"}
+
+
+def _names(users):
+    """Full names, looked up once each."""
+    return {u: frappe.db.get_value("User", u, "full_name") or u for u in set(users) if u}
+
+
+def _approval_rows(ecos):
+    out = {}
+    for row in frappe.get_all(
+            "PLM ECO Approval", filters={"parent": ["in", ecos or [""]], "parenttype": "PLM ECO"},
+            fields=["parent", "decision", "decided_on"]):
+        out.setdefault(row["parent"], []).append(row)
+    return out
+
+
+def _without_change_order():
+    """Submitted for review and on no open ECO, so only a Manager's release moves them."""
+    open_ecos = [e["name"] for e in _open_ecos()]
+    covered = set()
+    for row in frappe.get_all(
+            "PLM ECO Item", filters={"parent": ["in", open_ecos or [""]], "parenttype": "PLM ECO"},
+            fields=["item_revision_to", "bom_to"]):
+        covered.update((row.get("item_revision_to"), row.get("bom_to")))
+    rows = []
+    for doctype, fields in (("PLM Item Revision", ["title"]), ("PLM BOM", ["item_revision"])):
+        for rec in frappe.get_list(doctype, filters={"state": "In Review"},
+                                   fields=["name", "owner", *fields]):
+            if rec["name"] not in covered:
+                rows.append({"doctype": doctype, "name": rec["name"], "by": rec.get("owner"),
+                             "title": rec.get("title") or rec.get("item_revision")})
+    names = _names(r["by"] for r in rows)
+    return [dict(r, by=names.get(r["by"])) for r in rows]
+
+
+@frappe.whitelist()
+def get_today():
+    """What only a Manager can move."""
+    require_roles(*ROLES)
+    ready = frappe.get_list("PLM ECO", filters={"state": eco_logic.APPROVED},
+                            fields=["name", "title", "state", "effective_date"])
+    approvals = _approval_rows([e["name"] for e in ready])
+    for eco in ready:
+        rows = approvals.get(eco["name"], [])
+        eco["approvals"] = len(rows)
+        eco["approved"] = len([r for r in rows if r.get("decision") == eco_logic.DECIDED_APPROVED])
+    failed = sum(len(frappe.get_list(doctype, filters={"sync_status": "Failed"}, pluck="name"))
+                 for doctype in ("PLM Item Revision", "PLM BOM"))
+    return {
+        "ready": ready,
+        "in_review": _without_change_order(),
+        "counts": {"ready": len(ready), "stuck": len(persona.aging(_open_ecos(), now(), AGING_DAYS)),
+                   "failed_syncs": failed},
+    }
+
+
+def _unreleased_components(plan):
+    """BOMs the release would refuse because a component is not Released by then."""
+    problems = []
+    for bom, state in plan["boms"].items():
+        if state != "Released":
+            continue
+        for line in frappe.get_all(
+                "PLM BOM Line", filters={"parent": bom, "parenttype": "PLM BOM"},
+                fields=["component_type", "component"]):
+            if line.get("component_type") != "PLM Item Revision":
+                continue
+            component = line["component"]
+            after = plan["revisions"].get(component) or frappe.db.get_value(
+                "PLM Item Revision", component, "state")
+            if after != "Released":
+                problems.append(_("{0}: component {1} is not Released").format(bom, component))
+    return problems
+
+
+@frappe.whitelist()
+def get_release_preview(eco):
+    """What releasing this ECO will change, and what would stop it. Changes nothing.
+
+    Release itself is the ECO's **Release** workflow action.
+    """
+    require_roles(*ROLES)
+    doc = frappe.get_doc("PLM ECO", eco)
+    doc.check_permission("read")
+    _rows, plan = doc._release_plan()
+    changes = []
+    for doctype, planned in (("PLM Item Revision", plan["revisions"]), ("PLM BOM", plan["boms"])):
+        for name, after in planned.items():
+            changes.append({"doctype": doctype, "name": name, "after": after,
+                            "now": frappe.db.get_value(doctype, name, "state")})
+
+    approvals = [r.as_dict() for r in doc.approvals]
+    items = [r.as_dict() for r in doc.affected_items]
+    needs_impact = bool(frappe.db.get_value("PLM ECO Type", doc.eco_type, "requires_impact_analysis"))
+    analysed = bool((doc.impact_summary or "").strip())
+    checks = [{"check": "approvals", "ok": eco_logic.approval_status(approvals) == "approved"}]
+    if needs_impact:
+        checks.append({"check": "impact", "ok": analysed})
+    # Advice only: release does not wait for the planner.
+    checks.append({"check": "stock_decision",
+                   "ok": all(r.get("disposition_of_stock") for r in items)})
+    blockers = eco_logic.release_blockers(
+        doc.state, approvals, items, requires_impact=needs_impact, impact_summary=doc.impact_summary)
+    blockers += plan["errors"] + _unreleased_components(plan)
+    return {"eco": doc.name, "title": doc.title, "state": doc.state, "changes": changes,
+            "checks": checks, "blockers": blockers, "can_release": not blockers}
+
+
+@frappe.whitelist()
+def get_approvers(eco, approval_row):
+    """Users a pending approval can be given to, for ``reassign_approver``."""
+    require_roles(*ROLES)
+    doc = frappe.get_doc("PLM ECO", eco)
+    doc.check_permission("read")
+    row = next((r for r in doc.get("approvals")
+                if r.name == approval_row and r.decision == eco_logic.PENDING), None)
+    if not row:
+        frappe.throw(_("No such pending approval row"))
+    holders = notifications.users_by_role([row.approver_role, *eco_logic.DECIDER_ROLES])
+    deciders = {u for role in eco_logic.DECIDER_ROLES for u in holders.get(role, [])}
+    users = [u for u in holders.get(row.approver_role, [])
+             if u in deciders and u != row.get("user") and not eco_logic.is_own_eco(u, doc.get("owner"), doc.get("requested_by"))]
+    names = _names(users)
+    return [{"user": u, "full_name": names[u]} for u in sorted(users, key=lambda u: names[u])]
+
+
+@frappe.whitelist()
+def get_schedule():
+    """Every change that is not cancelled, with the dates a table, Gantt or calendar needs."""
+    require_roles(*ROLES)
+    ecos = frappe.get_list(
+        "PLM ECO", filters={"state": ["!=", eco_logic.CANCELLED]},
+        fields=["name", "title", "state", "requested_by", "submitted_on", "effective_date",
+                "released_on"],
+        order_by="submitted_on")
+    approvals = _approval_rows([e["name"] for e in ecos])
+    names = _names(e.get("requested_by") for e in ecos)
+    for eco in ecos:
+        decided = [r["decided_on"] for r in approvals.get(eco["name"], []) if r.get("decided_on")]
+        eco["decided_on"] = max(decided) if decided else None
+        eco["requested_by_name"] = names.get(eco.get("requested_by"))
+    return ecos
+
+
+@frappe.whitelist()
+def get_release_sync(eco=None):
+    """ERPNext sync of what an ECO released; without one, everything that failed.
+
+    Retry a row with ``chatnext_plm.sync_jobs.retry_sync``.
+    """
+    require_roles(*ROLES)
+    filters = {"eco": eco} if eco else {"sync_status": "Failed"}
+    return [dict(row, doctype=doctype)
+            for doctype in ("PLM Item Revision", "PLM BOM")
+            for row in frappe.get_list(doctype, filters=filters,
+                                       fields=["name", "state", "sync_status", "sync_error"])]
