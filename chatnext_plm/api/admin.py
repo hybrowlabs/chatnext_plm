@@ -41,7 +41,7 @@ def get_health():
 
 @frappe.whitelist()
 def retry_sync(doctype, name):
-    """Same rules as the form action: Failed only, attempts reset, run in the background."""
+    """Same rules as the form action, attempts reset, run in the background."""
     require_roles(*ROLES)
     status = sync_jobs.retry_sync(doctype, name)
     return {"doctype": doctype, "name": name, "sync_status": status}

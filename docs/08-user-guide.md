@@ -30,7 +30,7 @@ PLM Superseded BOM Work Orders reads ERPNext Work Orders, so the user also needs
 Saving a Work Order whose BOM belongs to a superseded revision shows a warning naming the newer revision. The warning itself does not block the save; if the old ERPNext BOM has been deactivated, ERPNext refuses the Work Order.
 
 ## Sync problems
-Check **PLM Sync Log**. Failed syncs retry hourly with back-off, and the record's owner is mailed when the retries are used up; a daily drift check compares PLM with ERPNext. Fix the cause (for example a missing Item Group) and the next retry succeeds. The form of a failed part or BOM offers **Retry Sync** to Managers and Administrators.
+Check **PLM Sync Log**. Failed syncs retry hourly with back-off, and the record's owner is mailed when the retries are used up; a daily drift check compares PLM with ERPNext. Fix the cause (for example a missing Item Group) and the next retry succeeds. The form of a failed part or BOM offers **Retry Sync** to Managers and Administrators. A release made while release sync was off in PLM Settings is not sent when you switch it on again: open each such part or BOM and choose **Sync to ERPNext**.
 
 ## Tests
 See `tests/README.md`. The suite runs without a site; Studio page import and ERPNext sync need a real bench.
