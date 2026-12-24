@@ -29,6 +29,12 @@ def get_navigation():
 
 
 @frappe.whitelist()
+def get_user_name():
+    """The caller's own name, shown at the head of the side bar."""
+    return {"full_name": frappe.db.get_value("User", frappe.session.user, "full_name")}
+
+
+@frappe.whitelist()
 def get_changes():
     """The change orders the caller may read, the most recently changed first."""
     require_roles(*engineer.READERS)

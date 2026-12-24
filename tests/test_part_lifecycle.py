@@ -1,0 +1,77 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""A part moves through its lifecycle from the part page, without the desk."""
+import sys
+import types
+import unittest
+
+from tests.fake_frappe import FrappeTest, Row
+from tests.test_change_screens import blocks, page_of, scripts
+
+
+class TestPartPage(unittest.TestCase):
+    def setUp(self):
+        self.page = page_of("plm-part")
+        self.scripts = " ".join(scripts(self.page))
+
+    def test_offers_the_workflow_actions_and_asks_before_the_final_ones(self):
+        apply = next(s for s in scripts(self.page) if "engineer.apply_part_action" in s)
+        self.assertIn("action: dataItem.action", apply)
+        self.assertIn("window.confirm", apply)
+        self.assertIn("part.reload()", apply)
+
+    def test_starts_a_new_revision_and_opens_it(self):
+        button = next(b for b in blocks(self.page)
+                      if b.get("componentProps", {}).get("label") == "New revision")
+        self.assertEqual(button["visibilityCondition"], "part.data?.can_revise")
+        script = button["componentEvents"]["click"]["script"]
+        self.assertIn("plm_item_revision.new_revision", script)
+        self.assertIn("/plm/part/", script)
+
+    def test_an_empty_bom_can_start_from_the_previous_one(self):
+        editor = " ".join(scripts(page_of("plm-bom-editor")))
+        self.assertIn("plm_bom.copy_previous", editor)
+
+
+class TestApi(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.applied = []
+        self.part = Row(name="P-A", part_number="P", state="Draft", description="")
+        self.part.check_permission = lambda ptype: None
+        self.frappe.get_doc = lambda doctype, name: self.part
+        workflow = types.ModuleType("frappe.model.workflow")
+        workflow.apply_workflow = lambda doc, action: self.applied.append((doc.name, action))
+        workflow.get_transitions = lambda doc: [Row(action="Submit for Review")]
+        sys.modules.update({"frappe.model": types.ModuleType("frappe.model"),
+                            "frappe.model.workflow": workflow})
+        self.api = self.load("api.engineer")
+        self.frappe.roles = ["PLM Engineer"]
+
+    def test_applies_through_the_workflow(self):
+        self.api.apply_part_action("P-A", "Submit for Review")
+        self.assertEqual(self.applied, [("P-A", "Submit for Review")])
+
+    def test_offers_what_the_workflow_allows(self):
+        self.assertEqual(self.api._part_actions(self.part), ["Submit for Review"])
+        self.frappe.roles = ["PLM Viewer"]
+        self.assertEqual(self.api._part_actions(self.part), [])
+
+    def test_a_viewer_and_a_filter_are_refused(self):
+        with self.assertRaises(Exception):
+            self.api.apply_part_action({"state": "Draft"}, "Cancel")
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.apply_part_action("P-A", "Cancel")
+        self.assertEqual(self.applied, [])
+
+    def test_a_new_revision_only_after_a_release_with_none_in_work(self):
+        for states, expected in ((["Released"], True), (["Released", "Draft"], False),
+                                 (["Draft"], False)):
+            self.part.state = states[0]
+            history = [{"state": state} for state in states]
+            self.assertEqual(self.api._can_revise(self.part, history), expected, states)
+
+
+if __name__ == "__main__":
+    unittest.main()
