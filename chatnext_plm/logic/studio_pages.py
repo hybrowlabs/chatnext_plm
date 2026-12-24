@@ -1020,6 +1020,8 @@ class _Page:
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
         actions = self.box([
             self.button("Back", "ghost", "window.history.back()"),
+            self.button("Compare BOM", "outline", _page_url("compare", "route.params.name"),
+                        visibilityCondition="part.data?.part?.previous_revision"),
             self.button("Edit BOM", "outline", _page_url("bom", "route.params.name"),
                         visibilityCondition="part.data?.can_raise_change"),
             self.button("Raise change", "solid", _page_url("new-change", "route.params.name"),
@@ -1039,6 +1041,34 @@ class _Page:
                           direction="row")
         return [actions, failed, head, moves, revise,
                 self.tabs("tab", PART_TABS)] + sections
+
+    def compare_body(self):
+        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
+        failed = self.load_error(
+            "compare", "Could not load this comparison. You may not see one of the revisions.")
+        head = self.text("{{ compare.data?.heading }}", "text-lg",
+                         visibilityCondition="compare.data")
+        missing = self.text("{{ compare.data?.missing }}", color=MUTED,
+                            visibilityCondition="compare.data?.missing")
+        # Our own component, studio/plm/components/CadView.vue.
+        model = self.block("CadView", {"documents": "{{ compare.data?.documents || [] }}"},
+                           isCustomVueComponent=True)
+        table = _table(
+            "compare", "BOM lines, quantity per unit made",
+            "compare.data?.rows?.filter((r) => show === 'All' || r.status === show)",
+            [("Component", "16rem", [_cell("text", "{{ dataItem.component }} "
+                                                   "{{ dataItem.title }}")]),
+             ("Before", "5rem", [_cell("text", "{{ dataItem.before }}")]),
+             ("After", "5rem", [_cell("text", "{{ dataItem.after }}")]),
+             ("What", "7rem", [_cell("badge", "{{ dataItem.status }}",
+                                     "{{ dataItem.status === 'Same' ? 'gray' : "
+                                     "dataItem.status === 'Removed' ? 'red' : 'orange' }}")]),
+             ("Also", "14rem", [_cell("text", "{{ dataItem.detail }}")])],
+            "No line to show")
+        lines = self.box([self.tabs("show", CHANGE_FILTERS),
+                          self.listing(dict(table, key="component"))],
+                         extra={"visibilityCondition": "compare.data?.rows?.length"})
+        return [back, failed, head, missing, model, lines]
 
     def release_body(self):
         actions = self.box([
@@ -1263,6 +1293,16 @@ def _part_record():
         [("tab", "String", PART_TABS[0]), ("change", "String", CHANGE_FILTERS[0])])
 
 
+def _compare_record():
+    page = _Page()
+    blocks = page.shell("part", "Compare BOM", "A revision against the one before it.",
+                        page.compare_body())
+    return _record(
+        "Compare", "plm-compare", "/compare/:name", blocks,
+        {"compare": ("engineer.get_compare", {"item_revision": "{{ route.params.name }}"})},
+        [("show", "String", CHANGE_FILTERS[0])])
+
+
 def _release_record():
     page = _Page()
     blocks = page.shell("manager", "Release", "Read this before it goes to ERPNext.",
@@ -1424,7 +1464,7 @@ def files():
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
             _bom_editor_record(), _document_record(),
-            _edit_part_record(), _add_document_record()] + [
+            _edit_part_record(), _add_document_record(), _compare_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: json.dumps(r, indent=1, sort_keys=True) + "\n" for path, r in records.items()}

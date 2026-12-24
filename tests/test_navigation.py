@@ -32,7 +32,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 current = {k: "manager" for k in ("release", "stuck", "schedule", "sync")}
                 current["review"] = "approver"
                 current.update({"change": "engineer", "new-change": "engineer",
-                                "parts": "engineer", "new-part": "engineer",
+                                "parts": "engineer", "new-part": "engineer", "compare": "part",
                                 "bom": "engineer",
                                 "document": "engineer",
                                 "edit-part": "engineer", "add-document": "engineer"})

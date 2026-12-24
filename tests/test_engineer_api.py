@@ -132,6 +132,46 @@ class TestEngineerApi(FrappeTest):
         (saved,) = self.frappe.written[0][1].lines
         self.assertEqual((saved.find_number, saved.bom_line_id), ("10", "abc"))
 
+    def two_revisions(self):
+        def line(component, qty, kind="PLM Item Revision", **more):
+            return Row(component_type=kind, component=component, qty=qty, **more)
+
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "BOM-P-A", "item_revision": "P-A", "state": "Released",
+             "lines": [line("Q-A", 4), line("R-A", 1), line("BOLT", 2, "Item")]},
+            {"name": "BOM-P-B", "item_revision": "P-B", "state": "Draft",
+             "lines": [line("Q-A", 6), line("BOLT", 2, "Item"), line("NUT", 1, "Item")]}]
+        self.frappe.tables["PLM BOM Line"] = [
+            dict(row, parent=bom["name"], parenttype="PLM BOM")
+            for bom in self.frappe.tables["PLM BOM"] for row in bom["lines"]]
+        self.frappe.tables["Item"] = [{"name": "BOLT", "item_name": "Bolt"}]
+
+    def test_compare_lists_every_component_of_both_revisions(self):
+        self.two_revisions()
+        found = self.api.get_compare("P-B")
+        self.assertEqual(
+            [(r["component"], r["title"], r["before"], r["after"], r["status"]) for r in found["rows"]],
+            [("BOLT", "Bolt", "2", "2", "Same"), ("NUT", None, "", "1", "Added"),
+             ("Q-A", "Pin", "4", "6", "Changed"), ("R-A", "Old", "1", "", "Removed")])
+        self.assertEqual(found["heading"], "P rev A with rev B")
+        self.assertEqual(found["missing"], "")
+
+    def test_compare_shows_the_documents_of_both_revisions(self):
+        self.two_revisions()
+        self.frappe.tables["PLM Item Revision"][0]["documents"] = [Row(document="D0", usage="Primary")]
+        self.frappe.tables["PLM Document"].append({"name": "D0", "title": "Drawing", "file": "/a.stl"})
+        self.assertEqual([d["title"] for d in self.api.get_compare("P-B")["documents"]],
+                         ["Rev B · Drawing", "Rev A · Drawing"])
+
+    def test_compare_says_why_there_is_nothing_to_compare(self):
+        self.assertIn("previous revision", self.api.get_compare("Q-A")["missing"])
+        self.assertIn("no BOM", self.api.get_compare("P-B")["missing"])
+        self.two_revisions()
+        self.frappe.denied.add(("PLM BOM", "read"))
+        found = self.api.get_compare("P-B")
+        self.assertEqual(found["rows"], [])
+        self.assertIn("no BOM", found["missing"])
+
     def test_bom_is_compared_with_the_previous_revision(self):
         def line(parent, qty):
             return {"parent": parent, "parenttype": "PLM BOM", "component": "Q-A", "qty": qty,
