@@ -60,6 +60,24 @@ class TestQuickActions(unittest.TestCase):
                 self.assertIn(who.role, creatable[slug], (who.key, slug))
 
 
+class TestDocumentControllerHome(unittest.TestCase):
+    def setUp(self):
+        self.page = page_of("doccontrol")
+        self.scripts = " ".join(scripts(self.page))
+
+    def test_releases_a_waiting_document_after_confirming(self):
+        self.assertIn("Release", labels(self.page))
+        self.assertIn("chatnext_plm.api.doccontrol.release'", self.scripts)
+
+    def test_shares_the_current_revision_with_a_supplier_left_behind(self):
+        self.assertIn("chatnext_plm.api.doccontrol.share'", self.scripts)
+        self.assertIn("item_revision: dataItem.current_revision, user: dataItem.user", self.scripts)
+
+    def test_counts_what_waits(self):
+        titles = [b["componentProps"]["title"] for b in named(self.page, "NumberCard")]
+        self.assertEqual(titles, ["To release", "To re-share", "Stale check-outs"])
+
+
 class TestActingOnThePage(unittest.TestCase):
     def check(self, key, label, method):
         page = page_of(key)
