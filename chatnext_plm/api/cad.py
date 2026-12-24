@@ -29,16 +29,17 @@ def get_preview(document, version=None):
     require_roles(*pm.ROLES)
     doc, row = _version(document, version)
     try:
-        data = cad_files.read_version_file(doc.name, row.file, row.checked_in_by)
+        original = cad_files.read_version_file(doc.name, row.file, row.checked_in_by)
         # Everything shown comes from the transformed bytes, the parsed geometry included.
-        data = extensions.transform_download(doc.name, row.file, data)
+        data = extensions.transform_download(doc.name, row.file, original)
         preview = cad.parse(row.file, data, extensions.cad_parsers())
     except cad.CadError as e:
         frappe.throw(_(str(e)))
     # The drawing renderer only pans and zooms, so 3D faces stay in the rotating viewer.
     if preview["summary"]["format"] == "DXF" and not preview["geometry"]["triangles"]:
         preview["drawing"] = cad.drawing_text(data)
-        download_log.record(doc.name, row.version, row.file, len(data))  # the whole file leaves the server
+        # The whole file leaves the server.
+        download_log.record(doc.name, row.version, row.file, len(data), watermarked=data != original)
     if preview["summary"]["format"] in ("STL", "STEP", "GLB"):
         preview["model"] = "/api/method/chatnext_plm.api.cad.download_model?" + urlencode(
             {"document": doc.name, "version": int(row.version)})
@@ -54,8 +55,8 @@ def download_model(document, version=None):
     doc, row = _version(document, version)
     if not cad.format_of(row.file, extensions.cad_parsers()):
         frappe.throw(_("This is not a CAD file."))
-    size, chunks = _content(doc, row)
-    download_log.record(doc.name, row.version, row.file, size)
+    size, chunks, watermarked = _content(doc, row)
+    download_log.record(doc.name, row.version, row.file, size, watermarked=watermarked)
 
     response = Response(chunks, mimetype="application/octet-stream", direct_passthrough=True)
     response.headers["Content-Length"] = str(size)
@@ -66,12 +67,12 @@ def download_model(document, version=None):
 
 
 def _content(doc, row):
-    """Size and chunks of the file to send. Only a hooked transformer needs it in memory."""
+    """Size, chunks and whether a transformer changed the file to send. Only a hooked transformer needs it in memory."""
     try:
         if extensions.handlers("plm_document_download_transformers"):
             data = cad_files.read_version_file(doc.name, row.file, row.checked_in_by)
-            data = extensions.transform_download(doc.name, row.file, data)
-            return len(data), (data[i:i + CHUNK] for i in range(0, len(data), CHUNK))
+            sent = extensions.transform_download(doc.name, row.file, data)
+            return len(sent), (sent[i:i + CHUNK] for i in range(0, len(sent), CHUNK)), sent != data
         path = cad_files.version_file(doc.name, row.file, row.checked_in_by).get_full_path()
         if not os.path.isfile(path):
             frappe.throw(_("The file is not stored on this server."))
@@ -79,7 +80,7 @@ def _content(doc, row):
         cad_files.check_size(size)
     except cad.CadError as e:
         frappe.throw(_(str(e)))
-    return size, _read_chunks(open(path, "rb"))
+    return size, _read_chunks(open(path, "rb")), False
 
 
 def _read_chunks(handle):
