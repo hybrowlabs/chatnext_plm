@@ -71,6 +71,7 @@ doc_events = {
     "Item": {
         "validate": "chatnext_plm.integration.guards.item_validate",
         "on_trash": "chatnext_plm.integration.guards.item_on_trash",
+        "before_rename": "chatnext_plm.integration.guards.item_before_rename",
     },
     "BOM": {
         # Only a Manufacturing PLM BOM may be the default; ERPNext also picks one by itself.

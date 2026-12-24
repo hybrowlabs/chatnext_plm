@@ -38,6 +38,12 @@ def item_on_trash(doc, method=None):
         frappe.throw(_(errors[0]), title=_("Controlled by PLM"))
 
 
+def item_before_rename(doc, method=None, old=None, new=None, merge=False):
+    errors = plan.guard_item_rename(bool(doc.get("plm_item_revision")))
+    if errors:
+        frappe.throw(_(errors[0]), title=_("Controlled by PLM"))
+
+
 def work_order_warning(doc, method=None):
     """Warn, never block, when the selected BOM belongs to a superseded PLM revision."""
     bom_no = doc.get("bom_no")

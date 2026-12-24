@@ -196,6 +196,11 @@ def guard_item_delete(plm_managed):
     return ["This Item is linked to a PLM revision and cannot be deleted."] if plm_managed else []
 
 
+def guard_item_rename(plm_managed):
+    """The next release finds the Item by the part number, and would create a second one."""
+    return ["This Item is linked to a PLM revision and cannot be renamed or merged."] if plm_managed else []
+
+
 def bom_cancel_effect(plm_bom_name):
     """What to do on the PLM side when a PLM-managed ERPNext BOM is cancelled."""
     if not plm_bom_name:
