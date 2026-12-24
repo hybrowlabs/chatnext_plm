@@ -108,6 +108,36 @@ class TestSupplierGroups(unittest.TestCase):
         self.assertIn("{{ dataItem.confirmed_on }}", texts)
 
 
+class TestSupplierPartScreen(unittest.TestCase):
+    def setUp(self):
+        self.page = page_of("supplier")
+
+    def test_a_card_opens_the_part_and_back_returns(self):
+        found = scripts(self.page)
+        self.assertIn("selected.value = dataItem.name", found)
+        self.assertIn("selected.value = ''", found)
+        conditions = [b.get("visibilityCondition") for b in blocks(self.page)]
+        self.assertIn("selected", conditions)
+        self.assertIn("!selected", conditions)
+        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["selected"])
+
+    def test_every_confirm_button_names_the_revision(self):
+        confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")
+                   if "supplier.acknowledge" in b["componentEvents"]["click"]["script"]]
+        self.assertEqual(confirm, ["Confirm I have rev {{ dataItem.revision }}"] * 2)
+
+    def test_files_show_type_and_size_and_a_failed_list_can_be_retried(self):
+        self.assertTrue([x for x in labels(self.page) if "dataItem.info" in x])
+        self.assertIn("Try again", labels(self.page))
+        self.assertIn("parts.reload()", scripts(self.page))
+
+    def test_file_info(self):
+        info = persona.file_info
+        self.assertEqual(info("/private/files/a.step", 1258291), "STEP · 1.2 MB")
+        self.assertEqual(info("/files/a.pdf", 500), "PDF · 500 B")
+        self.assertEqual(info("/files/noextension", None), "")
+
+
 class TestCardText(unittest.TestCase):
     def texts(self, key):
         return [b["componentProps"]["text"] for b in named(page_of(key), "TextBlock")]
@@ -211,11 +241,13 @@ class TestPortalData(FrappeTest):
                 {"name": "open", "title": "Drawing", "file": "/private/files/a.pdf",
                  "state": "Released", "external_visible": 1},
                 {"name": "internal", "title": "Notes", "file": "/private/files/n.pdf",
-                 "state": "Released", "external_visible": 0}]})
+                 "state": "Released", "external_visible": 0}],
+            "File": [{"file_url": "/private/files/a.pdf", "file_size": 2048}]})
         documents = self.load("api.supplier").get_shared_parts()[0]["documents"]
         self.assertEqual(documents, [
             {"document": "open", "title": "Drawing",
-             "file": "/api/method/chatnext_plm.api.supplier.download?document=open"}])
+             "file": "/api/method/chatnext_plm.api.supplier.download?document=open",
+             "info": "PDF · 2 KB"}])
 
     def test_admin_failures_name_the_object_to_retry(self):
         self.frappe.roles = ["PLM Administrator"]

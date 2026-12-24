@@ -236,6 +236,36 @@ class TestController(unittest.TestCase):
         with self.assertRaises(self.fr.Throw):
             self.mod.new_revision("PN-7-A")
 
+    def part_with_documents(self, documents):
+        """get_all for a Released part; documents are (name, supersedes, state)."""
+        def get_all(dt, filters=None, pluck=None, **k):
+            if dt == "PLM Document":
+                wanted = filters["supersedes"][1]
+                return [{"name": n, "state": state} for n, old, state in documents if old in wanted]
+            return ["Released"] if pluck == "state" else ["A"]
+        return get_all
+
+    def revised_links(self, linked, documents):
+        src = _Doc(part_number="PN-7", state="Released", revision="A", name="PN-7-A",
+                   revision_scheme="alpha", check_permission=lambda p: None)
+        src.documents = [types.SimpleNamespace(document=d, usage="Primary") for d in linked]
+        self.existing = ["A"]
+        self.fr.get_doc = lambda dt, n: src
+        self.fr.get_all = self.part_with_documents(documents)
+        self.mod.new_revision("PN-7-A")
+        self.assertEqual([r.document for r in src.documents], linked)  # the old one keeps its links
+        return [r.document for r in self.inserted[-1].documents]
+
+    def test_new_revision_links_the_released_successor_of_a_document(self):
+        chain = [("D2", "D1", "Obsolete"), ("D3", "D2", "Released"), ("D4", "D3", "Draft")]
+        self.assertEqual(self.revised_links(["D1", "X"], chain), ["D3", "X"])
+
+    def test_new_revision_keeps_a_document_without_a_released_successor(self):
+        self.assertEqual(self.revised_links(["D1"], [("D2", "D1", "Draft")]), ["D1"])
+
+    def test_new_revision_links_a_successor_only_once(self):
+        self.assertEqual(self.revised_links(["D1", "D2"], [("D2", "D1", "Released")]), ["D2"])
+
     def test_new_revision_creates_draft_with_next_label(self):
         src = _Doc(part_number="PN-7", state="Released", revision="A", name="PN-7-A", title="t",
                    description="", item_group=None, stock_uom="Nos", revision_scheme="alpha",
@@ -243,7 +273,7 @@ class TestController(unittest.TestCase):
         src.documents = [types.SimpleNamespace(document="PLMDOC-1", usage="Primary")]
         self.existing = ["A"]
         self.fr.get_doc = lambda dt, n: src
-        self.fr.get_all = lambda dt, filters=None, pluck=None, **k: ["Released"] if pluck == "state" else ["A"]
+        self.fr.get_all = self.part_with_documents([])
         self.mod.new_revision("PN-7-A")
         new = self.inserted[0]
         self.assertEqual(new.revision, "B")
@@ -256,7 +286,7 @@ class TestController(unittest.TestCase):
         src = _Doc(part_number="PN-7", state="Released", revision="A", name="PN-7-A",
                    revision_scheme="alpha", check_permission=lambda p: None, **setup)
         self.fr.get_doc = lambda dt, n: src
-        self.fr.get_all = lambda dt, filters=None, pluck=None, **k: ["Released"] if pluck == "state" else ["A"]
+        self.fr.get_all = self.part_with_documents([])
         self.mod.new_revision("PN-7-A")
         self.assertEqual({f: self.inserted[0].get(f) for f in setup}, setup)
 

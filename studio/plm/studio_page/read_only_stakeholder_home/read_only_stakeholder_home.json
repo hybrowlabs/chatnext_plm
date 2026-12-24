@@ -66,7 +66,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-16",
+     "componentId": "div-17",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -243,14 +243,31 @@
           "text": "Could not load this list. Reload the page to try again."
          },
          "visibilityCondition": "parts.error"
+        },
+        {
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "parts.reload()"
+          }
+         },
+         "componentId": "Button-15",
+         "componentName": "Button",
+         "componentProps": {
+          "label": "Try again",
+          "size": "md",
+          "variant": "outline"
+         },
+         "visibilityCondition": "parts.error"
         }
        ],
-       "componentId": "div-15",
+       "componentId": "div-16",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "div-17",
+     "componentId": "div-18",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -266,7 +283,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-29 00:00:00.000000",
+ "modified": "2026-12-30 00:00:00.000000",
  "name": "read_only_stakeholder_home",
  "page_name": "plm-viewer-home",
  "page_title": "Read-only stakeholder home",
