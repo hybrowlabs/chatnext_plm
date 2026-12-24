@@ -123,7 +123,7 @@ DISPOSE = [
 
 ACKNOWLEDGE = _call("supplier.acknowledge", "{share: dataItem.share}", "Receipt acknowledged",
                     ("parts",))
-DOC_DATA = ("stale", "documents", "outdated", "checkouts", "unconfirmed", "unlinked")
+DOC_DATA = ("stale", "documents", "outdated", "checkouts", "unconfirmed", "unlinked", "shares")
 RELEASE_LOCK = ("if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + "
                 "'?')) { %s }" % _call("doccontrol.force_release_lock", "{document: dataItem.name}",
                                        "Check-out released", DOC_DATA))
@@ -201,7 +201,8 @@ SPECS = {
                    "outdated": ("doccontrol.get_outdated_shares", None),
                    "checkouts": ("doccontrol.get_checkouts", None),
                    "unconfirmed": ("doccontrol.get_unconfirmed_shares", None),
-                   "unlinked": ("doccontrol.get_unlinked_documents", None)},
+                   "unlinked": ("doccontrol.get_unlinked_documents", None),
+                   "shares": ("doccontrol.get_shares", None)},
         actions=[("Open documents", _go("plm-document")),
                  _new("New document", "plm-document"),
                  _new("Share a part", "plm-supplier-share")],
@@ -230,7 +231,12 @@ SPECS = {
                         "Every supplier has confirmed", "plm-supplier-share"),
                _listing("unlinked", "Not linked to a part", "unlinked.data", "name",
                         "{{ dataItem.title }}", "{{ dataItem.doc_type }} · {{ dataItem.state }}",
-                        "Every current document is linked to a part", "plm-document")]),
+                        "Every current document is linked to a part", "plm-document"),
+               _listing("shares", "All shares", "shares.data", "name",
+                        "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
+                        "{{ dataItem.user }} · "
+                        "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
+                        "No part is shared with a supplier", "plm-supplier-share")]),
     "planner": dict(
         hint="Decide what happens to stock hit by a pending change.",
         resources={"affected": ("planner.card_ecos_with_open_wos", None),

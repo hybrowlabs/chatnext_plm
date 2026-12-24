@@ -73,6 +73,12 @@ class TestDocumentControllerHome(unittest.TestCase):
         self.assertIn("chatnext_plm.api.doccontrol.share'", self.scripts)
         self.assertIn("item_revision: dataItem.current_revision, user: dataItem.user", self.scripts)
 
+    def test_lists_every_share_with_its_confirmation(self):
+        self.assertIn("chatnext_plm.api.doccontrol.get_shares",
+                      [r["url"] for r in self.page["resources"]])
+        texts = [b["componentProps"].get("text", "") for b in named(self.page, "TextBlock")]
+        self.assertTrue([t for t in texts if "Not confirmed" in t])
+
     def test_counts_what_waits(self):
         titles = [b["componentProps"]["title"] for b in named(self.page, "NumberCard")]
         self.assertEqual(titles, ["To release", "To re-share", "Stale check-outs"])
