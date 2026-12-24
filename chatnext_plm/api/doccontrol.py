@@ -3,7 +3,7 @@
 import frappe
 
 from chatnext_plm.api import supplier
-from chatnext_plm.api.guard import now, require_names, require_roles
+from chatnext_plm.api.guard import now, require_names, require_roles, today_date
 from chatnext_plm.chatnext_plm.notifications import tell_holder
 from chatnext_plm.logic import open_work, persona
 
@@ -35,23 +35,6 @@ def get_unlinked_documents():
                                 fields=["name", "title", "doc_type", "state"],
                                 order_by="modified desc", limit_page_length=0)
     return [d for d in documents if d["name"] not in linked][:50]
-
-
-@frappe.whitelist()
-def get_unconfirmed_shares():
-    """Released parts a supplier has been given and not yet confirmed, longest waiting first."""
-    require_roles(*ROLES)
-    shares = frappe.get_list("PLM Supplier Share", filters={"acknowledged": 0},
-                             fields=["name", "user", "item_revision", "shared_on"],
-                             limit_page_length=0)
-    parts = {r["name"]: r for r in frappe.get_list(
-        "PLM Item Revision",
-        filters={"name": ["in", [s["item_revision"] for s in shares]], "state": "Released"},
-        fields=["name", "part_number", "revision"], limit_page_length=0)}
-    rows = [dict(s, part_number=parts[s["item_revision"]]["part_number"],
-                 revision=parts[s["item_revision"]]["revision"])
-            for s in shares if s["item_revision"] in parts]
-    return persona.aging(rows, now(), 0, since_field="shared_on")
 
 
 @frappe.whitelist()
@@ -87,7 +70,7 @@ def get_documents_to_release():
     documents = frappe.get_list(
         "PLM Document",
         filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"]},
-        fields=["name", "title", "doc_type", "version", "file", "modified"],
+        fields=["name", "title", "doc_type", "state", "version", "file", "modified"],
         order_by="modified asc", limit_page_length=0)
     names = [d["name"] for d in documents]
     parts, versions = _parts_of(names), _versions_of(names)
@@ -210,8 +193,10 @@ def get_shares():
     shares = _shares()
     parts = {r["name"]: r for r in _revisions(
         {"name": ["in", [s["item_revision"] for s in shares]]})}
-    return [dict(s, **{f: parts[s["item_revision"]].get(f)
-                       for f in ("part_number", "revision", "title", "state")})
+    today = today_date()
+    return [dict(s, shared=persona.short_date(s.get("shared_on"), today),
+                 **{f: parts[s["item_revision"]].get(f)
+                    for f in ("part_number", "revision", "title", "state")})
             for s in shares if s["item_revision"] in parts]
 
 
