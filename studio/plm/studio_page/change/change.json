@@ -800,7 +800,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.change_description].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -836,7 +837,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.item_revision_to].some((v) => v || v === 0)"
                     },
                     {
                      "componentEvents": {
@@ -1162,7 +1164,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.comment].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1320,7 +1323,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:01.595906",
+ "modified": "2027-02-28 00:00:02.898901",
  "name": "change",
  "page_name": "plm-change",
  "page_title": "Change",

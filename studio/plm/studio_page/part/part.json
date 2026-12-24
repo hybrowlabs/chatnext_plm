@@ -871,7 +871,8 @@
                              },
                              "mobileStyles": {
                               "display": "block"
-                             }
+                             },
+                             "visibilityCondition": "[item.qty, item.uom].some((v) => v || v === 0)"
                             },
                             {
                              "baseStyles": {
@@ -907,7 +908,8 @@
                              },
                              "mobileStyles": {
                               "display": "block"
-                             }
+                             },
+                             "visibilityCondition": "[item.reference_designator].some((v) => v || v === 0)"
                             },
                             {
                              "baseStyles": {
@@ -943,7 +945,8 @@
                              },
                              "mobileStyles": {
                               "display": "block"
-                             }
+                             },
+                             "visibilityCondition": "[item.component_type === 'PLM Item Revision'].some((v) => v || v === 0)"
                             },
                             {
                              "componentEvents": {
@@ -1656,7 +1659,8 @@
                            },
                            "mobileStyles": {
                             "display": "block"
-                           }
+                           },
+                           "visibilityCondition": "[item.doc_type, item.usage].some((v) => v || v === 0)"
                           },
                           {
                            "baseStyles": {
@@ -1692,7 +1696,8 @@
                            },
                            "mobileStyles": {
                             "display": "block"
-                           }
+                           },
+                           "visibilityCondition": "[item.version].some((v) => v || v === 0)"
                           },
                           {
                            "baseStyles": {
@@ -1747,7 +1752,8 @@
                            },
                            "mobileStyles": {
                             "display": "block"
-                           }
+                           },
+                           "visibilityCondition": "[item.file].some((v) => v || v === 0)"
                           },
                           {
                            "componentEvents": {
@@ -1789,7 +1795,8 @@
                            },
                            "mobileStyles": {
                             "display": "block"
-                           }
+                           },
+                           "visibilityCondition": "[part.data?.is_engineer].some((v) => v || v === 0)"
                           },
                           {
                            "componentEvents": {
@@ -2137,7 +2144,8 @@
                              },
                              "mobileStyles": {
                               "display": "block"
-                             }
+                             },
+                             "visibilityCondition": "[item.level === 1 ? 'uses it directly' : 'level ' + item.level].some((v) => v || v === 0)"
                             },
                             {
                              "baseStyles": {
@@ -2679,7 +2687,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:01.929327",
+ "modified": "2027-02-28 00:00:02.314366",
  "name": "part",
  "page_name": "plm-part",
  "page_title": "Part",

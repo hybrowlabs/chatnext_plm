@@ -711,7 +711,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.comment].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -747,7 +748,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.checked_in_by].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -783,7 +785,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.file].some((v) => v || v === 0)"
                     },
                     {
                      "componentEvents": {
@@ -947,7 +950,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:01.591062",
+ "modified": "2027-02-28 00:00:02.622748",
  "name": "document_check_in",
  "page_name": "plm-document-check-in",
  "page_title": "Document check-in",

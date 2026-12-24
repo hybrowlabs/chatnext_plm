@@ -655,7 +655,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.qty].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -691,7 +692,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.uom].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -727,7 +729,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[bom.fetched && (!bom.data?.state || bom.data.state === 'Draft') && !saving].some((v) => v || v === 0)"
                     },
                     {
                      "componentEvents": {
@@ -769,7 +772,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[bom.fetched && (!bom.data?.state || bom.data.state === 'Draft') && !saving].some((v) => v || v === 0)"
                     },
                     {
                      "componentEvents": {
@@ -1201,7 +1205,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.state || 'ERPNext item'].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1237,7 +1242,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.stock_uom].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1273,7 +1279,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[!saving].some((v) => v || v === 0)"
                     },
                     {
                      "componentEvents": {
@@ -1438,7 +1445,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:01.285330",
+ "modified": "2027-02-28 00:00:02.877656",
  "name": "bom_editor",
  "page_name": "plm-bom-editor",
  "page_title": "BOM editor",
