@@ -18,7 +18,7 @@
      },
      "children": [
       {
-       "componentId": "SidebarHeader-42",
+       "componentId": "SidebarHeader-41",
        "componentName": "SidebarHeader",
        "componentProps": {
         "subtitle": "{{ whoami.data?.full_name || '' }}",
@@ -45,14 +45,14 @@
               "height": "16px",
               "width": "16px"
              },
-             "componentId": "Icon-40",
+             "componentId": "Icon-39",
              "componentName": "Icon",
              "componentProps": {
               "icon": "lucide-layers"
              }
             }
            ],
-           "componentId": "div-41",
+           "componentId": "div-40",
            "componentName": "div",
            "originalElement": "div"
           }
@@ -97,7 +97,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-5)"
                },
-               "componentId": "TextBlock-43",
+               "componentId": "TextBlock-42",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-base",
@@ -105,7 +105,7 @@
                }
               }
              ],
-             "componentId": "SidebarLabel-44",
+             "componentId": "SidebarLabel-43",
              "componentName": "SidebarLabel",
              "visibilityCondition": "dataItem.heading"
             },
@@ -117,7 +117,7 @@
                "script": "window.location.assign(dataItem.route)"
               }
              },
-             "componentId": "SidebarItem-45",
+             "componentId": "SidebarItem-44",
              "componentName": "SidebarItem",
              "componentProps": {
               "active": "{{ dataItem.key === 'schedule' }}",
@@ -126,12 +126,12 @@
              }
             }
            ],
-           "componentId": "div-46",
+           "componentId": "div-45",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "Repeater-47",
+         "componentId": "Repeater-46",
          "componentName": "Repeater",
          "componentProps": {
           "data": "{{ nav.data || [] }}",
@@ -143,7 +143,7 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-48",
+         "componentId": "TextBlock-47",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -152,7 +152,7 @@
          "visibilityCondition": "nav.error"
         }
        ],
-       "componentId": "div-49",
+       "componentId": "div-48",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -174,7 +174,7 @@
            "script": "call('logout').then(() => window.location.assign('/login'))"
           }
          },
-         "componentId": "SidebarItem-50",
+         "componentId": "SidebarItem-49",
          "componentName": "SidebarItem",
          "componentProps": {
           "icon": "lucide-log-out",
@@ -182,16 +182,16 @@
          }
         },
         {
-         "componentId": "SidebarCollapseToggle-51",
+         "componentId": "SidebarCollapseToggle-50",
          "componentName": "SidebarCollapseToggle"
         }
        ],
-       "componentId": "div-52",
+       "componentId": "div-51",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "Sidebar-53",
+     "componentId": "Sidebar-52",
      "componentName": "Sidebar",
      "componentProps": {
       "width": "220px"
@@ -239,7 +239,7 @@
             "height": "20px",
             "width": "20px"
            },
-           "componentId": "Icon-54",
+           "componentId": "Icon-53",
            "componentName": "Icon",
            "componentProps": {
             "icon": "{{ dataItem.icon }}"
@@ -250,7 +250,7 @@
             "color": "{{ dataItem.key === 'schedule' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
             "whiteSpace": "nowrap"
            },
-           "componentId": "TextBlock-55",
+           "componentId": "TextBlock-54",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-xs",
@@ -265,7 +265,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-56",
+         "componentId": "Button-55",
          "componentName": "Button",
          "componentProps": {
           "label": "{{ dataItem.label }}",
@@ -274,7 +274,7 @@
          }
         }
        ],
-       "componentId": "Repeater-57",
+       "componentId": "Repeater-56",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -282,7 +282,7 @@
        }
       }
      ],
-     "componentId": "div-58",
+     "componentId": "div-57",
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
@@ -369,7 +369,7 @@
          "originalElement": "div"
         }
        ],
-       "componentId": "header-38",
+       "componentId": "header-37",
        "componentName": "header",
        "mobileStyles": {
         "padding": "8px 12px"
@@ -387,18 +387,8 @@
         "padding": "24px 20px 48px",
         "width": "100%"
        },
+       "blockName": "content",
        "children": [
-        {
-         "baseStyles": {
-          "color": "var(--ink-gray-6)"
-         },
-         "componentId": "TextBlock-37",
-         "componentName": "TextBlock",
-         "componentProps": {
-          "fontSize": "text-sm",
-          "text": "Every change, from submission to decision or effective date."
-         }
-        },
         {
          "baseStyles": {
           "width": "100%"
@@ -836,7 +826,7 @@
          "visibilityCondition": "schedule.data?.length && view === 'Calendar'"
         }
        ],
-       "componentId": "div-39",
+       "componentId": "div-38",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -844,7 +834,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-59",
+     "componentId": "div-58",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -863,7 +853,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:04.354906",
+ "modified": "2027-02-28 00:00:05.450591",
  "name": "schedule",
  "page_name": "plm-schedule",
  "page_title": "Schedule",

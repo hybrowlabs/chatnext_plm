@@ -4,9 +4,10 @@ import frappe
 from frappe import _
 
 from chatnext_plm.api.guard import (SUPERVISORS, require_names, require_roles, session_user,
-                                     with_release_dates)
+                                     with_release_dates, today_date)
 from chatnext_plm.chatnext_plm import bom_data, part_classes
 from chatnext_plm.logic import bom_types
+from chatnext_plm.logic import impact as impact_logic
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, next_step, persona, revision_diff
 
@@ -371,9 +372,21 @@ def get_document(name):
         "version": doc.version, "checked_out_by": doc.checked_out_by,
         "can_check_out": draft and not doc.checked_out_by,
         "can_check_in": draft and doc.checked_out_by == session_user(),
-        "versions": [{f: v.get(f) for f in ("version", "file", "comment", "checked_in_by",
-                                            "checked_in_on")}
-                     for v in reversed(doc.get("versions") or [])]}
+        "versions": _version_rows(doc)}
+
+
+def _version_rows(doc):
+    """Newest first, with who checked each version in by name and on which day."""
+    today = today_date()
+    return [dict({f: v.get(f) for f in ("version", "file", "comment", "checked_in_by",
+                                        "checked_in_on")},
+                 by=_full_name(v.get("checked_in_by")),
+                 date=persona.short_date(v.get("checked_in_on"), today))
+            for v in reversed(doc.get("versions") or [])]
+
+
+def _full_name(user):
+    return user and (frappe.db.get_value("User", user, "full_name") or user)
 
 
 # The document's own methods check write permission and the check-out rules.
@@ -494,6 +507,8 @@ def get_change(eco):
                   for r in doc.get("affected_items") or []],
         "approvals": approvals,
         "rejection": _rejection(approvals),
+        # Empty for who may not read the impact: the field is hidden from them above.
+        "impact": impact_logic.impact_table(doc.get("impact_json")),
         "can_submit": submitter and doc.state == eco_logic.DRAFT
         and bool(frappe.has_permission("PLM ECO", "write", doc.name)),
     }

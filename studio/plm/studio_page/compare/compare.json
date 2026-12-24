@@ -18,7 +18,7 @@
      },
      "children": [
       {
-       "componentId": "SidebarHeader-54",
+       "componentId": "SidebarHeader-49",
        "componentName": "SidebarHeader",
        "componentProps": {
         "subtitle": "{{ whoami.data?.full_name || '' }}",
@@ -45,14 +45,14 @@
               "height": "16px",
               "width": "16px"
              },
-             "componentId": "Icon-52",
+             "componentId": "Icon-47",
              "componentName": "Icon",
              "componentProps": {
               "icon": "lucide-layers"
              }
             }
            ],
-           "componentId": "div-53",
+           "componentId": "div-48",
            "componentName": "div",
            "originalElement": "div"
           }
@@ -97,7 +97,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-5)"
                },
-               "componentId": "TextBlock-55",
+               "componentId": "TextBlock-50",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-base",
@@ -105,7 +105,7 @@
                }
               }
              ],
-             "componentId": "SidebarLabel-56",
+             "componentId": "SidebarLabel-51",
              "componentName": "SidebarLabel",
              "visibilityCondition": "dataItem.heading"
             },
@@ -117,7 +117,7 @@
                "script": "window.location.assign(dataItem.route)"
               }
              },
-             "componentId": "SidebarItem-57",
+             "componentId": "SidebarItem-52",
              "componentName": "SidebarItem",
              "componentProps": {
               "active": "{{ dataItem.key === 'part' }}",
@@ -126,12 +126,12 @@
              }
             }
            ],
-           "componentId": "div-58",
+           "componentId": "div-53",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "Repeater-59",
+         "componentId": "Repeater-54",
          "componentName": "Repeater",
          "componentProps": {
           "data": "{{ nav.data || [] }}",
@@ -143,7 +143,7 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-60",
+         "componentId": "TextBlock-55",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -152,7 +152,7 @@
          "visibilityCondition": "nav.error"
         }
        ],
-       "componentId": "div-61",
+       "componentId": "div-56",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -174,7 +174,7 @@
            "script": "call('logout').then(() => window.location.assign('/login'))"
           }
          },
-         "componentId": "SidebarItem-62",
+         "componentId": "SidebarItem-57",
          "componentName": "SidebarItem",
          "componentProps": {
           "icon": "lucide-log-out",
@@ -182,16 +182,16 @@
          }
         },
         {
-         "componentId": "SidebarCollapseToggle-63",
+         "componentId": "SidebarCollapseToggle-58",
          "componentName": "SidebarCollapseToggle"
         }
        ],
-       "componentId": "div-64",
+       "componentId": "div-59",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "Sidebar-65",
+     "componentId": "Sidebar-60",
      "componentName": "Sidebar",
      "componentProps": {
       "width": "220px"
@@ -239,7 +239,7 @@
             "height": "20px",
             "width": "20px"
            },
-           "componentId": "Icon-66",
+           "componentId": "Icon-61",
            "componentName": "Icon",
            "componentProps": {
             "icon": "{{ dataItem.icon }}"
@@ -250,7 +250,7 @@
             "color": "{{ dataItem.key === 'part' ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
             "whiteSpace": "nowrap"
            },
-           "componentId": "TextBlock-67",
+           "componentId": "TextBlock-62",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-xs",
@@ -265,7 +265,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-68",
+         "componentId": "Button-63",
          "componentName": "Button",
          "componentProps": {
           "label": "{{ dataItem.label }}",
@@ -274,7 +274,7 @@
          }
         }
        ],
-       "componentId": "Repeater-69",
+       "componentId": "Repeater-64",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -282,7 +282,7 @@
        }
       }
      ],
-     "componentId": "div-70",
+     "componentId": "div-65",
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
@@ -324,15 +324,10 @@
        },
        "children": [
         {
-         "baseStyles": {
-          "color": "var(--ink-gray-8)",
-          "fontWeight": "600"
-         },
-         "componentId": "TextBlock-46",
-         "componentName": "TextBlock",
+         "componentId": "Breadcrumbs-1",
+         "componentName": "Breadcrumbs",
          "componentProps": {
-          "fontSize": "text-xl",
-          "text": "Compare BOM"
+          "items": "{{ [{ label: 'Parts', route: '/parts' }, { label: route.params.name, route: '/part/' + route.params.name }, { label: 'Compare BOM', route: route.path }] }}"
          }
         },
         {
@@ -357,7 +352,7 @@
              "script": "call('logout').then(() => window.location.assign('/login'))"
             }
            },
-           "componentId": "Button-47",
+           "componentId": "Button-43",
            "componentName": "Button",
            "componentProps": {
             "label": "Sign out",
@@ -369,12 +364,12 @@
            }
           }
          ],
-         "componentId": "div-48",
+         "componentId": "div-44",
          "componentName": "div",
          "originalElement": "div"
         }
        ],
-       "componentId": "header-50",
+       "componentId": "header-45",
        "componentName": "header",
        "mobileStyles": {
         "padding": "8px 12px"
@@ -392,52 +387,13 @@
         "padding": "24px 20px 48px",
         "width": "100%"
        },
+       "blockName": "content",
        "children": [
         {
          "baseStyles": {
-          "color": "var(--ink-gray-6)"
-         },
-         "componentId": "TextBlock-49",
-         "componentName": "TextBlock",
-         "componentProps": {
-          "fontSize": "text-sm",
-          "text": "A revision against the one before it."
-         }
-        },
-        {
-         "baseStyles": {
-          "display": "flex",
-          "flexDirection": "row",
-          "gap": "8px",
           "width": "100%"
          },
-         "children": [
-          {
-           "componentEvents": {
-            "click": {
-             "action": "Run Script",
-             "event": "click",
-             "script": "window.history.back()"
-            }
-           },
-           "componentId": "Button-1",
-           "componentName": "Button",
-           "componentProps": {
-            "label": "Back",
-            "size": "md",
-            "variant": "ghost"
-           }
-          }
-         ],
-         "componentId": "div-2",
-         "componentName": "div",
-         "originalElement": "div"
-        },
-        {
-         "baseStyles": {
-          "width": "100%"
-         },
-         "componentId": "Alert-4",
+         "componentId": "Alert-3",
          "componentName": "Alert",
          "componentProps": {
           "theme": "red",
@@ -454,7 +410,7 @@
                "script": "compare.reload()"
               }
              },
-             "componentId": "Button-3",
+             "componentId": "Button-2",
              "componentName": "Button",
              "componentProps": {
               "label": "Try again",
@@ -472,7 +428,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-8)"
          },
-         "componentId": "TextBlock-5",
+         "componentId": "TextBlock-4",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-lg",
@@ -484,7 +440,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-6)"
          },
-         "componentId": "TextBlock-6",
+         "componentId": "TextBlock-5",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-base",
@@ -493,7 +449,7 @@
          "visibilityCondition": "compare.data?.missing"
         },
         {
-         "componentId": "CadView-7",
+         "componentId": "CadView-6",
          "componentName": "CadView",
          "componentProps": {
           "documents": "{{ compare.data?.documents || [] }}"
@@ -509,7 +465,7 @@
          },
          "children": [
           {
-           "componentId": "TabButtons-8",
+           "componentId": "TabButtons-7",
            "componentName": "TabButtons",
            "componentProps": {
             "modelValue": {
@@ -549,7 +505,7 @@
               "color": "var(--ink-gray-8)",
               "fontWeight": "600"
              },
-             "componentId": "TextBlock-37",
+             "componentId": "TextBlock-36",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-lg",
@@ -562,7 +518,7 @@
               "height": "16px",
               "width": "16px"
              },
-             "componentId": "Spinner-38",
+             "componentId": "Spinner-37",
              "componentName": "Spinner",
              "visibilityCondition": "compare.loading && !compare.fetched"
             },
@@ -584,7 +540,7 @@
                    "baseStyles": {
                     "color": "var(--ink-gray-6)"
                    },
-                   "componentId": "TextBlock-9",
+                   "componentId": "TextBlock-8",
                    "componentName": "TextBlock",
                    "componentProps": {
                     "fontSize": "text-sm",
@@ -592,7 +548,7 @@
                    }
                   }
                  ],
-                 "componentId": "ListHeaderCell-10",
+                 "componentId": "ListHeaderCell-9",
                  "componentName": "ListHeaderCell"
                 },
                 {
@@ -601,7 +557,7 @@
                    "baseStyles": {
                     "color": "var(--ink-gray-6)"
                    },
-                   "componentId": "TextBlock-11",
+                   "componentId": "TextBlock-10",
                    "componentName": "TextBlock",
                    "componentProps": {
                     "fontSize": "text-sm",
@@ -609,7 +565,7 @@
                    }
                   }
                  ],
-                 "componentId": "ListHeaderCell-12",
+                 "componentId": "ListHeaderCell-11",
                  "componentName": "ListHeaderCell"
                 },
                 {
@@ -618,7 +574,7 @@
                    "baseStyles": {
                     "color": "var(--ink-gray-6)"
                    },
-                   "componentId": "TextBlock-13",
+                   "componentId": "TextBlock-12",
                    "componentName": "TextBlock",
                    "componentProps": {
                     "fontSize": "text-sm",
@@ -626,7 +582,7 @@
                    }
                   }
                  ],
-                 "componentId": "ListHeaderCell-14",
+                 "componentId": "ListHeaderCell-13",
                  "componentName": "ListHeaderCell"
                 },
                 {
@@ -635,7 +591,7 @@
                    "baseStyles": {
                     "color": "var(--ink-gray-6)"
                    },
-                   "componentId": "TextBlock-15",
+                   "componentId": "TextBlock-14",
                    "componentName": "TextBlock",
                    "componentProps": {
                     "fontSize": "text-sm",
@@ -643,7 +599,7 @@
                    }
                   }
                  ],
-                 "componentId": "ListHeaderCell-16",
+                 "componentId": "ListHeaderCell-15",
                  "componentName": "ListHeaderCell"
                 },
                 {
@@ -652,7 +608,7 @@
                    "baseStyles": {
                     "color": "var(--ink-gray-6)"
                    },
-                   "componentId": "TextBlock-17",
+                   "componentId": "TextBlock-16",
                    "componentName": "TextBlock",
                    "componentProps": {
                     "fontSize": "text-sm",
@@ -660,18 +616,18 @@
                    }
                   }
                  ],
-                 "componentId": "ListHeaderCell-18",
+                 "componentId": "ListHeaderCell-17",
                  "componentName": "ListHeaderCell"
                 }
                ],
-               "componentId": "ListHeader-19",
+               "componentId": "ListHeader-18",
                "componentName": "ListHeader",
                "mobileStyles": {
                 "display": "none"
                }
               },
               {
-               "componentId": "ListRows-35",
+               "componentId": "ListRows-34",
                "componentName": "ListRows",
                "componentProps": {
                 "items": "{{ compare.data?.rows?.filter((r) => show === 'All' || r.status === show) || [] }}",
@@ -702,7 +658,7 @@
                          "baseStyles": {
                           "color": "var(--ink-gray-6)"
                          },
-                         "componentId": "TextBlock-20",
+                         "componentId": "TextBlock-19",
                          "componentName": "TextBlock",
                          "componentProps": {
                           "fontSize": "text-sm",
@@ -710,12 +666,12 @@
                          }
                         }
                        ],
-                       "componentId": "div-21",
+                       "componentId": "div-20",
                        "componentName": "div",
                        "originalElement": "div"
                       }
                      ],
-                     "componentId": "ListCell-22",
+                     "componentId": "ListCell-21",
                      "componentName": "ListCell",
                      "mobileStyles": {
                       "flex": "0 0 100%",
@@ -733,7 +689,7 @@
                         "color": "var(--ink-gray-5)",
                         "display": "none"
                        },
-                       "componentId": "TextBlock-24",
+                       "componentId": "TextBlock-23",
                        "componentName": "TextBlock",
                        "componentProps": {
                         "fontSize": "text-sm",
@@ -748,7 +704,7 @@
                        "baseStyles": {
                         "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "TextBlock-23",
+                       "componentId": "TextBlock-22",
                        "componentName": "TextBlock",
                        "componentProps": {
                         "fontSize": "text-sm",
@@ -756,7 +712,7 @@
                        }
                       }
                      ],
-                     "componentId": "ListCell-25",
+                     "componentId": "ListCell-24",
                      "componentName": "ListCell"
                     },
                     {
@@ -770,7 +726,7 @@
                         "color": "var(--ink-gray-5)",
                         "display": "none"
                        },
-                       "componentId": "TextBlock-27",
+                       "componentId": "TextBlock-26",
                        "componentName": "TextBlock",
                        "componentProps": {
                         "fontSize": "text-sm",
@@ -785,7 +741,7 @@
                        "baseStyles": {
                         "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "TextBlock-26",
+                       "componentId": "TextBlock-25",
                        "componentName": "TextBlock",
                        "componentProps": {
                         "fontSize": "text-sm",
@@ -793,7 +749,7 @@
                        }
                       }
                      ],
-                     "componentId": "ListCell-28",
+                     "componentId": "ListCell-27",
                      "componentName": "ListCell"
                     },
                     {
@@ -803,7 +759,7 @@
                      },
                      "children": [
                       {
-                       "componentId": "Badge-29",
+                       "componentId": "Badge-28",
                        "componentName": "Badge",
                        "componentProps": {
                         "label": "{{ item.status }}",
@@ -812,7 +768,7 @@
                        }
                       }
                      ],
-                     "componentId": "ListCell-30",
+                     "componentId": "ListCell-29",
                      "componentName": "ListCell"
                     },
                     {
@@ -826,7 +782,7 @@
                         "color": "var(--ink-gray-5)",
                         "display": "none"
                        },
-                       "componentId": "TextBlock-32",
+                       "componentId": "TextBlock-31",
                        "componentName": "TextBlock",
                        "componentProps": {
                         "fontSize": "text-sm",
@@ -841,7 +797,7 @@
                        "baseStyles": {
                         "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "TextBlock-31",
+                       "componentId": "TextBlock-30",
                        "componentName": "TextBlock",
                        "componentProps": {
                         "fontSize": "text-sm",
@@ -849,11 +805,11 @@
                        }
                       }
                      ],
-                     "componentId": "ListCell-33",
+                     "componentId": "ListCell-32",
                      "componentName": "ListCell"
                     }
                    ],
-                   "componentId": "ListRow-34",
+                   "componentId": "ListRow-33",
                    "componentName": "ListRow",
                    "componentProps": {
                     "value": "{{ value }}"
@@ -875,7 +831,7 @@
                }
               }
              ],
-             "componentId": "List-36",
+             "componentId": "List-35",
              "componentName": "List",
              "componentProps": {
               "columns": [
@@ -891,45 +847,18 @@
             },
             {
              "baseStyles": {
-              "alignItems": "center",
-              "display": "flex",
-              "flexDirection": "column",
-              "gap": "8px",
-              "padding": "24px 0px",
-              "width": "100%"
+              "color": "var(--ink-gray-6)"
              },
-             "children": [
-              {
-               "baseStyles": {
-                "color": "var(--ink-gray-5)",
-                "height": "20px",
-                "width": "20px"
-               },
-               "componentId": "Icon-39",
-               "componentName": "Icon",
-               "componentProps": {
-                "icon": "lucide-inbox"
-               }
-              },
-              {
-               "baseStyles": {
-                "color": "var(--ink-gray-6)"
-               },
-               "componentId": "TextBlock-40",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-sm",
-                "text": "No line to show"
-               }
-              }
-             ],
-             "componentId": "div-41",
-             "componentName": "div",
-             "originalElement": "div",
+             "componentId": "TextBlock-38",
+             "componentName": "TextBlock",
+             "componentProps": {
+              "fontSize": "text-sm",
+              "text": "No line to show"
+             },
              "visibilityCondition": "compare.fetched && !compare.data?.rows?.filter((r) => show === 'All' || r.status === show)?.length"
             },
             {
-             "componentId": "Alert-43",
+             "componentId": "Alert-40",
              "componentName": "Alert",
              "componentProps": {
               "dismissible": false,
@@ -947,7 +876,7 @@
                    "script": "compare.reload()"
                   }
                  },
-                 "componentId": "Button-42",
+                 "componentId": "Button-39",
                  "componentName": "Button",
                  "componentProps": {
                   "label": "Try again",
@@ -962,18 +891,18 @@
              "visibilityCondition": "compare.error"
             }
            ],
-           "componentId": "div-44",
+           "componentId": "div-41",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "div-45",
+         "componentId": "div-42",
          "componentName": "div",
          "originalElement": "div",
          "visibilityCondition": "compare.data?.rows?.length"
         }
        ],
-       "componentId": "div-51",
+       "componentId": "div-46",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -981,7 +910,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-71",
+     "componentId": "div-66",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -1000,7 +929,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-03-06 00:00:02.660201",
+ "modified": "2027-03-06 00:00:03.075996",
  "name": "compare",
  "page_name": "plm-compare",
  "page_title": "Compare",

@@ -50,7 +50,6 @@ def _open_review(field):
 
 
 OPEN_CHANGES = "window.location.assign('/%s/changes')" % APP
-OPEN_DOCUMENTS = "window.location.assign('/%s/documents')" % APP
 
 
 def _page_url(path, value):
@@ -85,13 +84,14 @@ def _supplier_part():
         "This part is no longer shared with you", extra=("part",), note=REPLACED)
 
 
-def _table(source, title, items, columns, empty):
+def _table(source, title, items, columns, empty, grow=False):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
     A cell is (kind, value, argument, visibility): text, link (argument: script) or
-    badge (argument: theme).
+    badge (argument: theme). grow lets a row get taller when its cells wrap.
     """
-    return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty)
+    return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty,
+                grow=grow)
 
 
 def _cell(kind, value, argument=None, condition=None):
@@ -194,17 +194,18 @@ def _request_table():
 
 def _document_table():
     return _table(
-        "documents", "Documents", "documents.data",
+        "documents", "", "documents.data",
         [("Document", "18rem", [_cell("text", "{{ dataItem.name }} {{ dataItem.title }}")]),
          ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
          ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Checked out by", "8rem", [_cell("text", "{{ dataItem.held_by }}")]),
-         ("", "10rem", [
+         # shares the spare width with the name; where the actions do not fit, the row grows
+         ("", "minmax(0, 1fr)", [
              _cell("link", "Download", "window.open(dataItem.file, '_blank')", "dataItem.file"),
              _cell("link", "Open", _page_url("document", "dataItem.name"), "dataItem.can_open"),
              _cell("link", "Open in desk", _go("plm-document", "name"),
                    "dataItem.can_edit_on_desk")])],
-        "No document to show")
+        "No document to show", grow=True)
 
 
 def _card(title, source, value):
@@ -230,6 +231,8 @@ def _call(method, args, done, reload):
 
 
 QUEUE = ("waiting", "oldest", "queue")
+# Studio applies mobileStyles below this width.
+PHONE_WIDTH = 576
 CLOSE = "; selected.value = ''; comment.value = ''"
 
 
@@ -242,6 +245,12 @@ def _decide(decision, done, reload, eco="dataItem.name", close=CLOSE):
 
 def _reject(script):
     return "if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { %s }" % script
+
+
+def _reject_or_ask(script):
+    """On a phone the side column's comment box is far below the button: ask in a dialog."""
+    return ("if (!comment.value.trim() && window.innerWidth < %d) { asking.value = true } "
+            "else { %s }" % (PHONE_WIDTH, _reject(script)))
 
 
 def _approval_queue(reload):
@@ -308,7 +317,7 @@ def _planner_tables():
 
 ACKNOWLEDGE = _call("supplier.acknowledge", "{share: dataItem.share}", "Receipt acknowledged",
                     ("parts",))
-DOC_DATA = ("stale", "documents", "outdated", "checkouts", "unconfirmed", "unlinked", "shares")
+DOC_DATA = ("stale", "documents", "outdated", "unlinked")
 
 
 def _release_lock(reload):
@@ -321,6 +330,9 @@ def _release_lock(reload):
         % (API, "".join("; %s.reload()" % name for name in reload)))
 
 
+OPEN_SHARE = "window.location.assign('/%s/share')" % APP
+OPEN_FIRST_DOCUMENT = ("window.location.assign('/%s/document-release/' + "
+                       "encodeURIComponent(documents.data[0].name))" % APP)
 OPEN_DOCUMENT_RELEASE = ("window.location.assign('/%s/document-release/' + "
                          "encodeURIComponent(dataItem.name))" % APP)
 RELEASE_DOCUMENT = _confirm(
@@ -389,7 +401,7 @@ def _manager_tables():
     return [ready, in_review, requests, stuck]
 
 
-# Per persona key: a one-line hint, resources {name: (method, params)}, quick actions
+# Per persona key: resources {name: (method, params)}, quick actions
 # (label, script, optional visibility; the first is the solid one), number cards and card lists.
 def _supplier_table():
     """Every part shared with the supplier, the ones still to confirm first."""
@@ -408,38 +420,23 @@ def _supplier_table():
 
 
 def _doccontrol_tables():
-    part = "{{ dataItem.part_number }} rev {{ dataItem.revision }}"
-    supplier = ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")])
-    waiting = ("Waiting", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")])
     to_release = _table(
         "documents", "To release", "documents.data",
-        [("Document", "16rem", [_cell("text", "{{ dataItem.title }}")]),
-         ("Type", "8rem", [_cell("text", "{{ dataItem.doc_type }}")]),
-         ("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
-         ("Action", "11rem", [_cell("link", "Review and release", OPEN_DOCUMENT_RELEASE)])],
+        [("Document", "18rem", [_cell("link", "{{ dataItem.title }}, version {{ dataItem.version }}",
+                                      OPEN_DOCUMENT_RELEASE)]),
+         ("Part", "12rem", [_cell("text", "{{ dataItem.part }}")]),
+         ("State", "6rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
+         ("Checked in by", "10rem", [_cell("text", "{{ dataItem.checked_in_by }}")])],
         "No draft is ready to release")
     outdated = _table(
         "outdated", "Suppliers holding an older revision", "outdated.data",
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} · {{ dataItem.title }}",
                                   _open_part("current_revision"))]),
-         supplier,
-         ("Has", "8rem", [_cell("text", "{{ dataItem.shared_revision }}")]),
-         ("Action", "11rem", [_cell("link", "Share {{ dataItem.current_revision }}",
+         ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")]),
+         ("Has", "8rem", [_cell("text", "rev {{ dataItem.shared_revision }}")]),
+         ("Action", "11rem", [_cell("link", "Share rev {{ dataItem.current_revision }}",
                                     SHARE_CURRENT)])],
         "Every supplier has the current revision")
-    checkouts = _table(
-        "checkouts", "Checked-out documents", "checkouts.data",
-        [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
-                                      _go("plm-document", "name"))]),
-         ("Held by", "12rem", [_cell("text", "{{ dataItem.checked_out_by }}")]),
-         ("For", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")]),
-         ("Action", "8rem", [_cell("link", "Release lock", _release_lock(DOC_DATA))])],
-        "No document is checked out")
-    share = _go("plm-supplier-share", "name")
-    unconfirmed = _table(
-        "unconfirmed", "Waiting for supplier confirmation", "unconfirmed.data",
-        [("Part", "12rem", [_cell("link", part, share)]), supplier, waiting],
-        "Every supplier has confirmed")
     unlinked = _table(
         "unlinked", "Not linked to a part", "unlinked.data",
         [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
@@ -447,14 +444,7 @@ def _doccontrol_tables():
          ("Type", "8rem", [_cell("text", "{{ dataItem.doc_type }}")]),
          ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])],
         "Every current document is linked to a part")
-    shares = _table(
-        "shares", "All shares", "shares.data",
-        [("Part", "12rem", [_cell("link", part, share)]), supplier,
-         ("State", "9rem", [_cell("badge",
-                                  "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
-                                  "{{ dataItem.acknowledged ? 'green' : 'amber' }}")])],
-        "No part is shared with a supplier")
-    return [to_release, dict(outdated, key="row"), checkouts, unconfirmed, unlinked, shares]
+    return [to_release, dict(outdated, key="row"), unlinked]
 
 
 def _quality_tables():
@@ -482,13 +472,12 @@ def _viewer_table():
          ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", "green")]),
          ("Unit", "5rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
          ("Released", "8rem",
-          [_cell("text", "{{ String(dataItem.released_on || '').slice(0, 10) }}")])],
+          [_cell("text", "{{ dataItem.released }}")])],
         "No released part matches")
 
 
 SPECS = {
     "admin": dict(
-        hint="See what failed to reach ERPNext and retry it.",
         resources={"health": ("admin.get_health", None)},
         actions=[("Open sync log", "window.location.assign('/%s/sync-log')" % APP)],
         cards=[_card("Failed item syncs", "health", "health.data?.failed_item_syncs"),
@@ -496,7 +485,6 @@ SPECS = {
         lists=[_sync_failures()]),
     "manager": dict(
         heading="Today",
-        hint="What only you can move: releases, stuck changes and failed syncs.",
         resources={"today": ("manager.get_today", None),
                    "stuck": ("manager.get_stuck_ecos", None)},
         actions=[("Check and release", OPEN_FIRST_READY, "today.data?.ready?.length"),
@@ -509,7 +497,6 @@ SPECS = {
                _card("Failed syncs", "today", "today.data?.counts?.failed_syncs")],
         lists=_manager_tables()),
     "approver": dict(
-        hint="Review a change, then approve or reject it right here.",
         resources={"waiting": ("approver.card_waiting_for_me", None),
                    "oldest": ("approver.card_oldest_waiting_days", None),
                    "queue": ("approver.get_queue", None),
@@ -521,7 +508,6 @@ SPECS = {
         lists=[_approval_queue(QUEUE), _decided()]),
     "engineer": dict(
         heading="My work",
-        hint="Drafts, check-outs and change orders that are yours",
         resources={"work": ("engineer.get_workbench", None)},
         actions=[("New part", "window.location.assign('/%s/new-part')" % APP),
                  ("Find a part", "window.location.assign('/%s/parts')" % APP)],
@@ -530,24 +516,18 @@ SPECS = {
                _card("Change orders open", "work", "work.data?.ecos?.length")],
         lists=_engineer_tables()[0], aside=_engineer_tables()[1]),
     "doccontrol": dict(
-        hint="Release, share and keep files unlocked.",
         resources={"stale": ("doccontrol.card_stale_checkouts", None),
                    "documents": ("doccontrol.get_documents_to_release", None),
                    "outdated": ("doccontrol.get_outdated_shares", None),
-                   "checkouts": ("doccontrol.get_checkouts", None),
-                   "unconfirmed": ("doccontrol.get_unconfirmed_shares", None),
-                   "unlinked": ("doccontrol.get_unlinked_documents", None),
-                   "shares": ("doccontrol.get_shares", None)},
-        actions=[("Open documents", OPEN_DOCUMENTS),
+                   "unlinked": ("doccontrol.get_unlinked_documents", None)},
+        actions=[("Check and release", OPEN_FIRST_DOCUMENT, "documents.data?.length"),
                  _new("New document", "plm-document"),
-                 ("Share a part", "window.location.assign('/%s/share')" % APP),
-                 ("Check-outs", "window.location.assign('/%s/checkouts')" % APP)],
+                 ("Share a part", OPEN_SHARE)],
         cards=[_card("To release", "documents", "documents.data?.length"),
                _card("To re-share", "outdated", "outdated.data?.length"),
                _card("Stale check-outs", "stale", "stale.data?.value")],
         lists=_doccontrol_tables()),
     "planner": dict(
-        hint="Decide what happens to stock hit by a pending change.",
         resources={"planner": ("planner.get_planner_home", None),
                    "upcoming": ("planner.get_upcoming_releases", None)},
         actions=[("Work orders on old BOMs", OPEN_WORK_ORDERS)],
@@ -556,7 +536,6 @@ SPECS = {
                _card("Due in seven days", "planner", "planner.data?.due_this_week")],
         lists=_planner_tables()),
     "quality": dict(
-        hint="Decide quality changes and check what is released.",
         resources={"open": ("quality.card_open_quality_ecos", None),
                    "queue": ("approver.get_queue", None),
                    "summary": ("quality.get_summary", None),
@@ -568,7 +547,6 @@ SPECS = {
                *_quality_tables(),
                _decided()]),
     "supplier": dict(
-        hint="Download the files shared with you and confirm you received them.",
         resources={"parts": ("supplier.get_shared_parts", None)},
         variables=[("selected", "String", "")],
         detail=_supplier_part(),
@@ -577,7 +555,6 @@ SPECS = {
         cards=[],
         lists=[_supplier_table()]),
     "viewer": dict(
-        hint="Find a released part by number or name.",
         resources={"parts": ("viewer.search_parts", {"text": "{{ search }}"})},
         variables=[("search", "String", "")],
         search="Search by part number or title",
@@ -603,7 +580,7 @@ CREATE_PART = _once(
 
 def _found_parts():
     return _table(
-        "parts", "Parts", "parts.data",
+        "parts", "", "parts.data",
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
                                   _open_part("name"))]),
          ("Rev", "3rem", [_cell("text", "{{ dataItem.revision }}")]),
@@ -630,7 +607,7 @@ def _save_lines(lines, done=""):
 
 # A component may sit on two lines (two positions), but not by an unnoticed second tap on Add.
 ADD_LINE = (
-    "const add = () => { %s }; if (bom.data?.lines?.some((l) => l.component === dataItem.name "
+    "picking.value = false; const add = () => { %s }; if (bom.data?.lines?.some((l) => l.component === dataItem.name "
     "&& l.component_type === dataItem.component_type)) { %s } else { add() }"
     % (_save_lines(
         "[...(bom.data?.lines || []), {component_type: dataItem.component_type, "
@@ -663,7 +640,7 @@ def _bom_lines():
 
 def _components():
     return _table(
-        "components", "Add a component", "components.data",
+        "components", "Matches", "components.data",
         [("Component", "16rem", [_cell(
             "text", "{{ dataItem.name }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}")]),
          ("State", "7rem", [_cell("text", "{{ dataItem.state || 'ERPNext item' }}")]),
@@ -761,10 +738,10 @@ def _day(field, label):
     return "{{ dataItem.%s ? ' · %s ' + String(dataItem.%s).slice(0, 10) : '' }}" % (field, label, field)
 
 
-# The PLM manager's further screens: heading, hint, resources, variables and lists.
+# The PLM manager's further screens: heading, resources, variables and lists.
 MANAGER_SCREENS = {
     "stuck": dict(
-        heading="Stuck", hint="Changes waiting too long, and who else could approve them.",
+        heading="Stuck",
         resources={"stuck": ("manager.get_stuck_ecos", None),
                    "pending": ("manager.get_pending_approvals", None)},
         variables=[("selected", "String", "")],
@@ -782,13 +759,12 @@ MANAGER_SCREENS = {
                         extra=("reassign",))]),
     "schedule": dict(
         heading="Schedule",
-        hint="Every change, from submission to decision or effective date.",
         resources={"schedule": ("manager.get_schedule", None)},
         lists=[],
         variables=[("view", "String", "Table")],
         date_views="schedule"),
     "sync": dict(
-        heading="ERPNext sync", hint="Releases that did not reach ERPNext.",
+        heading="ERPNext sync",
         resources={"sync": ("manager.get_release_sync", None)},
         lists=[_listing("sync", "Failed syncs", "sync.data", "name", "{{ dataItem.name }}",
                         "{{ dataItem.sync_error }}", "Nothing failed to sync",
@@ -986,17 +962,44 @@ class _Page:
         return [comment, buttons]
 
     def review_actions(self):
-        send = [_decide(value, value, ("review",), "route.params.name", "; comment.value = ''")
-                for value in ("Approved", "Rejected")]
         return [self.button(label, variant, script,
                             visibilityCondition="review.data?.can_decide")
-                for label, variant, script in (("Reject", "subtle", _reject(send[1])),
-                                               ("Approve", "solid", send[0]))]
+                for label, variant, script in (
+                    ("Reject", "subtle", _reject_or_ask(self.review_decision("Rejected"))),
+                    ("Approve", "solid", self.review_decision("Approved")))]
+
+    def review_decision(self, value):
+        close = "; comment.value = ''; asking.value = false"
+        return _decide(value, value, ("review",), "route.params.name", close)
+
+    def reject_dialog(self):
+        comment = self.block(
+            "Textarea", {"label": "Reason (required)",
+                         "modelValue": {"$type": "variable", "name": "comment"}}, {"width": "100%"})
+        buttons = self.box(
+            [self.button("Keep reviewing", "subtle", "asking.value = false"),
+             self.button("Reject change", "subtle", _reject(self.review_decision("Rejected")))],
+            direction="row", justifyContent="flex-end", flexWrap="wrap")
+        buttons["children"][1]["componentProps"]["theme"] = "red"
+        return self.block(
+            "Dialog", {"modelValue": {"$type": "variable", "name": "asking"},
+                       "title": "Reject {{ route.params.name }}"},
+            children=[self.box([self.text("The engineer sees your reason", "text-sm", MUTED),
+                                comment, buttons], gap="16px")])
 
     def review_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
             return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
                              visibilityCondition=condition)
+
+        def badge(field, theme, label=None):
+            return self.block("Badge", {"label": label or "{{ review.data?.eco?.%s }}" % field,
+                                        "theme": theme, "variant": "subtle", "size": "lg"},
+                              visibilityCondition="review.data?.eco?.%s" % field)
+
+        def labelled(label, value):
+            return self.box([self.text(label, "text-sm", FAINT), self.text(value, "text-base", INK)],
+                            gap="2px", width="auto")
 
         failed = self.box([
             fact("Could not load this change. It may not exist, or you may not see it.",
@@ -1004,22 +1007,35 @@ class _Page:
             self.button("Try again", "outline", "review.reload()"),
         ], extra={"visibilityCondition": "review.error"})
         head = self.box([
-            fact("{{ review.data?.eco?.title }}", "review.data", "text-lg", INK),
-            fact("{{ review.data?.eco?.eco_type }} · {{ review.data?.eco?.priority }} priority · "
-                 "{{ review.data?.eco?.state }}", "review.data"),
-            fact("Effective {{ review.data?.eco?.effective_date }}",
-                 "review.data?.eco?.effective_date"),
+            self.box([
+                self.text("{{ review.data?.eco?.title }}", "text-xl", styles={"fontWeight": "600"}),
+                badge("state", "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', "
+                               "'In Approval': 'amber' })[review.data?.eco?.state] || 'gray' }}"),
+                badge("priority", "{{ review.data?.eco?.priority === 'High' ? 'red' : 'gray' }}",
+                      "{{ review.data?.eco?.priority }} priority"),
+            ], direction="row", flexWrap="wrap", alignItems="center"),
+            self.box([
+                labelled("Type", "{{ review.data?.eco?.eco_type }}"),
+                labelled("Raised by", "{{ review.data?.eco?.raised_by }}"),
+                labelled("Effective", "{{ review.data?.eco?.effective || 'On release' }}"),
+                labelled("Affected items", "{{ review.data?.items?.length }}"),
+            ], direction="row", flexWrap="wrap", gap="12px 32px"),
             fact("{{ review.data?.eco?.reason }}", "review.data?.eco?.reason", "text-base", INK),
             fact("{{ review.data?.eco?.terms }}", "review.data?.eco?.terms", color=INK),
-        ], gap="4px")
-        items = self.listing(_listing(
-            "review", "What changes", "review.data?.items", "name",
-            "{{ [dataItem.item_revision_from || dataItem.bom_from, "
-            "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}",
-            "{{ dataItem.change_description }}", "No item is affected",
-            buttons=[("Open part", "ghost", _open_part("item_revision_to"),
-                      "dataItem.item_revision_to")],
-            extra=("differences",)))
+        ], gap="12px", extra={"visibilityCondition": "review.data"})
+        items = self.listing(dict(_table(
+            "review", "What changes", "review.data?.items",
+            [("From → to", "14rem", [_cell(
+                "text", "{{ [dataItem.item_revision_from || dataItem.bom_from, "
+                        "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}")]),
+             ("Change", "14rem", [_cell("text", "{{ dataItem.change_description }}",
+                                        condition="dataItem.change_description")]),
+             ("Documents", "14rem", [_cell(
+                 "text", "{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join(', ') }}",
+                 condition="dataItem.documents?.length")]),
+             ("", "7rem", [_cell("link", "Open part", _open_part("item_revision_to"),
+                                 "dataItem.item_revision_to")])],
+            "No item is affected"), key="name"))
         table = _table(
             "review", "BOM changes, quantity per unit made",
             "review.data?.bom_rows?.filter((r) => show === 'All' || r.status === show)",
@@ -1036,10 +1052,6 @@ class _Page:
         lines = self.box([self.tabs("show", CHANGE_FILTERS),
                           self.listing(dict(table, key="key"))],
                          extra={"visibilityCondition": "review.data?.bom_rows?.length"})
-        impact = self.box([
-            self.text("Impact at submission", "text-lg", styles={"fontWeight": "600"}),
-            fact("{{ review.data?.eco?.impact_summary }}", "review.data?.eco?.impact_summary"),
-        ], extra={"visibilityCondition": "review.data?.eco?.impact_summary"})
         approvals = self.listing(_table(
             "review", "Approvals", "review.data?.approvals",
             [("Approver", "10rem", [
@@ -1054,7 +1066,33 @@ class _Page:
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}},
             {"width": "100%"}, visibilityCondition="review.data?.can_decide")
-        return [failed, head, self.split([items, lines], [impact, approvals, comment])]
+        impact = self.impact("review", "Impact at submission")
+        return [failed, head, self.split([items, lines, impact], [approvals, comment]),
+                self.reject_dialog()]
+
+    def impact(self, source, title):
+        """What the change touches, a row per item. Older changes only have the text."""
+        rows = "%s.data?.impact?.rows" % source
+        summary = "%s.data?.eco?.impact_summary" % source
+        table = _table(
+            source, title, rows,
+            [("Item", "12rem", [_cell("text", "{{ dataItem.title }}"),
+                                _cell("text", "{{ dataItem.about }}")]),
+             ("On hand", "5rem", [_cell("text", "{{ dataItem.stock }}")]),
+             ("Work orders", "8rem", [_cell("text", "{{ dataItem.work }}")]),
+             ("Purchases", "8rem", [_cell("text", "{{ dataItem.purchase }}")]),
+             ("Sales", "8rem", [_cell("text", "{{ dataItem.sales }}")])],
+            "No item in stock or on order")
+        text = lambda value, condition: self.text(
+            value, "text-sm", MUTED, styles={"whiteSpace": "pre-line"}, visibilityCondition=condition)
+        return self.box([
+            self.box([self.listing(dict(table, key="item")),
+                      text("{{ %s.data?.impact?.extra }}" % source, "%s.data?.impact?.extra" % source)],
+                     extra={"visibilityCondition": "%s?.length" % rows}),
+            self.box([self.text(title, "text-lg", styles={"fontWeight": "600"}),
+                      text("{{ %s }}" % summary, summary)],
+                     extra={"visibilityCondition": "%s && !%s?.length" % (summary, rows)}),
+        ], extra={"visibilityCondition": summary})
 
     def alert(self, title, theme, condition, actions=()):
         slots = {"actions": {"slotName": "actions", "slotContent": list(actions)}} if actions else {}
@@ -1139,17 +1177,28 @@ class _Page:
                                   visibilityCondition="!saving"),
                       self.button("Cancel", "ghost", "line_id.value = ''")], direction="row"),
         ], extra={"visibilityCondition": "line_id"})
-        add = self.listing(_components())
-        add["children"][1:1] = [
-            self.field("TextInput", "search", placeholder="Search parts to add", size="lg"),
-            self.field("TextInput", "add_qty", label="Quantity to add", type="number", size="lg")]
-        add["visibilityCondition"] = EDITABLE
         copy = self.box(
             [self.button("Copy previous BOM", "outline", COPY_BOM)], direction="row",
             extra={"blockName": "copy-bom", "visibilityCondition":
                    "part.data?.can_raise_change && bom.fetched && !bom.data?.name "
                    "&& bom.data?.previous"})
-        return [head, locked, copy, self.listing(_bom_lines()), quantity, add]
+        add = self.box(
+            [self.button("Add component", "subtle", "search.value = ''; picking.value = true",
+                         visibilityCondition=EDITABLE)], direction="row")
+        return [head, locked, copy, self.listing(_bom_lines()), quantity, add,
+                self.component_picker()]
+
+    def component_picker(self):
+        """A dialog that lists components once something is typed."""
+        fields = [
+            self.field("TextInput", "search", placeholder="Search parts to add", size="lg"),
+            self.field("TextInput", "add_qty", label="Quantity to add", type="number", size="lg")]
+        results = self.box([self.listing(_components())],
+                           extra={"visibilityCondition": "search.trim()"})
+        return self.block(
+            "Dialog", {"modelValue": {"$type": "variable", "name": "picking"},
+                       "title": "Add a component", "size": "2xl"},
+            children=[self.box([*fields, results], gap="12px")])
 
     def document_header(self):
         take = self.button("Check out", "solid", _document_call("check_out"),
@@ -1172,15 +1221,16 @@ class _Page:
         upload = self.block("CheckInFile", {"document": "{{ route.params.name }}"},
                             {"width": "100%"}, isCustomVueComponent=True,
                             visibilityCondition="document.data?.can_check_in")
-        versions = self.listing(_table(
+        versions = self.listing(dict(_table(
             "document", "Versions", "document.data?.versions",
-            [("Version", "5rem", [_cell("text", "{{ dataItem.version }}")]),
+            [("Version", "5rem", [_cell("text", "v{{ dataItem.version }}")]),
              ("Comment", "16rem", [_cell("text", "{{ dataItem.comment }}")]),
-             ("By", "12rem", [_cell("text", "{{ dataItem.checked_in_by }}")]),
-             ("", "6rem", [_cell(
+             ("By", "10rem", [_cell("text", "{{ dataItem.by }}")]),
+             ("Date", "6rem", [_cell("text", "{{ dataItem.date }}")]),
+             ("", "7rem", [_cell(
                  "link", "Download",
                  "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file")])],
-            "Nothing was checked in yet"))
+            "Nothing was checked in yet"), stretch=1))  # the comment takes the spare width
         failed = self.load_error(
             "document", "Could not load this document. It may not exist, or you may not see it.")
         return [failed, head, held, upload, versions]
@@ -1258,8 +1308,8 @@ class _Page:
                               visibilityCondition="change.data?.rejection")
         why = self.box([
             fact("{{ change.data?.eco?.reason }}", "change.data?.eco?.reason", "text-base", INK),
-            fact("{{ change.data?.eco?.impact_summary }}", "change.data?.eco?.impact_summary"),
         ], gap="4px")
+        impact = self.impact("change", "Impact")
         items = self.listing(_table(
             "change", "What changes", "change.data?.items",
             [("Change", "16rem", [_cell(
@@ -1280,7 +1330,7 @@ class _Page:
             "Not submitted yet"))
         for listing in (items, approvals):  # one message is enough when the change does not load
             listing["visibilityCondition"] = "!change.error"
-        return [failed, head, steps, waiting, rejected, why, items, approvals]
+        return [failed, head, steps, waiting, rejected, why, impact, items, approvals]
 
     def request_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -1322,14 +1372,6 @@ class _Page:
                             visibilityCondition=_can(action))
                 for action, variant in (("Return to Draft", "outline"),
                                         ("Submit for Review", "solid"), ("Approve", "solid"))]
-
-    def differences(self):
-        """Document differences of one affected item."""
-        return [
-            self.text("{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join('\\n') }}",
-                      "text-sm", MUTED, styles={"whiteSpace": "pre-line"},
-                      visibilityCondition="dataItem.documents?.length"),
-        ]
 
     def part(self):
         """Files with type and size, then the confirmation at the bottom."""
@@ -1456,7 +1498,6 @@ class _Page:
         return [failed, columns]
 
     def compare_body(self):
-        back = self.box([self.button("Back", "ghost", "window.history.back()")], direction="row")
         failed = self.load_error(
             "compare", "Could not load this comparison. You may not see one of the revisions.")
         head = self.text("{{ compare.data?.heading }}", "text-lg",
@@ -1481,7 +1522,7 @@ class _Page:
         lines = self.box([self.tabs("show", CHANGE_FILTERS),
                           self.listing(dict(table, key="component"))],
                          extra={"visibilityCondition": "compare.data?.rows?.length"})
-        return [back, failed, head, missing, model, lines]
+        return [failed, head, missing, model, lines]
 
     def release_button(self, **extra):
         """Shown until the change has left the way to release, disabled while something stops it."""
@@ -1665,8 +1706,6 @@ class _Page:
             parts.append(self.text(text, "text-sm", color, visibilityCondition=condition))
         if extra and extra[0] == "files":
             parts.append(self.files())
-        if extra and extra[0] == "differences":
-            parts.extend(self.differences())
         if extra and extra[0] == "part":
             parts.extend(self.part())
         if spec["buttons"]:
@@ -1701,7 +1740,9 @@ class _Page:
                       for label, _, _ in spec["columns"]],
             mobileStyles={"display": "none"})
         row = self.block(
-            "ListRow", {"value": "{{ value }}"}, {"padding": "0px 8px", "minHeight": "40px"},
+            "ListRow", {"value": "{{ value }}"},
+            {"padding": "0px 8px", "minHeight": "40px",
+             **({"height": "auto"} if spec.get("grow") else {})},
             children=[self.list_cell(i, *column) for i, column in enumerate(spec["columns"])],
             mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
                           "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
@@ -1709,7 +1750,8 @@ class _Page:
         rows = self.block(
             "ListRows", {"items": "{{ %s || [] }}" % spec["items"], "rowKey": spec["key"]},
             componentSlots={"default": {"slotName": "default", "slotContent": [_as_item(row)]}})
-        tracks = ["minmax(0, 1fr)"] + [width for _, width, _ in spec["columns"][1:]]
+        tracks = [width for _, width, _ in spec["columns"]]
+        tracks[spec.get("stretch", 0)] = "minmax(0, 1fr)"
         return self.block("List", {"columns": tracks, "rowHeight": 40}, {"width": "100%"},
                           [header, rows], visibilityCondition="%s?.length" % spec["items"])
 
@@ -1777,8 +1819,9 @@ class _Page:
         else:
             body = [self.repeater(items, spec["key"], self.card(spec),
                                   visibilityCondition="%s?.length" % items)]
+        heading = [self.text(spec["title"], "text-lg", styles={"fontWeight": "600"})] if spec["title"] else []
         return self.box([
-            self.text(spec["title"], "text-lg", styles={"fontWeight": "600"}),
+            *heading,
             self.block("Spinner", styles={"width": "16px", "height": "16px", "color": FAINT},
                        visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
             *body,
@@ -1787,10 +1830,7 @@ class _Page:
         ])
 
     def empty_state(self, message, condition):
-        icon = self.block("Icon", {"icon": "lucide-inbox"},
-                          {"width": "20px", "height": "20px", "color": FAINT})
-        return self.box([icon, self.text(message, "text-sm", MUTED)], alignItems="center",
-                        padding="24px 0px", extra={"visibilityCondition": condition})
+        return self.text(message, "text-sm", MUTED, visibilityCondition=condition)
 
     def list_error(self, source):
         retry = self.button("Try again", "outline", "%s.reload()" % source)
@@ -1848,9 +1888,9 @@ class _Page:
             body.append(self.split(lists, [self.listing(item) for item in spec["aside"]]))
         else:
             body.extend(lists)
-        return self.shell(key, spec.get("heading", heading), spec["hint"], body, actions)
+        return self.shell(key, spec.get("heading", heading), body, actions)
 
-    def shell(self, current, heading, hint, body, actions=(), title=None):
+    def shell(self, current, heading, body, actions=(), title=None):
         """Side bar, then the page header with the page's actions above the body."""
         narrow = {"mobileStyles": {"padding": "16px 12px"}}
         title = title or self.text(heading, "text-xl", styles={"fontWeight": "600"})
@@ -1861,7 +1901,6 @@ class _Page:
                            direction="row", flexWrap="wrap", justifyContent="flex-end",
                            width="auto", margin="0 0 0 auto")
         header = [title, buttons]
-        body = [self.text(hint, "text-sm", MUTED), *body]
         main = [
             self.block("header", children=header, mobileStyles={"padding": "8px 12px"}, styles={
                 "display": "flex", "flexDirection": "row", "justifyContent": "space-between",
@@ -1871,7 +1910,7 @@ class _Page:
                 "flexShrink": 0, "flexWrap": "wrap",
                 "padding": "8px 20px", "borderStyle": "solid", "borderWidth": "0px 0px 1px 0px",
                 "borderColor": "var(--outline-gray-1)"}),
-            self.box(body, gap="24px", extra=narrow, maxWidth="1200px", margin="0 auto",
+            self.box(body, gap="24px", extra=dict(narrow, blockName="content"), maxWidth="1200px", margin="0 auto",
                      padding="24px 20px 48px", flexShrink=0),
         ]
         children = [
@@ -1901,8 +1940,7 @@ def _page_record(who):
 def _part_record():
     page = _Page()
     crumbs, actions = page.part_header()
-    blocks = page.shell("part", "Part", "One revision: what it is made of, its files and where it "
-                        "is used.", page.part_body(), actions, crumbs)
+    blocks = page.shell("part", "Part", page.part_body(), actions, crumbs)
     return _record(
         "Part", "plm-part", "/part/:name", blocks,
         {"part": ("engineer.get_part", {"name": "{{ route.params.name }}"}),
@@ -1912,8 +1950,8 @@ def _part_record():
 
 def _compare_record():
     page = _Page()
-    blocks = page.shell("part", "Compare BOM", "A revision against the one before it.",
-                        page.compare_body())
+    crumbs = page.crumbs(PARTS_CRUMB, _part_crumb("route.params.name"), ("'Compare BOM'", "route.path"))
+    blocks = page.shell("part", "Compare BOM", page.compare_body(), title=crumbs)
     return _record(
         "Compare", "plm-compare", "/compare/:name", blocks,
         {"compare": ("engineer.get_compare", {"item_revision": "{{ route.params.name }}"})},
@@ -1922,7 +1960,7 @@ def _compare_record():
 
 def _release_record():
     page = _Page()
-    blocks = page.shell("manager", "Release", "Read this before it goes to ERPNext.",
+    blocks = page.shell("manager", "Release",
                         page.release_body(), page.release_actions(),
                         title=page.crumbs(("'Today'", "'/manager'"), ("'Release ' + route.params.name", "route.path")))
     return _record(
@@ -1932,18 +1970,19 @@ def _release_record():
 
 def _review_record():
     page = _Page()
-    blocks = page.shell("approver", "Review", "What changes, who has decided, and your decision.",
+    blocks = page.shell("approver", "Review",
                         page.review_body(), page.review_actions(),
                         title=page.crumbs(("'To review'", "'/approver'"), ("route.params.name", "route.path")))
     return _record(
         "Review", "plm-review", "/review/:name", blocks,
         {"review": ("approver.get_eco_review", {"eco": "{{ route.params.name }}"})},
-        [("comment", "String", ""), ("show", "String", CHANGE_FILTERS[0])])
+        [("comment", "String", ""), ("show", "String", CHANGE_FILTERS[0]),
+         ("asking", "Boolean", "false")])
 
 
 def _request_record():
     page = _Page()
-    blocks = page.shell("manager", "Change request", "What is asked for, and your decision.",
+    blocks = page.shell("manager", "Change request",
                         page.request_body(), page.request_actions(),
                         title=page.crumbs(("'Today'", "'/manager'"), ("'Change request'", "route.path")))
     return _record(
@@ -1956,7 +1995,7 @@ def _document_release_record():
     page = _Page()
     release = page.button("Release", "solid", RELEASE_DOCUMENT,
                           visibilityCondition="subject.data?.state === 'Draft'")
-    blocks = page.shell("doccontrol", "Release document", "Check the file before it is released.",
+    blocks = page.shell("doccontrol", "Release document",
                         page.document_release_body(), [release],
                         title=page.crumbs(("'Documents'", "'/doccontrol'"), ("'Release document'", "route.path")))
     return _record(
@@ -1969,7 +2008,6 @@ def _share_record():
     page = _Page()
     share = page.button("Share", "solid", SHARE_PART)
     blocks = page.shell("doccontrol", "Share a part",
-                        "Only Released documents marked visible to suppliers go out.",
                         page.share_body(), [share],
                         title=page.crumbs(("'Documents'", "'/doccontrol'"), ("'Share a part'", "route.path")))
     return _record(
@@ -1989,15 +2027,33 @@ def _checkouts_record():
          ("For", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")]),
          ("Action", "8rem", [_cell("link", "Release lock", _release_lock(("checkouts",)))])],
         "No document is checked out")
-    blocks = page.shell("checkouts", "Check-outs", "Unlock only when the holder cannot.",
+    blocks = page.shell("checkouts", "Check-outs",
                         [page.listing(table)])
     return _record("Checkouts", "plm-checkouts", "/checkouts", blocks,
                    {"checkouts": ("doccontrol.get_checkouts", None)}, [])
 
 
+def _shares_record():
+    page = _Page()
+    table = _table(
+        "shares", "All shares", "shares.data",
+        [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
+                                  _go("plm-supplier-share", "name"))]),
+         ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")]),
+         ("Shared", "8rem", [_cell("text", "{{ dataItem.shared }}")]),
+         ("State", "9rem", [_cell("badge",
+                                  "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
+                                  "{{ dataItem.acknowledged ? 'green' : 'amber' }}")])],
+        "No part is shared with a supplier")
+    blocks = page.shell("shares", "Shares", [page.listing(table)],
+                        [page.button("Share a part", "solid", OPEN_SHARE)])
+    return _record("Shares", "plm-shares", "/shares", blocks,
+                   {"shares": ("doccontrol.get_shares", None)}, [])
+
+
 def _impact_record():
     page = _Page()
-    blocks = page.shell("planner", "Impact", "Stock and production hit by one pending change.",
+    blocks = page.shell("planner", "Impact",
                         page.impact_body(),
                         title=page.crumbs(("'Changes'", "'/planner'"), ("route.params.name + ' impact'", "route.path")))
     return _record(
@@ -2007,7 +2063,7 @@ def _impact_record():
 
 def _work_orders_record():
     page = _Page()
-    blocks = page.shell("work-orders", "Work orders", "Nothing is changed for you.",
+    blocks = page.shell("work-orders", "Work orders",
                         page.work_orders_body(),
                         title=page.crumbs(("'Changes'", "'/planner'"), ("'Work Orders'", "route.path")))
     return _record("Work orders", "plm-work-orders", "/work-orders", blocks,
@@ -2017,7 +2073,7 @@ def _work_orders_record():
 def _new_change_record():
     page = _Page()
     crumbs, actions = page.new_change_header()
-    blocks = page.shell("engineer", "Raise change", "Say what has to change and why.",
+    blocks = page.shell("engineer", "Raise change",
                         page.new_change_body(), actions, crumbs)
     return _record(
         "New change", "plm-new-change", "/new-change/:name", blocks,
@@ -2030,7 +2086,7 @@ def _parts_record():
     page = _Page()
     search = page.field("TextInput", "search", placeholder="Search by part number or title",
                         size="lg")
-    blocks = page.shell("plm-item-revision", "Parts", "Search by number or title, drafts included.",
+    blocks = page.shell("plm-item-revision", "Parts",
                         [search, page.listing(_found_parts())])
     return _record(
         "Parts", "plm-parts", "/parts", blocks,
@@ -2040,7 +2096,7 @@ def _parts_record():
 def _new_part_record():
     page = _Page()
     crumbs, actions = page.new_part_header()
-    blocks = page.shell("engineer", "New part", "It starts as a Draft, revision A.",
+    blocks = page.shell("engineer", "New part",
                         page.new_part_body(), actions, crumbs)
     return _record(
         "New part", "plm-new-part", "/new-part", blocks,
@@ -2054,7 +2110,7 @@ def _bom_editor_record():
     crumbs = page.crumbs(PARTS_CRUMB,
                          _part_crumb("part.data?.part?.part_number || route.params.name"),
                          ("'BOM'", "route.path"))
-    blocks = page.shell("engineer", "Edit BOM", "Each change is saved as you make it.",
+    blocks = page.shell("engineer", "Edit BOM",
                         page.bom_editor_body(), title=crumbs)
     return _record(
         "BOM editor", "plm-bom-editor", "/bom/:name", blocks,
@@ -2063,13 +2119,13 @@ def _bom_editor_record():
          "components": ("engineer.search_components", {
              "text": "{{ search }}", "item_revision": "{{ route.params.name }}"})},
         [("search", "String", ""), ("add_qty", "String", "1"), ("line_id", "String", ""),
-         ("line_qty", "String", ""), ("saving", "String", "")])
+         ("line_qty", "String", ""), ("saving", "String", ""), ("picking", "Boolean", "false")])
 
 
 def _document_record():
     page = _Page()
     crumbs, actions = page.document_header()
-    blocks = page.shell("engineer", "Check-in", "Check a document out, change it, check it in.",
+    blocks = page.shell("engineer", "Check-in",
                         page.document_body(), actions, crumbs)
     return _record(
         "Document check-in", "plm-document-check-in", "/document/:name", blocks,
@@ -2079,7 +2135,7 @@ def _document_record():
 def _edit_part_record():
     page = _Page()
     crumbs, actions = page.edit_part_header()
-    blocks = page.shell("engineer", "Edit part", "Only a Draft revision can be changed.",
+    blocks = page.shell("engineer", "Edit part",
                         page.edit_part_body(), actions, crumbs)
     return _record("Edit part", "plm-edit-part", "/edit-part/:name", blocks, {}, [])
 
@@ -2087,7 +2143,7 @@ def _edit_part_record():
 def _add_document_record():
     page = _Page()
     crumbs, actions = page.add_document_header()
-    blocks = page.shell("engineer", "Add document", "Then upload its file and check it in.",
+    blocks = page.shell("engineer", "Add document",
                         page.add_document_body(), actions, crumbs)
     return _record(
         "Add document", "plm-add-document", "/add-document/:name", blocks, {},
@@ -2098,7 +2154,7 @@ def _add_document_record():
 def _change_record():
     page = _Page()
     crumbs, actions = page.change_header()
-    blocks = page.shell("engineer", "Change", "Where it is and who has decided.",
+    blocks = page.shell("engineer", "Change",
                         page.change_body(), actions, crumbs)
     return _record(
         "Change", "plm-change", "/change/:name", blocks,
@@ -2107,8 +2163,7 @@ def _change_record():
 
 def _changes_record():
     page = _Page()
-    blocks = page.shell("plm-eco", "Changes", "The change orders and requests you may read, "
-                        "the most recently changed first.",
+    blocks = page.shell("plm-eco", "Changes",
                         [page.listing(_change_table()), page.listing(_request_table())])
     return _record("Changes", "plm-changes", "/changes", blocks,
                    {"changes": ("common.get_changes", None),
@@ -2117,8 +2172,7 @@ def _changes_record():
 
 def _documents_record():
     page = _Page()
-    blocks = page.shell("plm-document", "Documents", "The documents you may read, "
-                        "the most recently changed first.", [page.listing(_document_table())])
+    blocks = page.shell("plm-document", "Documents", [page.listing(_document_table())])
     return _record("Documents", "plm-documents", "/documents", blocks,
                    {"documents": ("common.get_library_documents", None)}, [])
 
@@ -2136,7 +2190,7 @@ def _sync_log_record():
          ("When", "9rem", [_cell("text", "{{ dataItem.when }}")]),
          ("Message", "20rem", [_cell("text", "{{ dataItem.message }}")])],
         "Nothing has been sent to ERPNext yet")
-    blocks = page.shell("admin", "Sync log", "The latest 200 attempts to reach ERPNext.",
+    blocks = page.shell("admin", "Sync log",
                         [page.listing(table)])
     return _record("Sync log", "plm-sync-log", "/sync-log", blocks,
                    {"log": ("admin.get_sync_log", None)}, [])
@@ -2148,7 +2202,7 @@ def _manager_record(key, spec):
     if spec.get("date_views"):
         body.extend(page.date_views(spec["date_views"]))
     crumbs = page.crumbs(("'Today'", "'/manager'"), ("'%s'" % spec["heading"], "route.path"))
-    blocks = page.shell(key, spec["heading"], spec["hint"], body, title=crumbs)
+    blocks = page.shell(key, spec["heading"], body, title=crumbs)
     return _record(spec["heading"].replace("ERPNext ", ""), "plm-" + key, "/" + key, blocks,
                    spec["resources"], spec.get("variables", []))
 
@@ -2243,7 +2297,7 @@ def files():
             _part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
             _request_record(), _document_release_record(),
-            _share_record(), _checkouts_record(),
+            _share_record(), _checkouts_record(), _shares_record(),
             _impact_record(), _work_orders_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
             _compare_record(), _changes_record(), _sync_log_record(), _documents_record()] + [
