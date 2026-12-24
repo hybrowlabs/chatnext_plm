@@ -79,7 +79,7 @@ def collect_impact(eco):
 
 	all_codes = list({*codes, *(c for v in components.values() for c in v)})
 	bins = (
-		frappe.get_all("Bin", filters={"item_code": ["in", all_codes]}, fields=["item_code", "actual_qty"])
+		frappe.get_all("Bin", filters={"item_code": ["in", all_codes]}, fields=["item_code", "warehouse", "actual_qty"])
 		if all_codes
 		else []
 	)

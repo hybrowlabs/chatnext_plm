@@ -18,8 +18,9 @@ class TestManagerApi(ECOControllerCase):
         })
         self.revisions(("P-A", "Released"), ("P-B", "Draft"))
 
-    def preview(self, **values):
+    def preview(self, effective_date=None, **values):
         doc = self.eco(**values)
+        doc.effective_date = effective_date
         doc.check_permission = lambda ptype: None
         doc.title = "Thicker plate"
         self.frappe.get_doc = lambda doctype, name: doc
@@ -30,6 +31,30 @@ class TestManagerApi(ECOControllerCase):
         self.assertEqual([(c["name"], c["now"], c["after"]) for c in result["changes"]],
                          [("P-B", "Draft", "Released"), ("P-A", "Released", "Obsolete")])
         self.assertTrue(result["can_release"], result["blockers"])
+
+    def test_a_released_change_keeps_what_it_changed_and_shows_the_sync(self):
+        doc = self.eco(state="Approved")
+        doc.state = "Released"
+        doc.save()
+        doc.check_permission, doc.title = (lambda ptype: None), "t"
+        self.frappe.tables["PLM Item Revision"][1].update(sync_status="Failed", sync_error="No UOM")
+        result = self.api.get_release_preview(doc.name)
+        self.assertEqual(
+            [(c["name"], c["now"], c["after"], c["sync_status"]) for c in result["changes"]],
+            [("P-B", "Draft", "Released", "Failed"), ("P-A", "Released", "Obsolete", None)])
+        self.assertEqual(result["changes"][0]["sync_error"], "No UOM")
+
+    def test_a_change_released_without_a_record_still_lists_its_records(self):
+        self.revisions(("P-A", "Obsolete"), ("P-B", "Released"))
+        self.frappe.tables["PLM Item Revision"][1]["eco"] = "ECO-1"
+        result = self.preview(state="Released")
+        self.assertEqual([(c["name"], c["now"], c["after"]) for c in result["changes"]],
+                         [("P-B", "", "Released"), ("P-A", "", "Obsolete")])
+
+    def test_preview_flags_a_release_before_the_effective_date(self):
+        self.assertEqual(self.preview(effective_date="2099-01-04")["early_for"], "2099-01-04")
+        for date in (None, "2000-01-04"):
+            self.assertIsNone(self.preview(effective_date=date)["early_for"])
 
     def test_preview_says_what_stops_the_release(self):
         result = self.preview(state="In Approval", decision="Pending")

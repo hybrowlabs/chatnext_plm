@@ -41,12 +41,14 @@ class PLMECO(Document):
 		if not before:
 			self.approvals = []
 			self.released_on = None
+			self.release_changes = None
 			self.submitted_on = None
 			self.impact_summary = None
 			self.impact_json = None
 			return
 		# Written by submission, refresh_impact and release, never by a save payload.
 		self.released_on = before.released_on
+		self.release_changes = before.get("release_changes")
 		self.submitted_on = before.get("submitted_on")
 		self.impact_summary = before.impact_summary
 		self.impact_json = before.get("impact_json")
@@ -240,6 +242,8 @@ class PLMECO(Document):
 		if plan["errors"]:
 			frappe.throw("<br>".join(plan["errors"]), title=_("Cannot release"))
 		self.released_on = now_datetime()
+		# Read before anything is written: afterwards the plan is empty and old states are gone.
+		self.release_changes = json.dumps(eco_release.planned_changes(plan, frappe.db.get_value))
 
 	def on_trash(self):
 		if self.state != eco_logic.DRAFT:
