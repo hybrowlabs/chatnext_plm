@@ -1026,6 +1026,8 @@ class _Page:
         return copy
 
     def popover(self, name, trigger, items, everywhere=False):
+        for item in items:
+            item.setdefault("baseStyles", {}).update(width="100%", justifyContent="flex-start")
         menu = self.box(items, gap="4px", padding="8px", width="14rem",
                         backgroundColor="var(--surface-base)", borderStyle="solid",
                         borderWidth="1px", borderColor="var(--outline-gray-2)",
@@ -1067,8 +1069,6 @@ class _Page:
         """The header actions that are not the main one; on phones unless everywhere."""
         trigger = self.block("Button", {"icon": "lucide-ellipsis", "variant": "ghost",
                                         "label": "More actions"})
-        for action in actions:
-            action.setdefault("baseStyles", {})["width"] = "100%"
         menu = self.popover("more", trigger, actions, everywhere)
         return _shown_with_any(menu, actions)
 
@@ -2379,7 +2379,10 @@ def _notifications_record():
         "Mark all as read", "outline", _call("common.mark_notifications_read", "{}",
                                              "All marked as read", ("messages",)),
         visibilityCondition="messages.data?.some((m) => m.unread)")
-    blocks = page.shell("notifications", "Notifications", [page.listing(table)], [done])
+    # As the only action it would sit alone in a phone's menu, so there it is above the list.
+    above = page.phone_only(page.copied(done, alignSelf="flex-end"))
+    done["mobileStyles"] = {"display": "none"}
+    blocks = page.shell("notifications", "Notifications", [above, page.listing(table)], [done])
     return _record("Notifications", "plm-notifications", "/notifications", blocks,
                    {"messages": ("common.get_notifications", None)}, [])
 
