@@ -11,6 +11,7 @@ makes the sync idempotent and testable without a site (docs/03 sections 3, 4).
 
 import math
 
+from chatnext_plm.logic.bom_types import is_manufacturing
 from chatnext_plm.logic.bom import BOMCycleError
 
 SYNC_STATUSES = ("Not Synced", "Queued", "Synced", "Failed")
@@ -101,10 +102,11 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
 
     ``resolve_item(component)`` returns an Item code or ``None``. If a BOM is
     already linked (``existing_bom``) the plan is ``noop`` so retries are safe.
-    The previous PLM-created BOM is deactivated unless open Work Orders use it,
-    in which case only its default flag moves (docs/03 section 4). Lines follow
-    ``sequence``; with ``scrap_sync_mode`` "Adjust Qty" the quantity includes scrap, rounded up
-    where ``whole_number(uom, item_code)`` says the unit takes no fractions.
+    Only a Manufacturing BOM becomes the default. ``previous_bom`` is the BOM of the
+    same type that this one replaces. The previous PLM-created BOM is deactivated unless open Work Orders use it,
+    in which case only its default flag moves (docs/03 section 4).
+    Lines follow ``sequence``; with ``scrap_sync_mode`` "Adjust Qty" the quantity includes
+    scrap, rounded up where ``whole_number(uom, item_code)`` says the unit takes no fractions.
     """
     if plm_bom.get("state") != "Released":
         return {"action": "blocked", "payload": None, "previous": None,
@@ -146,7 +148,8 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
                 "errors": ["BOM has no lines."]}
     payload = {
         "item": parent_item, "quantity": float(plm_bom.get("quantity", 1) or 1),
-        "is_active": 1, "is_default": 1, "items": items,
+        "is_active": 1, "is_default": int(is_manufacturing(plm_bom.get("bom_type"))),
+        "items": items,
         "plm_bom": plm_bom["name"], "plm_revision_label": plm_bom.get("revision"),
     }
     previous = None

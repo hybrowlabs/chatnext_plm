@@ -50,7 +50,7 @@ Child `PLM Document Link`: document (→ PLM Document), usage (Select: Primary, 
 
 ## PLM BOM
 
-Naming: `BOM-{item_revision}` (the revision name already carries part number and revision).
+Naming: `BOM-{item_revision}-{type code}`, with `MFG` or `ENG` (the revision name already carries part number and revision). BOMs named before the type code keep their names. A revision holds at most one BOM of each type, and the type cannot be changed afterwards. There is no plant field.
 
 | Field | Type | Notes |
 |---|---|---|
