@@ -5,13 +5,13 @@ import unittest
 
 from chatnext_plm.logic import persona
 from tests.test_part_page import page_of
-from tests.test_studio_app import blocks, scripts
+from tests.test_studio_app import blocks, scripts, sources
 
 OPEN = "'/plm/review/' + encodeURIComponent(dataItem.%s)"
 
 
 def repeaters(page):
-    return " ".join(b["componentProps"]["data"] for b in blocks(page) if b["componentName"] == "Repeater")
+    return " ".join(sources(blocks(page)))
 
 
 class TestReviewPage(unittest.TestCase):
@@ -58,7 +58,7 @@ class TestReviewersHome(unittest.TestCase):
             page = page_of(persona.BY_KEY[key].home_page)
             found = " ".join(scripts(page))
             self.assertIn(OPEN % "name", found, key)
-            self.assertIn(OPEN % "eco", found, key)
+            self.assertIn("'/plm/review/' + encodeURIComponent(item.eco)", found, key)  # a table row
             self.assertIn("decided.data", repeaters(page), key)
             for script in scripts(page):
                 if "approver.decide" in script:

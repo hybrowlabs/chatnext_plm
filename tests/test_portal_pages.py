@@ -35,7 +35,7 @@ class TestPhoneLayout(unittest.TestCase):
         for page in pages().values():
             for table in named(page, "List"):
                 header, rows = table["children"]
-                row, = rows["children"]
+                row, = rows["componentSlots"]["default"]["slotContent"]
                 self.assertEqual(header["mobileStyles"]["display"], "none", page["page_name"])
                 self.assertEqual((row["mobileStyles"]["display"], row["mobileStyles"]["flexWrap"]),
                                  ("flex", "wrap"), page["page_name"])
@@ -46,14 +46,21 @@ class TestPhoneLayout(unittest.TestCase):
         for table in tables:
             header, rows = table["children"]
             self.assertEqual((header["componentName"], rows["componentName"]),
-                             ("ListHeader", "Repeater"))
-            row, = rows["children"]
+                             ("ListHeader", "ListRows"))
+            row, = rows["componentSlots"]["default"]["slotContent"]
             tracks = table["componentProps"]["columns"]
             self.assertEqual(tracks[0], "minmax(0, 1fr)")
             self.assertEqual(row["componentName"], "ListRow")
             self.assertEqual(len(tracks), len(header["children"]))
             self.assertEqual(len(tracks), len(row["children"]))
             self.assertEqual({c["componentName"] for c in row["children"]}, {"ListCell"})
+            # ListRows calls the row `item`; `dataItem` is only a Repeater's.
+            self.assertNotIn("dataItem", str(row))
+
+    def test_list_states_use_the_built_in_components(self):
+        page = page_of("admin")
+        self.assertTrue(named(page, "Spinner"))
+        self.assertTrue([a for a in named(page, "Alert") if a["componentProps"]["theme"] == "red"])
 
     def test_every_page_tightens_its_gutters_on_a_phone(self):
         for page in pages().values():
@@ -98,7 +105,7 @@ class TestDocumentControllerHome(unittest.TestCase):
 
     def test_shares_the_current_revision_with_a_supplier_left_behind(self):
         self.assertIn("chatnext_plm.api.doccontrol.share'", self.scripts)
-        self.assertIn("item_revision: dataItem.current_revision, user: dataItem.user", self.scripts)
+        self.assertIn("item_revision: item.current_revision, user: item.user", self.scripts)
 
     def test_lists_every_share_with_its_confirmation(self):
         self.assertIn("chatnext_plm.api.doccontrol.get_shares",
@@ -158,7 +165,7 @@ class TestSupplierHome(unittest.TestCase):
         (table,) = named(page, "List")
         heads = [c["children"][0]["componentProps"]["text"] for c in table["children"][0]["children"]]
         self.assertEqual(heads, ["Part", "Rev", "State", "Shared"])
-        self.assertIn("a.acknowledged - b.acknowledged", table["children"][1]["componentProps"]["data"])
+        self.assertIn("a.acknowledged - b.acknowledged", table["children"][1]["componentProps"]["items"])
         self.assertIn("selected.value = parts.data?.find((p) => !p.acknowledged).name", scripts(page))
 
 
@@ -168,7 +175,7 @@ class TestSupplierPartScreen(unittest.TestCase):
 
     def test_a_row_opens_the_part_and_back_returns(self):
         found = scripts(self.page)
-        self.assertIn("selected.value = dataItem.name", found)
+        self.assertIn("selected.value = item.name", found)
         self.assertIn("selected.value = ''", found)
         conditions = [b.get("visibilityCondition") for b in blocks(self.page)]
         self.assertIn("selected", conditions)
@@ -197,11 +204,11 @@ class TestCardText(unittest.TestCase):
         return [b["componentProps"]["text"] for b in named(page_of(key), "TextBlock")]
 
     def test_release_dates_are_shown_without_the_time(self):
-        for key in ("supplier", "viewer"):
+        for key, row in (("supplier", "dataItem"), ("viewer", "item")):  # cards, then a table
             shown = [t for t in self.texts(key) if "released_on" in t]
             self.assertTrue(shown, key)
             for text in shown:
-                self.assertIn("String(dataItem.released_on || '').slice(0, 10)", text, key)
+                self.assertIn("String(%s.released_on || '').slice(0, 10)" % row, text, key)
 
 
 class TestRevisionNotice(FrappeTest):
