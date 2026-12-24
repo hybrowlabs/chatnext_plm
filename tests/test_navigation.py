@@ -32,8 +32,8 @@ class TestNavigationOnThePages(unittest.TestCase):
                 current = {k: "manager" for k in ("release", "stuck", "schedule", "sync")}
                 current["review"] = "approver"
                 current.update({"change": "engineer", "new-change": "engineer", "changes": "plm-eco",
-                                "parts": "plm-item-revision", "new-part": "engineer", "bom": "engineer", "sync-log": "admin",
-                                "documents": "plm-document"})
+                                "parts": "plm-item-revision", "new-part": "engineer", "bom": "engineer",
+                                "document": "engineer", "documents": "plm-document", "sync-log": "admin"})
                 current = current.get(key, key)
                 self.assertIn("=== '%s'" % current, button["componentProps"]["variant"])
                 self.assertIn("Sign out", [b.get("componentProps", {}).get("label") for b in found])
