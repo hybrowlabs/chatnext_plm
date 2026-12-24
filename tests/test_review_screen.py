@@ -71,7 +71,7 @@ class TestReviewPage(unittest.TestCase):
         for script in decisions:
             self.assertIn("eco: route.params.name", script)
             self.assertIn("review.reload()", script)
-            self.assertNotIn("selected", script)
+            self.assertNotIn("picked", script)
         self.assertTrue(any("Add a comment to reject" in s for s in decisions))
 
     def test_reject_asks_for_the_comment_in_a_dialog_on_a_phone(self):
