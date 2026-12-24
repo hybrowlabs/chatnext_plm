@@ -322,6 +322,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.common.get_changes": {
+   "post": {
+    "operationId": "chatnext_plm.api.common.get_changes",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The change orders the caller may read, the most recently changed first.",
+    "tags": [
+     "api.common"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.common.get_my_home": {
    "post": {
     "operationId": "chatnext_plm.api.common.get_my_home",
@@ -489,6 +509,76 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.doccontrol.get_release_document": {
+   "post": {
+    "operationId": "chatnext_plm.api.doccontrol.get_release_document",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "document": {}
+        },
+        "required": [
+         "document"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What the controller reads before releasing one document.",
+    "tags": [
+     "api.doccontrol"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.doccontrol.get_share_preview": {
+   "post": {
+    "operationId": "chatnext_plm.api.doccontrol.get_share_preview",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "item_revision": {}
+        },
+        "required": [
+         "item_revision"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What a supplier would receive for a Released revision, and who already has it.",
+    "tags": [
+     "api.doccontrol"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.doccontrol.get_shares": {
    "post": {
     "operationId": "chatnext_plm.api.doccontrol.get_shares",
@@ -544,6 +634,41 @@
      }
     },
     "summary": "Current documents that no part revision links to, most recently changed first.",
+    "tags": [
+     "api.doccontrol"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.doccontrol.release": {
+   "post": {
+    "operationId": "chatnext_plm.api.doccontrol.release",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "document": {}
+        },
+        "required": [
+         "document"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Release a Draft document; the controller checks permission, versions and check-out.",
     "tags": [
      "api.doccontrol"
     ]
@@ -694,7 +819,42 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "Where a change is, for the person who raised it.",
+    "summary": "Where a change is, for anyone who may read it.",
+    "tags": [
+     "api.engineer"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.engineer.get_change_options": {
+   "post": {
+    "operationId": "chatnext_plm.api.engineer.get_change_options",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "item_revision": {}
+        },
+        "required": [
+         "item_revision"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What the form that raises a change for a revision needs.",
     "tags": [
      "api.engineer"
     ]
@@ -961,6 +1121,150 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.manager.get_approvers": {
+   "post": {
+    "operationId": "chatnext_plm.api.manager.get_approvers",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "approval_row": {},
+         "eco": {}
+        },
+        "required": [
+         "eco",
+         "approval_row"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Users a pending approval can be given to, for ``reassign_approver``.",
+    "tags": [
+     "api.manager"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.manager.get_pending_approvals": {
+   "post": {
+    "operationId": "chatnext_plm.api.manager.get_pending_approvals",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The open approvals of changes that have waited too long, each with who could take it.",
+    "tags": [
+     "api.manager"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.manager.get_release_preview": {
+   "post": {
+    "operationId": "chatnext_plm.api.manager.get_release_preview",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "eco": {}
+        },
+        "required": [
+         "eco"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What releasing this ECO will change, and what would stop it. Changes nothing.",
+    "tags": [
+     "api.manager"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.manager.get_release_sync": {
+   "post": {
+    "operationId": "chatnext_plm.api.manager.get_release_sync",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "eco": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "ERPNext sync of what an ECO released; without one, everything that failed.",
+    "tags": [
+     "api.manager"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.manager.get_schedule": {
+   "post": {
+    "operationId": "chatnext_plm.api.manager.get_schedule",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Every change that is not cancelled, with the dates a table, Gantt or calendar needs.",
+    "tags": [
+     "api.manager"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.manager.get_stuck_ecos": {
    "post": {
     "operationId": "chatnext_plm.api.manager.get_stuck_ecos",
@@ -988,6 +1292,26 @@
      }
     },
     "summary": "get_stuck_ecos",
+    "tags": [
+     "api.manager"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.manager.get_today": {
+   "post": {
+    "operationId": "chatnext_plm.api.manager.get_today",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What only a Manager can move.",
     "tags": [
      "api.manager"
     ]
@@ -1064,6 +1388,41 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.planner.get_impact": {
+   "post": {
+    "operationId": "chatnext_plm.api.planner.get_impact",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "eco": {}
+        },
+        "required": [
+         "eco"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Stock by warehouse and open Work Orders for each line of one open change.",
+    "tags": [
+     "api.planner"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.planner.get_impact_table": {
    "post": {
     "operationId": "chatnext_plm.api.planner.get_impact_table",
@@ -1079,6 +1438,46 @@
      }
     },
     "summary": "get_impact_table",
+    "tags": [
+     "api.planner"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.planner.get_old_bom_work_orders": {
+   "post": {
+    "operationId": "chatnext_plm.api.planner.get_old_bom_work_orders",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Open Work Orders still on a replaced BOM: the report's rows, for the page.",
+    "tags": [
+     "api.planner"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.planner.get_planner_home": {
+   "post": {
+    "operationId": "chatnext_plm.api.planner.get_planner_home",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Counts per kind and the affected lines of open changes, with their titles.",
     "tags": [
      "api.planner"
     ]
@@ -1391,7 +1790,7 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "Give a Draft revision a Draft copy of the previous revision's BOM; return its name.",
+    "summary": "Give a Draft revision Draft copies of the previous revision's BOMs; return one's name.",
     "tags": [
      "doctype.plm_bom.plm_bom"
     ]
@@ -1503,6 +1902,43 @@
     "summary": "Release an Approved ECO.",
     "tags": [
      "doctype.plm_eco.plm_eco"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.chatnext_plm.doctype.plm_ecr.plm_ecr.reject": {
+   "post": {
+    "operationId": "chatnext_plm.chatnext_plm.doctype.plm_ecr.plm_ecr.reject",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "name": {},
+         "reason": {}
+        },
+        "required": [
+         "name",
+         "reason"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Reject a change request and say why, so that its author can rework it.",
+    "tags": [
+     "doctype.plm_ecr.plm_ecr"
     ]
    }
   },

@@ -73,6 +73,7 @@ def get_planner_home():
         fields=["name", "title"])}
     for change in changes:
         change["title"] = titles.get(change["eco"])
+        change["uom"] = frappe.db.get_value("Item", change["item_code"], "stock_uom")
     today = datetime.date.fromisoformat(str(frappe.utils.getdate()))
     week_end = str(today + datetime.timedelta(days=7))
     return {
