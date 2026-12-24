@@ -25,7 +25,8 @@ class TestPlannerScreens(FrappeTest):
             "Item": [{"name": "P", "stock_uom": "Nos"}],
             "Work Order": [
                 {"name": "WO-1", "production_item": "P", "status": "In Process", "qty": 40,
-                 "produced_qty": 10, "bom_no": "BOM-P"},
+                 "produced_qty": 10, "bom_no": "BOM-P",
+                 "planned_start_date": "2001-01-25 08:00:00", "planned_end_date": "2001-02-03 08:00:00"},
                 {"name": "WO-2", "production_item": "P", "status": "Completed", "qty": 5}],
             "Bin": [{"item_code": "P", "warehouse": "Stores", "actual_qty": 340},
                     {"item_code": "P", "warehouse": "Empty", "actual_qty": 0}],
@@ -58,6 +59,7 @@ class TestPlannerScreens(FrappeTest):
     def test_lists_work_orders_on_a_replaced_bom(self):
         orders = self.api.get_old_bom_work_orders()
         self.assertEqual([(r["work_order"], r["plm_bom"]) for r in orders["rows"]], [("WO-1", "PB")])
+        self.assertEqual(orders["rows"][0]["planned"], "25 Jan 2001 to 3 Feb 2001")
 
     def test_work_orders_stay_hidden_without_permission_to_read_them(self):
         self.frappe.denied.add(("Work Order", "read"))

@@ -21,8 +21,7 @@ STAMP = "%Y-%m-%d %H:%M:%S.%f"
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
 
-RELEASED_LINE = ("{{ dataItem.title }} · released "
-                 "{{ String(dataItem.released_on || '').slice(0, 10) }}")
+RELEASED_LINE = "{{ dataItem.title }} · released {{ dataItem.released }}"
 
 
 def _go(path, field=None):
@@ -84,18 +83,31 @@ def _supplier_part():
         "This part is no longer shared with you", extra=("part",), note=REPLACED)
 
 
-def _table(source, title, items, columns, empty, grow=False):
+def _table(source, title, items, columns, empty, opens=None, grow=False):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
     A cell is (kind, value, argument, visibility): text, link (argument: script) or
-    badge (argument: theme). grow lets a row get taller when its cells wrap.
+    badge (argument: theme). opens is the script a click on the row runs; such a
+    row holds no link cell of its own. grow lets a row get taller when its cells wrap.
     """
     return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty,
-                grow=grow)
+                opens=opens, grow=grow)
 
 
 def _cell(kind, value, argument=None, condition=None):
     return (kind, value, argument, condition)
+
+
+def _row_opens(spec):
+    """A table whose one link is the row's name opens from anywhere on the row instead."""
+    columns = spec["columns"]
+    links = [cell for _, _, cells in columns for cell in cells if cell[0] == "link"]
+    if spec.get("opens") or len(links) != 1 or links[0] not in columns[0][2] or links[0][3]:
+        return spec
+    _, value, script, _ = links[0]
+    label, width, cells = columns[0]
+    cells = [_cell("text", value) if cell == links[0] else cell for cell in cells]
+    return dict(spec, columns=[(label, width, cells), *columns[1:]], opens=script)
 
 
 def _has_content(cells):
@@ -120,7 +132,7 @@ def _sync_failures():
         "health", "Recent sync failures", "health.data?.sync_failures",
         [("Record", "16rem", [_cell("text", "{{ dataItem.object_type }} {{ dataItem.source }}")]),
          ("What went wrong", "minmax(0, 24rem)", [_cell("text", "{{ dataItem.message }}")]),
-         ("Last tried", "10rem", [_cell("text", "{{ String(dataItem.timestamp).slice(0, 16) }}")]),
+         ("Last tried", "10rem", [_cell("text", "{{ dataItem.tried }}")]),
          ("Action", "5rem", [_cell("link", "Retry", RETRY)])],
         "No failed syncs")
 
@@ -169,13 +181,12 @@ def _engineer_tables():
 def _change_table():
     return _table(
         "changes", "Change orders", "changes.data",
-        [("Change", "18rem", [_cell("link", "{{ dataItem.name }} {{ dataItem.title }}",
-                                    _page_url("change", "dataItem.name"))]),
+        [("Change", "18rem", [_cell("text", "{{ dataItem.name }} {{ dataItem.title }}")]),
          ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Raised by", "8rem", [_cell("text", "{{ dataItem.raised_by }}")]),
          ("Submitted", "6rem", [_cell("text", "{{ dataItem.submitted }}")]),
          ("Released or effective", "9rem", [_cell("text", "{{ dataItem.due }}")])],
-        "No change order to show")
+        "No change order to show", opens=_page_url("change", "item.name"))
 
 
 def _request_table():
@@ -276,7 +287,7 @@ def _decided():
         [("Change", "16rem", [_cell("link", "{{ dataItem.eco }} {{ dataItem.title }}",
                                     _open_review("eco"))]),
          ("Decision", "7rem", [_cell("badge", "{{ dataItem.decision }}", DECISION_THEME)]),
-         ("When", "7rem", [_cell("text", "{{ String(dataItem.decided_on || '').slice(0, 10) }}")]),
+         ("When", "7rem", [_cell("text", "{{ dataItem.decided }}")]),
          ("Your comment", "16rem", [_cell("text", "{{ dataItem.comment || 'None' }}")])],
         "You have not decided a change yet")
     return dict(table, key="row")
@@ -310,7 +321,7 @@ def _planner_tables():
         "upcoming", "Upcoming releases", "upcoming.data",
         [("Change", "16rem", [_cell("link", "{{ dataItem.title }}",
                                     _page_url("impact", "dataItem.name"))]),
-         ("Effective", "7rem", [_cell("text", "{{ dataItem.effective_date }}")]),
+         ("Effective", "7rem", [_cell("text", "{{ dataItem.effective }}")]),
          ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])],
         "No open change has an effective date")
     return [dict(changes, key="row"), upcoming]
@@ -373,7 +384,7 @@ def _manager_tables():
                                     _page_url("release", "dataItem.name"))]),
          ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", "green")]),
          ("Approvals", "6rem", [_cell("text", "{{ dataItem.approved }} of {{ dataItem.approvals }}")]),
-         ("Effective", "7rem", [_cell("text", "{{ dataItem.effective_date }}")])],
+         ("Effective", "7rem", [_cell("text", "{{ dataItem.effective }}")])],
         "No change is waiting for release")
     in_review = _table(
         "today", "Submitted for review, no change order", "today.data?.in_review",
@@ -735,8 +746,13 @@ def _can(action):
     return "request.data?.actions?.includes('%s')" % action
 
 
-def _day(field, label):
-    return "{{ dataItem.%s ? ' · %s ' + String(dataItem.%s).slice(0, 10) : '' }}" % (field, label, field)
+def _recent_syncs():
+    return _table(
+        "recent", "Last successful syncs", "recent.data",
+        [("Record", "14rem", [_cell("text", "{{ dataItem.object_type }} {{ dataItem.source }}")]),
+         ("In ERPNext", "14rem", [_cell("text", "{{ dataItem.target_doctype }} {{ dataItem.target }}")]),
+         ("When", "9rem", [_cell("text", "{{ dataItem.when }}")])],
+        "Nothing has been sent to ERPNext yet")
 
 
 # The PLM manager's further screens: heading, resources, variables and lists.
@@ -766,10 +782,12 @@ MANAGER_SCREENS = {
         date_views="schedule"),
     "sync": dict(
         heading="ERPNext sync",
-        resources={"sync": ("manager.get_release_sync", None)},
+        resources={"sync": ("manager.get_release_sync", None),
+                   "recent": ("manager.get_recent_syncs", None)},
         lists=[_listing("sync", "Failed syncs", "sync.data", "name", "{{ dataItem.name }}",
                         "{{ dataItem.sync_error }}", "Nothing failed to sync",
-                        buttons=[("Retry", "solid", RETRY_RELEASE, None)])]),
+                        buttons=[("Retry", "solid", RETRY_RELEASE, None)]),
+               _recent_syncs()]),
 }
 PARTS_CRUMB = ("'Parts'", "'/parts'")
 
@@ -836,10 +854,8 @@ def _part_history():
     """The other revisions, in the narrow column beside the part."""
     return _table(
         "part", "History", "part.data?.history",
-        [("Revision", "6rem", [
-            _cell("link", "Rev {{ dataItem.revision }}", _open_part("name")),
-            _cell("text", "{{ dataItem.released_on ? "
-                          "String(dataItem.released_on).slice(0, 10) : '' }}")]),
+        [("Revision", "4rem", [_cell("link", "Rev {{ dataItem.revision }}", _open_part("name"))]),
+         ("Released", "6rem", [_cell("text", "{{ dataItem.released }}")]),
          _state_column("dataItem.state")],
         "No revision to show")
 
@@ -1297,7 +1313,7 @@ class _Page:
         head = self.box([
             fact("{{ change.data?.eco?.title }}", "change.data", "text-lg", INK),
             fact("{{ change.data?.eco?.eco_type }} · {{ change.data?.eco?.state }}", "change.data"),
-            fact("Effective {{ change.data?.eco?.effective_date }}",
+            fact("Effective {{ change.data?.eco?.effective }}",
                  "change.data?.eco?.effective_date"),
         ], gap="4px")
         steps = self.status_steps("change.data?.eco?.state", "change.data")
@@ -1734,6 +1750,7 @@ class _Page:
 
     def table(self, spec):
         """Studio's List. On phones each row is a card, its cells wrapped under the first."""
+        spec = _row_opens(spec)
         header = self.block(
             "ListHeader",
             styles={"backgroundColor": "var(--surface-gray-2)", "borderRadius": "8px",
@@ -1749,6 +1766,9 @@ class _Page:
             mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
                           "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
                           "borderColor": "var(--outline-gray-1)", "height": "auto"})
+        if spec.get("opens"):
+            row["componentEvents"] = {"click": {"action": "Run Script", "event": "click",
+                                                "script": spec["opens"]}}
         rows = self.block(
             "ListRows", {"items": "{{ %s || [] }}" % spec["items"], "rowKey": spec["key"]},
             componentSlots={"default": {"slotName": "default", "slotContent": [_as_item(row)]}})
@@ -1780,14 +1800,13 @@ class _Page:
         def open_change(expression):
             return "window.location.assign('/%s/change/' + encodeURIComponent(%s))" % (APP, expression)
 
-        meta = ("{{ [dataItem.requested_by_name, "
-                "dataItem.submitted_on && 'Submitted ' + dataItem.submitted_on.slice(0, 10), "
-                "dataItem.lands_on && 'Decided or effective ' + dataItem.lands_on]"
-                ".filter(Boolean).join(' · ') }}")
         table = self.table(_table(source, "", "%s.data" % source, [
-            ("Change", "16rem", [_cell("text", "{{ dataItem.title }}"), _cell("text", meta)]),
+            ("Change", "18rem", [_cell("text", "{{ dataItem.name }} {{ dataItem.title }}")]),
             ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", "{{ dataItem.theme }}")]),
-            ("", "6rem", [_cell("link", "Open", open_change("dataItem.name"))])], ""))
+            ("Raised by", "10rem", [_cell("text", "{{ dataItem.requested_by_name }}")]),
+            ("Submitted", "6rem", [_cell("text", "{{ dataItem.submitted }}")]),
+            ("Decision or effective", "10rem", [_cell("text", "{{ dataItem.landed }}")])],
+            "", opens=open_change("item.name")))
         # The Gantt chart is our own component: frappe-ui has none.
         gantt = self.block("ChangeGantt", {"rows": "{{ %s.data }}" % source}, isCustomVueComponent=True)
         events = ("{{ (%s.data || []).filter((r) => r.lands_on).map((r) => ({ id: r.name, title: r.title, "
@@ -1855,9 +1874,11 @@ class _Page:
                 flex="1 1 0", minWidth="0px", padding="14px 16px", borderStyle="solid",
                 borderWidth="0px", borderLeftWidth="1px" if i else "0px",
                 borderColor="var(--outline-gray-1)"))
+        # a box across the whole page for one number reads as something missing
+        alone = {"width": "auto", "alignSelf": "flex-start"} if len(cards) == 1 else {}
         return self.box(cells, direction="row", gap="0px", borderStyle="solid",
                         borderWidth="1px", borderColor="var(--outline-gray-1)",
-                        borderRadius="8px")
+                        borderRadius="8px", **alone)
 
     def split(self, main, aside):
         """A main column with a narrower one beside it. On phones they stack."""
@@ -1912,7 +1933,7 @@ class _Page:
                 "flexShrink": 0, "flexWrap": "wrap",
                 "padding": "8px 20px", "borderStyle": "solid", "borderWidth": "0px 0px 1px 0px",
                 "borderColor": "var(--outline-gray-1)"}),
-            self.box(body, gap="24px", extra=dict(narrow, blockName="content"), maxWidth="1200px", margin="0 auto",
+            self.box(body, gap="24px", extra=dict(narrow, blockName="content"), width="100%",
                      padding="24px 20px 48px", flexShrink=0),
         ]
         children = [

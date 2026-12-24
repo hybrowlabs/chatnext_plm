@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 
 from chatnext_plm.api import engineer
-from chatnext_plm.api.guard import now, require_roles, session_user
+from chatnext_plm.api.guard import now, require_roles, session_user, today_date
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.logic import eco_logic, eco_release, persona
 
@@ -145,7 +145,9 @@ def get_today():
     ready = frappe.get_list("PLM ECO", filters={"state": eco_logic.APPROVED},
                             fields=["name", "title", "state", "effective_date"])
     approvals = _approval_rows([e["name"] for e in ready])
+    today = today_date()
     for eco in ready:
+        eco["effective"] = persona.short_date(eco.get("effective_date"), today)
         rows = approvals.get(eco["name"], [])
         eco["approvals"] = len(rows)
         eco["approved"] = len([r for r in rows if r.get("decision") == eco_logic.DECIDED_APPROVED])
@@ -298,6 +300,7 @@ def get_schedule():
         order_by="submitted_on")
     approvals = _approval_rows([e["name"] for e in ecos])
     names = _names(e.get("requested_by") for e in ecos)
+    today = today_date()
     for eco in ecos:
         decided = [r["decided_on"] for r in approvals.get(eco["name"], []) if r.get("decided_on")]
         eco["decided_on"] = max(decided) if decided else None
@@ -306,8 +309,25 @@ def get_schedule():
         landed = eco["decided_on"] if eco["state"] == "Rejected" else (
             eco.get("effective_date") or eco.get("released_on") or eco["decided_on"])
         eco["lands_on"] = str(landed)[:10] if landed else None
+        eco["submitted"] = persona.short_date(eco.get("submitted_on"), today)
+        eco["landed"] = persona.short_date(eco["lands_on"], today)
         eco["theme"], eco["color"] = STATE_COLOURS.get(eco["state"], ("blue", "blue"))
     return ecos
+
+
+@frappe.whitelist()
+def get_recent_syncs():
+    """The latest records that reached ERPNext, newest first."""
+    require_roles(*ROLES)
+    rows = frappe.get_list(
+        "PLM Sync Log", filters={"result": "Success"},
+        fields=["name", "object_type", "source_doctype", "source", "target_doctype", "target",
+                "timestamp"],
+        order_by="timestamp desc", limit_page_length=10)
+    today = today_date()
+    for row in rows:
+        row["when"] = persona.short_time(row.get("timestamp"), today)
+    return rows
 
 
 @frappe.whitelist()

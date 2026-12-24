@@ -15,12 +15,13 @@ class TestSyncLogPage(FrappeTest):
             {"name": "L1", "object_type": "Item", "source_doctype": "PLM Item Revision",
              "source": "P-1-A", "result": "Success", "message": None,
              "timestamp": "2026-03-01 10:00:00.123456"}]
+        self.frappe.utils.nowdate = lambda: "2026-03-02"
         self.api = self.load("api.admin")
 
     def test_the_administrator_reads_the_history(self):
         self.frappe.roles = ["PLM Administrator"]
         (row,) = self.api.get_sync_log()
-        self.assertEqual((row["result"], row["when"]), ("Success", "2026-03-01 10:00"))
+        self.assertEqual((row["result"], row["when"]), ("Success", "1 Mar, 10:00"))
 
     def test_an_engineer_does_not(self):
         self.frappe.roles = ["PLM Engineer"]
