@@ -5,10 +5,11 @@ import datetime
 import frappe
 
 from chatnext_plm.api.guard import require_names, require_roles, today_date
+from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
     plm_superseded_bom_work_orders as old_bom_report,
 )
-from chatnext_plm.logic import persona
+from chatnext_plm.logic import eco_logic, persona
 from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
 
 ROLES = ("PLM Planner",)
@@ -176,6 +177,10 @@ def set_disposition(eco, row, disposition):
         frappe.get_doc("PLM ECO", eco).add_comment(
             "Info", "Stock disposition of %s changed from %s to %s"
             % (part or row, before or "not set", disposition))
+        lines = frappe.get_all("PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
+                               fields=["item_revision_from", "disposition_of_stock"])
+        if not eco_logic.stock_undecided(lines):
+            notifications.close_stock_question(eco)
     return {"eco": eco, "row": row, "disposition": disposition}
 
 

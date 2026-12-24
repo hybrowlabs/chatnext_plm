@@ -119,9 +119,19 @@ class TestRelease(Screen):
         header, foot = [b for b in self.all if b.get("componentName") == "Button"
                         and b["componentProps"]["label"] == "Release now"]
         self.assertEqual(header["mobileStyles"]["display"], "none")
-        self.assertEqual(foot["baseStyles"]["width"], "100%")
+        self.assertEqual(foot["baseStyles"]["flex"], "1 1 0")
 
-    def test_only_the_release_button_writes(self):
+    def test_the_planner_can_be_asked_in_the_header_and_at_the_foot(self):
+        header, foot = [b for b in self.all if b.get("componentName") == "Button"
+                        and b["componentProps"]["label"] == "Ask planner first"]
+        self.assertEqual(header["mobileStyles"]["display"], "none")
+        for button in (header, foot):
+            self.assertEqual(button["visibilityCondition"], "preview.data?.can_ask_planners")
+            script = button["componentEvents"]["click"]["script"]
+            for part in ("chatnext_plm.api.manager.ask_planners", "preview.reload()"):
+                self.assertIn(part, script)
+
+    def test_only_the_release_button_releases(self):
         writes = [s for s in scripts(self.page) if "apply_workflow" in s]
         self.assertEqual((len(writes), len(set(writes))), (2, 1))  # header and phone foot
 
