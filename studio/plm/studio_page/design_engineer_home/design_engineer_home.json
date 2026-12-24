@@ -848,7 +848,7 @@
                       "fontSize": "text-sm",
                       "text": "{{ dataItem.waiting_on }}"
                      },
-                     "visibilityCondition": "dataItem.waiting_on"
+                     "visibilityCondition": "dataItem.waiting_on !== 'Raise a change'"
                     },
                     {
                      "componentEvents": {
@@ -865,7 +865,7 @@
                       "size": "sm",
                       "variant": "ghost"
                      },
-                     "visibilityCondition": "!dataItem.change"
+                     "visibilityCondition": "dataItem.waiting_on === 'Raise a change'"
                     }
                    ],
                    "componentId": "div-31",

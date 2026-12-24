@@ -7,7 +7,7 @@ under studio/ on install and migrate. Nothing here imports frappe.
 """
 import json
 
-from chatnext_plm.logic import persona
+from chatnext_plm.logic import next_step, persona
 
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
@@ -109,9 +109,10 @@ def _engineer_tables():
          ("Rev", "3rem", [_cell("text", "{{ dataItem.revision }}")]),
          state,
          ("Waiting on", "14rem", [
-             _cell("text", "{{ dataItem.waiting_on }}", condition="dataItem.waiting_on"),
-             _cell("link", "Raise a change", _page_url("new-change", "dataItem.name"),
-                   "!dataItem.change")])],
+             _cell("text", "{{ dataItem.waiting_on }}",
+                   condition="dataItem.waiting_on !== '%s'" % next_step.RAISE),
+             _cell("link", next_step.RAISE, _page_url("new-change", "dataItem.name"),
+                   "dataItem.waiting_on === '%s'" % next_step.RAISE)])],
         "You have no drafts")
     rejected = _table(
         "work", "Sent back to you", "work.data?.ecos?.filter((e) => e.state === 'Rejected')",
