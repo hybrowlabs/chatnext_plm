@@ -30,6 +30,23 @@ def shared_part_errors(targets, revisions):
             for names in by_part.values() if len(names) > 1]
 
 
+def row_errors(rows, revisions):
+    """Rows release would refuse. Checked while they can still be edited."""
+    errors = []
+    for row in rows:
+        to, frm = row.get("item_revision_to"), row.get("item_revision_from")
+        target, source = revisions.get(to), revisions.get(frm)
+        if target and target["state"] not in OPEN_STATES:
+            errors.append("%s is %s; the new revision must be Draft or In Review."
+                          % (to, target["state"]))
+        if source and source["state"] not in ("Released", "Obsolete"):
+            errors.append("%s is %s; only a Released revision can be replaced."
+                          % (frm, source["state"]))
+        if target and source and source["part_number"] != target["part_number"]:
+            errors.append("%s and %s belong to different parts." % (frm, to))
+    return errors
+
+
 def plan_release(eco_name, rows, revisions, boms):
     """Return ``{"errors": [...], "revisions": {name: state}, "boms": {name: state}}``.
 
