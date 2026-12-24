@@ -40,9 +40,15 @@ class PLMBOM(Document):
 	def _check_lines(self):
 		if not self.lines:
 			frappe.throw(_("A BOM needs at least one line"))
+		# A retired BOM is let through, so that an old bad value does not block retiring it.
+		retiring = self.state in ("Obsolete", "Cancelled")
+		if not retiring and float(self.quantity or 0) <= 0:
+			frappe.throw(_("The BOM quantity must be greater than zero"))
 		for l in self.lines:
 			if (l.qty or 0) <= 0:
 				frappe.throw(_("Row {0}: quantity must be greater than zero").format(l.idx))
+			if not retiring and float(l.scrap_percent or 0) < 0:
+				frappe.throw(_("Row {0}: scrap cannot be negative").format(l.idx))
 			if l.component_type == "PLM Item Revision" and l.component == self.item_revision:
 				frappe.throw(_("Row {0}: a BOM cannot contain its own item revision").format(l.idx))
 

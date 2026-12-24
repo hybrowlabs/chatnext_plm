@@ -70,7 +70,7 @@ def retire_replaced_boms(item_revision):
 	for b in boms:
 		if states[b.item_revision] == "Obsolete" and bom_types.kind(b.bom_type) in current:
 			frappe.db.set_value("PLM BOM", b.name, "state", "Obsolete")
-			extensions.state_changed("PLM BOM", b.name, "Released", "Obsolete")
+			extensions.state_written("PLM BOM", b.name, "Released", "Obsolete")
 
 
 def lines_of(bom_name):
