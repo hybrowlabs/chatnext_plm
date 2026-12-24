@@ -53,6 +53,8 @@ class TestChangeList(FrappeTest):
         for key in ("/approver", "/quality"):
             self.assertIn("/plm/changes", built[key], key)
             self.assertNotIn("'/desk/plm-eco'", built[key], key)
+        for key in ("/quality", "/review/:name"):
+            self.assertNotIn("/desk/plm-eco", built[key], key)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ from chatnext_plm.logic import next_step, persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-22 00:00:00.000000"
+MODIFIED = "2027-01-23 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -29,8 +29,8 @@ def _go(path, field=None):
     return "window.location.assign(%s)" % target
 
 
-# In place of a desk list name: open the record on the shared part page.
-PART = "part"
+# In place of a desk list name: open the record on the shared part or change page.
+PART, CHANGE = "part", "change"
 
 
 def _open_part(field):
@@ -61,7 +61,12 @@ def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
     """A list of cards. buttons are (label, variant, script, visibility) per card."""
     buttons = list(buttons)
     if open_doctype:
-        script = _open_part(open_field) if open_doctype == PART else _go(open_doctype, open_field)
+        if open_doctype == PART:
+            script = _open_part(open_field)
+        elif open_doctype == CHANGE:
+            script = _page_url("change", "dataItem." + open_field)
+        else:
+            script = _go(open_doctype, open_field)
         buttons.append(("Open", "ghost", script, None))
     return dict(source=source, title=title, items=items, key=key, heading=heading, meta=meta,
                 empty=empty, buttons=buttons, extra=extra, note=note)
@@ -377,7 +382,7 @@ SPECS = {
                _listing("summary", "Open quality changes", "summary.data?.open_ecos", "name",
                         "{{ dataItem.title }}",
                         "{{ dataItem.eco_type }} · {{ dataItem.state }}",
-                        "No quality change is open", "plm-eco"),
+                        "No quality change is open", CHANGE),
                _listing("summary", "Released documents", "summary.data?.released_documents",
                         "doc_type", "{{ dataItem.doc_type }}", "{{ dataItem.n }} released",
                         "No document is released yet"),
@@ -622,12 +627,8 @@ class _Page:
             return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
                              visibilityCondition=condition)
 
-        actions = self.box([
-            self.button("Back", "ghost", "window.history.back()"),
-            self.button("Open in desk", "outline",
-                        "window.location.assign('/desk/plm-eco/' + "
-                        "encodeURIComponent(route.params.name))"),
-        ], direction="row", flexWrap="wrap")
+        actions = self.box([self.button("Back", "ghost", "window.history.back()")],
+                           direction="row", flexWrap="wrap")
         failed = self.box([
             fact("Could not load this change. It may not exist, or you may not see it.",
                  "review.error", color="var(--ink-red-5)"),
