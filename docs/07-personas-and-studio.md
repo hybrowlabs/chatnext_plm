@@ -60,7 +60,7 @@ Key task flow: New part -> add documents -> build BOM -> Submit for review -> (i
 | PLM Item Revision (part_number, revision, title, state, owner), PLM BOM and lines, PLM Document (checked_out_by, version), PLM ECO (state, title) | PLM Item Revision (drafts), PLM BOM + PLM BOM Line (drafts), PLM Document (check-out/in), PLM ECO + PLM ECO Item (own drafts) |
 
 Actions: New Revision, Check out / Check in, Submit for Review, Create ECO from revision, Compare with previous revision.
-No-code: cards, lists, quick-action buttons that open forms. API: `chatnext_plm.api.engineer.get_workbench` (counts + queues, own records only), `new_revision(item_revision)`, `create_eco_from_revision`. Client script: Compare button on revision form.
+No-code: cards, lists, quick-action buttons that open forms. API: `chatnext_plm.api.engineer.get_workbench` (counts + queues, own records only), `new_revision(item_revision)`. Client script: Compare and Raise Change Order buttons on the revision form (the latter, on a Draft, opens a new ECO with both revisions filled in).
 
 ## 2. PLM manager
 

@@ -13,6 +13,17 @@ frappe.ui.form.on("PLM Item Revision", {
 				})
 			);
 		}
+		if (frm.doc.state === "Draft" && frappe.model.can_create("PLM ECO")) {
+			frm.add_custom_button(__("Raise Change Order"), () =>
+				frappe.model.with_doctype("PLM ECO", () => {
+					const eco = frappe.model.get_new_doc("PLM ECO");
+					const row = frappe.model.add_child(eco, "affected_items");
+					row.item_revision_from = frm.doc.previous_revision;
+					row.item_revision_to = frm.doc.name;
+					frappe.set_route("Form", "PLM ECO", eco.name);
+				})
+			);
+		}
 		frm.add_custom_button(__("Revision History"), () =>
 			frappe.call({ method: PLM_REV + ".get_revision_history", args: { part_number: frm.doc.part_number } }).then((r) => {
 				const rows = (r.message || []).map(
