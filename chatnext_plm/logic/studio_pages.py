@@ -857,6 +857,8 @@ DATE_VIEWS = ("Table", "Gantt", "Calendar")
 
 
 PHONE_COPY = "phone-copy"
+# The tab bar's height, and the room each page keeps free for it.
+PHONE_BAR = "56px"
 LIBRARY_PAGES = ("plm-item-revision", "plm-eco", "plm-document")
 
 
@@ -916,13 +918,16 @@ class _Page:
         mark = self.box(
             [self.block("Icon", {"icon": "lucide-layers"}, {"width": "16px", "height": "16px"})],
             justifyContent="center", alignItems="center", height="100%",
-            backgroundColor="var(--surface-gray-7)", color="var(--ink-base)")
+            backgroundColor="var(--surface-gray-10)", color="var(--ink-base)")
         header = self.block(
             "SidebarHeader",
-            {"title": "Chatnext PLM", "subtitle": "{{ whoami.data?.full_name || '' }}"},
+            {"title": "Chatnext PLM", "subtitle": "{{ whoami.data?.full_name || '' }}",
+             "menuItems": "{{ [{ label: 'Sign out', icon: 'lucide-log-out', onClick: () => %s }] }}"
+                          % SIGN_OUT},
             componentSlots={"prefix": {"slotName": "prefix", "slotContent": [mark]}})
         heading = self.block(
-            "SidebarLabel", children=[self.text("{{ dataItem.heading }}", color=FAINT)],
+            "SidebarLabel", styles={"marginTop": "12px"},
+            children=[self.text("{{ dataItem.heading }}", color=FAINT)],
             visibilityCondition="dataItem.heading")
         item = self.block(
             "SidebarItem",
@@ -953,7 +958,8 @@ class _Page:
                           "? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}" % (current, current),
                           styles={"whiteSpace": "nowrap"})
         tab = self.button("{{ dataItem.label }}", "ghost", "window.location.assign(dataItem.route)")
-        tab["children"] = [icon, label]
+        # Button wraps its children in a span of its own, which does not centre them.
+        tab["children"] = [self.box([icon, label], gap="4px", alignItems="center")]
         tab["baseStyles"] = {"display": "flex", "flexDirection": "column", "height": "auto",
                              "gap": "4px", "padding": "6px 4px", "flex": "1 0 auto",
                              "alignItems": "center"}
@@ -964,7 +970,8 @@ class _Page:
             [tabs], extra={
                 "visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)",
                 "mobileStyles": {"display": "flex", "position": "fixed", "bottom": "0px",
-                                 "left": "0px", "zIndex": 10}},
+                                 "left": "0px", "zIndex": 10, "height": PHONE_BAR,
+                                 "boxSizing": "border-box"}},
             display="none", borderStyle="solid", borderWidth="1px 0px 0px 0px",
             borderColor="var(--outline-gray-1)", backgroundColor="var(--surface-base)")
 
@@ -1010,6 +1017,8 @@ class _Page:
         initials = ("{{ (whoami.data?.full_name || '').split(' ').map((w) => w[0]).join('')"
                     ".slice(0, 2).toUpperCase() }}")
         trigger = self.block("Button", {"label": initials, "variant": "subtle",
+                                        # Without a name the button would be blank.
+                                        "icon": "{{ whoami.data?.full_name ? '' : 'lucide-user' }}",
                                         "ariaLabel": "Account"}, {"borderRadius": "999px"})
         return self.popover("account", trigger,
                             [self.button("Sign out", "ghost", SIGN_OUT)])
@@ -1111,7 +1120,7 @@ class _Page:
             fact("{{ review.data?.eco?.reason }}", "review.data?.eco?.reason", "text-base", INK),
             fact("{{ review.data?.eco?.terms }}", "review.data?.eco?.terms", color=INK),
         ], gap="12px", extra={"visibilityCondition": "review.data"})
-        items = self.listing(dict(_table(
+        items = self.listing(_table(
             "review", "What changes", "review.data?.items",
             [("From → to", "14rem", [_cell(
                 "text", "{{ [dataItem.item_revision_from || dataItem.bom_from, "
@@ -1120,10 +1129,9 @@ class _Page:
                                         condition="dataItem.change_description")]),
              ("Documents", "14rem", [_cell(
                  "text", "{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join(', ') }}",
-                 condition="dataItem.documents?.length")]),
-             ("", "7rem", [_cell("link", "Open part", _open_part("item_revision_to"),
-                                 "dataItem.item_revision_to")])],
-            "No item is affected"), key="name"))
+                 condition="dataItem.documents?.length > 0")])],
+            "No item is affected",
+            opens="if (dataItem.item_revision_to) { %s }" % _open_part("item_revision_to")))
         table = _table(
             "review", "BOM changes, quantity per unit made",
             "review.data?.bom_rows?.filter((r) => show === 'All' || r.status === show)",
@@ -1134,22 +1142,23 @@ class _Page:
              ("After", "4rem", [_cell("text", "{{ dataItem.after }}")]),
              ("What", "6rem", [_cell("badge", "{{ dataItem.status }}",
                                      "{{ dataItem.status === 'Same' ? 'gray' : "
-                                     "dataItem.status === 'Removed' ? 'red' : 'amber' }}")]),
+                                     "dataItem.status === 'Removed' ? 'red' : "
+                                     "dataItem.status === 'Added' ? 'green' : 'amber' }}")]),
              ("Also", "10rem", [_cell("text", "{{ dataItem.detail }}")])],
             "No line to show")
-        lines = self.box([self.tabs("show", CHANGE_FILTERS),
-                          self.listing(dict(table, key="key"))],
-                         extra={"visibilityCondition": "review.data?.bom_rows?.length"})
+        lines = self.listing(dict(table, key="key"))
+        lines["children"].insert(1, self.tabs("show", CHANGE_FILTERS))  # under the heading
+        lines["visibilityCondition"] = "review.data?.bom_rows?.length"
         approvals = self.listing(_table(
             "review", "Approvals", "review.data?.approvals",
             [("Approver", "10rem", [
-                _cell("text", "{{ dataItem.user || dataItem.approver_role }}"),
+                _cell("text", "{{ dataItem.user_name || dataItem.approver_role }}"),
                 _cell("text", "{{ dataItem.comment }}", condition="dataItem.comment")]),
              ("Decision", "6rem", [_cell(
                  "badge", "{{ dataItem.decision }}",
                  "{{ dataItem.decision === 'Approved' ? 'green' : "
                  "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")])],
-            "No approval was asked for"))
+            "No approval was asked for", grow=True))
         comment = self.block(
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}},
@@ -1422,7 +1431,7 @@ class _Page:
             "No item is affected"))
         approvals = self.listing(_table(
             "change", "Approvals", "change.data?.approvals",
-            [("Approver", "16rem", [_cell("text", "{{ dataItem.user || dataItem.approver_role }}")]),
+            [("Approver", "16rem", [_cell("text", "{{ dataItem.user_name || dataItem.approver_role }}")]),
              ("Decision", "7rem", [_cell(
                  "badge", "{{ dataItem.decision }}",
                  "{{ dataItem.decision === 'Approved' ? 'green' : "
@@ -1618,7 +1627,8 @@ class _Page:
              ("After", "5rem", [_cell("text", "{{ dataItem.after }}")]),
              ("What", "7rem", [_cell("badge", "{{ dataItem.status }}",
                                      "{{ dataItem.status === 'Same' ? 'gray' : "
-                                     "dataItem.status === 'Removed' ? 'red' : 'amber' }}")]),
+                                     "dataItem.status === 'Removed' ? 'red' : "
+                                     "dataItem.status === 'Added' ? 'green' : 'amber' }}")]),
              ("Also", "14rem", [_cell("text", "{{ dataItem.detail }}")])],
             "No line to show")
         lines = self.box([self.tabs("show", CHANGE_FILTERS),
@@ -2022,7 +2032,7 @@ class _Page:
             self.sidebar(current),
             self.tab_bar(current),
             # The room at the bottom keeps the phone's bar off the last card.
-            self.box(main, gap="0px", extra={"mobileStyles": {"paddingBottom": "64px"}},
+            self.box(main, gap="0px", extra={"mobileStyles": {"paddingBottom": PHONE_BAR}},
                      flex="1 1 0", minWidth="0px", height="100%", overflowY="auto"),
         ]
         return {

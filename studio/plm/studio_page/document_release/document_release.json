@@ -21,6 +21,7 @@
        "componentId": "SidebarHeader-29",
        "componentName": "SidebarHeader",
        "componentProps": {
+        "menuItems": "{{ [{ label: 'Sign out', icon: 'lucide-log-out', onClick: () => call('logout').then(() => window.location.assign('/login')) }] }}",
         "subtitle": "{{ whoami.data?.full_name || '' }}",
         "title": "Chatnext PLM"
        },
@@ -30,7 +31,7 @@
           {
            "baseStyles": {
             "alignItems": "center",
-            "backgroundColor": "var(--surface-gray-7)",
+            "backgroundColor": "var(--surface-gray-10)",
             "color": "var(--ink-base)",
             "display": "flex",
             "flexDirection": "column",
@@ -92,6 +93,9 @@
            },
            "children": [
             {
+             "baseStyles": {
+              "marginTop": "12px"
+             },
              "children": [
               {
                "baseStyles": {
@@ -236,26 +240,40 @@
          "children": [
           {
            "baseStyles": {
-            "height": "20px",
-            "width": "20px"
+            "alignItems": "center",
+            "display": "flex",
+            "flexDirection": "column",
+            "gap": "4px",
+            "width": "100%"
            },
-           "componentId": "Icon-41",
-           "componentName": "Icon",
-           "componentProps": {
-            "icon": "{{ dataItem.icon }}"
-           }
-          },
-          {
-           "baseStyles": {
-            "color": "{{ dataItem.key === 'doccontrol' || dataItem.covers?.includes('doccontrol') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
-            "whiteSpace": "nowrap"
-           },
-           "componentId": "TextBlock-42",
-           "componentName": "TextBlock",
-           "componentProps": {
-            "fontSize": "text-xs",
-            "text": "{{ dataItem.label }}"
-           }
+           "children": [
+            {
+             "baseStyles": {
+              "height": "20px",
+              "width": "20px"
+             },
+             "componentId": "Icon-41",
+             "componentName": "Icon",
+             "componentProps": {
+              "icon": "{{ dataItem.icon }}"
+             }
+            },
+            {
+             "baseStyles": {
+              "color": "{{ dataItem.key === 'doccontrol' || dataItem.covers?.includes('doccontrol') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
+              "whiteSpace": "nowrap"
+             },
+             "componentId": "TextBlock-42",
+             "componentName": "TextBlock",
+             "componentProps": {
+              "fontSize": "text-xs",
+              "text": "{{ dataItem.label }}"
+             }
+            }
+           ],
+           "componentId": "div-44",
+           "componentName": "div",
+           "originalElement": "div"
           }
          ],
          "componentEvents": {
@@ -274,7 +292,7 @@
          }
         }
        ],
-       "componentId": "Repeater-44",
+       "componentId": "Repeater-45",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ (nav.data || []).filter((i) => !i.no_tab) || [] }}",
@@ -282,11 +300,13 @@
        }
       }
      ],
-     "componentId": "div-45",
+     "componentId": "div-46",
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
+      "boxSizing": "border-box",
       "display": "flex",
+      "height": "56px",
       "left": "0px",
       "position": "fixed",
       "zIndex": 10
@@ -443,6 +463,7 @@
                  "componentName": "Button",
                  "componentProps": {
                   "ariaLabel": "Account",
+                  "icon": "{{ whoami.data?.full_name ? '' : 'lucide-user' }}",
                   "label": "{{ (whoami.data?.full_name || '').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase() }}",
                   "variant": "subtle"
                  }
@@ -716,10 +737,10 @@
        "visibilityCondition": "(subject.data?.state === 'Draft')"
       }
      ],
-     "componentId": "div-46",
+     "componentId": "div-47",
      "componentName": "div",
      "mobileStyles": {
-      "paddingBottom": "64px"
+      "paddingBottom": "56px"
      },
      "originalElement": "div"
     }
@@ -735,7 +756,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:05.307196",
+ "modified": "2027-02-28 00:00:08.882515",
  "name": "document_release",
  "page_name": "plm-document-release",
  "page_title": "Document release",
