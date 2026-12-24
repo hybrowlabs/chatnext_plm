@@ -34,7 +34,7 @@ class TestRevise(unittest.TestCase):
             return successor
 
         def new_doc(doctype):
-            doc = mod.PLMDocument(name=None, flags=types.SimpleNamespace(plm_internal=False))
+            doc = mod.PLMDocument(name=None, doc_number=None, flags=types.SimpleNamespace(plm_internal=False))
             doc.update = lambda data: doc.__dict__.update(data)
 
             def insert():
@@ -43,7 +43,7 @@ class TestRevise(unittest.TestCase):
                 doc.name = "PLMDOC-2"
                 doc.validate()
                 # doc_number is unique in the database.
-                if doc.doc_number == "DRW-7":
+                if doc.get("doc_number") == "DRW-7":
                     raise base._Throw("Duplicate entry for doc_number")
                 self.inserted.append(doc)
 
