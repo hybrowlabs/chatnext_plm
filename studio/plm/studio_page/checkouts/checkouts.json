@@ -592,7 +592,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.holder].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -628,7 +629,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.days_waiting].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -827,7 +829,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-24 00:00:00.000000",
+ "modified": "2027-02-26 00:00:00.000000",
  "name": "checkouts",
  "page_name": "plm-checkouts",
  "page_title": "Checkouts",

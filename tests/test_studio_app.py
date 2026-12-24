@@ -207,6 +207,18 @@ class TestStudioApp(unittest.TestCase):
                 self.assertEqual(block["baseStyles"].get("flexShrink"), 0, path)
             self.assertEqual(headers[0]["baseStyles"].get("flexWrap"), "wrap", path)
 
+    def test_a_phone_card_does_not_label_an_empty_value(self):
+        cell = studio_pages._Page().list_cell(
+            1, "Message", "9rem", [("text", "{{ dataItem.message }}", None, None)])
+        label, value = cell["children"]
+        self.assertEqual(value["componentProps"]["text"], "{{ dataItem.message }}")
+        self.assertEqual(label["visibilityCondition"],
+                         "[dataItem.message].some((v) => v || v === 0)")
+        link = studio_pages._Page().list_cell(
+            1, "Order", "9rem", [("link", "Open", "go()", "dataItem.order")])
+        self.assertEqual(link["children"][0]["visibilityCondition"],
+                         "[dataItem.order].some((v) => v || v === 0)")
+
     def test_old_fixture_is_gone(self):
         self.assertFalse(os.path.exists(
             os.path.join(ROOT, "chatnext_plm", "fixtures", "studio_page.json")))

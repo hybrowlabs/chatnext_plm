@@ -867,7 +867,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.approved, item.approvals].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -903,7 +904,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.effective_date].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1228,7 +1230,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.by].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1550,7 +1553,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.next].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1586,7 +1590,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.severity].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1622,7 +1627,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.by].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1964,7 +1970,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.days_waiting].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -2000,7 +2007,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.waiting_on].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -2158,7 +2166,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-24 00:00:00.000000",
+ "modified": "2027-02-26 00:00:00.000000",
  "name": "plm_manager_home",
  "page_name": "plm-manager-home",
  "page_title": "PLM manager home",
