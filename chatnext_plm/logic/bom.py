@@ -72,6 +72,12 @@ def would_create_cycle(structure, parent, component):
     return False
 
 
+def per_unit(lines, quantity):
+    """Lines of a BOM that makes ``quantity`` units, restated for one unit (0 or unset is 1)."""
+    made = float(quantity or 1)
+    return [dict(line, qty=float(line.get("qty") or 0) / made) for line in lines]
+
+
 def explode(structure, root, qty=1.0, max_depth=50):
     """Multi-level explosion. Returns rows {component, level, qty, parent}
     in depth-first order; qty is the total for the requested root quantity,
