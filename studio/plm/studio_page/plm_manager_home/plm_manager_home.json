@@ -35,7 +35,7 @@
         "fontWeight": "600",
         "padding": "4px 8px 12px"
        },
-       "componentId": "TextBlock-76",
+       "componentId": "TextBlock-136",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-base",
@@ -70,7 +70,7 @@
             "color": "var(--ink-gray-5)",
             "padding": "12px 8px 4px"
            },
-           "componentId": "TextBlock-71",
+           "componentId": "TextBlock-131",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-sm",
@@ -89,7 +89,7 @@
              "script": "window.location.assign(dataItem.route)"
             }
            },
-           "componentId": "Button-70",
+           "componentId": "Button-130",
            "componentName": "Button",
            "componentProps": {
             "icon": "{{ mini ? dataItem.icon : '' }}",
@@ -100,7 +100,7 @@
            }
           }
          ],
-         "componentId": "div-72",
+         "componentId": "div-132",
          "componentName": "div",
          "mobileStyles": {
           "flex": "1 0 auto",
@@ -109,7 +109,7 @@
          "originalElement": "div"
         }
        ],
-       "componentId": "Repeater-73",
+       "componentId": "Repeater-133",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -124,7 +124,7 @@
        "baseStyles": {
         "color": "var(--ink-red-5)"
        },
-       "componentId": "TextBlock-74",
+       "componentId": "TextBlock-134",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-sm",
@@ -140,7 +140,7 @@
          "script": "mini.value = mini.value ? '' : '1'"
         }
        },
-       "componentId": "Button-75",
+       "componentId": "Button-135",
        "componentName": "Button",
        "componentProps": {
         "icon": "{{ mini ? 'lucide-panel-left-open' : '' }}",
@@ -154,7 +154,7 @@
        }
       }
      ],
-     "componentId": "div-77",
+     "componentId": "div-137",
      "componentName": "div",
      "mobileStyles": {
       "borderRightWidth": "0px",
@@ -205,11 +205,11 @@
           "color": "var(--ink-gray-8)",
           "fontWeight": "600"
          },
-         "componentId": "TextBlock-64",
+         "componentId": "TextBlock-124",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-xl",
-          "text": "PLM manager"
+          "text": "Today"
          }
         },
         {
@@ -230,7 +230,7 @@
              "script": "call('logout').then(() => window.location.assign('/login'))"
             }
            },
-           "componentId": "Button-65",
+           "componentId": "Button-125",
            "componentName": "Button",
            "componentProps": {
             "label": "Sign out",
@@ -243,15 +243,32 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "window.location.assign('/plm/stuck')"
+             "script": "window.location.assign('/plm/release/' + encodeURIComponent(today.data.ready[0].name))"
             }
            },
            "componentId": "Button-1",
            "componentName": "Button",
            "componentProps": {
-            "label": "Stuck changes",
+            "label": "Check and release",
             "size": "md",
             "variant": "solid"
+           },
+           "visibilityCondition": "today.data?.ready?.length"
+          },
+          {
+           "componentEvents": {
+            "click": {
+             "action": "Run Script",
+             "event": "click",
+             "script": "window.location.assign('/plm/stuck')"
+            }
+           },
+           "componentId": "Button-2",
+           "componentName": "Button",
+           "componentProps": {
+            "label": "Stuck changes",
+            "size": "md",
+            "variant": "outline"
            }
           },
           {
@@ -262,7 +279,7 @@
              "script": "window.location.assign('/plm/schedule')"
             }
            },
-           "componentId": "Button-2",
+           "componentId": "Button-3",
            "componentName": "Button",
            "componentProps": {
             "label": "Schedule",
@@ -278,7 +295,7 @@
              "script": "window.location.assign('/plm/sync')"
             }
            },
-           "componentId": "Button-3",
+           "componentId": "Button-4",
            "componentName": "Button",
            "componentProps": {
             "label": "ERPNext sync",
@@ -294,7 +311,7 @@
              "script": "window.location.assign('/desk/plm-eco/new')"
             }
            },
-           "componentId": "Button-4",
+           "componentId": "Button-5",
            "componentName": "Button",
            "componentProps": {
             "label": "New change",
@@ -303,12 +320,12 @@
            }
           }
          ],
-         "componentId": "div-66",
+         "componentId": "div-126",
          "componentName": "div",
          "originalElement": "div"
         }
        ],
-       "componentId": "div-68",
+       "componentId": "div-128",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -330,7 +347,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-6)"
          },
-         "componentId": "TextBlock-67",
+         "componentId": "TextBlock-127",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -371,7 +388,7 @@
               "color": "var(--ink-gray-8)",
               "fontWeight": "600"
              },
-             "componentId": "TextBlock-5",
+             "componentId": "TextBlock-6",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-xl",
@@ -383,7 +400,7 @@
              "baseStyles": {
               "color": "var(--ink-gray-6)"
              },
-             "componentId": "TextBlock-6",
+             "componentId": "TextBlock-7",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-sm",
@@ -391,7 +408,7 @@
              }
             }
            ],
-           "componentId": "div-7",
+           "componentId": "div-8",
            "componentName": "div",
            "mobileStyles": {
             "alignItems": "flex-start",
@@ -422,7 +439,7 @@
               "color": "var(--ink-gray-8)",
               "fontWeight": "600"
              },
-             "componentId": "TextBlock-8",
+             "componentId": "TextBlock-9",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-xl",
@@ -434,7 +451,7 @@
              "baseStyles": {
               "color": "var(--ink-gray-6)"
              },
-             "componentId": "TextBlock-9",
+             "componentId": "TextBlock-10",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-sm",
@@ -442,7 +459,7 @@
              }
             }
            ],
-           "componentId": "div-10",
+           "componentId": "div-11",
            "componentName": "div",
            "mobileStyles": {
             "alignItems": "flex-start",
@@ -473,7 +490,7 @@
               "color": "var(--ink-gray-8)",
               "fontWeight": "600"
              },
-             "componentId": "TextBlock-11",
+             "componentId": "TextBlock-12",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-xl",
@@ -485,7 +502,7 @@
              "baseStyles": {
               "color": "var(--ink-gray-6)"
              },
-             "componentId": "TextBlock-12",
+             "componentId": "TextBlock-13",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-sm",
@@ -493,7 +510,7 @@
              }
             }
            ],
-           "componentId": "div-13",
+           "componentId": "div-14",
            "componentName": "div",
            "mobileStyles": {
             "alignItems": "flex-start",
@@ -503,7 +520,7 @@
            "originalElement": "div"
           }
          ],
-         "componentId": "div-14",
+         "componentId": "div-15",
          "componentName": "div",
          "originalElement": "div"
         },
@@ -520,7 +537,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-21",
+           "componentId": "TextBlock-38",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-lg",
@@ -531,7 +548,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-22",
+           "componentId": "TextBlock-39",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -543,54 +560,198 @@
            "baseStyles": {
             "display": "flex",
             "flexDirection": "column",
-            "flexWrap": "nowrap",
             "gap": "8px",
             "width": "100%"
            },
            "children": [
             {
              "baseStyles": {
-              "borderColor": "var(--outline-gray-1)",
-              "borderRadius": "12px",
-              "borderStyle": "solid",
-              "borderWidth": "1px",
+              "alignItems": "center",
+              "backgroundColor": "var(--surface-gray-2)",
+              "borderRadius": "8px",
               "display": "flex",
-              "flexDirection": "column",
-              "gap": "8px",
-              "padding": "12px",
+              "flexDirection": "row",
+              "gap": "12px",
+              "padding": "6px 8px",
               "width": "100%"
              },
              "children": [
               {
                "baseStyles": {
-                "color": "var(--ink-gray-8)",
-                "fontWeight": "600"
-               },
-               "componentId": "TextBlock-15",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-lg",
-                "text": "{{ dataItem.title }}"
-               }
-              },
-              {
-               "baseStyles": {
-                "color": "var(--ink-gray-6)"
-               },
-               "componentId": "TextBlock-16",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-sm",
-                "text": "{{ dataItem.approved }} of {{ dataItem.approvals }} approvals{{ dataItem.effective_date ? ' \u00b7 effective ' + dataItem.effective_date : '' }}"
-               }
-              },
-              {
-               "baseStyles": {
+                "alignItems": "flex-start",
                 "display": "flex",
-                "flexDirection": "row",
-                "flexWrap": "wrap",
-                "gap": "8px",
+                "flex": "2 1 18rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-16",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Change"
+                 }
+                }
+               ],
+               "componentId": "div-17",
+               "componentName": "div",
+               "mobileStyles": {
+                "flex": "0 0 100%",
                 "width": "100%"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 7rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-18",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "State"
+                 }
+                }
+               ],
+               "componentId": "div-19",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 6rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-20",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Approvals"
+                 }
+                }
+               ],
+               "componentId": "div-21",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 7rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-22",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Effective"
+                 }
+                }
+               ],
+               "componentId": "div-23",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              }
+             ],
+             "componentId": "div-24",
+             "componentName": "div",
+             "mobileStyles": {
+              "display": "none"
+             },
+             "originalElement": "div"
+            }
+           ],
+           "componentId": "div-37",
+           "componentName": "div",
+           "originalElement": "div",
+           "visibilityCondition": "today.data?.ready?.length"
+          },
+          {
+           "baseStyles": {
+            "display": "flex",
+            "flexDirection": "column",
+            "flexWrap": "nowrap",
+            "gap": "0px",
+            "width": "100%"
+           },
+           "children": [
+            {
+             "baseStyles": {
+              "alignItems": "center",
+              "borderBottomWidth": "1px",
+              "borderColor": "var(--outline-gray-1)",
+              "borderStyle": "solid",
+              "borderWidth": "0px",
+              "display": "flex",
+              "flexDirection": "row",
+              "gap": "12px",
+              "padding": "8px",
+              "width": "100%"
+             },
+             "children": [
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "2 1 18rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
                },
                "children": [
                 {
@@ -601,26 +762,160 @@
                    "script": "window.location.assign('/plm/release/' + encodeURIComponent(dataItem.name))"
                   }
                  },
-                 "componentId": "Button-17",
+                 "componentId": "Button-25",
                  "componentName": "Button",
                  "componentProps": {
-                  "label": "Check and release",
-                  "size": "md",
-                  "variant": "solid"
+                  "label": "{{ dataItem.name }} {{ dataItem.title }}",
+                  "size": "sm",
+                  "variant": "ghost"
                  }
                 }
                ],
-               "componentId": "div-18",
+               "componentId": "div-26",
                "componentName": "div",
+               "mobileStyles": {
+                "flex": "0 0 100%",
+                "width": "100%"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 7rem",
+                "flexDirection": "row",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "componentId": "Badge-27",
+                 "componentName": "Badge",
+                 "componentProps": {
+                  "label": "{{ dataItem.state }}",
+                  "theme": "green",
+                  "variant": "subtle"
+                 }
+                }
+               ],
+               "componentId": "div-28",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 6rem",
+                "flexDirection": "row",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-5)",
+                  "display": "none"
+                 },
+                 "componentId": "TextBlock-30",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Approvals"
+                 },
+                 "mobileStyles": {
+                  "display": "block"
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-29",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "{{ dataItem.approved }} of {{ dataItem.approvals }}"
+                 }
+                }
+               ],
+               "componentId": "div-31",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 7rem",
+                "flexDirection": "row",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-5)",
+                  "display": "none"
+                 },
+                 "componentId": "TextBlock-33",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Effective"
+                 },
+                 "mobileStyles": {
+                  "display": "block"
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-32",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "{{ dataItem.effective_date }}"
+                 }
+                }
+               ],
+               "componentId": "div-34",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
                "originalElement": "div"
               }
              ],
-             "componentId": "div-19",
+             "componentId": "div-35",
              "componentName": "div",
+             "mobileStyles": {
+              "flexWrap": "wrap"
+             },
              "originalElement": "div"
             }
            ],
-           "componentId": "Repeater-20",
+           "componentId": "Repeater-36",
            "componentName": "Repeater",
            "componentProps": {
             "data": "{{ today.data?.ready || [] }}",
@@ -632,7 +927,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-23",
+           "componentId": "TextBlock-40",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -644,7 +939,7 @@
            "baseStyles": {
             "color": "var(--ink-red-5)"
            },
-           "componentId": "TextBlock-24",
+           "componentId": "TextBlock-41",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -660,7 +955,7 @@
              "script": "today.reload()"
             }
            },
-           "componentId": "Button-25",
+           "componentId": "Button-42",
            "componentName": "Button",
            "componentProps": {
             "label": "Try again",
@@ -670,7 +965,7 @@
            "visibilityCondition": "today.error"
           }
          ],
-         "componentId": "div-26",
+         "componentId": "div-43",
          "componentName": "div",
          "originalElement": "div"
         },
@@ -687,7 +982,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-34",
+           "componentId": "TextBlock-61",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-lg",
@@ -698,7 +993,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-35",
+           "componentId": "TextBlock-62",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -710,54 +1005,165 @@
            "baseStyles": {
             "display": "flex",
             "flexDirection": "column",
-            "flexWrap": "nowrap",
             "gap": "8px",
             "width": "100%"
            },
            "children": [
             {
              "baseStyles": {
-              "borderColor": "var(--outline-gray-1)",
-              "borderRadius": "12px",
-              "borderStyle": "solid",
-              "borderWidth": "1px",
+              "alignItems": "center",
+              "backgroundColor": "var(--surface-gray-2)",
+              "borderRadius": "8px",
               "display": "flex",
-              "flexDirection": "column",
-              "gap": "8px",
-              "padding": "12px",
+              "flexDirection": "row",
+              "gap": "12px",
+              "padding": "6px 8px",
               "width": "100%"
              },
              "children": [
               {
                "baseStyles": {
-                "color": "var(--ink-gray-8)",
-                "fontWeight": "600"
-               },
-               "componentId": "TextBlock-27",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-lg",
-                "text": "{{ dataItem.name }} \u00b7 {{ dataItem.title }}"
-               }
-              },
-              {
-               "baseStyles": {
-                "color": "var(--ink-gray-6)"
-               },
-               "componentId": "TextBlock-28",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-sm",
-                "text": "By {{ dataItem.by }}"
-               }
-              },
-              {
-               "baseStyles": {
+                "alignItems": "flex-start",
                 "display": "flex",
-                "flexDirection": "row",
-                "flexWrap": "wrap",
-                "gap": "8px",
+                "flex": "2 1 20rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-44",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Part or BOM"
+                 }
+                }
+               ],
+               "componentId": "div-45",
+               "componentName": "div",
+               "mobileStyles": {
+                "flex": "0 0 100%",
                 "width": "100%"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 7rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-46",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "State"
+                 }
+                }
+               ],
+               "componentId": "div-47",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 9rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-48",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "By"
+                 }
+                }
+               ],
+               "componentId": "div-49",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              }
+             ],
+             "componentId": "div-50",
+             "componentName": "div",
+             "mobileStyles": {
+              "display": "none"
+             },
+             "originalElement": "div"
+            }
+           ],
+           "componentId": "div-60",
+           "componentName": "div",
+           "originalElement": "div",
+           "visibilityCondition": "today.data?.in_review?.length"
+          },
+          {
+           "baseStyles": {
+            "display": "flex",
+            "flexDirection": "column",
+            "flexWrap": "nowrap",
+            "gap": "0px",
+            "width": "100%"
+           },
+           "children": [
+            {
+             "baseStyles": {
+              "alignItems": "center",
+              "borderBottomWidth": "1px",
+              "borderColor": "var(--outline-gray-1)",
+              "borderStyle": "solid",
+              "borderWidth": "0px",
+              "display": "flex",
+              "flexDirection": "row",
+              "gap": "12px",
+              "padding": "8px",
+              "width": "100%"
+             },
+             "children": [
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "2 1 20rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
                },
                "children": [
                 {
@@ -765,47 +1171,115 @@
                   "click": {
                    "action": "Run Script",
                    "event": "click",
-                   "script": "window.location.assign('/plm/part/' + encodeURIComponent(dataItem.name))"
+                   "script": "window.location.assign('/plm/part/' + encodeURIComponent(dataItem.part))"
                   }
                  },
-                 "componentId": "Button-29",
+                 "componentId": "Button-51",
                  "componentName": "Button",
                  "componentProps": {
-                  "label": "Open part",
-                  "size": "md",
+                  "label": "{{ dataItem.name }} \u00b7 {{ dataItem.title }}",
+                  "size": "sm",
                   "variant": "ghost"
-                 },
-                 "visibilityCondition": "dataItem.doctype === 'PLM Item Revision'"
-                },
-                {
-                 "componentEvents": {
-                  "click": {
-                   "action": "Run Script",
-                   "event": "click",
-                   "script": "window.location.assign('/desk/plm-bom/' + encodeURIComponent(dataItem.name))"
-                  }
-                 },
-                 "componentId": "Button-30",
-                 "componentName": "Button",
-                 "componentProps": {
-                  "label": "Open BOM",
-                  "size": "md",
-                  "variant": "ghost"
-                 },
-                 "visibilityCondition": "dataItem.doctype === 'PLM BOM'"
+                 }
                 }
                ],
-               "componentId": "div-31",
+               "componentId": "div-52",
                "componentName": "div",
+               "mobileStyles": {
+                "flex": "0 0 100%",
+                "width": "100%"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 7rem",
+                "flexDirection": "row",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "componentId": "Badge-53",
+                 "componentName": "Badge",
+                 "componentProps": {
+                  "label": "In Review",
+                  "theme": "blue",
+                  "variant": "subtle"
+                 }
+                }
+               ],
+               "componentId": "div-54",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 9rem",
+                "flexDirection": "row",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-5)",
+                  "display": "none"
+                 },
+                 "componentId": "TextBlock-56",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "By"
+                 },
+                 "mobileStyles": {
+                  "display": "block"
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-55",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "{{ dataItem.by }}"
+                 }
+                }
+               ],
+               "componentId": "div-57",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
                "originalElement": "div"
               }
              ],
-             "componentId": "div-32",
+             "componentId": "div-58",
              "componentName": "div",
+             "mobileStyles": {
+              "flexWrap": "wrap"
+             },
              "originalElement": "div"
             }
            ],
-           "componentId": "Repeater-33",
+           "componentId": "Repeater-59",
            "componentName": "Repeater",
            "componentProps": {
             "data": "{{ today.data?.in_review || [] }}",
@@ -817,7 +1291,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-36",
+           "componentId": "TextBlock-63",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -829,7 +1303,7 @@
            "baseStyles": {
             "color": "var(--ink-red-5)"
            },
-           "componentId": "TextBlock-37",
+           "componentId": "TextBlock-64",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -845,7 +1319,7 @@
              "script": "today.reload()"
             }
            },
-           "componentId": "Button-38",
+           "componentId": "Button-65",
            "componentName": "Button",
            "componentProps": {
             "label": "Try again",
@@ -855,7 +1329,7 @@
            "visibilityCondition": "today.error"
           }
          ],
-         "componentId": "div-39",
+         "componentId": "div-66",
          "componentName": "div",
          "originalElement": "div"
         },
@@ -872,7 +1346,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-46",
+           "componentId": "TextBlock-90",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-lg",
@@ -883,7 +1357,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-47",
+           "componentId": "TextBlock-91",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -895,54 +1369,198 @@
            "baseStyles": {
             "display": "flex",
             "flexDirection": "column",
-            "flexWrap": "nowrap",
             "gap": "8px",
             "width": "100%"
            },
            "children": [
             {
              "baseStyles": {
-              "borderColor": "var(--outline-gray-1)",
-              "borderRadius": "12px",
-              "borderStyle": "solid",
-              "borderWidth": "1px",
+              "alignItems": "center",
+              "backgroundColor": "var(--surface-gray-2)",
+              "borderRadius": "8px",
               "display": "flex",
-              "flexDirection": "column",
-              "gap": "8px",
-              "padding": "12px",
+              "flexDirection": "row",
+              "gap": "12px",
+              "padding": "6px 8px",
               "width": "100%"
              },
              "children": [
               {
                "baseStyles": {
-                "color": "var(--ink-gray-8)",
-                "fontWeight": "600"
-               },
-               "componentId": "TextBlock-40",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-lg",
-                "text": "{{ dataItem.title }}"
-               }
-              },
-              {
-               "baseStyles": {
-                "color": "var(--ink-gray-6)"
-               },
-               "componentId": "TextBlock-41",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-sm",
-                "text": "{{ dataItem.next }} \u00b7 {{ dataItem.severity }} \u00b7 by {{ dataItem.by }}"
-               }
-              },
-              {
-               "baseStyles": {
+                "alignItems": "flex-start",
                 "display": "flex",
-                "flexDirection": "row",
-                "flexWrap": "wrap",
-                "gap": "8px",
+                "flex": "2 1 18rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-67",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Request"
+                 }
+                }
+               ],
+               "componentId": "div-68",
+               "componentName": "div",
+               "mobileStyles": {
+                "flex": "0 0 100%",
                 "width": "100%"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 12rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-69",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Next"
+                 }
+                }
+               ],
+               "componentId": "div-70",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 6rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-71",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Severity"
+                 }
+                }
+               ],
+               "componentId": "div-72",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 9rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-73",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "By"
+                 }
+                }
+               ],
+               "componentId": "div-74",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              }
+             ],
+             "componentId": "div-75",
+             "componentName": "div",
+             "mobileStyles": {
+              "display": "none"
+             },
+             "originalElement": "div"
+            }
+           ],
+           "componentId": "div-89",
+           "componentName": "div",
+           "originalElement": "div",
+           "visibilityCondition": "today.data?.change_requests?.length"
+          },
+          {
+           "baseStyles": {
+            "display": "flex",
+            "flexDirection": "column",
+            "flexWrap": "nowrap",
+            "gap": "0px",
+            "width": "100%"
+           },
+           "children": [
+            {
+             "baseStyles": {
+              "alignItems": "center",
+              "borderBottomWidth": "1px",
+              "borderColor": "var(--outline-gray-1)",
+              "borderStyle": "solid",
+              "borderWidth": "0px",
+              "display": "flex",
+              "flexDirection": "row",
+              "gap": "12px",
+              "padding": "8px",
+              "width": "100%"
+             },
+             "children": [
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "2 1 18rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
                },
                "children": [
                 {
@@ -950,29 +1568,180 @@
                   "click": {
                    "action": "Run Script",
                    "event": "click",
-                   "script": "window.location.assign('/desk/plm-ecr/' + encodeURIComponent(dataItem.name))"
+                   "script": "window.location.assign('/plm/request/' + encodeURIComponent(dataItem.name))"
                   }
                  },
-                 "componentId": "Button-42",
+                 "componentId": "Button-76",
                  "componentName": "Button",
                  "componentProps": {
-                  "label": "Open request",
-                  "size": "md",
+                  "label": "{{ dataItem.title }}",
+                  "size": "sm",
                   "variant": "ghost"
                  }
                 }
                ],
-               "componentId": "div-43",
+               "componentId": "div-77",
                "componentName": "div",
+               "mobileStyles": {
+                "flex": "0 0 100%",
+                "width": "100%"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 12rem",
+                "flexDirection": "row",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-5)",
+                  "display": "none"
+                 },
+                 "componentId": "TextBlock-79",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Next"
+                 },
+                 "mobileStyles": {
+                  "display": "block"
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-78",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "{{ dataItem.next }}"
+                 }
+                }
+               ],
+               "componentId": "div-80",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 6rem",
+                "flexDirection": "row",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-5)",
+                  "display": "none"
+                 },
+                 "componentId": "TextBlock-82",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Severity"
+                 },
+                 "mobileStyles": {
+                  "display": "block"
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-81",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "{{ dataItem.severity }}"
+                 }
+                }
+               ],
+               "componentId": "div-83",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 9rem",
+                "flexDirection": "row",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-5)",
+                  "display": "none"
+                 },
+                 "componentId": "TextBlock-85",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "By"
+                 },
+                 "mobileStyles": {
+                  "display": "block"
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-84",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "{{ dataItem.by }}"
+                 }
+                }
+               ],
+               "componentId": "div-86",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
                "originalElement": "div"
               }
              ],
-             "componentId": "div-44",
+             "componentId": "div-87",
              "componentName": "div",
+             "mobileStyles": {
+              "flexWrap": "wrap"
+             },
              "originalElement": "div"
             }
            ],
-           "componentId": "Repeater-45",
+           "componentId": "Repeater-88",
            "componentName": "Repeater",
            "componentProps": {
             "data": "{{ today.data?.change_requests || [] }}",
@@ -984,7 +1753,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-48",
+           "componentId": "TextBlock-92",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -996,7 +1765,7 @@
            "baseStyles": {
             "color": "var(--ink-red-5)"
            },
-           "componentId": "TextBlock-49",
+           "componentId": "TextBlock-93",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -1012,7 +1781,7 @@
              "script": "today.reload()"
             }
            },
-           "componentId": "Button-50",
+           "componentId": "Button-94",
            "componentName": "Button",
            "componentProps": {
             "label": "Try again",
@@ -1022,7 +1791,7 @@
            "visibilityCondition": "today.error"
           }
          ],
-         "componentId": "div-51",
+         "componentId": "div-95",
          "componentName": "div",
          "originalElement": "div"
         },
@@ -1039,7 +1808,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-58",
+           "componentId": "TextBlock-118",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-lg",
@@ -1050,7 +1819,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-59",
+           "componentId": "TextBlock-119",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -1062,54 +1831,198 @@
            "baseStyles": {
             "display": "flex",
             "flexDirection": "column",
-            "flexWrap": "nowrap",
             "gap": "8px",
             "width": "100%"
            },
            "children": [
             {
              "baseStyles": {
-              "borderColor": "var(--outline-gray-1)",
-              "borderRadius": "12px",
-              "borderStyle": "solid",
-              "borderWidth": "1px",
+              "alignItems": "center",
+              "backgroundColor": "var(--surface-gray-2)",
+              "borderRadius": "8px",
               "display": "flex",
-              "flexDirection": "column",
-              "gap": "8px",
-              "padding": "12px",
+              "flexDirection": "row",
+              "gap": "12px",
+              "padding": "6px 8px",
               "width": "100%"
              },
              "children": [
               {
                "baseStyles": {
-                "color": "var(--ink-gray-8)",
-                "fontWeight": "600"
-               },
-               "componentId": "TextBlock-52",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-lg",
-                "text": "{{ dataItem.title }}"
-               }
-              },
-              {
-               "baseStyles": {
-                "color": "var(--ink-gray-6)"
-               },
-               "componentId": "TextBlock-53",
-               "componentName": "TextBlock",
-               "componentProps": {
-                "fontSize": "text-sm",
-                "text": "{{ dataItem.state }} \u00b7 {{ dataItem.days_waiting }} days{{ dataItem.waiting_on ? ' \u00b7 waiting on ' + dataItem.waiting_on : '' }}"
-               }
-              },
-              {
-               "baseStyles": {
+                "alignItems": "flex-start",
                 "display": "flex",
-                "flexDirection": "row",
-                "flexWrap": "wrap",
-                "gap": "8px",
+                "flex": "2 1 18rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-96",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Change"
+                 }
+                }
+               ],
+               "componentId": "div-97",
+               "componentName": "div",
+               "mobileStyles": {
+                "flex": "0 0 100%",
                 "width": "100%"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 7rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-98",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "State"
+                 }
+                }
+               ],
+               "componentId": "div-99",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 4rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-100",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Days"
+                 }
+                }
+               ],
+               "componentId": "div-101",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 12rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-102",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Waiting on"
+                 }
+                }
+               ],
+               "componentId": "div-103",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              }
+             ],
+             "componentId": "div-104",
+             "componentName": "div",
+             "mobileStyles": {
+              "display": "none"
+             },
+             "originalElement": "div"
+            }
+           ],
+           "componentId": "div-117",
+           "componentName": "div",
+           "originalElement": "div",
+           "visibilityCondition": "stuck.data?.length"
+          },
+          {
+           "baseStyles": {
+            "display": "flex",
+            "flexDirection": "column",
+            "flexWrap": "nowrap",
+            "gap": "0px",
+            "width": "100%"
+           },
+           "children": [
+            {
+             "baseStyles": {
+              "alignItems": "center",
+              "borderBottomWidth": "1px",
+              "borderColor": "var(--outline-gray-1)",
+              "borderStyle": "solid",
+              "borderWidth": "0px",
+              "display": "flex",
+              "flexDirection": "row",
+              "gap": "12px",
+              "padding": "8px",
+              "width": "100%"
+             },
+             "children": [
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "2 1 18rem",
+                "flexDirection": "column",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
                },
                "children": [
                 {
@@ -1117,29 +2030,163 @@
                   "click": {
                    "action": "Run Script",
                    "event": "click",
-                   "script": "window.location.assign('/desk/plm-eco/' + encodeURIComponent(dataItem.name))"
+                   "script": "window.location.assign('/plm/change/' + encodeURIComponent(dataItem.name))"
                   }
                  },
-                 "componentId": "Button-54",
+                 "componentId": "Button-105",
                  "componentName": "Button",
                  "componentProps": {
-                  "label": "Open",
-                  "size": "md",
+                  "label": "{{ dataItem.title }}",
+                  "size": "sm",
                   "variant": "ghost"
                  }
                 }
                ],
-               "componentId": "div-55",
+               "componentId": "div-106",
                "componentName": "div",
+               "mobileStyles": {
+                "flex": "0 0 100%",
+                "width": "100%"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 7rem",
+                "flexDirection": "row",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "componentId": "Badge-107",
+                 "componentName": "Badge",
+                 "componentProps": {
+                  "label": "{{ dataItem.state }}",
+                  "theme": "{{ dataItem.state === 'Rejected' ? 'red' : dataItem.state === 'Draft' ? 'gray' : 'blue' }}",
+                  "variant": "subtle"
+                 }
+                }
+               ],
+               "componentId": "div-108",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 4rem",
+                "flexDirection": "row",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-5)",
+                  "display": "none"
+                 },
+                 "componentId": "TextBlock-110",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Days"
+                 },
+                 "mobileStyles": {
+                  "display": "block"
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-109",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "{{ dataItem.days_waiting }}"
+                 }
+                }
+               ],
+               "componentId": "div-111",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "alignItems": "flex-start",
+                "display": "flex",
+                "flex": "0 0 12rem",
+                "flexDirection": "row",
+                "gap": "2px",
+                "minWidth": "0px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-5)",
+                  "display": "none"
+                 },
+                 "componentId": "TextBlock-113",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Waiting on"
+                 },
+                 "mobileStyles": {
+                  "display": "block"
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-112",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "{{ dataItem.waiting_on }}"
+                 }
+                }
+               ],
+               "componentId": "div-114",
+               "componentName": "div",
+               "mobileStyles": {
+                "alignItems": "center",
+                "flex": "0 0 auto",
+                "gap": "6px",
+                "width": "auto"
+               },
                "originalElement": "div"
               }
              ],
-             "componentId": "div-56",
+             "componentId": "div-115",
              "componentName": "div",
+             "mobileStyles": {
+              "flexWrap": "wrap"
+             },
              "originalElement": "div"
             }
            ],
-           "componentId": "Repeater-57",
+           "componentId": "Repeater-116",
            "componentName": "Repeater",
            "componentProps": {
             "data": "{{ stuck.data || [] }}",
@@ -1151,7 +2198,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-60",
+           "componentId": "TextBlock-120",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -1163,7 +2210,7 @@
            "baseStyles": {
             "color": "var(--ink-red-5)"
            },
-           "componentId": "TextBlock-61",
+           "componentId": "TextBlock-121",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -1179,7 +2226,7 @@
              "script": "stuck.reload()"
             }
            },
-           "componentId": "Button-62",
+           "componentId": "Button-122",
            "componentName": "Button",
            "componentProps": {
             "label": "Try again",
@@ -1189,12 +2236,12 @@
            "visibilityCondition": "stuck.error"
           }
          ],
-         "componentId": "div-63",
+         "componentId": "div-123",
          "componentName": "div",
          "originalElement": "div"
         }
        ],
-       "componentId": "div-69",
+       "componentId": "div-129",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -1202,7 +2249,7 @@
        "originalElement": "div"
       }
      ],
-     "componentId": "div-78",
+     "componentId": "div-138",
      "componentName": "div",
      "mobileStyles": {
       "paddingBottom": "64px"
@@ -1221,7 +2268,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-01-29 00:00:00.000000",
+ "modified": "2027-02-09 00:00:00.000000",
  "name": "plm_manager_home",
  "page_name": "plm-manager-home",
  "page_title": "PLM manager home",
