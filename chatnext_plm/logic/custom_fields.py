@@ -34,4 +34,10 @@ def custom_fields():
         _f("BOM", "plm_revision_label", "PLM Revision", "Data", "plm_bom"),
         # ERPNext has no per-line scrap field; kept for reference, quantities are unchanged.
         _f("BOM Item", "plm_scrap_percent", "PLM Scrap %", "Percent", "qty"),
+        _f("BOM Item", "plm_find_number", "PLM Find Number", "Data", "plm_scrap_percent"),
+        _f("BOM Item", "plm_reference_designator", "PLM Reference Designator", "Small Text",
+           "plm_find_number"),
+        _f("BOM Item", "plm_is_phantom", "PLM Phantom", "Check", "plm_reference_designator"),
+        _f("BOM Item", "plm_notes", "PLM Notes", "Small Text", "plm_is_phantom"),
+        _f("BOM Item", "plm_bom_line_id", "PLM BOM Line ID", "Data", "plm_notes"),
     ]

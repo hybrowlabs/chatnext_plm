@@ -54,7 +54,7 @@ class TestCopyPreviousBom(FrappeTest):
         (doc,) = self.inserted
         self.assertEqual((doc.item_revision, doc.bom_type, doc.quantity), ("P-B", "Engineering", 2))
         self.assertEqual(doc.lines, [{
-            "sequence": 10, "component_type": "Item", "component": "SCREW", "qty": 4, "uom": "Nos",
+            "sequence": 10, "find_number": None, "bom_line_id": None, "component_type": "Item", "component": "SCREW", "qty": 4, "uom": "Nos",
             "scrap_percent": 2, "reference_designator": "S1", "is_phantom": 0, "notes": "M3"}])
         self.assertIsNone(doc.erpnext_bom)
 

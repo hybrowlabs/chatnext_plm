@@ -143,6 +143,7 @@ def sync_bom(name):
         # A cancelled BOM (docstatus 2) does not count, so a manual retry recreates it.
         existing_bom=bom.get("erpnext_bom") if bom.get("erpnext_bom") and frappe.db.exists(
             "BOM", {"name": bom.erpnext_bom, "docstatus": ["<", 2]}) else None,
+        scrap_sync_mode=frappe.db.get_single_value("PLM Settings", "scrap_sync_mode") or plan.REFERENCE_ONLY,
         previous_bom=previous,
         previous_has_open_work_orders=bool(previous and _open_work_orders(bom_no=previous)))
     if result["action"] == "blocked":
