@@ -628,7 +628,7 @@
                   "click": {
                    "action": "Run Script",
                    "event": "click",
-                   "script": "selected.value = selected.value === dataItem.name ? '' : dataItem.name; comment.value = ''"
+                   "script": "picked.value = picked.value === dataItem.name ? '' : dataItem.name; comment.value = ''"
                   }
                  },
                  "componentId": "Button-11",
@@ -748,7 +748,7 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "call('chatnext_plm.api.approver.decide', {eco: dataItem.name, decision: 'Approved', comment: comment.value}).then(() => { toast.success('Approved'); selected.value = ''; comment.value = ''; waiting.reload(); oldest.reload(); queue.reload(); decided.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                     "script": "call('chatnext_plm.api.approver.decide', {eco: dataItem.name, decision: 'Approved', comment: comment.value}).then(() => { toast.success('Approved'); picked.value = ''; comment.value = ''; waiting.reload(); oldest.reload(); queue.reload(); decided.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                     }
                    },
                    "componentId": "Button-19",
@@ -764,7 +764,7 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { call('chatnext_plm.api.approver.decide', {eco: dataItem.name, decision: 'Rejected', comment: comment.value}).then(() => { toast.success('Rejected'); selected.value = ''; comment.value = ''; waiting.reload(); oldest.reload(); queue.reload(); decided.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+                     "script": "if (!comment.value.trim()) { toast.error('Add a comment to reject') } else { call('chatnext_plm.api.approver.decide', {eco: dataItem.name, decision: 'Rejected', comment: comment.value}).then(() => { toast.success('Rejected'); picked.value = ''; comment.value = ''; waiting.reload(); oldest.reload(); queue.reload(); decided.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
                     }
                    },
                    "componentId": "Button-20",
@@ -784,7 +784,7 @@
                "componentId": "div-22",
                "componentName": "div",
                "originalElement": "div",
-               "visibilityCondition": "selected === dataItem.name"
+               "visibilityCondition": "picked === dataItem.name"
               }
              ],
              "componentId": "div-23",
@@ -1285,7 +1285,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:02.792897",
+ "modified": "2027-02-28 00:00:03.518573",
  "name": "eco_approver_home",
  "page_name": "plm-approver-home",
  "page_title": "ECO approver home",
@@ -1359,7 +1359,7 @@
    "doctype": "Studio Page Variable",
    "idx": 1,
    "initial_value": "\"\"",
-   "variable_name": "selected",
+   "variable_name": "picked",
    "variable_type": "String"
   },
   {
