@@ -11,8 +11,18 @@ from frappe import _
 from chatnext_plm.logic import cad
 
 
-def read_version_file(document, file_url, checked_in_by):
-    """Content of a version's file as bytes.
+def size_limit():
+    return cad.size_limit(frappe.db.get_single_value("PLM Settings", "cad_max_file_mb"))
+
+
+def check_size(size):
+    limit = size_limit()
+    if size > limit:
+        raise cad.CadError("The file is larger than the {0} MB limit.".format(limit // (1024 * 1024)))
+
+
+def version_file(document, file_url, checked_in_by):
+    """The File record of a version's file, within the size limit.
 
     Check-in accepts any file URL, so the URL alone proves nothing. The file
     must be attached to this document, have been uploaded by the person who
@@ -24,12 +34,17 @@ def read_version_file(document, file_url, checked_in_by):
         attached = (file_doc.attached_to_doctype == "PLM Document"
                     and file_doc.attached_to_name == document)
         if attached or file_doc.owner == checked_in_by or file_doc.has_permission("read"):
-            if (file_doc.file_size or 0) > cad.MAX_BYTES:
-                raise cad.CadError("The file is too large to parse.")
-            # No encodings: by default binary STL is decoded as a code page and corrupted.
-            content = file_doc.get_content(encodings=[])
-            return content.encode("utf-8") if isinstance(content, str) else content
+            check_size(file_doc.file_size or 0)
+            return file_doc
     frappe.throw(_("You are not permitted to read this file."), frappe.PermissionError)
+
+
+def read_version_file(document, file_url, checked_in_by):
+    """Content of a version's file as bytes."""
+    file_doc = version_file(document, file_url, checked_in_by)
+    # No encodings: by default binary STL is decoded as a code page and corrupted.
+    content = file_doc.get_content(encodings=[])
+    return content.encode("utf-8") if isinstance(content, str) else content
 
 
 def summary_json(document, file_url, checked_in_by):

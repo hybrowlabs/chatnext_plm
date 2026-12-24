@@ -13,10 +13,18 @@ CAD files are checked in to a PLM Document like any other file.
 - On check-in a summary (format, counts, size, units) is stored on the version row
   (`cad_summary`). Part names and assembly structure are only returned by the preview.
 - **View CAD** on the document form calls `chatnext_plm.api.cad.get_preview`.
+  For 3D files the answer carries the address of `download_model`, which checks
+  the same permissions and streams the file in 64 KB chunks.
+- PLM Settings **Largest CAD File (MB)** (default 25, at most 50) limits preview
+  and download. Uploading a large file also needs the site's own upload limit.
+- Each file that leaves the server (a download, or the source of a flat DXF) adds
+  a **PLM Document Download Log** row: document, version, user, time, size. No
+  role can edit or delete rows. Downloading the attachment itself from the desk's
+  file list goes through Frappe's own file handling and is not logged.
   Read access on the document is required; earlier versions also need write access.
 - A file is parsed only if it is attached to the document, was uploaded by the
   person who checked it in, or the caller can read it.
-- Limits: 25 MB per file and 1,000,000 triangles or lines; the preview samples
+- Limits: the size set in PLM Settings per file and 1,000,000 triangles or lines; the preview samples
   large models.
 
 ## 3D models
@@ -39,7 +47,7 @@ together. The code is loaded only when a drawing is opened
 (`public/js/cad_dxf.bundle.js`). DXF files with 3D faces, and any drawing the
 renderer fails on, use the built-in viewer instead.
 
-The stored summary still counts only the entities in the table above. The 25 MB
+The stored summary still counts only the entities in the table above. The file size
 limit applies, but a small file with deeply nested blocks can expand enough to
 slow the browser tab.
 

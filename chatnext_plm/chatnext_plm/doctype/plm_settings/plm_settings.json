@@ -13,7 +13,8 @@
   "approval_reminder_days",
   "notify_manager_on_stale",
   "section_sync",
-  "enable_release_sync"
+  "enable_release_sync",
+  "cad_max_file_mb"
  ],
  "fields": [
   {
@@ -63,6 +64,13 @@
    "fieldtype": "Check",
    "label": "Sync Released Records to ERPNext",
    "default": "1"
+  },
+  {
+   "fieldname": "cad_max_file_mb",
+   "fieldtype": "Int",
+   "label": "Largest CAD File (MB)",
+   "default": "25",
+   "description": "Limit for CAD preview and download, at most 50."
   }
  ],
  "permissions": [
