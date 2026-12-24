@@ -1,0 +1,150 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""The reads and writes behind the design engineer screens."""
+import sys
+import types
+import unittest
+
+from tests.fake_frappe import FrappeTest, Row
+
+
+class Doc(Row):
+    def __init__(self, frappe, doctype, values=()):
+        super().__init__(values)
+        self.__dict__["_frappe"], self.__dict__["_doctype"] = frappe, doctype
+
+    def set(self, field, value):
+        self[field] = value
+
+    def append(self, field, row):
+        self.setdefault(field, []).append(Row(row))
+
+    def check_permission(self, ptype):
+        self._frappe.has_permission(self._doctype, ptype, self.name, throw=True)
+
+    def insert(self):
+        self._frappe.has_permission(self._doctype, "create", throw=True)
+        self["name"] = self.name or "NEW-" + self._doctype
+        self._frappe.written.append(("insert", self))
+
+    def save(self):
+        self.check_permission("write")
+        self._frappe.written.append(("save", self))
+
+
+class TestEngineerApi(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        frappe = self.frappe
+        frappe.roles = ["PLM Engineer"]
+        frappe.written, self.actions = [], []
+        frappe.new_doc = lambda doctype: Doc(frappe, doctype)
+        frappe.get_doc = lambda doctype, name: Doc(frappe, doctype, frappe._select(doctype, name)[0])
+        frappe.utils.cint = lambda value: int(value or 0)
+        workflow = types.ModuleType("frappe.model.workflow")
+        workflow.apply_workflow = lambda doc, action: self.actions.append((doc.name, action)) or doc
+        sys.modules.update({"frappe.model": types.ModuleType("frappe.model"), "frappe.model.workflow": workflow})
+        frappe.tables.update({
+            "PLM Item Revision": [
+                {"name": "P-A", "part_number": "P", "revision": "A", "title": "Plate", "state": "Released"},
+                {"name": "P-B", "part_number": "P", "revision": "B", "title": "Plate", "state": "Draft",
+                 "previous_revision": "P-A", "documents": [Row(document="D1", usage="Primary")]},
+                {"name": "Q-A", "part_number": "Q", "revision": "A", "title": "Pin", "state": "Released"},
+                {"name": "R-A", "part_number": "R", "revision": "A", "title": "Old", "state": "Obsolete"}],
+            "PLM Document": [{"name": "D1", "title": "Drawing", "state": "Draft", "version": 2}],
+            "PLM BOM": [], "PLM BOM Line": [], "PLM ECO": [], "PLM ECO Approval": [], "Item": []})
+        self.api = self.load("api.engineer")
+
+    def test_parts_search_includes_drafts(self):
+        self.assertEqual([r.name for r in self.api.search_parts("Plate")], ["P-A", "P-B"])
+
+    def test_part_shows_its_documents_history_and_bom(self):
+        self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B", "item_revision": "P-B", "state": "Draft"}]
+        part = self.api.get_part("P-B")
+        self.assertEqual(part["part"]["title"], "Plate")
+        self.assertEqual([(d["name"], d["usage"], d["version"]) for d in part["documents"]], [("D1", "Primary", 2)])
+        self.assertEqual([r["name"] for r in part["history"]], ["P-B", "P-A"])
+        self.assertEqual(part["bom"], "BOM-P-B")
+
+    def test_save_part_writes_only_the_editable_fields(self):
+        name = self.api.save_part({"title": "New pin", "stock_uom": "Nos", "state": "Released", "eco": "E9"})
+        kind, doc = self.frappe.written[0]
+        self.assertEqual((kind, doc.name, doc.title), ("insert", name, "New pin"))
+        self.assertIsNone(doc.state)
+        self.assertIsNone(doc.eco)
+        self.api.save_part({"title": "Thick plate", "part_number": "Z"}, name="P-B")
+        kind, doc = self.frappe.written[1]
+        self.assertEqual((kind, doc.title, doc.part_number), ("save", "Thick plate", "P"))
+
+    def test_save_part_needs_write_access(self):
+        self.frappe.denied.add(("PLM Item Revision", "write"))
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.save_part({"title": "x"}, name="P-B")
+        self.assertEqual(self.frappe.written, [])
+
+    def test_save_bom_creates_then_replaces_the_lines(self):
+        line = {"component_type": "PLM Item Revision", "component": "Q-A", "qty": 2, "parent": "other"}
+        self.api.save_bom("P-B", [line])
+        kind, doc = self.frappe.written[0]
+        self.assertEqual((kind, doc.item_revision, len(doc.lines)), ("insert", "P-B", 1))
+        self.assertIsNone(doc.lines[0].parent)
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "BOM-P-B", "item_revision": "P-B", "lines": [Row(line), Row(line)]}]
+        self.api.save_bom("P-B", [dict(line, qty=5)], quantity=10)
+        kind, doc = self.frappe.written[1]
+        self.assertEqual((kind, doc.quantity, [l.qty for l in doc.lines]), ("save", 10, [5]))
+
+    def test_bom_is_compared_with_the_previous_revision(self):
+        def line(parent, qty):
+            return {"parent": parent, "parenttype": "PLM BOM", "component": "Q-A", "qty": qty,
+                    "component_type": "PLM Item Revision"}
+
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "BOM-P-" + r, "item_revision": "P-" + r, "state": "Draft",
+             "lines": [Row(line("BOM-P-" + r, q))]} for r, q in (("A", 1), ("B", 4))]
+        self.frappe.tables["PLM BOM Line"] = [line("BOM-P-A", 1), line("BOM-P-B", 4)]
+        bom = self.api.get_bom("P-B")
+        self.assertEqual(bom["previous"], "BOM-P-A")
+        self.assertEqual([(l["component"], l["qty"], l["title"]) for l in bom["lines"]], [("Q-A", 4, "Pin")])
+        self.assertIn("Q-A", " ".join(bom["changes"]))
+
+    def test_component_search_leaves_out_dead_revisions_and_the_part_itself(self):
+        self.assertEqual([r["name"] for r in self.api.search_components("", item_revision="P-B")], ["Q-A"])
+
+    def test_change_is_raised_from_the_draft_and_submitted_through_the_workflow(self):
+        name = self.api.create_change("P-B", "Thicker", "Change", "cracks", submit="1")
+        kind, doc = self.frappe.written[0]
+        self.assertEqual((kind, doc.requested_by, doc.eco_type), ("insert", "me@example.com", "Change"))
+        row = doc.affected_items[0]
+        self.assertEqual((row.item_revision_from, row.item_revision_to), ("P-A", "P-B"))
+        self.assertEqual(self.actions, [(name, "Submit for Approval")])
+
+    def test_a_change_can_stay_a_draft(self):
+        self.api.create_change("P-B", "Thicker", "Change", "cracks")
+        self.assertEqual(self.actions, [])
+
+    def test_change_status_says_who_decided_what(self):
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "E1", "title": "t", "state": "Rejected", "requested_by": "me@example.com",
+             "affected_items": []}]
+        self.frappe.tables["PLM ECO Approval"] = [
+            {"parent": "E1", "parenttype": "PLM ECO", "approver_role": "PLM Approver", "decision": "Rejected",
+             "user": "ann@example.com", "comment": "too thin"}]
+        change = self.api.get_change("E1")
+        self.assertEqual(change["approvals"][0]["comment"], "too thin")
+        self.assertEqual(change["rejection"], "ann@example.com: too thin")
+        self.assertEqual(self.api.get_workbench()["ecos"][0]["rejection"], "ann@example.com: too thin")
+
+    def test_other_roles_are_refused(self):
+        self.frappe.roles = ["PLM Viewer"]
+        for call in (self.api.search_parts, lambda: self.api.get_part("P-B"),
+                     lambda: self.api.save_part({"title": "x"}), lambda: self.api.get_bom("P-B"),
+                     lambda: self.api.save_bom("P-B", []), self.api.search_components,
+                     lambda: self.api.create_change("P-B", "t", "Change", "r"),
+                     lambda: self.api.get_change("E1")):
+            with self.assertRaises(self.frappe.PermissionError):
+                call()
+
+
+if __name__ == "__main__":
+    unittest.main()
