@@ -138,6 +138,14 @@ class TestManagerApi(ECOControllerCase):
             [(e["lands_on"], e["theme"], e["color"]) for e in self.api.get_schedule()],
             [(None, "amber", "orange"), ("2027-01-04", "green", "green"), ("2026-12-12", "red", "pink")])
 
+    def test_schedule_words_its_dates_the_way_the_other_lists_do(self):
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "E1", "state": "Approved", "submitted_on": "2001-12-08 09:00:00",
+             "effective_date": "2002-01-04"},
+            {"name": "E2", "state": "Draft"}]
+        self.assertEqual([(e["submitted"], e["landed"]) for e in self.api.get_schedule()],
+                         [("8 Dec 2001", "4 Jan 2002"), ("", "")])
+
     def test_release_sync_shows_the_eco_records_or_every_failure(self):
         self.frappe.tables["PLM Item Revision"] = [
             {"name": "P-B", "eco": "E1", "sync_status": "Synced"},

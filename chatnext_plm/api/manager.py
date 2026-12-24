@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 
 from chatnext_plm.api import engineer
-from chatnext_plm.api.guard import now, require_roles, session_user
+from chatnext_plm.api.guard import now, require_roles, session_user, today_date
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.logic import eco_logic, persona
 
@@ -281,6 +281,7 @@ def get_schedule():
         order_by="submitted_on")
     approvals = _approval_rows([e["name"] for e in ecos])
     names = _names(e.get("requested_by") for e in ecos)
+    today = today_date()
     for eco in ecos:
         decided = [r["decided_on"] for r in approvals.get(eco["name"], []) if r.get("decided_on")]
         eco["decided_on"] = max(decided) if decided else None
@@ -289,6 +290,8 @@ def get_schedule():
         landed = eco["decided_on"] if eco["state"] == "Rejected" else (
             eco.get("effective_date") or eco.get("released_on") or eco["decided_on"])
         eco["lands_on"] = str(landed)[:10] if landed else None
+        eco["submitted"] = persona.short_date(eco.get("submitted_on"), today)
+        eco["landed"] = persona.short_date(eco["lands_on"], today)
         eco["theme"], eco["color"] = STATE_COLOURS.get(eco["state"], ("blue", "blue"))
     return ecos
 

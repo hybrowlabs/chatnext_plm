@@ -85,13 +85,15 @@ def _supplier_part():
         "This part is no longer shared with you", extra=("part",), note=REPLACED)
 
 
-def _table(source, title, items, columns, empty):
+def _table(source, title, items, columns, empty, opens=None):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
     A cell is (kind, value, argument, visibility): text, link (argument: script) or
-    badge (argument: theme).
+    badge (argument: theme). opens is the script a click on the row runs; such a
+    row holds no link cell of its own.
     """
-    return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty)
+    return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty,
+                opens=opens)
 
 
 def _cell(kind, value, argument=None, condition=None):
@@ -169,13 +171,12 @@ def _engineer_tables():
 def _change_table():
     return _table(
         "changes", "Change orders", "changes.data",
-        [("Change", "18rem", [_cell("link", "{{ dataItem.name }} {{ dataItem.title }}",
-                                    _page_url("change", "dataItem.name"))]),
+        [("Change", "18rem", [_cell("text", "{{ dataItem.name }} {{ dataItem.title }}")]),
          ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Raised by", "8rem", [_cell("text", "{{ dataItem.raised_by }}")]),
          ("Submitted", "6rem", [_cell("text", "{{ dataItem.submitted }}")]),
          ("Released or effective", "9rem", [_cell("text", "{{ dataItem.due }}")])],
-        "No change order to show")
+        "No change order to show", opens=_page_url("change", "item.name"))
 
 
 def _request_table():
@@ -1651,6 +1652,9 @@ class _Page:
             mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
                           "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
                           "borderColor": "var(--outline-gray-1)", "height": "auto"})
+        if spec.get("opens"):
+            row["componentEvents"] = {"click": {"action": "Run Script", "event": "click",
+                                                "script": spec["opens"]}}
         rows = self.block(
             "ListRows", {"items": "{{ %s || [] }}" % spec["items"], "rowKey": spec["key"]},
             componentSlots={"default": {"slotName": "default", "slotContent": [_as_item(row)]}})
@@ -1681,14 +1685,13 @@ class _Page:
         def open_change(expression):
             return "window.location.assign('/%s/change/' + encodeURIComponent(%s))" % (APP, expression)
 
-        meta = ("{{ [dataItem.requested_by_name, "
-                "dataItem.submitted_on && 'Submitted ' + dataItem.submitted_on.slice(0, 10), "
-                "dataItem.lands_on && 'Decided or effective ' + dataItem.lands_on]"
-                ".filter(Boolean).join(' · ') }}")
         table = self.table(_table(source, "", "%s.data" % source, [
-            ("Change", "16rem", [_cell("text", "{{ dataItem.title }}"), _cell("text", meta)]),
+            ("Change", "18rem", [_cell("text", "{{ dataItem.name }} {{ dataItem.title }}")]),
             ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", "{{ dataItem.theme }}")]),
-            ("", "6rem", [_cell("link", "Open", open_change("dataItem.name"))])], ""))
+            ("Raised by", "10rem", [_cell("text", "{{ dataItem.requested_by_name }}")]),
+            ("Submitted", "6rem", [_cell("text", "{{ dataItem.submitted }}")]),
+            ("Decision or effective", "10rem", [_cell("text", "{{ dataItem.landed }}")])],
+            "", opens=open_change("item.name")))
         # The Gantt chart is our own component: frappe-ui has none.
         gantt = self.block("ChangeGantt", {"rows": "{{ %s.data }}" % source}, isCustomVueComponent=True)
         events = ("{{ (%s.data || []).filter((r) => r.lands_on).map((r) => ({ id: r.name, title: r.title, "
@@ -1813,7 +1816,7 @@ class _Page:
                 "flexShrink": 0, "flexWrap": "wrap",
                 "padding": "8px 20px", "borderStyle": "solid", "borderWidth": "0px 0px 1px 0px",
                 "borderColor": "var(--outline-gray-1)"}),
-            self.box(body, gap="24px", extra=dict(narrow, blockName="content"), maxWidth="1200px", margin="0 auto",
+            self.box(body, gap="24px", extra=dict(narrow, blockName="content"), width="100%",
                      padding="24px 20px 48px", flexShrink=0),
         ]
         children = [

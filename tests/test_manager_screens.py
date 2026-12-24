@@ -112,7 +112,7 @@ class TestSchedule(Screen):
                          ["Table", "Gantt", "Calendar"])
 
     def test_the_table_is_a_frappe_ui_list(self):
-        self.assertEqual(len(self.one("List")["componentProps"]["columns"]), 3)
+        self.assertEqual(len(self.one("List")["componentProps"]["columns"]), 5)
         self.assertEqual(self.one("ListRows")["componentProps"]["items"], "{{ schedule.data || [] }}")
 
     def test_the_calendar_is_built_in_and_the_gantt_is_ours(self):
