@@ -3,14 +3,15 @@
  "name": "PLM ECO Type Role",
  "module": "Chatnext PLM",
  "creation": "2026-12-23 00:00:00",
- "modified": "2026-12-23 00:00:00",
+ "modified": "2026-12-24 16:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "docstatus": 0,
  "engine": "InnoDB",
  "editable_grid": 1,
  "field_order": [
-  "role"
+  "role",
+  "stage"
  ],
  "fields": [
   {
@@ -20,6 +21,14 @@
    "options": "Role",
    "reqd": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "stage",
+   "fieldtype": "Int",
+   "label": "Stage",
+   "in_list_view": 1,
+   "non_negative": 1,
+   "description": "Lower stages approve first. Roles of one stage approve in any order."
   }
  ],
  "permissions": [],
