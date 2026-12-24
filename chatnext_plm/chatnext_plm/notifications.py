@@ -290,3 +290,20 @@ def remind_stale_checkouts():
 			reference_doctype="PLM Document",
 			reference_name=r["name"],
 		)
+
+
+def tell_release_failed(eco):
+	"""The daily job does not retry a failed automatic release, so a manager must act."""
+	managers = users_by_role(["PLM Manager"])["PLM Manager"]
+	if not managers:
+		return
+	subject = "%s: automatic release failed" % eco.name
+	_send(
+		recipients=managers,
+		subject=subject,
+		message='%s<br>The reason is in a comment on the change order.<br><a href="%s">%s</a>' % (
+			escape(subject), escape(frappe.utils.get_url_to_form("PLM ECO", eco.name)), escape(eco.name)),
+		reference_doctype="PLM ECO",
+		reference_name=eco.name,
+		now=False,
+	)

@@ -240,12 +240,20 @@ class TestAutoRelease(ECOControllerCase):
         self.assertEqual(self.frappe.session.user, "Administrator")
 
     def test_a_blocked_release_stays_approved_and_says_why(self):
+        mail = []
+        self.frappe.sendmail = lambda **k: mail.append(k)
+        self.frappe.utils.get_url_to_form = lambda doctype, name: "https://site/" + name
+        self.frappe.tables["Has Role"] = [{"role": "PLM Manager", "parenttype": "User", "parent": "m@example.com"}]
+        self.frappe.tables["User"] = [{"name": "m@example.com", "enabled": 1}]
         doc = self.approve()
         self.frappe.tables["PLM Item Revision"][1]["state"] = "Cancelled"
         self.run_job()
         self.assertEqual(self.rolled_back, [True])
         self.assertIn("P-B is Cancelled", self.frappe.comments[-1][1])
         self.assertEqual(self.released, [])
+        failed = [m for m in mail if m["subject"] == "ECO-1: automatic release failed"]
+        self.assertEqual([m["recipients"] for m in failed], [["m@example.com"]])
+        self.assertIn("https://site/ECO-1", failed[0]["message"])
 
     def test_a_future_effective_date_waits_for_a_manager(self):
         doc = self.approve()

@@ -299,6 +299,9 @@ def auto_release(name):
 		frappe.db.rollback()
 		doc.add_comment("Comment", _(FAILED_COMMENT + ": {0}").format(e))
 		frappe.log_error(title="ECO auto release failed")
+		from chatnext_plm.chatnext_plm.notifications import tell_release_failed
+
+		tell_release_failed(doc)
 
 
 def release_due_ecos():
