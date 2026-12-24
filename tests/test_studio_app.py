@@ -6,7 +6,10 @@ import glob
 import json
 import os
 import re
+import subprocess
+import tempfile
 import unittest
+from unittest import mock
 
 from chatnext_plm.logic import persona, studio_pages
 
@@ -62,6 +65,44 @@ def whitelisted(method):
         isinstance(node, ast.FunctionDef) and node.name == name
         and any("whitelist" in ast.unparse(d) for d in node.decorator_list)
         for node in tree.body)
+
+
+def git(*args):
+    done = subprocess.run(("git",) + args, cwd=ROOT, capture_output=True, text=True)
+    return done.stdout if done.returncode == 0 else ""
+
+
+class TestPageStamps(unittest.TestCase):
+    def stamp(self, record, on_disk=None):
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(studio_pages, "ROOT", root):
+            if on_disk:
+                with open(os.path.join(root, "p.json"), "w") as handle:
+                    handle.write(on_disk)
+            return studio_pages._stamped("p.json", record)
+
+    def test_an_unchanged_record_keeps_its_stamp(self):
+        first = self.stamp({"title": "a"})
+        self.assertEqual(self.stamp({"title": "a"}, first), first)
+
+    def test_a_changed_record_is_newer_even_than_a_stamp_ahead_of_the_clock(self):
+        old = json.dumps({"title": "a", "modified": "2099-01-01 00:00:00.999999"})
+        new = json.loads(self.stamp({"title": "b"}, old))["modified"]
+        self.assertGreater(new, "2099-01-01 00:00:00.999999")
+        other = json.loads(self.stamp({"title": "c"}, old))["modified"]
+        self.assertNotEqual(new, other)
+
+    def test_every_page_changed_since_main_is_newer_than_on_main(self):
+        # A merge resolved by hand could keep an old stamp, and the site would skip the page.
+        base = git("merge-base", "HEAD", "origin/%s" % (os.environ.get("GITHUB_BASE_REF") or "main")).strip()
+        if not base:
+            self.skipTest("no main to compare with")
+        for path in git("diff", "--name-only", base, "--", "studio/*.json").split():
+            before = git("show", "%s:%s" % (base, path))
+            if before and os.path.exists(os.path.join(ROOT, path)):
+                with open(os.path.join(ROOT, path)) as handle:
+                    now, old = json.load(handle), json.loads(before)
+                if dict(now, modified=None) != dict(old, modified=None):
+                    self.assertGreater(now["modified"], old["modified"], path)
 
 
 class TestStudioApp(unittest.TestCase):
