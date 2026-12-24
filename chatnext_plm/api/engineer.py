@@ -146,7 +146,33 @@ def get_part(name):
     can_raise = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
     return {"part": part, "can_raise_change": can_raise,
             "is_engineer": bool(set(ROLES) & set(frappe.get_roles())), "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
-            "history": revision_diff.order_history(history)}
+            "history": revision_diff.order_history(history),
+            "actions": _part_actions(doc), "can_revise": _can_revise(doc, history)}
+
+
+def _part_actions(doc):
+    """Workflow actions on this revision that the caller may take."""
+    if not persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS):
+        return []
+    from frappe.model.workflow import get_transitions
+
+    return list(dict.fromkeys(t["action"] for t in get_transitions(doc)))
+
+
+def _can_revise(doc, history):
+    allowed, _reason = revision_diff.can_start_new_revision(doc.state, [r["state"] for r in history])
+    return bool(allowed and persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS)
+                and frappe.has_permission("PLM Item Revision", "create"))
+
+
+@frappe.whitelist()
+def apply_part_action(name, action):
+    """Move a revision along its workflow, which decides who may do what."""
+    require_roles(*ROLES)
+    require_names(name, action)
+    from frappe.model.workflow import apply_workflow
+
+    apply_workflow(frappe.get_doc("PLM Item Revision", name), action)
 
 
 @frappe.whitelist()
@@ -254,6 +280,24 @@ def search_components(text="", item_revision=None):
         out += [{"name": i["name"], "title": i.get("item_name"), "state": None,
                  "stock_uom": i.get("stock_uom"), "component_type": "Item"} for i in items]
     return out
+
+
+@frappe.whitelist()
+def add_document(item_revision, title, doc_type, usage="Reference"):
+    """A new document linked to a Draft revision; returns its name."""
+    require_roles(*ROLES)
+    require_names(item_revision)
+    revision = frappe.get_doc("PLM Item Revision", item_revision)
+    revision.check_permission("write")
+    if revision.state != "Draft":
+        frappe.throw(_("Documents can only be added to a Draft revision."))
+    document = frappe.new_doc("PLM Document")
+    document.title, document.doc_type = title, doc_type
+    document.insert()
+    # A refused save rolls the request back, the new document with it.
+    revision.append("documents", {"document": document.name, "usage": usage})
+    revision.save()
+    return document.name
 
 
 def _document(name):
