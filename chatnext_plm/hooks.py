@@ -140,5 +140,6 @@ has_permission = {
 # Called with the ECO document after its affected items were released.
 chatnext_plm_on_eco_release = [
     "chatnext_plm.integration.triggers.on_eco_release",
+    "chatnext_plm.chatnext_plm.notifications.tell_planners",
     "chatnext_plm.chatnext_plm.notifications.tell_reshare_after_eco",
 ]
