@@ -121,7 +121,7 @@ class TestSupplierPartScreen(unittest.TestCase):
         conditions = [b.get("visibilityCondition") for b in blocks(self.page)]
         self.assertIn("selected", conditions)
         self.assertIn("!selected", conditions)
-        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["selected"])
+        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["selected", "mini"])
 
     def test_every_confirm_button_names_the_revision(self):
         confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")
