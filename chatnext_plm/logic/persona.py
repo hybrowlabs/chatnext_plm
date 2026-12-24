@@ -7,7 +7,7 @@ Nothing here imports frappe; the whitelisted API modules feed it plain dicts.
 from collections import namedtuple
 from datetime import datetime
 
-from chatnext_plm.logic.eco_logic import waiting_since
+from chatnext_plm.logic.eco_logic import current_rows, waiting_since
 
 Persona = namedtuple("Persona", "key title role home_page workspace priority")
 
@@ -95,10 +95,12 @@ def pending_rows_for(rows, user, roles):
     """Indexes of Pending approval rows the user may decide.
 
     A row targets a named user, or (when no user is set) anyone holding its role.
+    A row of a later stage waits for the earlier stages.
     """
+    current = current_rows(rows)
     out = []
     for i, r in enumerate(rows):
-        if r.get("decision", "Pending") != "Pending":
+        if r not in current:
             continue
         if r.get("user"):
             if r["user"] == user:

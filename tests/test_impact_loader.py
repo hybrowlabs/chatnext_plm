@@ -3,6 +3,8 @@
 
 """ECO impact reads open Work Orders and stock for the affected items."""
 
+import json
+
 from tests.fake_frappe import FrappeTest, Row
 
 
@@ -10,8 +12,8 @@ class Eco(Row):
     def check_permission(self, ptype):
         self.__dict__.setdefault("checked", []).append(ptype)
 
-    def db_set(self, field, value, **kwargs):
-        self[field] = value
+    def db_set(self, field, value=None, **kwargs):
+        self.update(field if isinstance(field, dict) else {field: value})
 
 
 class TestImpactLoader(FrappeTest):
@@ -46,6 +48,7 @@ class TestImpactLoader(FrappeTest):
         self.assertEqual([w["name"] for w in result["open_work_orders"]], ["WO-1"])
         self.assertEqual(result["stock"], {"P": 3.0, "C": 7.0})
         self.assertIn("6 remaining", self.eco.impact_summary)
+        self.assertIn("open_work_orders", json.loads(self.eco.impact_json))
 
     def test_a_closed_eco_keeps_its_summary(self):
         self.eco.state = "Released"
