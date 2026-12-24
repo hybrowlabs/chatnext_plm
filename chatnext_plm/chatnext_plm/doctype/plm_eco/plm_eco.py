@@ -60,12 +60,14 @@ class PLMECO(Document):
 		# Only while the items can still be edited, so a frozen ECO can still be cancelled.
 		targets = {r.get("item_revision_to") for r in rows} - {None, ""}
 		editable = not before or before.state == eco_logic.DRAFT
-		if editable and self.state != eco_logic.CANCELLED and len(targets) > 1:
+		if editable and self.state != eco_logic.CANCELLED and targets:
+			sources = {r.get("item_revision_from") for r in rows} - {None, ""}
 			revisions = {r.name: r for r in frappe.get_all(
-				"PLM Item Revision", filters={"name": ["in", sorted(targets)]},
-				fields=["name", "part_number"],
+				"PLM Item Revision", filters={"name": ["in", sorted(targets | sources)]},
+				fields=["name", "part_number", "state"],
 			)}
 			problems += eco_release.shared_part_errors(sorted(targets), revisions)
+			problems += eco_release.row_errors(rows, revisions)
 		if problems:
 			frappe.throw("<br>".join(problems), title=_("Invalid affected items"))
 

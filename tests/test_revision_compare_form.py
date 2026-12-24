@@ -18,6 +18,7 @@ global.__ = (text) => text;
 global.frappe = {
   ui: { form: { on: (doctype, h) => { handlers = h; } } },
   model: { can_create: () => false },
+  user: { has_role: () => false },
   utils: { escape_html: (s) => String(s).replace(/</g, "&lt;") },
   msgprint: (m) => seen.messages.push(m),
   call: () => Promise.resolve({ message: JSON.parse(result) }),
