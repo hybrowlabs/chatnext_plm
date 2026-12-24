@@ -1194,7 +1194,8 @@ class _Page:
                          "modelValue": {"$type": "variable", "name": "comment"}},
             {"width": "100%"}, visibilityCondition="review.data?.can_decide")
         impact = self.impact("review", "Impact at submission")
-        return [failed, head, impact, self.split([items, lines], [approvals, comment]),
+        model = self.model("review.data?.documents || []")
+        return [failed, head, impact, self.split([items, model, lines], [approvals, comment]),
                 self.reject_dialog()]
 
     def impact(self, source, title):
@@ -1533,6 +1534,9 @@ class _Page:
             self.text("Download the new files before you make more parts.", "text-sm", MUTED,
                       visibilityCondition="dataItem.previous_revision "
                                           "&& dataItem.documents?.some((d) => d.file)"),
+            self.model("(dataItem.documents || []).map((d) => "
+                       "({ name: d.document, title: d.title, file: d.file_name }))",
+                       preview="chatnext_plm.api.supplier.get_preview"),
             self.files("{{ dataItem.title }}{{ dataItem.info ? ' · ' + dataItem.info : '' }}"),
             self.text("There is no file for this revision yet.", color=FAINT,
                       visibilityCondition="!dataItem.documents?.some((d) => d.file)"),
@@ -1550,6 +1554,11 @@ class _Page:
         # An empty Repeater prints "No data", so hide it when there is nothing to download.
         return self.repeater("dataItem.documents", "document", download,
                              visibilityCondition="dataItem.documents?.length")
+
+    def model(self, documents, **props):
+        """Our own component, studio/plm/components/CadView.vue: nothing without a CAD file."""
+        return self.block("CadView", {"documents": "{{ %s }}" % documents, **props},
+                          isCustomVueComponent=True)
 
     def tabs(self, variable, values):
         return self.block("TabButtons", {
@@ -1624,11 +1633,6 @@ class _Page:
         sections = []
         for tab, spec in _part_sections().items():
             parts = [self.listing(spec)]
-            if tab == "Documents":
-                # Our own component, studio/plm/components/CadView.vue.
-                parts.insert(0, self.block(
-                    "CadView", {"documents": "{{ part.data?.documents || [] }}"},
-                    isCustomVueComponent=True))
             if tab == "Changes":
                 parts.insert(0, self.tabs("change", CHANGE_FILTERS))
             if tab in ("BOM", "Changes", "Used in"):
@@ -1637,7 +1641,8 @@ class _Page:
                 parts = [hidden, shown]
             parts = [*self.section_actions(tab), *parts]
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
-        main = self.box([head, self.tabs("tab", PART_TABS), *sections], gap="24px",
+        model = self.model("part.data?.documents || []")
+        main = self.box([head, model, self.tabs("tab", PART_TABS), *sections], gap="24px",
                         flex="1 1 0", minWidth="0px")
         next_up = self.block("Alert", {"title": "Next step: {{ part.data?.next_step }}",
                                        "theme": "amber"},
@@ -1656,9 +1661,7 @@ class _Page:
                          visibilityCondition="compare.data")
         missing = self.text("{{ compare.data?.missing }}", color=MUTED,
                             visibilityCondition="compare.data?.missing")
-        # Our own component, studio/plm/components/CadView.vue.
-        model = self.block("CadView", {"documents": "{{ compare.data?.documents || [] }}"},
-                           isCustomVueComponent=True)
+        model = self.model("compare.data?.documents || []")
         table = _table(
             "compare", "BOM lines, quantity per unit made",
             "compare.data?.rows?.filter((r) => show === 'All' || r.status === show)",
@@ -1772,10 +1775,8 @@ class _Page:
                 "window.open(encodeURI(subject.data.file).replaceAll('#', '%23'))")],
                 direction="row"),
         ], gap="4px", extra={"visibilityCondition": "subject.data?.file"})
-        # Our own component, studio/plm/components/CadView.vue: models and drawings only.
-        model = self.block("CadView", {"documents": (
-            "{{ subject.data ? [{name: subject.data.document, title: subject.data.title, "
-            "file: subject.data.file}] : [] }}")}, isCustomVueComponent=True)
+        model = self.model("subject.data ? [{name: subject.data.document, title: subject.data.title, "
+                           "file: subject.data.file}] : []")
         seen = fact("Visible to suppliers: {{ subject.data?.external_visible ? 'Yes' : 'No' }}",
                     "subject.data")
         return [failed, head, part, file, model, seen]

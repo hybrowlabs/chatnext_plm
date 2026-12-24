@@ -28,22 +28,9 @@ def get_preview(document, version=None):
     """
     require_roles(*pm.ROLES)
     doc, row = _version(document, version)
-    try:
-        original = cad_files.read_version_file(doc.name, row.file, row.checked_in_by)
-        # Everything shown comes from the transformed bytes, the parsed geometry included.
-        data = extensions.transform_download(doc.name, row.file, original)
-        preview = cad.parse(row.file, data, extensions.cad_parsers())
-    except cad.CadError as e:
-        frappe.throw(_(str(e)))
-    # The drawing renderer only pans and zooms, so 3D faces stay in the rotating viewer.
-    if preview["summary"]["format"] == "DXF" and not preview["geometry"]["triangles"]:
-        preview["drawing"] = cad.drawing_text(data)
-        # The whole file leaves the server.
-        download_log.record(doc.name, row.version, row.file, len(data), watermarked=data != original)
-    if preview["summary"]["format"] in ("STL", "STEP", "GLB"):
-        preview["model"] = "/api/method/chatnext_plm.api.cad.download_model?" + urlencode(
-            {"document": doc.name, "version": int(row.version)})
-    return preview
+    address = "/api/method/chatnext_plm.api.cad.download_model?" + urlencode(
+        {"document": doc.name, "version": int(row.version)})
+    return cad_files.preview(doc.name, row, address)
 
 
 @frappe.whitelist()
