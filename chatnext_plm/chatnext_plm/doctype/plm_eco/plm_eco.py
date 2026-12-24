@@ -27,10 +27,12 @@ class PLMECO(Document):
 		if not before:
 			self.approvals = []
 			self.released_on = None
+			self.submitted_on = None
 			self.impact_summary = None
 			return
-		# Written by refresh_impact and by release, never by a save payload.
+		# Written by submission, refresh_impact and release, never by a save payload.
 		self.released_on = before.released_on
+		self.submitted_on = before.get("submitted_on")
 		self.impact_summary = before.impact_summary
 		if eco_logic.impact_key(self.as_dict().get("affected_items")) != eco_logic.impact_key(
 				before.as_dict().get("affected_items")):
@@ -64,6 +66,7 @@ class PLMECO(Document):
 		if self.state == eco_logic.SUBMITTED or (old_state, self.state) == (eco_logic.DRAFT, eco_logic.IN_APPROVAL):
 			self._build_approvals()
 			self.state = eco_logic.IN_APPROVAL
+			self.submitted_on = now_datetime()
 		elif old_state == eco_logic.IN_APPROVAL and self.state in (
 			eco_logic.APPROVED,
 			eco_logic.REJECTED,

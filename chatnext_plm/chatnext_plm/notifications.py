@@ -102,7 +102,7 @@ def remind_aging_approvals():
 	days = 3 if days is None else days
 	if days <= 0:
 		return
-	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval"}, fields=["name", "title", "state", "modified"])
+	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval"}, fields=["name", "title", "state", "submitted_on", "modified"])
 	for r in notify.aging_approvals(rows, now_datetime(), days):
 		eco = frappe.get_doc("PLM ECO", r["name"])
 		approvals = [a.as_dict() for a in eco.approvals]

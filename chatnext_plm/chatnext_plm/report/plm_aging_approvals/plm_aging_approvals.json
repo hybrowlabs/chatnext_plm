@@ -1,0 +1,31 @@
+{
+ "doctype": "Report",
+ "name": "PLM Aging Approvals",
+ "ref_doctype": "PLM ECO",
+ "report_name": "PLM Aging Approvals",
+ "report_type": "Script Report",
+ "is_standard": "Yes",
+ "module": "Chatnext PLM",
+ "disabled": 0,
+ "roles": [
+  {
+   "role": "PLM Administrator"
+  },
+  {
+   "role": "PLM Manager"
+  },
+  {
+   "role": "PLM Approver"
+  },
+  {
+   "role": "PLM Quality Manager"
+  }
+ ],
+ "filters": [
+  {
+   "fieldname": "min_days",
+   "label": "Waiting at least (days)",
+   "fieldtype": "Int"
+  }
+ ]
+}

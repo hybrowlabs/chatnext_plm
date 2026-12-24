@@ -7,6 +7,8 @@ Nothing here imports frappe; the whitelisted API modules feed it plain dicts.
 from collections import namedtuple
 from datetime import datetime
 
+from chatnext_plm.logic.eco_logic import waiting_since
+
 Persona = namedtuple("Persona", "key title role home_page workspace priority")
 
 # Route of the exported Studio app; each persona page sits at /<app>/<persona key>.
@@ -115,7 +117,8 @@ def aging(records, now, min_days, since_field="modified"):
     """Records waiting at least min_days, oldest first, with a days_waiting key."""
     out = []
     for r in records:
-        d = days_between(r[since_field], now)
+        since = waiting_since(r) if since_field == "modified" else r[since_field]
+        d = days_between(since, now)
         if d >= min_days:
             out.append(dict(r, days_waiting=d))
     return sorted(out, key=lambda r: -r["days_waiting"])
