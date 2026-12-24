@@ -49,7 +49,7 @@ const todayAt = computed(() => percent(between(columns.value[0], today) + 0.5))
 <template>
 	<div class="chart">
 		<div class="scroll">
-			<div class="gantt" :style="{ minWidth: 220 + columns.length * 72 + 'px' }">
+			<div class="gantt" :style="{ minWidth: 248 + columns.length * 72 + 'px' }">
 				<div class="track head">
 					<span class="name">Record</span>
 					<div class="scale"><span v-for="week in columns" :key="week">{{ short(week) }}</span></div>
@@ -76,7 +76,7 @@ a { cursor: pointer; font-weight: 500; }
 .muted { color: var(--ink-gray-5); }
 .scroll { overflow-x: auto; border: 1px solid var(--outline-gray-2); border-radius: 10px; }
 .track { display: flex; border-bottom: 1px solid var(--outline-gray-1); }
-.name { flex: 0 0 220px; padding: 10px 12px; border-right: 1px solid var(--outline-gray-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.name { flex: 0 0 248px; padding: 10px 12px; border-right: 1px solid var(--outline-gray-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .scale { position: relative; flex: 1; display: flex; align-items: center; min-height: 36px; }
 .scale > span:not(.bar) { flex: 1; padding-left: 6px; }
 .bar { position: absolute; padding: 2px 6px; border-radius: 6px; font-size: 11px; white-space: nowrap; overflow: hidden; }
