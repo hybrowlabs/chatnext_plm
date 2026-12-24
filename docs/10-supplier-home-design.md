@@ -31,7 +31,7 @@ Editable source: [design/supplier-home.figcraft](design/supplier-home.figcraft) 
 | Screen | Contents | Actions |
 |---|---|---|
 | Home | One table of shared parts, the ones to confirm first, with revision, state and date shared | Open a part |
-| Part | Revision notice; one row per shared file with type and size | Download, confirm |
+| Part | Revision notice; 3D model; one row per shared file with type and size | Download, confirm (in the header; at the foot on phones) |
 | Confirmed | Success message; "You are up to date" | Open files |
 | Empty / error | What will appear here and when; a retry | Try again |
 
@@ -62,7 +62,7 @@ Nothing from the change order is shown. The advice under the revision notice is 
 |---|---|
 | Cards, download per file, confirm, sign out, empty and error messages | built |
 | One table, parts to confirm first, with a state badge | built |
-| Part screen (opens in place of the lists, with "Back to all parts") | built, not yet checked on a site |
+| Part page (`/plm/shared-part/<revision>`): breadcrumbs, Confirm in the header (at the foot on phones), one row per file | built |
 | Revision notice (names the revision the supplier had confirmed) and confirmed date | built |
 | File type and size on the part screen | built |
 | "Try again" button | built |

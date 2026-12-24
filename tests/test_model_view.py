@@ -5,7 +5,7 @@ import os
 import re
 import unittest
 
-from chatnext_plm.logic import cad, persona
+from chatnext_plm.logic import cad
 from tests.test_part_page import page_of
 from tests.test_studio_app import APP_DIR, ROOT, blocks, whitelisted
 
@@ -46,7 +46,7 @@ class TestModelView(unittest.TestCase):
         self.assertTrue(whitelisted(methods[0]))
 
     def test_the_reviewer_and_the_supplier_see_the_model(self):
-        for name, preview in (("plm-review", None), (persona.BY_KEY["supplier"].home_page,
+        for name, preview in (("plm-review", None), ("plm-shared-part",
                                                      "chatnext_plm.api.supplier.get_preview")):
             found, = [b for b in blocks(page_of(name)) if b["componentName"] == "CadView"]
             self.assertTrue(found["isCustomVueComponent"])
