@@ -74,6 +74,7 @@ class FakeFrappe(types.ModuleType):
         self.roles, self.session = [], types.SimpleNamespace(user="me@example.com")
         self.comments, self.saved, self.enqueued = [], [], []
         self.flags = Row()
+        self.generate_hash = lambda length=10: __import__("uuid").uuid4().hex[:length]
         self.singles = {}  # {(doctype, field): value}
         self.db = types.SimpleNamespace(
             get_value=self._get_value, set_value=self._set_value,
