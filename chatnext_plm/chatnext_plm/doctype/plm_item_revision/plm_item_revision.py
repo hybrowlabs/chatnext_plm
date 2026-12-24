@@ -109,7 +109,8 @@ class PLMItemRevision(Document):
         if not rev.is_editable(before.state):
             changed = [f.fieldname for f in self.meta.fields
                        if f.fieldtype not in ("Table", "Section Break", "Column Break")
-                       and f.fieldname not in SYNC_FIELDS
+                       # before_save validates the transition itself.
+                       and f.fieldname not in SYNC_FIELDS + ("state",)
                        and (before.get(f.fieldname) or None) != (self.get(f.fieldname) or None)]
             if changed or _document_links(before) != _document_links(self):
                 frappe.throw(_("A {0} revision is read-only. Create a new revision through an ECO.")
