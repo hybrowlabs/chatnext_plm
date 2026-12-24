@@ -17,18 +17,21 @@ class Passed(Exception):
     pass
 
 
-def reachable(home_page):
+def reachable(home_page, role):
     """The persona's home page and every detail page it links to, as page JSON text."""
     texts = {page["route"].split("/:")[0].strip("/"): (page["page_name"], str(page))
              for page in pages().values()}
-    detail = re.compile(r"/plm/(part|review|release|stuck|schedule|sync)\b")
+    detail = re.compile(r"/plm/(part|review|release|stuck|schedule|sync|new-change|change)\b")
     todo = [route for route, (name, _) in texts.items() if name == home_page]
     seen = []
     while todo:
         route = todo.pop()
         if route not in seen:
             seen.append(route)
-            todo.extend(detail.findall(texts[route][1]))
+            links = detail.findall(texts[route][1])
+            if route == "part" and role != "PLM Engineer":
+                links = [link for link in links if link != "new-change"]  # hidden by can_raise_change
+            todo.extend(links)
     return {route: texts[route][1] for route in seen}
 
 
@@ -58,7 +61,7 @@ class TestPersonaGuards(FrappeTest):
     def test_every_persona_may_call_what_its_pages_call(self):
         refused, visited, checked = [], set(), 0
         for who in persona.PERSONAS:
-            found = reachable(who.home_page)
+            found = reachable(who.home_page, who.role)
             self.assertTrue(found, who.home_page)
             visited.update(found)
             for route, text in found.items():

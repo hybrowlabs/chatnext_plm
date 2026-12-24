@@ -44,6 +44,14 @@ class TestChangeRequestMail(FrappeTest):
             self.assertEqual(self.mail[0]["recipients"], ["eng@example.com"])
             self.assertEqual(self.mail[0]["subject"], "ECR-1 is now " + state)
 
+    def test_a_rejection_mail_says_why(self):
+        self.frappe.session.user = "boss@example.com"
+        self.frappe.flags.plm_ecr_reason = "No <drawing>\nSend one"
+        self.on_update(request("Rejected", "Submitted"))
+        self.assertIn("No &lt;drawing&gt;<br>Send one", self.mail[0]["message"])
+        self.on_update(request("Approved", "Submitted"))
+        self.assertNotIn("drawing", self.mail[1]["message"])
+
     def test_no_mail_without_a_change_of_state_or_to_oneself(self):
         self.on_update(request("Submitted", "Submitted"))
         self.on_update(request("Draft", None))

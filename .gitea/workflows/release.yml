@@ -112,6 +112,14 @@ jobs:
           auth=$(printf 'x-access-token:%s' "$CI_PUSH_TOKEN" | base64 -w0)
           git -c http.extraHeader="Authorization: Basic $auth" \
             push --atomic origin "v$version" +HEAD:refs/heads/release
+          # The dev site installs from `deploy`. Move it up to the released main commit, never
+          # forced. The release commit stays off it, so `deploy` can keep following main.
+          git -c http.extraHeader="Authorization: Basic $auth" fetch origin deploy
+          if git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "deploy already has $GITHUB_SHA"
+          else
+            git -c http.extraHeader="Authorization: Basic $auth" push origin "$GITHUB_SHA:refs/heads/deploy"
+          fi
       - name: Deploy to Frappe Cloud
         working-directory: chatnext_plm
         env:
