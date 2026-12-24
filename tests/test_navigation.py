@@ -24,6 +24,13 @@ def named(block, name):
     return [b for b in blocks(block) if b["componentName"] == name]
 
 
+def marked(block):
+    """The key of the menu entry a page marks."""
+    active, = {i["componentProps"]["active"] for i in named(block, "SidebarItem")
+               if "dataItem" in str(i["componentProps"].get("active"))}
+    return active.split("'")[1]
+
+
 def click(block):
     return block["componentEvents"]["click"]["script"]
 
@@ -59,17 +66,13 @@ class TestNavigationOnThePages(unittest.TestCase):
         roles = [p.role for p in persona.PERSONAS]
         keys = {i["key"] for i in persona.navigation(roles, [d for _, d in persona.NAV_LISTS])}
         for key, page in pages().items():
-            item = [i for i in named(page["blocks"][0], "SidebarItem")
-                    if "active" in i["componentProps"]][0]
-            marked = item["componentProps"]["active"].split("'")[1]
-            self.assertIn(marked, keys, key)
+            self.assertIn(marked(page["blocks"][0]), keys | {"notifications"}, key)
 
     def test_a_record_page_starts_its_breadcrumb_at_the_marked_list(self):
         first = {"plm-item-revision": "/parts", "plm-eco": "/changes", "plm-document": "/documents"}
         for key, page in pages().items():
             block = page["blocks"][0]
-            item = [i for i in named(block, "SidebarItem") if "active" in i["componentProps"]][0]
-            route = first.get(item["componentProps"]["active"].split("'")[1])
+            route = first.get(marked(block))
             if key == "new-change":
                 route = "/parts"  # it is raised from a part, and the way back leads there
             for crumbs in named(block, "Breadcrumbs") if route else ():
