@@ -1,0 +1,68 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""Document differences and past decisions for the reviewer screens."""
+import unittest
+
+from tests.fake_frappe import FrappeTest, Row
+
+
+class TestReviewerApi(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.frappe.roles = ["PLM Approver"]
+
+        def link(parent, document, usage="Reference"):
+            return {"parent": parent, "parenttype": "PLM Item Revision", "document": document, "usage": usage}
+
+        self.items = [Row(item_revision_from="P-A", item_revision_to="P-B", bom_from=None, bom_to=None)]
+        self.items[0].as_dict = lambda: dict(self.items[0])
+        self.frappe.tables.update({
+            "PLM ECO": [{"name": "E1", "title": "Thicker", "state": "In Approval", "affected_items": self.items}],
+            "PLM Document Link": [link("P-A", "D1"), link("P-A", "D2"), link("P-B", "D2", "Primary"),
+                                  link("P-B", "D3")],
+            "PLM Document": [{"name": n, "title": n + " title", "version": 1} for n in ("D1", "D2", "D3")],
+            "PLM ECO Approval": []})
+        self.api = self.load("api.approver")
+
+    def approval(self, parent, user, decision, decided_on=None):
+        return {"parent": parent, "parenttype": "PLM ECO", "user": user, "decision": decision,
+                "approver_role": "PLM Approver", "comment": "c", "decided_on": decided_on}
+
+    def test_review_shows_which_documents_the_new_revision_changes(self):
+        documents = self.api.get_eco_review("E1")["items"][0]["documents"]
+        self.assertEqual([(d["name"], d["change"], d["title"]) for d in documents],
+                         [("D3", "added", "D3 title"), ("D1", "removed", "D1 title"),
+                          ("D2", "usage changed", "D2 title")])
+
+    def test_documents_the_reviewer_may_not_list_are_left_out(self):
+        listed = self.frappe.get_list
+        self.frappe.get_list = lambda doctype, **kw: (
+            [] if doctype == "PLM Document" else listed(doctype, **kw))
+        self.assertEqual(self.api.get_eco_review("E1")["items"][0]["documents"], [])
+
+    def test_a_revision_the_reviewer_may_not_read_is_not_compared(self):
+        self.frappe.has_permission = lambda doctype, ptype="read", doc=None, throw=False: doc != "P-A"
+        self.assertEqual(self.api.get_eco_review("E1")["items"][0]["documents"], [])
+
+    def test_review_lists_the_approvals(self):
+        self.frappe.tables["PLM ECO Approval"] = [self.approval("E1", "ann@example.com", "Approved")]
+        self.assertEqual([a["user"] for a in self.api.get_eco_review("E1")["approvals"]], ["ann@example.com"])
+
+    def test_past_decisions_are_my_own_newest_first(self):
+        self.frappe.tables["PLM ECO"].append({"name": "E2", "title": "Older", "state": "Released"})
+        self.frappe.tables["PLM ECO Approval"] = [
+            self.approval("E2", "me@example.com", "Approved", "2026-01-01"),
+            self.approval("E1", "me@example.com", "Rejected", "2026-01-09"),
+            self.approval("E1", "other@example.com", "Approved", "2026-01-10"),
+            self.approval("E1", "me@example.com", "Pending")]
+        self.assertEqual([(d["eco"], d["title"], d["decision"]) for d in self.api.get_decisions()],
+                         [("E1", "Thicker", "Rejected"), ("E2", "Older", "Approved")])
+
+    def test_other_roles_are_refused(self):
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_decisions()
+
+
+if __name__ == "__main__":
+    unittest.main()

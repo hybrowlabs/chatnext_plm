@@ -18,6 +18,11 @@ class PLMBOM(Document):
 		self._check_cycle()
 		self._check_state()
 
+	def on_update(self):
+		before = self.get_doc_before_save()
+		if self.state == "Released" and before and before.state != "Released":
+			bom_data.retire_replaced_boms(self.item_revision)
+
 	def _line_dicts(self):
 		return [l.as_dict() for l in self.lines]
 
@@ -65,6 +70,7 @@ class PLMBOM(Document):
 			if not revision_logic.role_may_transition(old, self.state, frappe.get_roles()):
 				frappe.throw(_("Your role cannot move a BOM from {0} to {1}").format(old, self.state))
 		if self.state == "Released":
+			self._check_revision_current()
 			self._check_components_released()
 
 	def _check_content(self, before, old):
@@ -83,14 +89,21 @@ class PLMBOM(Document):
 			frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
 
 	def on_trash(self):
-		if self.state != "Draft":
-			frappe.throw(_("Only a Draft BOM can be deleted"))
+		# A Cancelled BOM was never released, and it holds the revision's only BOM name.
+		if self.state not in ("Draft", "Cancelled"):
+			frappe.throw(_("Only a Draft or Cancelled BOM can be deleted"))
 
 	def _lines_changed(self, before):
 		keys = ("component_type", "component", "qty", "uom", "scrap_percent", "is_phantom", "reference_designator")
 		a = [tuple(l.get(k) or None for k in keys) for l in before.lines]
 		b = [tuple(l.get(k) or None for k in keys) for l in self.lines]
 		return a != b
+
+	def _check_revision_current(self):
+		"""Its sync would replace the Item's default BOM with a superseded structure."""
+		state = frappe.db.get_value("PLM Item Revision", self.item_revision, "state")
+		if state in ("Obsolete", "Cancelled"):
+			frappe.throw(_("{0} is {1}; its BOM cannot be released").format(self.item_revision, _(state)))
 
 	def _check_components_released(self):
 		bad = []
@@ -102,10 +115,6 @@ class PLMBOM(Document):
 				bad.append("{0} ({1})".format(l.component, state))
 		if bad:
 			frappe.throw(_("Components must be Released first: {0}").format(", ".join(bad)))
-
-
-LINE_FIELDS = ("sequence", "component_type", "component", "qty", "uom", "scrap_percent",
-			   "reference_designator", "is_phantom", "notes")
 
 
 @frappe.whitelist()
@@ -134,7 +143,7 @@ def copy_previous(item_revision):
 	doc.bom_type = source.bom_type
 	doc.quantity = source.quantity
 	for line in source.lines:
-		doc.append("lines", {field: line.get(field) for field in LINE_FIELDS})
+		doc.append("lines", {field: line.get(field) for field in bom_logic.LINE_FIELDS})
 	doc.insert()
 	return doc.name
 

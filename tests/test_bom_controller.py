@@ -72,6 +72,15 @@ class TestBomWrites(FrappeTest):
                          ("In Review", "Cancelled"), ("Released", "Obsolete")):
             self._refused(self._bom(old, state=new))
 
+    def test_the_bom_of_a_superseded_revision_cannot_be_released(self):
+        self.frappe.roles = ["PLM Manager"]
+        parent = {"name": "PN-1-A", "state": "Released"}
+        self.frappe.tables["PLM Item Revision"].append(parent)
+        self._bom("In Review", state="Released").validate()
+        for state in ("Obsolete", "Cancelled"):
+            parent["state"] = state
+            self._refused(self._bom("In Review", state="Released"))
+
     def _copy_of_synced_bom(self):
         return self.controller.PLMBOM(
             item_revision="PN-1-B", bom_type="Manufacturing", quantity=1, state="Released",
@@ -127,9 +136,10 @@ class TestBomWrites(FrappeTest):
         doc.validate()
         self.assertEqual((doc.state, doc.eco), ("Draft", None))
 
-    def test_only_drafts_can_be_deleted(self):
-        self._bom("Draft").on_trash()
-        for state in ("In Review", "Released", "Obsolete", "Cancelled"):
+    def test_only_boms_never_released_can_be_deleted(self):
+        for state in ("Draft", "Cancelled"):
+            self._bom(state).on_trash()
+        for state in ("In Review", "Released", "Obsolete"):
             with self.assertRaises(self.frappe.ValidationError):
                 self._bom(state).on_trash()
 

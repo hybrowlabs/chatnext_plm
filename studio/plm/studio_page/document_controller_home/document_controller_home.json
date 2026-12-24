@@ -57,7 +57,7 @@
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
-          "text": "Free documents that are locked for too long."
+          "text": "Free locked documents and chase suppliers who have not confirmed."
          }
         }
        ],
@@ -82,7 +82,7 @@
        }
       }
      ],
-     "componentId": "div-35",
+     "componentId": "div-47",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -115,7 +115,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-36",
+         "componentId": "Button-48",
          "componentName": "Button",
          "componentProps": {
           "label": "{{ dataItem.label }}",
@@ -124,7 +124,7 @@
          }
         }
        ],
-       "componentId": "Repeater-37",
+       "componentId": "Repeater-49",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ nav.data || [] }}",
@@ -135,7 +135,7 @@
        "baseStyles": {
         "color": "var(--ink-red-5)"
        },
-       "componentId": "TextBlock-38",
+       "componentId": "TextBlock-50",
        "componentName": "TextBlock",
        "componentProps": {
         "fontSize": "text-sm",
@@ -144,7 +144,7 @@
        "visibilityCondition": "nav.error"
       }
      ],
-     "componentId": "div-39",
+     "componentId": "div-51",
      "componentName": "div",
      "mobileStyles": {
       "padding": "8px 12px"
@@ -329,7 +329,7 @@
                 "click": {
                  "action": "Run Script",
                  "event": "click",
-                 "script": "if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + '?')) { call('chatnext_plm.api.doccontrol.force_release_lock', {document: dataItem.name}).then(() => { toast.success('Check-out released'); stale.reload(); checkouts.reload(); unlinked.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+                 "script": "if (window.confirm('Release the check-out held by ' + dataItem.checked_out_by + '?')) { call('chatnext_plm.api.doccontrol.force_release_lock', {document: dataItem.name}).then(() => { toast.success('Check-out released'); stale.reload(); checkouts.reload(); unlinked.reload(); unconfirmed.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
                 }
                },
                "componentId": "Button-14",
@@ -587,9 +587,176 @@
        "componentId": "div-34",
        "componentName": "div",
        "originalElement": "div"
+      },
+      {
+       "baseStyles": {
+        "display": "flex",
+        "flexDirection": "column",
+        "gap": "8px",
+        "width": "100%"
+       },
+       "children": [
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-8)",
+          "fontWeight": "600"
+         },
+         "componentId": "TextBlock-35",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-lg",
+          "text": "Waiting for supplier confirmation"
+         }
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-5)"
+         },
+         "componentId": "TextBlock-36",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "Loading\u2026"
+         },
+         "visibilityCondition": "unconfirmed.loading && !unconfirmed.fetched"
+        },
+        {
+         "baseStyles": {
+          "display": "flex",
+          "flexDirection": "column",
+          "flexWrap": "nowrap",
+          "gap": "8px",
+          "width": "100%"
+         },
+         "children": [
+          {
+           "baseStyles": {
+            "borderColor": "var(--outline-gray-1)",
+            "borderRadius": "12px",
+            "borderStyle": "solid",
+            "borderWidth": "1px",
+            "display": "flex",
+            "flexDirection": "column",
+            "gap": "8px",
+            "padding": "12px",
+            "width": "100%"
+           },
+           "children": [
+            {
+             "baseStyles": {
+              "color": "var(--ink-gray-8)",
+              "fontWeight": "600"
+             },
+             "componentId": "TextBlock-37",
+             "componentName": "TextBlock",
+             "componentProps": {
+              "fontSize": "text-lg",
+              "text": "{{ dataItem.part_number }} rev {{ dataItem.revision }}"
+             }
+            },
+            {
+             "baseStyles": {
+              "color": "var(--ink-gray-6)"
+             },
+             "componentId": "TextBlock-38",
+             "componentName": "TextBlock",
+             "componentProps": {
+              "fontSize": "text-sm",
+              "text": "{{ dataItem.user }} \u00b7 {{ dataItem.days_waiting }} days"
+             }
+            },
+            {
+             "baseStyles": {
+              "display": "flex",
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "gap": "8px",
+              "width": "100%"
+             },
+             "children": [
+              {
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "window.location.assign('/desk/plm-supplier-share/' + encodeURIComponent(dataItem.name))"
+                }
+               },
+               "componentId": "Button-39",
+               "componentName": "Button",
+               "componentProps": {
+                "label": "Open",
+                "size": "md",
+                "variant": "ghost"
+               }
+              }
+             ],
+             "componentId": "div-40",
+             "componentName": "div",
+             "originalElement": "div"
+            }
+           ],
+           "componentId": "div-41",
+           "componentName": "div",
+           "originalElement": "div"
+          }
+         ],
+         "componentId": "Repeater-42",
+         "componentName": "Repeater",
+         "componentProps": {
+          "data": "{{ unconfirmed.data || [] }}",
+          "dataKey": "name"
+         },
+         "visibilityCondition": "unconfirmed.data?.length"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-5)"
+         },
+         "componentId": "TextBlock-43",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "Every supplier has confirmed"
+         },
+         "visibilityCondition": "unconfirmed.fetched && !unconfirmed.data?.length"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-red-5)"
+         },
+         "componentId": "TextBlock-44",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-base",
+          "text": "Could not load this list. Reload the page to try again."
+         },
+         "visibilityCondition": "unconfirmed.error"
+        },
+        {
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "unconfirmed.reload()"
+          }
+         },
+         "componentId": "Button-45",
+         "componentName": "Button",
+         "componentProps": {
+          "label": "Try again",
+          "size": "md",
+          "variant": "outline"
+         },
+         "visibilityCondition": "unconfirmed.error"
+        }
+       ],
+       "componentId": "div-46",
+       "componentName": "div",
+       "originalElement": "div"
       }
      ],
-     "componentId": "div-40",
+     "componentId": "div-52",
      "componentName": "div",
      "mobileStyles": {
       "padding": "16px 12px"
@@ -605,7 +772,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-31 00:00:00.000000",
+ "modified": "2027-01-01 00:00:00.000000",
  "name": "document_controller_home",
  "page_name": "plm-doccontrol-home",
  "page_title": "Document controller home",
@@ -645,6 +812,16 @@
    "auto": 1,
    "doctype": "Studio Page Resource",
    "idx": 4,
+   "method": "GET",
+   "params": null,
+   "resource_name": "unconfirmed",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.doccontrol.get_unconfirmed_shares"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 5,
    "method": "GET",
    "params": null,
    "resource_name": "nav",

@@ -1,0 +1,62 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""Make Obsolete on a PLM BOM retires the ERPNext BOM it created."""
+
+import sys
+
+from tests.fake_frappe import FrappeTest, Row
+from tests.test_release_triggers import BOM, Saved
+
+
+class TestObsoleteBomSync(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.orders = 0
+        self.frappe.tables = {
+            BOM: [{"name": "B1", "item_revision": "P-A", "state": "Obsolete", "erpnext_bom": "ERP-1"}],
+            "BOM": [{"name": "ERP-1", "item": "P", "docstatus": 1, "is_active": 1, "is_default": 1}],
+            "Item": [{"name": "P", "default_bom": "ERP-1"}],
+        }
+        self.frappe.db.count = lambda *a, **k: self.orders
+        self.frappe.db.get_single_value = lambda doctype, field: None
+        self.frappe.get_doc = lambda doctype, name: Row(
+            next(r for r in self.frappe.tables[doctype] if r["name"] == name))
+        for name in ("service", "guards", "triggers"):
+            sys.modules.pop("chatnext_plm.integration." + name, None)
+        self.service = self.load("integration.service")
+
+    def row(self, doctype):
+        return self.frappe.tables[doctype][0]
+
+    def test_the_erpnext_bom_is_deactivated_and_no_longer_the_default(self):
+        self.assertEqual(self.service.sync_bom("B1")["action"], "update")
+        self.assertEqual((self.row("BOM")["is_active"], self.row("BOM")["is_default"]), (0, 0))
+        self.assertIsNone(self.row("Item")["default_bom"])
+        self.assertEqual(self.row(BOM)["sync_status"], "Synced")
+
+    def test_open_work_orders_keep_it_active_until_they_finish(self):
+        self.orders = 2
+        self.assertEqual(self.service.sync_bom("B1")["action"], "blocked")
+        self.assertEqual((self.row("BOM")["is_active"], self.row("BOM")["is_default"]), (1, 0))
+        self.assertIsNone(self.row("Item")["default_bom"])
+        self.assertEqual(self.row(BOM)["sync_status"], "Failed")
+        self.orders = 0
+        self.service.sync_bom("B1")
+        self.assertEqual(self.row("BOM")["is_active"], 0)
+        self.assertEqual(self.row(BOM)["sync_status"], "Synced")
+
+    def test_another_default_on_the_item_is_left_alone(self):
+        self.row("Item")["default_bom"] = "ERP-2"
+        self.service.sync_bom("B1")
+        self.assertEqual(self.row("Item")["default_bom"], "ERP-2")
+
+    def test_a_bom_that_never_reached_erpnext_needs_nothing(self):
+        self.row(BOM)["erpnext_bom"] = None
+        self.assertEqual(self.service.sync_bom("B1")["action"], "noop")
+        self.assertEqual(self.row(BOM)["sync_status"], "Synced")
+
+    def test_making_a_synced_bom_obsolete_queues_it(self):
+        triggers = self.load("integration.triggers")
+        triggers.on_state_change(Saved(BOM, "Released", name="B1", state="Obsolete", erpnext_bom="ERP-1"))
+        triggers.on_state_change(Saved(BOM, "Released", name="B2", state="Obsolete", erpnext_bom=None))
+        self.assertEqual([job["boms"] for job in self.frappe.enqueued], [["B1"]])

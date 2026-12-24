@@ -184,7 +184,8 @@ class TestCustomFields(unittest.TestCase):
         self.assertIn("validate", env["doc_events"]["Item"])
         self.assertIn("on_cancel", env["doc_events"]["BOM"])
         self.assertEqual(env["after_install"], "chatnext_plm.install.after_install")
-        for target in [v for d in env["doc_events"].values() for v in d.values()]:
+        handlers = [v for d in env["doc_events"].values() for v in d.values()]
+        for target in [t for v in handlers for t in ([v] if isinstance(v, str) else v)]:
             mod, func = target.rsplit(".", 1)
             with open(os.path.join(ROOT, *mod.split(".")) + ".py") as fh:
                 src = fh.read()
@@ -221,5 +222,7 @@ class TestTriggers(unittest.TestCase):
             tree = ast.parse(fh.read())
         env = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body
                if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
-        self.assertEqual(env["chatnext_plm_on_eco_release"], ["chatnext_plm.integration.triggers.on_eco_release"])
+        self.assertEqual(env["chatnext_plm_on_eco_release"], ["chatnext_plm.integration.triggers.on_eco_release",
+                          "chatnext_plm.chatnext_plm.notifications.tell_planners",
+                          "chatnext_plm.chatnext_plm.notifications.tell_reshare_after_eco"])
         self.assertIn("on_update", env["doc_events"]["PLM BOM"])

@@ -8,8 +8,6 @@ The per-object work is delegated to handlers registered in hooks.py under
 name and raises on failure. Policy lives in chatnext_plm.logic.sync_queue / drift.
 """
 
-from html import escape
-
 import frappe
 from frappe.utils import now_datetime
 
@@ -82,7 +80,7 @@ def _notify_gave_up(doctype, name, error):
 	subject = "%s: ERPNext sync failed, automatic retries stopped" % name
 	notifications._send(
 		recipients=[owner], subject=subject,
-		message="%s<br>%s" % (subject, escape(error)),
+		message=notifications.linked("%s. %s" % (subject, error), doctype, name),
 		reference_doctype=doctype, reference_name=name)
 
 
