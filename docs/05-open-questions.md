@@ -4,7 +4,7 @@ Each item has a **working assumption** so the team can proceed; the owner may ov
 
 | # | Question | Working assumption | Impact if changed |
 |---|---|---|---|
-| Q1 | **Licence** of Chatnext PLM. | Decided: AGPL-3.0 (LICENSE file, `app_license = "AGPLv3"`). All code is original and written from our own specs. | Closed. |
+| Q1 | **Licence** of Chatnext PLM. | Decided: dual licence. AGPL-3.0-or-later, free (LICENSE file, `app_license = "AGPLv3"`), or a custom licence with paid support. All code is original and written from our own specs. | Closed. |
 | Q2 | **ERPNext/Frappe version** to target. | Decided: v16 (issue #47); earlier majors not supported. | Field names, workflow and hooks APIs may differ. |
 | Q3 | **Hosting model**: self-hosted bench, Frappe Cloud, or both. | Installs as a plain Frappe app via `bench get-app`, compatible with Frappe Cloud (no system-level dependencies). | Constrains file storage, CAD viewers, background workers. |
 | Q4 | **CAD files**: store/preview only, or parse CAD metadata? | Decided: store and version, plus a file summary and a browser preview of STL, OBJ, DXF, STEP and GLB (docs/09-cad.md). | A connector inside a CAD tool is out of scope. |
