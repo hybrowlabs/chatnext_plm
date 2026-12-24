@@ -71,7 +71,7 @@ Frappe `hooks.py` mechanisms (documented at https://frappeframework.com/docs/use
 | `frappe.enqueue` (background jobs, queue `default`) | Run sync after commit (`enqueue_after_commit`), so a failed sync never rolls back the approval. |
 | `scheduler_events` (hourly) | Retry `Failed`/`Queued` syncs with back-off; daily drift check that compares linked Item/BOM fields to the PLM source. |
 | `fixtures` | Ship the `plm_*` Custom Fields, roles, and workflows. |
-| Notifications / `frappe.sendmail` and Assignment | Notify approvers, and owners on sync failure. |
+| Notifications / `frappe.sendmail` and Assignment | Notify approvers, and owners when the automatic sync retries are used up. |
 | `after_install` / `before_uninstall` | Create roles and custom fields; on uninstall, remove only `plm_*` custom fields and leave ERPNext records intact. |
 
 Custom event published by PLM (via `frappe.publish_realtime` and a Python hook list `plm_release_hooks` that other apps may extend): `plm_released(doc)`, `plm_sync_failed(doc, error)`.

@@ -72,6 +72,25 @@ class TestBomWrites(FrappeTest):
                          ("In Review", "Cancelled"), ("Released", "Obsolete")):
             self._refused(self._bom(old, state=new))
 
+    def _copy_of_synced_bom(self):
+        return self.controller.PLMBOM(
+            item_revision="PN-1-B", bom_type="Manufacturing", quantity=1, state="Released",
+            eco=None, lines=[_line()], erpnext_bom="BOM-PN-1-001", sync_status="Synced",
+            sync_error="old", sync_attempts=3, last_sync_attempt="2026-01-01 00:00:00")
+
+    def test_a_copied_bom_starts_without_the_originals_erpnext_link(self):
+        doc = self._copy_of_synced_bom()
+        doc.validate()
+        self.assertEqual(
+            (doc.erpnext_bom, doc.sync_status, doc.sync_error, doc.sync_attempts, doc.last_sync_attempt),
+            (None, "Not Synced", None, 0, None))
+
+    def test_an_adopted_bom_keeps_its_erpnext_link(self):
+        self.frappe.flags["plm_adopting"] = True
+        doc = self._copy_of_synced_bom()
+        doc.validate()
+        self.assertEqual((doc.erpnext_bom, doc.sync_status), ("BOM-PN-1-001", "Synced"))
+
     def test_manager_returns_and_releases(self):
         self.frappe.roles = ["PLM Approver"]
         self._refused(self._bom("In Review", state="Draft"))

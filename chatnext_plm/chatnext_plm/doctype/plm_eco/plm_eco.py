@@ -6,7 +6,9 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
+from chatnext_plm.chatnext_plm import impact
 from chatnext_plm.logic import eco_logic, eco_release
+from chatnext_plm.logic import impact as impact_logic
 
 
 class PLMECO(Document):
@@ -67,6 +69,8 @@ class PLMECO(Document):
 			self._build_approvals()
 			self.state = eco_logic.IN_APPROVAL
 			self.submitted_on = now_datetime()
+			# What the approvers decide on; refresh_impact will not overwrite it.
+			self.impact_summary = impact_logic.format_summary(impact.collect_impact(self))
 		elif old_state == eco_logic.IN_APPROVAL and self.state in (
 			eco_logic.APPROVED,
 			eco_logic.REJECTED,
