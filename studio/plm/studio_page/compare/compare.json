@@ -481,6 +481,10 @@
                  },
                  "children": [
                   {
+                   "baseStyles": {
+                    "justifyContent": "flex-start",
+                    "width": "100%"
+                   },
                    "componentEvents": {
                     "click": {
                      "action": "Run Script",
@@ -497,6 +501,10 @@
                    }
                   },
                   {
+                   "baseStyles": {
+                    "justifyContent": "flex-start",
+                    "width": "100%"
+                   },
                    "componentEvents": {
                     "click": {
                      "action": "Run Script",
@@ -638,7 +646,9 @@
          "componentId": "CadView-6",
          "componentName": "CadView",
          "componentProps": {
-          "documents": "{{ compare.data?.documents || [] }}"
+          "documents": "{{ compare.data?.documents || [] }}",
+          "lines": "{{ compare.data?.rows || [] }}",
+          "selected": "{{ line }}"
          },
          "isCustomVueComponent": true
         },
@@ -824,6 +834,7 @@
                  "slotContent": [
                   {
                    "baseStyles": {
+                    "backgroundColor": "{{ line === item.component ? 'var(--surface-blue-1)' : '' }}",
                     "minHeight": "40px",
                     "padding": "0px 8px"
                    },
@@ -995,6 +1006,13 @@
                      "componentName": "ListCell"
                     }
                    ],
+                   "componentEvents": {
+                    "click": {
+                     "action": "Run Script",
+                     "event": "click",
+                     "script": "line.value = line.value === item.component ? '' : item.component"
+                    }
+                   },
                    "componentId": "ListRow-33",
                    "componentName": "ListRow",
                    "componentProps": {
@@ -1117,7 +1135,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-03-06 00:00:14.797849",
+ "modified": "2027-03-06 00:00:16.119488",
  "name": "compare",
  "page_name": "plm-compare",
  "page_title": "Compare",
@@ -1172,6 +1190,13 @@
    "idx": 1,
    "initial_value": "\"All\"",
    "variable_name": "show",
+   "variable_type": "String"
+  },
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 2,
+   "initial_value": "\"\"",
+   "variable_name": "line",
    "variable_type": "String"
   }
  ]
