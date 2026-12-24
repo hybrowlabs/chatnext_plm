@@ -162,7 +162,7 @@ Enforcement: the role has no read on any PLM DocType except its own share rows. 
 +--------------------------------------------------------------+
 ```
 Flow: review stale check-outs -> contact holder or force check-in/undo -> release document.
-Reads/Writes: PLM Document (all), PLM Document Version (read), links. Actions: Force Check-in (undo), Release, Obsolete. API: `chatnext_plm.api.doccontrol.get_checkouts`, `get_unlinked_documents` (not Obsolete, linked from no part revision; the 50 most recently changed), `get_unconfirmed_shares` (shares of Released revisions the supplier has not confirmed, longest waiting first), `force_release_lock`. For the custom screens of docs/12 (not built yet): `get_documents_to_release`, `get_shares`, `get_outdated_shares`, `share`. Rest no-code.
+Reads/Writes: PLM Document (all), PLM Document Version (read), links. Actions: Force Check-in (undo), Release, Obsolete. API: `chatnext_plm.api.doccontrol.get_checkouts`, `get_unlinked_documents` (not Obsolete, linked from no part revision; the 50 most recently changed), `get_unconfirmed_shares` (shares of Released revisions the supplier has not confirmed, longest waiting first), `force_release_lock`. The home page lists documents to release (Release asks first) and suppliers left on a replaced revision (Share sends them the current one), through `get_documents_to_release`, `get_outdated_shares`, `release` and `share`. An All shares list shows each share and whether it is confirmed (`get_shares`). Sharing with a new supplier uses the desk form, opened by Share a part. Rest no-code.
 
 ## 8. Read-only stakeholder
 
