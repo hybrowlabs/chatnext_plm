@@ -151,8 +151,10 @@ class TestChangeList(FrappeTest):
         self.assertEqual(route["Changes"], "/plm/changes")
         built = {p["route"]: json.dumps(p) for p in pages().values()}
         self.assertIn("/plm/change/", built["/changes"])
+        for role in ("PLM ECO Approver", "PLM Quality Manager"):
+            menu = persona.navigation([role], ["PLM ECO"])
+            self.assertIn("/plm/changes", [i["route"] for i in menu], role)
         for key in ("/approver", "/quality"):
-            self.assertIn("/plm/changes", built[key], key)
             self.assertNotIn("'/desk/plm-eco'", built[key], key)
         for key in ("/quality", "/review/:name"):
             self.assertNotIn("/desk/plm-eco", built[key], key)

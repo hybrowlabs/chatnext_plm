@@ -3,6 +3,7 @@
 """The PLM Manager's Today and Release screens."""
 import unittest
 
+from chatnext_plm.logic import persona
 from tests.test_part_page import page_of
 from tests.test_studio_app import blocks, scripts, sources
 
@@ -170,10 +171,10 @@ class TestSync(Screen):
 class TestManagerNavigation(Screen):
     name = "plm-manager-home"
 
-    def test_the_home_page_leads_to_each_screen(self):
-        found = " ".join(scripts(self.page))
+    def test_the_menu_leads_to_each_screen(self):
+        menu = [i["route"] for i in persona.navigation(["PLM Manager"], [])]
         for route in ("stuck", "schedule", "sync"):
-            self.assertIn("'/plm/%s'" % route, found)
+            self.assertIn("/plm/%s" % route, menu)
 
 
 if __name__ == "__main__":
