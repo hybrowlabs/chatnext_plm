@@ -249,6 +249,24 @@ def search_components(text="", item_revision=None):
     return out
 
 
+@frappe.whitelist()
+def add_document(item_revision, title, doc_type, usage="Reference"):
+    """A new document linked to a Draft revision; returns its name."""
+    require_roles(*ROLES)
+    require_names(item_revision)
+    revision = frappe.get_doc("PLM Item Revision", item_revision)
+    revision.check_permission("write")
+    if revision.state != "Draft":
+        frappe.throw(_("Documents can only be added to a Draft revision."))
+    document = frappe.new_doc("PLM Document")
+    document.title, document.doc_type = title, doc_type
+    document.insert()
+    # A refused save rolls the request back, the new document with it.
+    revision.append("documents", {"document": document.name, "usage": usage})
+    revision.save()
+    return document.name
+
+
 def _document(name):
     require_names(name)
     return frappe.get_doc("PLM Document", name)
