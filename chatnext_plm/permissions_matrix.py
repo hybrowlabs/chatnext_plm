@@ -77,6 +77,7 @@ BOM = "PLM BOM"
 ECO = "PLM ECO"
 ECO_TYPE = "PLM ECO Type"
 SYNC_LOG = "PLM Sync Log"
+DOWNLOAD_LOG = "PLM Document Download Log"
 SETTINGS = "PLM Settings"
 
 R = ("read", "report", "print")
@@ -110,6 +111,8 @@ MATRIX: dict[str, dict[str, tuple[str, ...]]] = {
         MANAGER: ("read", "report", "export"), ADMIN: ALL,
         SYNC: ("read", "create", "write"),
     },
+    # Audit trail: rows are inserted by the server only.
+    DOWNLOAD_LOG: {role: ("read", "report", "export") for role in (MANAGER, DOC_CONTROLLER, ADMIN)},
     SETTINGS: {ADMIN: ("read", "write", "create"), MANAGER: ("read",)},
 }
 
