@@ -60,9 +60,30 @@ frappe.ui.form.on("PLM Item Revision", {
 				})
 			);
 		}
+		if (frm.doc.state === "Released" && frappe.model.can_create("PLM Supplier Share")) {
+			frm.add_custom_button(__("Share with Supplier"), () => share_with_supplier(frm));
+		}
 		if (frm.doc.sync_status === "Failed" && frm.doc.sync_error) {
 			// Without a tag the desk inserts this as text and the entities would show.
 			frm.dashboard.set_headline(`<div>${__("Sync failed: {0}", [frappe.utils.escape_html(frm.doc.sync_error)])}</div>`);
 		}
 	},
 });
+
+function share_with_supplier(frm) {
+	frappe.prompt(
+		[
+			{
+				fieldname: "user", fieldtype: "Link", options: "User", label: __("Supplier User"), reqd: 1,
+				get_query: () => ({ query: "chatnext_plm.api.supplier.supplier_users" }),
+			},
+			{ fieldname: "notes", fieldtype: "Small Text", label: __("Notes") },
+		],
+		({ user, notes }) =>
+			frappe.db
+				.insert({ doctype: "PLM Supplier Share", user, item_revision: frm.doc.name, notes })
+				.then(() => frappe.show_alert({ message: __("Shared with {0}", [user]), indicator: "green" })),
+		__("Share {0}", [frm.doc.name]),
+		__("Share")
+	);
+}
