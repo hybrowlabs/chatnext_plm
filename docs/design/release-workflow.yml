@@ -11,7 +11,8 @@
 #
 # Secrets, named as in the infra request on #392: DB_ROOT_PASSWORD, CI_PUSH_TOKEN and, for
 # the deployment, FC_API_KEY, FC_API_SECRET and FC_TEAM, plus FC_DEPLOY_URL (the API method
-# that starts it) and optionally FC_DEPLOY_BODY. Without FC_DEPLOY_URL nothing is deployed.
+# that starts it) and optionally FC_DEPLOY_BODY; PILOT_TOKEN replaces the key pair. Without
+# FC_DEPLOY_URL nothing is deployed.
 # The screenshots are retaken by a script and committed to `release`, not to main. With
 # MODEL_API_BASE, MODEL_API_KEY and MODEL_API_NAME, scripts/release_agent.py has a model check
 # them and write the release notes.
@@ -169,4 +170,6 @@ jobs:
           FC_API_KEY: ${{ secrets.FC_API_KEY }}
           FC_API_SECRET: ${{ secrets.FC_API_SECRET }}
           FC_TEAM: ${{ secrets.FC_TEAM }}
+          PILOT_TOKEN: ${{ secrets.PILOT_TOKEN }}
+          FC_SOURCE_REPO: https://github.com/hybrowlabs/chatnext_plm.git
         run: python3 scripts/deploy_frappe_cloud.py
