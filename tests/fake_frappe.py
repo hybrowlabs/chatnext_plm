@@ -60,6 +60,11 @@ class Doc(Row):
     def __setattr__(self, key, value):
         dict.__setitem__(self, key, value)
 
+    def apply_fieldlevel_read_permissions(self):
+        for doctype, field in self._frappe.hidden_fields:
+            if doctype == self._doctype:
+                self.pop(field, None)
+
     def check_permission(self, ptype):
         self._frappe.has_permission(self._doctype, ptype, self.name, throw=True)
 
@@ -80,6 +85,7 @@ class FakeFrappe(types.ModuleType):
     def __init__(self):
         super().__init__("frappe")
         self.tables, self.denied = {}, set()
+        self.hidden_fields = set()  # {(doctype, field)} above the caller's permlevel
         self.roles, self.session = [], types.SimpleNamespace(user="me@example.com")
         self.comments, self.saved, self.enqueued = [], [], []
         self.flags = Row()
