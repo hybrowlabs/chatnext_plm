@@ -48,12 +48,12 @@ def reassign_approver(eco, approval_row, user):
                 frappe.throw("The new approver must hold the role " + row.approver_role)
             # The row then waits for this user alone, so they must be able to act.
             if not frappe.db.get_value("User", user, "enabled"):
-                frappe.throw("The new approver is disabled")
+                frappe.throw(_("The new approver is disabled"))
             if not set(eco_logic.DECIDER_ROLES) & set(frappe.get_roles(user)):
                 frappe.throw("The new approver also needs one of these roles: "
                              + ", ".join(eco_logic.DECIDER_ROLES))
             if eco_logic.is_own_eco(user, doc.get("owner"), doc.get("requested_by")):
-                frappe.throw("The creator or requester of an ECO cannot approve it")
+                frappe.throw(_("The creator or requester of an ECO cannot approve it"))
             row.user = user
             frappe.flags.plm_approvals_by_server = True
             try:
@@ -61,7 +61,7 @@ def reassign_approver(eco, approval_row, user):
             finally:
                 frappe.flags.plm_approvals_by_server = False
             return {"eco": eco, "row": approval_row, "user": user}
-    frappe.throw("No such pending approval row")
+    frappe.throw(_("No such pending approval row"))
 
 
 @frappe.whitelist()

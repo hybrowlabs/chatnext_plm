@@ -51,7 +51,7 @@ def run_one(doctype, name):
 	# The release job, the hourly retry and a manual retry can reach one record together.
 	# The row lock makes the second wait; the commit first gives it a transaction that
 	# sees what the first one made, so it does not create a second ERPNext record.
-	frappe.db.commit()
+	frappe.db.commit()  # gate: ok - background job: keep each record's result
 	attempts = frappe.db.get_value(doctype, name, "sync_attempts", for_update=True) or 0
 	error = None
 	# A handler that raises part-way must not leave ERPNext half changed: the job still
@@ -66,7 +66,7 @@ def run_one(doctype, name):
 			extensions.after_sync(doctype, name, frappe.db.get_value(doctype, name, TARGET_FIELDS[doctype]))
 	except Exception as exc:
 		error = exc or "Sync failed"
-		frappe.db.rollback(save_point=SAVEPOINT)
+		frappe.db.rollback(save_point=SAVEPOINT)  # gate: ok - rolls back to the savepoint only
 		frappe.log_error(title=f"PLM sync failed: {doctype} {name}")
 	result = sync_queue.outcome(attempts, error, now_datetime())
 	frappe.db.set_value(
@@ -113,7 +113,7 @@ def retry_due_syncs():
 def retry_sync(doctype, name):
 	"""Manager action: queue a failed or never-synced release and run it in the background."""
 	if doctype not in SYNCED_DOCTYPES:
-		frappe.throw("Not a synced DocType")
+		frappe.throw(frappe._("Not a synced DocType"))
 	frappe.has_permission(doctype, "write", name, throw=True)
 	row = frappe.db.get_value(doctype, name, ["sync_status", "state"], as_dict=True)
 	values = sync_queue.manual_retry(row.sync_status, frappe.get_roles(), row.state)

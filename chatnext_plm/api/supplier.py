@@ -104,7 +104,7 @@ def download(document):
                     frappe.local.response.filecontent = content
                     frappe.local.response.type = "download"
                     return
-    frappe.throw("Not permitted", frappe.PermissionError)
+    frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
 
 
 @frappe.whitelist()
@@ -116,7 +116,7 @@ def acknowledge(share):
     # Only what the supplier's page lists can be confirmed.
     if (not row or not persona.can_supplier_acknowledge(row, user)
             or frappe.db.get_value("PLM Item Revision", row["item_revision"], "state") != "Released"):
-        frappe.throw("Not permitted", frappe.PermissionError)
+        frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
     frappe.db.set_value("PLM Supplier Share", share, {"acknowledged": 1, "acknowledged_on": now()})
     from chatnext_plm.chatnext_plm import notifications
 

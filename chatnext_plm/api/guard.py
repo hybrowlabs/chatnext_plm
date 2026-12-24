@@ -21,7 +21,7 @@ def require_roles(*allowed, roles=None):
     try:
         import frappe
 
-        frappe.throw("Not permitted", frappe.PermissionError)
+        frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
     except ImportError:
         pass
     raise PermissionError("Not permitted")

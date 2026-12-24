@@ -1,0 +1,86 @@
+# Proposed .gitea/workflows/release.yml (#426); an administrator installs it. Not yet run.
+# Every merge to main asks scripts/release.py whether 15 pull requests have landed since
+# the last v* tag. If so, the browser checks run on a real bench (as in bench-workflow.yml),
+# main is tagged with the new version, and the `release` branch moves to a commit that
+# carries it. main itself is not written to.
+#
+# Not in this file, because neither can be written or tested without what it needs:
+# - Screenshots: needs an agent command and a model key as a CI secret.
+# - Frappe Cloud: point the app source at the `release` branch and deploy from the
+#   dashboard, or add the API call once an API key is available as a CI secret.
+name: release
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: release
+jobs:
+  due:
+    runs-on: ubuntu-latest
+    outputs:
+      due: ${{ steps.plan.outputs.due }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        run: python3 scripts/release.py --every 15 >> "$GITHUB_OUTPUT"
+  release:
+    needs: due
+    if: needs.due.outputs.due == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}
+        ports: ["3306:3306"]
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: chatnext_plm
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Bench
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmariadb-dev mariadb-client pkg-config redis-server cron
+          npm install -g yarn
+          pip install frappe-bench
+          bench init --frappe-branch version-16 --python "$(which python)" --skip-redis-config-generation frappe-bench
+          cd frappe-bench
+          bench set-config -g db_host 127.0.0.1
+          bench set-config -g redis_cache redis://127.0.0.1:6379
+          bench set-config -g redis_queue redis://127.0.0.1:6379
+          bench get-app --branch version-16 erpnext
+          bench get-app "$GITHUB_WORKSPACE/chatnext_plm"
+          env/bin/pip install playwright==1.66.1
+          env/bin/python -m playwright install --with-deps chromium
+      - name: End-to-end check
+        env:
+          DB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}
+          NEW_SITE_ARGS: --mariadb-user-host-login-scope=%
+        run: |
+          cd frappe-bench
+          sh apps/chatnext_plm/scripts/bench_check.sh
+      - name: Tag and publish
+        working-directory: chatnext_plm
+        run: |
+          git config user.name "release job"
+          git config user.email "release@example.com"
+          version=$(python3 scripts/release.py --write | sed -n 's/^version=//p')
+          git tag "v$version" HEAD
+          git commit -am "Release $version"
+          git push origin "v$version"
+          git push --force origin HEAD:refs/heads/release
