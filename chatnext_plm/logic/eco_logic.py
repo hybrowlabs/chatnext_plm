@@ -46,17 +46,32 @@ def assert_transition(current, target):
 		raise ValueError(f"ECO cannot move from {current} to {target}")
 
 
-def build_approval_rows(approver_roles, existing=None):
+def build_approval_rows(approver_roles, existing=None, stages=None):
 	"""Return one Pending approval row per distinct role, keeping existing decisions.
 
 	approver_roles: iterable of role names (order preserved, duplicates dropped).
 	existing: iterable of dicts with approver_role/decision to preserve.
+	stages: {role: stage} of the ECO type; it overrides the stage of a kept row.
 	"""
 	kept = {r["approver_role"]: dict(r) for r in (existing or [])}
 	rows = []
 	for role in dict.fromkeys(approver_roles):
-		rows.append(kept.get(role) or {"approver_role": role, "decision": PENDING})
+		row = kept.get(role) or {"approver_role": role, "decision": PENDING}
+		if stages is not None:
+			row["stage"] = stages.get(role) or 0
+		rows.append(row)
 	return rows
+
+
+def _stage(row):
+	return int(row.get("stage") or 0)
+
+
+def current_rows(approvals):
+	"""The Pending rows that can be decided now: those of the lowest pending stage."""
+	pending = [r for r in approvals if (r.get("decision") or PENDING) == PENDING]
+	first = min(map(_stage, pending), default=0)
+	return [r for r in pending if _stage(r) == first]
 
 
 def _text(value):
@@ -65,13 +80,40 @@ def _text(value):
 
 def approvals_key(approvals):
 	"""The parts of the approval rows that only a recorded decision may change."""
-	return [tuple(_text(r.get(k)) for k in ("approver_role", "user", "decision", "comment")) for r in approvals]
+	return [(_stage(r), *(_text(r.get(k)) for k in ("approver_role", "user", "decision", "comment")))
+		for r in approvals]
+
+
+# Effectivity mode -> the pair of fields that holds its range.
+EFFECTIVITY_RANGES = {
+	"Date": ("effective_from", "effective_to"),
+	"Serial": ("serial_from", "serial_to"),
+	"Lot": ("lot_from", "lot_to"),
+}
+SIGNED_OFF_FIELDS = ("eco_type", "reason", "requested_by", "change_class", "effectivity_mode",
+	*(f for pair in EFFECTIVITY_RANGES.values() for f in pair))
+
+
+def effectivity_errors(eco):
+	"""Problems with the effectivity of an ECO: a mode takes its own range only, from its start."""
+	mode = eco.get("effectivity_mode")
+	problems = []
+	for name, (start, end) in EFFECTIVITY_RANGES.items():
+		if name != mode and (eco.get(start) or eco.get(end)):
+			problems.append(f"A {name} range needs effectivity mode {name}")
+	if mode in EFFECTIVITY_RANGES:
+		start, end = EFFECTIVITY_RANGES[mode]
+		if not eco.get(start):
+			problems.append(f"{mode} effectivity needs a start")
+		elif mode == "Date" and eco.get(end) and str(eco[end]) < str(eco[start]):
+			problems.append("Effective To cannot be before Effective From")
+	return problems
 
 
 def content_key(eco):
 	"""What approvers sign off. Stock disposition stays editable by planners."""
 	fields = ("item_revision_from", "item_revision_to", "bom_from", "bom_to", "change_description")
-	return (_text(eco.get("eco_type")), _text(eco.get("reason")), _text(eco.get("requested_by")),
+	return (*(_text(eco.get(k)) for k in SIGNED_OFF_FIELDS),
 		[tuple(_text(r.get(k)) for k in fields) for r in eco.get("affected_items") or []])
 
 
@@ -128,7 +170,7 @@ def apply_decision(approvals, user_roles, decision, user=None, comment=None):
 		raise ValueError("Decision must be Approved or Rejected")
 	if decision == DECIDED_REJECTED and not (comment or "").strip():
 		raise ValueError("A comment is required when rejecting")
-	for row in approvals:
+	for row in current_rows(approvals):
 		if can_decide(user_roles, row, user):
 			row["decision"] = decision
 			row["user"] = user

@@ -136,7 +136,8 @@ PERMLEVEL1: dict[str, dict[str, tuple[str, ...]]] = {
 
 #: Child tables carry no permissions of their own (they inherit the parent).
 CHILD_DOCTYPES = frozenset({
-    "PLM BOM Line", "PLM ECO Item", "PLM ECO Approval", "PLM Document Link",
+    "PLM BOM Line", "PLM ECO Item", "PLM ECO Approval", "PLM ECO Task",
+    "PLM Document Link",
     "PLM Document Version", "PLM ECO Type Approver", "PLM Part Class Attribute",
 })
 

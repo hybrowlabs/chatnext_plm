@@ -10,7 +10,7 @@ without applying field permission levels.
 import json
 
 #: doctype -> fields whose old and new values are never written to Version.
-PRIVATE_FIELDS = {"PLM ECO": ("impact_summary",)}
+PRIVATE_FIELDS = {"PLM ECO": ("impact_summary", "impact_json")}
 
 
 def without_private_changes(doctype, data):

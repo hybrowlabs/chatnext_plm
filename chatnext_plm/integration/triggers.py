@@ -52,7 +52,12 @@ def run_release_batch(items=(), boms=(), obsolete=()):
 
 def on_eco_release(eco):
     """``chatnext_plm_on_eco_release`` hook: queue the sync for an ECO's items."""
-    jobs = plan.release_jobs([r.as_dict() for r in eco.affected_items])
+    rows = [r.as_dict() for r in eco.affected_items]
+    jobs = plan.release_jobs(rows)
+    # A "BOM from" picked by hand may never have been released, so there is nothing to sync.
+    replacing = {r.get("bom_to") for r in rows}
+    jobs["boms"] = [name for name in jobs["boms"] if name in replacing
+                    or frappe.db.get_value(BOM, name, "state") == "Obsolete"]
     queue_release_sync(**jobs)
 
 
