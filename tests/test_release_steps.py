@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import sys
 import unittest
 import urllib.error
 
@@ -19,6 +20,14 @@ def script(name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def script_with_siblings(name):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        return script(name)
+    finally:
+        sys.path.remove(str(ROOT / "scripts"))
 
 
 class TestDeploy(unittest.TestCase):
@@ -76,3 +85,14 @@ class TestScreenshots(unittest.TestCase):
         manifest = json.loads((ROOT / "docs" / "images" / "screens.json").read_text())
         for image in manifest["screenshots"]:
             self.assertIn('"%s": ' % pathlib.Path(image).name, source)
+
+    def test_the_cad_picture_shows_the_box_the_setup_checks_in(self):
+        capture = script_with_siblings("capture_screens")
+        self.assertIn('SCREENSHOT_MODEL = "%s"' % capture.MODEL,
+                      (ROOT / "chatnext_plm" / "bench_check.py").read_text())
+
+    def test_the_read_only_picture_is_not_taken_as_administrator(self):
+        capture = script_with_siblings("capture_screens")
+        self.assertEqual(capture.SHOTS["persona-read-only.png"][0], capture.VIEWER)
+        self.assertIn('SCREENSHOT_USER = "%s"' % capture.VIEWER,
+                      (ROOT / "chatnext_plm" / "bench_check.py").read_text())

@@ -7,6 +7,7 @@ import io
 import os
 import pathlib
 import py_compile
+import struct
 import subprocess
 import sys
 import types
@@ -51,6 +52,21 @@ class TestShippedRecords(FrappeTest):
         self.assertGreaterEqual(len(data), 50 * 1000 * 1000)
         self.assertLessEqual(len(data), cad.size_limit(50))
         self.assertEqual(cad.parse("large.stl", data)["summary"]["triangle_count"], 1000000)
+
+    def test_the_screenshot_box_is_a_closed_glb_facing_outwards(self):
+        data = self.check.box_glb()
+        self.assertEqual(cad.parse("box.glb", data)["summary"]["triangle_count"], 12)
+        text_size = struct.unpack_from("<I", data, 12)[0]
+        binary = data[28 + text_size:]
+        points = [struct.unpack_from("<3f", binary, 12 * i) for i in range(8)]
+        indices = struct.unpack_from("<36H", binary, 96)
+        volume = 0
+        for i in range(0, 36, 3):
+            a, b, c = (points[n] for n in indices[i:i + 3])
+            volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+                       + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6
+        # Positive and equal to width x height x depth only if every face winds outwards.
+        self.assertAlmostEqual(volume, 3.0)
 
     def test_a_download_without_a_log_row_fails(self):
         self.frappe.conf = {"allow_tests": 1}

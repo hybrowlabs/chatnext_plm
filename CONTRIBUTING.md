@@ -36,4 +36,4 @@ file in `docs/images/`, and run `python3 scripts/readme_screens.py docs/images/<
 removes the older-screen note under it. Without a site, add that note instead; the tests print the exact
 line. A new page or form script needs a picture or an entry in `docs/images/screens.json`.
 The release job retakes the pictures with `scripts/capture_screens.py`; a new picture needs a function
-there.
+there. With a model set, `scripts/release_agent.py` checks the pictures and writes the release notes.
