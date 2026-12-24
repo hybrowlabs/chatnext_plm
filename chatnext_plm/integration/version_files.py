@@ -7,8 +7,13 @@ PLM Document is not submittable, so Frappe's own protection of attached files
 does not apply to it.
 """
 
+import hashlib
+import os
+
 import frappe
 from frappe import _
+
+CHUNK = 64 * 1024
 
 
 def _holders(file_url):
@@ -42,6 +47,36 @@ def check_usable(document, file_url):
                 or file_doc.has_permission("read")):
             return
     frappe.throw(_("Attach a file that you uploaded or can open."))
+
+
+def fingerprint(file_url):
+    """``(sha256, size in bytes)`` of a stored file; ``(None, 0)`` for a link to somewhere else.
+
+    Call ``check_usable`` first: this reads the file without a permission check.
+    """
+    if not (file_url or "").startswith(("/files/", "/private/files/")):
+        return None, 0
+    names = frappe.get_all("File", filters={"file_url": file_url}, pluck="name")
+    if not names:
+        return None, 0
+    digest, size = hashlib.sha256(), 0
+    for part in _parts(frappe.get_doc("File", names[0])):
+        digest.update(part)
+        size += len(part)
+    return digest.hexdigest(), size
+
+
+def _parts(file_doc):
+    """The stored bytes, in chunks when they are on this server's disk."""
+    path = file_doc.get_full_path()
+    if os.path.isfile(path):
+        with open(path, "rb") as handle:
+            while part := handle.read(CHUNK):
+                yield part
+        return
+    # No encodings: by default binary content is decoded as a code page and changed.
+    content = file_doc.get_content(encodings=[])
+    yield content.encode("utf-8") if isinstance(content, str) else content
 
 
 def before_validate(doc, method=None):

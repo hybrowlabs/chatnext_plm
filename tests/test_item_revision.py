@@ -79,7 +79,7 @@ class _Doc:
         getattr(self, name).append(types.SimpleNamespace(**row))
 
 
-class TestController(unittest.TestCase):
+class _ControllerCase(unittest.TestCase):
     def setUp(self):
         self.existing = []
         self.inserted = []
@@ -135,6 +135,7 @@ class TestController(unittest.TestCase):
             else:
                 sys.modules[k] = v
 
+class TestController(_ControllerCase):
     def test_autoname_first_revision_generates_part_number(self):
         d = self.mod.PLMItemRevision(part_number=None, revision=None, revision_scheme="alpha")
         d.doctype = "PLM Item Revision"
@@ -341,3 +342,35 @@ class TestRevisionRecord(unittest.TestCase):
         self.assertEqual(variants.validate_variant(var, tmpl), [])
         bad = rr.variant_view({"name": "V-A", "variant_of": "T", "attribute_values": {}})
         self.assertTrue(variants.validate_variant(bad, tmpl))
+
+
+class TestReleasedRevision(_ControllerCase):
+    def released(self, **kw):
+        values = dict(state="Released", stock_uom="Nos", erpnext_item=None, previous_revision=None,
+                      eco=None, released_on=None, revision="A", lifecycle_phase="Production")
+        d = self.mod.PLMItemRevision(**dict(values, **kw))
+        d.meta = types.SimpleNamespace(
+            fields=[types.SimpleNamespace(fieldname="lifecycle_phase", fieldtype="Select")],
+            get_label=lambda f: f)
+        return d
+
+    def test_only_a_manager_moves_the_lifecycle_phase_of_a_released_part(self):
+        changed, before = self.released(lifecycle_phase="Service"), self.released()
+        self.fr.get_roles = lambda: ["PLM Engineer"]
+        with self.assertRaises(self.fr.Throw):
+            changed._guard(before)
+        self.fr.get_roles = lambda: ["PLM Manager"]
+        changed._guard(before)
+
+    def test_the_save_that_releases_still_checks_the_class_values(self):
+        d = self.released()
+        d.is_new = lambda: False
+        d.get_doc_before_save = lambda: self.released(state="In Review")
+        d._validate_variant = d._guard = lambda *a: None
+        checked = []
+        saved, self.mod.part_classes.validate_part = self.mod.part_classes.validate_part, checked.append
+        try:
+            d.validate()
+        finally:
+            self.mod.part_classes.validate_part = saved
+        self.assertEqual(checked, [d])

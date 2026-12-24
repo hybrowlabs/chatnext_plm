@@ -27,6 +27,21 @@ Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
 | sync_error | Small Text | |
 | released_on | Datetime | |
 | documents | Table → PLM Document Link | Attached controlled documents. |
+| part_class | → PLM Part Class | |
+| class_attributes | JSON | Values for the class's attributes. Unknown names and wrong types are refused on save; required ones must be filled to release. |
+| lifecycle_phase | Select | Concept, Prototype, Pilot, Production, Service, End of Life. |
+| iteration | Int | Default 1. Entered by hand. |
+| source_type | Select | Make, Buy, Subcontract, Customer Supplied. |
+| mass_kg | Float | |
+| material_spec, finish | Data | |
+| company | → Company | |
+| metadata_json | JSON | Any JSON object, for integrations. |
+
+Like the other fields, these are fixed once a revision is Released. The one exception: a PLM Manager or Administrator can change lifecycle_phase of a Released revision.
+
+## PLM Part Class
+
+A tree (`parent_plm_part_class`), named by `class_name`. `attributes` is a child table `PLM Part Class Attribute`: attribute_name, attribute_type (Data, Int, Float, Check, Select), options (one per line, for Select), uom, reqd. A class inherits the attributes of its parents; a row with the same name replaces the inherited one. PLM Manager and Administrator edit classes; other internal roles read them.
 
 Rules: unique (part_number, revision); only one *Released* revision per part number (previous becomes Obsolete on release).
 
@@ -44,7 +59,7 @@ Rules: unique (part_number, revision); only one *Released* revision per part num
 | file | Attach | Current file; prior versions kept in `versions`. |
 | state | Select | Draft / Released / Obsolete. |
 | checked_out_by | → User | Empty if not checked out. |
-| versions | Table → PLM Document Version | version, file, checked_in_by, checked_in_on, comment (all read-only). |
+| versions | Table → PLM Document Version | version, file, sha256, file_size_bytes, checked_in_by, checked_in_on, comment (all read-only). The server computes sha256 and size from the stored file at check-in; a link to another site has neither. |
 
 Child `PLM Document Link`: document (→ PLM Document), usage (Select: Primary, Reference), plus fetched read-only title, doc_type and state.
 
@@ -104,7 +119,7 @@ object_type (Select: Item / BOM), source_doctype + source (Dynamic Link), target
 
 ## PLM Document Download Log
 
-One row per model file served by `api.cad`: document, version, file, file_size, user, downloaded_on. Written by the server only; no role may edit or delete it, and rows remain after a draft document is deleted. PLM Manager, Document Controller and Administrator can read it.
+One row per file served by `api.cad` or the supplier download: document, version, file, file_size, user, downloaded_on, share (supplier downloads), ip_address, watermarked (a download transformer changed the bytes). Written by the server only; no role may edit or delete it, and rows remain after a draft document is deleted. PLM Manager, Document Controller and Administrator can read it.
 
 ## PLM Supplier Share
 

@@ -15,7 +15,8 @@ RELEASE_ROLES = {"PLM Manager", "PLM Document Controller", "PLM Administrator", 
 LOCK_ROLES = MANAGER_ROLES | {"PLM Document Controller"}  # may end another's check-out
 # Fields only the lifecycle methods below may change.
 PROTECTED = ("state", "checked_out_by", "checked_out_on", "version", "file", "supersedes")
-VERSION_FIELDS = ("version", "file", "checked_in_by", "comment", "cad_summary")
+VERSION_FIELDS = ("version", "file", "checked_in_by", "comment", "cad_summary",
+                  "sha256", "file_size_bytes")
 
 
 def _is_manager(user=None):
@@ -111,6 +112,7 @@ class PLMDocument(Document):
             frappe.throw(_(str(e)))
         previous = self.checked_out_by
         version_files.check_usable(self.name, file_url)
+        row["sha256"], row["file_size_bytes"] = version_files.fingerprint(file_url)
         row["cad_summary"] = cad_files.summary_json(self.name, file_url, row["checked_in_by"])
         self.append("versions", row)
         self.version = row["version"]
