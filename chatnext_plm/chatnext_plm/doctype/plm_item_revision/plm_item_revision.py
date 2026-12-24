@@ -74,6 +74,10 @@ class PLMItemRevision(Document):
             self.previous_revision = None
 
     def _validate_variant(self):
+        # Retiring a variant must not depend on its template still being Released.
+        # A new record is always checked: its state is reset to Draft afterwards.
+        if not self.is_new() and self.state in ("Obsolete", "Cancelled"):
+            return
         try:
             view = rrec.variant_view(self)
         except ValueError as e:
@@ -85,7 +89,8 @@ class PLMItemRevision(Document):
                 self.doctype, {"part_number": view["variant_of"], "state": "Released"}, "name")
             template = rrec.variant_view(frappe.get_doc(self.doctype, tmpl_name)) if tmpl_name else None
             siblings = [rrec.variant_view(frappe.get_doc(self.doctype, n)) for n in frappe.get_all(
-                self.doctype, filters={"variant_of": view["variant_of"]}, pluck="name")]
+                self.doctype, filters={"variant_of": view["variant_of"], "state": ["!=", "Cancelled"]},
+                pluck="name")]
             errors = variants.validate_variant(view, template, siblings)
         else:
             errors = []

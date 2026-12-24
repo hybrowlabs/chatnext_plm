@@ -132,6 +132,14 @@ class TestRelease(ECOControllerCase):
             doc.validate()
 
 
+class TestDelete(ECOControllerCase):
+    def test_only_a_draft_can_be_deleted(self):
+        self.eco(state="Draft").on_trash()
+        for state in ("Submitted", "In Approval", "Approved", "Rejected", "Released", "Cancelled"):
+            with self.assertRaises(self.frappe.ValidationError, msg=state):
+                self.eco(state=state).on_trash()
+
+
 class TestDecisionByWorkflowAction(ECOControllerCase):
     def setUp(self):
         super().setUp()
