@@ -28,7 +28,7 @@ class TestImpactLoader(FrappeTest):
                             "docstatus": 1, "qty": 10, "produced_qty": 4}],
             "BOM": [{"name": "BOM-P", "item": "P", "is_default": 1, "docstatus": 1}],
             "BOM Item": [{"parent": "BOM-P", "item_code": "C"}],
-            "Bin": [{"item_code": "P", "actual_qty": 3}, {"item_code": "C", "actual_qty": 7}],
+            "Bin": [{"item_code": "P", "warehouse": "Stores", "actual_qty": 3}, {"item_code": "C", "actual_qty": 7}],
         }
         select = self.frappe.get_all
 
@@ -86,12 +86,37 @@ class TestImpactTable(TestImpactLoader):
 
         self.impact.refresh_impact("ECO-1")
         plate, component = impact_table(self.eco.impact_json)["rows"]
-        self.assertEqual(plate, {"item": "P", "title": "Plate", "about": "P · Nos", "stock": "3",
-                                 "work": "6 in 1 order", "purchase": "None", "sales": "3 in 1 order"})
+        self.assertEqual(plate, {"item": "P", "title": "Plate", "about": "P",
+                                 "stock": {"qty": "3 Nos", "note": "Stores"},
+                                 "work": {"qty": "6 Nos", "note": "1 open"},
+                                 "purchase": {"qty": "", "note": "None"},
+                                 "sales": {"qty": "3 Nos", "note": "1 open"}})
         # A closed order is not material on the way; a component's work orders are not read.
         self.assertEqual((component["about"], component["work"], component["purchase"]),
-                         ("C · component", "—", "30 in 1 order"))
+                         ("C · component", {"qty": "", "note": "Not checked"},
+                          {"qty": "30", "note": "1 open"}))
         self.assertIn("  - C: 30 in 1 order", self.eco.impact_summary)
+
+    def test_stock_in_several_warehouses_names_each_with_its_share(self):
+        from chatnext_plm.logic.impact import impact_table
+
+        self.frappe.tables["Bin"] = [
+            {"item_code": "P", "warehouse": "Line", "actual_qty": 140},
+            {"item_code": "P", "warehouse": "Stores", "actual_qty": 200},
+            {"item_code": "P", "warehouse": "Scrap", "actual_qty": 0}]
+        self.impact.refresh_impact("ECO-1")
+        plate, component = impact_table(self.eco.impact_json)["rows"]
+        self.assertEqual(plate["stock"], {"qty": "340 Nos", "note": "Stores 200, Line 140"})
+        self.assertEqual(component["stock"], {"qty": "", "note": "None"})
+
+    def test_a_change_recorded_without_warehouses_still_shows_its_stock(self):
+        from chatnext_plm.logic.impact import impact_table
+
+        self.impact.refresh_impact("ECO-1")
+        stored = json.loads(self.eco.impact_json)
+        for row in stored["rows"]:
+            del row["warehouses"]
+        self.assertEqual(impact_table(json.dumps(stored))["rows"][0]["stock"], {"qty": "3 Nos", "note": ""})
 
     def test_a_change_recorded_before_the_table_has_no_rows(self):
         from chatnext_plm.logic.impact import impact_table

@@ -86,7 +86,7 @@ def _supplier_part():
 def _table(source, title, items, columns, empty, opens=None, grow=False):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
-    A cell is (kind, value, argument, visibility): text, link (argument: script) or
+    A cell is (kind, value, argument, visibility): text, strong (what to read first), link (argument: script) or
     badge (argument: theme). opens is the script a click on the row runs; such a
     row holds no link cell of its own. grow lets a row get taller when its cells wrap.
     """
@@ -374,11 +374,11 @@ RETRY = _call("admin.retry_sync",
 REPLACED = ("New revision: you confirmed rev {{ dataItem.previous_revision }}",
             "dataItem.previous_revision", "var(--ink-amber-6)")
 CONFIRM = "Confirm I have rev {{ dataItem.revision }}"
-TO_CONFIRM = "parts.data?.find((p) => !p.acknowledged)"
 # What waits on the page a menu item opens, as text; empty when nothing does.
 COUNT = ("{{ counts.data?.[dataItem.key] > 99 ? '99+' : "
          "String(counts.data?.[dataItem.key] || '') }}")
 PARTS_ITEM = "nav.data?.find((i) => i.key === 'plm-item-revision')"
+TO_CONFIRM = "parts.data?.find((p) => p.to_confirm)"
 SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
 
 OPEN_FIRST_READY = ("window.location.assign('/%s/release/' + "
@@ -425,15 +425,16 @@ def _manager_tables():
 def _supplier_table():
     """Every part shared with the supplier, the ones still to confirm first."""
     return _table(
-        "parts", "Your parts", "parts.data?.slice().sort((a, b) => a.acknowledged - b.acknowledged)",
+        "parts", "Your parts", "parts.data?.slice().sort((a, b) => b.to_confirm - a.to_confirm)",
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
                                   "picked.value = dataItem.name")]),
          ("Rev", "9rem",
           [_cell("text", "{{ dataItem.revision }}{{ dataItem.previous_revision "
                          "? ', replaces ' + dataItem.previous_revision : '' }}")]),
          ("State", "8rem",
-          [_cell("badge", "{{ dataItem.acknowledged ? 'Confirmed' : 'Confirm' }}",
-                 "{{ dataItem.acknowledged ? 'green' : 'amber' }}")]),
+          [_cell("badge", "{{ dataItem.acknowledged ? 'Confirmed' : "
+                          "dataItem.to_confirm ? 'Confirm' : 'No file yet' }}",
+                 "{{ dataItem.acknowledged ? 'green' : dataItem.to_confirm ? 'amber' : 'gray' }}")]),
          ("Shared", "8rem", [_cell("text", "{{ dataItem.shared_on }}")])],
         "Nothing is shared with you yet")
 
@@ -714,7 +715,12 @@ SUBMIT_CHANGE = _call("engineer.submit_change", "{eco: route.params.name}", "Sen
 
 # The part page: one tab per section, shared by every role that may read parts.
 RELEASE = _confirm(
-    "'Release change'", "'Release ' + route.params.name + '? This goes to ERPNext.'", "'Release'",
+    "'Release change'",
+    "'Release ' + route.params.name + '? ' + (preview.data.early_for ? 'It takes effect on ' + "
+    "new Date(preview.data.early_for).toLocaleDateString('en-GB', "
+    "{day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}) + "
+    "'. Releasing now applies it today. ' : '') + 'This goes to ERPNext.'",
+    "'Release'",
     "call('frappe.model.workflow.apply_workflow', "
     "{doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'})"
     ".then(() => { toast.success('Released'); preview.reload(); counts.reload() })")
@@ -1188,7 +1194,7 @@ class _Page:
                          "modelValue": {"$type": "variable", "name": "comment"}},
             {"width": "100%"}, visibilityCondition="review.data?.can_decide")
         impact = self.impact("review", "Impact at submission")
-        return [failed, head, self.split([items, lines, impact], [approvals, comment]),
+        return [failed, head, impact, self.split([items, lines], [approvals, comment]),
                 self.reject_dialog()]
 
     def impact(self, source, title):
@@ -1197,17 +1203,18 @@ class _Page:
         summary = "%s.data?.eco?.impact_summary" % source
         table = _table(
             source, title, rows,
-            [("Item", "12rem", [_cell("text", "{{ dataItem.title }}"),
-                                _cell("text", "{{ dataItem.about }}")]),
-             ("On hand", "5rem", [_cell("text", "{{ dataItem.stock }}")]),
-             ("Work orders", "8rem", [_cell("text", "{{ dataItem.work }}")]),
-             ("Purchases", "8rem", [_cell("text", "{{ dataItem.purchase }}")]),
-             ("Sales", "8rem", [_cell("text", "{{ dataItem.sales }}")])],
-            "No item in stock or on order")
+            [("Item", "minmax(0, 1fr)", [_cell("strong", "{{ dataItem.title }}"),
+                                         _cell("text", "{{ dataItem.about }}")]),
+             *[(label, "minmax(0, 1fr)", [
+                 _cell("strong", "{{ dataItem.%s.qty }}" % field, condition="dataItem.%s.qty" % field),
+                 _cell("text", "{{ dataItem.%s.note }}" % field, condition="dataItem.%s.note" % field)])
+               for label, field in (("In stock", "stock"), ("Work orders", "work"),
+                                    ("Purchases", "purchase"), ("Sales", "sales"))]],
+            "No item in stock or on order", grow=True)
         text = lambda value, condition: self.text(
             value, "text-sm", MUTED, styles={"whiteSpace": "pre-line"}, visibilityCondition=condition)
         return self.box([
-            self.box([self.listing(dict(table, key="item")),
+            self.box([self.listing(dict(table, key="item", padding="8px")),
                       text("{{ %s.data?.impact?.extra }}" % source, "%s.data?.impact?.extra" % source)],
                      extra={"visibilityCondition": "%s?.length" % rows}),
             self.box([self.text(title, "text-lg", styles={"fontWeight": "600"}),
@@ -1223,6 +1230,18 @@ class _Page:
     def load_error(self, source, message):
         retry = self.button("Try again", "outline", "%s.reload()" % source)
         return self.alert(message, "red", "%s.error" % source, [retry])
+
+    def form_errors(self):
+        """Why a form's options did not load: a refusal gets a way out, a failure a retry."""
+        refused = "options.error?.exc_type === 'PermissionError'"
+        # The role_home_page hook decides where "/" leads.
+        home = self.button("Go to my home page", "outline", "window.location.assign('/')")
+        failed = self.load_error("options", "Could not load the form.")
+        failed["visibilityCondition"] = "options.error && !(%s)" % refused
+        denied = self.alert("You do not have access to this page.", "red", refused, [home])
+        # A description stacks the Alert, so a phone wraps the title instead of cutting it.
+        denied["componentProps"]["description"] = "Ask your administrator if you need it."
+        return [denied, failed]
 
     def field(self, component, variable, **props):
         props["modelValue"] = {"$type": "variable", "name": variable}
@@ -1269,7 +1288,8 @@ class _Page:
 
     def new_part_header(self):
         return (self.crumbs(PARTS_CRUMB, ("'New part'", "'/new-part'")),
-                [self.button("Create part", "solid", CREATE_PART)])
+                [self.button("Create part", "solid", CREATE_PART,
+                             visibilityCondition="options.data")])
 
     def new_part_body(self):
         form = self.box([
@@ -1282,9 +1302,8 @@ class _Page:
             self.field("Select", "item_group", label="Item group (optional)",
                        options="{{ options.data?.item_groups || [] }}"),
             self.field("Textarea", "description", label="Description (optional)"),
-        ], gap="16px")
-        failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
-        return [failed, form]
+        ], gap="16px", extra={"visibilityCondition": "options.data"})
+        return [*self.form_errors(), form]
 
     def bom_editor_body(self):
         head = self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
@@ -1500,13 +1519,14 @@ class _Page:
         """Files with type and size, then the confirmation at the bottom."""
         full = {"baseStyles": {"width": "100%"}}
         confirm = self.button(CONFIRM, "solid", ACKNOWLEDGE, size="lg",
-                              visibilityCondition="!dataItem.acknowledged", **full)
+                              visibilityCondition="dataItem.to_confirm", **full)
         return [
             self.text("Download the new files before you make more parts.", "text-sm", MUTED,
-                      visibilityCondition="dataItem.previous_revision"),
+                      visibilityCondition="dataItem.previous_revision "
+                                          "&& dataItem.documents?.some((d) => d.file)"),
             self.files("{{ dataItem.title }}{{ dataItem.info ? ' · ' + dataItem.info : '' }}"),
-            self.text("No files are shared for this part.", color=FAINT,
-                      visibilityCondition="!dataItem.documents?.length"),
+            self.text("There is no file for this revision yet.", color=FAINT,
+                      visibilityCondition="!dataItem.documents?.some((d) => d.file)"),
             self.text("Confirmed on {{ dataItem.confirmed_on }}. You are up to date.", "text-sm",
                       visibilityCondition="dataItem.acknowledged"),
             confirm,
@@ -1670,15 +1690,29 @@ class _Page:
             {"width": "100%"},
             visibilityCondition="preview.data?.blockers?.length && "
                                 "preview.data?.state !== 'Released'")
-        state = ("{{ dataItem.%s === 'Released' ? 'green' : dataItem.%s === 'Obsolete' ? "
-                 "'red' : 'gray' }}")
-        changes = self.listing(_table(
-            "preview", "What will happen", "preview.data?.changes",
-            [("Item", "14rem", [_cell("text", "{{ dataItem.name }}")]),
-             ("Now", "7rem", [_cell("badge", "{{ dataItem.now }}", state % ("now", "now"))]),
-             ("After release", "8rem",
-              [_cell("badge", "{{ dataItem.after }}", state % ("after", "after"))])],
-            "This release changes nothing"))
+        def state(field):
+            return _cell("badge", "{{ dataItem.%s || '—' }}" % field,
+                         "{{ dataItem.%s === 'Released' ? 'green' : dataItem.%s === 'Obsolete' ? "
+                         "'red' : 'gray' }}" % (field, field))
+
+        def records(title, columns, empty, when):
+            listed = self.listing(_table("preview", title, "preview.data?.changes",
+                                         [("Item", "14rem", [_cell("text", "{{ dataItem.name }}")]),
+                                          *columns], empty))
+            return self.box([listed], extra={"visibilityCondition": when})
+
+        changes = records("What will happen", [("Now", "7rem", [state("now")]),
+                                               ("After release", "8rem", [state("after")])],
+                          "This release changes nothing", "preview.data?.state !== 'Released'")
+        happened = records(
+            "What happened",
+            [("Before", "7rem", [state("now")]), ("After", "7rem", [state("after")]),
+             ("ERPNext", "14rem", [
+                 _cell("badge", "{{ dataItem.sync_status || 'Not Synced' }}",
+                       "{{ dataItem.sync_status === 'Synced' ? 'green' : "
+                       "dataItem.sync_status === 'Failed' ? 'red' : 'gray' }}"),
+                 _cell("text", "{{ dataItem.sync_error }}", condition="dataItem.sync_error")])],
+            "No record of what this release changed", "preview.data?.state === 'Released'")
         checks = self.listing(dict(_table(
             "preview", "Checks", "preview.data?.checks",
             [("Check", "12rem", [_cell("text", CHECK_NAME)]),
@@ -1698,7 +1732,9 @@ class _Page:
             backgroundColor="var(--surface-base)")
         room = self.box([], display="none", extra={"mobileStyles": {"display": "flex"}},
                         height="48px")
-        return [head, steps, blockers, self.split([changes], [checks]), room, foot]
+        pending = self.split([changes], [checks])
+        pending["visibilityCondition"] = "preview.data?.state !== 'Released'"
+        return [head, steps, blockers, pending, happened, room, foot]
 
     def document_release_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -1736,7 +1772,6 @@ class _Page:
         def choose(label, variable, options):
             return self.field("Select", variable, label=label, options=options)
 
-        failed = self.load_error("options", "Could not load the form. Reload the page to try again.")
         form = self.box([
             choose("Released part", "item_revision", "{{ options.data?.parts || [] }}"),
             choose("Supplier user", "supplier", "{{ options.data?.suppliers || [] }}"),
@@ -1753,7 +1788,7 @@ class _Page:
             "{{ dataItem.title }}", "Version {{ dataItem.version }} · {{ dataItem.file_name }}",
             "No document of this part goes to suppliers"))
         receive["visibilityCondition"] = "preview.data"
-        return [failed, form, nobody, holders, receive]
+        return [*self.form_errors(), form, nobody, holders, receive]
 
     def impact_body(self):
         failed = self.load_error(
@@ -1836,6 +1871,8 @@ class _Page:
                               **extra)
         if kind == "link":
             return self.button(value, "ghost", argument, size="sm", **extra)
+        if kind == "strong":
+            return self.text(value, "text-sm", INK, styles={"fontWeight": "500"}, **extra)
         return self.text(value, "text-sm", MUTED, **extra)
 
     def table(self, spec):
@@ -1850,7 +1887,7 @@ class _Page:
             mobileStyles={"display": "none"})
         row = self.block(
             "ListRow", {"value": "{{ value }}"},
-            {"padding": "0px 8px", "minHeight": "40px",
+            {"padding": spec.get("padding", "0px 8px"), "minHeight": "40px",
              **({"height": "auto"} if spec.get("grow") else {})},
             children=[self.list_cell(i, *column) for i, column in enumerate(spec["columns"])],
             mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
@@ -2142,7 +2179,7 @@ def _document_release_record():
 
 def _share_record():
     page = _Page()
-    share = page.button("Share", "solid", SHARE_PART)
+    share = page.button("Share", "solid", SHARE_PART, visibilityCondition="options.data")
     blocks = page.shell("doccontrol", "Share a part",
                         page.share_body(), [share],
                         title=page.crumbs(("'Documents'", "'/doccontrol'"), ("'Share a part'", "route.path")))
