@@ -8,6 +8,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
+from chatnext_plm import extensions
 from chatnext_plm.chatnext_plm import impact, notifications
 from chatnext_plm.logic import eco_logic, eco_release
 from chatnext_plm.logic import impact as impact_logic
@@ -242,10 +243,15 @@ class PLMECO(Document):
 			frappe.throw("<br>".join(plan["errors"]), title=_("Cannot release"))
 		now = now_datetime()
 		for name, state in plan["revisions"].items():
+			if state == "Released":
+				extensions.guard_release("PLM Item Revision", name)
+		for name, state in plan["revisions"].items():
 			values = {"state": state}
 			if state == "Released":
 				values.update({"released_on": now, "eco": self.name})
+			old = frappe.db.get_value("PLM Item Revision", name, "state")
 			frappe.db.set_value("PLM Item Revision", name, values)
+			extensions.state_changed("PLM Item Revision", name, old, state)
 		self._release_affected_boms()
 		for method in frappe.get_hooks("chatnext_plm_on_eco_release"):
 			frappe.get_attr(method)(self)
@@ -280,6 +286,7 @@ class PLMECO(Document):
 			if row.bom_from and row.bom_from != row.bom_to:
 				if frappe.db.get_value("PLM BOM", row.bom_from, "state") == "Released":
 					frappe.db.set_value("PLM BOM", row.bom_from, "state", "Obsolete")
+					extensions.state_changed("PLM BOM", row.bom_from, "Released", "Obsolete")
 
 
 def auto_release(name):
