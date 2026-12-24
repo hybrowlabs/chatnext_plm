@@ -163,7 +163,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-1",
+           "componentId": "TextBlock-19",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-xl",
@@ -174,7 +174,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-6)"
            },
-           "componentId": "TextBlock-2",
+           "componentId": "TextBlock-20",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-sm",
@@ -182,7 +182,7 @@
            }
           }
          ],
-         "componentId": "div-3",
+         "componentId": "div-21",
          "componentName": "div",
          "originalElement": "div"
         },
@@ -194,7 +194,7 @@
            "script": "call('logout').then(() => window.location.assign('/login'))"
           }
          },
-         "componentId": "Button-4",
+         "componentId": "Button-22",
          "componentName": "Button",
          "componentProps": {
           "label": "Sign out",
@@ -238,7 +238,7 @@
              "script": "window.location.assign('/desk/plm-sync-log')"
             }
            },
-           "componentId": "Button-5",
+           "componentId": "Button-1",
            "componentName": "Button",
            "componentProps": {
             "label": "Open sync log",
@@ -247,7 +247,7 @@
            }
           }
          ],
-         "componentId": "div-6",
+         "componentId": "div-2",
          "componentName": "div",
          "mobileStyles": {
           "gridTemplateColumns": "1fr 1fr"
@@ -267,7 +267,7 @@
            "baseStyles": {
             "flex": "1 1 140px"
            },
-           "componentId": "NumberCard-7",
+           "componentId": "NumberCard-3",
            "componentName": "NumberCard",
            "componentProps": {
             "title": "Failed item syncs",
@@ -279,7 +279,7 @@
            "baseStyles": {
             "flex": "1 1 140px"
            },
-           "componentId": "NumberCard-8",
+           "componentId": "NumberCard-4",
            "componentName": "NumberCard",
            "componentProps": {
             "title": "Failed BOM syncs",
@@ -288,7 +288,7 @@
            "visibilityCondition": "health.fetched"
           }
          ],
-         "componentId": "div-9",
+         "componentId": "div-5",
          "componentName": "div",
          "originalElement": "div"
         },
@@ -305,7 +305,7 @@
             "color": "var(--ink-gray-8)",
             "fontWeight": "600"
            },
-           "componentId": "TextBlock-10",
+           "componentId": "TextBlock-6",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-lg",
@@ -316,7 +316,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-11",
+           "componentId": "TextBlock-7",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -351,7 +351,7 @@
                 "color": "var(--ink-gray-8)",
                 "fontWeight": "600"
                },
-               "componentId": "TextBlock-12",
+               "componentId": "TextBlock-8",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-lg",
@@ -362,7 +362,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-6)"
                },
-               "componentId": "TextBlock-13",
+               "componentId": "TextBlock-9",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-sm",
@@ -386,7 +386,7 @@
                    "script": "call('chatnext_plm.api.admin.retry_sync', {doctype: dataItem.source_doctype, name: dataItem.source}).then(() => { toast.success('Retry started'); health.reload() }).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                   }
                  },
-                 "componentId": "Button-14",
+                 "componentId": "Button-10",
                  "componentName": "Button",
                  "componentProps": {
                   "label": "Retry",
@@ -403,7 +403,7 @@
                    "script": "window.location.assign('/desk/plm-sync-log/' + encodeURIComponent(dataItem.name))"
                   }
                  },
-                 "componentId": "Button-15",
+                 "componentId": "Button-11",
                  "componentName": "Button",
                  "componentProps": {
                   "label": "Open",
@@ -412,17 +412,17 @@
                  }
                 }
                ],
-               "componentId": "div-16",
+               "componentId": "div-12",
                "componentName": "div",
                "originalElement": "div"
               }
              ],
-             "componentId": "div-17",
+             "componentId": "div-13",
              "componentName": "div",
              "originalElement": "div"
             }
            ],
-           "componentId": "Repeater-18",
+           "componentId": "Repeater-14",
            "componentName": "Repeater",
            "componentProps": {
             "data": "{{ health.data?.sync_failures || [] }}",
@@ -434,7 +434,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-5)"
            },
-           "componentId": "TextBlock-19",
+           "componentId": "TextBlock-15",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -446,7 +446,7 @@
            "baseStyles": {
             "color": "var(--ink-red-5)"
            },
-           "componentId": "TextBlock-20",
+           "componentId": "TextBlock-16",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -462,7 +462,7 @@
              "script": "health.reload()"
             }
            },
-           "componentId": "Button-21",
+           "componentId": "Button-17",
            "componentName": "Button",
            "componentProps": {
             "label": "Try again",
@@ -472,7 +472,7 @@
            "visibilityCondition": "health.error"
           }
          ],
-         "componentId": "div-22",
+         "componentId": "div-18",
          "componentName": "div",
          "originalElement": "div"
         }
@@ -504,7 +504,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-01-02 00:00:00.000000",
+ "modified": "2027-01-11 00:00:00.000000",
  "name": "administrator_home",
  "page_name": "plm-admin-home",
  "page_title": "Administrator home",

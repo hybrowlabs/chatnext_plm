@@ -41,6 +41,7 @@ def _install_stub(roles, user):
     def get_doc(doctype, name):
         return types.SimpleNamespace(
             owner="someone@example.com", attached_to_doctype=None, attached_to_name=None,
+            get_full_path=lambda: "/nowhere", get_content=lambda encodings=None: name.encode(),
             has_permission=lambda ptype: frappe.files[name])
 
     frappe.get_doc = get_doc

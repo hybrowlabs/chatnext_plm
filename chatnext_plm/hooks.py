@@ -74,6 +74,7 @@ doc_events = {
     "Item": {
         "validate": "chatnext_plm.integration.guards.item_validate",
         "on_trash": "chatnext_plm.integration.guards.item_on_trash",
+        "before_rename": "chatnext_plm.integration.guards.item_before_rename",
     },
     "BOM": {
         # Only a Manufacturing PLM BOM may be the default; ERPNext also picks one by itself.
@@ -160,6 +161,8 @@ has_permission = {
     "PLM Supplier Share":
         "chatnext_plm.chatnext_plm.doctype.plm_supplier_share.plm_supplier_share.has_permission",
 }
+
+plm_release_guards = ["chatnext_plm.chatnext_plm.part_classes.release_guard"]
 
 # Called with the ECO document after its affected items were released.
 chatnext_plm_on_eco_release = [

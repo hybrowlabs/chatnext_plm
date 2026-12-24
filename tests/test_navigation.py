@@ -10,7 +10,7 @@ from tests.fake_frappe import FrappeTest
 
 def pages():
     records = (json.loads(c) for path, c in studio_pages.files().items() if path.endswith(".json"))
-    return {r["route"].strip("/"): r for r in records if r["doctype"] == "Studio Page"}
+    return {r["route"].split("/")[1]: r for r in records if r["doctype"] == "Studio Page"}
 
 
 def blocks(block):
@@ -28,7 +28,9 @@ class TestNavigationOnThePages(unittest.TestCase):
                         and "nav.data" in b["componentProps"]["data"]]
                 self.assertEqual(len(menu), 1)
                 button = menu[0]["children"][0]
-                self.assertIn("=== '%s'" % key, button["componentProps"]["variant"])
+                # A screen reached from a persona's home keeps that persona marked.
+                current = {k: "manager" for k in ("release", "stuck", "schedule", "sync")}.get(key, key)
+                self.assertIn("=== '%s'" % current, button["componentProps"]["variant"])
                 self.assertIn("Sign out", [b.get("componentProps", {}).get("label") for b in found])
                 self.assertIn("chatnext_plm.api.common.get_navigation",
                               [r["url"] for r in page["resources"]])

@@ -57,6 +57,12 @@ class TestReleaseTriggers(FrappeTest):
         self.assertEqual(self.queued(), [{"items": [], "boms": ["B-TOP"], "obsolete": []}])
         self.assertIsNone(self.status(REVISION, "D-A"))
 
+    def test_an_eco_queues_a_retired_bom_but_not_a_draft_one(self):
+        self.frappe.tables[BOM] += [{"name": "B-OLD", "state": "Obsolete"}, {"name": "B-DRAFT", "state": "Draft"}]
+        rows = [{"bom_from": "B-OLD"}, {"bom_from": "B-DRAFT"}]
+        self.triggers.on_eco_release(Row(affected_items=[Row(as_dict=lambda row=row: row) for row in rows]))
+        self.assertEqual(self.queued(), [{"items": [], "boms": ["B-OLD"], "obsolete": []}])
+
     def test_the_switch_in_settings_stops_queueing(self):
         self.setting = 0
         self.triggers.queue_release_sync(items=["P-A"])
