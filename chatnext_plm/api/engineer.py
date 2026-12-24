@@ -112,8 +112,18 @@ def search_parts(text=""):
     require_roles(*ROLES)
     return frappe.get_list(
         "PLM Item Revision", or_filters=_matching(text),
-        fields=["name", "part_number", "revision", "title", "state", "modified"],
+        fields=["name", "part_number", "revision", "title", "state", "stock_uom", "released_on"],
         order_by="modified desc", limit=50)
+
+
+@frappe.whitelist()
+def get_new_part_options():
+    """Choices of the new part form."""
+    require_roles(*ROLES)
+    # get_all: PLM roles have no permission on these setup lists, and only names are read.
+    return {"units": frappe.get_all("UOM", filters={"enabled": 1}, pluck="name", order_by="name"),
+            "item_groups": frappe.get_all(
+                "Item Group", filters={"is_group": 0}, pluck="name", order_by="name")}
 
 
 @frappe.whitelist()
