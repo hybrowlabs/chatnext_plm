@@ -17,7 +17,7 @@ class TestDocumentReleasePage(unittest.TestCase):
 
     def test_releases_after_asking_and_goes_home(self):
         (script,) = [s for s in scripts(self.page) if "doccontrol.release" in s]
-        self.assertIn("window.confirm", script)
+        self.assertIn("dialog.confirm(", script)
         self.assertIn("/plm/doccontrol", script)
 
     def test_the_home_opens_it_and_not_the_desk(self):

@@ -1,6 +1,6 @@
 # 00 – Overview
 
-Chatnext PLM is a Frappe app for product lifecycle management that integrates with ERPNext (Item, BOM, Work Order, Stock). All specifications and code are original. The app is released under AGPL-3.0.
+Chatnext PLM is a Frappe app for product lifecycle management that integrates with ERPNext (Item, BOM, Work Order, Stock). All specifications and code are original. The app has two licences: AGPL-3.0-or-later (free), or a custom licence with paid support from Hybrowlabs (see the README).
 
 ## Problem
 
