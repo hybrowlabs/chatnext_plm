@@ -374,7 +374,9 @@
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
+      "boxSizing": "border-box",
       "display": "flex",
+      "height": "56px",
       "left": "0px",
       "position": "fixed",
       "zIndex": 10
@@ -552,6 +554,7 @@
                  "componentName": "Button",
                  "componentProps": {
                   "ariaLabel": "Account",
+                  "icon": "{{ whoami.data?.full_name ? '' : 'lucide-user' }}",
                   "label": "{{ (whoami.data?.full_name || '').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase() }}",
                   "variant": "subtle"
                  }
@@ -887,7 +890,9 @@
                     "display": "flex",
                     "flexWrap": "wrap",
                     "height": "auto",
-                    "padding": "12px"
+                    "marginBottom": "8px",
+                    "padding": "12px",
+                    "rowGap": "6px"
                    }
                   }
                  ],
@@ -1299,7 +1304,7 @@
      "componentId": "div-88",
      "componentName": "div",
      "mobileStyles": {
-      "paddingBottom": "64px"
+      "paddingBottom": "56px"
      },
      "originalElement": "div"
     }
@@ -1315,7 +1320,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:14.927932",
+ "modified": "2027-02-28 00:00:13.941837",
  "name": "supplier_collaborator_home",
  "page_name": "plm-supplier-home",
  "page_title": "Supplier collaborator home",

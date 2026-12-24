@@ -374,7 +374,9 @@
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
+      "boxSizing": "border-box",
       "display": "flex",
+      "height": "56px",
       "left": "0px",
       "position": "fixed",
       "zIndex": 10
@@ -651,6 +653,7 @@
                  "componentName": "Button",
                  "componentProps": {
                   "ariaLabel": "Account",
+                  "icon": "{{ whoami.data?.full_name ? '' : 'lucide-user' }}",
                   "label": "{{ (whoami.data?.full_name || '').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase() }}",
                   "variant": "subtle"
                  }
@@ -1139,7 +1142,9 @@
                   "display": "flex",
                   "flexWrap": "wrap",
                   "height": "auto",
-                  "padding": "12px"
+                  "marginBottom": "8px",
+                  "padding": "12px",
+                  "rowGap": "6px"
                  }
                 }
                ],
@@ -1273,7 +1278,7 @@
      "componentId": "div-87",
      "componentName": "div",
      "mobileStyles": {
-      "paddingBottom": "64px"
+      "paddingBottom": "56px"
      },
      "originalElement": "div"
     }
@@ -1289,7 +1294,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:16.047052",
+ "modified": "2027-02-28 00:00:15.821312",
  "name": "document_check_in",
  "page_name": "plm-document-check-in",
  "page_title": "Document check-in",

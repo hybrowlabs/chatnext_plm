@@ -374,7 +374,9 @@
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
+      "boxSizing": "border-box",
       "display": "flex",
+      "height": "56px",
       "left": "0px",
       "position": "fixed",
       "zIndex": 10
@@ -546,6 +548,7 @@
                  "componentName": "Button",
                  "componentProps": {
                   "ariaLabel": "Account",
+                  "icon": "{{ whoami.data?.full_name ? '' : 'lucide-user' }}",
                   "label": "{{ (whoami.data?.full_name || '').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase() }}",
                   "variant": "subtle"
                  }
@@ -908,7 +911,7 @@
      "componentId": "div-57",
      "componentName": "div",
      "mobileStyles": {
-      "paddingBottom": "64px"
+      "paddingBottom": "56px"
      },
      "originalElement": "div"
     }
@@ -924,7 +927,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:14.196160",
+ "modified": "2027-02-28 00:00:12.596418",
  "name": "share",
  "page_name": "plm-share",
  "page_title": "Share",
