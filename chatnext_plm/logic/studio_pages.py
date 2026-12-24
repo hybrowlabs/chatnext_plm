@@ -1026,28 +1026,50 @@ class _Page:
             return self.text(text, size, color, styles={"whiteSpace": "pre-line"},
                              visibilityCondition=condition)
 
+        def badge(field, theme, label=None):
+            return self.block("Badge", {"label": label or "{{ review.data?.eco?.%s }}" % field,
+                                        "theme": theme, "variant": "subtle", "size": "lg"},
+                              visibilityCondition="review.data?.eco?.%s" % field)
+
+        def labelled(label, value):
+            return self.box([self.text(label, "text-sm", FAINT), self.text(value, "text-base", INK)],
+                            gap="2px", width="auto")
+
         failed = self.box([
             fact("Could not load this change. It may not exist, or you may not see it.",
                  "review.error", color="var(--ink-red-5)"),
             self.button("Try again", "outline", "review.reload()"),
         ], extra={"visibilityCondition": "review.error"})
         head = self.box([
-            fact("{{ review.data?.eco?.title }}", "review.data", "text-lg", INK),
-            fact("{{ review.data?.eco?.eco_type }} · {{ review.data?.eco?.priority }} priority · "
-                 "{{ review.data?.eco?.state }}", "review.data"),
-            fact("Effective {{ review.data?.eco?.effective_date }}",
-                 "review.data?.eco?.effective_date"),
+            self.box([
+                self.text("{{ review.data?.eco?.title }}", "text-xl", styles={"fontWeight": "600"}),
+                badge("state", "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', "
+                               "'In Approval': 'amber' })[review.data?.eco?.state] || 'gray' }}"),
+                badge("priority", "{{ review.data?.eco?.priority === 'High' ? 'red' : 'gray' }}",
+                      "{{ review.data?.eco?.priority }} priority"),
+            ], direction="row", flexWrap="wrap", alignItems="center"),
+            self.box([
+                labelled("Type", "{{ review.data?.eco?.eco_type }}"),
+                labelled("Raised by", "{{ review.data?.eco?.raised_by }}"),
+                labelled("Effective", "{{ review.data?.eco?.effective || 'On release' }}"),
+                labelled("Affected items", "{{ review.data?.items?.length }}"),
+            ], direction="row", flexWrap="wrap", gap="12px 32px"),
             fact("{{ review.data?.eco?.reason }}", "review.data?.eco?.reason", "text-base", INK),
             fact("{{ review.data?.eco?.terms }}", "review.data?.eco?.terms", color=INK),
-        ], gap="4px")
-        items = self.listing(_listing(
-            "review", "What changes", "review.data?.items", "name",
-            "{{ [dataItem.item_revision_from || dataItem.bom_from, "
-            "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}",
-            "{{ dataItem.change_description }}", "No item is affected",
-            buttons=[("Open part", "ghost", _open_part("item_revision_to"),
-                      "dataItem.item_revision_to")],
-            extra=("differences",)))
+        ], gap="12px", extra={"visibilityCondition": "review.data"})
+        items = self.listing(dict(_table(
+            "review", "What changes", "review.data?.items",
+            [("From → to", "14rem", [_cell(
+                "text", "{{ [dataItem.item_revision_from || dataItem.bom_from, "
+                        "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}")]),
+             ("Change", "14rem", [_cell("text", "{{ dataItem.change_description }}",
+                                        condition="dataItem.change_description")]),
+             ("Documents", "14rem", [_cell(
+                 "text", "{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join(', ') }}",
+                 condition="dataItem.documents?.length")]),
+             ("", "7rem", [_cell("link", "Open part", _open_part("item_revision_to"),
+                                 "dataItem.item_revision_to")])],
+            "No item is affected"), key="name"))
         table = _table(
             "review", "BOM changes, quantity per unit made",
             "review.data?.bom_rows?.filter((r) => show === 'All' || r.status === show)",
@@ -1352,14 +1374,6 @@ class _Page:
                             visibilityCondition=_can(action))
                 for action, variant in (("Return to Draft", "outline"),
                                         ("Submit for Review", "solid"), ("Approve", "solid"))]
-
-    def differences(self):
-        """Document differences of one affected item."""
-        return [
-            self.text("{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join('\\n') }}",
-                      "text-sm", MUTED, styles={"whiteSpace": "pre-line"},
-                      visibilityCondition="dataItem.documents?.length"),
-        ]
 
     def part(self):
         """Files with type and size, then the confirmation at the bottom."""
@@ -1679,8 +1693,6 @@ class _Page:
             parts.append(self.text(text, "text-sm", color, visibilityCondition=condition))
         if extra and extra[0] == "files":
             parts.append(self.files())
-        if extra and extra[0] == "differences":
-            parts.extend(self.differences())
         if extra and extra[0] == "part":
             parts.extend(self.part())
         if spec["buttons"]:
