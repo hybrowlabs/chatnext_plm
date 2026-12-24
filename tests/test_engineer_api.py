@@ -5,6 +5,7 @@ import sys
 import types
 import unittest
 
+from tests.fake_frappe import Doc as Document
 from tests.fake_frappe import FrappeTest, Row
 
 
@@ -136,8 +137,10 @@ class TestEngineerApi(FrappeTest):
         self.assertEqual((saved.find_number, saved.bom_line_id), ("10", "abc"))
 
     def two_revisions(self):
-        def line(component, qty, kind="PLM Item Revision", **more):
-            return Row(component_type=kind, component=component, qty=qty, **more)
+        # As on a site: a child row is a Document, which cannot be subscripted.
+        def line(component, qty, kind="PLM Item Revision"):
+            return Document(self.frappe, "PLM BOM Line",
+                            dict(component_type=kind, component=component, qty=qty))
 
         self.frappe.tables["PLM BOM"] = [
             {"name": "BOM-P-A", "item_revision": "P-A", "state": "Released",
