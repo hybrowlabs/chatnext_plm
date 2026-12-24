@@ -83,14 +83,19 @@ Naming: `ECO-.YYYY.-.#####`.
 | approvals | Table → PLM ECO Approval | |
 | impact_summary | Text (read-only) | Generated from ERPNext Work Orders and stock (see 03 §5); cleared when the affected revisions or BOMs change. Stored again when the ECO is submitted and then kept. Permission level 1: PLM Viewers cannot read it, and it is left out of the change history. Upgrading removes it from history entries written earlier (patch `scrub_private_history`). |
 | effective_date | Date | |
+| change_class | Select | Minor / Major / Emergency, optional. |
+| effectivity_mode | Select | Date / Serial / Lot, optional: which units the change applies to. |
+| effective_from, effective_to, serial_from, serial_to, lot_from, lot_to | Date or Data | Only the range of the chosen mode, and its start is required. Class and effectivity are fixed once the ECO leaves Draft. They are recorded, not yet applied by release or sync. |
+| tasks | Table → PLM ECO Task | subject, assigned_to, due_date, status (Open / Done / Cancelled), notes. Open tasks do not block release. |
+| impact_json | JSON (read-only, permission level 1) | The impact as data, stored with impact_summary. |
 | submitted_on | Datetime | Set by the server when the ECO enters In Approval; approval ageing is measured from it. |
 | released_on | Datetime | |
 
 Child `PLM ECO Item`: item_revision_from (→ PLM Item Revision), item_revision_to (→ PLM Item Revision), bom_from / bom_to (→ PLM BOM), change_description (Small Text), disposition_of_stock (Select: Use as is, Rework, Scrap).
 
-Child `PLM ECO Approval`: approver_role (→ Role), user (→ User), decision (Select: Pending / Approved / Rejected), comment (Small Text), decided_on (Datetime).
+Child `PLM ECO Approval`: approver_role (→ Role), stage (Int; only the lowest pending stage can be decided, asked and reminded), user (→ User), decision (Select: Pending / Approved / Rejected), comment (Small Text), decided_on (Datetime).
 
-`PLM ECO Type` (master, named by `type_name`): approver_roles (child table `PLM ECO Type Role`, one Role link per row), requires_impact_analysis (Check), auto_release (Check): when the last approval lands, a background job releases the ECO with the normal checks. If it is blocked, or effective_date is in the future, the ECO stays Approved with a comment saying why. A daily job releases it once effective_date arrives; a release that failed is not retried.
+`PLM ECO Type` (master, named by `type_name`): approver_roles (child table `PLM ECO Type Role`, a Role link and a stage number per row), requires_impact_analysis (Check), auto_release (Check): when the last approval lands, a background job releases the ECO with the normal checks. If it is blocked, or effective_date is in the future, the ECO stays Approved with a comment saying why. A daily job releases it once effective_date arrives; a release that failed is not retried.
 
 ## PLM Sync Log
 
