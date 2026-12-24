@@ -888,7 +888,7 @@
                      "mobileStyles": {
                       "display": "block"
                      },
-                     "visibilityCondition": "[item.effective_date].some((v) => v || v === 0)"
+                     "visibilityCondition": "[item.effective].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -898,7 +898,7 @@
                      "componentName": "TextBlock",
                      "componentProps": {
                       "fontSize": "text-sm",
-                      "text": "{{ item.effective_date }}"
+                      "text": "{{ item.effective }}"
                      }
                     }
                    ],
@@ -2054,7 +2054,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:07.720329",
+ "modified": "2027-02-28 00:00:08.529977",
  "name": "plm_manager_home",
  "page_name": "plm-manager-home",
  "page_title": "PLM manager home",

@@ -21,8 +21,7 @@ STAMP = "%Y-%m-%d %H:%M:%S.%f"
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
 
-RELEASED_LINE = ("{{ dataItem.title }} · released "
-                 "{{ String(dataItem.released_on || '').slice(0, 10) }}")
+RELEASED_LINE = "{{ dataItem.title }} · released {{ dataItem.released }}"
 
 
 def _go(path, field=None):
@@ -134,7 +133,7 @@ def _sync_failures():
         "health", "Recent sync failures", "health.data?.sync_failures",
         [("Record", "16rem", [_cell("text", "{{ dataItem.object_type }} {{ dataItem.source }}")]),
          ("What went wrong", "minmax(0, 24rem)", [_cell("text", "{{ dataItem.message }}")]),
-         ("Last tried", "10rem", [_cell("text", "{{ String(dataItem.timestamp).slice(0, 16) }}")]),
+         ("Last tried", "10rem", [_cell("text", "{{ dataItem.tried }}")]),
          ("Action", "5rem", [_cell("link", "Retry", RETRY)])],
         "No failed syncs")
 
@@ -314,7 +313,7 @@ def _planner_tables():
         "upcoming", "Upcoming releases", "upcoming.data",
         [("Change", "16rem", [_cell("link", "{{ dataItem.title }}",
                                     _page_url("impact", "dataItem.name"))]),
-         ("Effective", "7rem", [_cell("text", "{{ dataItem.effective_date }}")]),
+         ("Effective", "7rem", [_cell("text", "{{ dataItem.effective }}")]),
          ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])],
         "No open change has an effective date")
     return [dict(changes, key="row"), upcoming]
@@ -374,7 +373,7 @@ def _manager_tables():
                                     _page_url("release", "dataItem.name"))]),
          ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", "green")]),
          ("Approvals", "6rem", [_cell("text", "{{ dataItem.approved }} of {{ dataItem.approvals }}")]),
-         ("Effective", "7rem", [_cell("text", "{{ dataItem.effective_date }}")])],
+         ("Effective", "7rem", [_cell("text", "{{ dataItem.effective }}")])],
         "No change is waiting for release")
     in_review = _table(
         "today", "Submitted for review, no change order", "today.data?.in_review",
@@ -761,10 +760,6 @@ def _can(action):
     return "request.data?.actions?.includes('%s')" % action
 
 
-def _day(field, label):
-    return "{{ dataItem.%s ? ' · %s ' + String(dataItem.%s).slice(0, 10) : '' }}" % (field, label, field)
-
-
 def _recent_syncs():
     return _table(
         "recent", "Last successful syncs", "recent.data",
@@ -875,8 +870,7 @@ def _part_history():
         "part", "History", "part.data?.history",
         [("Revision", "6rem", [
             _cell("link", "Rev {{ dataItem.revision }}", _open_part("name")),
-            _cell("text", "{{ dataItem.released_on ? "
-                          "String(dataItem.released_on).slice(0, 10) : '' }}")]),
+            _cell("text", "{{ dataItem.released }}")]),
          _state_column("dataItem.state")],
         "No revision to show")
 
@@ -1021,7 +1015,7 @@ class _Page:
             fact("{{ review.data?.eco?.title }}", "review.data", "text-lg", INK),
             fact("{{ review.data?.eco?.eco_type }} · {{ review.data?.eco?.priority }} priority · "
                  "{{ review.data?.eco?.state }}", "review.data"),
-            fact("Effective {{ review.data?.eco?.effective_date }}",
+            fact("Effective {{ review.data?.eco?.effective }}",
                  "review.data?.eco?.effective_date"),
             fact("{{ review.data?.eco?.reason }}", "review.data?.eco?.reason", "text-base", INK),
             fact("{{ review.data?.eco?.terms }}", "review.data?.eco?.terms", color=INK),
@@ -1244,7 +1238,7 @@ class _Page:
         head = self.box([
             fact("{{ change.data?.eco?.title }}", "change.data", "text-lg", INK),
             fact("{{ change.data?.eco?.eco_type }} · {{ change.data?.eco?.state }}", "change.data"),
-            fact("Effective {{ change.data?.eco?.effective_date }}",
+            fact("Effective {{ change.data?.eco?.effective }}",
                  "change.data?.eco?.effective_date"),
         ], gap="4px")
         # Where the change is on the way to release. A rejected or cancelled one is off it.

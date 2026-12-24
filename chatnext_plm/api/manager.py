@@ -143,7 +143,9 @@ def get_today():
     ready = frappe.get_list("PLM ECO", filters={"state": eco_logic.APPROVED},
                             fields=["name", "title", "state", "effective_date"])
     approvals = _approval_rows([e["name"] for e in ready])
+    today = today_date()
     for eco in ready:
+        eco["effective"] = persona.short_date(eco.get("effective_date"), today)
         rows = approvals.get(eco["name"], [])
         eco["approvals"] = len(rows)
         eco["approved"] = len([r for r in rows if r.get("decision") == eco_logic.DECIDED_APPROVED])
@@ -307,8 +309,7 @@ def get_recent_syncs():
         order_by="timestamp desc", limit_page_length=10)
     today = today_date()
     for row in rows:
-        stamp = str(row["timestamp"] or "")
-        row["when"] = stamp and "%s, %s" % (persona.short_date(stamp, today), stamp[11:16])
+        row["when"] = persona.short_time(row.get("timestamp"), today)
     return rows
 
 

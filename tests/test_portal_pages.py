@@ -210,10 +210,9 @@ class TestCardText(unittest.TestCase):
         return [b["componentProps"]["text"] for b in named(page_of(key), "TextBlock")]
 
     def test_release_dates_are_shown_without_the_time(self):
-        shown = [t for t in self.texts("supplier") if "released_on" in t]
-        self.assertTrue(shown)
-        for text in shown:
-            self.assertIn("String(dataItem.released_on || '').slice(0, 10)", text)
+        shown = self.texts("supplier")
+        self.assertIn("{{ dataItem.title }} · released {{ dataItem.released }}", shown)
+        self.assertFalse([t for t in shown if "released_on" in t])
 
 
 class TestRevisionNotice(FrappeTest):
