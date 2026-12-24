@@ -75,6 +75,18 @@ class Doc(Row):
         self._frappe.saved.append((self._doctype, self.name))
 
 
+class ChildDoc(Doc):
+    """A child row of a loaded document; writes reach the fixture row it was read from."""
+
+    def __init__(self, frappe, doctype, row):
+        super().__init__(frappe, doctype, row)
+        self.__dict__["_row"] = row
+
+    def __setattr__(self, key, value):
+        super().__setattr__(key, value)
+        self._row[key] = value
+
+
 class FakeFrappe(types.ModuleType):
     class PermissionError(Exception):
         pass
@@ -117,7 +129,13 @@ class FakeFrappe(types.ModuleType):
     get_list = get_all
 
     def get_doc(self, doctype, name):
-        return Doc(self, doctype, self._select(doctype, name)[0])
+        doc = Doc(self, doctype, self._select(doctype, name)[0])
+        # Child rows of a real Document are Documents too, so they refuse row["field"].
+        for field, value in list(doc.items()):
+            if isinstance(value, list) and all(isinstance(row, dict) for row in value):
+                dict.__setitem__(doc, field,
+                                 [ChildDoc(self, "%s %s" % (doctype, field), row) for row in value])
+        return doc
 
     def _get_value(self, doctype, name, field="name", as_dict=False, for_update=False):
         rows = self._select(doctype, name)
