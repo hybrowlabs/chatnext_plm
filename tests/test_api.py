@@ -172,6 +172,20 @@ class TestManagerApi(FrappeTest):
         self.assertEqual(self.api.get_stuck_ecos()[0]["days_waiting"], (NOW.day - 1))
         self.assertEqual(self.api.card_aging_ecos()["value"], 1)
 
+    def test_stuck_list_says_whom_each_change_waits_on(self):
+        def row(parent, role, user=None, decision="Pending"):
+            return {"parent": parent, "parenttype": "PLM ECO", "approver_role": role,
+                    "user": user, "decision": decision}
+
+        self.frappe.tables["PLM ECO"] = [
+            {"name": n, "state": state, "modified": OLD}
+            for n, state in (("E1", "In Approval"), ("E2", "Approved"), ("E3", "Submitted"))]
+        self.frappe.tables["PLM ECO Approval"] = [
+            row("E1", "PLM Approver", "ann@example.com"), row("E1", "PLM Quality Manager"),
+            row("E1", "PLM Manager", decision="Approved"), row("E2", "PLM Approver", decision="Approved")]
+        waiting = {r["name"]: r["waiting_on"] for r in self.api.get_stuck_ecos()}
+        self.assertEqual(waiting, {"E1": "ann@example.com, PLM Quality Manager", "E2": "release", "E3": ""})
+
     def test_reassigns_to_a_holder_of_the_role(self):
         self.api.reassign_approver("E1", "r1", "good@example.com")
         self.assertEqual(self.row.user, "good@example.com")

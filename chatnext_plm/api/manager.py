@@ -18,7 +18,20 @@ def _open_ecos():
 @frappe.whitelist()
 def get_stuck_ecos(min_days=AGING_DAYS):
     require_roles(*ROLES)
-    return persona.aging(_open_ecos(), now(), int(min_days))
+    ecos = persona.aging(_open_ecos(), now(), int(min_days))
+    pending = {}
+    for row in frappe.get_all(
+            "PLM ECO Approval",
+            filters={"parent": ["in", [e["name"] for e in ecos] or [""]], "parenttype": "PLM ECO"},
+            fields=["parent", "approver_role", "user", "decision"]):
+        if (row.get("decision") or "Pending") == "Pending":
+            pending.setdefault(row["parent"], []).append(row.get("user") or row.get("approver_role"))
+    for eco in ecos:
+        if eco["state"] == "Approved":
+            eco["waiting_on"] = "release"
+        else:
+            eco["waiting_on"] = ", ".join(pending.get(eco["name"], [])) if eco["state"] == "In Approval" else ""
+    return ecos
 
 
 @frappe.whitelist()
