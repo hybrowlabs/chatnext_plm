@@ -1089,7 +1089,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[String(item.decided_on || '').slice(0, 10)].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1125,7 +1126,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.comment || 'None'].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1283,7 +1285,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:01.691446",
+ "modified": "2027-02-28 00:00:01.546854",
  "name": "eco_approver_home",
  "page_name": "plm-approver-home",
  "page_title": "ECO approver home",

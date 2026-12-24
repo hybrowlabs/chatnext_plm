@@ -56,6 +56,13 @@ class TestPlan(unittest.TestCase):
         self.merge(3)
         self.assertEqual(release.plan(2, self.root), {"due": False, "count": 1, "version": "0.4.1"})
 
+    def test_without_a_release_due_again_only_after_another_batch(self):
+        due = []
+        for number in range(1, 6):
+            self.merge(number)
+            due.append(release.plan(2, self.root)["due"])
+        self.assertEqual(due, [False, True, False, True, False])
+
     def test_write_sets_the_version(self):
         release.write_version("0.2.0", self.root)
         self.assertEqual((self.root / release.VERSION_FILE).read_text(), '__version__ = "0.2.0"\n')

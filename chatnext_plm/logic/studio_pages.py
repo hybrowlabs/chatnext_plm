@@ -98,6 +98,17 @@ def _cell(kind, value, argument=None, condition=None):
     return (kind, value, argument, condition)
 
 
+def _has_content(cells):
+    """A JS condition for "some cell shows something", or None if one always does."""
+    values = []
+    for _, value, _, condition in cells:
+        found = [condition] if condition else re.findall(r"\{\{\s*(.*?)\s*\}\}", value)
+        if not found:
+            return None
+        values += found
+    return "[%s].some((v) => v || v === 0)" % ", ".join(values)
+
+
 DECISION_THEME = "{{ dataItem.decision === 'Rejected' ? 'red' : 'green' }}"
 STATE_THEME = ("{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', "
                "'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })"
@@ -1496,6 +1507,9 @@ class _Page:
         if cells[0][0] != "badge":  # the header is hidden on phones
             parts.insert(0, self.text(label, "text-sm", FAINT, styles={"display": "none"},
                                       mobileStyles={"display": "block"}))
+            shown = _has_content(cells)
+            if shown:
+                parts[0]["visibilityCondition"] = shown
         return self.block("ListCell", styles={"gap": "6px", "flexWrap": "wrap"}, children=parts)
 
     def listing(self, spec):

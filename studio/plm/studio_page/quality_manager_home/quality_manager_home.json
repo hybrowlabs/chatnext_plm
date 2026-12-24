@@ -1002,7 +1002,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.eco_type].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1304,7 +1305,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.n].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1644,7 +1646,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[String(item.decided_on || '').slice(0, 10)].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1680,7 +1683,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.comment || 'None'].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1838,7 +1842,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:01.761078",
+ "modified": "2027-02-28 00:00:01.248473",
  "name": "quality_manager_home",
  "page_name": "plm-quality-home",
  "page_title": "Quality manager home",

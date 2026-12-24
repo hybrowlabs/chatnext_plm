@@ -609,7 +609,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.version].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -664,7 +665,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.held_by].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -700,7 +702,8 @@
                      },
                      "mobileStyles": {
                       "display": "block"
-                     }
+                     },
+                     "visibilityCondition": "[item.file, item.can_open, item.can_edit_on_desk].some((v) => v || v === 0)"
                     },
                     {
                      "componentEvents": {
@@ -899,7 +902,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-03-14 00:00:00.000000",
+ "modified": "2027-03-14 00:00:01.950350",
  "name": "documents",
  "page_name": "plm-documents",
  "page_title": "Documents",

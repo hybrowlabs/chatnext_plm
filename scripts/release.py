@@ -2,8 +2,9 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """Decide whether a release is due and what its version is.
 
-A release is due once ``--every`` pull requests have been merged since the last ``v*``
-tag. Prints ``due``, ``count`` and ``version`` as ``key=value`` lines, the format of
+A release is due when a push takes the number of pull requests merged since the last
+``v*`` tag to a new multiple of ``--every``. A release that fails, and so leaves no tag,
+is tried again ``--every`` pull requests later, not on every merge. Prints ``due``, ``count`` and ``version`` as ``key=value`` lines, the format of
 ``$GITHUB_OUTPUT``. ``--write`` also sets ``__version__``.
 """
 import argparse
@@ -29,6 +30,10 @@ def merged_count(log):
     return len({a or b for a, b in MERGED.findall(log)})
 
 
+def log_since(last, head, root):
+    return git("log", "--format=%B", "%s..%s" % (last, head) if last else head, root=root)
+
+
 def bump(version, log):
     """The version after the changes in ``log``. Before 1.0 a breaking change is a minor one."""
     major, minor, patch = (int(n) for n in version.split("."))
@@ -42,10 +47,14 @@ def bump(version, log):
 def plan(every, root=ROOT):
     tags = git("tag", "--list", "v*", "--merged", "HEAD", "--sort=-v:refname", root=root).split()
     last = next((t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)), None)
-    log = git("log", "--format=%B", "%s..HEAD" % last if last else "HEAD", root=root)
+    log = log_since(last, "HEAD", root)
     current = last[1:] if last else VERSION.search((root / VERSION_FILE).read_text()).group(1)
     count = merged_count(log)
-    return {"due": count >= every, "count": count, "version": bump(current, log)}
+    # The first parent is main as it was before this push; a root commit has none.
+    parents = git("rev-list", "--parents", "-n", "1", "HEAD", root=root).split()[1:]
+    before = merged_count(log_since(last, parents[0], root)) if parents else 0
+    return {"due": count // every > before // every, "count": count,
+            "version": bump(current, log)}
 
 
 def write_version(version, root=ROOT):
