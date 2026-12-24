@@ -33,6 +33,18 @@ nav a.item.on{background:var(--white);color:var(--ink9);box-shadow:0 0 1px #0003
 .count{margin-left:auto;color:var(--ink4);font-size:12px}
 .group{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px;margin-top:12px;color:var(--ink5)}
 .foot{margin-top:auto}
+button.item{display:flex;align-items:center;gap:8px;flex:none;height:28px;padding:0 8px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer}
+button.item:hover{background:var(--g3)}
+button.item:focus-visible{outline:2px solid var(--ink4)}
+nav a.item{flex:none}
+@media (min-width:721px){
+ .app.mini{grid-template-columns:48px minmax(0,1fr)}
+ .mini .who{padding:6px 0}.mini .who div,.mini .who>svg,.mini nav .item span:not(.count){display:none}
+ .mini nav .item{justify-content:center;padding:0;position:relative}
+ .mini nav .count{position:absolute;top:2px;right:2px;width:6px;height:6px;margin:0;border-radius:50%;background:var(--ink9);font-size:0}
+ .mini .group{height:9px;margin:4px 6px;padding:0;overflow:hidden;font-size:0;border-top:1px solid var(--g4)}
+ .mini .group svg{display:none}
+}
 nav a.phone-only{display:none}
 .page{min-width:0}
 .ph{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border-bottom:1px solid var(--g3);position:sticky;top:0;background:var(--white);z-index:2}
@@ -108,7 +120,7 @@ td a{color:var(--ink9);font-weight:500}
  .app{display:block;padding-bottom:128px}
  nav{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;background:var(--white);border:0;border-top:1px solid var(--g4);padding:0;gap:0;z-index:3}
  nav.one{display:none}
- .who,.group,.foot,nav a.item.lib,nav a.item.aux{display:none}
+ .who,.group,.foot,nav .collapse,nav a.item.lib,nav a.item.aux{display:none}
  nav a.item,nav a.phone-only{display:flex;flex:1;flex-direction:column;justify-content:center;align-items:center;gap:4px;height:56px;padding:0 2px;font-size:11px;font-weight:500;color:var(--ink5);border-radius:0;text-align:center;position:relative}
  nav a.item:hover{background:none}
  nav a.item.on,nav a.phone-only.on{background:none;box-shadow:none;color:var(--ink9)}
@@ -156,7 +168,7 @@ td a{color:var(--ink9);font-weight:500}
  <label>Screen <select id="screen"></select></label>
  <span class="step" id="step"></span>
 </div>
-<div class="app"><nav id="nav"></nav><div class="page"><header class="ph" id="top"></header><main id="main"></main></div></div>
+<div class="app" id="app"><nav id="nav"></nav><div class="page"><header class="ph" id="top"></header><main id="main"></main></div></div>
 <script>
 const PATHS={
  cube:"M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9",
@@ -179,6 +191,7 @@ const PATHS={
  back:"M15 6l-6 6 6 6",
  next:"M5 12h14 M13 6l6 6-6 6",
  layers:"M12 4l9 5-9 5-9-5z M3 14l9 5 9-5",
+ panel:"M4 5h16v14H4z M10 5v14",
  list:"M9 6h11 M9 12h11 M9 18h11 M4 6h.5 M4 12h.5 M4 18h.5",
  gantt:"M4 4v16h16 M8 8h7 M11 12h7 M9 16h5",
  bell:"M6 17V11a6 6 0 0 1 12 0v6 M4 17h16 M10 20h4",
@@ -312,17 +325,22 @@ const COUNTS={"engineer/home":1,"reviewer/home":2,"manager/home":1,"manager/stuc
 // Detail screens light up the section they belong to.
 const PARENT={engineer:{parts:"lib-parts",part:"lib-parts",bom:"lib-parts",document:"lib-docs",change:"lib-changes","change-status":"lib-changes"},
  reviewer:{review:"home",reject:"home"},manager:{release:"home",reassign:"stuck"},controller:{release:"home",share:"home"},planner:{impact:"home"},supplier:{part:"home",done:"home"},viewer:{part:"home"}};
+// The choice is remembered between visits where the browser allows it.
+let mini=false;
+try{mini=localStorage.getItem("plm-mini")==="1"}catch(e){}
+function toggleNav(){mini=!mini;try{localStorage.setItem("plm-mini",mini?"1":"0")}catch(e){}render();document.querySelector("nav .collapse").focus();}
 // The role's own pages first; the engineer's pages for parts and changes live in the library.
 function sidebar(r,s){
  const role=ROLES[r], inside=INTERNAL.includes(r), engineer=r==="engineer";
  const at=(PARENT[r]||{})[s]||s;
- const link=(t,k,i,cls="")=>`<a class="item ${cls} ${k===at?"on":""}" href="#${r}/${k}">${icon(i)}<span>${t}</span>${COUNTS[r+"/"+k]?`<span class="count">${COUNTS[r+"/"+k]}</span>`:""}</a>`;
+ const link=(t,k,i,cls="")=>`<a class="item ${cls} ${k===at?"on":""}" href="#${r}/${k}" title="${t}">${icon(i)}<span>${t}</span>${COUNTS[r+"/"+k]?`<span class="count">${COUNTS[r+"/"+k]}</span>`:""}</a>`;
  const own=role.nav.filter(([t])=>!(engineer&&t!=="My work"));
  return `<div class="who"><em>${icon("layers")}</em><div><b>Chatnext PLM</b><small>${WHO[r][0]}</small></div>${icon("chevron")}</div>`
-  +(inside?`<a class="item aux" href="#${r}/lib-parts">${icon("search")}<span>Search</span></a><a class="item aux" href="#${r}/home">${icon("bell")}<span>Notifications</span><span class="count">3</span></a><div class="group">${role.name}</div>`:`<div class="group">${role.name}</div>`)
+  +(inside?`<a class="item aux" href="#${r}/lib-parts" title="Search">${icon("search")}<span>Search</span></a><a class="item aux" href="#${r}/home" title="Notifications">${icon("bell")}<span>Notifications</span><span class="count">3</span></a><div class="group">${role.name}</div>`:`<div class="group">${role.name}</div>`)
   +own.map(([t,k])=>link(t,k,NAVICON[t])).join("")
   +(inside?`<div class="group">Library ${icon("chevron")}</div>`+LIBRARY.map(([t,k,i])=>link(t,k,i,engineer?"":"lib")).join("")+(engineer?"":`<a class="phone-only ${at.startsWith("lib-")?"on":""}" href="#${r}/lib-parts">${icon("layers")}<span>Library</span></a>`):"")
-  +`<a class="item aux foot" href="#${r}/home">${icon("out")}<span>Sign out</span></a>`;
+  +`<a class="item aux foot" href="#${r}/home" title="Sign out">${icon("out")}<span>Sign out</span></a>`
+  +`<button class="item collapse" type="button" onclick="toggleNav()" title="${mini?"Expand":"Collapse"} sidebar" aria-expanded="${!mini}">${icon("panel")}<span>Collapse</span></button>`;
 }
 const header=(r,p)=>{
  const crumbs=p.crumbs||[];
@@ -342,6 +360,7 @@ function render(){
  document.getElementById("role").innerHTML=Object.entries(ROLES).map(([k,x])=>opt(k,x.name,r)).join("");
  document.getElementById("screen").innerHTML=Object.entries(role.screens).map(([k,x])=>opt(k,x[0],s)).join("");
  document.getElementById("step").textContent=step==="-"?"Library":`Step ${step} of 13`;
+ document.getElementById("app").className=mini?"app mini":"app";
  document.getElementById("nav").innerHTML=sidebar(r,s);
  document.getElementById("nav").className=role.nav.length<2&&!INTERNAL.includes(r)?"one":"";
  document.getElementById("top").innerHTML=header(r,p);

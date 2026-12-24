@@ -8,11 +8,15 @@ Seven roles get their own screens; the Administrator stays on the Desk. The jour
 
 The look follows Frappe UI: its neutral palette, type sizes, Inter, a light side bar, a page header with breadcrumbs and the main action, black primary buttons, subtle status badges and segmented view switches. The HTML uses Inter if it is installed and the system font otherwise; the screenshots use Inter.
 
-Common to all screens: a side bar on desktop (search, notifications, the role's own pages with counts of what waits, then the shared Library of parts, changes and documents). On phones it becomes a bottom bar, the main action sits above it, tables become cards, and there is one main action per screen.
+Common to all screens: a side bar on desktop (search, notifications, the role's own pages with counts of what waits, then the shared Library of parts, changes and documents). The side bar collapses to icons (Collapse at its foot; names show as tooltips and counts become dots), and the prototype remembers the choice. On phones it becomes a bottom bar, the main action sits above it, tables become cards, and there is one main action per screen.
 
 **Table, Gantt and Calendar** are offered where records have dates: changes (Library, the manager's Schedule, the planner's Upcoming) from submission to decision or effective date, and Work Orders by their planned dates. Phones get a card list for the table, a stacked Gantt, and a month with dots plus an agenda list for the calendar.
 
 "Already there" is what the app has on main. "New" is what building the screen would add; each new method needs its own permission check and tests.
+
+| Side bar open | Collapsed |
+|---|---|
+| <img src="design/mockups/screens/desktop-manager-schedule-gantt.png" alt="Side bar open, desktop" width="420"> | <img src="design/mockups/screens/desktop-manager-schedule-gantt-collapsed.png" alt="Side bar collapsed to icons, desktop" width="420"> |
 
 ## Design engineer
 
