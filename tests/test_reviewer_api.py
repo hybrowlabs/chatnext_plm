@@ -61,6 +61,15 @@ class TestReviewerApi(FrappeTest):
         self.assertFalse(can_decide([mine], state="Approved"))
         self.assertFalse(can_decide([mine], requested_by="me@example.com"))
 
+    def test_review_and_queue_state_the_terms_i_sign_off(self):
+        self.frappe.tables["PLM ECO"][0].update(
+            change_class="Major", effectivity_mode="Serial", serial_from="SN100", serial_to="SN200",
+            source_ecr="ECR-7")
+        self.frappe.tables["PLM ECO Approval"] = [self.approval("E1", "me@example.com", "Pending")]
+        terms = "Major change\nEffective for serial SN100 to SN200\nAnswers ECR-7"
+        self.assertEqual(self.api.get_eco_review("E1")["eco"]["terms"], terms)
+        self.assertEqual([e["terms"] for e in self.api.get_queue()], [terms])
+
     def test_past_decisions_are_my_own_newest_first(self):
         self.frappe.tables["PLM ECO"].append({"name": "E2", "title": "Older", "state": "Released"})
         self.frappe.tables["PLM ECO Approval"] = [

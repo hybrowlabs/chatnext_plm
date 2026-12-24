@@ -8,6 +8,8 @@ from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, persona, revision_diff
 
 ROLES = ("PLM Approver", "PLM Quality Manager")
+TERM_FIELDS = ("change_class", "effectivity_mode", "effective_from", "effective_to", "serial_from",
+               "serial_to", "lot_from", "lot_to", "source_ecr")
 
 
 def _waiting_ecos(user, roles):
@@ -15,7 +17,7 @@ def _waiting_ecos(user, roles):
     for eco in frappe.get_list("PLM ECO", filters={"state": "In Approval"},
                                fields=["name", "title", "eco_type", "priority", "state", "submitted_on", "modified", "owner",
                                        "requested_by",
-                                       "reason", "impact_summary"]):
+                                       "reason", "impact_summary", *TERM_FIELDS]):
         if eco_logic.is_own_eco(user, eco.pop("owner", None), eco.pop("requested_by", None)):
             continue
         rows = frappe.get_all(
@@ -23,6 +25,7 @@ def _waiting_ecos(user, roles):
             fields=["approver_role", "user", "decision", "stage", "decided_on"])
         if persona.pending_rows_for(rows, user, roles):
             eco["asked_on"] = eco_logic.asked_on(eco, rows)
+            eco["terms"] = eco_logic.signoff_terms(eco)
             names.append(eco)
     return names
 
@@ -100,8 +103,9 @@ def get_eco_review(eco):
                   and not eco_logic.is_own_eco(user, doc.get("owner"), doc.get("requested_by"))
                   and bool(persona.pending_rows_for(approvals, user, session_roles())))
     return {
-        "eco": {k: doc.get(k) for k in ("name", "title", "eco_type", "reason", "priority", "state",
-                                         "impact_summary", "effective_date")},
+        "eco": dict({k: doc.get(k) for k in ("name", "title", "eco_type", "reason", "priority", "state",
+                                              "impact_summary", "effective_date")},
+                    terms=eco_logic.signoff_terms(doc)),
         "items": items,
         "approvals": approvals,
         "can_decide": can_decide,

@@ -12,7 +12,7 @@ from chatnext_plm.logic import persona
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-01-15 00:00:00.000000"
+MODIFIED = "2027-01-16 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -514,7 +514,7 @@ class _Page:
                              styles={"whiteSpace": "pre-line"},
                              visibilityCondition="dataItem.%s" % field)
 
-        return self.box([line("reason"), line("changes", MUTED), line("impact_summary", MUTED),
+        return self.box([line("reason"), line("terms"), line("changes", MUTED), line("impact_summary", MUTED),
                          *self.decision(reject, approve)], extra={"visibilityCondition": opened})
 
     def decision(self, reject, approve):
@@ -549,6 +549,7 @@ class _Page:
             fact("Effective {{ review.data?.eco?.effective_date }}",
                  "review.data?.eco?.effective_date"),
             fact("{{ review.data?.eco?.reason }}", "review.data?.eco?.reason", "text-base", INK),
+            fact("{{ review.data?.eco?.terms }}", "review.data?.eco?.terms", color=INK),
             fact("{{ review.data?.eco?.impact_summary }}", "review.data?.eco?.impact_summary"),
         ], gap="4px")
         items = self.listing(_listing(
