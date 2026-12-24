@@ -183,6 +183,23 @@ class TestStudioApp(unittest.TestCase):
                 unknown = set(re.findall(r"\b(\w+)\.reload\(\)", script)) - declared
                 self.assertEqual(unknown, set(), (path, script))
 
+    def test_colour_tokens_that_no_longer_exist_are_not_used(self):
+        # Without them a background is transparent: page content showed through the phone tabs.
+        for relative, content in studio_pages.files().items():
+            for token in ("--surface-white", "--ink-white"):
+                self.assertNotIn(token, content, relative)
+
+    def test_header_and_body_keep_their_height_in_the_scrolling_column(self):
+        # A shrunk header spills its buttons over the hint; a shrunk body loses its bottom space.
+        for path, page in pages().items():
+            found = list(blocks(page))
+            headers = [b for b in found if b["componentName"] == "header"]
+            bodies = [b for b in found if b.get("baseStyles", {}).get("maxWidth") == "1200px"]
+            self.assertTrue(headers and bodies, path)
+            for block in headers + bodies:
+                self.assertEqual(block["baseStyles"].get("flexShrink"), 0, path)
+            self.assertEqual(headers[0]["baseStyles"].get("flexWrap"), "wrap", path)
+
     def test_old_fixture_is_gone(self):
         self.assertFalse(os.path.exists(
             os.path.join(ROOT, "chatnext_plm", "fixtures", "studio_page.json")))
