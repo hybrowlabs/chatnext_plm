@@ -521,7 +521,7 @@
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-sm",
-                  "text": "Rev {{ part.data?.part?.revision }} \u00b7 {{ part.data?.part?.item_group }} \u00b7 {{ part.data?.part?.stock_uom }}"
+                  "text": "Rev {{ part.data?.part?.revision }} \u00b7 {{ [part.data?.part?.item_group, part.data?.part?.stock_uom].filter(Boolean).join(' \u00b7 ') }}"
                  }
                 }
                ],
@@ -2687,7 +2687,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:02.968458",
+ "modified": "2027-02-28 00:00:03.671867",
  "name": "part",
  "page_name": "plm-part",
  "page_title": "Part",
