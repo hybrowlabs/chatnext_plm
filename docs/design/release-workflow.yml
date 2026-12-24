@@ -37,15 +37,15 @@ jobs:
           plan=$(python3 scripts/release.py --every 50)
           printf '%s\n' "$plan"
           case "$plan" in *due=true*) ;; *) exit 0 ;; esac
+          # One release at a time. Its branch takes only cherry-picked fixes; delete it to give it up.
+          open=$(printf '%s\n' "$plan" | sed -n 's/^open=//p')
+          if [ -n "$open" ]; then
+            echo "$open is not released yet"
+            exit 0
+          fi
           branch="Release.$(printf '%s\n' "$plan" | sed -n 's/^version=//p')"
           auth=$(printf 'x-access-token:%s' "$CI_PUSH_TOKEN" | base64 -w0)
-          # An open release branch takes only cherry-picked fixes; newer features stay on main.
-          if git -c http.extraHeader="Authorization: Basic $auth" \
-              ls-remote --exit-code --heads origin "$branch"; then
-            echo "$branch is already open"
-          else
-            git -c http.extraHeader="Authorization: Basic $auth" push origin "HEAD:refs/heads/$branch"
-          fi
+          git -c http.extraHeader="Authorization: Basic $auth" push origin "HEAD:refs/heads/$branch"
   release:
     if: startsWith(github.ref_name, 'Release.')
     runs-on: ubuntu-latest

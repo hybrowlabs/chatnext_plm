@@ -82,6 +82,14 @@ class TestPlan(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             release.main(["--version", "1.0"], self.root)
 
+    def test_a_release_branch_stays_open_until_its_tag(self):
+        self.merge(1)
+        self.assertIsNone(release.open_branch(self.root))
+        self.git("update-ref", "refs/remotes/origin/Release.0.2.0", "HEAD")
+        self.assertEqual(release.open_branch(self.root), "Release.0.2.0")
+        self.git("tag", "v0.2.0")
+        self.assertIsNone(release.open_branch(self.root))
+
     def test_write_sets_the_version(self):
         release.write_version("0.2.0", self.root)
         self.assertEqual((self.root / release.VERSION_FILE).read_text(), '__version__ = "0.2.0"\n')

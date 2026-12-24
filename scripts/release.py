@@ -58,6 +58,15 @@ def plan(every, root=ROOT):
             "version": bump(current, log)}
 
 
+def open_branch(root=ROOT):
+    """A Release.X.Y.Z branch on origin that has no tag vX.Y.Z yet, or None."""
+    tags = set(git("tag", "--list", "v*", root=root).split())
+    heads = git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/Release.*",
+                root=root).split()
+    names = (ref.split("/", 3)[3] for ref in heads)
+    return next((name for name in names if "v" + name[len("Release."):] not in tags), None)
+
+
 def write_version(version, root=ROOT):
     path = root / VERSION_FILE
     path.write_text(VERSION.sub('__version__ = "%s"' % version, path.read_text()))
@@ -78,6 +87,7 @@ def main(argv=None, root=ROOT):
         write_version(result["version"], root)
     for key, value in result.items():
         print("%s=%s" % (key, str(value).lower()))
+    print("open=%s" % (open_branch(root) or ""))
 
 
 if __name__ == "__main__":

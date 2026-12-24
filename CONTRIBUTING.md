@@ -57,13 +57,18 @@ The checks on the branch install the app on a site, open its pages and keep the 
 reviews the screens and their usability. One person owns that review and says who on the release issue.
 A release is blocked by these, not by taste:
 
-- a page or action of a role's task fails, or shows an error;
-- content is cut off, overlaps or scrolls sideways at 1280 px or 390 px;
-- a role sees data or an action it must not;
-- a label or value is missing or wrong.
+- a page errors or will not load;
+- a control is clipped or cannot be reached at desktop or phone width;
+- a role sees or does something it must not;
+- a key task cannot be finished.
 
-Open an issue titled `URGENT: ...` for each such problem, fix it on
-`main`, then `git cherry-pick -x` only that commit (`-m 1` for a merge) into the release branch.
+Differences of spacing or wording become ordinary issues. Open an issue titled `URGENT: ...` for each
+blocking problem, fix it on `main`, then `git cherry-pick -x` only that commit (`-m 1` for a merge) into
+the release branch.
+
+Only one release is open at a time: none is cut while a `Release.*` branch has no tag; delete the branch
+to give it up. A fix after the tag needs a new `Release.X.Y.Z` branch. After a release with cherry-picked
+fixes, `deploy` is no longer an ancestor of `main`: to move it by hand, merge `main` into it.
 
 This needs [release-workflow.yml](docs/design/release-workflow.yml) installed by an administrator
 (#536). Until then a release runs on `main` every 15 merged pull requests.
