@@ -618,7 +618,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "if (!['Cancel', 'Obsolete'].includes(dataItem.action) || window.confirm(dataItem.action + ' this revision? This cannot be undone.')) { call('chatnext_plm.api.engineer.apply_part_action', {name: route.params.name, action: dataItem.action}).then(() => part.reload()).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+             "script": "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { dialog.confirm({title: dataItem.action + ' this revision?', message: 'This cannot be undone.', confirmLabel: dataItem.action, onConfirm: () => call('chatnext_plm.api.engineer.apply_part_action', {name: route.params.name, action: dataItem.action}).then(() => part.reload())}) } else { call('chatnext_plm.api.engineer.apply_part_action', {name: route.params.name, action: dataItem.action}).then(() => part.reload()).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
             }
            },
            "componentId": "Button-96",
