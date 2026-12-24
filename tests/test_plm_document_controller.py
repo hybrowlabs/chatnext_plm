@@ -7,6 +7,8 @@ import sys
 import types
 import unittest
 
+from tests.fake_frappe import notification_log
+
 
 class _Throw(Exception):
     pass
@@ -32,6 +34,9 @@ def _install_stub(roles, user):
     frappe.mail = []
     frappe.locked = []
     frappe.sendmail = lambda **message: frappe.mail.append(message)
+    names = {"other@example.com": "Omar Other"}
+    frappe.db = types.SimpleNamespace(get_value=lambda doctype, name, field: names.get(name),
+                                      get_single_value=lambda doctype, field: 0)
 
     # One File per path; "mine" decides whether the caller may read it.
     frappe.files = {"/files/a.pdf": True, "/files/b.pdf": True, "/private/files/theirs.pdf": False}
@@ -83,7 +88,8 @@ def _install_stub(roles, user):
     frappe.model = model
     model.document = document
     sys.modules.update({"frappe": frappe, "frappe.model": model,
-                        "frappe.model.document": document, "frappe.utils": utils})
+                        "frappe.model.document": document, "frappe.utils": utils,
+                        **notification_log([])})
     # ``from package import module`` reads the package attribute before sys.modules.
     sys.modules.pop("chatnext_plm.notifications", None)
     sys.modules.pop("chatnext_plm.extensions", None)
@@ -100,7 +106,8 @@ def _install_stub(roles, user):
 
 class TestPLMDocumentController(unittest.TestCase):
     def tearDown(self):
-        for k in ("frappe", "frappe.model", "frappe.model.document", "frappe.utils"):
+        for k in ("frappe", "frappe.model", "frappe.model.document", "frappe.utils",
+                  *notification_log([])):
             sys.modules.pop(k, None)
 
     def _doc(self, mod, **kw):
@@ -181,7 +188,7 @@ class TestPLMDocumentController(unittest.TestCase):
             self.assertEqual(mail["recipients"], ["eng@example.com"])
             self.assertEqual((mail["reference_doctype"], mail["reference_name"]),
                              ("PLM Document", "PLMDOC-1"))
-            self.assertIn("other@example.com", mail["subject"])
+            self.assertIn("Omar Other", mail["subject"])
             self.assertIn("Housing", mail["subject"])
 
     def test_ending_your_own_check_out_sends_nothing(self):
