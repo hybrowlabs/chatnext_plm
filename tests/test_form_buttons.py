@@ -78,6 +78,17 @@ class TestFormButtons(unittest.TestCase):
                     {"state": "Released"}):
             self.assertEqual(self.buttons("plm_document", doc=doc), [], doc)
 
+    def test_someone_elses_check_out_offers_only_what_the_server_accepts(self):
+        doc = {"state": "Draft", "checked_out_by": "you@example.com"}
+        for role, expected in (("PLM Engineer", []),
+                               ("PLM Document Controller", ["Cancel Check Out"]),
+                               ("PLM Manager", ["Check In", "Cancel Check Out"])):
+            self.assertEqual(self.buttons("plm_document", doc=doc, write=True, roles=[role]),
+                             expected, role)
+        mine = dict(doc, checked_out_by="me@example.com")
+        self.assertEqual(self.buttons("plm_document", doc=mine, write=True, roles=["PLM Engineer"]),
+                         ["Check In", "Cancel Check Out"])
+
     def test_only_release_roles_are_offered_release_and_obsolete(self):
         for state, label in (("Draft", "Release"), ("Released", "Make Obsolete")):
             doc = {"state": state}

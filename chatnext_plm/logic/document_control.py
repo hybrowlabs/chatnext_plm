@@ -53,12 +53,12 @@ def check_out(state, checked_out_by, user):
 
 
 def undo_check_out(checked_out_by, user, is_manager=False):
-    """Release the lock without a new version; holder or a manager only."""
+    """Release the lock without a new version; holder, or a manager or document controller."""
     if not checked_out_by:
         raise DocumentControlError("The document is not checked out.")
     if user != checked_out_by and not is_manager:
         raise DocumentControlError(
-            "Only %s or a PLM Manager can cancel this check-out." % checked_out_by
+            "Only %s, a Document Controller or a PLM Manager can cancel this check-out." % checked_out_by
         )
     return ""
 
