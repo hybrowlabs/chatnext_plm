@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
-from chatnext_plm.integration import cad_files, version_files
+from chatnext_plm.integration import cad_files, item_files, version_files
 from chatnext_plm.logic import document_control as dc
 
 MANAGER_ROLES = {"PLM Manager", "PLM Administrator", "System Manager"}
@@ -124,6 +124,7 @@ class PLMDocument(Document):
             frappe.throw(_(str(e)))
         self.state = "Released"
         self._save_internal()
+        item_files.queue_for_document(self.name)
 
     @frappe.whitelist()
     def make_obsolete(self):
@@ -134,3 +135,4 @@ class PLMDocument(Document):
             frappe.throw(_("Only Released documents can be made Obsolete."))
         self.state = "Obsolete"
         self._save_internal()
+        item_files.queue_for_document(self.name)

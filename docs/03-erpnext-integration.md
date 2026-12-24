@@ -18,7 +18,7 @@ DocType names follow docs/02-data-model.md: `PLM Item Revision`, `PLM BOM`, `PLM
 | PLM Item Revision (released) | Item | PLM → ERP | Creates the Item on first release; later revisions update allowed fields on the same Item (see 3). |
 | PLM BOM (released) | BOM | PLM → ERP | Creates a new submitted ERPNext BOM per released revision; older ERP BOM is deactivated (`is_active=0`), new one set `is_default=1`. |
 | PLM BOM line | BOM Item | PLM → ERP | item_code resolved via the line's linked Item; qty and uom copied. BOM Item has no scrap field, so scrap % is recorded in `plm_scrap_percent` for reference; ERPNext quantities do not include it. |
-| PLM Document | File (attachment) | PLM → ERP | Released document's file is attached to the Item; PLM keeps the master copy. |
+| PLM Document | File (attachment) | PLM → ERP | Files of the Released documents linked to the Released revision are attached to the Item (after a part syncs, and when a linked document is released or made obsolete); PLM keeps the master copy. Anyone who can read the Item can read them. |
 | PLM ECO | none (PLM-only) | n/a | ECO drives the release; ERPNext only sees its result. |
 | Work Order | read-only reference | ERP → PLM | PLM shows "where used in open Work Orders" for impact analysis (see 5). |
 | Bin / Stock Ledger | read-only reference | ERP → PLM | ECO impact view shows on-hand stock of affected items (see 5). |
