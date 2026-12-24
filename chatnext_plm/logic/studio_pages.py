@@ -89,6 +89,7 @@ def _table(source, title, items, columns, empty, opens=None, grow=False):
     A cell is (kind, value, argument, visibility): text, strong (what to read first), link (argument: script) or
     badge (argument: theme). opens is the script a click on the row runs; such a
     row holds no link cell of its own. grow lets a row get taller when its cells wrap.
+    A caller may add picked, the condition under which a row is drawn as selected.
     """
     return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty,
                 opens=opens, grow=grow)
@@ -1661,7 +1662,8 @@ class _Page:
                          visibilityCondition="compare.data")
         missing = self.text("{{ compare.data?.missing }}", color=MUTED,
                             visibilityCondition="compare.data?.missing")
-        model = self.model("compare.data?.documents || []")
+        model = self.model("compare.data?.documents || []", lines="{{ compare.data?.rows || [] }}",
+                           selected="{{ line }}")
         table = _table(
             "compare", "BOM lines, quantity per unit made",
             "compare.data?.rows?.filter((r) => show === 'All' || r.status === show)",
@@ -1674,9 +1676,11 @@ class _Page:
                                      "dataItem.status === 'Removed' ? 'red' : "
                                      "dataItem.status === 'Added' ? 'green' : 'amber' }}")]),
              ("Also", "14rem", [_cell("text", "{{ dataItem.detail }}")])],
-            "No line to show")
+            "No line to show",
+            opens="line.value = line.value === dataItem.component ? '' : dataItem.component")
         lines = self.box([self.tabs("show", CHANGE_FILTERS),
-                          self.listing(dict(table, key="component"))],
+                          self.listing(dict(table, key="component",
+                                            picked="line === dataItem.component"))],
                          extra={"visibilityCondition": "compare.data?.rows?.length"})
         return [failed, head, missing, model, lines]
 
@@ -1900,7 +1904,9 @@ class _Page:
         row = self.block(
             "ListRow", {"value": "{{ value }}"},
             {"padding": spec.get("padding", "0px 8px"), "minHeight": "40px",
-             **({"height": "auto"} if spec.get("grow") else {})},
+             **({"height": "auto"} if spec.get("grow") else {}),
+             **({"backgroundColor": "{{ %s ? 'var(--surface-blue-1)' : '' }}" % spec["picked"]}
+                if spec.get("picked") else {})},
             children=[self.list_cell(i, *column) for i, column in enumerate(spec["columns"])],
             mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
                           "rowGap": "6px", "marginBottom": "8px",
@@ -2141,7 +2147,7 @@ def _compare_record():
     return _record(
         "Compare", "plm-compare", "/compare/:name", blocks,
         {"compare": ("engineer.get_compare", {"item_revision": "{{ route.params.name }}"})},
-        [("show", "String", CHANGE_FILTERS[0])])
+        [("show", "String", CHANGE_FILTERS[0]), ("line", "String", "")])
 
 
 def _release_record():

@@ -119,19 +119,21 @@ class TestLoaderOnSite(unittest.TestCase):
         self.assertEqual(synthetic.load(site), {})
         self.assertEqual(len(site.rows), count)
 
-    def test_released_assemblies_get_a_model_once(self):
+    def test_every_assembly_with_a_bom_gets_a_model_once(self):
         site = Site()
         synthetic.load(site)
-        released = {b["item_revision"] for b in synthetic.build_dataset()["PLM BOM"]
-                    if b["state"] == "Released"}
-        self.assertTrue(released)
-        self.assertEqual(synthetic.attach_models(site), len(released))
+        states = {b["item_revision"]: b["state"] for b in synthetic.build_dataset()["PLM BOM"]}
+        self.assertEqual(set(states.values()), {"Released", "Draft"})
+        self.assertEqual(synthetic.attach_models(site), len(states))
         links = {row["parent"]: row["document"] for (dt, _), row in site.rows.items()
                  if dt == "PLM Document Link" and "parent" in row}
-        self.assertEqual(set(links), released)
-        for name in links.values():
+        self.assertEqual(set(links), set(states))
+        for revision, name in links.items():
             row = site.rows[("PLM Document", name)]
-            self.assertEqual(row["state"], "Released")
+            released = states[revision] == "Released"
+            self.assertEqual(row.get("state") == "Released", released)
+            # A supplier must not be offered the model of a revision still being worked on.
+            self.assertEqual(row["external_visible"], int(released))
             self.assertTrue(row["file"].endswith(".glb"))
         self.assertEqual(synthetic.attach_models(site), 0)
 
@@ -140,6 +142,11 @@ class TestDemoModel(unittest.TestCase):
     def test_the_bracket_is_a_readable_model_with_named_parts(self):
         found = cad.parse("bracket.glb", model.bracket_glb())
         self.assertEqual(len(found["summary"]["parts"]), 14)
+
+    def test_its_parts_take_the_names_of_the_bom_lines(self):
+        found = cad.parse("b.glb", model.bracket_glb("P-B", ["A-A", "B-A", "C-A"]))
+        self.assertEqual(sorted(p["name"] for p in found["summary"]["parts"]),
+                         ["A-A", "B-A", *["C-A:%d" % n for n in range(1, 7)]])
 
     def test_two_parts_get_different_files(self):
         self.assertNotEqual(model.bracket_glb("P-A"), model.bracket_glb("P-B"))
