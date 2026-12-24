@@ -21,6 +21,8 @@ The UI is a set of persona-specific experiences. Each persona gets: a Role (fixt
 - **Unverified until run on a real site:** the files follow the v16 export format (checked by reading Frappe's source and by structure tests), but import, rendering, event scripts and landing have not been exercised on a bench.
 - No-code means configurable in Studio/Workspace/Number Card using list/report data sources. "API" means it needs a whitelisted method. "Client script" means a DocType form script.
 
+Journeys across personas, and where they stall: [11-journeys.md](11-journeys.md).
+
 ## Persona overview
 
 | # | Persona | Role | Landing page | Landing priority |
