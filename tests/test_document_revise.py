@@ -39,8 +39,12 @@ class TestRevise(unittest.TestCase):
 
             def insert():
                 doc.is_new = lambda: True
-                doc.validate()
+                # As the framework does: named first, then validated.
                 doc.name = "PLMDOC-2"
+                doc.validate()
+                # doc_number is unique in the database.
+                if doc.doc_number == "DRW-7":
+                    raise base._Throw("Duplicate entry for doc_number")
                 self.inserted.append(doc)
 
             doc.insert = insert
@@ -64,7 +68,7 @@ class TestRevise(unittest.TestCase):
         self.assertEqual(doc.revise(), "PLMDOC-2")
         [new] = self.inserted
         self.assertEqual((new.supersedes, new.doc_number, new.title, new.doc_type, new.description),
-                         ("PLMDOC-1", "DRW-7", "Housing", "Drawing", "Outer shell"))
+                         ("PLMDOC-1", "PLMDOC-2", "Housing", "Drawing", "Outer shell"))
         self.assertEqual((new.state, new.version, new.versions, new.file), ("Draft", 0, [], None))
         # Showing it to outside parties is decided again, and the old one is untouched.
         self.assertFalse(new.get("external_visible"))

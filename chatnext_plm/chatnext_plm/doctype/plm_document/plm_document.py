@@ -152,7 +152,7 @@ class PLMDocument(Document):
         if successor:
             frappe.throw(_("{0} already revises this document.").format(successor))
         doc = frappe.new_doc("PLM Document")
-        doc.update({field: self.get(field) for field in ("doc_number", "title", "doc_type", "description")})
+        doc.update({field: self.get(field) for field in ("title", "doc_type", "description")})
         doc.supersedes = self.name
         doc.flags.plm_internal = True
         doc.insert()
