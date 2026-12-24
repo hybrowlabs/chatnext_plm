@@ -64,7 +64,7 @@ class TestReviewerApi(FrappeTest):
     def test_review_and_queue_state_the_terms_i_sign_off(self):
         self.frappe.tables["PLM ECO"][0].update(
             change_class="Major", effectivity_mode="Serial", serial_from="SN100", serial_to="SN200",
-            source_ecr="ECR-7")
+            source_ecr="ECR-7", submitted_on="2026-01-01 00:00:00")
         self.frappe.tables["PLM ECO Approval"] = [self.approval("E1", "me@example.com", "Pending")]
         terms = "Major change\nEffective for serial SN100 to SN200\nAnswers ECR-7"
         self.assertEqual(self.api.get_eco_review("E1")["eco"]["terms"], terms)
