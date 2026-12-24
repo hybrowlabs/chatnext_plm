@@ -36,6 +36,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.admin.get_sync_log": {
+   "post": {
+    "operationId": "chatnext_plm.api.admin.get_sync_log",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The latest attempts to reach ERPNext, newest first.",
+    "tags": [
+     "api.admin"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.admin.retry_sync": {
    "post": {
     "operationId": "chatnext_plm.api.admin.retry_sync",
