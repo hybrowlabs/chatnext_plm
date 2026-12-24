@@ -7,17 +7,26 @@ import frappe
 
 from chatnext_plm import extensions
 from chatnext_plm import permissions_matrix as pm
+from chatnext_plm.logic import bom_types
 
 ACTIVE_STATES = ("Draft", "In Review", "Released")
 
 
-def load_structure(states=("Released",), extra=None):
+def load_structure(states=("Released",), extra=None, every_type=False):
 	"""Return {item_revision: [line dicts]} for BOMs in ``states``.
 
 	``extra`` is an optional {item_revision: lines} overlay (the document being
-	validated), which replaces the stored BOM of the same revision.
+	validated), which replaces the stored BOM of the same revision. A revision is
+	represented by its Manufacturing BOM if it has one; ``every_type`` takes the
+	lines of all its BOMs, for cycle checks and release order.
 	"""
-	boms = frappe.get_all("PLM BOM", filters={"state": ["in", list(states)]}, fields=["name", "item_revision"])
+	boms = frappe.get_all(
+		"PLM BOM", filters={"state": ["in", list(states)]}, fields=["name", "item_revision", "bom_type"])
+	if not every_type:
+		by_revision = {}
+		for b in boms:
+			by_revision.setdefault(b.item_revision, []).append(b)
+		boms = [bom_types.preferred(found) for found in by_revision.values()]
 	names = {b.name: b.item_revision for b in boms}
 	structure = {rev: [] for rev in names.values()}
 	if names:
@@ -43,7 +52,8 @@ def readable(states):
 
 
 def retire_replaced_boms(item_revision):
-	"""Obsolete the Released BOMs of the part's Obsolete revisions once a newer one has its BOM.
+	"""Obsolete the Released BOMs of the part's Obsolete revisions once a newer one has its BOM
+	of the same type.
 
 	Until then the old BOM stays, so a part is never left without one.
 	"""
@@ -52,11 +62,10 @@ def retire_replaced_boms(item_revision):
 		"PLM Item Revision", filters={"part_number": part}, fields=["name", "state"])}
 	boms = frappe.get_all(
 		"PLM BOM", filters={"item_revision": ["in", list(states)], "state": "Released"},
-		fields=["name", "item_revision"])
-	if not any(states[b.item_revision] == "Released" for b in boms):
-		return
+		fields=["name", "item_revision", "bom_type"])
+	current = {bom_types.kind(b.bom_type) for b in boms if states[b.item_revision] == "Released"}
 	for b in boms:
-		if states[b.item_revision] == "Obsolete":
+		if states[b.item_revision] == "Obsolete" and bom_types.kind(b.bom_type) in current:
 			frappe.db.set_value("PLM BOM", b.name, "state", "Obsolete")
 			extensions.state_changed("PLM BOM", b.name, "Released", "Obsolete")
 

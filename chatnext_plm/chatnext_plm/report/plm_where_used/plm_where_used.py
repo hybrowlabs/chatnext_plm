@@ -14,7 +14,7 @@ def execute(filters=None):
 		frappe.throw(_("Component is required"))
 	frappe.has_permission("PLM BOM", "read", throw=True)
 	states = ("Released",) if filters.get("released_only") else bom_data.ACTIVE_STATES
-	structure = bom_data.load_structure(states=bom_data.readable(states))
+	structure = bom_data.load_structure(states=bom_data.readable(states), every_type=True)
 	rows = bom_logic.where_used(structure, filters.component, bool(filters.get("multi_level")))
 	parts = {p["name"]: p for p in frappe.get_list(
 		"PLM Item Revision", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
