@@ -230,9 +230,14 @@ def _confirm(title, message, label, run):
             % (title, message, label, run))
 
 
+def _refresh(reload):
+    """The end of an action's script: read the page's data and the menu's counts again."""
+    return "".join("; %s.reload()" % name for name in tuple(reload) + ("counts",))
+
+
 def _call(method, args, done, reload):
     """Script calling an API, then confirming and refreshing the page's data."""
-    refresh = "".join("; %s.reload()" % name for name in reload)
+    refresh = _refresh(reload)
     return ("call('%s%s', %s).then(() => { toast.success('%s')%s })"
             ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
             % (API, method, args, done, refresh))
@@ -334,7 +339,7 @@ def _release_lock(reload):
         "'Release lock'",
         "call('%sdoccontrol.force_release_lock', {document: dataItem.name})"
         ".then(() => { toast.success('Check-out released')%s })"
-        % (API, "".join("; %s.reload()" % name for name in reload)))
+        % (API, _refresh(reload)))
 
 
 OPEN_SHARE = "window.location.assign('/%s/share')" % APP
@@ -351,7 +356,7 @@ SHARE_CURRENT = _confirm(
     "'Share ' + dataItem.current_revision + ' with ' + dataItem.user + '?'", "'Share'",
     "call('%sdoccontrol.share', {item_revision: dataItem.current_revision, user: dataItem.user})"
     ".then(() => { toast.success('Shared')%s })"
-    % (API, "".join("; %s.reload()" % name for name in DOC_DATA)))
+    % (API, _refresh(DOC_DATA)))
 SHARE_PART = (
     "if (!item_revision.value || !supplier.value) "
     "{ toast.error('Choose a part and a supplier') } else { %s }" % _confirm(
@@ -367,6 +372,10 @@ REPLACED = ("New revision: you confirmed rev {{ dataItem.previous_revision }}",
             "dataItem.previous_revision", "var(--ink-amber-6)")
 CONFIRM = "Confirm I have rev {{ dataItem.revision }}"
 TO_CONFIRM = "parts.data?.find((p) => !p.acknowledged)"
+# What waits on the page a menu item opens, as text; empty when nothing does.
+COUNT = ("{{ counts.data?.[dataItem.key] > 99 ? '99+' : "
+         "String(counts.data?.[dataItem.key] || '') }}")
+PARTS_ITEM = "nav.data?.find((i) => i.key === 'plm-item-revision')"
 SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
 
 OPEN_FIRST_READY = ("window.location.assign('/%s/release/' + "
@@ -654,7 +663,7 @@ def _components():
 
 
 def _document_call(method):
-    return ("call('%sengineer.%s', {name: route.params.name}).then(() => document.reload())"
+    return ("call('%sengineer.%s', {name: route.params.name}).then(() => { document.reload(); counts.reload() })"
             ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
             % (API, method))
 
@@ -705,7 +714,7 @@ RELEASE = _confirm(
     "'Release change'", "'Release ' + route.params.name + '? This goes to ERPNext.'", "'Release'",
     "call('frappe.model.workflow.apply_workflow', "
     "{doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'})"
-    ".then(() => { toast.success('Released'); preview.reload() })")
+    ".then(() => { toast.success('Released'); preview.reload(); counts.reload() })")
 CHECK_NAME = ("{{ dataItem.check === 'approvals' ? 'Approvals complete' : "
               "dataItem.check === 'impact' ? 'Impact analysed' : 'Stock decision' }}")
 REASSIGN = _call("manager.reassign_approver",
@@ -713,7 +722,7 @@ REASSIGN = _call("manager.reassign_approver",
                  "Approver changed", ("stuck", "pending"))
 RETRY_RELEASE = ("call('chatnext_plm.sync_jobs.retry_sync', "
                  "{doctype: dataItem.doctype, name: dataItem.name})"
-                 ".then(() => { toast.success('Retry started'); sync.reload() })"
+                 ".then(() => { toast.success('Retry started'); sync.reload(); counts.reload() })"
                  ".catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))")
 
 
@@ -931,15 +940,20 @@ class _Page:
         item = self.block(
             "SidebarItem",
             {"label": "{{ dataItem.label }}", "icon": "{{ dataItem.icon }}",
-             "active": "{{ dataItem.key === '%s' }}" % current},
+             "suffix": COUNT, "active": "{{ dataItem.key === '%s' }}" % current},
             componentEvents=self.on_click("window.location.assign(dataItem.route)"))
         links = self.repeater("(nav.data || []).filter((i) => !i.tab_only)", "key",
                               self.box([heading, item], gap="2px"),
                               visibilityCondition="nav.fetched")
         links["baseStyles"]["gap"] = "2px"
+        # Like the mock-up, for desk users; a viewer's home is the search already.
+        search = self.block(
+            "SidebarItem", {"label": "Search", "icon": "lucide-search"},
+            componentEvents=self.on_click("window.location.assign(%s.route)" % PARTS_ITEM),
+            visibilityCondition="%s && nav.data[0].key !== 'viewer'" % PARTS_ITEM)
         error = self.text("Could not load the menu. Reload the page to try again.", "text-sm",
                           "var(--ink-red-5)", visibilityCondition="nav.error")
-        scroll = self.box([links, error], gap="2px", flex="1 1 0", minHeight="0px",
+        scroll = self.box([search, links, error], gap="2px", flex="1 1 0", minHeight="0px",
                           overflowY="auto", overflowX="hidden", padding="4px 8px")
         sign_out = self.block("SidebarItem", {"label": "Sign out", "icon": "lucide-log-out"},
                               componentEvents=self.on_click(SIGN_OUT))
@@ -958,9 +972,17 @@ class _Page:
                           styles={"whiteSpace": "nowrap"})
         tab = self.button("{{ dataItem.label }}", "ghost", "window.location.assign(dataItem.route)")
         # Button wraps its children in a span of its own, which does not centre them.
-        tab["children"] = [self.box([icon, label], gap="4px", alignItems="center")]
+        badge = self.text(COUNT, "text-xs", "var(--ink-base)", styles={
+            "position": "absolute", "top": "-6px", "left": "8px", "minWidth": "16px",
+            "padding": "0px 4px", "borderRadius": "99px", "textAlign": "center",
+            "backgroundColor": "var(--surface-gray-10)"},
+            visibilityCondition="counts.data?.[dataItem.key]")
+        marked = self.box([icon, badge], position="relative", width="20px")
+        # That span also cuts off what sticks out, so the box leaves room for a 99+ badge.
+        tab["children"] = [self.box([marked, label], gap="4px", alignItems="center",
+                                    minWidth="64px", padding="6px 4px 0px")]
         tab["baseStyles"] = {"display": "flex", "flexDirection": "column", "height": "auto",
-                             "gap": "4px", "padding": "6px 4px", "flex": "1 0 auto",
+                             "gap": "4px", "padding": "0px 0px 6px", "flex": "1 0 auto",
                              "alignItems": "center"}
         tabs = self.repeater("(nav.data || []).filter((i) => !i.no_tab)", "key", tab)
         tabs["baseStyles"].update(flexDirection="row", gap="0px", overflowX="auto",
@@ -2329,6 +2351,7 @@ def _record(title, page_name, route, tree, resources, variables):
              "params": json.dumps(params) if params else None, "auto": 1}
             for i, (name, (method, params)) in enumerate(
                 dict(resources, nav=("common.get_navigation", None),
+                     counts=("counts.get_counts", None),
                      whoami=("common.get_user_name", None)).items(), 1)],
         "variables": [
             {"doctype": "Studio Page Variable", "idx": i, "variable_name": name,
