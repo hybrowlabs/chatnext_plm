@@ -87,16 +87,19 @@ def download(document):
     """Send the current file of a document on a revision shared with the caller."""
     require_roles(*ROLES)
     user = session_user()
-    _revs, allowed = _released_shared(user, _shares(user))
+    shares = _shares(user)
+    _revs, allowed = _released_shared(user, shares)
     for revision in allowed:
         for d in _visible_documents(revision["name"]):
             if d["name"] == document and _stored_here(d.get("file")):
                 stored = frappe.get_all("File", filters={"file_url": d["file"]}, pluck="name")
                 if stored:
                     filename = d["file"].rsplit("/", 1)[-1]
-                    content = frappe.get_doc("File", stored[0]).get_content(encodings=[])  # bytes as stored
-                    content = extensions.transform_download(document, filename, content)
-                    download_log.record(document, d.get("version"), d["file"], len(content))
+                    original = frappe.get_doc("File", stored[0]).get_content(encodings=[])  # bytes as stored
+                    content = extensions.transform_download(document, filename, original)
+                    share = next(s["name"] for s in shares if s["item_revision"] == revision["name"])
+                    download_log.record(document, d.get("version"), d["file"], len(content),
+                                        share=share, watermarked=content != original)
                     frappe.local.response.filename = filename
                     frappe.local.response.filecontent = content
                     frappe.local.response.type = "download"
