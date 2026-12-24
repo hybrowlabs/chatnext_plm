@@ -95,7 +95,7 @@ Actions: Reassign approver, Force Obsolete, Retry sync. No-code: cards and chart
 ```
 Flow: open queue -> select ECO -> read diff and impact -> comment -> Approve or Reject (comment mandatory on reject).
 Reads: PLM ECO, PLM ECO Item, BOM diff, impact summary, linked PLM Documents (read). Writes: only its own PLM ECO Approval row (decision, comment, decided_on).
-No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review(eco)` (ECO + diff + impact), `decide(eco, decision, comment)` which checks the caller holds an approver role for a Pending row and neither created nor requested the ECO (also enforced on the desk workflow action). Approvers cannot edit ECO content (permlevel).
+No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review(eco)` (ECO + affected items). The queue's `changes` text lists, for each affected item, the added, removed and changed BOM lines when the caller may read both BOMs, `decide(eco, decision, comment)` which checks the caller holds an approver role for a Pending row and neither created nor requested the ECO (also enforced on the desk workflow action). Approvers cannot edit ECO content (permlevel).
 
 ## 4. Manufacturing / production planner
 
@@ -186,7 +186,7 @@ Reads: Released PLM Item Revision, PLM BOM, PLM Document, PLM ECO (title, state)
 | Sync log (latest failures)  [Retry]                          |
 +--------------------------------------------------------------+
 ```
-Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configuration DocTypes, retry action. API: `chatnext_plm.api.admin.get_health`, `retry_sync`. Mostly no-code shortcuts.
+Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configuration DocTypes, retry action. API: `chatnext_plm.api.admin.get_health` (latest failure of each record that is still Failed), `retry_sync`. Mostly no-code shortcuts.
 
 ## Permission matrix summary
 

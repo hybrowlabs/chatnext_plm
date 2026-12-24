@@ -174,6 +174,31 @@ class TestPortalData(FrappeTest):
         self.assertEqual((row["reason"], row["impact_summary"]), ("Cracks", "2 work orders"))
         self.assertEqual(row["changes"], "P-A → P-B: Thicker")
 
+    def queue_with_boms(self):
+        def line(parent, component, qty):
+            return {"parent": parent, "parenttype": "PLM BOM", "component": component,
+                    "qty": qty, "uom": "Nos"}
+
+        self.frappe.roles = ["PLM Approver"]
+        self.frappe.tables.update({
+            "PLM ECO": [{"name": "E1", "state": "In Approval", "modified": "2026-01-01 00:00:00"}],
+            "PLM ECO Approval": [{"parent": "E1", "parenttype": "PLM ECO", "decision": "Pending",
+                                  "approver_role": "PLM Approver", "user": None}],
+            "PLM ECO Item": [{"parent": "E1", "parenttype": "PLM ECO", "bom_from": "BOM-1",
+                              "bom_to": "BOM-2"}],
+            "PLM BOM Line": [line("BOM-1", "Screw", 4), line("BOM-1", "Washer", 4),
+                             line("BOM-2", "Screw", 6), line("BOM-2", "Nut", 1.5)]})
+        return self.load("api.approver").get_queue()[0]["changes"]
+
+    def test_approver_sees_which_bom_lines_change(self):
+        self.assertEqual(self.queue_with_boms(), "\n".join([
+            "BOM-1 → BOM-2", "Added Nut: qty 1.5", "Removed Washer: qty 4",
+            "Changed Screw: qty 4 → 6"]))
+
+    def test_bom_lines_are_hidden_from_who_cannot_read_the_bom(self):
+        self.frappe.denied = {("PLM BOM", "read")}
+        self.assertEqual(self.queue_with_boms(), "BOM-1 → BOM-2")
+
     def test_supplier_gets_the_file_of_a_shared_document(self):
         self.frappe.roles = ["PLM Supplier"]
         self.frappe.tables.update({
@@ -193,6 +218,7 @@ class TestPortalData(FrappeTest):
 
     def test_admin_failures_name_the_object_to_retry(self):
         self.frappe.roles = ["PLM Administrator"]
+        self.frappe.tables["PLM BOM"] = [{"name": "B1", "sync_status": "Failed"}]
         self.frappe.tables["PLM Sync Log"] = [
             {"name": "L1", "result": "Failed", "source_doctype": "PLM BOM", "source": "B1"}]
         row = self.load("api.admin").get_health()["sync_failures"][0]

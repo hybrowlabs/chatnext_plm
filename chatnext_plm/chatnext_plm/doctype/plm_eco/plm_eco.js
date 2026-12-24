@@ -68,7 +68,9 @@ frappe.ui.form.on("PLM ECO", {
 			frm.add_custom_button(__("Reassign Approver"), () => reassign_approver(frm, pending));
 		}
 		const closed = ["Released", "Cancelled"].includes(frm.doc.state);
-		if (frm.is_new() || closed || !frappe.model.can_write("PLM ECO")) return;
+		// Once submitted, a recorded impact is what the approvers saw.
+		const frozen = closed || (!["Draft", "Submitted"].includes(frm.doc.state) && frm.doc.impact_summary);
+		if (frm.is_new() || frozen || !frappe.model.can_write("PLM ECO")) return;
 		frm.add_custom_button(__("Refresh Impact"), () => refresh_impact(frm));
 	},
 });
