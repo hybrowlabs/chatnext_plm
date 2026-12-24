@@ -202,7 +202,7 @@ class TestSupplierPartScreen(unittest.TestCase):
 
     def test_a_part_with_no_file_says_so_and_is_not_asked_about(self):
         button = next(b for b in named(self.page, "Button")
-                      if "supplier.acknowledge" in b["componentEvents"]["click"]["script"])
+                      if "supplier.acknowledge" in b.get("componentEvents", {}).get("click", {}).get("script", ""))
         self.assertEqual(button["visibilityCondition"], "dataItem.to_confirm")
         said = [str(b["componentProps"]) for b in blocks(self.page) if "componentProps" in b]
         self.assertTrue([x for x in said if "There is no file for this revision yet." in x])
