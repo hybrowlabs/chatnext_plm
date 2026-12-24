@@ -6,13 +6,14 @@ Edit the specs here, then run scripts/build_studio.py. Frappe imports the files
 under studio/ on install and migrate. Nothing here imports frappe.
 """
 import json
+import re
 
 from chatnext_plm.logic import next_step, persona
 
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
 # Frappe re-imports a file only when this changes: bump it with any page change.
-MODIFIED = "2027-02-23 00:00:00.000000"
+MODIFIED = "2027-02-24 00:00:00.000000"
 
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
@@ -106,6 +107,11 @@ def _cell(kind, value, argument=None, condition=None):
 
 STATE_THEME = ("{{ dataItem.state === 'Rejected' ? 'red' : "
                "dataItem.state === 'Draft' ? 'gray' : 'blue' }}")
+
+
+def _as_item(row):
+    """The row template with ListRows' names: it calls the current row `item`."""
+    return json.loads(re.sub(r"\bdataItem\b", "item", json.dumps(row)))
 
 
 def _engineer_tables():
@@ -1355,61 +1361,68 @@ class _Page:
             return self.button(value, "ghost", argument, size="sm", **extra)
         return self.text(value, "text-sm", MUTED, **extra)
 
-    def columns(self, columns, filled, **extra):
-        """One line of a table. On phones the cells wrap under the first one."""
-        out = []
-        for i, (label, width, cells) in enumerate(columns):
-            if filled:
-                parts = [self.cell(*cell) for cell in cells]
-                if i and cells[0][0] != "badge":  # the header is hidden on phones
-                    parts.insert(0, self.text(label, "text-sm", FAINT, styles={"display": "none"},
-                                              mobileStyles={"display": "block"}))
-            else:
-                parts = [self.text(label, "text-sm", MUTED)]
-            first = not i
-            out.append(self.box(
-                parts, gap="2px", alignItems="flex-start",
-                direction="column" if first or not filled else "row",
-                extra={"mobileStyles": dict({"flex": "0 0 100%" if first else "0 0 auto",
-                                             "width": "100%" if first else "auto"},
-                                            **({} if first else {"alignItems": "center",
-                                                                 "gap": "6px"}))},
-                flex="%d 1 %s" % (2 if first else 1, width) if first else "0 0 %s" % width,
-                width="auto", minWidth="0px"))
-        return self.box(out, direction="row", alignItems="center", gap="12px", **extra)
-
     def table(self, spec):
-        head = self.columns(
-            spec["columns"], False, extra={"mobileStyles": {"display": "none"}},
-            padding="6px 8px", borderRadius="8px", backgroundColor="var(--surface-gray-2)")
-        row = self.columns(
-            spec["columns"], True, extra={"mobileStyles": {"flexWrap": "wrap"}},
-            padding="8px", borderStyle="solid", borderWidth="0px", borderBottomWidth="1px",
-            borderColor="var(--outline-gray-1)")
-        rows = self.repeater(spec["items"], spec["key"], row,
-                             visibilityCondition="%s?.length" % spec["items"])
-        rows["baseStyles"]["gap"] = "0px"
-        return [self.box([head], extra={"visibilityCondition": "%s?.length" % spec["items"]}), rows]
+        """Studio's List. On phones each row is a card, its cells wrapped under the first."""
+        header = self.block(
+            "ListHeader",
+            styles={"backgroundColor": "var(--surface-gray-2)", "borderRadius": "8px",
+                    "padding": "0px 8px"},
+            children=[self.block("ListHeaderCell", children=[self.text(label, "text-sm", MUTED)])
+                      for label, _, _ in spec["columns"]],
+            mobileStyles={"display": "none"})
+        row = self.block(
+            "ListRow", {"value": "{{ value }}"}, {"padding": "0px 8px", "minHeight": "40px"},
+            children=[self.list_cell(i, *column) for i, column in enumerate(spec["columns"])],
+            mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
+                          "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
+                          "borderColor": "var(--outline-gray-1)", "height": "auto"})
+        rows = self.block(
+            "ListRows", {"items": "{{ %s || [] }}" % spec["items"], "rowKey": spec["key"]},
+            componentSlots={"default": {"slotName": "default", "slotContent": [_as_item(row)]}})
+        tracks = ["minmax(0, 1fr)"] + [width for _, width, _ in spec["columns"][1:]]
+        return self.block("List", {"columns": tracks, "rowHeight": 40}, {"width": "100%"},
+                          [header, rows], visibilityCondition="%s?.length" % spec["items"])
+
+    def list_cell(self, index, label, width, cells):
+        parts = [self.cell(*cell) for cell in cells]
+        if not index:
+            parts = self.box(parts, gap="2px", alignItems="flex-start", minWidth="0px")
+            return self.block("ListCell", children=[parts],
+                              mobileStyles={"flex": "0 0 100%", "width": "100%"})
+        if cells[0][0] != "badge":  # the header is hidden on phones
+            parts.insert(0, self.text(label, "text-sm", FAINT, styles={"display": "none"},
+                                      mobileStyles={"display": "block"}))
+        return self.block("ListCell", styles={"gap": "6px", "flexWrap": "wrap"}, children=parts)
 
     def listing(self, spec):
         source, items = spec["source"], spec["items"]
         if "columns" in spec:
-            body = self.table(spec)
+            body = [self.table(spec)]
         else:
             body = [self.repeater(items, spec["key"], self.card(spec),
                                   visibilityCondition="%s?.length" % items)]
         return self.box([
             self.text(spec["title"], "text-lg", styles={"fontWeight": "600"}),
-            self.text("Loading…", color=FAINT,
-                      visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
+            self.block("Spinner", styles={"width": "16px", "height": "16px", "color": FAINT},
+                       visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
             *body,
-            self.text(spec["empty"], color=FAINT,
-                      visibilityCondition="%s.fetched && !%s?.length" % (source, items)),
-            self.text("Could not load this list. Reload the page to try again.",
-                      color="var(--ink-red-5)", visibilityCondition="%s.error" % source),
-            self.button("Try again", "outline", "%s.reload()" % source,
-                        visibilityCondition="%s.error" % source),
+            self.empty_state(spec["empty"], "%s.fetched && !%s?.length" % (source, items)),
+            self.list_error(source),
         ])
+
+    def empty_state(self, message, condition):
+        icon = self.block("Icon", {"icon": "lucide-inbox"},
+                          {"width": "20px", "height": "20px", "color": FAINT})
+        return self.box([icon, self.text(message, "text-sm", MUTED)], alignItems="center",
+                        padding="24px 0px", extra={"visibilityCondition": condition})
+
+    def list_error(self, source):
+        retry = self.button("Try again", "outline", "%s.reload()" % source)
+        return self.block(
+            "Alert", {"title": "Could not load this list. Reload the page to try again.",
+                      "theme": "red", "dismissible": False},
+            componentSlots={"actions": {"slotName": "actions", "slotContent": [retry]}},
+            visibilityCondition="%s.error" % source)
 
     def count_strip(self, cards):
         cells = []
