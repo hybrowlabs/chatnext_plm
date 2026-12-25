@@ -121,6 +121,13 @@ class TestDecision(PracticeTest):
             {"parent": "BOM-S-1-001", "parenttype": "BOM", "item_code": "S-1", "docstatus": 1}]
         self.assertTrue(self.practice.allows("ECO-1"))
 
+    def test_a_practice_change_that_names_a_company_part_survives_the_removal(self):
+        self.frappe.tables["PLM ECO Item"].append(self.row("OWN-A", None))
+        kept = {(row["doctype"], row["name"]): row["reason"] for row in self.samples.preview_removal()["kept"]}
+        self.assertEqual(kept["PLM ECO", "ECO-1"], "It contains your record PLM Item Revision OWN-A")
+        self.samples.remove()
+        self.assertNotIn(("PLM ECO", "ECO-1"), [row[:2] for row in self.deleted])
+
 
 class TestNewRecords(PracticeTest):
     def new(self, doctype, **values):
