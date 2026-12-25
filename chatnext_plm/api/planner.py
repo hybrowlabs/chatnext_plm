@@ -4,6 +4,7 @@ import datetime
 
 import frappe
 
+from chatnext_plm.api import manager
 from chatnext_plm.api.guard import require_names, require_roles, today_date
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
@@ -11,7 +12,7 @@ from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
 )
 from chatnext_plm.logic import eco_logic, persona
 from chatnext_plm.logic.numbers import quantity
-from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
+from chatnext_plm.logic.open_work import IN_PROCESS, SUBMITTED_OPEN_STATUSES
 
 ROLES = ("PLM Planner",)
 
@@ -62,13 +63,8 @@ def get_impact_table():
 def get_upcoming_releases():
     """Open change orders that carry an effective date, earliest first."""
     require_roles(*ROLES)
-    ecos = frappe.get_list(
-        "PLM ECO", filters={"state": ["in", list(persona.ECO_OPEN_STATES)],
-                            "effective_date": ["is", "set"]},
-        fields=["name", "title", "state", "effective_date"])
-    today = today_date()
-    for eco in ecos:
-        eco["effective"] = persona.short_date(eco["effective_date"], today)
+    ecos = manager._dated_changes({"state": ["in", list(persona.ECO_OPEN_STATES)],
+                                  "effective_date": ["is", "set"]})
     return sorted(ecos, key=lambda e: str(e["effective_date"]))
 
 
@@ -159,12 +155,22 @@ def get_old_bom_work_orders():
     planned = {w["name"]: w for w in frappe.get_list(
         "Work Order", filters={"name": ["in", [r["work_order"] for r in rows] or [""]]},
         fields=["name", "planned_start_date", "planned_end_date"], limit_page_length=0)}
+    units = {i["name"]: i["stock_uom"] for i in frappe.get_all(
+        "Item", filters={"name": ["in", [r["production_item"] for r in rows] or [""]]},
+        fields=["name", "stock_uom"])}
     today = today_date()
     for row in rows:
         dates = planned.get(row["work_order"], {})
+        start, end = (str(dates[f])[:10] if dates.get(f) else None
+                      for f in ("planned_start_date", "planned_end_date"))
+        row["name"] = row["work_order"]
+        row["title"] = "%s · %s %s" % (row["work_order"], quantity(row["qty"] or 0),
+                                       units.get(row["production_item"]) or "")
+        # Without a planned end it stands on its first day.
+        row["starts_on"], row["lands_on"] = start or end, end or start
+        row["theme"], row["color"] = ("blue" if row["status"] == IN_PROCESS else "gray"), "blue"
         row["planned"] = " to ".join(
-            persona.short_date(dates[f], today)
-            for f in ("planned_start_date", "planned_end_date") if dates.get(f))
+            persona.short_date(day, today) for day in sorted({d for d in (start, end) if d}))
     return {"can_read_work_orders": True, "rows": rows}
 
 
