@@ -83,6 +83,17 @@ class TestEngineerApi(FrappeTest):
         kind, doc = self.frappe.written[1]
         self.assertEqual((kind, doc.title, doc.part_number), ("save", "Thick plate", "P"))
 
+    def test_a_part_someone_else_saved_meanwhile_is_not_overwritten(self):
+        part = next(r for r in self.frappe.tables["PLM Item Revision"] if r["name"] == "P-B")
+        part["modified"] = "t1"
+        opened = self.api.get_part("P-B")["part"]["modified"]
+        part["modified"] = "t2"
+        with self.assertRaisesRegex(Exception, "changed"):
+            self.api.save_part({"title": "Mine"}, name="P-B", modified=opened)
+        self.assertEqual(self.frappe.written, [])
+        self.api.save_part({"title": "Mine"}, name="P-B", modified="t2")
+        self.assertEqual(self.frappe.written[0][1].title, "Mine")
+
     def test_a_part_can_lose_its_class(self):
         # The form sends "" for no class, and the JSON column refuses it.
         self.api.save_part({"part_class": "", "class_attributes": ""}, name="P-B")
