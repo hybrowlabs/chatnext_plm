@@ -82,7 +82,7 @@ All are declared in `chatnext_plm/hooks.py`.
 | `frappe.enqueue` (`enqueue_after_commit`) | Run the sync after commit, so a failed sync never rolls back a release. |
 | `scheduler_events` | Hourly: retry `Failed`/`Queued` syncs with back-off, up to 5 attempts. A release or retirement starts the count again. Daily: compare the linked Items and BOMs with the PLM source and flag drift, and flag a BOM line that ERPNext counted one for one for want of a unit conversion, and a replaced BOM that other BOMs still use. A drifted BOM is not retried automatically, because a submitted BOM cannot be rewritten. |
 | `fixtures` | Ship the roles, the `plm_*` Custom Fields and the workflows. |
-| `after_install` / `before_uninstall` | Create the custom fields; on uninstall, remove only those and leave ERPNext records intact. |
+| `after_install` / `before_uninstall` | Create the custom fields; on uninstall, remove only those and leave ERPNext records intact. Installing again clears the PLM links that point to records of the earlier installation, so those Items and BOMs can be edited, and adopted again. |
 
 PLM Settings **Enable Release Sync** switches queueing off.
 

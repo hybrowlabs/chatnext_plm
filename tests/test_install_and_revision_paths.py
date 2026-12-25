@@ -32,6 +32,24 @@ class TestInstall(FrappeTest):
             for field in fields:
                 self.assertFalse({"doctype", "dt", "name"} & set(field))
 
+    def test_a_second_install_releases_what_the_first_one_left(self):
+        """Frappe keeps the values of a removed custom field, and a link to nothing refuses every save."""
+        self.frappe.tables = {
+            "Item": [{"name": "I-1", "plm_item_revision": "P-A", "plm_revision_label": "A",
+                      "plm_lifecycle_state": "Released", "item_name": "Bolt"},
+                     {"name": "I-2", "plm_item_revision": "Q-A", "plm_revision_label": "A",
+                      "plm_lifecycle_state": "Released"}],
+            "BOM": [{"name": "B-1", "plm_bom": "BOM-P-A", "plm_revision_label": "A"},
+                    {"name": "B-2", "plm_bom": "BOM-Q-A", "plm_revision_label": "A"}],
+            REVISION: [{"name": "Q-A"}], "PLM BOM": [{"name": "BOM-Q-A"}]}
+        kept = [dict(self.frappe.tables[doctype][1]) for doctype in ("Item", "BOM")]
+        self.install.after_install()
+        self.assertEqual(self.frappe.tables["Item"], [
+            {"name": "I-1", "plm_item_revision": None, "plm_revision_label": None,
+             "plm_lifecycle_state": None, "item_name": "Bolt"}, kept[0]])
+        self.assertEqual(self.frappe.tables["BOM"], [
+            {"name": "B-1", "plm_bom": None, "plm_revision_label": None}, kept[1]])
+
     def test_uninstall_deletes_only_the_custom_fields_of_this_app(self):
         ours = [f["name"] for f in custom_fields()]
         self.frappe.tables = {"Custom Field": [{"name": ours[0]}, {"name": "Item-someone_else"}]}
