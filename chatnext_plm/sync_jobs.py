@@ -15,7 +15,7 @@ from chatnext_plm import extensions
 from chatnext_plm.api.guard import require_names
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.integration import bom_drift
-from chatnext_plm.logic import drift, sync, sync_queue
+from chatnext_plm.logic import drift, open_work, sync, sync_queue
 
 SYNCED_DOCTYPES = {"PLM Item Revision": "Item", "PLM BOM": "BOM"}
 TARGET_FIELDS = {"PLM Item Revision": "erpnext_item", "PLM BOM": "erpnext_bom"}
@@ -125,6 +125,35 @@ def retry_sync(doctype, name):
 	frappe.db.set_value(doctype, name, values)
 	frappe.enqueue(run_one, doctype=doctype, name=name, enqueue_after_commit=True)
 	return values["sync_status"]
+
+
+def retire_idle_boms():
+	"""Daily: deactivate the ERPNext BOMs of Obsolete PLM BOMs that no open Work Order uses any more.
+
+	The sync leaves a BOM active while orders use it, and those outlast its retries.
+	"""
+	if frappe.db.get_single_value("PLM Settings", "enable_release_sync") == 0:
+		return
+	# One that is still the default waits for the sync of the BOM that replaces it.
+	active = frappe.get_all(
+		"BOM", filters={"docstatus": 1, "is_active": 1, "is_default": 0, "plm_bom": ["is", "set"]},
+		pluck="name")
+	for bom in active and frappe.get_all(
+			"PLM BOM", filters={"state": "Obsolete", "erpnext_bom": ["in", active]},
+			fields=["name", "item_revision", "erpnext_bom"]):
+		in_use = frappe.db.exists(
+			"Work Order", {"docstatus": 1, "bom_no": bom.erpnext_bom,
+			               "status": ["in", list(open_work.SUBMITTED_OPEN_STATUSES)]})
+		if not in_use and not _successor_missing(bom.item_revision):
+			run_one("PLM BOM", bom.name)
+
+
+def _successor_missing(item_revision):
+	"""Whether the part has a Released BOM that did not reach ERPNext yet."""
+	part = frappe.db.get_value("PLM Item Revision", item_revision, "part_number")
+	revisions = frappe.get_all("PLM Item Revision", filters={"part_number": part}, pluck="name")
+	return frappe.db.exists("PLM BOM", {
+		"item_revision": ["in", revisions], "state": "Released", "erpnext_bom": ["is", "not set"]})
 
 
 def daily_drift_check():
