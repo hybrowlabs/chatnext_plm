@@ -8,7 +8,7 @@ empty page or a layout fault (layout_check.py). The pictures are for comparing w
     FLOW_PASSWORD=... python page_shots.py http://127.0.0.1:8899 OUT_DIR --roles
 
 Pages are opened as Administrator, so this does not check who may see what. A page of one
-record shows the first record the site has; without one it is listed as not checked.
+record shows the first record the site has; without one the check fails.
 With --roles it opens each role's own home as the user bench_flows.setup makes for it, and
 compares the phone's bottom bar with the mock-up. The supplier also opens the part shared with them.
 """
@@ -25,15 +25,19 @@ import viewer_check as viewer
 WIDTHS = {"desktop": {"width": 1440, "height": 900}, "phone": {"width": 390, "height": 844}}
 #: First part of a page's route to the DocType its `:name` is a record of.
 RECORDS = {
-    **dict.fromkeys(("part", "shared-part", "bom", "compare", "edit-part", "new-change", "add-document"),
+    **dict.fromkeys(("part", "shared-part", "edit-part", "new-change", "add-document"),
                     "PLM Item Revision"),
+    **dict.fromkeys(("bom", "compare"), "PLM BOM"),
     **dict.fromkeys(("change", "release", "impact", "review"), "PLM ECO"),
     **dict.fromkeys(("document", "document-release"), "PLM Document"),
     "request": "PLM ECR",
 }
 #: Which of them a page is for, when not all. The states are persona.ECO_OPEN_STATES; this
 #: script cannot import the app.
-FILTERS = {"impact": {"state": ["in", ["Submitted", "In Approval", "Approved"]]}}
+FILTERS = {"impact": {"state": ["in", ["Submitted", "In Approval", "Approved"]]},
+           "compare": {"state": "Draft"}}
+#: The field that holds a page's `:name`, when it is not the record's own name.
+FIELDS = {"PLM BOM": "item_revision"}
 
 
 def routes():
@@ -122,10 +126,12 @@ def every_page(browser, base, out):
         context = capture.sign_in(browser, base, "Administrator", os.environ["ADMIN_PASSWORD"])
 
         def first_record(doctype, filters):
+            field = FIELDS.get(doctype, "name")
             listed = context.request.get(
                 base + "/api/resource/" + doctype,
-                params={"limit_page_length": 1, "filters": json.dumps(filters)}).json()
-            return listed["data"][0]["name"] if listed.get("data") else None
+                params={"limit_page_length": 1, "fields": json.dumps([field]),
+                        "filters": json.dumps(filters)}).json()
+            return listed["data"][0][field] if listed.get("data") else None
 
         for route, address in addresses(routes(), first_record):
             if not address:
@@ -136,9 +142,7 @@ def every_page(browser, base, out):
                                      out / ("%s-%s.png" % (width, name)))
             broken += ["%s %s: %s" % (width, route, p) for p in found]
         context.close()
-    for route in sorted(unchecked):
-        print("not checked, no record: " + route)
-    return broken
+    return broken + ["%s: the site has no record to open" % route for route in sorted(unchecked)]
 
 
 def pages_of(who, request, base):
