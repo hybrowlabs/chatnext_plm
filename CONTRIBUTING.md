@@ -98,3 +98,6 @@ python3 scripts/readme_screens.py --release origin/release
 ```
 
 The command also puts the older-screen note under a picture whose screen has changed since the release.
+
+A release must not carry that note. After retaking the pictures on a release branch, run
+`python3 scripts/readme_screens.py --check`; it fails while a note is left.
