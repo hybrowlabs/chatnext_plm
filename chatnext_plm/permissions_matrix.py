@@ -80,6 +80,7 @@ ECR = "PLM ECR"
 SYNC_LOG = "PLM Sync Log"
 DOWNLOAD_LOG = "PLM Document Download Log"
 SETTINGS = "PLM Settings"
+ADOPTION_RUN = "PLM Adoption Run"
 PART_CLASS = "PLM Part Class"
 REGISTRY = "PLM Extension Registry"
 
@@ -125,6 +126,8 @@ MATRIX: dict[str, dict[str, tuple[str, ...]]] = {
     },
     # Audit trail: rows are inserted by the server only.
     DOWNLOAD_LOG: {role: ("read", "report", "export") for role in (MANAGER, DOC_CONTROLLER, ADMIN)},
+    # Written by the background job only.
+    ADOPTION_RUN: {role: ("read", "report", "export") for role in (MANAGER, ADMIN)},
     # Holds outbound endpoints and their secrets.
     REGISTRY: {ADMIN: ("read", "write", "create"), MANAGER: ("read",)},
     SETTINGS: {ADMIN: ("read", "write", "create"), MANAGER: ("read",)},

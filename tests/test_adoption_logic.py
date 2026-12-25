@@ -118,3 +118,28 @@ class TestAdoptApiSource(unittest.TestCase):
         self.assertIn('@frappe.whitelist(methods=["POST"])\ndef adopt_existing(dry_run=1', src)
         self.assertIn("PermissionError", src)
         self.assertIn("MANAGER", src)
+
+
+class TestSkippedRecords(unittest.TestCase):
+    def test_every_cause_says_what_to_correct(self):
+        items = [item("A", plm_item_revision="A-A"), item("B"), item("C", has_variants=1), item("D", item_group=None),
+                 item("E"), item("F")]
+        boms = [bom("X-1", "E", [("RAW", 1)]), bom("X-2", "E", [("RAW", 1)]), bom("X-3", "E", [("E", 1)], docstatus=0),
+                bom("X-4", "C", [("RAW", 1)])]
+        plan = adoption.plan_adoption(items, boms, existing_parts=["B"], limit=1)
+        causes = {row["name"]: row["cause"] for row in plan["skipped"]}
+        self.assertEqual(causes, {"A": "managed", "B": "part exists", "C": "variant", "D": "incomplete", "F": "limit",
+                                  "X-1": "other BOM", "X-3": "not submitted", "X-4": "no parent"})
+        self.assertTrue(all(all(adoption.CAUSES[cause]) for cause in causes.values()))
+
+    def test_causes_are_counted_the_most_frequent_first(self):
+        rows = [adoption.skip("Item", n, cause, "") for n, cause in (("A", "managed"), ("B", "variant"), ("C", "variant"))]
+        self.assertEqual(adoption.count_causes(rows), [{"reason": "Template or variant Item", "count": 2},
+                                                       {"reason": "Already managed by PLM", "count": 1}])
+
+    def test_the_table_starts_with_what_to_correct_and_holds_no_formula(self):
+        rows = [adoption.skip("Item", "A", "managed", "already managed by PLM"),
+                adoption.skip("Item", "=1+1", "refused", "@bad")]
+        table = adoption.skipped_table(rows)
+        self.assertEqual([row[1] for row in table], ["Name", "'=1+1", "A"])
+        self.assertEqual(table[1][2], "'@bad")
