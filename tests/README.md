@@ -39,7 +39,7 @@ ends with `(browser check skipped)`. It stops at the first failure and ends with
 
 With `BROWSER_CHECKS=1`, as the release job sets it every 15 pull requests, it also runs
 `scripts/page_shots.py`: every page at 1440 px and 390 px, failing on a script error, a call that
-answers an error, sideways scrolling or an empty page. It also fails on the layout faults in
+answers an error, sideways scrolling, an empty page, or a page the site has no record for. It also fails on the layout faults in
 `scripts/layout_check.py`: text or controls that overlap, a cut-off title or button, a header on two
 lines, and a raw date. A second run with `--roles` opens each role's home as a user with that role
 and compares the phone's tabs with the mock-up. Tabs that are still missing are listed under
