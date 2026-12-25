@@ -415,7 +415,8 @@ def tell_reshare_after_eco(eco):
 
 
 def remind_aging_approvals():
-	"""Daily scheduler job: remind pending approvers of ECOs waiting too long."""
+	"""Daily scheduler job: remind pending approvers of ECOs waiting too long,
+	or the PLM Managers when nobody can decide."""
 	days = frappe.db.get_single_value("PLM Settings", "approval_reminder_days")
 	days = 3 if days is None else days
 	if days <= 0:
@@ -433,13 +434,19 @@ def remind_aging_approvals():
 		eco = frappe.get_doc("PLM ECO", r["name"])
 		users = _who_can_decide(eco)
 		if users:
-			_send(
-				recipients=users,
-				subject="Reminder: " + notify.approval_subject(eco.name, eco.title),
-				message=linked(notify.approval_subject(eco.name, eco.title), eco.doctype, eco.name),
-				reference_doctype=eco.doctype,
-				reference_name=eco.name,
-			)
+			text = notify.approval_subject(eco.name, eco.title)
+			subject = "Reminder: " + text
+		else:
+			users = users_by_role(["PLM Manager"])["PLM Manager"]
+			subject = notify.undecidable_subject(eco.name, eco.title)
+			text = subject + ". Give it to another person, or give someone the approver role."
+		_send(
+			recipients=users,
+			subject=subject,
+			message=linked(text, eco.doctype, eco.name),
+			reference_doctype=eco.doctype,
+			reference_name=eco.name,
+		)
 
 
 def remind_stale_checkouts():

@@ -36,6 +36,10 @@ def approval_subject(eco_name, title):
     return "%s%s - %s" % (APPROVAL_PREFIX, eco_name, title)
 
 
+def undecidable_subject(eco_name, title):
+    return "Nobody can decide the approval: %s - %s" % (eco_name, title)
+
+
 def decision_subject(eco_name, state):
     return "%s is now %s" % (eco_name, state)
 
