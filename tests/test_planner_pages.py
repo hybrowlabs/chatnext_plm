@@ -50,6 +50,12 @@ class TestPlannerPages(unittest.TestCase):
         title, = [t for t in titles if t.startswith("Changes hitting stock or production")]
         self.assertIn("planner.data?.changes_total > planner.data?.changes?.length ?", title)
 
+    def test_the_home_shows_no_count_of_orders_the_planner_may_not_read(self):
+        values = [(b.get("componentProps") or {}).get("text")
+                  for b in blocks(page_of("plm-planner-home"))]
+        self.assertIn("{{ planner.data?.on_old_bom ?? '–' }}", values)
+        self.assertIn("{{ planner.data?.needs_decision ?? 0 }}", values)
+
     def test_the_home_opens_both(self):
         found = " ".join(scripts(page_of("plm-planner-home")))
         self.assertIn("/plm/impact/", found)
