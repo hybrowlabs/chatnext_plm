@@ -99,9 +99,11 @@ doc_events = {
         "chatnext_plm.extensions.on_update",
     ]},
     "PLM Document": {"validate": "chatnext_plm.extensions.validate_document", "on_update": "chatnext_plm.extensions.on_update"},
-    "PLM ECR": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_ecr_update"},
+    "PLM ECR": {"before_validate": "chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
+                "on_update": "chatnext_plm.chatnext_plm.notifications.on_ecr_update"},
     "PLM Supplier Share": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_share_update"},
-    "PLM Item Revision": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+    "PLM Item Revision": {"before_validate": "chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
+                "validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.extensions.on_update",
         "chatnext_plm.integration.triggers.on_state_change",
         "chatnext_plm.chatnext_plm.notifications.on_revision_update",
@@ -120,9 +122,10 @@ scheduler_events = {
         "chatnext_plm.chatnext_plm.notifications.remind_aging_approvals",
         "chatnext_plm.chatnext_plm.notifications.remind_stale_checkouts",
         "chatnext_plm.chatnext_plm.notifications.remind_documents_to_release",
-        "chatnext_plm.sync_jobs.daily_drift_check",
         "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.release_due_ecos",
     ],
+    # Goes through every synced part and BOM, which can outlast the default queue's time limit.
+    "daily_long": ["chatnext_plm.sync_jobs.daily_drift_check"],
 }
 # {doctype: dotted path}; each handler(name) performs the ERPNext sync, raises on failure.
 plm_sync_handlers = {
@@ -157,12 +160,21 @@ permission_query_conditions = {
 }
 
 has_permission = {
+    "File": "chatnext_plm.integration.version_files.has_permission",
     "PLM Item Revision": "chatnext_plm.permissions.item_revision_has_permission",
     "PLM BOM": "chatnext_plm.permissions.bom_has_permission",
     "PLM Document": "chatnext_plm.permissions.document_has_permission",
     "PLM ECO": "chatnext_plm.permissions.eco_has_permission",
     "PLM Supplier Share":
         "chatnext_plm.chatnext_plm.doctype.plm_supplier_share.plm_supplier_share.has_permission",
+}
+
+extend_doctype_class = {"File": ["chatnext_plm.integration.version_files.VersionFile"]}
+
+# Both addresses: Frappe looks an override up once, so its own alias would skip ours.
+override_whitelisted_methods = {
+    "frappe.core.api.file.zip_files": "chatnext_plm.integration.version_files.zip_files",
+    "frappe.core.doctype.file.file.zip_files": "chatnext_plm.integration.version_files.zip_files",
 }
 
 plm_webhook_events = ["chatnext_plm.webhooks.deliver"]

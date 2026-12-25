@@ -1809,7 +1809,7 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "Every change that is not cancelled, with the dates a table, Gantt or calendar needs.",
+    "summary": "Every change that is not cancelled.",
     "tags": [
      "api.manager"
     ]
@@ -2811,6 +2811,41 @@
     "summary": "Preview (default) or perform adoption. PLM Manager / Administrator only.",
     "tags": [
      "integration.adopt"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.integration.version_files.zip_files": {
+   "post": {
+    "operationId": "chatnext_plm.integration.version_files.zip_files",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "files": {}
+        },
+        "required": [
+         "files"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Frappe's zip download of files, without those ``has_permission`` refuses.",
+    "tags": [
+     "integration.version_files"
     ]
    }
   },
