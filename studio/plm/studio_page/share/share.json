@@ -686,15 +686,27 @@
            "baseStyles": {
             "width": "100%"
            },
-           "componentId": "Select-2",
-           "componentName": "Select",
+           "componentEvents": {
+            "update:query": {
+             "action": "Run Script",
+             "event": "update:query",
+             "script": "search.value = parts.data?.some((p) => p.label === eventArgs[0]) ? '' : eventArgs[0]"
+            }
+           },
+           "componentId": "Combobox-2",
+           "componentName": "Combobox",
            "componentProps": {
+            "emptyText": "No released part matches",
+            "filterable": false,
             "label": "Released part",
             "modelValue": {
              "$type": "variable",
              "name": "item_revision"
             },
-            "options": "{{ options.data?.parts || [] }}"
+            "options": "{{ parts.data || [] }}",
+            "placeholder": "Search by part number or title",
+            "query": "{{ search }}",
+            "trigger": "button"
            }
           },
           {
@@ -974,7 +986,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:14.996387",
+ "modified": "2027-02-28 00:00:17.031372",
  "name": "share",
  "page_name": "plm-share",
  "page_title": "Share",
@@ -995,6 +1007,16 @@
    "doctype": "Studio Page Resource",
    "idx": 2,
    "method": "GET",
+   "params": "{\"text\": \"{{ search }}\", \"chosen\": \"{{ item_revision }}\"}",
+   "resource_name": "parts",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.doccontrol.search_released_parts"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 3,
+   "method": "GET",
    "params": "{\"item_revision\": \"{{ item_revision }}\"}",
    "resource_name": "preview",
    "resource_type": "API Resource",
@@ -1003,7 +1025,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 3,
+   "idx": 4,
    "method": "GET",
    "params": null,
    "resource_name": "nav",
@@ -1013,7 +1035,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 4,
+   "idx": 5,
    "method": "GET",
    "params": null,
    "resource_name": "counts",
@@ -1023,7 +1045,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 5,
+   "idx": 6,
    "method": "GET",
    "params": null,
    "resource_name": "whoami",
@@ -1053,6 +1075,13 @@
    "idx": 3,
    "initial_value": "\"\"",
    "variable_name": "notes",
+   "variable_type": "String"
+  },
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 4,
+   "initial_value": "\"\"",
+   "variable_name": "search",
    "variable_type": "String"
   }
  ]
