@@ -4,16 +4,19 @@
 """Which sample records can go, and in which order. Framework-free.
 
 A record is a (doctype, name) pair. ``uses`` maps a sample record to the records that point at it.
+``contents`` maps a sample record to the company records that it names itself.
 """
 
 
-def kept(samples, uses):
-    """{sample record: the record that needs it}, for each one that has to stay.
+def kept(samples, uses, contents=None):
+    """{sample record: the record that needs it or is in it}, for each one that has to stay.
 
-    A company record keeps the sample it uses. That sample then keeps the samples it uses itself.
+    A company record keeps the sample it uses, and the sample that somebody put it in. That sample then
+    keeps the samples it uses itself.
     """
     found = {}
     waiting = [(target, user) for target, users in uses.items() for user in users if user not in samples]
+    waiting += [(holder, record) for holder, records in (contents or {}).items() for record in records]
     while waiting:
         target, user = waiting.pop(0)
         if target in found:

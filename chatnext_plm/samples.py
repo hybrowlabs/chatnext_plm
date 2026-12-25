@@ -12,8 +12,24 @@ from chatnext_plm.integration import item_files, triggers
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.logic import samples as logic
 
-REVISION, BOM = "PLM Item Revision", "PLM BOM"
-DOCTYPES = ("PLM ECO", BOM, REVISION, "PLM Document", "PLM ECO Type")
+ECO, REVISION, BOM, DOCUMENT = "PLM ECO", "PLM Item Revision", "PLM BOM", "PLM Document"
+DOCTYPES = (ECO, BOM, REVISION, DOCUMENT, "PLM ECO Type")
+#: Where a sample can name a company record: (sample, table with the field, field, what it names).
+CONTENTS = (
+    (ECO, ECO, "source_ecr", "PLM ECR"),
+    (ECO, "PLM ECO Item", "item_revision_from", REVISION),
+    (ECO, "PLM ECO Item", "item_revision_to", REVISION),
+    (ECO, "PLM ECO Item", "bom_from", BOM),
+    (ECO, "PLM ECO Item", "bom_to", BOM),
+    (BOM, BOM, "item_revision", REVISION),
+    (BOM, BOM, "eco", ECO),
+    (BOM, BOM, "source_bom", BOM),
+    (BOM, "PLM BOM Line", "component", None),  # the line's component_type says what
+    (REVISION, REVISION, "previous_revision", REVISION),
+    (REVISION, REVISION, "eco", ECO),
+    (REVISION, "PLM Document Link", "document", DOCUMENT),
+    (DOCUMENT, DOCUMENT, "supersedes", DOCUMENT),
+)
 LOGS = {"PLM Sync Log": "source", "PLM Document Download Log": "document"}
 #: Frappe and ERPNext make these themselves, and nobody loses work with them.
 AUTOMATIC = ("Bin", "BOM Update Log", "BOM Update Batch", "Workflow Action")
@@ -100,6 +116,21 @@ def _uses(records):
     return uses
 
 
+def _company_contents(records):
+    """{sample record: the company records it names}. People can edit a Draft sample, and it stays marked."""
+    contents = {}
+    for doctype, table, field, target in CONTENTS:
+        names = [name for other, name in records if other == doctype]
+        holder = "name" if table == doctype else "parent"
+        filters = {holder: ["in", names]} if table == doctype else {"parenttype": doctype, holder: ["in", names]}
+        for row in frappe.get_all(table, filters=dict(filters, **{field: ["is", "set"]}),
+                                  fields=[holder, field] + ([] if target else ["component_type"])):
+            named = (target or row.component_type or REVISION, row[field])
+            if named not in records:
+                contents.setdefault((doctype, row[holder]), []).append(named)
+    return contents
+
+
 def _added_files(doctype, names):
     """(record, File) for each file a person attached."""
     files = frappe.get_all("File", fields=["name", "file_url", "attached_to_name", "attached_to_field"],
@@ -129,22 +160,25 @@ def _links(parent, field, names, extra):
 def _plan():
     records = _sample_records()
     uses = _uses(records)
-    kept = logic.kept(records, uses)
+    contents = _company_contents(records)
+    kept = logic.kept(records, uses, contents)
     going = records - set(kept)
-    return logic.removal_order(going, uses), kept
+    return logic.removal_order(going, uses), kept, contents
 
 
-def _report(going, kept):
+def _report(going, kept, contents):
     counts = {}
     for doctype, name in going:
         counts[doctype] = counts.get(doctype, 0) + 1
     return {"removed": counts, "kept": [
         {"doctype": record[0], "name": record[1], "used_by_doctype": user[0], "used_by": user[1],
-         "reason": _reason(user)} for record, user in sorted(kept.items())]}
+         "reason": _reason(user, user in contents.get(record, ()))} for record, user in sorted(kept.items())]}
 
 
-def _reason(user):
+def _reason(user, inside):
     doctype, name = user
+    if inside:
+        return _("It contains your record {0} {1}").format(_(doctype), name)
     if doctype == "File":
         return _("A file was added to it: {0}").format(frappe.db.get_value("File", name, "file_name") or name)
     return _("{0} {1} uses it").format(_(doctype), name)
@@ -159,7 +193,7 @@ def remove():
     """Delete the sample records that nothing else uses. All of them go, or on an error none."""
     from frappe.workflow.doctype.workflow_action.workflow_action import clear_workflow_actions
 
-    going, kept = _plan()
+    going, kept, contents = _plan()
     before = frappe.flags.get(SYNC_FLAG)
     # The guards on Item and BOM leave the sync's own changes alone; this is one of them.
     frappe.flags[SYNC_FLAG] = True
@@ -179,7 +213,7 @@ def remove():
     for log, field in LOGS.items():
         names = [name for doctype, name in going if doctype in DOCTYPES]
         frappe.db.delete(log, {field: ["in", names or [""]]})
-    return _report(going, kept)
+    return _report(going, kept, contents)
 
 
 def _cancel(name):

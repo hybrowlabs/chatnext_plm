@@ -26,6 +26,11 @@ class TestKept(unittest.TestCase):
         uses = {ASSEMBLY: [BOM, OWN], BOM: [ASSEMBLY], PART: [BOM]}
         self.assertEqual(logic.kept({PART, BOM, ASSEMBLY}, uses), {ASSEMBLY: OWN, BOM: ASSEMBLY, PART: BOM})
 
+    def test_a_sample_that_holds_a_company_record_stays_with_all_it_uses(self):
+        uses = {ASSEMBLY: [BOM], PART: [BOM]}
+        self.assertEqual(logic.kept({PART, BOM, ASSEMBLY}, uses, {BOM: [OWN]}),
+                         {BOM: OWN, ASSEMBLY: BOM, PART: BOM})
+
 
 class TestRemovalOrder(unittest.TestCase):
     def test_users_go_before_what_they_use(self):
@@ -181,6 +186,62 @@ class TestRemove(SamplesTest):
         self.frappe.tables["PLM BOM Line"] = [{"name": "x", "component": "SAMPLE-0001-A",
                                                "parenttype": "PLM BOM", "parent": "BOM-OWN"}]
         self.assertEqual(self.kept()["PLM Item Revision", "SAMPLE-0001-A"], "PLM BOM BOM-OWN uses it")
+
+    def test_a_sample_with_a_company_record_in_it_stays(self):
+        line = {"PLM ECO": "PLM ECO Item", "PLM BOM": "PLM BOM Line", "PLM Item Revision": "PLM Document Link"}
+        cases = [
+            ("PLM ECO", {"item_revision_to": "OWN-A"}, "PLM Item Revision OWN-A"),
+            ("PLM ECO", {"item_revision_from": "OWN-A"}, "PLM Item Revision OWN-A"),
+            ("PLM ECO", {"bom_to": "BOM-OWN"}, "PLM BOM BOM-OWN"),
+            ("PLM BOM", {"component_type": "PLM Item Revision", "component": "OWN-A"}, "PLM Item Revision OWN-A"),
+            ("PLM BOM", {"component_type": "Item", "component": "OWN"}, "Item OWN"),
+            ("PLM Item Revision", {"document": "DOC-OWN"}, "PLM Document DOC-OWN")]
+        for doctype, link, named in cases:
+            with self.subTest(doctype=doctype, link=link):
+                self.frappe.tables = {
+                    doctype: [{"name": "S", "is_sample": 1}],
+                    line[doctype]: [{"name": "x", "parenttype": doctype, "parent": "S", **link}]}
+                self.assertEqual(self.kept(), {(doctype, "S"): "It contains your record %s" % named})
+                self.samples.remove()
+                self.assertEqual(self.deleted, [])
+
+    def test_a_sample_that_follows_from_a_company_record_stays(self):
+        for doctype, field, target in (("PLM ECO", "source_ecr", "PLM ECR"),
+                                       ("PLM BOM", "item_revision", "PLM Item Revision"),
+                                       ("PLM Document", "supersedes", "PLM Document")):
+            with self.subTest(doctype=doctype):
+                self.frappe.tables = {doctype: [{"name": "S", "is_sample": 1, field: "OWN-1"}]}
+                self.assertEqual(self.kept(), {(doctype, "S"): "It contains your record %s OWN-1" % target})
+
+    def test_samples_that_contain_only_samples_go(self):
+        self.frappe.tables["PLM ECO"] = [{"name": "S", "is_sample": 1}]
+        self.frappe.tables["PLM ECO Item"] = [{"name": "x", "parenttype": "PLM ECO", "parent": "S",
+                                               "item_revision_to": "SAMPLE-0001-A", "bom_to": None}]
+        self.frappe.tables["PLM BOM"] = [{"name": "B", "is_sample": 1, "item_revision": "SAMPLE-0001-A"}]
+        self.frappe.tables["PLM BOM Line"] = [{"name": "y", "parenttype": "PLM BOM", "parent": "B",
+                                               "component_type": "Item", "component": "SAMPLE-0001"}]
+        self.assertEqual(self.kept(), {})
+
+    def test_every_link_from_a_sample_to_a_company_record_is_checked(self):
+        import json
+        import pathlib
+
+        root = pathlib.Path(synthetic.__file__).resolve().parents[1] / "chatnext_plm" / "doctype"
+        company = {"PLM ECO", "PLM ECR", "PLM BOM", "PLM Item Revision", "PLM Document"}
+        found = set()
+
+        def walk(holder, doctype):
+            folder = doctype.lower().replace(" ", "_")
+            for field in json.loads((root / folder / (folder + ".json")).read_text())["fields"]:
+                if field["fieldtype"] == "Table":
+                    walk(holder, field["options"])
+                elif field["fieldtype"] == "Dynamic Link" or (
+                        field["fieldtype"] == "Link" and field["options"] in company):
+                    found.add((holder, doctype, field["fieldname"]))
+
+        for doctype in self.samples.DOCTYPES:
+            walk(doctype, doctype)
+        self.assertEqual(found, {(holder, table, field) for holder, table, field, target in self.samples.CONTENTS})
 
     def test_a_settings_page_keeps_what_it_names(self):
         self.metas["Shop Settings"] = Row(issingle=1)

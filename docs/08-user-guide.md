@@ -90,7 +90,8 @@ BOM, document and change show the badge **Sample**.
 The removal deletes only records with the **Sample Data** mark, and the ERPNext Items and BOMs that
 PLM made from them. Nobody can set or clear that mark by hand. A sample stays if a record of
 your own uses it, for example a BOM, a price, stock or an order, or if someone attached a file to it.
-The list says which one. Remove that record first, then run the removal again.
+It also stays if you put a record of your own in it, for example your part in a sample change or BOM, and so
+do the samples in it. The list gives the reason. Remove the cause first, then run the removal again.
 
 PLM sends no daily reminders about sample records. Demo records from version 1.0 (numbers that start
 with `PN-`) have no mark, so the removal leaves them alone.
