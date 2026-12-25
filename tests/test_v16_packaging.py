@@ -52,6 +52,9 @@ class TestV16Packaging(unittest.TestCase):
         logo = re.search(r'"logo": "/assets/chatnext_plm/([^"]+)"', text)
         self.assertIsNotNone(logo)
         self.assertIn("<svg", (ROOT / "chatnext_plm" / "public" / logo.group(1)).read_text())
+        # The tile of the /plm pages, and their browser tab, take it from the Studio App.
+        studio = json.loads((ROOT / "studio" / "plm" / "plm.json").read_text())
+        self.assertEqual(studio.get("favicon"), "/assets/chatnext_plm/" + logo.group(1))
 
 
 class TestDeskNavigation(unittest.TestCase):
