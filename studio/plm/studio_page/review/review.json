@@ -418,7 +418,7 @@
          "componentId": "Breadcrumbs-164",
          "componentName": "Breadcrumbs",
          "componentProps": {
-          "items": "{{ [{ label: 'To review', route: '/approver' }, { label: route.params.name, route: route.path }] }}"
+          "items": "{{ [{ label: 'To review', route: nav.data?.some((i) => i.key === 'quality') && !nav.data.some((i) => i.key === 'approver') ? '/quality' : '/approver' }, { label: route.params.name, route: route.path }] }}"
          }
         },
         {
@@ -2658,7 +2658,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:29.838453",
+ "modified": "2027-02-28 00:00:30.964245",
  "name": "review",
  "page_name": "plm-review",
  "page_title": "Review",
