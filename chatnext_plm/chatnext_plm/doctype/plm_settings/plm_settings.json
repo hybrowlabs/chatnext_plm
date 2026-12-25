@@ -15,7 +15,10 @@
   "section_sync",
   "enable_release_sync",
   "scrap_sync_mode",
-  "cad_max_file_mb"
+  "cad_max_file_mb",
+  "section_setup",
+  "setup_closed",
+  "setup_step"
  ],
  "fields": [
   {
@@ -80,6 +83,26 @@
    "label": "Largest CAD File (MB)",
    "default": "25",
    "description": "Limit for CAD preview and download, at most 50."
+  },
+  {
+   "fieldname": "section_setup",
+   "fieldtype": "Section Break",
+   "label": "Guided Setup"
+  },
+  {
+   "fieldname": "setup_closed",
+   "fieldtype": "Check",
+   "label": "Setup Finished or Dismissed",
+   "default": "0",
+   "description": "Clear this to show the setup on the PLM Administrator's page again."
+  },
+  {
+   "fieldname": "setup_step",
+   "fieldtype": "Data",
+   "label": "Setup Step",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
   }
  ],
  "permissions": [

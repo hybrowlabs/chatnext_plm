@@ -125,6 +125,8 @@ def record_route(roles, doctype, name, state=None):
 def navigation(roles, desk_doctypes):
     """The app menu: the pages the roles give, then the lists in desk_doctypes."""
     own = sorted((BY_ROLE[r] for r in set(roles) if r in BY_ROLE), key=lambda p: (p.priority, p.key))
+    if not own and "System Manager" in roles:  # who installed the app has no PLM role yet
+        own = [BY_KEY["admin"]]
     items = []
     for p in own:
         label = HOME_LABELS.get(p.key) if len(own) == 1 else None
