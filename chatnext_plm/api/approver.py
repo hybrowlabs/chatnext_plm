@@ -41,14 +41,6 @@ def _may_compare(old, new):
         frappe.has_permission("PLM BOM", "read", doc=n) for n in (old, new)))
 
 
-def _bom_changes(old, new):
-    """Line differences of two BOMs, if the caller may read both."""
-    if not _may_compare(old, new):
-        return []
-    return bom_logic.describe_diff(
-        bom_logic.diff_lines(bom_data.lines_of(old), bom_data.lines_of(new)))
-
-
 def _bom_rows(items):
     """One row per component of each BOM pair of the change the caller may read."""
     pairs = [(i.get("bom_from"), i.get("bom_to")) for i in items]
@@ -65,29 +57,11 @@ def _bom_rows(items):
     return rows
 
 
-def _changes(eco):
-    """What each affected item changes, short enough to read on a phone."""
-    lines = []
-    for r in frappe.get_all(
-            "PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
-            fields=["item_revision_from", "item_revision_to", "bom_from", "bom_to",
-                    "change_description"]):
-        pair = [r.get("item_revision_from") or r.get("bom_from"),
-                r.get("item_revision_to") or r.get("bom_to")]
-        line = " → ".join(p for p in pair if p)
-        lines.append(": ".join(p for p in (line, r.get("change_description")) if p))
-        lines.extend(_bom_changes(r.get("bom_from"), r.get("bom_to")))
-    return "\n".join(lines)
-
-
 @frappe.whitelist()
 def get_queue():
     require_roles(*ROLES)
-    rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0,
+    return persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0,
                          since_field="asked_on")
-    for eco in rows:
-        eco["changes"] = _changes(eco["name"])
-    return rows
 
 
 def _document_changes(old, new):

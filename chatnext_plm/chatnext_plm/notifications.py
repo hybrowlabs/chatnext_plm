@@ -82,17 +82,19 @@ def tell_sharer(share, supplier):
 
 
 def users_by_role(roles):
-	out = {}
-	for role in {r for r in roles if r}:
-		out[role] = frappe.get_all(
-			"Has Role",
-			filters={"role": role, "parenttype": "User"},
-			pluck="parent",
-		)
-		out[role] = [
-			u for u in out[role]
-			if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")
-		]
+	"""{role: its enabled users}."""
+	out = {role: [] for role in roles if role}
+	holders = frappe.get_all(
+		"Has Role",
+		filters={"role": ["in", list(out) or [""]], "parenttype": "User"},
+		fields=["role", "parent"],
+	)
+	enabled = set(frappe.get_all(
+		"User", filters={"name": ["in", [h["parent"] for h in holders] or [""]], "enabled": 1},
+		pluck="name")) - {"Administrator", "Guest"}
+	for holder in holders:
+		if holder["parent"] in enabled:
+			out[holder["role"]].append(holder["parent"])
 	return out
 
 
