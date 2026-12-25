@@ -69,7 +69,7 @@ class TestFirstChangeApi(SamplesTest):
         self.start_change(marked=1)
         guide = self.api.get_guide()
         self.assertTrue(guide["now"]["mine"])
-        self.assertIn("Ann Lee", guide["now"]["people"])
+        self.assertIn("You", guide["now"]["people"])
         self.assertFalse(guide["needs_other"])
 
     def test_a_change_started_before_practice_mode_says_why_it_waits(self):
@@ -86,6 +86,18 @@ class TestFirstChangeApi(SamplesTest):
         self.assertEqual(self.api.get_guide()["now"]["number"], 2)
         self.frappe.tables[REVISION][0]["state"] = "Cancelled"
         self.assertEqual(self.api.get_guide()["now"]["number"], 1)
+
+    def test_the_caller_comes_first_among_those_who_can_do_a_step(self):
+        self.frappe.session.user = BO
+        self.frappe.tables["Has Role"] += [
+            {"role": "PLM Engineer", "parent": user, "parenttype": "User"} for user in (BO, "c@x.com", "d@x.com")]
+        self.frappe.tables["User"] += [
+            {"name": user, "full_name": name, "enabled": 1} for user, name in (("c@x.com", "Cy"), ("d@x.com", "Di"))]
+        self.assertEqual(self.api.get_guide()["now"]["people"], "You, Ann Lee, Cy, others")
+
+    def test_who_may_not_read_items_is_not_sent_to_one(self):
+        self.frappe.has_permission = lambda doctype, *args, **kwargs: doctype != "Item"
+        self.assertEqual(self.api.get_guide()["open_item"], "Open the part")
 
     def test_only_a_setup_role_switches_practice_mode(self):
         asked = []

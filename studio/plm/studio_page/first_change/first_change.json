@@ -763,7 +763,7 @@
          "componentId": "Alert-13",
          "componentName": "Alert",
          "componentProps": {
-          "description": "ERPNext now has the new revision of {{ guide.data?.part }}.",
+          "description": "ERPNext now has the new revision of {{ guide.data?.part }}. {{ guide.data?.item_note || '' }}",
           "theme": "green",
           "title": "You have released your first change"
          },
@@ -781,7 +781,7 @@
              "componentId": "Button-12",
              "componentName": "Button",
              "componentProps": {
-              "label": "Open the Item",
+              "label": "{{ guide.data?.open_item }}",
               "size": "md",
               "variant": "solid"
              }
@@ -1203,7 +1203,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-25 11:48:29.037128",
+ "modified": "2026-12-25 12:03:16.615586",
  "name": "first_change",
  "page_name": "plm-first-change",
  "page_title": "First change",

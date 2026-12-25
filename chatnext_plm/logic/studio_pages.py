@@ -1608,8 +1608,8 @@ class _Page:
                        ": 'It needs the role ' + %s?.role + ': ' + %s?.people }}" % ((now,) * 6),
                        None, "%s && !%s.mine" % (now, now)),
             self.alert("You have released your first change. ERPNext now has the new revision of "
-                       "{{ guide.data?.part }}.", "green", "guide.data?.finished",
-                       [self.button("Open the Item", "solid", "window.location.assign(guide.data.item)")]),
+                       "{{ guide.data?.part }}. {{ guide.data?.item_note || '' }}", "green", "guide.data?.finished",
+                       [self.button("{{ guide.data?.open_item }}", "solid", "window.location.assign(guide.data.item)")]),
             self.alert("Are you setting up PLM alone? Practice mode lets one person do every step, on sample "
                        "records only. Turn it on before you create the revision.", None,
                        "%s && %s && !guide.data.practice && !guide.data.finished" % (data, may_switch),

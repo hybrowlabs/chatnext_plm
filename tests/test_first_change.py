@@ -18,8 +18,8 @@ def change(state):
     return {"name": "ECO/1", "state": state}
 
 
-def ask(revision, eco=None, people=PEOPLE, held=ALL, decides=True):
-    return guide.guide(revision, eco, ["PLM Approver"], people, held, decides)
+def ask(revision, eco=None, people=PEOPLE, held=ALL, decides=True, sees_item=True):
+    return guide.guide(revision, eco, ["PLM Approver"], people, held, decides, sees_item)
 
 
 def current(result):
@@ -45,6 +45,16 @@ class TestFirstChange(unittest.TestCase):
         self.assertEqual({step["status"] for step in result["steps"]}, {"Done"})
         self.assertEqual(result["steps"][-1]["page"], "/desk/item/SAMPLE-0002")
         self.assertFalse(ask(A)["finished"], "the loaded revision is synced too, but nothing was changed")
+
+    def test_without_an_erpnext_role_it_ends_at_the_part(self):
+        # Desk answers "Page item not found" to someone who may not read Items.
+        for status in ("Queued", "Synced"):
+            result = ask(dict(RELEASED, sync_status=status), change("Released"), sees_item=False)
+            self.assertEqual(result["steps"][-1]["page"], "/plm/part/SAMPLE-0002-B")
+            self.assertEqual(result["steps"][-1]["open"], "Open the part")
+            self.assertEqual((result["item"], result["open_item"]), ("/plm/part/SAMPLE-0002-B", "Open the part"))
+        self.assertIn("ERPNext role", result["item_note"])
+        self.assertIsNone(ask(dict(RELEASED, sync_status="Synced"), change("Released"))["item_note"])
 
     def test_a_failed_or_slow_sync_is_explained(self):
         for status, words in (("Failed", "did not accept"), ("Queued", "Reload"), ("Not Synced", "Reload")):

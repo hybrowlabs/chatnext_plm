@@ -102,10 +102,11 @@ approval, the release, and the updated Item in ERPNext. Each step is done on its
 1. Load the sample data.
 2. Open `/plm/first-change`, or press **Try a first change** on the administrator's home page.
 3. Do the step the page shows, then come back. The page says whose turn it is and which role is needed.
+   To open the Item at the end you need an ERPNext role that reads Items. Without one, the button opens the part.
 
 If two of you do this, each person sees a button only for their own step.
 
-**If you work alone**, press **Turn on practice mode** before you create the revision. You can then approve your
+If you work alone, press **Turn on practice mode** before you create the revision. You can then approve your
 own change. You still need the roles of each step: PLM Engineer, PLM Approver and PLM Manager.
 
 - Only a PLM Administrator or a System Manager can turn practice mode on. It is off by default.

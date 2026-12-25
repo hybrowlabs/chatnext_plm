@@ -32,7 +32,8 @@ def get_guide():
     people = _people(approver_roles, [] if not change or practice.allows(change["name"]) else authors)
     decides = bool(change) and practice.may_decide(session_user(), change["name"], *authors)
     return dict(out, loaded=True, needs_other=_needs_other(revision, change, authors),
-                **first_change.guide(revision, change, approver_roles, people, held, decides))
+                **first_change.guide(revision, change, approver_roles, people, held, decides,
+                                     bool(frappe.has_permission("Item", "read"))))
 
 
 def _needs_other(revision, change, authors):
@@ -76,7 +77,15 @@ def _people(approver_roles, authors):
     names = {row["name"]: row["full_name"] or row["name"] for row in frappe.get_all(
         "User", filters={"name": ["in", sorted({u for found in users.values() for u in found}) or [""]]},
         fields=["name", "full_name"])}
-    return {role: [names[user] for user in found[:SHOWN]] for role, found in users.items()}
+    return {role: _first_few(found, names) for role, found in users.items()}
+
+
+def _first_few(users, names):
+    """The caller first, as "You", then a few others."""
+    me = session_user()
+    ordered = sorted(users, key=lambda user: user != me)
+    few = ["You" if user == me else names[user] for user in ordered[:SHOWN]]
+    return few + ["others"] if len(users) > SHOWN else few
 
 
 @frappe.whitelist(methods=["POST"])

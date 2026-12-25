@@ -11,6 +11,7 @@ TITLES = ("Create the next revision", "Raise a change", "Submit it for approval"
           "Release the change", "See the updated Item in ERPNext")
 OPEN = ("Open the part", "Raise the change", "Open the change", "Review the change", "Open the release",
         "Open the Item")
+NO_ITEM = "You need an ERPNext role that reads Items to open the Item itself."
 AT_STATE = {eco_logic.DRAFT: SUBMIT, eco_logic.REJECTED: SUBMIT, eco_logic.SUBMITTED: APPROVE,
             eco_logic.IN_APPROVAL: APPROVE, eco_logic.APPROVED: RELEASE, eco_logic.RELEASED: SEE_ITEM}
 
@@ -24,8 +25,10 @@ def position(revision, change):
     return AT_STATE[change["state"]] if change else RAISE
 
 
-def page(step, revision, change):
-    """The normal page on which the step is done."""
+def page(step, revision, change, sees_item=True):
+    """The normal page on which the step is done. Who may not read Items sees the result on the part."""
+    if step == SEE_ITEM and not sees_item:
+        step = REVISE
     if step == SEE_ITEM:
         return "/desk/item/" + quote(revision.get("erpnext_item") or revision["part_number"], safe="")
     if step in (REVISE, RAISE):
@@ -50,11 +53,13 @@ def roles(step, approver_roles):
     return {APPROVE: list(approver_roles), RELEASE: [MANAGER], SEE_ITEM: []}.get(step, [ENGINEER])
 
 
-def guide(revision, change, approver_roles, people, held, decides):
+def guide(revision, change, approver_roles, people, held, decides, sees_item=True):
     """Every step with its state. ``people`` is {role: names of those who can do it}, ``held`` the
-    caller's roles, and ``decides`` whether the caller may approve this change."""
+    caller's roles, ``decides`` whether the caller may approve this change, and ``sees_item`` whether the
+    caller may open the ERPNext Item."""
     now = position(revision, change)
     finished = now == SEE_ITEM and revision.get("sync_status") == "Synced"
+    open_item = OPEN[SEE_ITEM if sees_item else REVISE]
     out = []
     for step, title in enumerate(TITLES):
         wanted = roles(step, approver_roles)
@@ -67,9 +72,10 @@ def guide(revision, change, approver_roles, people, held, decides):
             "role": ", ".join(wanted) or "Anyone",
             "people": ", ".join(dict.fromkeys(name for role in wanted for name in people.get(role, []))),
             "missing": ", ".join(missing), "mine": bool(mine),
-            "open": OPEN[step],
-            "page": page(step, revision, change) if current or (finished and step == SEE_ITEM) else None,
+            "open": open_item if step == SEE_ITEM else OPEN[step],
+            "page": page(step, revision, change, sees_item) if current or (finished and step == SEE_ITEM) else None,
             "note": note(step, revision, change) if current else None,
         })
     return {"steps": out, "now": None if finished else out[now], "finished": finished,
-            "part": revision["part_number"], "item": page(SEE_ITEM, revision, change)}
+            "part": revision["part_number"], "item": page(SEE_ITEM, revision, change, sees_item),
+            "open_item": open_item, "item_note": None if sees_item else NO_ITEM}
