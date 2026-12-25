@@ -2209,12 +2209,18 @@ class _Page:
                               **extra)
         if kind == "link":
             # A long name is cut short instead of running over the next column; an action is not.
+<<<<<<< HEAD
             styles = {"baseStyles": {"maxWidth": "100%"}} if "{{" in value else {}
             return self.button(value, "ghost", argument, size="sm", **styles, **extra)
         if kind == "lock":  # takes something from somebody else, so it is red
             button = self.reject_button(argument, value, **extra)
             button["componentProps"].update(size="sm", iconLeft="lucide-lock")
             return button
+=======
+            styles = {"baseStyles": {"maxWidth": "100%"}}
+            return self.button(value, "ghost", argument, size="sm",
+                               **(styles if "{{" in value else {}), **extra)
+>>>>>>> a98587af33e3e0817c6fbacf4930e4257b9eb998
         styles = {"paddingLeft": argument} if argument else {}
         if kind == "strong":
             return self.text(value, "text-sm", INK, styles={"fontWeight": "500", **styles}, **extra)
@@ -2266,6 +2272,8 @@ class _Page:
             for part in parts:
                 if part["componentName"] == "Button":  # its padding would indent the name
                     part.setdefault("baseStyles", {})["marginLeft"] = "-8px"
+                    if "{{" in part["componentProps"]["label"]:  # looks like a name that is text (#542)
+                        part["baseStyles"].update(fontSize="13px", fontWeight="500")
             parts = self.box(parts, gap="2px", alignItems="flex-start", minWidth="0px")
             return self.block("ListCell", children=[parts],
                               mobileStyles={"flex": "0 0 100%", "width": "100%"})
@@ -2974,6 +2982,7 @@ def files():
         "doctype": "Studio App", "name": APP, "app_name": APP, "app_title": "Chatnext PLM",
         "route": APP, "app_home": persona.BY_KEY["viewer"].home_page, "is_standard": 1,
         "frappe_app": "chatnext_plm", "show_on_desktop": 1,
+        "favicon": "/assets/chatnext_plm/images/chatnext-plm-logo.svg",
     }
     records = {"studio/%s/%s.json" % (APP, APP): app}
     for page in [_page_record(who) for who in persona.PERSONAS] + [
