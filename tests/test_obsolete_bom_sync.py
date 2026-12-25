@@ -45,6 +45,12 @@ class TestObsoleteBomSync(FrappeTest):
         self.assertEqual(self.row("BOM")["is_active"], 0)
         self.assertEqual(self.row(BOM)["sync_status"], "Synced")
 
+    def test_a_stopped_work_order_can_be_resumed_so_it_keeps_the_bom_active(self):
+        for status, active in (("Stopped", 1), ("Completed", 0)):
+            self.frappe.db.count = lambda doctype, filters, status=status: int(status in filters["status"][1])
+            self.service.sync_bom("B1")
+            self.assertEqual(self.row("BOM")["is_active"], active, status)
+
     def test_another_default_on_the_item_is_left_alone(self):
         self.row("Item")["default_bom"] = "ERP-2"
         self.service.sync_bom("B1")

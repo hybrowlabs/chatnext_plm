@@ -4,8 +4,8 @@
 """A small stand-in for ``frappe`` so APIs and reports run without a site.
 
 ``tables`` maps a DocType to row dicts. ``get_all`` and ``get_list`` apply the
-``=``, ``!=``, ``<``, ``>=``, ``in``, ``like`` and ``is set`` filters and ``or_filters``; ordering and
-limits are ignored.
+``=``, ``!=``, ``<``, ``>=``, ``in``, ``like`` and ``is set`` filters, ``or_filters`` and the limit;
+ordering is ignored.
 Real permission evaluation is not imitated: ``denied`` lists refused checks.
 """
 
@@ -127,10 +127,12 @@ class FakeFrappe(types.ModuleType):
         return [r for r in self.tables.get(doctype, [])
                 if all(_matches(r, f, w) for f, w in (filters or {}).items())]
 
-    def get_all(self, doctype, filters=None, fields=None, pluck=None, or_filters=None, **kwargs):
+    def get_all(self, doctype, filters=None, fields=None, pluck=None, or_filters=None,
+                limit=None, limit_page_length=None, **kwargs):
         rows = self._select(doctype, filters)
         if or_filters:
             rows = [r for r in rows if any(_matches(r, f, w) for f, w in or_filters.items())]
+        rows = rows[:limit or limit_page_length or None]
         return [r.get(pluck) for r in rows] if pluck else [Row(r) for r in rows]
 
     get_list = get_all
