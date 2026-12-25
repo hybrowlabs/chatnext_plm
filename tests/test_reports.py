@@ -23,19 +23,30 @@ class TestReports(FrappeTest):
 
     def test_where_used_walks_up_the_levels(self):
         self._boms()
-        _, data = self.report("plm_where_used").execute({"component": "PART", "multi_level": 1})
+        _, data, _ = self.report("plm_where_used").execute({"component": "PART", "multi_level": 1})
         self.assertEqual([(r["parent"], r["level"]) for r in data], [("SUB", 1), ("TOP", 2)])
         with self.assertRaises(self.frappe.ValidationError):
             self.report("plm_where_used").execute({})
+
+    def test_where_used_says_when_it_leaves_rows_out(self):
+        self._boms()
+        report = self.report("plm_where_used")
+        report.MAX_ROWS = 1
+        _, data, message = report.execute({"component": "PART", "multi_level": 1})
+        self.assertEqual([r["parent"] for r in data], ["SUB"])
+        self.assertIn("1", message)
+        report.MAX_ROWS = 2
+        _, data, message = report.execute({"component": "PART", "multi_level": 1})
+        self.assertEqual((len(data), message), (2, None))
 
     def test_where_used_takes_an_erpnext_item(self):
         self._boms()
         self.frappe.tables["PLM BOM Line"].append(
             {"parent": "B2", "parenttype": "PLM BOM", "component": "SCREW", "component_type": "Item", "qty": 4})
-        _, data = self.report("plm_where_used").execute({"item": "SCREW", "multi_level": 1})
+        _, data, _ = self.report("plm_where_used").execute({"item": "SCREW", "multi_level": 1})
         self.assertEqual([(r["parent"], r["level"]) for r in data], [("SUB", 1), ("TOP", 2)])
         # PART is a revision on those lines, not an ERPNext Item.
-        _, data = self.report("plm_where_used").execute({"item": "PART", "multi_level": 1})
+        _, data, _ = self.report("plm_where_used").execute({"item": "PART", "multi_level": 1})
         self.assertEqual(data, [])
 
     def test_bom_compare_reports_changes_and_checks_access(self):
