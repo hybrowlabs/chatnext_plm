@@ -56,6 +56,12 @@ class TestRootRedirect(FrappeTest):
             self.assertEqual(self.resolve(request_path, home),
                              "resolved:" + request_path.strip("/"), (request_path, home))
 
+    def test_a_system_manager_without_a_plm_role_is_sent_to_the_setup(self):
+        self.frappe.roles = ["System Manager"]
+        self.assertEqual(self.resolve("/plm", "desk"), (302, "/plm/admin"))
+        self.assertEqual(self.resolve("/", "desk"), "resolved:")
+        self.assertEqual(self.resolve("/plm", "plm/engineer"), (302, "/plm/engineer"))
+
     def test_route_rule_redirects_still_work(self):
         self.assertEqual(self.resolve("/old"), (308, "/moved"))
 
