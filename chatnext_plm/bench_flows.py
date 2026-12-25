@@ -11,7 +11,9 @@ import frappe
 
 from chatnext_plm.bench_check import _expect, _named, _part, _release_part, _throwaway_only
 
-USERS = {"approver": "PLM Approver", "manager": "PLM Manager", "supplier": "PLM Supplier"}
+USERS = {"approver": "PLM Approver", "manager": "PLM Manager", "supplier": "PLM Supplier",
+         "engineer": "PLM Engineer", "doccontrol": "PLM Document Controller",
+         "planner": "PLM Planner", "viewer": "PLM Viewer"}
 CHANGE = "Gate flow change"
 
 
