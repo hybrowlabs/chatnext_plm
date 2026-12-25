@@ -6,10 +6,10 @@
 import frappe
 
 from chatnext_plm import sync_jobs
+from chatnext_plm.api.guard import require_setup_role
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.logic import eco_logic, readiness
 
-ROLES = ("PLM Administrator", "System Manager")
 # PLM enqueues to the first; ERPNext's own jobs, such as a BOM replacement, use the others too.
 QUEUES = ("default", "short", "long")
 MASTERS = ("Company", "Item Group", "UOM")
@@ -110,7 +110,7 @@ def _route(doctype):
 @frappe.whitelist()
 def get_readiness():
     """Each check: its status (pass, warning or fail), one sentence in fix, and where to do it."""
-    frappe.only_for(ROLES)
+    require_setup_role()
     checks = []
     for key, label, check in CHECKS:
         status, fix, doctype = _run(check)
