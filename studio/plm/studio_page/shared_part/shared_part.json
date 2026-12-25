@@ -686,8 +686,9 @@
            "componentId": "Alert-8",
            "componentName": "Alert",
            "componentProps": {
+            "description": "Stop using rev {{ parts.data?.find((p) => p.name === route.params.name)?.previous_revision }} files.",
             "theme": "amber",
-            "title": "Rev {{ parts.data?.find((p) => p.name === route.params.name)?.revision }} replaces rev {{ parts.data?.find((p) => p.name === route.params.name)?.previous_revision }}. Stop using rev {{ parts.data?.find((p) => p.name === route.params.name)?.previous_revision }} files."
+            "title": "Rev {{ parts.data?.find((p) => p.name === route.params.name)?.revision }} replaces rev {{ parts.data?.find((p) => p.name === route.params.name)?.previous_revision }}"
            },
            "componentSlots": {},
            "visibilityCondition": "parts.data?.find((p) => p.name === route.params.name)?.previous_revision"
@@ -917,7 +918,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-24 23:28:23.826210",
+ "modified": "2026-12-25 05:17:08.791922",
  "name": "shared_part",
  "page_name": "plm-shared-part",
  "page_title": "Shared part",
