@@ -441,7 +441,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "at.value = 'profile'; call('chatnext_plm.api.setup.save_step', {step: 'profile'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+             "script": "at.value = 'profile'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
             }
            },
            "componentId": "Button-2",
@@ -458,7 +458,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "if ((at || route.query.step || setup.data?.step) === 'profile') { at.value = 'data'; call('chatnext_plm.api.setup.save_step', {step: 'data'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } else { at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+             "script": "if ((at || route.query.step || setup.data?.step) === 'profile') { at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } else { at.value = 'finish'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
             }
            },
            "componentId": "Button-3",
@@ -475,7 +475,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; const numbers = typed.value ? series.value.trim() : null; if (numbers === '') { toast.error('Enter a part number series') } else if (!key && !numbers) { toast.error('Choose a setup, or skip this step') } else if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.profiles.apply_profile', {profile: key || null, part_number_series: numbers}).then((r) => { saving.value = ''; toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + (chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); at.value = 'data'; call('chatnext_plm.api.setup.save_step', {step: 'data'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
+             "script": "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; const numbers = typed.value ? series.value.trim() : null; if (numbers === '') { toast.error('Enter a part number series') } else if (!key && !numbers) { toast.error('Choose a setup, or skip this step') } else if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.profiles.apply_profile', {profile: key || null, part_number_series: numbers}).then((r) => { saving.value = ''; toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + (chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
             }
            },
            "componentId": "Button-4",
@@ -492,7 +492,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "at.value = 'people'; call('chatnext_plm.api.setup.save_step', {step: 'people'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+             "script": "at.value = 'people'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
             }
            },
            "componentId": "Button-5",
@@ -509,7 +509,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "if (!saving.value) { const rows = JSON.parse(people.value || '[]'); const take = () => { const row = {full_name: full_name.value.trim(), email: email.value.trim().toLowerCase(), role: role.value}; const missing = !row.full_name ? 'Enter a name' : !row.email ? 'Enter an email address' : !row.role ? 'Choose what this person does' : ''; if (missing) { toast.error(missing); return false } if (rows.some((r) => r.email === row.email && r.role === row.role)) { toast.error('This person is already in the list'); return false } rows.push({...row, key: row.email + ' ' + row.role}); people.value = JSON.stringify(rows); full_name.value = ''; email.value = ''; role.value = ''; return true }; const typed_in = full_name.value.trim() || email.value.trim(); if (!rows.length && !typed_in) { toast.error('Add a person, or skip this step') } else if (!typed_in || take()) { saving.value = 'invite'; call('chatnext_plm.api.invites.invite_people', {people: JSON.stringify(rows)}).then((r) => { saving.value = ''; const left = rows.map((row, i) => ({...row, reason: r.results[i].reason, status: r.results[i].status})).filter((row) => row.status === 'failed'); const mailed = r.results.filter((x) => x.invited).length; const done = rows.length - left.length; people.value = JSON.stringify(left); setup.reload(); if (done) toast.success((done === 1 ? '1 person is' : done + ' people are') + ' set up. ' + (mailed ? mailed + (mailed === 1 ? ' invitation' : ' invitations') + ' sent by email.' : 'No email was sent.')); if (left.length) toast.error(left.length === 1 ? '1 person was not added' : left.length + ' people were not added'); else { at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) } }"
+             "script": "if (!saving.value) { const rows = JSON.parse(people.value || '[]'); const take = () => { const row = {full_name: full_name.value.trim(), email: email.value.trim().toLowerCase(), role: role.value}; const missing = !row.full_name ? 'Enter a name' : !row.email ? 'Enter an email address' : !row.role ? 'Choose what this person does' : ''; if (missing) { toast.error(missing); return false } if (rows.some((r) => r.email === row.email && r.role === row.role)) { toast.error('This person is already in the list'); return false } rows.push({...row, key: row.email + ' ' + row.role}); people.value = JSON.stringify(rows); full_name.value = ''; email.value = ''; role.value = ''; return true }; const typed_in = full_name.value.trim() || email.value.trim(); if (!rows.length && !typed_in) { toast.error('Add a person, or skip this step') } else if (!typed_in || take()) { saving.value = 'invite'; call('chatnext_plm.api.invites.invite_people', {people: JSON.stringify(rows)}).then((r) => { saving.value = ''; const left = rows.map((row, i) => ({...row, reason: r.results[i].reason, status: r.results[i].status})).filter((row) => row.status === 'failed'); const mailed = r.results.filter((x) => x.invited).length; const done = rows.length - left.length; people.value = JSON.stringify(left); setup.reload(); if (done) toast.success((done === 1 ? '1 person is' : done + ' people are') + ' set up. ' + (mailed ? mailed + (mailed === 1 ? ' invitation' : ' invitations') + ' sent by email.' : 'No email was sent.')); if (left.length) toast.error(left.length === 1 ? '1 person was not added' : left.length + ' people were not added'); else { at.value = 'finish'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) } }"
             }
            },
            "componentId": "Button-6",
@@ -598,7 +598,7 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "if ((at || route.query.step || setup.data?.step) === 'profile') { at.value = 'data'; call('chatnext_plm.api.setup.save_step', {step: 'data'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } else { at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+                     "script": "if ((at || route.query.step || setup.data?.step) === 'profile') { at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } else { at.value = 'finish'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
                     }
                    },
                    "componentId": "Button-152",
@@ -887,7 +887,7 @@
               "click": {
                "action": "Run Script",
                "event": "click",
-               "script": "at.value = 'site'; call('chatnext_plm.api.setup.save_step', {step: 'site'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+               "script": "at.value = 'site'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
              "componentId": "Button-13",
@@ -908,7 +908,7 @@
               "click": {
                "action": "Run Script",
                "event": "click",
-               "script": "at.value = 'profile'; call('chatnext_plm.api.setup.save_step', {step: 'profile'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+               "script": "at.value = 'profile'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
              "componentId": "Button-14",
@@ -929,7 +929,7 @@
               "click": {
                "action": "Run Script",
                "event": "click",
-               "script": "at.value = 'data'; call('chatnext_plm.api.setup.save_step', {step: 'data'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+               "script": "at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
              "componentId": "Button-15",
@@ -950,7 +950,7 @@
               "click": {
                "action": "Run Script",
                "event": "click",
-               "script": "at.value = 'people'; call('chatnext_plm.api.setup.save_step', {step: 'people'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+               "script": "at.value = 'people'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
              "componentId": "Button-16",
@@ -971,7 +971,7 @@
               "click": {
                "action": "Run Script",
                "event": "click",
-               "script": "at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+               "script": "at.value = 'finish'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
              "componentId": "Button-17",
@@ -1009,7 +1009,7 @@
               "click": {
                "action": "Run Script",
                "event": "click",
-               "script": "at.value = 'site'; call('chatnext_plm.api.setup.save_step', {step: 'site'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+               "script": "at.value = 'site'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
              "componentId": "Button-19",
@@ -1048,7 +1048,7 @@
               "click": {
                "action": "Run Script",
                "event": "click",
-               "script": "at.value = 'profile'; call('chatnext_plm.api.setup.save_step', {step: 'profile'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+               "script": "at.value = 'profile'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
              "componentId": "Button-21",
@@ -1087,7 +1087,7 @@
               "click": {
                "action": "Run Script",
                "event": "click",
-               "script": "at.value = 'data'; call('chatnext_plm.api.setup.save_step', {step: 'data'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+               "script": "at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
              "componentId": "Button-23",
@@ -1126,7 +1126,7 @@
               "click": {
                "action": "Run Script",
                "event": "click",
-               "script": "at.value = 'people'; call('chatnext_plm.api.setup.save_step', {step: 'people'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+               "script": "at.value = 'people'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
              "componentId": "Button-25",
@@ -1165,7 +1165,7 @@
               "click": {
                "action": "Run Script",
                "event": "click",
-               "script": "at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+               "script": "at.value = 'finish'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
              "componentId": "Button-27",
@@ -2108,7 +2108,7 @@
                   "click": {
                    "action": "Run Script",
                    "event": "click",
-                   "script": "at.value = 'people'; call('chatnext_plm.api.setup.save_step', {step: 'people'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                   "script": "at.value = 'people'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                   }
                  },
                  "componentId": "Button-89",
@@ -2774,7 +2774,7 @@
                       "click": {
                        "action": "Run Script",
                        "event": "click",
-                       "script": "at.value = item.key; call('chatnext_plm.api.setup.save_step', {step: item.key}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                       "script": "at.value = item.key; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                       }
                      },
                      "componentId": "Button-145",
@@ -2868,7 +2868,7 @@
           "click": {
            "action": "Run Script",
            "event": "click",
-           "script": "at.value = 'profile'; call('chatnext_plm.api.setup.save_step', {step: 'profile'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+           "script": "at.value = 'profile'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
           }
          },
          "componentId": "Button-166",
@@ -2889,7 +2889,7 @@
           "click": {
            "action": "Run Script",
            "event": "click",
-           "script": "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; const numbers = typed.value ? series.value.trim() : null; if (numbers === '') { toast.error('Enter a part number series') } else if (!key && !numbers) { toast.error('Choose a setup, or skip this step') } else if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.profiles.apply_profile', {profile: key || null, part_number_series: numbers}).then((r) => { saving.value = ''; toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + (chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); at.value = 'data'; call('chatnext_plm.api.setup.save_step', {step: 'data'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
+           "script": "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; const numbers = typed.value ? series.value.trim() : null; if (numbers === '') { toast.error('Enter a part number series') } else if (!key && !numbers) { toast.error('Choose a setup, or skip this step') } else if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.profiles.apply_profile', {profile: key || null, part_number_series: numbers}).then((r) => { saving.value = ''; toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + (chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
           }
          },
          "componentId": "Button-167",
@@ -2910,7 +2910,7 @@
           "click": {
            "action": "Run Script",
            "event": "click",
-           "script": "at.value = 'people'; call('chatnext_plm.api.setup.save_step', {step: 'people'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+           "script": "at.value = 'people'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
           }
          },
          "componentId": "Button-168",
@@ -2931,7 +2931,7 @@
           "click": {
            "action": "Run Script",
            "event": "click",
-           "script": "if (!saving.value) { const rows = JSON.parse(people.value || '[]'); const take = () => { const row = {full_name: full_name.value.trim(), email: email.value.trim().toLowerCase(), role: role.value}; const missing = !row.full_name ? 'Enter a name' : !row.email ? 'Enter an email address' : !row.role ? 'Choose what this person does' : ''; if (missing) { toast.error(missing); return false } if (rows.some((r) => r.email === row.email && r.role === row.role)) { toast.error('This person is already in the list'); return false } rows.push({...row, key: row.email + ' ' + row.role}); people.value = JSON.stringify(rows); full_name.value = ''; email.value = ''; role.value = ''; return true }; const typed_in = full_name.value.trim() || email.value.trim(); if (!rows.length && !typed_in) { toast.error('Add a person, or skip this step') } else if (!typed_in || take()) { saving.value = 'invite'; call('chatnext_plm.api.invites.invite_people', {people: JSON.stringify(rows)}).then((r) => { saving.value = ''; const left = rows.map((row, i) => ({...row, reason: r.results[i].reason, status: r.results[i].status})).filter((row) => row.status === 'failed'); const mailed = r.results.filter((x) => x.invited).length; const done = rows.length - left.length; people.value = JSON.stringify(left); setup.reload(); if (done) toast.success((done === 1 ? '1 person is' : done + ' people are') + ' set up. ' + (mailed ? mailed + (mailed === 1 ? ' invitation' : ' invitations') + ' sent by email.' : 'No email was sent.')); if (left.length) toast.error(left.length === 1 ? '1 person was not added' : left.length + ' people were not added'); else { at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) } }"
+           "script": "if (!saving.value) { const rows = JSON.parse(people.value || '[]'); const take = () => { const row = {full_name: full_name.value.trim(), email: email.value.trim().toLowerCase(), role: role.value}; const missing = !row.full_name ? 'Enter a name' : !row.email ? 'Enter an email address' : !row.role ? 'Choose what this person does' : ''; if (missing) { toast.error(missing); return false } if (rows.some((r) => r.email === row.email && r.role === row.role)) { toast.error('This person is already in the list'); return false } rows.push({...row, key: row.email + ' ' + row.role}); people.value = JSON.stringify(rows); full_name.value = ''; email.value = ''; role.value = ''; return true }; const typed_in = full_name.value.trim() || email.value.trim(); if (!rows.length && !typed_in) { toast.error('Add a person, or skip this step') } else if (!typed_in || take()) { saving.value = 'invite'; call('chatnext_plm.api.invites.invite_people', {people: JSON.stringify(rows)}).then((r) => { saving.value = ''; const left = rows.map((row, i) => ({...row, reason: r.results[i].reason, status: r.results[i].status})).filter((row) => row.status === 'failed'); const mailed = r.results.filter((x) => x.invited).length; const done = rows.length - left.length; people.value = JSON.stringify(left); setup.reload(); if (done) toast.success((done === 1 ? '1 person is' : done + ' people are') + ' set up. ' + (mailed ? mailed + (mailed === 1 ? ' invitation' : ' invitations') + ' sent by email.' : 'No email was sent.')); if (left.length) toast.error(left.length === 1 ? '1 person was not added' : left.length + ' people were not added'); else { at.value = 'finish'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) } }"
           }
          },
          "componentId": "Button-169",
@@ -3008,7 +3008,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-25 14:46:35.399435",
+ "modified": "2026-12-25 15:30:13.607338",
  "name": "setup",
  "page_name": "plm-setup",
  "page_title": "Setup",

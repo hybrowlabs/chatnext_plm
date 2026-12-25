@@ -273,6 +273,15 @@ class TestNextPartNumber(SetupTest):
             self.next("{title}.###")
 
 
+# The page was opened from the checklist, at a step that the address names.
+WINDOW = """
+const window = {location: {pathname: '/plm/setup', search: '?step=profile'}, history: {state: {position: 3},
+  replaceState: (state, title, url) => {
+    if (state !== window.history.state) throw Error('lost the state of the router');
+    [window.location.pathname, window.location.search] = url.split(/(?=[?])/); }}};
+"""
+
+
 class TestPageScripts(unittest.TestCase):
     def save(self, chosen="", typed=False, applied=None, fail=False, saving="", series="ACME-.##"):
         """What 'Save and continue' sends and leaves behind."""
@@ -287,9 +296,10 @@ const call = (m, args) => { calls.push([m.split('.').pop(), args]);
     : Promise.resolve({created: ['Design Change'], kept: ['Quality']}); };
 %s
 setTimeout(() => console.log(JSON.stringify({calls, toasts, reloads, at: at.value, saving: saving.value,
+  address: window.location.pathname + window.location.search,
   chosen: chosen.value, typed: typed.value, series: series.value})), 5);
 """ % (*(json.dumps(v) for v in (chosen, typed, saving, series, bool(applied), fail)), studio_pages.APPLY_PROFILE)
-        done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+        done = subprocess.run(["node", "-e", WINDOW + script], capture_output=True, text=True, check=True)
         return json.loads(done.stdout)
 
     def test_a_chosen_profile_is_applied_and_the_page_moves_on(self):
@@ -297,6 +307,7 @@ setTimeout(() => console.log(JSON.stringify({calls, toasts, reloads, at: at.valu
         self.assertEqual(found["calls"], [
             ["apply_profile", {"profile": "regulated", "part_number_series": "ACME-.##"}],
             ["save_step", {"step": "data"}]])
+        self.assertEqual(found["address"], "/plm/setup?step=data")  # so a reload stays on this step
         self.assertEqual((found["at"], found["reloads"], found["saving"]), ("data", ["setup", "next"], ""))
         self.assertEqual(found["toasts"], ["Added Design Change. Kept as it was: Quality"])
 
@@ -346,7 +357,7 @@ const dialog = {confirm: (d) => { dialogs.push([d.title, d.message]);
 %s
 setTimeout(() => console.log(JSON.stringify({calls, dialogs, toasts, reloads, saving: saving.value})), 5);
 """ % (json.dumps(saving), json.dumps(answers), own_parts, json.dumps(confirm), script)
-        done = subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True)
+        done = subprocess.run(["node", "-e", WINDOW + code], capture_output=True, text=True, check=True)
         return json.loads(done.stdout)
 
     def test_the_items_are_counted_before_anything_starts(self):
@@ -412,7 +423,7 @@ setTimeout(() => console.log(JSON.stringify({calls, toasts, at: at.value, saving
   people: JSON.parse(people.value || '[]'), form: [full_name.value, email.value, role.value]})), 5);
 """ % (json.dumps(json.dumps(list(rows)) if rows else ""), json.dumps(form), json.dumps(fail),
             json.dumps(results), script)
-        done = subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True)
+        done = subprocess.run(["node", "-e", WINDOW + code], capture_output=True, text=True, check=True)
         return json.loads(done.stdout)
 
     def test_a_person_moves_from_the_form_to_the_list(self):
