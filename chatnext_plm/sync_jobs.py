@@ -125,7 +125,8 @@ def retry_sync(doctype, name):
 	frappe.has_permission(doctype, "write", name, throw=True)
 	row = frappe.db.get_value(doctype, name, ["sync_status", "state"], as_dict=True)
 	if not row:
-		frappe.throw(frappe._("{0} {1} does not exist").format(frappe._(doctype), name), frappe.DoesNotExistError)
+		frappe.throw(frappe._("{0} {1} does not exist").format(
+			frappe._(doctype), frappe.utils.escape_html(name)), frappe.DoesNotExistError)
 	with readable_refusals():
 		values = sync_queue.manual_retry(row.sync_status, frappe.get_roles(), row.state)
 	frappe.db.set_value(doctype, name, values)
