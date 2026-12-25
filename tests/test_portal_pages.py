@@ -51,13 +51,20 @@ class TestPhoneLayout(unittest.TestCase):
                              ("ListHeader", "ListRows"))
             row, = rows["componentSlots"]["default"]["slotContent"]
             tracks = table["componentProps"]["columns"]
-            self.assertIn("minmax(8rem, 1fr)", tracks)
+            self.assertTrue([t for t in tracks if t.endswith(", 1fr)")], tracks)
             self.assertEqual(row["componentName"], "ListRow")
             self.assertEqual(len(tracks), len(header["children"]))
             self.assertEqual(len(tracks), len(row["children"]))
             self.assertEqual({c["componentName"] for c in row["children"]}, {"ListCell"})
             # ListRows calls the row `item`; `dataItem` is only a Repeater's.
             self.assertNotIn("dataItem", str(row))
+
+    def test_the_part_history_fits_its_narrow_column(self):
+        table, = [t for t in named(named_page("plm-part"), "List")
+                  if "history" in t["children"][1]["componentProps"]["items"]]
+        # 8rem for the revision made the rows 1rem wider than the header above them (#736).
+        self.assertEqual(table["componentProps"]["columns"],
+                         ["minmax(4rem, 1fr)", "minmax(4rem, 6rem)", "7rem"])
 
     def test_list_states_use_the_built_in_components(self):
         page = page_of("admin")

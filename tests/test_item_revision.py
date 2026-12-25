@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """PLM Item Revision: schema, workflow consistency and controller behaviour."""
+import datetime
 import importlib
 import json
 import pathlib
@@ -96,6 +97,7 @@ class _ControllerCase(unittest.TestCase):
         fr.Throw = Throw
         fr.get_all = lambda dt, filters=None, pluck=None, **k: list(self.existing)
         fr.flags = {}
+        fr.get_roles = lambda *a: []
         fr.has_permission = lambda *a, **k: True
         outer = self
 
@@ -114,8 +116,10 @@ class _ControllerCase(unittest.TestCase):
             self.series_used.append(series)
             return self.numbers.pop(0)
         naming.make_autoname = make_autoname
+        self.items = {}  # ERPNext Items, by code
         fr.db = types.SimpleNamespace(
             get_single_value=lambda dt, field: self.setting,
+            get_value=lambda dt, name, fields, as_dict=False: self.items.get(name),
             exists=lambda dt, f: (dt, f["part_number"] if isinstance(f, dict) else f) in self.taken)
         utils = types.ModuleType("frappe.utils")
         utils.now_datetime = lambda: "now"
@@ -222,6 +226,21 @@ class TestController(_ControllerCase):
         for states in ([], ["Cancelled"]):
             self.assertEqual(self.hand_typed(states).state, "Draft")
 
+    def item(self, revision=None, state=None):
+        self.items["PN-7"] = types.SimpleNamespace(plm_item_revision=revision,
+                                                   plm_lifecycle_state=state)
+
+    def test_a_part_cannot_take_the_number_of_an_item_plm_does_not_manage(self):
+        self.item()
+        with self.assertRaisesRegex(self.fr.Throw, "Adopt it"):
+            self.hand_typed([])
+        self.hand_typed(["Released"], plm_internal=True)  # as new_revision() does
+
+    def test_a_part_may_take_an_item_the_sync_would_update(self):
+        for owner in ({"revision": "PN-7-A"}, {"state": "Obsolete"}):
+            self.item(**owner)
+            self.assertEqual(self.hand_typed(["Cancelled"]).state, "Draft")
+
     def test_the_server_can_still_add_revisions(self):
         self.hand_typed(["Released"], plm_internal=True)
 
@@ -300,6 +319,50 @@ class TestController(_ControllerCase):
                                        get_label=lambda f: f)
         with self.assertRaises(self.fr.Throw):
             d._guard(before)
+
+    def part(self, state, item_group, **values):
+        d = self.mod.PLMItemRevision(
+            doctype="PLM Item Revision", name="PN-7-A", state=state, item_group=item_group,
+            stock_uom="Nos", erpnext_item=None, previous_revision=None, eco=None, released_on=None,
+            revision="A", documents=[], **values)
+        d.meta = types.SimpleNamespace(
+            fields=[types.SimpleNamespace(fieldname="item_group", fieldtype="Link")],
+            get_label=lambda f: f)
+        return d
+
+    def test_a_part_needs_an_item_group_before_review(self):
+        draft = self.part("Draft", None)
+        with self.assertRaisesRegex(self.fr.Throw, "PN-7-A.*Item Group"):
+            self.part("In Review", None)._guard(draft)
+        self.part("In Review", "Products")._guard(draft)
+        for state in ("Draft", "Cancelled"):
+            self.part(state, None)._guard(draft)
+
+    def test_a_part_is_not_released_without_an_item_group(self):
+        self.assertIn("Item Group", self.mod.release_guard(self.part("Released", None)))
+        self.assertIsNone(self.mod.release_guard(self.part("Released", "Products")))
+        self.assertIsNone(self.mod.release_guard(_Doc(doctype="PLM BOM", name="B")))
+
+    def test_a_manager_fills_an_empty_item_group_after_release(self):
+        released = self.part("Released", None)
+        self.fr.get_roles = lambda *a: ["PLM Engineer"]
+        with self.assertRaises(self.fr.Throw):
+            self.part("Released", "Products")._guard(released)
+        self.fr.get_roles = lambda *a: ["PLM Manager"]
+        self.part("Released", "Products")._guard(released)
+        with self.assertRaises(self.fr.Throw):  # filled in once, not changed
+            self.part("Released", "Raw Material")._guard(self.part("Released", "Products"))
+
+    def test_a_released_date_sent_back_as_text_is_not_an_edit(self):
+        stored = datetime.datetime(2026, 12, 25, 9, 8, 12, 5000)
+        released = self.part("Released", "Products")
+        released.released_on = stored
+        after = self.part("Released", "Products")
+        after.released_on = str(stored)
+        after._guard(released)
+        after.released_on = "2026-12-01 09:00:00"
+        with self.assertRaisesRegex(self.fr.Throw, "released_on"):
+            after._guard(released)
 
     def test_state_guard_blocks_swapped_document_on_released(self):
         def record(document, usage):

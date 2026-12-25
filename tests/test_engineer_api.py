@@ -355,6 +355,28 @@ class TestEngineerApi(FrappeTest):
         self.api.create_change("P-B", "Thicker", "Change", "cracks")
         self.assertEqual(self.actions, [])
 
+    def test_a_draft_change_is_submitted_through_the_workflow(self):
+        self.open_change("Draft")
+        self.assertEqual(self.api.submit_change("E1"), "E1")
+        self.assertEqual(self.actions, [("E1", "Submit for Approval")])
+
+    def test_only_an_engineer_who_can_read_the_change_submits_it(self):
+        self.open_change("Draft")
+        self.frappe.denied.add(("PLM ECO", "read"))
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.submit_change("E1")
+        self.frappe.denied.clear()
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.submit_change("E1")
+        self.assertEqual(self.actions, [])
+
+    def test_a_change_does_not_replace_a_revision_that_is_not_released(self):
+        self.frappe.db.set_value("PLM Item Revision", "P-A", "state", "Obsolete")
+        self.api.create_change("P-B", "Thicker", "Change", "cracks")
+        row = self.frappe.written[0][1].affected_items[0]
+        self.assertEqual((row.item_revision_from, row.item_revision_to), (None, "P-B"))
+
     def test_change_status_says_who_decided_what(self):
         self.frappe.tables["PLM ECO"] = [
             {"name": "E1", "title": "t", "state": "Rejected", "requested_by": "me@example.com",

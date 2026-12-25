@@ -136,6 +136,16 @@ class TestRelease(ECOControllerCase):
             doc.validate()
 
 
+    def test_a_plan_with_errors_changes_nothing(self):
+        # Checked again where the revisions are written, whatever called it.
+        self.revisions(("P-A", "Released"), ("P-B", "Obsolete"))
+        doc = self.eco()
+        with self.assertRaises(self.frappe.ValidationError):
+            doc._release_affected_items()
+        self.assertEqual(self.state_of("PLM Item Revision", "P-A"), "Released")
+        self.assertEqual(self.state_of("PLM Item Revision", "P-B"), "Obsolete")
+
+
 class TestDelete(ECOControllerCase):
     def test_only_a_draft_can_be_deleted(self):
         self.eco(state="Draft").on_trash()
