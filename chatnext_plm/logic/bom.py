@@ -108,9 +108,10 @@ def explode(structure, root, qty=1.0, max_depth=MAX_DEPTH, levels=None):
     rows = []
 
     def walk(node, mult, level, trail):
-        if level > max_depth:
+        lines = structure.get(node, ())
+        if lines and level > max_depth:
             raise ValueError("BOM deeper than %d levels" % max_depth)
-        for line in structure.get(node, ()):
+        for line in lines:
             child = line["component"]
             if child in trail:
                 raise BOMCycleError(trail + [child])

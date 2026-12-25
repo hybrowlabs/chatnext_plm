@@ -62,14 +62,21 @@ class TestExplodeQuantity(FrappeTest):
         with self.assertRaisesRegex(self.frappe.ValidationError, "(?i)cycle"):
             self.explode(1, 1)
 
-    def test_a_bom_that_is_too_deep_is_refused_in_words(self):
-        parts = ["S"] + ["S%d" % n for n in range(60)]
+    def explode_levels(self, count):
+        """Explode A, with one part on each of count levels."""
+        parts = ["S"] + ["S%d" % n for n in range(count - 1)]
         self.frappe.tables["PLM BOM Line"] = [self.line("BOM-" + a, b, 1) for a, b in zip(parts, parts[1:])]
         self.frappe.tables["PLM BOM"] += [
             {"name": "BOM-" + p, "item_revision": p, "bom_type": "Manufacturing", "state": "Released"}
             for p in parts[1:]]
+        return self.explode(1, 1)
+
+    def test_fifty_levels_are_listed(self):
+        self.assertEqual(len(self.explode_levels(50)), 50)
+
+    def test_a_bom_that_is_too_deep_is_refused_in_words(self):
         with self.assertRaisesRegex(self.frappe.ValidationError, "deeper than 50 levels"):
-            self.explode(1, 1)
+            self.explode_levels(51)
 
 
 if __name__ == "__main__":
