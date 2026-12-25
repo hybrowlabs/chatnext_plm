@@ -37,6 +37,14 @@ class TestImpact(unittest.TestCase):
         self.assertFalse(imp["has_blockers"])
         self.assertEqual(imp["stock"], {"X": 0.0})
 
+    def test_a_change_without_parts_says_there_is_no_stock(self):
+        lines = impact.format_summary(impact.build_impact([], [], [])).split("\n")
+        self.assertIn("On-hand stock: none", lines)
+
+    def test_the_stock_heading_stands_alone_above_its_parts(self):
+        lines = impact.format_summary(impact.build_impact(["X"], [], [])).split("\n")
+        self.assertEqual(lines[lines.index("On-hand stock:") + 1], "  - X: 0")
+
 
 class TestNotify(unittest.TestCase):
     def test_pending(self):
