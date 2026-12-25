@@ -83,8 +83,9 @@ class TestSiteSide(FrappeTest):
 
     def test_no_persona_takes_the_screenshot_user(self):
         # Both are made on one site when a release retakes the screenshots.
-        taken = self.load("bench_check").SCREENSHOT_USER
-        self.assertNotIn(taken, [self.flows.email(who) for who in self.flows.USERS])
+        gate = self.load("bench_check")
+        self.assertFalse({gate.SCREENSHOT_USER, gate.SCREENSHOT_ENGINEER}
+                         & {self.flows.email(who) for who in self.flows.USERS})
 
     def test_a_change_that_was_not_released_fails(self):
         self.frappe.conf = {"allow_tests": 1}
