@@ -94,7 +94,7 @@ def collect_impact(eco):
 	return result
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def refresh_impact(name):
 	"""Compute impact for an ECO and store the text in impact_summary."""
 	eco = frappe.get_doc("PLM ECO", name)

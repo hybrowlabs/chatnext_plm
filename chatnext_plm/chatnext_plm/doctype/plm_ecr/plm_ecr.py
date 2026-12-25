@@ -33,7 +33,7 @@ class PLMECR(Document):
             frappe.throw(_("Only a Draft or Cancelled change request can be deleted"))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reject(name, reason):
     """Reject a change request and say why, so that its author can rework it."""
     from frappe.model.workflow import apply_workflow
