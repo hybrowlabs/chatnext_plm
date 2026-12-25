@@ -407,6 +407,19 @@ setTimeout(() => console.log(JSON.stringify({calls, dialogs, toasts, reloads, sa
             self.assertEqual(self.run_script(script, {}, saving="load")["calls"], [])
 
 
+class TestNoOutgoingEmail(unittest.TestCase):
+    def test_both_steps_lead_to_the_user_list(self):
+        alerts = [b for b in named(pages()["setup"]["blocks"][0], "Alert") if "actions" in (b.get("componentSlots") or {})
+                  and "outgoing email" in json.dumps(b["componentProps"])]
+        self.assertEqual(len(alerts), 2)
+        for alert in alerts:
+            self.assertEqual(alert["visibilityCondition"], studio_pages.NO_MAIL)
+            button, = alert["componentSlots"]["actions"]["slotContent"]
+            self.assertEqual(button["componentProps"]["label"], "Open the user list")
+            # A new tab keeps the people who are typed in but not invited yet.
+            self.assertEqual(button["componentEvents"]["click"]["script"], "window.open('/desk/user', '_blank')")
+
+
 class TestPeopleScripts(unittest.TestCase):
     ONE = {"full_name": "A. Rao", "email": "a@example.com", "role": "PLM Engineer", "key": "a@example.com PLM Engineer"}
 
