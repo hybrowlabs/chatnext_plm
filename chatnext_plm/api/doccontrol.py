@@ -130,21 +130,34 @@ def get_release_document(document):
 
 
 @frappe.whitelist()
-def get_share_options():
-    """What can be shared and with whom: Released revisions and enabled supplier users."""
+def search_released_parts(text="", chosen=None):
+    """What can be shared: the latest released matches, after the part already chosen."""
     require_roles(*ROLES)
-    parts = frappe.get_list(
+    require_names(*filter(None, (text, chosen)))
+    like = ["like", "%" + (text or "").strip() + "%"]
+    fields = ["name", "part_number", "revision", "title"]
+    found = frappe.get_list(
         "PLM Item Revision", filters={"state": "Released"},
-        fields=["name", "part_number", "revision", "title"],
-        order_by="released_on desc", limit=500)
+        or_filters={"part_number": like, "title": like}, fields=fields,
+        order_by="released_on desc", limit=20)
+    # The picker shows a bare document name for a value that is not among its options.
+    if chosen and chosen not in [p["name"] for p in found]:
+        found = frappe.get_list("PLM Item Revision", filters={"name": chosen, "state": "Released"},
+                                fields=fields) + found
+    return [{"label": "%s rev %s · %s" % (p["part_number"], p["revision"], p["title"]),
+             "value": p["name"]} for p in found]
+
+
+@frappe.whitelist()
+def get_share_options():
+    """Who a part can be shared with: enabled supplier users."""
+    require_roles(*ROLES)
     # get_all: PLM roles have no User permission. Sharing needs the address of a supplier.
     holders = frappe.get_all("Has Role", filters={"role": "PLM Supplier", "parenttype": "User"},
                              pluck="parent")
     users = frappe.get_all("User", filters={"name": ["in", holders or [""]], "enabled": 1},
                            fields=["name", "full_name"], order_by="full_name")
     return {
-        "parts": [{"label": "%s rev %s · %s" % (p["part_number"], p["revision"], p["title"]),
-                   "value": p["name"]} for p in parts],
         "suppliers": [{"label": "%s (%s)" % (u["full_name"] or u["name"], u["name"]),
                        "value": u["name"]} for u in users],
     }
