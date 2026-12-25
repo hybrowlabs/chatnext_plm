@@ -104,7 +104,7 @@ class TestNextStepNote(unittest.TestCase):
         note, = [b for b in blocks(page_of("plm-part")) if b["componentName"] == "Alert"
                  and b["componentProps"]["theme"] == "amber"]
         self.assertEqual(note["componentProps"],
-                         {"title": "Next step: {{ part.data?.next_step }}", "theme": "amber"})
+                         {"title": "Next step", "description": "{{ part.data?.next_step }}", "theme": "amber"})
         self.assertEqual(note["visibilityCondition"], "part.data?.next_step")
 
 

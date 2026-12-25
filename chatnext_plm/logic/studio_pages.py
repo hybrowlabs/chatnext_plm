@@ -248,6 +248,8 @@ def _call(method, args, done, reload):
 
 
 QUEUE = ("waiting", "oldest", "queue")
+LIST_ERROR = "Could not load this list"
+LISTS_ERROR = "Could not load these lists"
 # Studio applies mobileStyles below this width.
 PHONE_WIDTH = 576
 CLOSE = "; picked.value = ''; comment.value = ''"
@@ -1230,9 +1232,19 @@ class _Page:
                      extra={"visibilityCondition": "%s && !%s?.length" % (summary, rows)}),
         ], extra={"visibilityCondition": summary})
 
-    def alert(self, title, theme, condition, actions=()):
+    def alert(self, message, theme, condition, actions=()):
+        """An Alert whose first sentence is the title and the rest the description.
+
+        A description stacks the Alert, so a phone wraps the text instead of cutting it.
+        """
+        title, _, description = message.partition(". ")
+        props = {"title": title}
+        if theme:
+            props["theme"] = theme
+        if description:
+            props["description"] = description
         slots = {"actions": {"slotName": "actions", "slotContent": list(actions)}} if actions else {}
-        return self.block("Alert", {"title": title, "theme": theme}, {"width": "100%"},
+        return self.block("Alert", props, {"width": "100%"},
                           componentSlots=slots, visibilityCondition=condition)
 
     def load_error(self, source, message):
@@ -1246,9 +1258,8 @@ class _Page:
         home = self.button("Go to my home page", "outline", "window.location.assign('/')")
         failed = self.load_error("options", "Could not load the form.")
         failed["visibilityCondition"] = "options.error && !(%s)" % refused
-        denied = self.alert("You do not have access to this page.", "red", refused, [home])
-        # A description stacks the Alert, so a phone wraps the title instead of cutting it.
-        denied["componentProps"]["description"] = "Ask your administrator if you need it."
+        denied = self.alert("You do not have access to this page. "
+                            "Ask your administrator if you need it.", "red", refused, [home])
         return [denied, failed]
 
     def field(self, component, variable, **props):
@@ -1278,9 +1289,8 @@ class _Page:
             self.field("TextInput", "effective_date", label="Effective date (optional)",
                        type="date", size="lg"),
         ], gap="16px", extra={"visibilityCondition": "options.data?.can_raise"})
-        untyped = self.block("Alert", {"title": "No change type exists. Ask a PLM Manager to add one.",
-                                       "theme": "amber"},
-                             visibilityCondition="options.data?.can_raise && !options.data.types.length")
+        untyped = self.alert("No change type exists. Ask a PLM Manager to add one.", "amber",
+                             "options.data?.can_raise && !options.data.types.length")
         already = self.box([
             self.text("This revision is already on {{ options.data?.open_change }}."),
             self.button("Open that change", "solid",
@@ -1318,9 +1328,9 @@ class _Page:
         head = self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
                          " · {{ part.data?.part?.title }}", "text-lg",
                          visibilityCondition="part.data?.part")
-        locked = self.block("Alert", {
-            "title": "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it."},
-            visibilityCondition="bom.data?.state && bom.data.state !== 'Draft'")
+        locked = self.alert(
+            "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it.", None,
+            "bom.data?.state && bom.data.state !== 'Draft'")
         quantity = self.box([
             self.field("TextInput", "line_qty", label="New quantity", type="number", size="lg"),
             self.box([self.button("Save quantity", "solid", SET_QUANTITY,
@@ -1471,9 +1481,7 @@ class _Page:
         waiting = self.block("Alert", {
             "title": "Waiting for approvals: {{ %s }}" % pending, "theme": "amber"},
             visibilityCondition="change.data?.eco?.state === 'In Approval' && %s" % pending)
-        rejected = self.block("Alert", {"title": "Rejected. {{ change.data?.rejection }}",
-                                        "theme": "red"},
-                              visibilityCondition="change.data?.rejection")
+        rejected = self.alert("Rejected. {{ change.data?.rejection }}", "red", "change.data?.rejection")
         why = self.box([
             fact("{{ change.data?.eco?.reason }}", "change.data?.eco?.reason", "text-base", INK),
         ], gap="4px")
@@ -1496,8 +1504,6 @@ class _Page:
                  "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")]),
              ("Comment", "16rem", [_cell("text", "{{ dataItem.comment }}")])],
             "Not submitted yet"))
-        for listing in (items, approvals):  # one message is enough when the change does not load
-            listing["visibilityCondition"] = "!change.error"
         return [failed, head, steps, waiting, rejected, why, impact, items, approvals]
 
     def request_body(self):
@@ -1660,9 +1666,7 @@ class _Page:
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
         model = self.model("part.data?.documents || []")
         main = [head, model, self.tabs("tab", PART_TABS), *sections]
-        next_up = self.block("Alert", {"title": "Next step: {{ part.data?.next_step }}",
-                                       "theme": "amber"},
-                             visibilityCondition="part.data?.next_step")
+        next_up = self.alert("Next step. {{ part.data?.next_step }}", "amber", "part.data?.next_step")
         side = [next_up, self.part_moves(), self.listing(_part_history())]
         return [failed, self.split(main, side)]
 
@@ -2035,7 +2039,7 @@ class _Page:
     def list_error(self, source):
         retry = self.button("Try again", "outline", "%s.reload()" % source)
         return self.block(
-            "Alert", {"title": "Could not load this list. Reload the page to try again.",
+            "Alert", {"title": LIST_ERROR,
                       "theme": "red", "dismissible": False},
             componentSlots={"actions": {"slotName": "actions", "slotContent": [retry]}},
             visibilityCondition="%s.error" % source)
@@ -2461,7 +2465,43 @@ def _manager_record(key, spec):
                    spec["resources"], spec.get("variables", []))
 
 
+def _inside(block):
+    """The blocks directly under a block, those in its slots included."""
+    slots = (block.get("componentSlots") or {}).values()
+    return [*block.get("children", []),
+            *(b for slot in slots for b in slot["slotContent"] if isinstance(b, dict))]
+
+
+def _one_alert_each(block, shown, conditions=frozenset()):
+    """Leave out an alert that would only repeat one already shown for the same request.
+
+    `shown` collects (request error, conditions around the alert, alert) in page order. A list
+    that loses its alert hides while its data is missing, so no bare heading stays behind.
+    """
+    condition = block.get("visibilityCondition")
+    around = conditions | {condition} if condition else conditions
+    for child in _inside(block):
+        error = child.get("visibilityCondition") or ""
+        if child["componentName"] != "Alert" or not error.endswith(".error"):
+            _one_alert_each(child, shown, around)
+            continue
+        first = next((alert for source, wider, alert in shown
+                      if source == error and wider <= around), None)
+        if not first:
+            shown.append((error, around, child))
+            continue
+        block["children"].remove(child)
+        if first["componentProps"]["title"] == LIST_ERROR:
+            first["componentProps"]["title"] = LISTS_ERROR
+        data = error[:-len("error")] + "data"
+        if condition and condition.startswith(data):
+            continue  # hidden without data already
+        loaded = "!(%s && !%s)" % (error, data)
+        block["visibilityCondition"] = "(%s) && %s" % (condition, loaded) if condition else loaded
+
+
 def _record(title, page_name, route, tree, resources, variables):
+    _one_alert_each(tree, [])
     return {
         "doctype": "Studio Page",
         "name": title.replace(" ", "_").replace("-", "_").lower(),

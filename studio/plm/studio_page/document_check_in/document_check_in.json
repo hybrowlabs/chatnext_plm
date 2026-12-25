@@ -714,8 +714,9 @@
          "componentId": "Alert-45",
          "componentName": "Alert",
          "componentProps": {
+          "description": "It may not exist, or you may not see it.",
           "theme": "red",
-          "title": "Could not load this document. It may not exist, or you may not see it."
+          "title": "Could not load this document"
          },
          "componentSlots": {
           "actions": {
@@ -1188,44 +1189,12 @@
             "text": "Nothing was checked in yet"
            },
            "visibilityCondition": "document.fetched && !document.data?.versions?.length"
-          },
-          {
-           "componentId": "Alert-42",
-           "componentName": "Alert",
-           "componentProps": {
-            "dismissible": false,
-            "theme": "red",
-            "title": "Could not load this list. Reload the page to try again."
-           },
-           "componentSlots": {
-            "actions": {
-             "slotContent": [
-              {
-               "componentEvents": {
-                "click": {
-                 "action": "Run Script",
-                 "event": "click",
-                 "script": "document.reload()"
-                }
-               },
-               "componentId": "Button-41",
-               "componentName": "Button",
-               "componentProps": {
-                "label": "Try again",
-                "size": "md",
-                "variant": "outline"
-               }
-              }
-             ],
-             "slotName": "actions"
-            }
-           },
-           "visibilityCondition": "document.error"
           }
          ],
          "componentId": "div-43",
          "componentName": "div",
-         "originalElement": "div"
+         "originalElement": "div",
+         "visibilityCondition": "!(document.error && !document.data)"
         }
        ],
        "componentId": "div-60",
@@ -1304,7 +1273,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:19.635370",
+ "modified": "2027-02-28 00:00:21.410034",
  "name": "document_check_in",
  "page_name": "plm-document-check-in",
  "page_title": "Document check-in",
