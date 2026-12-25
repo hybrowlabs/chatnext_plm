@@ -185,7 +185,7 @@ class TestDates(unittest.TestCase):
         self.assertEqual(persona.short_date(None, today), "")
 
 
-class TestStateBadges(unittest.TestCase):
+class TestStateBadges(FrappeTest):
     def test_each_state_has_the_colour_of_the_mock_ups(self):
         colours = dict(re.findall(r"'([^']+)': '(\w+)'", studio_pages.STATE_THEME))
         for theme, states in (("green", ("Released", "Approved")), ("red", ("Rejected",)),
@@ -195,6 +195,38 @@ class TestStateBadges(unittest.TestCase):
         for state in ("Draft", "Obsolete", "Cancelled"):
             self.assertNotIn(state, colours)
         self.assertIn("|| 'gray'", studio_pages.STATE_THEME)
+
+    def test_every_state_badge_on_every_page_uses_those_colours(self):
+        def badges(node):
+            if isinstance(node, list):
+                for child in node:
+                    yield from badges(child)
+            elif isinstance(node, dict):
+                if node.get("componentName") == "Badge":
+                    yield node["componentProps"]
+                for child in node.values():
+                    yield from badges(child)
+
+        checked = 0
+        for name, page in pages().items():
+            for props in badges(page["blocks"]):
+                bound = re.fullmatch(r"{{ (\S*\bstate) }}", props["label"])
+                if not bound and props["label"] != "In Review":
+                    continue
+                value = bound.group(1) if bound else "'In Review'"
+                row = value.split(".")[0] in ("item", "dataItem")
+                # The chart's rows carry the colour that the server chose.
+                if row and props.get("theme") == "{{ %s.theme }}" % value.split(".")[0]:
+                    continue
+                with self.subTest(page=name, badge=props["label"]):
+                    self.assertEqual(props.get("theme"), studio_pages._state_theme(value))
+                    checked += 1
+        self.assertGreater(checked, 10)
+
+    def test_the_schedule_uses_the_same_colours(self):
+        colours = dict(re.findall(r"'([^']+)': '(\w+)'", studio_pages.STATE_THEME))
+        for state, (theme, _) in self.load("api.manager").STATE_COLOURS.items():
+            self.assertEqual(theme, colours.get(state, "gray"), state)
 
 
 if __name__ == "__main__":
