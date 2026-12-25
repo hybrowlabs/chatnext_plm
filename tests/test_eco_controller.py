@@ -9,6 +9,8 @@ import sys
 import types
 import unittest
 
+from tests.fake_frappe import FakeFrappe
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTROLLER = "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco"
 STUBBED = ("frappe", "frappe.model", "frappe.model.document", "frappe.utils",
@@ -282,7 +284,7 @@ class TestECOGuards(unittest.TestCase):
 class TestReadableBomStates(unittest.TestCase):
     def test_released_only_readers_lose_draft_states(self):
         saved = {n: sys.modules.pop(n, None) for n in ("frappe", "chatnext_plm.chatnext_plm.bom_data")}
-        frappe = sys.modules["frappe"] = types.ModuleType("frappe")
+        frappe = sys.modules["frappe"] = FakeFrappe()
         try:
             data = importlib.import_module("chatnext_plm.chatnext_plm.bom_data")
             for roles, expected in ((["PLM Viewer"], ("Released",)), (["System Manager"], data.ACTIVE_STATES),

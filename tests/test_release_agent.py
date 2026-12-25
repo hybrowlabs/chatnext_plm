@@ -100,5 +100,5 @@ class TestReleaseAgent(unittest.TestCase):
     def test_titles_come_from_merge_commits_since_the_last_tag(self):
         agent = load()
         log = "Merge pull request 'Add a viewer' (#7) from feat/x into main\nfix: typo\n"
-        agent.release.git = lambda *args, root: "" if args[0] == "tag" else log
-        self.assertEqual(agent.merged_titles(self.root), ["Add a viewer (#7)"])
+        with mock.patch.object(agent.release, "git", lambda *args, root: "" if args[0] == "tag" else log):
+            self.assertEqual(agent.merged_titles(self.root), ["Add a viewer (#7)"])
