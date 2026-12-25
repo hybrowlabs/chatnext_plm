@@ -3,6 +3,7 @@
 
 """The whitelisted persona APIs, run against tests/fake_frappe.py."""
 
+import json
 import unittest
 from datetime import datetime
 
@@ -338,6 +339,9 @@ class TestPlannerApi(FrappeTest):
         for nothing in ([], {}, "L1", None):
             with self.subTest(nothing), self.assertRaises(self.frappe.ValidationError):
                 self.api.save_dispositions("E1", nothing)
+        self.frappe.parse_json = json.loads
+        with self.assertRaisesRegex(self.frappe.ValidationError, "Choose a stock decision first"):
+            self.api.save_dispositions("E1", "not JSON")
         self.assertIsNone(self.line["disposition_of_stock"])
 
     def test_several_lines_need_an_open_change_and_a_planner(self):
