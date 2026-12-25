@@ -787,7 +787,7 @@
            "componentName": "Badge",
            "componentProps": {
             "label": "{{ request.data?.state }}",
-            "theme": "{{ request.data?.state === 'Rejected' ? 'red' : request.data?.state === 'Approved' ? 'green' : 'blue' }}",
+            "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[request.data?.state] || 'gray' }}",
             "variant": "subtle"
            },
            "visibilityCondition": "request.data"
@@ -1077,7 +1077,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:16.654061",
+ "modified": "2027-02-28 00:00:17.240617",
  "name": "request",
  "page_name": "plm-request",
  "page_title": "Request",
