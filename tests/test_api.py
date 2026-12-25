@@ -286,6 +286,27 @@ class TestPlannerApi(FrappeTest):
             ("E1", "Stock disposition of P changed from not set to Scrap"),
             ("E1", "Stock disposition of P changed from Scrap to Rework")])
 
+    def test_a_decision_makes_forms_opened_before_it_stale(self):
+        eco = self.frappe.tables["PLM ECO"][0]
+        eco["modified"] = "earlier"
+        self.api.set_disposition("E1", "L1", "Scrap")
+        stamp = eco["modified"]
+        self.assertNotEqual(stamp, "earlier")
+        eco["modified"] = "later"
+        self.api.set_disposition("E1", "L1", "Scrap")
+        self.assertEqual(eco["modified"], "later", "nothing was decided, so nothing is stale")
+
+    def test_the_change_is_locked_before_its_state_is_judged(self):
+        read, locks = self.frappe.db.get_value, []
+
+        def get_value(doctype, name, field="name", **kwargs):
+            if doctype == "PLM ECO" and field == "state":
+                locks.append(kwargs.get("for_update"))
+            return read(doctype, name, field, **kwargs)
+        self.frappe.db.get_value = get_value
+        self.api.set_disposition("E1", "L1", "Scrap")
+        self.assertEqual(locks, [True])
+
     def test_a_filter_is_not_accepted_as_a_line_or_an_eco(self):
         anything = ["like", "%"]
         for eco, row in (("E1", anything), (anything, "L1")):

@@ -19,6 +19,8 @@ const busy = ref(false)
 const error = ref("")
 // The stored text is rich text; a save leaves it alone unless the plain text was edited.
 let loaded = ""
+// Sent back on save, which is refused if someone else saved the part meanwhile.
+let modified = ""
 let stored = { part_class: "", values: {} }
 // A slower answer for an earlier class must not replace the fields of the chosen one.
 let latest = 0
@@ -79,6 +81,7 @@ onMounted(async () => {
 			call("chatnext_plm.api.engineer.get_part", { name: props.part }),
 			call("chatnext_plm.api.engineer.get_new_part_options"),
 		])
+		modified = found.part.modified
 		loaded = found.part.description_text || ""
 		form.title = found.part.title || ""
 		form.stock_uom = found.part.stock_uom || ""
@@ -112,7 +115,7 @@ async function save() {
 		values.class_attributes = form.part_class ? JSON.stringify(classValues()) : ""
 	}
 	try {
-		await call("chatnext_plm.api.engineer.save_part", { values, name: props.part })
+		await call("chatnext_plm.api.engineer.save_part", { values, name: props.part, modified })
 		leave()
 	} catch (e) {
 		show(e)
