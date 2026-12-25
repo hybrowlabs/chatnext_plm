@@ -40,11 +40,30 @@ def require_setup_role():
 
 
 def require_names(*values):
-    """A request can send a filter where a name is expected, and a write would follow it."""
+    """A request can send a filter where a name is expected, and Frappe would follow it."""
     if not all(isinstance(value, str) and value for value in values):
         import frappe
 
         frappe.throw(frappe._("Expected a record name"))
+
+
+def named(value):
+    """Whether an optional name was given. Only None and "" leave it out: an empty filter does not."""
+    if value in (None, ""):
+        return False
+    require_names(value)
+    return True
+
+
+def plain_text(value):
+    """What a caller typed, empty if left out. A request can send a list where text is expected."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        import frappe
+
+        frappe.throw(frappe._("Expected text"))
+    return value
 
 
 def whole_number(value):

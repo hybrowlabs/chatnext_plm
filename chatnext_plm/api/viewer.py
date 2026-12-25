@@ -2,7 +2,7 @@
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
 
-from chatnext_plm.api.guard import require_roles, with_release_dates
+from chatnext_plm.api.guard import plain_text, require_roles, with_release_dates
 
 ROLES = ("PLM Viewer",)
 
@@ -11,6 +11,7 @@ ROLES = ("PLM Viewer",)
 def search_parts(text=""):
     """Released revisions only, no cost or internal fields."""
     require_roles(*ROLES)
+    text = plain_text(text)
     like = ["like", "%" + text + "%"]
     return with_release_dates(frappe.get_list(
         "PLM Item Revision", filters={"state": "Released"},

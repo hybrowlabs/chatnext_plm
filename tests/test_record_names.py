@@ -1,34 +1,38 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
-"""A method that writes refuses a filter where a record name is expected (#830).
+"""A method refuses a filter where a record name is expected (#830, #832).
 
-``frappe.get_doc`` takes a dict as a filter and loads the first match, so the write would go
-to a record the caller never named.
+``frappe.get_doc`` takes a dict as a filter and loads the first match, so the caller would read or
+change a record they never named.
 """
 import ast
 import types
 from unittest import mock
 
 from tests.fake_frappe import FrappeTest
-from tests.test_http_methods import READING, ROOT, whitelisted
+from tests.test_http_methods import ROOT, whitelisted
 
-#: Arguments that name a record, in any method that writes.
-NAMES = {"approval_row", "document", "eco", "item_group", "item_revision", "name", "row", "share",
-         "source", "user"}
-#: Arguments that name none. A new argument must be added to one of the two.
-OTHERS = {"action", "comment", "decision", "decisions", "dismiss", "disposition", "doc_type", "doctype",
-          "dry_run", "eco_type", "effective_date", "file_url", "include_subgroups", "item_groups", "limit",
-          "lines", "modified", "notes", "on", "part_number_series", "people", "profile", "quantity",
-          "reason", "step", "submit", "title", "usage", "values"}
+#: Arguments that name a record, in any whitelisted function.
+NAMES = {"approval_row", "bom_a", "bom_b", "chosen", "document", "eco", "item_group", "item_revision",
+         "name", "new", "old", "part_class", "part_number", "row", "share", "source", "user"}
+#: What a caller typed.
+TEXTS = {"text", "txt"}
+#: Arguments that name none. A new argument must be added to one of the three.
+OTHERS = {"action", "comment", "decision", "decisions", "dismiss", "disposition", "days", "doc_type", "doctype",
+          "dry_run", "eco_type", "effective_date", "file_url", "files", "filters", "include_subgroups",
+          "item_groups", "limit", "lines", "min_days", "modified", "notes", "on", "page_len",
+          "part_number_series", "people", "profile", "qty", "quantity", "reason", "searchfield", "start",
+          "step", "submit", "title", "usage", "values", "version"}
 VALID = {"action": "Submit", "decision": "Approved", "decisions": [{"row": "X"}],
          "doctype": "PLM Item Revision", "lines": [], "values": {}}
-FILTER = {"name": ["!=", ""]}
+#: An empty one is not "left out".
+FILTERS = ({"name": ["!=", ""]}, ["!=", ""], {}, [])
 
 
-def writing_functions():
+def functions():
     """{dotted path: argument names} of the functions; document methods get their record from Frappe."""
     found = {}
-    for path in set(whitelisted()) - READING:
+    for path in whitelisted():
         module, name = path.rsplit(".", 1)
         tree = ast.parse((ROOT / (module.replace(".", "/") + ".py")).read_text())
         for node in tree.body:
@@ -46,9 +50,11 @@ class TestRecordNames(FrappeTest):
         self.frappe.get_all = self.frappe.get_list = self.touched
         modules = {name: types.ModuleType(name) for name in (
             "frappe.model", "frappe.model.document", "frappe.model.naming", "frappe.model.workflow",
-            "frappe.utils.background_jobs")}
+            "frappe.utils.background_jobs", "werkzeug", "werkzeug.wrappers")}
+        modules["werkzeug.wrappers"].Response = object
         modules["frappe.model.document"].Document = object
         modules["frappe.model.naming"].make_autoname = modules["frappe.model.workflow"].apply_workflow = self.touched
+        modules["frappe.model.workflow"].get_transitions = self.touched
         modules["frappe.utils.background_jobs"].is_job_enqueued = lambda job_id: False
         patch = mock.patch.dict("sys.modules", modules)
         patch.start()
@@ -58,18 +64,27 @@ class TestRecordNames(FrappeTest):
         raise AssertionError("reached the database with %r" % (args,))
 
     def test_every_argument_is_known(self):
-        found = writing_functions()
-        self.assertGreater(len(found), 25)
-        self.assertEqual({a for args in found.values() for a in args} - NAMES - OTHERS, set())
+        found = functions()
+        self.assertGreater(len(found), 100)
+        self.assertEqual({a for args in found.values() for a in args} - NAMES - TEXTS - OTHERS, set())
 
     def test_a_filter_is_refused_before_anything_is_read(self):
-        for path, args in writing_functions().items():
+        self.assert_refused(NAMES, FILTERS, "Expected a record name")
+
+    def test_a_search_for_what_is_not_text_is_refused(self):
+        self.frappe.get_all = lambda *args, **kwargs: []
+        self.assert_refused(TEXTS, ({"a": 1}, ["x"], [], 5), "Expected text")
+
+    def assert_refused(self, arguments, wrong_values, message):
+        for path, args in functions().items():
             module, name = path.rsplit(".", 1)
-            for wrong in NAMES & set(args):
-                values = {a: FILTER if a == wrong else VALID.get(a, "X" if a in NAMES else 1) for a in args}
-                with self.subTest(method=path, argument=wrong), \
-                        self.assertRaisesRegex(self.frappe.ValidationError, "Expected a record name"):
-                    getattr(self.load(module.split(".", 1)[1]), name)(**values)
+            for argument in arguments & set(args):
+                values = {a: VALID.get(a, "X" if a in NAMES | TEXTS else 1) for a in args}
+                method = getattr(self.load(module.split(".", 1)[1]), name)
+                for wrong in wrong_values:
+                    with self.subTest(method=path, argument=argument, wrong=wrong), \
+                            self.assertRaisesRegex(self.frappe.ValidationError, message):
+                        method(**dict(values, **{argument: wrong}))
 
     def test_a_reason_that_is_not_text_is_no_reason(self):
         reject = self.load("chatnext_plm.doctype.plm_ecr.plm_ecr").reject

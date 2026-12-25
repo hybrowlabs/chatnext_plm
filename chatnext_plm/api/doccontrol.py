@@ -3,7 +3,7 @@
 import frappe
 
 from chatnext_plm.api import common, supplier
-from chatnext_plm.api.guard import now, require_names, require_roles, today_date
+from chatnext_plm.api.guard import named, now, plain_text, require_names, require_roles, today_date
 from chatnext_plm.chatnext_plm.notifications import active_suppliers, tell_holder
 from chatnext_plm.logic import open_work, persona
 
@@ -159,8 +159,8 @@ def search_draft_parts(text="", chosen=None):
 
 
 def _part_options(state, order_by, text, chosen):
-    require_names(*filter(None, (text, chosen)))
-    like = ["like", "%" + (text or "").strip() + "%"]
+    named(chosen)
+    like = ["like", "%" + plain_text(text).strip() + "%"]
     fields = ["name", "part_number", "revision", "title"]
     found = frappe.get_list(
         "PLM Item Revision", filters={"state": state},
@@ -193,9 +193,8 @@ def get_share_options():
 def get_share_preview(item_revision=None):
     """What a supplier would receive for a Released revision, and who already has it."""
     require_roles(*ROLES)
-    if not item_revision:
+    if not named(item_revision):
         return None
-    require_names(item_revision)
     found = _revisions({"name": item_revision, "state": "Released"})
     if not found:
         frappe.throw(frappe._("Only a Released revision can be shared"))
@@ -303,7 +302,8 @@ def link_document(document, item_revision, usage="Reference"):
 def share(item_revision, user, notes=None):
     """Give a supplier a Released revision. Inserting checks create permission and the rest."""
     require_roles(*ROLES)
-    require_names(item_revision, *filter(None, [user]))
+    require_names(item_revision)
+    named(user)
     if frappe.db.get_value("PLM Item Revision", item_revision, "state") != "Released":
         frappe.throw(frappe._("Only a Released revision can be shared"))
     doc = frappe.new_doc("PLM Supplier Share")

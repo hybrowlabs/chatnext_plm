@@ -13,6 +13,8 @@ from html import escape
 import frappe
 from frappe import _
 
+from chatnext_plm.api.guard import require_names
+
 REVISION = "PLM Item Revision"
 BOM = "PLM BOM"
 DOCUMENT = "PLM Document"
@@ -146,6 +148,7 @@ def _sections(hook, doc):
 def _readable(doctype, name):
     if doctype not in DOCTYPES:
         frappe.throw(_("Not a PLM record"))
+    require_names(name)
     doc = frappe.get_doc(doctype, name)
     doc.check_permission("read")
     return doc

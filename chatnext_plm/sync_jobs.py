@@ -116,9 +116,9 @@ def retry_due_syncs():
 @frappe.whitelist(methods=["POST"])
 def retry_sync(doctype, name):
 	"""Manager action: queue a failed or never-synced release and run it in the background."""
+	require_names(doctype, name)
 	if doctype not in SYNCED_DOCTYPES:
 		frappe.throw(frappe._("Not a synced DocType"))
-	require_names(name)
 	frappe.has_permission(doctype, "write", name, throw=True)
 	row = frappe.db.get_value(doctype, name, ["sync_status", "state"], as_dict=True)
 	if not row:

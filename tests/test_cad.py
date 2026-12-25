@@ -280,6 +280,7 @@ class TestPreviewApi(unittest.TestCase):
         _forget_extensions()
         guard = types.ModuleType("chatnext_plm.api.guard")
         guard.require_roles = lambda *roles: None
+        guard.require_names = lambda *names: None
         package = importlib.import_module("chatnext_plm.integration")
         self.real_files = package.__dict__.get("cad_files")
         stubs = {"frappe": frappe, guard.__name__: guard}

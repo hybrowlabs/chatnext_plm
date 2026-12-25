@@ -262,6 +262,7 @@ def _current_document(name):
 @frappe.whitelist()
 def get_revision_history(part_number):
     """Revisions of a part, newest first (only those the caller may read)."""
+    require_names(part_number)
     rows = frappe.get_list(
         "PLM Item Revision", filters={"part_number": part_number},
         fields=["name", "revision", "title", "state", "released_on", "eco", "previous_revision"])
@@ -271,6 +272,7 @@ def get_revision_history(part_number):
 @frappe.whitelist()
 def compare_revisions(old, new):
     """Field and document-link differences between two revisions of one part."""
+    require_names(old, new)
     a = frappe.get_doc("PLM Item Revision", old)
     b = frappe.get_doc("PLM Item Revision", new)
     a.check_permission("read")
