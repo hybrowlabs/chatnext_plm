@@ -66,7 +66,8 @@ def run_one(doctype, name):
 		else:
 			made = frappe.db.get_value(doctype, name, TARGET_FIELDS[doctype])
 			extensions.after_sync(doctype, name, made)
-			target = made
+			# The link can outlive a force-deleted ERPNext record, and the log refuses a missing one.
+			target = made if made and frappe.db.exists(SYNCED_DOCTYPES[doctype], made) else None
 	except Exception as exc:
 		error = exc or "Sync failed"
 		frappe.db.rollback(save_point=SAVEPOINT)  # gate: ok - rolls back to the savepoint only
