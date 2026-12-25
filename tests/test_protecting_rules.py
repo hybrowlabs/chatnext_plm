@@ -2,9 +2,11 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """Rules that decide what a user may see or change, each at the edge where it could slip (#835)."""
 import datetime
+import sys
+import types
 import unittest
 
-from chatnext_plm.logic import eco_logic, eco_release
+from chatnext_plm.logic import eco_logic, eco_release, revision as revision_logic
 from tests.fake_frappe import FrappeTest, Row
 
 VIEWER, ENGINEER = "viewer@example.com", "engineer@example.com"
@@ -111,6 +113,10 @@ class TestChangeEdges(unittest.TestCase):
                 self.assertEqual(eco_logic.effectivity_errors(
                     {"effectivity_mode": mode, start: same, end: same}), [])
 
+    def test_a_letter_revision_follows_the_numbered_ones(self):
+        self.assertEqual(revision_logic.latest_revision(["9", "A", "10"]), "A")
+        self.assertEqual(revision_logic.latest_revision(["9", "10"]), "10")
+
     def test_a_change_without_items_has_an_empty_impact_key(self):
         self.assertEqual(eco_logic.impact_key(None), [])
 
@@ -135,6 +141,22 @@ class TestChangeEdges(unittest.TestCase):
 
 def revision(part, state, eco=None):
     return {"part_number": part, "state": state, "eco": eco}
+
+
+class TestShareRows(FrappeTest):
+    def test_a_controller_sees_every_share_and_a_supplier_their_own(self):
+        model, document = types.ModuleType("frappe.model"), types.ModuleType("frappe.model.document")
+        document.Document = Row
+        sys.modules.update({"frappe.model": model, "frappe.model.document": document})
+        shares = self.load("chatnext_plm.doctype.plm_supplier_share.plm_supplier_share")
+        self.frappe.db.escape = lambda value: "'%s'" % value
+        for roles, seen in ((["PLM Document Controller"], True), (["PLM Supplier"], False),
+                            (["PLM Supplier", "PLM Manager"], True)):
+            self.frappe.roles = roles
+            with self.subTest(roles):
+                self.assertIs(shares.has_permission({"user": "other@example.com"}), seen)
+                self.assertIs(shares.permission_query_conditions() == "", seen)
+                self.assertTrue(shares.has_permission({"user": self.frappe.session.user}))
 
 
 class TestReleasePlan(unittest.TestCase):
@@ -253,6 +275,27 @@ class TestErpnextGuards(FrappeTest):
         self.assertEqual(self.mailed, [])
         self.assertEqual(self.cancel("ERP-S", "S"), ["Failed", "Failed"])
         self.assertEqual(self.mailed, [["a"]])
+
+    def test_a_work_order_is_offered_the_bom_of_its_own_plant(self):
+        boms = self.frappe.tables["PLM BOM"]
+        boms[0].update(bom_type="Manufacturing", plant="North")
+        boms[1].update(erpnext_bom="ERP-M")
+        self.guards.work_order_warning(Row(bom_no="ERP-S"))
+        boms.append({"name": "N", "plant": "North", "state": "Released", "item_revision": "P-B",
+                     "erpnext_bom": "ERP-N"})
+        self.guards.work_order_warning(Row(bom_no="ERP-S"))
+        self.assertEqual([m.rsplit(" ", 1)[1] for m in self.shown], ["ERP-M.", "ERP-N."])
+
+    def test_a_bom_whose_plm_record_is_gone_keeps_the_default(self):
+        bom = Row(plm_bom="GONE", is_default=1)
+        self.guards.bom_refuse_default(bom)
+        self.assertEqual(bom.is_default, 1)
+
+    def test_an_item_cannot_be_linked_to_a_part_by_hand(self):
+        with self.assertRaises(self.frappe.ValidationError):
+            self.guards.item_validate(Row(
+                plm_item_revision="P-B", is_new=lambda: False, get_doc_before_save=lambda: Row(),
+                has_value_changed=lambda field: field == "plm_item_revision"))
 
     def test_a_new_item_may_carry_its_part(self):
         self.guards.item_validate(Row(
