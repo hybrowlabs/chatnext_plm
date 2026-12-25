@@ -1,6 +1,6 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
-"""The date arithmetic of the change schedule's Gantt chart."""
+"""The date arithmetic of the Gantt charts."""
 import json
 import os
 import shutil
@@ -28,15 +28,15 @@ def span(**row):
 @unittest.skipUnless(NODE, "node is not installed")
 class TestDates(unittest.TestCase):
     def test_an_open_change_runs_to_today(self):
-        self.assertEqual(span(submitted_on="2026-12-18 09:00:00"),
+        self.assertEqual(span(starts_on="2026-12-18 09:00:00"),
                          {"start": "2026-12-18", "end": "2026-12-24"})
 
     def test_a_change_ends_on_the_day_it_lands(self):
-        self.assertEqual(span(submitted_on="2026-12-08", lands_on="2027-01-04"),
+        self.assertEqual(span(starts_on="2026-12-08", lands_on="2027-01-04"),
                          {"start": "2026-12-08", "end": "2027-01-04"})
 
     def test_a_day_before_submission_still_gives_a_bar(self):
-        self.assertEqual(span(submitted_on="2026-12-10", lands_on="2026-12-01"),
+        self.assertEqual(span(starts_on="2026-12-10", lands_on="2026-12-01"),
                          {"start": "2026-12-01", "end": "2026-12-10"})
 
     def test_a_draft_without_dates_has_no_bar(self):
