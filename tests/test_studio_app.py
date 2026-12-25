@@ -75,6 +75,15 @@ def git(*args):
     return done.stdout if done.returncode == 0 else ""
 
 
+def page_script(path):
+    """The page's own script file, empty when it has none."""
+    path = path[:-len("json")] + "ts"
+    if not os.path.exists(path):
+        return ""
+    with open(path) as handle:
+        return handle.read()
+
+
 class TestPageStamps(unittest.TestCase):
     def stamp(self, record, on_disk=None):
         with tempfile.TemporaryDirectory() as root, mock.patch.object(studio_pages, "ROOT", root):
@@ -221,14 +230,27 @@ class TestStudioApp(unittest.TestCase):
         for relative, content in studio_pages.files().items():
             with open(os.path.join(ROOT, relative)) as handle:
                 self.assertEqual(handle.read(), content, "run scripts/build_studio.py")
-        scripted = [p for p in pages().values() if any("dialog.confirm(" in s for s in scripts(p))]
+        scripted = [path for path in pages() if page_script(path)]
         self.assertEqual(len(pages()) + len(scripted) + 2, len(studio_pages.files()))
 
     def test_no_browser_dialogs_and_every_dialog_has_its_page_script(self):
         for path, page in pages().items():
             found = " ".join(scripts(page))
             self.assertNotIn("window.confirm", found, path)
-            self.assertEqual("dialog.confirm(" in found, os.path.exists(path[:-len("json")] + "ts"), path)
+            self.assertEqual("dialog.confirm(" in found, "return { dialog }" in page_script(path), path)
+
+    def test_a_new_search_cancels_the_one_before_it(self):
+        searches = set()
+        for path, page in pages().items():
+            for resource in page["resources"]:
+                searched = "{{ search }}" in (resource.get("params") or "")
+                name = resource["resource_name"]
+                self.assertEqual(searched, "%s.abort()" % name in page_script(path), (path, name))
+                if searched:
+                    searches.add(resource["url"].split(".api.")[1])
+        self.assertEqual(searches, {
+            "viewer.search_parts", "engineer.search_parts", "engineer.search_components",
+            "doccontrol.search_released_parts"})
 
     def test_every_side_bar_icon_is_where_tailwind_reads(self):
         sources = ""
