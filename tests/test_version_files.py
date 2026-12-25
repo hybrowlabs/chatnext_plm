@@ -143,7 +143,8 @@ class TestEarlierVersions(FrappeTest):
             owner=user).validate_private_file_access()
 
     def test_reader_cannot_register_an_earlier_file_as_their_own(self):
-        spellings = (self.OLD, "https://site" + self.OLD, "https://site/private/files/./drawing-v1.pdf")
+        spellings = (self.OLD, "https://site" + self.OLD, "https://site/" + self.OLD, "//" + self.OLD,
+                     "https://site/private/files/./drawing-v1.pdf")
         for name in (None, "F9"):
             for url in spellings:
                 with self.subTest(name=name, url=url), self.assertRaises(self.frappe.PermissionError):

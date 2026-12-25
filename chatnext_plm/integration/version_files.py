@@ -62,8 +62,9 @@ class VersionFile:
         super().validate_private_file_access()
         if not self.get("file_url"):
             return
-        # Frappe stores a full address of this site without the site.
-        address = posixpath.normpath(self.get("file_url").removeprefix(frappe.utils.get_url()))
+        # Frappe stores a full address of this site without the site and with one leading slash.
+        path = self.get("file_url").removeprefix(frappe.utils.get_url())
+        address = posixpath.normpath("/" + path.lstrip("/"))
         filters = {"file_url": address, "is_private": 1}
         if not self.is_new():
             filters["name"] = ["!=", self.get("name")]
