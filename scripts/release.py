@@ -3,9 +3,10 @@
 """Decide whether a release is due and what its version is.
 
 A release is due when a push takes the number of pull requests merged since the last
-``v*`` tag to a new multiple of ``--every``. A release that fails, and so leaves no tag,
-is tried again ``--every`` pull requests later, not on every merge. Prints ``due``, ``count`` and ``version`` as ``key=value`` lines, the format of
-``$GITHUB_OUTPUT``. ``--write`` also sets ``__version__``.
+``v*`` tag to a new multiple of ``--every``. While there is no new tag, the next merges try
+again, ``TRIES`` in all, because a run can be lost or cancelled (#634). After that the next
+try is at the next multiple. Prints ``due``, ``count`` and ``version`` as ``key=value`` lines,
+the format of ``$GITHUB_OUTPUT``. ``--write`` also sets ``__version__``.
 """
 import argparse
 import pathlib
@@ -13,6 +14,7 @@ import re
 import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+TRIES = 3
 VERSION_FILE = "chatnext_plm/__init__.py"
 VERSION = re.compile(r'__version__ = "(\d+\.\d+\.\d+)"')
 # Gitea's merge commit, and the merge of one pull request into a batch branch.
@@ -54,7 +56,9 @@ def plan(every, root=ROOT):
     # The first parent is main as it was before this push; a root commit has none.
     parents = git("rev-list", "--parents", "-n", "1", "HEAD", root=root).split()[1:]
     before = merged_count(log_since(last, parents[0], root)) if parents else 0
-    return {"due": count // every > before // every, "count": count,
+    reached = count // every > before // every
+    again = count > before and count > every and count % every < TRIES
+    return {"due": reached or again, "count": count,
             "version": bump(current, log)}
 
 
