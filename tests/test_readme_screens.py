@@ -8,6 +8,7 @@ import re
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("readme_screens", ROOT / "scripts" / "readme_screens.py")
@@ -51,6 +52,17 @@ class TestReadmeScreens(unittest.TestCase):
 
     def test_screenshots_match_the_ui_or_say_they_are_older(self):
         self.assertEqual(problems(self.readme, self.manifest, screens.digest), [])
+
+    def test_a_release_with_an_older_picture_fails_the_check(self):
+        for text, stops in (("![a](a.png)\n", False), ("![a](a.png)\n\n%s\n" % OLDER, True)):
+            with tempfile.TemporaryDirectory() as folder:
+                readme = pathlib.Path(folder) / "README.md"
+                readme.write_text(text)
+                with mock.patch.object(screens, "README", readme):
+                    if stops:
+                        self.assertRaises(SystemExit, screens.main, ["--check"])
+                    else:
+                        screens.main(["--check"])
 
     def test_every_readme_screenshot_is_there(self):
         for image in self.manifest["screenshots"]:

@@ -9,6 +9,8 @@ the README's older-screen note under it.
 
 After a release, ``python3 scripts/readme_screens.py --release origin/release`` brings its pictures
 here. A screen that has changed since then gets the note.
+
+``--check`` fails while any picture has that note: a release must not carry one.
 """
 import hashlib
 import json
@@ -96,6 +98,10 @@ def take_release(ref, root=ROOT):
 def main(images):
     if images[:1] == ["--release"]:
         print("\n".join(take_release(images[1])))
+        return
+    if images == ["--check"]:
+        if OLDER in README.read_text():
+            sys.exit("The README has pictures of older screens. Retake them for the release.")
         return
     manifest = json.loads(MANIFEST.read_text())
     for image in images:
