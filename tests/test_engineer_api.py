@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """The reads and writes behind the design engineer screens."""
+import json
 import sys
 import types
 import unittest
@@ -116,6 +117,20 @@ class TestEngineerApi(FrappeTest):
         self.api.save_bom("P-B", [dict(line, qty=5)], quantity=10)
         kind, doc = self.frappe.written[1]
         self.assertEqual((kind, doc.quantity, [l.qty for l in doc.lines]), ("save", 10, [5]))
+
+    def test_a_wrongly_shaped_save_is_refused_and_writes_nothing(self):
+        self.frappe.parse_json = lambda value: json.loads(value) if isinstance(value, str) else value
+        self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B", "item_revision": "P-B", "lines": []}]
+        for call, wrong in ((lambda v: self.api.save_bom("P-B", v), ("{}", "null", "no", '["Q-A"]', {}, None)),
+                            (lambda v: self.api.save_part(v, name="P-B"), ("[]", "null", "no", [], None))):
+            for value in wrong:
+                with self.subTest(value=value), \
+                        self.assertRaisesRegex(self.frappe.ValidationError, "Expected a JSON"):
+                    call(value)
+        self.assertEqual(self.frappe.written, [])
+        self.api.save_bom("P-B", "[]")  # no lines clears the BOM
+        self.api.save_part('{"title": "New"}', name="P-B")
+        self.assertEqual([kind for kind, _ in self.frappe.written], ["save", "save"])
 
     def test_a_save_from_a_stale_screen_is_refused(self):
         line = {"component_type": "PLM Item Revision", "component": "Q-A", "qty": 2}
@@ -477,6 +492,18 @@ class TestEngineerApi(FrappeTest):
         self.assertEqual(options["types"], [{"label": "Change", "value": "Change"},
                                             {"label": "Deviation", "value": "Deviation"}])
         self.assertEqual(options["part"]["part_number"], "P")
+
+    def test_a_type_that_nobody_else_can_approve_says_so_and_comes_last(self):
+        self.frappe.session.user = "ann@x.com"
+        self.frappe.tables.update({
+            "PLM ECO Type Role": [{"parent": "Change", "parenttype": "PLM ECO Type", "role": "PLM Approver"},
+                                  {"parent": "Deviation", "parenttype": "PLM ECO Type", "role": "PLM Manager"}],
+            "Has Role": [{"role": role, "parent": user, "parenttype": "User"} for role, user in (
+                ("PLM Approver", "ann@x.com"), ("PLM Manager", "bo@x.com"))],
+            "User": [{"name": "ann@x.com", "enabled": 1}, {"name": "bo@x.com", "enabled": 1}]})
+        self.assertEqual(self.api.get_change_options("P-B")["types"], [
+            {"value": "Deviation", "label": "Deviation"},
+            {"value": "Change", "label": "Change (nobody else can approve it yet: PLM Approver)"}])
 
     def test_a_released_part_cannot_be_raised(self):
         self.assertFalse(self.api.get_change_options("P-A")["can_raise"])

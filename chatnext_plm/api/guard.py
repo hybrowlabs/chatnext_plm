@@ -62,6 +62,36 @@ def whole_number(value):
         frappe.throw(frappe._("Expected a whole number"))
 
 
+def parsed(value):
+    """The JSON of a request; None, which fits no expected shape, when it is not JSON."""
+    import frappe
+
+    try:
+        return frappe.parse_json(value)
+    except ValueError:
+        return None
+
+
+def json_object(value):
+    value = parsed(value)
+    if not isinstance(value, dict):
+        import frappe
+
+        frappe.throw(frappe._("Expected a JSON object"))
+    return value
+
+
+def json_list(value, kind):
+    """A list of dict or str. An object in its place could pass for an empty list."""
+    value = parsed(value)
+    if not isinstance(value, list) or not all(isinstance(entry, kind) for entry in value):
+        import frappe
+
+        frappe.throw(frappe._("Expected a JSON list of objects") if kind is dict
+                     else frappe._("Expected a JSON list of names"))
+    return value
+
+
 @contextmanager
 def readable_refusals():
     """Show the caller why a rule in logic/ refused.

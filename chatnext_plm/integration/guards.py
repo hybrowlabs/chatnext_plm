@@ -12,6 +12,8 @@ from chatnext_plm.logic import sync as plan
 from chatnext_plm.logic.sync_queue import MAX_ATTEMPTS
 
 SYNC_FLAG = "in_plm_sync"
+#: The Item that item_before_rename allowed to be merged into the one with the part number.
+MERGE_FLAG = "plm_merging_item"
 
 
 def item_validate(doc, method=None):
@@ -35,15 +37,21 @@ def version_before_insert(doc, method=None):
 def item_on_trash(doc, method=None):
     if frappe.flags.get(SYNC_FLAG):
         return  # sample data is being removed (chatnext_plm.samples)
+    if doc.get("name") and doc.get("name") == frappe.flags.get(MERGE_FLAG):
+        return  # a merge deletes the Item after its links have moved
     errors = plan.guard_item_delete(bool(doc.get("plm_item_revision")))
     if errors:
         frappe.throw(_(errors[0]), title=_("Controlled by PLM"))
 
 
 def item_before_rename(doc, method=None, old=None, new=None, merge=False):
-    errors = plan.guard_item_rename(bool(doc.get("plm_item_revision")))
+    revision = doc.get("plm_item_revision")
+    part_number = revision and (frappe.db.get_value("PLM Item Revision", revision, "part_number") or revision)
+    errors = plan.guard_item_rename(part_number, new)
     if errors:
         frappe.throw(_(errors[0]), title=_("Controlled by PLM"))
+    if merge:
+        frappe.flags[MERGE_FLAG] = old
 
 
 def work_order_warning(doc, method=None):
