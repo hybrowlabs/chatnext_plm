@@ -51,11 +51,12 @@ def run_release_batch(items=(), boms=(), obsolete=()):
     from chatnext_plm import sync_jobs
 
     frappe.set_user("Administrator")
-    # Sample data can be removed while this waits in the queue.
-    items, boms, obsolete = _existing(REVISION, items), _existing(BOM, boms), _existing(REVISION, obsolete)
+    # Sample data can be removed while this waits in the queue, or while it runs.
+    items, obsolete = _existing(REVISION, items), _existing(REVISION, obsolete)
     # A variant's Item needs its template's Item; the sort is stable otherwise.
     for name in sorted(items, key=lambda n: bool(frappe.db.get_value(REVISION, n, "variant_of"))):
         sync_jobs.run_one(REVISION, name)
+    boms = _existing(BOM, boms)
     if boms:
         docs = [frappe.get_doc(BOM, n).as_dict() for n in boms]
         try:
