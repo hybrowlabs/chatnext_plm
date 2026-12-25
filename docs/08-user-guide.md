@@ -421,7 +421,7 @@ Open the reports in the desk.
 | **PLM ECO History** | The history of the change orders, for an audit. |
 | **PLM Superseded BOM Work Orders** | The open Work Orders on an obsolete BOM, or on a BOM of a replaced revision. This needs an ERPNext role that can read Work Orders. |
 | **PLM Superseded Components** | The released assemblies that use an obsolete component, with the current revision. |
-| **PLM Outdated Supplier Shares** | The suppliers who have an earlier revision and not the current one. |
+| **PLM Outdated Supplier Shares** | The suppliers who have an earlier revision and not the current one. It leaves out users who are disabled or no longer have the PLM Supplier role. |
 
 ## ERPNext sync problems
 

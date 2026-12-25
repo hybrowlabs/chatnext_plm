@@ -20,6 +20,9 @@ class TestOutdatedShares(FrappeTest):
             revision("P", "A", "Obsolete", "2026-01-01"), revision("P", "B", "Obsolete", "2026-01-02"),
             revision("P", "C", "Released", "2026-01-03"), revision("P", "D", "Draft", None),
             revision("Q", "A", "Obsolete", "2026-01-01")]
+        self.frappe.tables["Has Role"] = [
+            {"role": "PLM Supplier", "parenttype": "User", "parent": u} for u in ("a", "b")]
+        self.frappe.tables["User"] = [{"name": u, "enabled": 1} for u in ("a", "b", "c")]
 
     def rows(self, *shares):
         self.frappe.tables["PLM Supplier Share"] = [
@@ -36,6 +39,11 @@ class TestOutdatedShares(FrappeTest):
 
     def test_leaves_out_parts_with_nothing_released(self):
         self.assertEqual(self.rows(("a", "Q-A", 1)), [])
+
+    def test_leaves_out_users_who_are_disabled_or_lost_the_role(self):
+        self.frappe.tables["User"][0]["enabled"] = 0
+        self.assertEqual(self.rows(("a", "P-A", 1), ("b", "P-A", 0), ("c", "P-A", 0)),
+                         [("b", "P-A", "P-C", 0)])
 
     def test_no_shares(self):
         self.assertEqual(self.rows(), [])

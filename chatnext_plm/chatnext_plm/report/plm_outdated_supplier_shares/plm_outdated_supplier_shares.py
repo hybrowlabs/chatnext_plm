@@ -3,6 +3,7 @@
 """Suppliers who were given an earlier revision and not the current one."""
 import frappe
 
+from chatnext_plm.chatnext_plm.notifications import active_suppliers
 from chatnext_plm.logic import open_work
 
 COLUMNS = (
@@ -18,8 +19,10 @@ COLUMNS = (
 
 def execute(filters=None):
     columns = [dict(fieldname=f, label=l, fieldtype=t, options=o, width=w) for f, l, t, o, w in COLUMNS]
-    shares = frappe.get_list(
+    active = active_suppliers()
+    shares = [s for s in frappe.get_list(
         "PLM Supplier Share", fields=["user", "item_revision", "acknowledged"], limit_page_length=0)
+        if s["user"] in active]
     shared = sorted({s["item_revision"] for s in shares})
     parts = frappe.get_all(
         "PLM Item Revision", filters={"name": ["in", shared or [""]]}, pluck="part_number")
