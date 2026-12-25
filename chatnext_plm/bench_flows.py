@@ -81,11 +81,8 @@ def _submitted_change():
     from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
 
     old = _release_part(_part("Gate changed part"))
-    eco_type = frappe.get_doc({"doctype": "PLM ECO Type", "type_name": "Gate change",
-                               "requires_impact_analysis": 0, "auto_release": 0,
-                               "approver_roles": [{"role": "PLM Approver"}]}).insert()
     eco = frappe.get_doc({
-        "doctype": "PLM ECO", "title": CHANGE, "eco_type": eco_type.name, "reason": "Bench check",
+        "doctype": "PLM ECO", "title": CHANGE, "eco_type": "Design Change", "reason": "Bench check",
         "affected_items": [{"item_revision_from": old.name,
                             "item_revision_to": new_revision(old.name),
                             "disposition_of_stock": "Use as is"}]}).insert()

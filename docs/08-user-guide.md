@@ -21,7 +21,8 @@ Frappe Studio, so you do not install a separate Studio app.
 1. Get the app: `bench get-app https://github.com/hybrowlabs/chatnext_plm`
 2. Install it: `bench --site <site> install-app chatnext_plm`
 3. Give each user a PLM role. [Work by role](#work-by-role) lists them.
-4. Open **PLM Settings** in the desk and check the values in the table.
+4. [Choose the change types](#choose-the-change-types). Nobody can submit a change order without one.
+5. Open **PLM Settings** in the desk and check the values in the table.
 
 If an install fails part way, update the app and run step 2 again. Do not run `bench migrate` first:
 on a half-installed site it deletes the DocTypes of the app. A new install restores them.
@@ -33,6 +34,29 @@ on a half-installed site it deletes the DocTypes of the app. A new install resto
 | **Approval Reminder After (days)** | When the reminder for a waiting approval starts. 0 turns it off. |
 | **Sync Released Records to ERPNext** | Sends released parts and BOMs to ERPNext. |
 | **Scrap Sync Mode** | *Adjust Qty* adds the scrap to the quantities in ERPNext. A unit that must be a whole number rounds up. |
+
+### Choose the change types
+
+Installing or updating the app adds no change types. A setup profile creates them:
+
+| Profile | Change types | Who approves |
+| --- | --- | --- |
+| Small team | Design Change | PLM Manager |
+| Standard | Design Change, Document Only | PLM Approver |
+| Regulated | Design Change, Document Only, Quality | PLM Approver and PLM Quality Manager |
+
+Design Change and Quality need an impact analysis. A PLM Manager releases each approved change; none
+releases on its own. Nobody can approve their own change, so you need at least two people.
+
+To apply a profile, run this on the server:
+
+    bench --site <site> execute chatnext_plm.api.profiles.apply_profile --kwargs '{"profile": "standard"}'
+
+A PLM Administrator or a System Manager can also call the method `chatnext_plm.api.profiles.apply_profile` with
+`profile` (`small_team`, `standard` or `regulated`) and, if you want your own part numbers, `part_number_series`.
+
+You can apply a profile again, or a different one later. It adds only the types that are missing and never
+changes a type you already have. You can also create or edit a **PLM ECO Type** by hand.
 
 ### Bring in existing ERPNext Items
 
@@ -455,6 +479,10 @@ A daily check compares PLM with ERPNext. It finds these differences:
 
 It also finds BOM lines whose unit had no conversion when the BOM was made, so that ERPNext counts the wrong stock
 quantity. To correct one, add the conversion to the ERPNext Item, cancel the ERPNext BOM and retry.
+
+When a sub-assembly gets a new BOM, the ERPNext BOMs above it move to the new one, also if those assemblies have no
+new revision. Work Orders that are already open keep their materials. The check also finds ERPNext BOMs that still use
+a replaced BOM. Retry the sync of the sub-assembly's BOM to move them.
 
 A retry cannot change a submitted ERPNext BOM. A BOM with a difference stays **Failed** until you correct
 the marks in ERPNext. You can also cancel the ERPNext BOM and retry, which creates it again.

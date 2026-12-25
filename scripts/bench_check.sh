@@ -68,12 +68,16 @@ bench build --app chatnext_plm
 for bundle in cad_3d.bundle.js cad_dxf.bundle.js; do
     grep -q "$bundle" sites/assets/assets.json || { echo "$bundle was not built" >&2; exit 1; }
 done
+site execute chatnext_plm.bench_check.setup_profile
 site execute chatnext_plm.demo.synthetic.generate_demo_data
 site execute chatnext_plm.demo.synthetic.generate_demo_data
 site execute chatnext_plm.bench_check.records
 site execute chatnext_plm.bench_check.release
 bench worker --queue default --burst
 site execute chatnext_plm.bench_check.synced
+site execute chatnext_plm.bench_check.replace_sub_assembly
+bench worker --queue default --burst
+site execute chatnext_plm.bench_check.sub_assembly_replaced
 site execute chatnext_plm.bench_check.cad_preview
 NOTE=" (browser check skipped)"
 if [ "${BROWSER_CHECKS:-}" = 1 ]; then

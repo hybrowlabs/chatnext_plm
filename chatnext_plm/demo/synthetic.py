@@ -14,6 +14,7 @@ import random
 
 from chatnext_plm.logic.bom_types import bom_name
 from chatnext_plm.logic.revision import make_name, next_revision
+from chatnext_plm.logic.setup_profiles import eco_types
 
 USERS = {
     "engineer": "eng.synthetic@example.com",
@@ -30,16 +31,9 @@ def build_dataset(seed: int = 1, assemblies: int = 3, parts_per_assembly: int = 
     """Return ``{doctype: [record, ...]}``; same seed gives identical output."""
     rng = random.Random(seed)
     data: dict[str, list] = {
-        "PLM ECO Type": [], "PLM Item Revision": [], "PLM BOM": [],
+        "PLM ECO Type": eco_types("standard"), "PLM Item Revision": [], "PLM BOM": [],
         "PLM Document": [], "PLM ECO": [],
     }
-    data["PLM ECO Type"].append({
-        "name": "Design Change", "approver_roles": ["PLM Approver"],
-        "requires_impact_analysis": 1, "auto_release": 0})
-    data["PLM ECO Type"].append({
-        "name": "Document Only", "approver_roles": ["PLM Approver"],
-        "requires_impact_analysis": 0, "auto_release": 1})
-
     counter = 0
 
     def new_part(title_hint=None):
@@ -104,8 +98,6 @@ def load(frappe, data: dict | None = None) -> dict:
         for rec in data.get(doctype, []):
             rec = dict(rec, doctype=doctype)
             if doctype == "PLM ECO Type":
-                rec["type_name"] = rec.pop("name")
-                rec["approver_roles"] = [{"role": r} for r in rec["approver_roles"]]
                 existing = frappe.db.exists(doctype, rec["type_name"])
             elif doctype in NATURAL_KEYS:
                 key = NATURAL_KEYS[doctype]

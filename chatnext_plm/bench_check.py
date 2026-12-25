@@ -75,6 +75,18 @@ def setup_site():
     _expect(frappe.is_setup_complete(), "The setup wizard did not complete; see the Error Log")
 
 
+def setup_profile():
+    """A profile adds the change types once; the demo data and the flows then use them."""
+    _throwaway_only()
+    from chatnext_plm.api.profiles import apply_profile
+
+    apply_profile("standard", "PN-.#####")
+    again = apply_profile("standard")
+    _expect(again == {"created": [], "kept": ["Design Change", "Document Only"]},
+            "Applying a setup profile twice gave %s" % again)
+    frappe.db.commit()
+
+
 def _part(title):
     return frappe.get_doc({"doctype": "PLM Item Revision", "title": title, "stock_uom": "Nos",
                            "item_group": "Products"}).insert()
@@ -123,13 +135,18 @@ def release():
     """Release a part and its BOM as a user would; the sync jobs go to the queue."""
     _throwaway_only()
     part, assembly = _release_part(_part("Gate component")), _release_part(_part("Gate assembly"))
-    bom = frappe.get_doc({"doctype": "PLM BOM", "item_revision": assembly.name, "lines": [
-        {"component_type": "PLM Item Revision", "component": part.name, "qty": 3,
+    _release_bom(assembly.name, part.name)
+    frappe.db.commit()
+
+
+def _release_bom(revision, component):
+    bom = frappe.get_doc({"doctype": "PLM BOM", "item_revision": revision, "lines": [
+        {"component_type": "PLM Item Revision", "component": component, "qty": 3,
          "uom": "Nos"}]}).insert()
     for state in ("In Review", "Released"):
         bom.state = state
         bom.save()
-    frappe.db.commit()
+    return bom.name
 
 
 def _named(doctype, **filters):
@@ -174,6 +191,43 @@ def synced():
     triggers.run_release_batch(items=[part, assembly], boms=[bom])
     frappe.db.commit()
     _expect(_synced_bom(records, wait=0) == created, "A repeated sync replaced the ERPNext BOM")
+
+
+def replace_sub_assembly():
+    """Build a top assembly in ERPNext, then release its sub-assembly's next revision."""
+    _throwaway_only()
+    from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+    from chatnext_plm.integration import triggers
+
+    old_part, new_part, sub, top = [
+        _release_part(_part("Gate " + title)).name
+        for title in ("old screw", "new screw", "sub-assembly", "top assembly")]
+    boms = [_release_bom(sub, old_part), _release_bom(top, sub)]
+    triggers.run_release_batch(items=[old_part, new_part, sub, top], boms=boms)
+    _expect(_exploded_parts() == [frappe.db.get_value("PLM Item Revision", old_part, "erpnext_item")],
+            "The top assembly does not start with the old screw")
+    revised = _release_part(frappe.get_doc("PLM Item Revision", new_revision(sub)))
+    _release_bom(revised.name, new_part)
+    frappe.db.commit()
+
+
+def _exploded_parts():
+    """What a Work Order for all levels of the top assembly asks for."""
+    top = _named("PLM Item Revision", title="Gate top assembly")
+    bom = frappe.db.get_value("PLM BOM", {"item_revision": top}, "erpnext_bom")
+    _expect(bom, "The top assembly has no ERPNext BOM")
+    return frappe.get_all("BOM Explosion Item", filters={"parent": bom}, pluck="item_code")
+
+
+def sub_assembly_replaced():
+    """The queued jobs moved the top assembly to the sub-assembly's new BOM."""
+    _throwaway_only()
+    new_part = _named("PLM Item Revision", title="Gate new screw")
+    wanted, end = [frappe.db.get_value("PLM Item Revision", new_part, "erpnext_item")], time.monotonic() + 60
+    while _exploded_parts() != wanted and time.monotonic() < end:
+        time.sleep(2)
+        frappe.db.rollback()  # a new snapshot, to see what a running worker committed
+    _expect(_exploded_parts() == wanted, "ERPNext still builds the top assembly from %s" % _exploded_parts())
 
 
 def _check_in_model(title, content, file_name="gate.stl"):

@@ -186,3 +186,69 @@ class TestSyncService(FrappeTest):
         self.service.sync_bom("B1")
         old = self.store["BOM"][0]
         self.assertEqual((old["is_default"], old["is_active"]), (0, 0))
+
+    def release_over_an_old_bom(self, **parent_line):
+        self.service.sync_item_revision("FG-A")
+        self.store[BOM].append({"name": "B0", "item_revision": "FG-0", "state": "Obsolete"})
+        self.store["BOM"].append({"name": "OLD", "item": "FG", "is_default": 1, "is_active": 1,
+                                  "docstatus": 1, "plm_bom": "B0"})
+        self.store["BOM Item"] = [dict({"parent": "TOP", "parenttype": "BOM", "item_code": "FG",
+                                        "bom_no": "OLD", "docstatus": 1}, **parent_line)]
+        self.store["BOM Update Log"] = []
+        self.frappe.db.savepoint = self.frappe.db.rollback = lambda *a, **k: None
+        return self.service.sync_bom("B1")
+
+    def replacements(self):
+        return [(d["update_type"], d["current_bom"], d["new_bom"], d["docstatus"])
+                for d in self.store["BOM Update Log"]]
+
+    def test_the_boms_above_move_to_the_new_bom(self):
+        self.assertEqual(self.release_over_an_old_bom()["action"], "create")
+        new = self.store[BOM][0]["erpnext_bom"]
+        self.assertEqual(self.replacements(), [("Replace BOM", "OLD", new, 1)])
+        self.assertEqual(self.status(BOM, "B1").sync_status, "Synced")
+
+    def test_nothing_is_replaced_when_no_submitted_bom_uses_the_old_one(self):
+        for line in ({"bom_no": None}, {"docstatus": 2}, {"parenttype": "Other"}):
+            with self.subTest(line):
+                self.setUp()
+                self.release_over_an_old_bom(**line)
+                self.assertEqual(self.replacements(), [])
+
+    def test_a_bom_of_another_plant_or_made_by_hand_is_left_in_use(self):
+        for field, value in (("plant", "Pune"), ("plm_bom", None)):
+            with self.subTest(field):
+                self.setUp()
+                self.release_over_an_old_bom(bom_no="OTHER")
+                self.store[BOM].append({"name": "B9", "plant": "Pune"})
+                self.store["BOM"].append(
+                    {"name": "OTHER", "item": "FG", "docstatus": 1, "plm_bom": "B9" if value else None})
+                self.service.sync_bom("B1")
+                self.assertEqual(self.replacements(), [])
+
+    def test_a_retry_moves_the_boms_that_an_earlier_sync_left(self):
+        self.release_over_an_old_bom(bom_no=None)
+        self.store["BOM Item"][0]["bom_no"] = "OLD"
+        self.assertEqual(self.service.sync_bom("B1")["action"], "noop")
+        self.assertEqual(len(self.replacements()), 1)
+
+    def test_a_bom_that_is_not_the_default_replaces_nothing(self):
+        self.release_over_an_old_bom(bom_no=None)
+        self.store["BOM Item"][0]["bom_no"] = "OLD"
+        self.store["BOM"][-1]["is_default"] = 0
+        self.service.sync_bom("B1")
+        self.assertEqual(self.replacements(), [])
+
+    def test_a_refused_replacement_keeps_the_new_bom_and_is_reported(self):
+        def refuse(record, **kwargs):
+            if record["doctype"] == "BOM Update Log":
+                raise self.frappe.ValidationError("Amend <b>TOP</b>")
+            return insert(record, **kwargs)
+        insert, self.frappe.utils.strip_html = Record.insert, lambda text: text.replace("<b>", "").replace("</b>", "")
+        with mock.patch.object(Record, "insert", refuse):
+            result = self.release_over_an_old_bom()
+        self.assertEqual(result["action"], "blocked")
+        status = self.status(BOM, "B1")
+        self.assertEqual(status.sync_status, "Failed")
+        self.assertIn("replaced BOM OLD: Amend TOP", status.sync_error)
+        self.assertTrue(self.store[BOM][0]["erpnext_bom"])
