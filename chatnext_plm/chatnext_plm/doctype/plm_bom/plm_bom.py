@@ -18,6 +18,9 @@ from chatnext_plm.logic import revision as revision_logic
 HEADER_FIELDS = ("effective_from", "effective_to", "serial_from", "serial_to", "lot_from", "lot_to",
 				 "source_bom", "source_bom_modified", "bom_metadata_json")
 
+#: Explode shows whole levels up to this many rows.
+MAX_EXPLODE_ROWS = 5000
+
 
 class PLMBOM(Document):
 	"""Engineering/manufacturing BOM for one item revision."""
@@ -255,4 +258,7 @@ def explode(name, qty=1):
 	"""Multi-level explosion of a PLM BOM (permission checked)."""
 	doc = frappe.get_doc("PLM BOM", name)
 	doc.check_permission("read")
-	return bom_data.explode(doc, qty)
+	rows, note = bom_data.explode(doc, MAX_EXPLODE_ROWS, qty)
+	if note:
+		frappe.msgprint(note)
+	return rows

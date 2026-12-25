@@ -20,6 +20,8 @@ UNFINISHED = tuple(s for s in eco_logic.STATES
 PART_FIELDS = ("title", "description", "item_group", "stock_uom", "part_class", "class_attributes",
                "lifecycle_phase", "iteration", "source_type", "company", "mass_kg", "material_spec",
                "finish", "metadata_json")
+# What the page can show in one table without slowing the browser down.
+MAX_LEVEL_ROWS = 500
 NEW_PART_FIELDS = ("part_number", "revision_scheme")
 
 
@@ -255,16 +257,20 @@ def get_bom(item_revision):
 
 @frappe.whitelist()
 def get_bom_levels(item_revision=""):
-    """Every level of the revision's BOM, with total quantities for one unit; none if left out."""
+    """Every level of the revision's BOM, with total quantities for one unit; none if left out.
+
+    Where the list would be too long, `note` says at which level it stops.
+    """
     require_roles(*READERS)
     if not item_revision:
-        return []
+        return {"rows": [], "note": ""}
     _read("PLM Item Revision", item_revision)
     name = _bom_of(item_revision)
-    rows = bom_data.explode(_read("PLM BOM", name)) if name else []
+    rows, note = bom_data.explode(_read("PLM BOM", name), MAX_LEVEL_ROWS) if name else ([], "")
     titles = bom_data.component_titles(rows)
-    return [dict(row, key=str(i), title=titles.get(row["component"]), qty=round(row["qty"], 6))
-            for i, row in enumerate(rows)]
+    return {"note": note, "rows": [
+        dict(row, key=str(i), title=titles.get(row["component"]), qty=round(row["qty"], 6))
+        for i, row in enumerate(rows)]}
 
 
 @frappe.whitelist()

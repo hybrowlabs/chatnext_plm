@@ -84,6 +84,11 @@ class TestAllLevels(unittest.TestCase):
         self.assertEqual(method, "chatnext_plm.api.engineer.get_bom_levels")
         self.assertIn("all_levels ? route.params.name : ''", str(params))
 
+    def test_the_dialog_says_where_a_long_list_stops(self):
+        note, = [b for b in blocks(self.page) if b["componentName"] == "Alert"
+                 and b["componentProps"].get("description") == "{{ levels.data?.note }}"]
+        self.assertEqual(note["visibilityCondition"], "levels.data?.note")
+
 
 class TestBuiltInControls(unittest.TestCase):
     def setUp(self):
