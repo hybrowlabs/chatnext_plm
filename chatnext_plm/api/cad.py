@@ -82,7 +82,7 @@ def _version(document, version):
     doc.check_permission("read")
     try:
         wanted = int(version) if version else int(doc.version or 0)
-    except ValueError:
+    except (TypeError, ValueError):
         frappe.throw(_("The document has no such version."))
     if wanted != int(doc.version or 0):
         doc.check_permission("write")
