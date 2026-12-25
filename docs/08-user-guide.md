@@ -77,7 +77,8 @@ reason. Correct the record in ERPNext. It stays in the preview until then.
 ### Sample data
 
 A PLM Administrator or a System Manager can fill a site with sample records, to try PLM on. Every
-sample number starts with `SAMPLE-`, so your own number series stay as they are.
+sample number starts with `SAMPLE-`, so your own number series stay as they are. The pages of a sample part,
+BOM, document and change show the badge **Sample**.
 
 1. Open **PLM Settings** and choose **Load** in the **Sample Data** menu. The question also tells you if the site
    already has parts of your own.
