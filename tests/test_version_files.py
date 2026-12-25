@@ -64,5 +64,67 @@ class TestVersionFiles(FrappeTest):
             "on_trash": "chatnext_plm.integration.version_files.on_trash"})
 
 
+class CoreFile(File):
+    """Stands in for Frappe's File, whose own rule allows everyone who can read the document."""
+
+    def is_downloadable(self):
+        return True
+
+
+class TestEarlierVersions(FrappeTest):
+    OLD = "/private/files/drawing-v1.pdf"
+
+    def setUp(self):
+        super().setUp()
+        sys.modules.pop("chatnext_plm.integration.version_files", None)
+        self.files = self.load("integration.version_files")
+        self.frappe.tables["PLM Document"] = [{"name": "DOC-1", "file": URL}]
+        self.frappe.tables["PLM Document Version"] = [
+            {"name": "v1", "parent": "DOC-1", "parenttype": "PLM Document", "file": self.OLD},
+            {"name": "v2", "parent": "DOC-1", "parenttype": "PLM Document", "file": URL}]
+        self.writers = {"engineer@example.com"}
+        self.frappe.has_permission = lambda doctype, ptype="read", doc=None, user=None, **k: (
+            (doctype, ptype, doc) == ("PLM Document", "write", "DOC-1") and user in self.writers)
+
+    def allowed(self, user, **values):
+        self.frappe.session.user = user
+        file = type("Extended", (self.files.VersionFile, CoreFile), {})(
+            **dict({"file_url": self.OLD, "owner": "engineer@example.com"}, **values))
+        by_hook = self.files.has_permission(file, "read", user)
+        self.assertEqual(file.is_downloadable(), by_hook)
+        return by_hook
+
+    def test_reader_gets_only_the_current_file(self):
+        self.assertFalse(self.allowed("viewer@example.com"))
+        self.assertTrue(self.allowed("viewer@example.com", file_url=URL))
+
+    def test_people_who_may_change_the_document_get_earlier_files(self):
+        self.assertTrue(self.allowed("engineer@example.com", owner="other@example.com"))
+
+    def test_uploader_keeps_the_file(self):
+        self.assertTrue(self.allowed("viewer@example.com", owner="viewer@example.com"))
+
+    def test_other_attachments_follow_frappe(self):
+        self.assertTrue(self.allowed("viewer@example.com", file_url="/private/files/notes.txt"))
+        self.assertTrue(self.allowed("viewer@example.com", attached_to_doctype="PLM Item Revision",
+                                     attached_to_name="REV-1"))
+
+    def test_the_rule_never_widens_access(self):
+        class Refused(CoreFile):
+            def is_downloadable(self):
+                return False
+
+        file = type("Extended", (self.files.VersionFile, Refused), {})(owner="engineer@example.com")
+        self.frappe.session.user = "engineer@example.com"
+        self.assertFalse(file.is_downloadable())
+
+    def test_hooks_cover_reads_and_downloads(self):
+        from chatnext_plm import hooks
+
+        module = "chatnext_plm.integration.version_files."
+        self.assertEqual(hooks.has_permission["File"], module + "has_permission")
+        self.assertEqual(hooks.extend_doctype_class["File"], [module + "VersionFile"])
+
+
 if __name__ == "__main__":
     unittest.main()

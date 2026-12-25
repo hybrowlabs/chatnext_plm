@@ -1,7 +1,8 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 
-"""Guards for the files behind document versions: usable at check-in, unchanged afterwards.
+"""Guards for the files behind document versions: usable at check-in, unchanged afterwards,
+and earlier ones only for people who may change the document.
 
 PLM Document is not submittable, so Frappe's own protection of attached files
 does not apply to it.
@@ -30,6 +31,30 @@ def _attached_to_holder(file_doc, holders):
 
 def _refuse():
     frappe.throw(_("This file is a version of a controlled document and cannot be changed or removed."))
+
+
+def has_permission(doc, ptype=None, user=None):
+    """Refuse an earlier version's file without write access to its document, as ``api.cad`` does.
+
+    Uploaders keep their own files, as everywhere in Frappe.
+    """
+    user = user or frappe.session.user
+    document, file_url = doc.get("attached_to_name"), doc.get("file_url")
+    if doc.get("attached_to_doctype") != "PLM Document" or not document or doc.get("owner") == user:
+        return True
+    if file_url == frappe.db.get_value("PLM Document", document, "file"):
+        return True
+    if not frappe.get_all("PLM Document Version", limit=1, pluck="name", filters={
+            "parent": document, "parenttype": "PLM Document", "file": file_url}):
+        return True
+    return bool(frappe.has_permission("PLM Document", "write", doc=document, user=user))
+
+
+class VersionFile:
+    """Extends File: a download asks Frappe's own rule only, not the ``has_permission`` hooks."""
+
+    def is_downloadable(self):
+        return super().is_downloadable() and has_permission(self, "read")
 
 
 def check_usable(document, file_url):
