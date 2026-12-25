@@ -190,6 +190,8 @@ class TestManagerApi(ECOControllerCase):
             # Saved again lately, for another reason than its release.
             {"name": "touched", "state": "Released", "released_on": long_ago, "modified": recent},
             {"name": "new", "state": "Released", "released_on": recent, "modified": recent},
+            {"name": "late", "state": "Released", "effective_date": "2025-09-01",
+             "released_on": recent, "modified": recent},
             {"name": "later", "state": "Released", "effective_date": "2026-03-01",
              "modified": long_ago},
             {"name": "refused", "state": "Rejected", "modified": recent},
@@ -200,10 +202,10 @@ class TestManagerApi(ECOControllerCase):
         def shown(*days):
             return [e["name"] for e in self.api.get_schedule(*days)]
 
-        near = ["open", "draft", "new", "later", "refused"]
+        near = ["open", "draft", "new", "late", "later", "refused"]
         self.assertEqual(shown(), near)
         # The page sends the period as text.
-        self.assertEqual(shown("365"), ["open", "draft", "old", "touched", "new", "later", "refused"])
+        self.assertEqual(shown("365"), ["open", "draft", "old", "touched", *near[2:]])
         self.assertEqual(shown("0"), shown("365"))
         self.assertEqual(shown("5"), ["open", "draft", "later"])
 

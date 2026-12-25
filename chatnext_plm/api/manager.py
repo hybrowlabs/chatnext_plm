@@ -365,12 +365,14 @@ def get_schedule(days=SCHEDULE_DAYS):
         return _dated_changes(wanted)
     since = str(today_date() - datetime.timedelta(days=days))
     # A change is saved when it is decided or released, so ``modified`` misses none of them; it
-    # also moves for other reasons, so the date the change landed on has the last word.
+    # also moves for other reasons, so the dates of the change have the last word: the one it
+    # landed on, or its release if that came after its effective date.
     changes = _dated_changes(wanted, or_filters={
         "state": ["in", UNDECIDED_STATES], "modified": [">=", since],
         "effective_date": [">=", since]})
     return [c for c in changes
-            if c["state"] in UNDECIDED_STATES or (c["lands_on"] or "") >= since]
+            if c["state"] in UNDECIDED_STATES or (c["lands_on"] or "") >= since
+            or str(c.get("released_on") or "") >= since]
 
 
 @frappe.whitelist()
