@@ -889,10 +889,13 @@ AT_STEP = "(at || route.query.step || setup.data?.step)"
 CHOSEN = "(chosen || setup.data?.profiles.find((p) => p.applied)?.key)"
 
 
-def _to_step(key):
-    """Script showing a setup step, and remembering it for the next visit."""
-    return ("at.value = '%s'; call('%ssetup.save_step', {step: '%s'})"
-            ".catch((e) => %s)" % (key, API, key, FAILED))
+def _to_step(key=None):
+    """Script showing a setup step, by default the one of the row, and remembering it for the next visit."""
+    step = "'%s'" % key if key else "dataItem.key"
+    # The address can name an earlier step, and a reload would go back to that one.
+    return ("at.value = %s; window.history.replaceState(window.history.state, '', "
+            "window.location.pathname + '?step=' + at.value); "
+            "call('%ssetup.save_step', {step: at.value}).catch((e) => %s)" % (step, API, FAILED))
 
 
 APPLY_PROFILE = (
@@ -1621,9 +1624,7 @@ class _Page:
             [("Step", "24rem", [_cell("strong", "{{ dataItem.label }}"), _cell("text", "{{ dataItem.note }}")]),
              ("Result", "6rem", [_cell("badge", "{{ dataItem.done ? 'Done' : 'Not done' }}",
                                        "{{ dataItem.done ? 'green' : 'gray' }}")]),
-             ("Action", "5rem", [_cell(
-                 "link", "Open", "at.value = dataItem.key; call('%ssetup.save_step', {step: dataItem.key})"
-                 ".catch((e) => %s)" % (API, FAILED))])],
+             ("Action", "5rem", [_cell("link", "Open", _to_step())])],
             "No steps"), key="key")
         return [self.table(steps)]
 
