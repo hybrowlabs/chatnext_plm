@@ -261,6 +261,20 @@ class TestECOGuards(unittest.TestCase):
             self.assertEqual(len(doc.approvals), 1)
             self.assertIn(("Draft", doc.state), allowed)
 
+    def test_a_change_type_without_approver_roles_cannot_be_submitted(self):
+        doc = self._eco("Draft", approvers=())
+        doc.state = "In Approval"
+        with self.assertRaisesRegex(_Throw, "has no approver roles"):
+            doc.validate()
+
+    def test_a_decision_needs_the_recorded_approvals_behind_it(self):
+        self.frappe.flags["plm_approvals_by_server"] = True
+        for state in ("Approved", "Rejected"):
+            doc = self._eco()
+            doc.state = state
+            with self.assertRaisesRegex(_Throw, "do not support this decision"):
+                doc.validate()
+
     def test_the_stored_impact_cannot_be_written_by_a_save(self):
         doc = self._eco()
         doc.impact_json = "made up"

@@ -54,6 +54,11 @@ class TestAdminApi(FrappeTest):
             self.api.retry_sync("PLM BOM", {"name": ["like", "%"]})
         self.assertEqual(self.bom["sync_status"], "Failed")
 
+    def test_retry_takes_only_records_that_are_synced(self):
+        with self.assertRaisesRegex(self.frappe.ValidationError, "Not a synced DocType"):
+            self.api.retry_sync("User", "B1")
+        self.assertEqual(self.frappe.enqueued, [])
+
     def test_only_administrators_and_managers(self):
         self.frappe.roles = ["PLM Engineer"]
         with self.assertRaises(self.frappe.PermissionError):
