@@ -31,6 +31,13 @@ def require_roles(*allowed, roles=None):
     raise PermissionError("Not permitted")
 
 
+def require_setup_role():
+    """Setting up the site is not for PLM Managers, whom require_roles lets pass."""
+    import frappe
+
+    frappe.only_for(("PLM Administrator", "System Manager"))
+
+
 def require_names(*values):
     """A request can send a filter where a name is expected, and a write would follow it."""
     if not all(isinstance(value, str) and value for value in values):

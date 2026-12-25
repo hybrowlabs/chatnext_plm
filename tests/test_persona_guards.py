@@ -59,6 +59,13 @@ class TestPersonaGuards(FrappeTest):
             raise Passed
 
         module.require_roles = stop_after_guard
+        setup_guard = self.load("api.guard").require_setup_role
+
+        def stop_after_setup_guard():
+            setup_guard()
+            raise Passed
+
+        module.require_setup_role = stop_after_setup_guard
         function = getattr(module, name)
         arguments = [None for p in inspect.signature(function).parameters.values() if p.default is p.empty]
         self.frappe.roles = [role]

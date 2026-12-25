@@ -68,6 +68,7 @@ bench build --app chatnext_plm
 for bundle in cad_3d.bundle.js cad_dxf.bundle.js; do
     grep -q "$bundle" sites/assets/assets.json || { echo "$bundle was not built" >&2; exit 1; }
 done
+site execute chatnext_plm.bench_check.setup_profile
 site execute chatnext_plm.demo.synthetic.generate_demo_data
 site execute chatnext_plm.demo.synthetic.generate_demo_data
 site execute chatnext_plm.bench_check.records
