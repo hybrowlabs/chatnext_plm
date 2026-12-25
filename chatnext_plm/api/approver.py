@@ -3,7 +3,7 @@
 import frappe
 
 from chatnext_plm.api.guard import now, require_roles, session_roles, session_user, today_date
-from chatnext_plm.chatnext_plm import approvals, bom_data
+from chatnext_plm.chatnext_plm import approvals, bom_data, practice
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, persona, revision_diff
 from chatnext_plm.logic import impact as impact_logic
@@ -26,7 +26,7 @@ def _waiting_ecos(user, roles):
             fields=["parent", "approver_role", "user", "decision", "stage", "decided_on"]):
         approvals.setdefault(row["parent"], []).append(row)
     for eco in ecos:
-        if eco_logic.is_own_eco(user, eco.pop("owner", None), eco.pop("requested_by", None)):
+        if not practice.may_decide(user, eco["name"], eco.pop("owner", None), eco.pop("requested_by", None)):
             continue
         rows = approvals.get(eco["name"], [])
         if persona.pending_rows_for(rows, user, roles):
@@ -143,7 +143,7 @@ def get_eco_review(eco):
     asked = approvals.of_change(doc.name)
     user = session_user()
     can_decide = (doc.state == "In Approval"
-                  and not eco_logic.is_own_eco(user, doc.get("owner"), doc.get("requested_by"))
+                  and practice.may_decide(user, doc.name, doc.get("owner"), doc.get("requested_by"))
                   and bool(persona.pending_rows_for(asked, user, session_roles())))
     return {
         "eco": dict({k: doc.get(k) for k in ("name", "title", "eco_type", "reason", "priority", "state",
@@ -195,14 +195,14 @@ def decide(eco, decision, comment=None):
     doc = frappe.get_doc("PLM ECO", eco)
     if doc.state != "In Approval":
         frappe.throw(frappe._("ECO is not in approval"))
-    if eco_logic.is_own_eco(user, doc.get("owner"), doc.get("requested_by")):
-        frappe.throw(frappe._("You cannot approve or reject your own ECO"))
+    is_practice = practice.check_decision(doc)
     rows = [r.as_dict() for r in doc.get("approvals")]
     updated = persona.apply_decision(rows, user, roles, decision, comment, now())
     for row, new in zip(doc.get("approvals"), updated):
         if row.decision != new["decision"]:
             row.decision, row.comment = new["decision"], new["comment"]
             row.decided_on, row.user = new["decided_on"], new["user"]
+            row.practice = int(is_practice)
     status = eco_logic.approval_status(updated)
     doc.state = {"approved": eco_logic.APPROVED, "rejected": eco_logic.REJECTED}.get(status, doc.state)
     doc.flags.ignore_permissions = True  # only the caller's own approval row changed

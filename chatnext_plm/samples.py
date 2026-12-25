@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from chatnext_plm.chatnext_plm import practice
 from chatnext_plm.demo import synthetic
 from chatnext_plm.integration import item_files, triggers
 from chatnext_plm.integration.guards import SYNC_FLAG
@@ -20,10 +21,17 @@ AUTOMATIC = ("Bin", "BOM Update Log", "BOM Update Batch", "Workflow Action")
 
 
 def protect_mark(doc, method=None):
-    """doc_events ``before_validate``: only the loader marks a record, and nobody removes the mark."""
+    """doc_events ``before_validate``: a request can neither mark a record nor remove the mark.
+
+    The loader marks what it adds, and practice mode what somebody makes from it."""
+    if frappe.flags.get(synthetic.LOADING):
+        return
     before = doc.get_doc_before_save()
     stored = cint(before.get(synthetic.MARK)) if before else 0
-    if cint(doc.get(synthetic.MARK)) != stored and not frappe.flags.get(synthetic.LOADING):
+    if cint(doc.get(synthetic.MARK)) == stored:
+        if not before and practice.starts_as_sample(doc):
+            doc.set(synthetic.MARK, 1)
+    else:
         frappe.throw(_("Only Load sample data can mark a record as sample data."), frappe.PermissionError)
 
 
