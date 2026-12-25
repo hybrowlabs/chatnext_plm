@@ -113,7 +113,7 @@ class FakeFrappe(types.ModuleType):
         self.generate_hash = lambda length=10: __import__("uuid").uuid4().hex[:length]
         self.singles = {}  # {(doctype, field): value}
         self.db = types.SimpleNamespace(
-            get_value=self._get_value, set_value=self._set_value, commit=lambda: None,
+            get_value=self._get_value, get_values=self._get_values, set_value=self._set_value, commit=lambda: None,
             get_single_value=lambda doctype, field: self.singles.get((doctype, field)),
             exists=lambda doctype, filters: bool(self._select(doctype, filters)),
             count=lambda doctype, filters=None: len(self._select(doctype, filters)))
@@ -157,6 +157,9 @@ class FakeFrappe(types.ModuleType):
         if isinstance(field, list):
             return Row({f: rows[0].get(f) for f in field})
         return rows[0].get(field)
+
+    def _get_values(self, doctype, filters, fieldname, as_dict=False, for_update=False):
+        return [Row({f: r.get(f) for f in fieldname}) for r in self._select(doctype, filters)]
 
     def _set_value(self, doctype, name, values, value=None, **kwargs):
         for row in self._select(doctype, name):
