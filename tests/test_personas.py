@@ -176,6 +176,8 @@ class TestFixtures(unittest.TestCase):
         d = load(os.path.join(APP, "chatnext_plm", "doctype", "plm_supplier_share", "plm_supplier_share.json"))
         self.assertEqual({p["role"] for p in d["permissions"] if p.get("write")},
                          {"PLM Manager", "System Manager", "PLM Administrator", "PLM Document Controller"})
+        # The record holds staff notes and comments; suppliers get theirs from api.supplier.
+        self.assertNotIn("PLM Supplier", {p["role"] for p in d["permissions"]})
         self.assertIn("PLM Supplier Share", hook_value("permission_query_conditions"))
 
     def _all(self, kind):
