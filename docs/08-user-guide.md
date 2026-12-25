@@ -43,7 +43,7 @@ The page `/plm/setup` has five steps. Only a PLM Administrator or a System Manag
 1. **Check the site** lists what stops PLM from working, first what you must fix. Correct it, then press
    **Check again**.
 2. **Choose a setup** creates the [change types](#choose-the-change-types) and sets the part number series. It
-   shows the number that the next part gets.
+   shows the number that the next part gets. You can change only the series and leave the change types as they are.
 3. **Bring in data** offers three ways to start. **See what is added** counts the parts and BOMs that the ERPNext
    Items would become, and creates them in the background after you confirm. To choose Item Groups, use
    **Adopt ERPNext Items** in **PLM Settings** instead. **Load samples** adds the [sample data](#sample-data), and

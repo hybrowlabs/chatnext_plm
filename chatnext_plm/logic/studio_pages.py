@@ -895,10 +895,12 @@ def _to_step(key):
 
 APPLY_PROFILE = (
     "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; "
-    "if (!key) { toast.error('Choose a setup, or skip this step') } "
+    "const numbers = typed.value ? series.value.trim() : null; "
+    "if (numbers === '') { toast.error('Enter a part number series') } "
+    "else if (!key && !numbers) { toast.error('Choose a setup, or skip this step') } "
     "else if (!saving.value) { saving.value = '1'; "
     "call('%sprofiles.apply_profile', "
-    "{profile: key, part_number_series: typed.value ? series.value : null})"
+    "{profile: key || null, part_number_series: numbers})"
     ".then((r) => { saving.value = ''; "
     "toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + "
     "(chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); "
@@ -1418,24 +1420,27 @@ class _Page:
 
     def setup_steps(self):
         """The numbered row that opens any step. On phones only the current step shows its name."""
-        def row(names, **extra):
+        def row(shown=None, **extra):
             pills = []
             for i, (key, label) in enumerate(setup_steps.STEPS):
                 here = "%s === '%s'" % (AT_STEP, key)
                 done = "setup.data?.steps.find((s) => s.key === '%s')?.done" % key
                 pill = self.button("", "outline", _to_step(key), size="sm")
                 pill["componentProps"].update({
-                    "label": names % (i + 1, here, label),
+                    "label": "%d %s" % (i + 1, label),
                     "iconLeft": "{{ %s && !(%s) ? 'lucide-check' : '' }}" % (done, here),
                     "variant": "{{ %s && !(%s) ? 'subtle' : 'outline' }}" % (done, here)})
                 pill["baseStyles"] = {
                     "borderRadius": "999px",
                     "borderColor": "{{ %s ? 'var(--ink-gray-9)' : '' }}" % here}
+                if shown:  # the label stays the name that a screen reader says
+                    pill["componentSlots"] = {"default": {"slotName": "default", "slotContent": [
+                        self.text(shown % (i + 1, here, label))]}}
                 pills.append(pill)
             return self.box(pills, direction="row", flexWrap="wrap", **extra)
 
         return self.box([
-            row("{{ '%d ' + (%s, '%s') }}", extra={"mobileStyles": {"display": "none"}}),
+            row(extra={"mobileStyles": {"display": "none"}}),
             self.phone_only(row("{{ '%d' + (%s ? ' %s' : '') }}"))],
             extra={"blockName": "setup steps", "visibilityCondition": "setup.data"})
 

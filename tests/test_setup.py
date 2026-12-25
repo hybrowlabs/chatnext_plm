@@ -10,6 +10,7 @@ import unittest
 
 from chatnext_plm.logic import setup_steps, studio_pages
 from tests.fake_frappe import FrappeTest, Row
+from tests.test_navigation import blocks, named, pages
 
 SETTINGS, ECO_TYPE = "PLM Settings", "PLM ECO Type"
 
@@ -273,11 +274,11 @@ class TestNextPartNumber(SetupTest):
 
 
 class TestPageScripts(unittest.TestCase):
-    def save(self, chosen="", typed=False, applied=None, fail=False, saving=""):
+    def save(self, chosen="", typed=False, applied=None, fail=False, saving="", series="ACME-.##"):
         """What 'Save and continue' sends and leaves behind."""
         script = """
 const calls = [], toasts = [], reloads = [];
-const chosen = {value: %s}, typed = {value: %s}, saving = {value: %s}, series = {value: 'ACME-.##'}, at = {value: ''};
+const chosen = {value: %s}, typed = {value: %s}, saving = {value: %s}, series = {value: %s}, at = {value: ''};
 const setup = {data: {profiles: [{key: 'standard', applied: %s}]}, reload: () => reloads.push('setup')};
 const next = {reload: () => reloads.push('next')};
 const toast = {success: (t) => toasts.push(t), error: (t) => toasts.push('error: ' + t)};
@@ -287,7 +288,7 @@ const call = (m, args) => { calls.push([m.split('.').pop(), args]);
 %s
 setTimeout(() => console.log(JSON.stringify({calls, toasts, reloads, at: at.value, saving: saving.value,
   chosen: chosen.value, typed: typed.value, series: series.value})), 5);
-""" % (*(json.dumps(v) for v in (chosen, typed, saving, bool(applied), fail)), studio_pages.APPLY_PROFILE)
+""" % (*(json.dumps(v) for v in (chosen, typed, saving, series, bool(applied), fail)), studio_pages.APPLY_PROFILE)
         done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
         return json.loads(done.stdout)
 
@@ -301,6 +302,21 @@ setTimeout(() => console.log(JSON.stringify({calls, toasts, reloads, at: at.valu
 
     def test_the_series_is_sent_only_when_it_was_changed(self):
         self.assertIsNone(self.save(applied=True)["calls"][0][1]["part_number_series"])
+
+    def test_every_step_button_has_its_full_name_also_where_only_the_number_shows(self):
+        page = pages()["setup"]
+        row, = [b for b in blocks(page["blocks"][0]) if b.get("blockName") == "setup steps"]
+        names = ["%d %s" % (i + 1, label) for i, (_, label) in enumerate(setup_steps.STEPS)]
+        self.assertEqual([b["componentProps"]["label"] for b in named(row, "Button")], names * 2)
+
+    def test_the_series_alone_can_be_saved_but_not_emptied(self):
+        found = self.save(typed=True)
+        self.assertEqual(found["calls"][0],
+                         ["apply_profile", {"profile": None, "part_number_series": "ACME-.##"}])
+        self.assertEqual(found["at"], "data")
+        for chosen in ("", "standard"):
+            found = self.save(chosen=chosen, typed=True, series="  ")
+            self.assertEqual((found["calls"], found["toasts"]), ([], ["error: Enter a part number series"]))
 
     def test_nothing_is_sent_without_a_profile_or_twice(self):
         self.assertEqual(self.save()["toasts"], ["error: Choose a setup, or skip this step"])
