@@ -42,9 +42,9 @@ All are read-only in the ERPNext form to prevent drift; edits go through PLM.
 
 1. When a PLM BOM is released, build the ERPNext BOM payload from its lines (resolve every component to an ERPNext Item; fail the whole sync if any is unresolved, with the list).
 2. Create and submit the ERPNext BOM linked to the parent Item.
-3. Deactivate the previous PLM-created BOM for the same Item unless open Work Orders reference it (those finish on the old BOM; ERPNext keeps it submitted, only the default flag moves).
+3. Deactivate the previous PLM-created BOM for the same Item unless open Work Orders reference it (those finish on the old BOM; ERPNext keeps it submitted, only the default flag moves). A daily job deactivates it once no open Work Order uses it. A stopped order counts as open here, because it can be resumed.
 4. Write the new BOM name back to `PLM BOM.erpnext_bom` and set `sync_status`.
-   Making a PLM BOM obsolete by hand clears the default flag of its ERPNext BOM and deactivates it; while open Work Orders use it, it stays active and `sync_status` is `Failed` until the retry succeeds.
+   Making a PLM BOM obsolete by hand clears the default flag of its ERPNext BOM and deactivates it; while open Work Orders use it, it stays active and `sync_status` is `Failed` until a retry or the daily job succeeds.
 5. Multi-level: a released ECO with several BOMs syncs children before parents so every sub-assembly BOM exists first.
    An ERPNext BOM keeps the sub-assembly BOM it was made with. So when a sub-assembly gets a new BOM, the sync submits ERPNext's own BOM Update Log ("Replace BOM") for each older PLM-made BOM of the same type that a submitted BOM still uses. All parents then build from the new BOM; open Work Orders keep their materials. If ERPNext refuses the replacement, the new BOM stays and `sync_status` is `Failed` with the reason.
    A BOM released before its item revision has no Item to belong to, so its sync fails; releasing the revision queues it again.
