@@ -16,31 +16,38 @@ REVISION = "PLM Item Revision"
 
 
 def find():
-    """(PLM BOM name, what differs) for each synced, Released BOM that drifted."""
+    """(PLM BOM name, what differs) for each synced, Released BOM that drifted.
+
+    The caller may commit after each one, which ends the snapshot of the database that a
+    transaction reads. So each BOM is read together with all that it is compared with.
+    """
     precision = int(frappe.db.get_single_value("System Settings", "float_precision") or 3)
     tolerance = 0.5 * 10 ** -precision + 1e-9
-    current = _current_erp_boms()
     # Many BOMs use the same parts and units: look each one up once per run.
     resolve, whole_number = cache(resolve_component), cache(takes_whole_numbers)
-    for row in frappe.get_all(
+    for name in frappe.get_all(
             BOM, filters={"state": "Released", "sync_status": "Synced", "erpnext_bom": ["is", "set"]},
-            fields=["name", "erpnext_bom"]):
+            pluck="name"):
+        row = frappe.db.get_value(BOM, name, ["state", "sync_status", "erpnext_bom"], as_dict=True)
+        if not row or row.state != "Released" or row.sync_status != "Synced" or not row.erpnext_bom:
+            continue  # it moved on since the run began
         actual = _erp_bom(row.erpnext_bom)
         if not actual:
-            yield row.name, "Linked BOM no longer exists"
+            yield name, "Linked BOM no longer exists"
             continue
-        bom = frappe.get_doc(BOM, row.name)
+        bom = frappe.get_doc(BOM, name)
         rev = frappe.get_doc(REVISION, bom.item_revision)
         expected = _expected(bom, rev, resolve, whole_number)
         if not expected:
             continue
-        fields = drift.BOM_FIELDS
-        # A later BOM takes over the flags; an adopted part may keep another default.
-        if row.erpnext_bom in current:
-            fields += ("is_active",) if rev.get("adopted") else drift.BOM_FLAGS
-        diffs = drift.diff_bom(expected, actual, fields, tolerance)
+        # An adopted part may keep another default.
+        flags = ("is_active",) if rev.get("adopted") else drift.BOM_FLAGS
+        diffs = drift.diff_bom(expected, actual, drift.BOM_FIELDS + flags, tolerance)
+        if any(d["field"] in flags for d in diffs) and not _is_latest(row.erpnext_bom):
+            # A later BOM took over the flags.
+            diffs = [d for d in diffs if d["field"] not in flags]
         if diffs:
-            yield row.name, drift.summarize(diffs)
+            yield name, drift.summarize(diffs)
 
 
 def _erp_bom(name):
@@ -74,11 +81,12 @@ def _modes():
     return (mode, sync.ADJUST_QTY if mode == sync.REFERENCE_ONLY else sync.REFERENCE_ONLY)
 
 
-def _current_erp_boms():
-    """The latest ERPNext BOM PLM made for each item, BOM type and plant."""
+def _is_latest(name):
+    """Whether PLM made no later ERPNext BOM of the same type and plant for the item."""
     erp = frappe.get_all(
-        "BOM", filters={"plm_bom": ["is", "set"], "docstatus": 1},
-        fields=["name", "item", "plm_bom", "creation"])
+        "BOM", filters={"plm_bom": ["is", "set"], "docstatus": 1,
+                        "item": frappe.db.get_value("BOM", name, "item")},
+        fields=["name", "plm_bom", "creation"])
     keys = {
         b.name: key(b)
         for b in frappe.get_all(
@@ -86,5 +94,5 @@ def _current_erp_boms():
             fields=["name", "bom_type", "plant"])}
     latest = {}
     for row in sorted(erp, key=lambda e: str(e.creation)):
-        latest[(row.item, keys.get(row.plm_bom))] = row.name
-    return set(latest.values())
+        latest[keys.get(row.plm_bom)] = row.name
+    return name in latest.values()
