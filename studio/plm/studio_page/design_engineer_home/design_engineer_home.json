@@ -1142,7 +1142,7 @@
                "componentProps": {
                 "dismissible": false,
                 "theme": "red",
-                "title": "Could not load this list. Reload the page to try again."
+                "title": "Could not load these lists"
                },
                "componentSlots": {
                 "actions": {
@@ -1383,44 +1383,12 @@
                 "text": "You have no other open change orders"
                },
                "visibilityCondition": "work.fetched && !work.data?.ecos?.filter((e) => e.state !== 'Rejected')?.length"
-              },
-              {
-               "componentId": "Alert-59",
-               "componentName": "Alert",
-               "componentProps": {
-                "dismissible": false,
-                "theme": "red",
-                "title": "Could not load this list. Reload the page to try again."
-               },
-               "componentSlots": {
-                "actions": {
-                 "slotContent": [
-                  {
-                   "componentEvents": {
-                    "click": {
-                     "action": "Run Script",
-                     "event": "click",
-                     "script": "work.reload()"
-                    }
-                   },
-                   "componentId": "Button-58",
-                   "componentName": "Button",
-                   "componentProps": {
-                    "label": "Try again",
-                    "size": "md",
-                    "variant": "outline"
-                   }
-                  }
-                 ],
-                 "slotName": "actions"
-                }
-               },
-               "visibilityCondition": "work.error"
               }
              ],
              "componentId": "div-60",
              "componentName": "div",
-             "originalElement": "div"
+             "originalElement": "div",
+             "visibilityCondition": "!(work.error && !work.data)"
             },
             {
              "baseStyles": {
@@ -1649,44 +1617,12 @@
                 "text": "You hold no documents"
                },
                "visibilityCondition": "work.fetched && !work.data?.checked_out?.length"
-              },
-              {
-               "componentId": "Alert-79",
-               "componentName": "Alert",
-               "componentProps": {
-                "dismissible": false,
-                "theme": "red",
-                "title": "Could not load this list. Reload the page to try again."
-               },
-               "componentSlots": {
-                "actions": {
-                 "slotContent": [
-                  {
-                   "componentEvents": {
-                    "click": {
-                     "action": "Run Script",
-                     "event": "click",
-                     "script": "work.reload()"
-                    }
-                   },
-                   "componentId": "Button-78",
-                   "componentName": "Button",
-                   "componentProps": {
-                    "label": "Try again",
-                    "size": "md",
-                    "variant": "outline"
-                   }
-                  }
-                 ],
-                 "slotName": "actions"
-                }
-               },
-               "visibilityCondition": "work.error"
               }
              ],
              "componentId": "div-80",
              "componentName": "div",
-             "originalElement": "div"
+             "originalElement": "div",
+             "visibilityCondition": "!(work.error && !work.data)"
             }
            ],
            "componentId": "div-101",
@@ -1928,44 +1864,12 @@
                 "text": "Nothing was sent back"
                },
                "visibilityCondition": "work.fetched && !work.data?.ecos?.filter((e) => e.state === 'Rejected')?.length"
-              },
-              {
-               "componentId": "Alert-99",
-               "componentName": "Alert",
-               "componentProps": {
-                "dismissible": false,
-                "theme": "red",
-                "title": "Could not load this list. Reload the page to try again."
-               },
-               "componentSlots": {
-                "actions": {
-                 "slotContent": [
-                  {
-                   "componentEvents": {
-                    "click": {
-                     "action": "Run Script",
-                     "event": "click",
-                     "script": "work.reload()"
-                    }
-                   },
-                   "componentId": "Button-98",
-                   "componentName": "Button",
-                   "componentProps": {
-                    "label": "Try again",
-                    "size": "md",
-                    "variant": "outline"
-                   }
-                  }
-                 ],
-                 "slotName": "actions"
-                }
-               },
-               "visibilityCondition": "work.error"
               }
              ],
              "componentId": "div-100",
              "componentName": "div",
-             "originalElement": "div"
+             "originalElement": "div",
+             "visibilityCondition": "!(work.error && !work.data)"
             }
            ],
            "componentId": "div-102",
@@ -2059,7 +1963,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:21.261428",
+ "modified": "2027-02-28 00:00:22.294155",
  "name": "design_engineer_home",
  "page_name": "plm-engineer-home",
  "page_title": "Design engineer home",

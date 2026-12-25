@@ -627,8 +627,9 @@
          "componentId": "Alert-2",
          "componentName": "Alert",
          "componentProps": {
+          "description": "It may not exist, or you may not see it.",
           "theme": "red",
-          "title": "Could not load this change. It may not exist, or you may not see it."
+          "title": "Could not load this change"
          },
          "componentSlots": {
           "actions": {
@@ -1367,44 +1368,12 @@
                 "text": "No item in stock or on order"
                },
                "visibilityCondition": "review.fetched && !review.data?.impact?.rows?.length"
-              },
-              {
-               "componentId": "Alert-143",
-               "componentName": "Alert",
-               "componentProps": {
-                "dismissible": false,
-                "theme": "red",
-                "title": "Could not load this list. Reload the page to try again."
-               },
-               "componentSlots": {
-                "actions": {
-                 "slotContent": [
-                  {
-                   "componentEvents": {
-                    "click": {
-                     "action": "Run Script",
-                     "event": "click",
-                     "script": "review.reload()"
-                    }
-                   },
-                   "componentId": "Button-142",
-                   "componentName": "Button",
-                   "componentProps": {
-                    "label": "Try again",
-                    "size": "md",
-                    "variant": "outline"
-                   }
-                  }
-                 ],
-                 "slotName": "actions"
-                }
-               },
-               "visibilityCondition": "review.error"
               }
              ],
              "componentId": "div-144",
              "componentName": "div",
-             "originalElement": "div"
+             "originalElement": "div",
+             "visibilityCondition": "!(review.error && !review.data)"
             },
             {
              "baseStyles": {
@@ -1774,44 +1743,12 @@
                 "text": "No item is affected"
                },
                "visibilityCondition": "review.fetched && !review.data?.items?.length"
-              },
-              {
-               "componentId": "Alert-46",
-               "componentName": "Alert",
-               "componentProps": {
-                "dismissible": false,
-                "theme": "red",
-                "title": "Could not load this list. Reload the page to try again."
-               },
-               "componentSlots": {
-                "actions": {
-                 "slotContent": [
-                  {
-                   "componentEvents": {
-                    "click": {
-                     "action": "Run Script",
-                     "event": "click",
-                     "script": "review.reload()"
-                    }
-                   },
-                   "componentId": "Button-45",
-                   "componentName": "Button",
-                   "componentProps": {
-                    "label": "Try again",
-                    "size": "md",
-                    "variant": "outline"
-                   }
-                  }
-                 ],
-                 "slotName": "actions"
-                }
-               },
-               "visibilityCondition": "review.error"
               }
              ],
              "componentId": "div-47",
              "componentName": "div",
-             "originalElement": "div"
+             "originalElement": "div",
+             "visibilityCondition": "!(review.error && !review.data)"
             },
             {
              "componentId": "CadView-151",
@@ -2228,39 +2165,6 @@
                 "text": "No line to show"
                },
                "visibilityCondition": "review.fetched && !review.data?.bom_rows?.filter((r) => show === 'All' || r.status === show)?.length"
-              },
-              {
-               "componentId": "Alert-81",
-               "componentName": "Alert",
-               "componentProps": {
-                "dismissible": false,
-                "theme": "red",
-                "title": "Could not load this list. Reload the page to try again."
-               },
-               "componentSlots": {
-                "actions": {
-                 "slotContent": [
-                  {
-                   "componentEvents": {
-                    "click": {
-                     "action": "Run Script",
-                     "event": "click",
-                     "script": "review.reload()"
-                    }
-                   },
-                   "componentId": "Button-80",
-                   "componentName": "Button",
-                   "componentProps": {
-                    "label": "Try again",
-                    "size": "md",
-                    "variant": "outline"
-                   }
-                  }
-                 ],
-                 "slotName": "actions"
-                }
-               },
-               "visibilityCondition": "review.error"
               }
              ],
              "componentId": "div-82",
@@ -2501,44 +2405,12 @@
                 "text": "No approval was asked for"
                },
                "visibilityCondition": "review.fetched && !review.data?.approvals?.length"
-              },
-              {
-               "componentId": "Alert-102",
-               "componentName": "Alert",
-               "componentProps": {
-                "dismissible": false,
-                "theme": "red",
-                "title": "Could not load this list. Reload the page to try again."
-               },
-               "componentSlots": {
-                "actions": {
-                 "slotContent": [
-                  {
-                   "componentEvents": {
-                    "click": {
-                     "action": "Run Script",
-                     "event": "click",
-                     "script": "review.reload()"
-                    }
-                   },
-                   "componentId": "Button-101",
-                   "componentName": "Button",
-                   "componentProps": {
-                    "label": "Try again",
-                    "size": "md",
-                    "variant": "outline"
-                   }
-                  }
-                 ],
-                 "slotName": "actions"
-                }
-               },
-               "visibilityCondition": "review.error"
               }
              ],
              "componentId": "div-103",
              "componentName": "div",
-             "originalElement": "div"
+             "originalElement": "div",
+             "visibilityCondition": "!(review.error && !review.data)"
             },
             {
              "baseStyles": {
@@ -2770,7 +2642,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:26.858692",
+ "modified": "2027-02-28 00:00:27.036176",
  "name": "review",
  "page_name": "plm-review",
  "page_title": "Review",
