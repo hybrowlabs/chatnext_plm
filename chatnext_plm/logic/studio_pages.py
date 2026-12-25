@@ -332,7 +332,7 @@ def _planner_tables():
 SHARED_PART = "parts.data?.find((p) => p.name === route.params.name)"
 ACKNOWLEDGE = _call("supplier.acknowledge", "{share: %s.share}" % SHARED_PART, "Confirmed",
                     ("parts",))
-DOC_DATA = ("stale", "documents", "outdated", "unlinked")
+DOC_DATA = ("stale", "waiting", "documents", "outdated", "unlinked")
 
 
 def _release_lock(reload):
@@ -453,7 +453,8 @@ def _supplier_table():
 
 def _doccontrol_tables():
     to_release = _table(
-        "documents", "To release", "documents.data",
+        "documents", "To release{{ waiting.data?.value > documents.data?.length ? ', the first ' "
+        "+ documents.data.length + ' of ' + waiting.data.value : '' }}", "documents.data",
         [("Document", "18rem", [_cell("link", "{{ dataItem.title }}, version {{ dataItem.version }}",
                                       OPEN_DOCUMENT_RELEASE)]),
          ("Part", "12rem", [_cell("text", "{{ dataItem.part }}")]),
@@ -544,13 +545,14 @@ SPECS = {
         lists=_engineer_tables()[0], aside=_engineer_tables()[1]),
     "doccontrol": dict(
         resources={"stale": ("doccontrol.card_stale_checkouts", None),
+                   "waiting": ("doccontrol.card_documents_to_release", None),
                    "documents": ("doccontrol.get_documents_to_release", None),
                    "outdated": ("doccontrol.get_outdated_shares", None),
                    "unlinked": ("doccontrol.get_unlinked_documents", None)},
         actions=[("Check and release", OPEN_FIRST_DOCUMENT, "documents.data?.length"),
                  _new("New document", "plm-document"),
                  ("Share a part", OPEN_SHARE)],
-        cards=[_card("To release", "documents", "documents.data?.length"),
+        cards=[_card("To release", "waiting", "waiting.data?.value"),
                _card("To re-share", "outdated", "outdated.data?.length"),
                _card("Stale check-outs", "stale", "stale.data?.value")],
         lists=_doccontrol_tables()),
@@ -2778,6 +2780,7 @@ def files():
         "doctype": "Studio App", "name": APP, "app_name": APP, "app_title": "Chatnext PLM",
         "route": APP, "app_home": persona.BY_KEY["viewer"].home_page, "is_standard": 1,
         "frappe_app": "chatnext_plm", "show_on_desktop": 1,
+        "favicon": "/assets/chatnext_plm/images/chatnext-plm-logo.svg",
     }
     records = {"studio/%s/%s.json" % (APP, APP): app}
     for page in [_page_record(who) for who in persona.PERSONAS] + [

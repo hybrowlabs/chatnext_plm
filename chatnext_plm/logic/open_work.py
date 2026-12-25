@@ -10,6 +10,9 @@ OPEN_ECO_STATES = ("Draft", "Submitted", "In Approval", "Approved")
 #: not-started order to one of the "Reserved" statuses when stock is reserved.
 IN_PROCESS = "In Process"
 SUBMITTED_OPEN_STATUSES = ("Not Started", IN_PROCESS, "Stock Reserved", "Stock Partially Reserved")
+#: Submitted Work Orders that can still be manufactured. A Stopped one can be resumed, and ERPNext
+#: then refuses a BOM that is not active.
+NEEDS_BOM_STATUSES = SUBMITTED_OPEN_STATUSES + ("Stopped",)
 OPEN_WORK_ORDER_STATUSES = ("Draft",) + SUBMITTED_OPEN_STATUSES
 
 

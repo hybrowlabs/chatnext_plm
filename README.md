@@ -1,3 +1,5 @@
+<img src="chatnext_plm/public/images/chatnext-plm-logo.png" alt="Chatnext PLM logo" width="96">
+
 # Chatnext PLM
 
 Product lifecycle management for ERPNext: revisions, engineering changes and controlled documents,
@@ -190,6 +192,8 @@ The reply is `{"message": [...]}`, each row with `name`, `part_number`, `revisio
 first; `dry_run` 0 writes:
 
     bench --site <site> execute chatnext_plm.integration.adopt.adopt_existing --kwargs "{'dry_run': 1}"
+
+From a shell, one call adopts up to 500 new Items. The button adopts everything you select, in the background.
 
 The [user guide](docs/08-user-guide.md) covers everyday tasks and sync problems.
 

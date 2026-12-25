@@ -63,13 +63,23 @@ changes a type you already have. You can also create or edit a **PLM ECO Type** 
 A PLM Manager or a PLM Administrator can do this.
 
 1. Open **PLM Settings** and press **Adopt ERPNext Items**.
-2. Choose an **Item Group**, or leave it empty for all Items.
-3. Press **Preview**. It lists what the app will create and what it skips.
-4. Confirm.
-5. Do this again until the preview shows nothing new. One run takes up to 500 new Items.
+2. Choose one or more **Item Groups**, or leave the field empty for all Items. **Include the groups below them** is
+   on at first.
+3. Press **Preview**. It shows how many parts and BOMs the app will create, and how many records it skips for each
+   reason. **Download Skipped (CSV)** lists every skipped record and what to correct.
+4. Press **Adopt**. One run in the background adopts everything you selected.
+5. The page of the run shows its progress. You can leave it, and find it again under **Adoption Runs** in the side bar
+   of the desk. When the run is finished, its **Skipped Records (CSV)** lists what it could not adopt.
+
+Only one run works at a time. If a run stops before the end, it keeps what it has adopted: open it and press
+**Start Again** to do the rest.
 
 PLM keeps one BOM for each adopted part: the default ERPNext BOM, or else an active one. The preview lists
-the other BOMs as skipped. It also skips variants, and part numbers that PLM already has.
+the other BOMs as skipped. It also skips part numbers that PLM already has.
+
+Template Items come in before their variants, and the variants keep their attribute values. The run skips a variant,
+and names its template, when the template is not in PLM and not in the selected groups, or is disabled. It also skips
+a variant without a value for each attribute, and templates whose variants differ by manufacturer.
 
 The run also skips a record that breaks a PLM rule, for example a BOM that contains its own part, and shows the
 reason. Correct the record in ERPNext. It stays in the preview until then.
@@ -368,7 +378,7 @@ role too.
   5,000 rows, and says at which level it stops.
 - When a new revision and its BOM are released, the BOM of the replaced revision becomes Obsolete.
 - An obsolete BOM is no longer the default in ERPNext. The app deactivates it there when no open Work Order
-  uses it.
+  uses it, and checks this every day. A stopped order counts as open, because it can be resumed.
 
 ### Change orders
 
@@ -478,7 +488,9 @@ A daily check compares PLM with ERPNext. It finds these differences:
 - for a BOM: the quantity, unit, active mark, default mark, revision and lines.
 
 It also finds BOM lines whose unit had no conversion when the BOM was made, so that ERPNext counts the wrong stock
-quantity. To correct one, add the conversion to the ERPNext Item, cancel the ERPNext BOM and retry.
+quantity. To correct one, add the conversion to the ERPNext Item, cancel the ERPNext BOM and retry. ERPNext refuses the
+cancel if a submitted Work Order or another BOM uses it. In that case create the part's next revision, press
+**Copy previous BOM**, and release both.
 
 When a sub-assembly gets a new BOM, the ERPNext BOMs above it move to the new one, also if those assemblies have no
 new revision. Work Orders that are already open keep their materials. The check also finds ERPNext BOMs that still use

@@ -15,7 +15,7 @@ import unittest
 from unittest import mock
 
 from chatnext_plm.logic import cad, persona
-from tests.fake_frappe import FrappeTest
+from tests.fake_frappe import FrappeTest, Row
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "bench_check.sh"
@@ -42,9 +42,47 @@ class TestShippedRecords(FrappeTest):
     def test_refuses_to_write_to_a_site_that_does_not_allow_tests(self):
         self.frappe.conf = {}
         for step in (self.check.setup_site, self.check.release, self.check.synced,
-                     self.check.cad_preview, self.check.large_cad):
+                     self.check.cad_preview, self.check.large_cad, self.check.controller_link):
             with self.assertRaisesRegex(AssertionError, "allow_tests"):
                 step()
+
+    def link(self, allowed_states, may_write=False):
+        """Run the document controller's step where linking works for parts in *allowed_states*."""
+        links, users = [], []
+
+        def link_document(document, revision):
+            if revision not in allowed_states:
+                raise self.frappe.ValidationError
+            links.append({"parenttype": "PLM Item Revision", "document": document, "parent": revision})
+
+        class Doc(Row):
+            def insert(self):
+                return Row(name=self.get("title", "user"))
+
+        api = types.ModuleType("chatnext_plm.api.doccontrol")
+        api.link_document = link_document
+        self.frappe.conf = {"allow_tests": 1}
+        self.frappe.get_doc = Doc
+        self.frappe.set_user = users.append
+        self.frappe.has_permission = lambda *args: may_write
+        self.frappe.db.commit = lambda: None
+        self.frappe.tables["PLM Document Link"] = links
+        self.check._part = lambda title: Row(name="Draft")
+        self.check._release_part = lambda part: Row(name="Released")
+        with mock.patch.dict(sys.modules, {"chatnext_plm.api.doccontrol": api}):
+            try:
+                self.check.controller_link()
+            finally:
+                self.assertEqual(users, [self.check.CONTROLLER, "Administrator"])
+
+    def test_the_document_controller_links_to_a_draft_part_only(self):
+        self.link(["Draft"])
+        with self.assertRaisesRegex(AssertionError, "linked to a Released part"):
+            self.link(["Draft", "Released"])
+        with self.assertRaises(self.frappe.ValidationError):
+            self.link([])
+        with self.assertRaisesRegex(AssertionError, "proves nothing"):
+            self.link(["Draft"], may_write=True)
 
     def test_the_large_model_is_near_the_cap_and_still_previewable(self):
         data = self.check.large_stl()
@@ -188,8 +226,8 @@ class TestScript(unittest.TestCase):
     def test_runs_every_step_in_order_and_always_drops_its_site(self):
         steps = ["new-site", "install-app erpnext", "install-app chatnext_plm",
                  "bench_check.setup_site", "migrate", "migrate", "build --app chatnext_plm",
-                 "bench_check.setup_profile", "bench_check.invite", "generate_demo_data", "bench_check.records", "bench_check.release",
-                 "bench worker", "bench_check.synced",
+                 "bench_check.setup_profile", "bench_check.invite", "generate_demo_data", "bench_check.records",
+                 "bench_check.release", "bench_check.controller_link", "bench worker", "bench_check.synced",
                  "bench_check.replace_sub_assembly", "bench worker", "bench_check.sub_assembly_replaced",
                  "bench_check.cad_preview", "bench_check.large_cad", "serve --port",
                  "scripts/viewer_check.py", "bench_check.downloads_logged",

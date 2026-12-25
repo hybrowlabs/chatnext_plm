@@ -19,7 +19,8 @@ READS = {
     "api.common": "get_changes get_library_documents get_my_home get_navigation get_notifications "
                   "get_requests get_user_name",
     "api.counts": "get_counts",
-    "api.doccontrol": "card_stale_checkouts get_checkouts get_documents_to_release get_outdated_shares "
+    "api.doccontrol": "card_documents_to_release card_stale_checkouts get_checkouts "
+                      "get_documents_to_release get_outdated_shares "
                       "get_release_document get_share_options get_share_preview get_shares "
                       "get_unlinked_documents search_draft_parts search_released_parts",
     "api.engineer": "get_bom get_bom_levels get_change get_change_options get_class_attributes get_compare "
@@ -31,12 +32,14 @@ READS = {
                    "get_planner_home get_upcoming_releases",
     "api.profiles": "get_profiles",
     "api.quality": "card_open_quality_ecos get_summary",
+    "api.readiness": "get_readiness",
     "api.supplier": "download get_preview get_shared_parts supplier_users",
     "api.viewer": "search_parts",
     "chatnext_plm.doctype.plm_bom.plm_bom": "explode",
     "chatnext_plm.doctype.plm_item_revision.plm_item_revision": "compare_revisions get_revision_history",
     "chatnext_plm.report.plm_bom_compare.plm_bom_compare": "compare_boms",
     "extensions": "get_ai_context get_form_sections",
+    "integration.adoption_run": "download_skipped preview",
     "integration.version_files": "zip_files",
 }
 READING = {"chatnext_plm.%s.%s" % (module, name) for module, names in READS.items() for name in names.split()}

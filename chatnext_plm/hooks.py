@@ -16,6 +16,7 @@ ignore_links_on_delete = ["PLM Document Download Log", "PLM Sync Log"]
 add_to_apps_screen = [
     {
         "name": "chatnext_plm",
+        "logo": "/assets/chatnext_plm/images/chatnext-plm-logo.svg",
         "title": "Chatnext PLM",
         "has_permission": "chatnext_plm.api.common.has_desk_app_permission",
     },
@@ -125,7 +126,10 @@ scheduler_events = {
         "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.release_due_ecos",
     ],
     # Goes through every synced part and BOM, which can outlast the default queue's time limit.
-    "daily_long": ["chatnext_plm.sync_jobs.daily_drift_check"],
+    "daily_long": [
+        "chatnext_plm.sync_jobs.daily_drift_check",
+        "chatnext_plm.sync_jobs.retire_idle_boms",
+    ],
 }
 # {doctype: dotted path}; each handler(name) performs the ERPNext sync, raises on failure.
 plm_sync_handlers = {

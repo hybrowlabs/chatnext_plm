@@ -534,6 +534,38 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.doccontrol.card_documents_to_release": {
+   "post": {
+    "operationId": "chatnext_plm.api.doccontrol.card_documents_to_release",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "filters": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "How many documents wait for release, also those the list leaves out.",
+    "tags": [
+     "api.doccontrol"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.doccontrol.card_stale_checkouts": {
    "post": {
     "operationId": "chatnext_plm.api.doccontrol.card_stale_checkouts",
@@ -635,7 +667,7 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "Drafts with a checked-in version that nobody holds, longest untouched first.",
+    "summary": "Drafts with a checked-in version that nobody holds: the 100 longest untouched ones.",
     "tags": [
      "api.doccontrol"
     ]
@@ -2453,6 +2485,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.readiness.get_readiness": {
+   "post": {
+    "operationId": "chatnext_plm.api.readiness.get_readiness",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Each check: its status (pass, warning or fail), one sentence in fix, and where to do it.",
+    "tags": [
+     "api.readiness"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.supplier.acknowledge": {
    "post": {
     "operationId": "chatnext_plm.api.supplier.acknowledge",
@@ -3117,9 +3169,108 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "Preview (default) or perform adoption. PLM Manager / Administrator only.",
+    "summary": "Preview (default) or adopt a limited number of Items at once. PLM Manager / Administrator only.",
     "tags": [
      "integration.adopt"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.integration.adoption_run.download_skipped": {
+   "post": {
+    "operationId": "chatnext_plm.integration.adoption_run.download_skipped",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "include_subgroups": {},
+         "item_groups": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "CSV of every record that a run would skip, with the reason and what to correct.",
+    "tags": [
+     "integration.adoption_run"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.integration.adoption_run.preview": {
+   "post": {
+    "operationId": "chatnext_plm.integration.adoption_run.preview",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "include_subgroups": {},
+         "item_groups": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Count what a run would adopt and skip. Writes nothing.",
+    "tags": [
+     "integration.adoption_run"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.integration.adoption_run.start": {
+   "post": {
+    "operationId": "chatnext_plm.integration.adoption_run.start",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "include_subgroups": {},
+         "item_groups": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Adopt everything selected in the background. Returns the name of the run.",
+    "tags": [
+     "integration.adoption_run"
     ]
    }
   },

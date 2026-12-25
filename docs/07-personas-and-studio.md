@@ -171,7 +171,7 @@ Enforcement: the role has no read on any PLM DocType except its own share rows. 
 +--------------------------------------------------------------+
 ```
 Flow: review stale check-outs -> contact holder or force check-in/undo -> release document.
-Reads/Writes: PLM Document (all), PLM Document Version (read), links. Actions: Force Check-in (undo), Release, Obsolete. API: `chatnext_plm.api.doccontrol.get_checkouts`, `get_unlinked_documents` (not Obsolete, linked from no part revision; the 50 most recently changed), `force_release_lock`. The home page lists documents to release (Release asks first) and suppliers left on a replaced revision (Share sends them the current one), through `get_documents_to_release`, `get_outdated_shares`, `release` and `share`. `link_document` adds one document link to a Draft revision; it is the only thing this role can change on a part, so the method checks write on the document and read on the revision itself. The Shares screen shows each share, when it was sent and whether it is confirmed (`get_shares`). Sharing with a new supplier uses the desk form, opened by Share a part. `get_release_document`, `search_released_parts` and `get_share_preview` give the release and share screens of docs/12 their data; the pages for them are not built yet. Rest no-code.
+Reads/Writes: PLM Document (all), PLM Document Version (read), links. Actions: Force Check-in (undo), Release, Obsolete. API: `chatnext_plm.api.doccontrol.get_checkouts`, `get_unlinked_documents` (not Obsolete, linked from no part revision; the 50 most recently changed), `force_release_lock`. The home page lists documents to release (Release asks first) and suppliers left on a replaced revision (Share sends them the current one), through `get_documents_to_release` (the 100 longest untouched; `card_documents_to_release` counts them all), `get_outdated_shares`, `release` and `share`. `link_document` adds one document link to a Draft revision; it is the only thing this role can change on a part, so the method checks write on the document and read on the revision itself. The Shares screen shows each share, when it was sent and whether it is confirmed (`get_shares`). Sharing with a new supplier uses the desk form, opened by Share a part. `get_release_document`, `search_released_parts` and `get_share_preview` give the release and share screens of docs/12 their data; the pages for them are not built yet. Rest no-code.
 
 ## 8. Read-only stakeholder
 
@@ -201,6 +201,22 @@ Reads: Released PLM Item Revision, PLM BOM, PLM Document, PLM ECO (title, state)
 ```
 Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configuration DocTypes, retry action. API: `chatnext_plm.api.admin.get_health` (latest failure of each record that is still Failed), `retry_sync`, and `chatnext_plm.api.profiles` with `get_profiles` and `apply_profile` (PLM Administrator and System Manager only; the second creates the change types of a setup profile), and `chatnext_plm.api.invites` with `get_invite_options` (the same two roles) and `invite_people` (System Manager only: creates users and adds PLM roles). Mostly no-code shortcuts.
 
+**Readiness check** (`chatnext_plm.api.readiness.get_readiness`, for PLM Administrator and System Manager): what would stop PLM from working on this site. It only reads. Each check returns `pass`, `warning` or `fail`, one sentence on what to do, and a link to the place to do it if the caller may open it.
+
+| Check | Fail | Warning |
+|---|---|---|
+| Versions | Frappe or ERPNext is outside the supported versions | |
+| ERPNext setup | The setup wizard is not finished | |
+| Background workers | No worker listens to the default, short or long queue | |
+| Scheduler | It is off | Its process was not found |
+| Outgoing email | | No default outgoing account, or email is switched off |
+| ERPNext basics | No Company, Item Group or UOM | |
+| Change types | None, or nobody can approve any of them | Nobody can approve one of them |
+| People | No engineer, approver or manager, or one person holds the roles alone and could not approve or release their own work | |
+| Sync to ERPNext | | It is off, or records failed |
+
+A check that breaks returns a warning and writes the details to the Error Log; the other checks still run.
+
 ## Permission matrix summary
 
 | DocType | Eng | Mgr | Appr | Planner | Quality | Supplier | DocCtl | Viewer | Admin |
@@ -211,6 +227,7 @@ Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configurati
 | PLM ECO | CRW own | all | R + decide | R | R + decide | none | R | R (title, state) | all |
 | PLM ECO Type | R | all | R | none | R | none | none | none | all |
 | PLM Sync Log | none | R | none | none | none | none | none | none | all |
+| PLM Adoption Run | none | R | none | none | none | none | none | none | R |
 
 C=create, R=read, W=write. Hidden fields (cost, internal comments) use permlevel 1 so personas without the matching role do not receive them in API responses.
 
