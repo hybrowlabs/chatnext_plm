@@ -1,20 +1,10 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 
-"""Who created a record, and that they do not decide on it themselves.
-
-``before_validate`` handlers, so the controllers' own checks see the stored author.
-"""
+"""The creator of a record does not decide on it themselves."""
 
 import frappe
 from frappe import _
-
-
-def keep_author(doc, method=None):
-    """Frappe sets the owner on insert, but a later save writes whatever the request sent."""
-    before = doc.get_doc_before_save()
-    if before:
-        doc.owner, doc.creation = before.owner, before.creation
 
 
 def refuse_own_approval(doc, method=None):
