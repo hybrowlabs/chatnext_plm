@@ -138,6 +138,24 @@ def lines_of(bom_name):
 	return bom_logic.per_unit([dict(r) for r in rows], quantity)
 
 
+def lines_by_bom(names):
+	"""{BOM name: what ``lines_of`` returns}, with two queries for any number of BOMs."""
+	lines = {name: [] for name in names}
+	if not lines:
+		return lines
+	quantities = {b["name"]: b["quantity"] for b in frappe.get_all(
+		"PLM BOM", filters={"name": ["in", list(lines)]}, fields=["name", "quantity"])}
+	for row in frappe.get_all(
+		"PLM BOM Line",
+		filters={"parenttype": "PLM BOM", "parent": ["in", list(lines)]},
+		fields=["parent", "component", "qty", *bom_logic.COMPARED_FIELDS],
+		order_by="parent, idx",
+	):
+		line = dict(row)
+		lines[line.pop("parent")].append(line)
+	return {name: bom_logic.per_unit(found, quantities.get(name)) for name, found in lines.items()}
+
+
 def component_titles(lines):
 	"""Name of each component on BOM lines the caller may read."""
 	revisions = [l.get("component") for l in lines if l.get("component_type") != "Item"]

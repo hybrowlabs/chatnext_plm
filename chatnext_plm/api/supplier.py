@@ -37,12 +37,14 @@ def _download_path(document):
     return "/api/method/chatnext_plm.api.supplier.download?" + query
 
 
-def _file_info(document):
-    url = document.get("file")
-    if not _stored_here(url):
-        return ""
-    sizes = frappe.get_all("File", filters={"file_url": url}, pluck="file_size")
-    return persona.file_info(url, sizes[0] if sizes else None)
+def _file_sizes(documents):
+    """{file address: size} for the documents whose file is stored on this site."""
+    urls = [d["file"] for d in documents if _stored_here(d.get("file"))]
+    sizes = {}
+    for stored in frappe.get_all("File", filters={"file_url": ["in", urls or [""]]},
+                                 fields=["file_url", "file_size"]):
+        sizes.setdefault(stored["file_url"], stored.get("file_size"))
+    return sizes
 
 
 def _released_shared(user, shares):
@@ -53,20 +55,35 @@ def _released_shared(user, shares):
     return revs, persona.shared_released(revs, shares, user)
 
 
-def _visible_documents(revision):
-    """Released documents of a revision that are flagged for outside parties."""
+def _documents_by_revision(revisions):
+    """{revision: its Released documents that are flagged for outside parties}."""
     links = frappe.get_all(
-        "PLM Document Link", filters={"parent": revision, "parenttype": "PLM Item Revision"},
-        pluck="document")
-    return frappe.get_all(
+        "PLM Document Link",
+        filters={"parent": ["in", revisions or [""]], "parenttype": "PLM Item Revision"},
+        fields=["parent", "document"])
+    documents = frappe.get_all(
         "PLM Document",
-        filters={"name": ["in", links or [""]], "state": "Released", "external_visible": 1},
+        filters={"name": ["in", [link["document"] for link in links] or [""]],
+                 "state": "Released", "external_visible": 1},
         fields=["name", "title", "file", "version"])
+    linked = {}
+    for link in links:
+        linked.setdefault(link["document"], set()).add(link["parent"])
+    found = {revision: [] for revision in revisions}
+    for document in documents:
+        for revision in linked[document["name"]]:
+            found[revision].append(document)
+    return found
 
 
-def _has_file(revision):
+def _visible_documents(revision):
+    return _documents_by_revision([revision])[revision]
+
+
+def _with_file(revisions):
     """A supplier confirms a file, so a revision without one has nothing to confirm yet."""
-    return any(_download_path(d) for d in _visible_documents(revision))
+    return {revision for revision, documents in _documents_by_revision(revisions).items()
+            if any(_download_path(d) for d in documents)}
 
 
 @frappe.whitelist()
@@ -75,6 +92,8 @@ def get_shared_parts():
     user = session_user()
     shares = _shares(user)
     revs, allowed = _released_shared(user, shares)
+    documents = _documents_by_revision([r["name"] for r in allowed])
+    sizes = _file_sizes([d for found in documents.values() for d in found])
     today = date.fromisoformat(frappe.utils.nowdate())
     for r in allowed:
         mine = [s for s in shares if s["item_revision"] == r["name"]]
@@ -88,8 +107,9 @@ def get_shared_parts():
         r["documents"] = [
             {"document": d["name"], "title": d.get("title") or d["name"], "file": _download_path(d),
              "file_name": d["file"].rsplit("/", 1)[-1] if _stored_here(d.get("file")) else "",
-             "info": _file_info(d)}
-            for d in _visible_documents(r["name"])]
+             "info": persona.file_info(d["file"], sizes.get(d["file"]))
+             if _stored_here(d.get("file")) else ""}
+            for d in documents[r["name"]]]
         r["to_confirm"] = int(not share["acknowledged"] and any(d["file"] for d in r["documents"]))
     return allowed
 
@@ -99,10 +119,10 @@ def _shared_document(document):
     user = session_user()
     shares = _shares(user)
     _revs, allowed = _released_shared(user, shares)
-    for revision in allowed:
-        for d in _visible_documents(revision["name"]):
+    for revision, documents in _documents_by_revision([r["name"] for r in allowed]).items():
+        for d in documents:
             if d["name"] == document and _stored_here(d.get("file")):
-                return d, next(s["name"] for s in shares if s["item_revision"] == revision["name"])
+                return d, next(s["name"] for s in shares if s["item_revision"] == revision)
     frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
 
 
@@ -151,7 +171,7 @@ def acknowledge(share):
     if (not row or not persona.can_supplier_acknowledge(row, user)
             or frappe.db.get_value("PLM Item Revision", row["item_revision"], "state") != "Released"):
         frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
-    if not _has_file(row["item_revision"]):
+    if not _with_file([row["item_revision"]]):
         frappe.throw(frappe._("There is no file to confirm for this revision yet."))
     frappe.db.set_value("PLM Supplier Share", share, {"acknowledged": 1, "acknowledged_on": now()})
     from chatnext_plm.chatnext_plm import notifications
