@@ -64,6 +64,19 @@ class TestVariantController(FrappeTest):
         with self.assertRaises(Exception):
             self.validate(self.variant("V-A", "In Review"))
 
+    def test_the_other_variants_are_read_in_one_query(self):
+        self.tables(self.template("Released"), *[
+            record("V%d-A" % n, variant_of="T", attribute_values='{"Colour": "C%d"}' % n) for n in range(20)])
+        loaded, get_doc = [], self.frappe.get_doc
+        self.frappe.get_doc = lambda *args: loaded.append(args) or get_doc(*args)
+        self.validate(self.variant("W-A"), new=True)
+        self.assertEqual(loaded, [(DT, "T-A")])
+
+    def test_adoption_checked_the_variants_already(self):
+        self.tables()
+        self.frappe.flags["plm_adopting"] = True
+        self.validate(self.variant("V-A"), new=True)
+
 
 if __name__ == "__main__":
     unittest.main()

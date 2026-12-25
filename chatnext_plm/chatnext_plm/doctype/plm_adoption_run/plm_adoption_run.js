@@ -5,11 +5,13 @@
 frappe.ui.form.on("PLM Adoption Run", {
 	refresh(frm) {
 		frm.disable_save();
-		if (["Queued", "Running"].includes(frm.doc.status)) {
-			frm.dashboard.add_progress(__("Adopting"), frm.doc.progress || 0);
-			frm.dashboard.set_headline(__("You can leave this page. The run continues in the background."));
+		if (!frm.doc.__onload || !frm.doc.__onload.can_start_again) {
+			if (["Queued", "Running"].includes(frm.doc.status)) {
+				frm.dashboard.add_progress(__("Adopting"), frm.doc.progress || 0);
+				frm.dashboard.set_headline(__("You can leave this page. The run continues in the background."));
+			}
+			return;
 		}
-		if (!frm.doc.__onload || !frm.doc.__onload.can_start_again) return;
 		frm.dashboard.set_headline(__("This run stopped. What it adopted is kept; start again to do the rest."));
 		frm.add_custom_button(__("Start Again"), () => {
 			frappe.call({
