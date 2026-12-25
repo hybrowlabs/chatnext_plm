@@ -395,6 +395,7 @@
       "overflowY": "auto",
       "width": "100%"
      },
+     "blockName": "main",
      "children": [
       {
        "baseStyles": {
@@ -823,10 +824,25 @@
      ],
      "componentId": "div-49",
      "componentName": "div",
-     "mobileStyles": {
-      "paddingBottom": "56px"
-     },
      "originalElement": "div"
+    },
+    {
+     "baseStyles": {
+      "display": "none",
+      "flexDirection": "column",
+      "flexShrink": 0,
+      "gap": "8px",
+      "height": "56px",
+      "width": "100%"
+     },
+     "blockName": "tab room",
+     "componentId": "div-50",
+     "componentName": "div",
+     "mobileStyles": {
+      "display": "flex"
+     },
+     "originalElement": "div",
+     "visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)"
     }
    ],
    "componentId": "root",
@@ -840,7 +856,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:17.338414",
+ "modified": "2027-02-28 00:00:18.882771",
  "name": "new_part",
  "page_name": "plm-new-part",
  "page_title": "New part",
