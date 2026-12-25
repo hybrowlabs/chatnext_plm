@@ -51,7 +51,11 @@ Only one run works at a time. If a run stops before the end, it keeps what it ha
 **Start Again** to do the rest.
 
 PLM keeps one BOM for each adopted part: the default ERPNext BOM, or else an active one. The preview lists
-the other BOMs as skipped. It also skips variants, and part numbers that PLM already has.
+the other BOMs as skipped. It also skips part numbers that PLM already has.
+
+Template Items come in before their variants, and the variants keep their attribute values. The run skips a variant,
+and names its template, when the template is not in PLM and not in the selected groups, or is disabled. It also skips
+a variant without a value for each attribute, and templates whose variants differ by manufacturer.
 
 The run also skips a record that breaks a PLM rule, for example a BOM that contains its own part, and shows the
 reason. Correct the record in ERPNext. It stays in the preview until then.

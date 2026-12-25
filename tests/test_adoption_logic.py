@@ -1,8 +1,10 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
+import json
 import unittest
 
-from chatnext_plm.logic import adoption
+from chatnext_plm.logic import adoption, variants
+from chatnext_plm.logic.revision_record import variant_view
 
 
 def item(code, **kw):
@@ -48,11 +50,9 @@ class TestAdoption(unittest.TestCase):
         self.assertEqual([r["part_number"] for r in p["revisions"]], ["OLD-1"])
         self.assertEqual(p["boms"], [])
 
-    def test_variants_and_incomplete_skipped(self):
-        p = adoption.plan_adoption([item("T", has_variants=1), item("V", variant_of="T"),
-                                    item("X", stock_uom=None)], [])
-        self.assertEqual(p["revisions"], [])
-        self.assertEqual(len(p["skipped"]), 3)
+    def test_an_incomplete_item_is_skipped(self):
+        p = adoption.plan_adoption([item("X", stock_uom=None)], [])
+        self.assertEqual((p["revisions"], len(p["skipped"])), ([], 1))
 
     def test_bom_rules(self):
         p = adoption.plan_adoption(
@@ -120,25 +120,84 @@ class TestAdoptApiSource(unittest.TestCase):
         self.assertIn("MANAGER", src)
 
 
+def template(code="T", attributes=("Colour", "Size"), **kw):
+    return item(code, has_variants=1, attributes=[{"attribute": a, "attribute_value": None} for a in attributes], **kw)
+
+
+def variant(code, of="T", **kw):
+    values = kw.pop("values", {"Colour": code, "Size": "10"})
+    return item(code, variant_of=of, attributes=[
+        {"attribute": a, "attribute_value": v} for a, v in values.items()], **kw)
+
+
+class TestVariantAdoption(unittest.TestCase):
+    def reasons(self, items, **kw):
+        plan = adoption.plan_adoption(items, [], **kw)
+        return {row["name"]: (row["cause"], row["reason"]) for row in plan["skipped"]}
+
+    def test_a_template_comes_before_its_variants_and_keeps_the_setup(self):
+        # "A" sorts before "T", but PLM needs the template first.
+        plan = adoption.plan_adoption([variant("A"), template()], [bom("B1", "A", [("EXT", 1)])])
+        first, second = plan["revisions"]
+        self.assertEqual((first["name"], first["is_template"], first["attributes"]), ("T-A", 1, "Colour\nSize"))
+        self.assertEqual((second["name"], second["variant_of"]), ("A-A", "T"))
+        self.assertEqual(json.loads(second["attribute_values"]), {"Colour": "A", "Size": "10"})
+        self.assertEqual([b["item_revision"] for b in plan["boms"]], ["A-A"])
+        self.assertEqual(plan["skipped"], [])
+
+    def test_what_is_adopted_passes_the_rules_for_its_next_revision(self):
+        plan = adoption.plan_adoption([template(), variant("V1"), variant("V2")], [])
+        views = [variant_view(dict(r)) for r in plan["revisions"]]
+        self.assertEqual(variants.validate_template(views[0]), [])
+        for view in views[1:]:
+            self.assertEqual(variants.validate_variant(view, views[0], views[1:]), [])
+
+    def test_a_variant_joins_a_template_that_plm_already_has(self):
+        known = {"T": {"part_number": "PN-1", "state": "Released", "is_template": True, "attributes": ["Colour", "Size"]}}
+        plan = adoption.plan_adoption([variant("V")], [], templates=known)
+        self.assertEqual(plan["revisions"][0]["variant_of"], "PN-1")
+
+    def test_a_variant_without_its_template_is_skipped_and_names_it(self):
+        self.assertEqual(self.reasons([variant("V")]), {
+            "V": ("no template", "its template T is not in this selection and not in PLM")})
+        for broken in (template(item_group=None), template(attributes=())):
+            self.assertEqual(self.reasons([broken, variant("V")])["V"],
+                             ("no template", "its template T is skipped too"))
+        self.assertEqual(self.reasons([template(disabled=1), variant("V")]), {
+            "V": ("no template", "its template T is Obsolete in PLM")})
+
+    def test_a_template_without_attributes_is_skipped(self):
+        self.assertEqual(self.reasons([template(attributes=())])["T"][0], "no attributes")
+
+    def test_a_variant_that_does_not_fit_its_template_is_skipped(self):
+        cause, reason = self.reasons([template(), variant("V", values={"Colour": "Red"})])["V"]
+        self.assertEqual((cause, reason), ("bad variant", "Missing attribute value(s): Size"))
+
+    def test_the_variants_of_a_waiting_template_wait_too(self):
+        items = [item("A"), template(), variant("V")]
+        self.assertEqual({name: row[0] for name, row in self.reasons(items, limit=1).items()},
+                         {"T": "limit", "V": "limit"})
+
+
 class TestSkippedRecords(unittest.TestCase):
     def test_every_cause_says_what_to_correct(self):
-        items = [item("A", plm_item_revision="A-A"), item("B"), item("C", has_variants=1), item("D", item_group=None),
+        items = [item("A", plm_item_revision="A-A"), item("B"), template("C", ()), item("D", item_group=None),
                  item("E"), item("F")]
         boms = [bom("X-1", "E", [("RAW", 1)]), bom("X-2", "E", [("RAW", 1)]), bom("X-3", "E", [("E", 1)], docstatus=0),
                 bom("X-4", "C", [("RAW", 1)])]
         plan = adoption.plan_adoption(items, boms, existing_parts=["B"], limit=1)
         causes = {row["name"]: row["cause"] for row in plan["skipped"]}
-        self.assertEqual(causes, {"A": "managed", "B": "part exists", "C": "variant", "D": "incomplete", "F": "limit",
+        self.assertEqual(causes, {"A": "managed", "B": "part exists", "C": "no attributes", "D": "incomplete", "F": "limit",
                                   "X-1": "other BOM", "X-3": "not submitted", "X-4": "no parent"})
         self.assertTrue(all(all(adoption.CAUSES[cause]) for cause in causes.values()))
 
     def test_causes_are_counted_the_most_frequent_first(self):
-        rows = [adoption.skip("Item", n, cause, "") for n, cause in (("A", "managed"), ("B", "variant"), ("C", "variant"))]
-        self.assertEqual(adoption.count_causes(rows), [{"reason": "Template or variant Item", "count": 2},
+        rows = [adoption.skip("Item", n, cause, "") for n, cause in (("A", "managed"), ("B", "no template"), ("C", "no template"))]
+        self.assertEqual(adoption.count_causes(rows), [{"reason": "Template not Released in PLM", "count": 2},
                                                        {"reason": "Already managed by PLM", "count": 1}])
 
     def test_one_frequent_cause_does_not_hide_the_others(self):
-        rows = [adoption.skip("Item", "V%d" % n, "variant", "") for n in range(9)]
+        rows = [adoption.skip("Item", "V%d" % n, "no template", "") for n in range(9)]
         rows += [adoption.skip("Item", "M", "managed", ""), adoption.skip("Item", "D", "incomplete", "")]
         self.assertEqual([row["name"] for row in adoption.examples(rows, 2)], ["V0", "V1", "D"])
 

@@ -163,7 +163,7 @@ class TestAdoptionRun(unittest.TestCase):
         found = self.api.preview()
         self.assertEqual((found["revisions"], found["boms"], found["skipped"]), (3, 1, 3))
         self.assertEqual({row["reason"]: row["count"] for row in found["reasons"]}, {
-            "Template or variant Item": 1, "Item Group or unit missing": 1, "Already managed by PLM": 1})
+            "Template has no attributes": 1, "Item Group or unit missing": 1, "Already managed by PLM": 1})
         self.assertEqual([row["name"] for row in found["skipped_rows"]], ["I-000", "I-001"])
         self.assertEqual((self.frappe.inserted, self.tables[RUN]), ([], []))
 
