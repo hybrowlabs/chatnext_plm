@@ -1844,12 +1844,20 @@ class _Page:
         return [failed, head, part, file, model, seen]
 
     def share_body(self):
-        def choose(label, variable, options):
-            return self.field("Select", variable, label=label, options=options)
-
+        # The server searches, so the picker must not filter its answer again.
+        part = self.field("Combobox", "item_revision", label="Released part", trigger="button",
+                          placeholder="Search by part number or title", filterable=False,
+                          query="{{ search }}", options="{{ parts.data || [] }}",
+                          emptyText="No released part matches")
+        # Choosing a part puts its label in the search box, where it would find nothing else.
+        part["componentEvents"] = {"update:query": {
+            "action": "Run Script", "event": "update:query",
+            "script": "search.value = parts.data?.some((p) => p.label === eventArgs[0]) "
+                      "? '' : eventArgs[0]"}}
         form = self.box([
-            choose("Released part", "item_revision", "{{ options.data?.parts || [] }}"),
-            choose("Supplier user", "supplier", "{{ options.data?.suppliers || [] }}"),
+            part,
+            self.field("Select", "supplier", label="Supplier user",
+                       options="{{ options.data?.suppliers || [] }}"),
             self.field("Textarea", "notes", label="Note (optional)"),
         ], gap="16px", maxWidth="576px", extra={"visibilityCondition": "options.data"})
         nobody = self.alert(
@@ -2289,9 +2297,11 @@ def _share_record():
     return _record(
         "Share", "plm-share", "/share", blocks,
         {"options": ("doccontrol.get_share_options", None),
+         "parts": ("doccontrol.search_released_parts",
+                   {"text": "{{ search }}", "chosen": "{{ item_revision }}"}),
          "preview": ("doccontrol.get_share_preview",
                      {"item_revision": "{{ item_revision }}"})},
-        [(name, "String", "") for name in ("item_revision", "supplier", "notes")])
+        [(name, "String", "") for name in ("item_revision", "supplier", "notes", "search")])
 
 
 def _checkouts_record():
