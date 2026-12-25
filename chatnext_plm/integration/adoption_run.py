@@ -10,6 +10,7 @@ new run: its plan leaves out what PLM already has.
 import frappe
 from frappe.utils.csvutils import build_csv_response, to_csv
 
+from chatnext_plm.api.guard import json_list, whole_number
 from chatnext_plm.integration import adopt
 from chatnext_plm.logic import adoption
 
@@ -43,13 +44,14 @@ def download_skipped(item_groups=None, include_subgroups=0):
 def start(item_groups=None, include_subgroups=0):
     """Adopt everything selected in the background. Returns the name of the run."""
     adopt.check_allowed()
+    groups, include_subgroups = _groups(item_groups, 0), whole_number(include_subgroups or 0)
     adopt.check_not_running()
     # No job is active, so the worker of these was stopped.
     for name in frappe.get_all(RUN, filters={"status": ["in", list(ACTIVE)]}, pluck="name"):
         frappe.db.set_value(RUN, name, "status", "Stopped")
     run = frappe.get_doc({
-        "doctype": RUN, "status": "Queued", "item_groups": "\n".join(_groups(item_groups, 0)),
-        "include_subgroups": int(include_subgroups)}).insert(ignore_permissions=True)
+        "doctype": RUN, "status": "Queued", "item_groups": "\n".join(groups),
+        "include_subgroups": include_subgroups}).insert(ignore_permissions=True)
     frappe.enqueue(JOB, queue="long", timeout=TIMEOUT, job_id=adopt.JOB_ID, deduplicate=True,
                    enqueue_after_commit=True, name=run.name)
     return run.name
@@ -107,8 +109,8 @@ def _attach(run, skipped):
 
 def _groups(item_groups, include_subgroups):
     """``item_groups`` is a list, or the JSON of one from the browser."""
-    groups = set(frappe.parse_json(item_groups or "[]"))
-    if int(include_subgroups or 0):
+    groups = set(json_list(item_groups or "[]", str))
+    if whole_number(include_subgroups or 0):
         for group in list(groups):
             groups.update(frappe.db.get_descendants("Item Group", group))
     return sorted(groups)
