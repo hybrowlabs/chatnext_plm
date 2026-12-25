@@ -42,11 +42,17 @@ def _waiting_boms(revisions):
         "sync_status": ["in", list(sync_queue.RETRYABLE)]}, pluck="name")
 
 
+def _existing(doctype, names):
+    return [name for name in names if frappe.db.exists(doctype, name)]
+
+
 def run_release_batch(items=(), boms=(), obsolete=()):
     """Items (templates before variants), BOMs children-first, then obsoletions. Never raises."""
     from chatnext_plm import sync_jobs
 
     frappe.set_user("Administrator")
+    # Sample data can be removed while this waits in the queue.
+    items, boms, obsolete = _existing(REVISION, items), _existing(BOM, boms), _existing(REVISION, obsolete)
     # A variant's Item needs its template's Item; the sort is stable otherwise.
     for name in sorted(items, key=lambda n: bool(frappe.db.get_value(REVISION, n, "variant_of"))):
         sync_jobs.run_one(REVISION, name)

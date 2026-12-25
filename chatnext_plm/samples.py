@@ -1,0 +1,177 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""Sample data: the mark on it, loading it, and removing it without touching company records."""
+
+import frappe
+from frappe import _
+from frappe.utils import cint
+
+from chatnext_plm.demo import synthetic
+from chatnext_plm.integration import item_files, triggers
+from chatnext_plm.integration.guards import SYNC_FLAG
+from chatnext_plm.logic import samples as logic
+
+REVISION, BOM = "PLM Item Revision", "PLM BOM"
+DOCTYPES = ("PLM ECO", BOM, REVISION, "PLM Document", "PLM ECO Type")
+LOGS = {"PLM Sync Log": "source", "PLM Document Download Log": "document"}
+#: ERPNext makes these itself. It removes a Bin with its Item, and the logs only tell what happened.
+AUTOMATIC = ("Bin", "BOM Update Log", "BOM Update Batch")
+
+
+def protect_mark(doc, method=None):
+    """doc_events ``before_validate``: only the loader marks a record, and nobody removes the mark."""
+    before = doc.get_doc_before_save()
+    stored = cint(before.get(synthetic.MARK)) if before else 0
+    if cint(doc.get(synthetic.MARK)) != stored and not frappe.flags.get(synthetic.LOADING):
+        frappe.throw(_("Only Load sample data can mark a record as sample data."), frappe.PermissionError)
+
+
+def _marked(doctype, **filters):
+    return frappe.get_all(doctype, filters=dict(filters, **{synthetic.MARK: 1}), pluck="name")
+
+
+def status():
+    """What is loaded, and how many parts of its own the company already has."""
+    own = frappe.get_all(REVISION, filters={synthetic.MARK: 0}, pluck="part_number", distinct=True)
+    return {"sample_records": sum(len(_marked(doctype)) for doctype in DOCTYPES), "own_parts": len(set(own))}
+
+
+def load():
+    """Add the sample records that are missing, and send the Released ones to ERPNext."""
+    data = synthetic.build_dataset()
+    _refuse_taken_names(data)
+    created = synthetic.load(frappe, data)
+    created["3D models"] = synthetic.attach_models(frappe, data)
+    waiting = {"state": "Released", "sync_status": "Not Synced"}
+    triggers.queue_release_sync(items=_marked(REVISION, **waiting), boms=_marked(BOM, **waiting))
+    return created
+
+
+def _refuse_taken_names(data):
+    names = {doctype: [record["name"] for record in records] for doctype, records in data.items()}
+    names["PLM Document"] += [synthetic.model_number(bom["item_revision"]) for bom in data[BOM]]
+    for doctype, wanted in names.items():
+        taken = frappe.get_all(doctype, limit=1, pluck="name", filters={
+            "name": ["in", wanted], synthetic.MARK: 0})
+        if taken:
+            frappe.throw(_("{0} {1} already exists and is not sample data, so the sample data was not loaded.")
+                         .format(_(doctype), taken[0]))
+    numbers = sorted({record["part_number"] for record in data[REVISION]})
+    linked = frappe.get_all(REVISION, filters={"erpnext_item": ["in", numbers], synthetic.MARK: 1},
+                            pluck="erpnext_item")
+    taken = [item for item in frappe.get_all("Item", filters={"name": ["in", numbers]}, pluck="name")
+             if item not in linked]
+    if taken:
+        frappe.throw(_("ERPNext already has an Item {0} that is not sample data, so the sample data was not "
+                       "loaded.").format(taken[0]))
+
+
+def _sample_records():
+    """The marked records, and the ERPNext records that the sync made from them.
+
+    Those are read from the PLM side: only the sync writes these fields.
+    """
+    records = {(doctype, name) for doctype in DOCTYPES for name in _marked(doctype)}
+    for doctype, field, target in ((REVISION, "erpnext_item", "Item"), (BOM, "erpnext_bom", "BOM")):
+        names = frappe.get_all(doctype, filters={synthetic.MARK: 1, field: ["is", "set"]}, pluck=field)
+        records |= {(target, name) for name in names if frappe.db.exists(target, name)}
+    return records
+
+
+def _uses(records):
+    """{record: the records that link to it, or were attached to it by a person}."""
+    from frappe.model.dynamic_links import get_dynamic_link_map
+    from frappe.model.rename_doc import get_link_fields
+
+    ignored = {*frappe.get_hooks("ignore_links_on_delete"), *AUTOMATIC}
+    uses = {}
+    for doctype in sorted({doctype for doctype, name in records}):
+        names = [name for other, name in records if other == doctype]
+        fields = [(row["parent"], row["fieldname"], {}) for row in get_link_fields(doctype)]
+        fields += [(row.parent, row.fieldname, {row.options: doctype})
+                   for row in get_dynamic_link_map().get(doctype, [])]
+        for parent, field, extra in fields:
+            for name, user in _links(parent, field, names, extra):
+                if user[0] not in ignored and user != (doctype, name):
+                    uses.setdefault((doctype, name), []).append(user)
+        for file in frappe.get_all("File", fields=["name", "attached_to_name", "attached_to_field"], filters={
+                "attached_to_doctype": doctype, "attached_to_name": ["in", names]}):
+            if file.attached_to_field not in (synthetic.FILE_MARK, item_files.MARKER):
+                uses.setdefault((doctype, file.attached_to_name), []).append(("File", file.name))
+    return uses
+
+
+def _links(parent, field, names, extra):
+    """(linked name, (doctype, name) of the record that holds the link)."""
+    try:
+        meta = frappe.get_meta(parent)
+    except frappe.DoesNotExistError:
+        frappe.clear_last_message()  # left behind by an app that was removed
+        return []
+    if meta.issingle:
+        values = frappe.db.get_singles_dict(parent)
+        matches = values.get(field) in names and all(values.get(key) == value for key, value in extra.items())
+        return [(values.get(field), (parent, parent))] if matches else []
+    owner = ["parenttype", "parent"] if meta.istable else []
+    rows = frappe.get_all(parent, filters=dict(extra, **{field: ["in", names]}), fields=["name", field, *owner])
+    return [(row[field], (row.parenttype, row.parent) if owner else (parent, row.name)) for row in rows]
+
+
+def _plan():
+    records = _sample_records()
+    uses = _uses(records)
+    kept = logic.kept(records, uses)
+    going = records - set(kept)
+    return logic.removal_order(going, uses), kept
+
+
+def _report(going, kept):
+    counts = {}
+    for doctype, name in going:
+        counts[doctype] = counts.get(doctype, 0) + 1
+    return {"removed": counts, "kept": [
+        {"doctype": record[0], "name": record[1], "used_by_doctype": user[0], "used_by": user[1],
+         "reason": _reason(user)} for record, user in sorted(kept.items())]}
+
+
+def _reason(user):
+    doctype, name = user
+    if doctype == "File":
+        return _("A file was added to it: {0}").format(frappe.db.get_value("File", name, "file_name") or name)
+    return _("{0} {1} uses it").format(_(doctype), name)
+
+
+def preview_removal():
+    """What remove() would delete and keep. Changes nothing."""
+    return _report(*_plan())
+
+
+def remove():
+    """Delete the sample records that nothing else uses. All of them go, or on an error none."""
+    going, kept = _plan()
+    before = frappe.flags.get(SYNC_FLAG)
+    # The guards on Item and BOM leave the sync's own changes alone; this is one of them.
+    frappe.flags[SYNC_FLAG] = True
+    try:
+        for doctype, name in going:
+            if doctype == "BOM":
+                _cancel(name)
+        for doctype, name in going:
+            # force: samples link to each other. _plan() has already looked for every other link.
+            # The rules in on_trash are for company records; ERPNext's own clean-up has to run.
+            frappe.delete_doc(doctype, name, force=True, ignore_permissions=True, delete_permanently=True,
+                              ignore_on_trash=doctype in DOCTYPES)
+    finally:
+        frappe.flags[SYNC_FLAG] = before
+    for log, field in LOGS.items():
+        names = [name for doctype, name in going if doctype in DOCTYPES]
+        frappe.db.delete(log, {field: ["in", names or [""]]})
+    return _report(going, kept)
+
+
+def _cancel(name):
+    bom = frappe.get_doc("BOM", name)
+    if bom.docstatus.is_submitted():
+        bom.flags.ignore_permissions = True
+        bom.cancel()

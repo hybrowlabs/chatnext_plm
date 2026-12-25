@@ -161,25 +161,25 @@ Sync and reminders run in the background, so the bench workers and scheduler mus
 
 ## Usage examples
 
-**Where is a part used?** With the demo data, run the *PLM Where Used* report for `PN-0002-A`
+**Where is a part used?** With the demo data, run the *PLM Where Used* report for `SAMPLE-0002-A`
 (Released only):
 
 | Used In | Level | Path |
 | --- | --- | --- |
-| PN-0001-B | 1 | PN-0001-B > PN-0002-A |
+| SAMPLE-0001-B | 1 | SAMPLE-0001-B > SAMPLE-0002-A |
 
-**What changed between two BOMs?** *PLM BOM Compare* of `BOM-PN-0001-B-MBOM` with `BOM-PN-0001-C-MBOM`:
+**What changed between two BOMs?** *PLM BOM Compare* of `BOM-SAMPLE-0001-B-MBOM` with `BOM-SAMPLE-0001-C-MBOM`:
 
 | Component | Change | Detail |
 | --- | --- | --- |
-| PN-0005-A | Removed | qty 1.0 |
-| PN-0002-A | Changed | qty: 2.0 -> 3.0 |
+| SAMPLE-0005-A | Removed | qty 1.0 |
+| SAMPLE-0002-A | Changed | qty: 2.0 -> 3.0 |
 
 **Search released parts over the API** (`chatnext_plm.api.viewer.search_parts`; PLM Viewer or a
 manager, with your own API key):
 
     curl -H "Authorization: token <api_key>:<api_secret>" \
-      "https://<site>/api/method/chatnext_plm.api.viewer.search_parts?text=PN-0001"
+      "https://<site>/api/method/chatnext_plm.api.viewer.search_parts?text=SAMPLE-0001"
 
 The reply is `{"message": [...]}`, each row with `name`, `part_number`, `revision`, `title` and
 `released_on`.

@@ -13,6 +13,9 @@ import time
 
 import frappe
 
+from chatnext_plm import samples
+from chatnext_plm.integration import triggers
+
 APP = pathlib.Path(__file__).resolve().parent
 STL = """solid gate
 facet normal 0 0 1
@@ -221,3 +224,28 @@ def downloads_logged():
         _expect(frappe.db.exists("PLM Document Download Log",
                                  {"document": document, "version": 1, "file_size": size}),
                 "No download log row for %s (%d bytes)" % (title, size))
+
+
+def _record_counts():
+    return {doctype: frappe.db.count(doctype) for doctype in (*samples.DOCTYPES, "Item", "BOM", "File")}
+
+
+def sample_data():
+    """Load, sync and remove sample data leaves the site as it was, apart from samples in use."""
+    _throwaway_only()
+    samples.remove()  # the demo data of the earlier steps, as far as those did not build on it
+    before, left = _record_counts(), samples.status()["sample_records"]
+    samples.load()
+    loaded = _record_counts()
+    _expect(loaded["PLM Item Revision"] > before["PLM Item Revision"], "No sample parts were loaded")
+    _expect(not samples.load().get("PLM Item Revision"), "A second load made more sample parts")
+    parts = frappe.get_all("PLM Item Revision", filters={"is_sample": 1, "state": "Released"}, pluck="name")
+    boms = frappe.get_all("PLM BOM", filters={"is_sample": 1, "state": "Released"}, pluck="name")
+    triggers.run_release_batch(items=parts, boms=boms)
+    _expect(frappe.db.count("BOM") > before["BOM"], "The sample BOMs did not reach ERPNext")
+    report = samples.remove()
+    frappe.db.commit()
+    after = _record_counts()
+    # Only samples that the earlier steps built on may be there, and they were there before.
+    _expect(after == before and samples.status()["sample_records"] == left,
+            "Counts before %s, after %s, kept %s" % (before, after, report["kept"][:5]))

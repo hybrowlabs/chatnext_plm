@@ -427,7 +427,7 @@ def remind_aging_approvals():
 	days = 3 if days is None else days
 	if days <= 0:
 		return
-	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval"}, fields=["name", "title", "state", "submitted_on", "modified"])
+	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval", "is_sample": 0}, fields=["name", "title", "state", "submitted_on", "modified"])
 	approvals = {}
 	for a in frappe.get_all(
 		"PLM ECO Approval",
@@ -464,7 +464,7 @@ def remind_stale_checkouts():
 		return
 	rows = frappe.get_all(
 		"PLM Document",
-		filters={"checked_out_by": ["is", "set"]},
+		filters={"checked_out_by": ["is", "set"], "is_sample": 0},
 		fields=["name", "title", "checked_out_by", "checked_out_on"],
 	)
 	now = now_datetime()
@@ -488,7 +488,7 @@ def remind_documents_to_release():
 	"""Daily scheduler job: tell Document Controllers which drafts were checked in the day before."""
 	drafts = frappe.get_all(
 		"PLM Document",
-		filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"]},
+		filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"], "is_sample": 0},
 		fields=["name", "title", "version"],
 	)
 	versions = frappe.get_all(
