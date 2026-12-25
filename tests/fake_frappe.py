@@ -107,6 +107,9 @@ class FakeFrappe(types.ModuleType):
     class ValidationError(Exception):
         pass
 
+    class DoesNotExistError(ValidationError):
+        pass
+
     def __init__(self):
         super().__init__("frappe")
         self.tables, self.denied = {}, set()

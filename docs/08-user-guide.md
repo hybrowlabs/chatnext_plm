@@ -138,6 +138,27 @@ do the samples in it. The list gives the reason. Remove the cause first, then ru
 PLM sends no daily reminders about sample records. Demo records from version 1.0 (numbers that start
 with `PN-`) have no mark, so the removal leaves them alone.
 
+### Try a first change
+
+The guide takes you through one whole change on the sample part SAMPLE-0002: a new revision, the change, its
+approval, the release, and the updated Item in ERPNext. Each step is done on its normal page.
+
+1. Load the sample data.
+2. Open `/plm/first-change`, or press **Try a first change** on the administrator's home page.
+3. Do the step the page shows, then come back. The page says whose turn it is and which role is needed.
+   To open the Item at the end you need an ERPNext role that reads Items. Without one, the button opens the part.
+
+If two of you do this, each person sees a button only for their own step.
+
+If you work alone, press **Turn on practice mode** before you create the revision. You can then approve your
+own change. You still need the roles of each step: PLM Engineer, PLM Approver and PLM Manager.
+
+- Only a PLM Administrator or a System Manager can turn practice mode on. It is off by default.
+- It works only if every record in the change is sample data. With one part, BOM or document of your own in it,
+  or if a BOM of your own uses the part, somebody else must approve.
+- The approval is marked **Practice** in the change's history.
+- Press **Turn off** when you have finished. A change approved in practice mode cannot be released after that.
+
 ## Find your way
 
 When you sign in, you land on the home page of your role. If you have more than one role, you land on

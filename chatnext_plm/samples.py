@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from chatnext_plm.chatnext_plm import practice
 from chatnext_plm.demo import synthetic
 from chatnext_plm.integration import item_files, triggers
 from chatnext_plm.integration.guards import SYNC_FLAG
@@ -36,10 +37,17 @@ AUTOMATIC = ("Bin", "BOM Update Log", "BOM Update Batch", "Workflow Action")
 
 
 def protect_mark(doc, method=None):
-    """doc_events ``before_validate``: only the loader marks a record, and nobody removes the mark."""
+    """doc_events ``before_validate``: a request can neither mark a record nor remove the mark.
+
+    The loader marks what it adds, and practice mode what somebody makes from it."""
+    if frappe.flags.get(synthetic.LOADING):
+        return
     before = doc.get_doc_before_save()
     stored = cint(before.get(synthetic.MARK)) if before else 0
-    if cint(doc.get(synthetic.MARK)) != stored and not frappe.flags.get(synthetic.LOADING):
+    if cint(doc.get(synthetic.MARK)) == stored:
+        if not before and practice.starts_as_sample(doc):
+            doc.set(synthetic.MARK, 1)
+    else:
         frappe.throw(_("Only Load sample data can mark a record as sample data."), frappe.PermissionError)
 
 
@@ -193,6 +201,7 @@ def remove():
     """Delete the sample records that nothing else uses. All of them go, or on an error none."""
     from frappe.workflow.doctype.workflow_action.workflow_action import clear_workflow_actions
 
+    _wait_for_sync()
     going, kept, contents = _plan()
     before = frappe.flags.get(SYNC_FLAG)
     # The guards on Item and BOM leave the sync's own changes alone; this is one of them.
@@ -214,6 +223,20 @@ def remove():
         names = [name for doctype, name in going if doctype in DOCTYPES]
         frappe.db.delete(log, {field: ["in", names or [""]]})
     return _report(going, kept, contents)
+
+
+def _wait_for_sync():
+    """Hold the samples, so that the sync cannot make an Item or BOM that the plan does not know.
+
+    ``sync_jobs.run_one`` locks the same row: this waits for a record that is being synced, and
+    the sync skips the records that are gone when it gets there.
+    """
+    names = {doctype: _marked(doctype) for doctype in (REVISION, BOM)}
+    # A new transaction, to see what the sync has written. The request has changed nothing yet.
+    frappe.db.commit()  # gate: ok - nothing is written before this
+    for doctype, samples in names.items():
+        if samples:
+            frappe.db.get_values(doctype, {"name": ["in", samples]}, "name", for_update=True)
 
 
 def _cancel(name):

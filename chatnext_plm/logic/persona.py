@@ -217,9 +217,9 @@ def pending_rows_for(rows, user, roles):
 def validate_decision(decision, comment):
     """Raise ValueError for an invalid decision; rejection needs a comment."""
     if decision not in DECISIONS:
-        raise ValueError("decision must be one of %s" % ", ".join(DECISIONS))
+        raise ValueError("The decision must be one of: %s" % ", ".join(DECISIONS))
     if decision == "Rejected" and not (comment or "").strip():
-        raise ValueError("a comment is required when rejecting")
+        raise ValueError("Enter a comment to reject this change")
 
 
 def apply_decision(rows, user, roles, decision, comment, now):
@@ -227,7 +227,7 @@ def apply_decision(rows, user, roles, decision, comment, now):
     validate_decision(decision, comment)
     idx = pending_rows_for(rows, user, roles)
     if not idx:
-        raise PermissionError("no pending approval for this user")
+        raise PermissionError("No approval of this change is waiting for you")
     new = [dict(r) for r in rows]
     row = new[idx[0]]
     row.update(decision=decision, comment=comment or "", decided_on=now, user=user)

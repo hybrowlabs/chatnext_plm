@@ -10,7 +10,8 @@ from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
 from chatnext_plm import extensions
-from chatnext_plm.chatnext_plm import bom_data, impact, notifications
+from chatnext_plm.api.guard import readable_refusals
+from chatnext_plm.chatnext_plm import bom_data, impact, notifications, practice
 from chatnext_plm.logic import eco_logic, eco_release
 from chatnext_plm.logic import impact as impact_logic
 
@@ -62,6 +63,7 @@ class PLMECO(Document):
 				frappe.throw(_("Approvals can only be recorded through a decision"))
 			for row, saved in zip(self.approvals, before.approvals):
 				row.decided_on = saved.decided_on
+				row.practice = saved.get("practice")
 		if before.state != eco_logic.DRAFT and eco_logic.content_key(self.as_dict()) != eco_logic.content_key(before.as_dict()):
 			frappe.throw(_("The type, reason, requester, change request, class, effectivity and affected items can only be changed while the ECO is a Draft"))
 		if before.state != eco_logic.DRAFT and _date(before.get("effective_date")) != _date(self.get("effective_date")):
@@ -195,7 +197,7 @@ class PLMECO(Document):
 		missing = eco_logic.roles_without_decider(
 			roles,
 			notifications.users_by_role([*roles, *eco_logic.DECIDER_ROLES]),
-			[self.get("owner"), self.get("requested_by")],
+			[] if practice.allows(self.name) else [self.get("owner"), self.get("requested_by")],
 		)
 		if missing:
 			frappe.msgprint(
@@ -206,23 +208,24 @@ class PLMECO(Document):
 			)
 
 	def _record_decision(self, requested):
-		if eco_logic.is_own_eco(frappe.session.user, self.get("owner"), self.get("requested_by")):
-			frappe.throw(_("You cannot approve or reject your own ECO"))
+		is_practice = practice.check_decision(self)
 		rows = [r.as_dict() for r in self.approvals]
 		comment = (frappe.flags.get("plm_eco_comment") or "").strip()
 		if requested == "Rejected" and not comment:
 			frappe.throw(_("Give a reason for rejecting; use Reject on the ECO form"))
 		comment = comment or _("Decided via workflow action")
 		view = [dict(r) for r in rows]
-		new_state = eco_logic.apply_decision(
-			view, frappe.get_roles(), requested, user=frappe.session.user, comment=comment
-		)
+		with readable_refusals():
+			new_state = eco_logic.apply_decision(
+				view, frappe.get_roles(), requested, user=frappe.session.user, comment=comment
+			)
 		for row, done in zip(self.approvals, view):
 			if row.decision != done["decision"]:
 				row.decision = done["decision"]
 				row.user = frappe.session.user
 				row.comment = comment
 				row.decided_on = now_datetime()
+				row.practice = int(is_practice)
 		self.state = new_state
 
 	def _check_release(self):
@@ -238,6 +241,10 @@ class PLMECO(Document):
 		)
 		if problems:
 			frappe.throw("<br>".join(problems), title=_("Cannot release"))
+		if any(r.get("practice") for r in self.approvals) and not practice.allows(self.name):
+			frappe.throw(_("This change was approved in practice mode. It can only be released while practice mode "
+				"is on and every record in it is sample data. Cancel it and raise a new change."),
+				title=_("Cannot release"))
 		_rows, plan = self._release_plan()
 		if plan["errors"]:
 			frappe.throw("<br>".join(plan["errors"]), title=_("Cannot release"))
