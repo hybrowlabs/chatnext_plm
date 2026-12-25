@@ -1,7 +1,9 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
-"""Pages with many records run as many database queries as pages with a few (#662)."""
-from tests.fake_frappe import FrappeTest
+"""Pages with many records run as many database queries as pages with a few (#662, #669)."""
+from datetime import timedelta
+
+from tests.fake_frappe import NOW, FrappeTest
 
 
 class TestQueryCounts(FrappeTest):
@@ -114,3 +116,48 @@ class TestQueryCounts(FrappeTest):
         # Lines stay together under their change, in the order of the changes.
         self.assertEqual([c["row"] for c in api.get_planner_home()["changes"]],
                          ["L%d-%d" % (i, n) for i in range(40) for n in range(2)])
+
+    def fill_waiting_changes(self, count):
+        """Each change waits for its own user; every user holds the approver role."""
+        numbers, old = range(count), NOW - timedelta(days=30)
+        self.frappe.tables.update({
+            "PLM ECO": [{"name": "E%d" % i, "title": "Change %d" % i, "state": "In Approval",
+                         "owner": "asha", "requested_by": "asha", "submitted_on": old,
+                         "modified": old} for i in numbers],
+            "PLM ECO Approval": [{"name": "A%d" % i, "parent": "E%d" % i, "parenttype": "PLM ECO",
+                                  "approver_role": "PLM Approver", "user": "u%d" % i, "stage": 1,
+                                  "decision": "Pending"} for i in numbers],
+            "PLM ECO Item": [{"name": "L%d" % i, "parent": "E%d" % i, "parenttype": "PLM ECO",
+                              "bom_from": "B%d-A" % i, "bom_to": "B%d-B" % i} for i in numbers],
+            "PLM BOM": [{"name": "B%d-%s" % (i, rev), "quantity": 2} for i in numbers for rev in "AB"],
+            "PLM BOM Line": [{"parent": "B%d-%s" % (i, rev), "parenttype": "PLM BOM",
+                              "component": "Screw", "qty": qty + i}
+                             for i in numbers for rev, qty in (("A", 2), ("B", 4))],
+            "Has Role": [{"role": "PLM Approver", "parent": "u%d" % i, "parenttype": "User"}
+                         for i in numbers],
+            "User": [{"name": "u%d" % i, "full_name": "User %02d" % i, "enabled": int(i != 1)}
+                     for i in numbers],
+        })
+
+    def test_the_approvals_a_manager_can_move(self):
+        self.frappe.roles = ["PLM Manager"]
+        api = self.load("api.manager")
+        self.assert_same_number(self.fill_waiting_changes, api.get_pending_approvals)
+        row = next(r for r in api.get_pending_approvals() if r["eco"] == "E3")
+        self.assertEqual(row["waiting_on"], "User 03")
+        self.assertEqual([a["user"] for a in row["approvers"]],
+                         ["u%d" % i for i in range(40) if i not in (1, 3)])
+
+    def test_an_approvers_queue(self):
+        self.frappe.roles = ["PLM Approver"]
+        api = self.load("api.approver")
+
+        def fill(count):
+            self.fill_waiting_changes(count)
+            for row in self.frappe.tables["PLM ECO Approval"]:
+                row["user"] = None
+
+        self.assert_same_number(fill, api.get_queue)
+        changes = {row["name"]: row["changes"] for row in api.get_queue()}
+        self.assertEqual(len(changes), 40)
+        self.assertEqual(changes["E2"], "B2-A → B2-B\nChanged Screw: qty per unit 2 → 3")

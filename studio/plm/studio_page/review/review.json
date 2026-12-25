@@ -395,6 +395,7 @@
       "overflowY": "auto",
       "width": "100%"
      },
+     "blockName": "main",
      "children": [
       {
        "baseStyles": {
@@ -417,7 +418,7 @@
          "componentId": "Breadcrumbs-164",
          "componentName": "Breadcrumbs",
          "componentProps": {
-          "items": "{{ [{ label: 'To review', route: '/approver' }, { label: route.params.name, route: route.path }] }}"
+          "items": "{{ [{ label: 'To review', route: nav.data?.some((i) => i.key === 'quality') && !nav.data.some((i) => i.key === 'approver') ? '/quality' : '/approver' }, { label: route.params.name, route: route.path }] }}"
          }
         },
         {
@@ -692,7 +693,7 @@
              "componentProps": {
               "label": "{{ review.data?.eco?.state }}",
               "size": "lg",
-              "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'In Approval': 'amber' })[review.data?.eco?.state] || 'gray' }}",
+              "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[review.data?.eco?.state] || 'gray' }}",
               "variant": "subtle"
              },
              "visibilityCondition": "review.data?.eco?.state"
@@ -2625,10 +2626,25 @@
      ],
      "componentId": "div-202",
      "componentName": "div",
-     "mobileStyles": {
-      "paddingBottom": "56px"
-     },
      "originalElement": "div"
+    },
+    {
+     "baseStyles": {
+      "display": "none",
+      "flexDirection": "column",
+      "flexShrink": 0,
+      "gap": "8px",
+      "height": "56px",
+      "width": "100%"
+     },
+     "blockName": "tab room",
+     "componentId": "div-203",
+     "componentName": "div",
+     "mobileStyles": {
+      "display": "flex"
+     },
+     "originalElement": "div",
+     "visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)"
     }
    ],
    "componentId": "root",
@@ -2642,7 +2658,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:27.036176",
+ "modified": "2027-02-28 00:00:30.964245",
  "name": "review",
  "page_name": "plm-review",
  "page_title": "Review",

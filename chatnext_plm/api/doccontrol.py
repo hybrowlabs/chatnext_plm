@@ -4,7 +4,7 @@ import frappe
 
 from chatnext_plm.api import common, supplier
 from chatnext_plm.api.guard import now, require_names, require_roles, today_date
-from chatnext_plm.chatnext_plm.notifications import tell_holder
+from chatnext_plm.chatnext_plm.notifications import active_suppliers, tell_holder
 from chatnext_plm.logic import open_work, persona
 
 ROLES = ("PLM Document Controller",)
@@ -231,7 +231,8 @@ def get_shares():
 def get_outdated_shares():
     """Suppliers who have a replaced revision and not yet the current one."""
     require_roles(*ROLES)
-    shares = _shares()
+    active = active_suppliers()
+    shares = [s for s in _shares() if s["user"] in active]
     numbers = [r["part_number"] for r in _revisions(
         {"name": ["in", [s["item_revision"] for s in shares]]})]
     rows = open_work.outdated_share_rows(shares, _revisions({"part_number": ["in", numbers]}))

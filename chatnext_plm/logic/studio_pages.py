@@ -97,6 +97,12 @@ def _track(width, cells):
     return "minmax(%drem, %s)" % (floor, width)
 
 
+def _stretch_track(width):
+    """The track of the column that takes the free room: 8rem at least, or its own width if less."""
+    fixed = re.fullmatch(r"(\d+)rem", width)
+    return "minmax(%drem, 1fr)" % (min(int(fixed[1]), 8) if fixed else 8)
+
+
 def _row_opens(spec):
     """A table whose one link is the row's name opens from anywhere on the row instead."""
     columns = spec["columns"]
@@ -121,9 +127,16 @@ def _has_content(cells):
 
 
 DECISION_THEME = "{{ dataItem.decision === 'Rejected' ? 'red' : 'green' }}"
-STATE_THEME = ("{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', "
-               "'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })"
-               "[dataItem.state] || 'gray' }}")
+
+
+def _state_theme(value):
+    """The badge colour of the state that `value` reads, the same on every page."""
+    return ("{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', "
+            "'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })"
+            "[%s] || 'gray' }}" % value)
+
+
+STATE_THEME = _state_theme("dataItem.state")
 
 
 def _sync_failures():
@@ -372,7 +385,7 @@ def _manager_tables():
         "today", "Ready to release", "today.data?.ready",
         [("Change", "18rem", [_cell("link", "{{ dataItem.name }} {{ dataItem.title }}",
                                     _page_url("release", "dataItem.name"))]),
-         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", "green")]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Approvals", "6rem", [_cell("text", "{{ dataItem.approved }} of {{ dataItem.approvals }}")]),
          ("Effective", "7rem", [_cell("text", "{{ dataItem.effective }}")])],
         "No change is waiting for release")
@@ -380,7 +393,7 @@ def _manager_tables():
         "today", "Submitted for review, no change order", "today.data?.in_review",
         [("Part or BOM", "20rem", [_cell("link", "{{ dataItem.name }} · {{ dataItem.title }}",
                                          _open_part("part"))]),
-         ("State", "7rem", [_cell("badge", "In Review", "blue")]),
+         ("State", "7rem", [_cell("badge", "In Review", _state_theme("'In Review'"))]),
          ("By", "9rem", [_cell("text", "{{ dataItem.by }}")])],
         "Nothing is waiting without a change order")
     requests = _table(
@@ -472,7 +485,7 @@ def _viewer_table():
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
                                   _open_part("name"))]),
          ("Rev", "5rem", [_cell("text", "{{ dataItem.revision }}")]),
-         ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", "green")]),
+         ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Unit", "5rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
          ("Released", "8rem",
           [_cell("text", "{{ dataItem.released }}")])],
@@ -643,12 +656,12 @@ def _bom_levels():
     name = ("{{ dataItem.component }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}"
             "{{ dataItem.is_phantom ? ' (phantom)' : '' }}")
     return dict(_table(
-        "levels", "", "levels.data",
-        [("Component", "16rem", [_cell("text", name, "{{ (dataItem.level - 1) * 20 + 'px' }}")]),
+        "levels", "", "levels.data?.rows",
+        [("Component", "16rem", [_cell("text", name, "{{ Math.min(dataItem.level - 1, 5) * 20 + 'px' }}")]),
          ("Level", "3rem", [_cell("text", "{{ dataItem.level }}")]),
          ("Total qty", "5rem", [_cell("text", "{{ dataItem.qty }}")]),
          ("Unit", "4rem", [_cell("text", "{{ dataItem.uom }}")])],
-        ""), key="key")
+        ""), key="key", refusable=True)
 
 
 def _components():
@@ -679,11 +692,16 @@ FAILED = "toast.error(e.messages?.[0] || 'That did not work. Try again.')"
 # Nothing brings a revision back from these.
 APPLY_PART_ACTION = (
     "call('%sengineer.apply_part_action', {name: route.params.name, action: dataItem.action})"
-    ".then(() => part.reload())" % API)
+    ".then(() => part.reload()).then(() => bom.reload())" % API)  # its note depends on the part's state
+APPLY_BOM_ACTION = (
+    "call('%sengineer.apply_bom_action', {name: bom.data.name, action: '%%s'})"
+    ".then(() => bom.reload())" % API)
 PART_ACTION = (
     "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { %s } else { %s.catch((e) => %s) }"
     % (_confirm("dataItem.action + ' this revision?'", "'This cannot be undone.'",
                 "dataItem.action", APPLY_PART_ACTION), APPLY_PART_ACTION, FAILED))
+RELEASE_BOM = _confirm("'Release this BOM?'", "'Its lines cannot be edited after this.'", "'Release'",
+                       APPLY_BOM_ACTION % "Release")
 NEW_REVISION = (
     "call('chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision.new_revision', "
     "{source: route.params.name})"
@@ -798,6 +816,9 @@ MANAGER_SCREENS = {
                _recent_syncs()]),
 }
 PARTS_CRUMB = ("'Parts'", "'/parts'")
+# Approvers and quality managers share the review page; each goes back to their own home.
+REVIEW_CRUMB = ("'To review'", "nav.data?.some((i) => i.key === 'quality') && "
+                "!nav.data.some((i) => i.key === 'approver') ? '/quality' : '/approver'")
 
 
 def _part_crumb(label):
@@ -807,8 +828,6 @@ def _part_crumb(label):
 
 PART_TABS = ("BOM", "Changes", "Documents", "Used in")
 CHANGE_FILTERS = ("All", "Added", "Removed", "Changed")
-#: A state's colour on the part page, for the part itself (row) and its lists.
-PART_THEME = "{{ %s === 'Released' ? 'green' : %s === 'Draft' ? 'gray' : 'blue' }}"
 
 
 def _text_column(label, width, value):
@@ -816,7 +835,7 @@ def _text_column(label, width, value):
 
 
 def _state_column(value):
-    return ("State", "7rem", [_cell("badge", "{{ %s }}" % value, PART_THEME % (value, value))])
+    return ("State", "7rem", [_cell("badge", "{{ %s }}" % value, _state_theme(value))])
 
 
 def _part_sections():
@@ -874,6 +893,8 @@ DATE_VIEWS = ("Table", "Gantt", "Calendar")
 PHONE_COPY = "phone-copy"
 # The tab bar's height, and the room each page keeps free for it.
 PHONE_BAR = "56px"
+# Someone with a single page, such as a supplier, has nothing to switch between.
+HAS_TABS = "nav.error || (nav.fetched && nav.data?.length > 1)"
 LIBRARY_PAGES = ("plm-item-revision", "plm-eco", "plm-document")
 
 
@@ -1005,7 +1026,7 @@ class _Page:
                                   overflowY="hidden")
         return self.box(
             [tabs], extra={
-                "visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)",
+                "visibilityCondition": HAS_TABS,
                 "mobileStyles": {"display": "flex", "position": "fixed", "bottom": "0px",
                                  "left": "0px", "zIndex": 10, "height": PHONE_BAR,
                                  "boxSizing": "border-box"}},
@@ -1140,8 +1161,7 @@ class _Page:
         head = self.box([
             self.box([
                 self.text("{{ review.data?.eco?.title }}", "text-xl", styles={"fontWeight": "600"}),
-                badge("state", "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', "
-                               "'In Approval': 'amber' })[review.data?.eco?.state] || 'gray' }}"),
+                badge("state", _state_theme("review.data?.eco?.state")),
                 badge("priority", "{{ review.data?.eco?.priority === 'High' ? 'red' : 'gray' }}",
                       "{{ review.data?.eco?.priority }} priority"),
             ], direction="row", flexWrap="wrap", alignItems="center"),
@@ -1313,7 +1333,7 @@ class _Page:
                        label="Part number (leave empty to number it for you)", size="lg"),
             self.field("Select", "stock_uom", label="Unit",
                        options="{{ options.data?.units || [] }}"),
-            self.field("Select", "item_group", label="Item group (optional)",
+            self.field("Select", "item_group", label="Item group (needed before review)",
                        options="{{ options.data?.item_groups || [] }}"),
             self.field("Textarea", "description", label="Description (optional)"),
         ], gap="16px", extra={"visibilityCondition": "options.data"})
@@ -1325,7 +1345,7 @@ class _Page:
                          visibilityCondition="part.data?.part")
         locked = self.alert(
             "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it.", None,
-            "bom.data?.state && bom.data.state !== 'Draft'")
+            "bom.data?.state && bom.data.state !== 'Draft' && !bom.data.left_behind")
         quantity = self.box([
             self.field("TextInput", "line_qty", label="New quantity", type="number", size="lg"),
             self.box([self.button("Save quantity", "solid", SET_QUANTITY,
@@ -1346,17 +1366,20 @@ class _Page:
             direction="row", flexWrap="wrap")
         removed = self.alert("Removed since rev {{ bom.data?.previous_revision }}. "
                              "{{ bom.data?.removed?.join(', ') }}", "amber", "bom.data?.removed?.length")
-        return [head, locked, copy, self.listing(_bom_lines()), quantity, removed, add,
+        return [head, locked, self.bom_left_behind(), copy, self.listing(_bom_lines()), quantity, removed, add,
                 self.component_picker(), self.all_levels()]
 
     def all_levels(self):
         """A dialog with the BOM's whole structure, read when it is opened."""
         loading = self.block("Spinner", styles={"width": "16px", "height": "16px", "color": FAINT},
                              visibilityCondition="levels.loading || !levels.fetched")
+        # The dialog's own close button scrolls away with a long list, and a phone has no Esc key.
+        close = self.button("Close", "subtle", "all_levels.value = false")
+        note = self.alert("Some levels are left out. {{ levels.data?.note }}", "amber", "levels.data?.note")
         return self.block(
             "Dialog", {"modelValue": {"$type": "variable", "name": "all_levels"},
                        "title": "All levels, for one unit with scrap", "size": "3xl"},
-            children=[self.box([loading, self.listing(_bom_levels())], gap="12px")])
+            children=[self.box([loading, note, self.listing(_bom_levels()), close], gap="12px")])
 
     def component_picker(self):
         """A dialog that lists components once something is typed."""
@@ -1381,7 +1404,8 @@ class _Page:
 
     def document_body(self):
         head = self.box([
-            self.block("Badge", {"label": "{{ document.data?.state }}", "size": "lg"}),
+            self.block("Badge", {"label": "{{ document.data?.state }}", "size": "lg",
+                                 "theme": _state_theme("document.data?.state")}),
             self.text("{{ document.data?.doc_type }} · version {{ document.data?.version }}",
                       "text-sm", MUTED),
         ], direction="row", alignItems="center", extra={"visibilityCondition": "document.data"})
@@ -1526,9 +1550,7 @@ class _Page:
         head = self.box([
             fact("{{ request.data?.title }}", "request.data", "text-lg", INK),
             self.block("Badge", {"label": "{{ request.data?.state }}", "variant": "subtle",
-                                 "theme": "{{ request.data?.state === 'Rejected' ? 'red' : "
-                                          "request.data?.state === 'Approved' ? 'green' : "
-                                          "'blue' }}"},
+                                 "theme": _state_theme("request.data?.state")},
                        visibilityCondition="request.data"),
             fact("{{ request.data?.severity }} severity · {{ request.data?.source_type }} · "
                  "by {{ request.data?.by }}", "request.data"),
@@ -1662,7 +1684,9 @@ class _Page:
         engineer = "part.data?.can_raise_change"
         if tab == "BOM":
             return [self.button_row(
-                self.part_link("Edit BOM", "outline", "bom", engineer),
+                self.part_link("Edit BOM", "outline", "bom",
+                               "bom.data?.left_behind ? part.data?.is_engineer"
+                               " && bom.data.state === 'Draft' : " + engineer),
                 self.part_link("Compare BOM", "outline", "compare",
                                "part.data?.part?.previous_revision"))]
         if tab == "Documents":
@@ -1677,7 +1701,7 @@ class _Page:
 
         no_bom = "part.fetched && part.data?.where_used === null"
         state = self.block("Badge", {"label": "{{ part.data?.part?.state }}", "size": "lg",
-                                     "theme": PART_THEME % (("part.data?.part?.state",) * 2)})
+                                     "theme": _state_theme("part.data?.part?.state")})
         head = self.box([
             self.box([state, fact("Rev {{ part.data?.part?.revision }} · "
                                   "{{ [part.data?.part?.item_group, part.data?.part?.stock_uom]"
@@ -1705,7 +1729,26 @@ class _Page:
         main = [head, model, self.tabs("tab", PART_TABS), *sections]
         next_up = self.alert("Next step. {{ part.data?.next_step }}", "amber", "part.data?.next_step")
         side = [next_up, self.part_moves(), self.listing(_part_history())]
-        return [failed, self.split(main, side)]
+        return [failed, self.bom_left_behind(), self.split(main, side)]
+
+    def bom_left_behind(self):
+        """Says that the BOM is out of step with its revision, with the way out."""
+        def move(action, label, variant, script):
+            return self.button(label, variant, script,
+                               visibilityCondition="bom.data?.actions?.includes('%s')" % action)
+
+        def apply(action):
+            return "%s.catch((e) => %s)" % (APPLY_BOM_ACTION % action, FAILED)
+
+        return self.alert(
+            "The BOM is still {{ bom.data?.state }}. {{ part.data?.part?.state === 'Draft' "
+            "? 'A PLM Manager has to return it to Draft before it can be edited.' "
+            ": 'The part is ' + part.data?.part?.state + ', but its BOM has to be released separately. "
+            "ERPNext gets no BOM until then.' }}",
+            "amber", "bom.data?.left_behind && part.data?.part",
+            [move("Submit for Review", "Submit BOM for review", "solid", apply("Submit for Review")),
+             move("Release", "Release BOM", "solid", RELEASE_BOM),
+             move("Return to Draft", "Return BOM to Draft", "outline", apply("Return to Draft"))])
 
     def compare_body(self):
         failed = self.load_error(
@@ -1825,8 +1868,7 @@ class _Page:
             fact("{{ subject.data?.title }}, version {{ subject.data?.version }}",
                  "subject.data", "text-lg", INK),
             self.block("Badge", {"label": "{{ subject.data?.state }}", "variant": "subtle",
-                                 "theme": "{{ subject.data?.state === 'Released' ? 'green' : "
-                                          "'gray' }}"}),
+                                 "theme": _state_theme("subject.data?.state")}),
         ], direction="row", alignItems="center", flexWrap="wrap",
             extra={"visibilityCondition": "subject.data"})
         part = fact("{{ subject.data?.part }}", "subject.data?.part")
@@ -1992,7 +2034,8 @@ class _Page:
             "ListRows", {"items": "{{ %s || [] }}" % spec["items"], "rowKey": spec["key"]},
             componentSlots={"default": {"slotName": "default", "slotContent": [_as_item(row)]}})
         tracks = [_track(width, cells) for _, width, cells in spec["columns"]]
-        tracks[spec.get("stretch", 0)] = "minmax(8rem, 1fr)"
+        stretch = spec.get("stretch", 0)
+        tracks[stretch] = _stretch_track(spec["columns"][stretch][1])
         return self.block("List", {"columns": tracks, "rowHeight": 40}, {"width": "100%"},
                           [header, rows], visibilityCondition="%s?.length" % spec["items"])
 
@@ -2078,7 +2121,7 @@ class _Page:
                                   visibilityCondition="%s?.length" % items)]
         heading = [self.text(spec["title"], "text-lg", styles={"fontWeight": "600"})] if spec["title"] else []
         if not spec["empty"]:
-            return self.box([*heading, *body, self.list_error(source)], extra={
+            return self.box([*heading, *body, self.list_error(source, spec.get("refusable"))], extra={
                 "visibilityCondition": "%s.error || %s?.length" % (source, items)})
         return self.box([
             *heading,
@@ -2086,16 +2129,21 @@ class _Page:
                        visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
             *body,
             self.empty_state(spec["empty"], "%s.fetched && !%s?.length" % (source, items)),
-            self.list_error(source),
+            self.list_error(source, spec.get("refusable")),
         ])
 
     def empty_state(self, message, condition):
         return self.text(message, "text-sm", MUTED, visibilityCondition=condition)
 
-    def list_error(self, source):
-        retry = self.button("Try again", "outline", "%s.reload()" % source)
+    def list_error(self, source, refusable=False):
+        """Why a list did not load. A refusable one may break a rule: it gives the reason, and no retry."""
+        retry, title = self.button("Try again", "outline", "%s.reload()" % source), LIST_ERROR
+        if refusable:
+            retry["visibilityCondition"] = "%s.error?.exc_type !== 'ValidationError'" % source
+            title = "{{ %s.error?.exc_type === 'ValidationError' && %s.error.messages?.[0] || '%s' }}" % (
+                source, source, LIST_ERROR)
         return self.block(
-            "Alert", {"title": LIST_ERROR,
+            "Alert", {"title": title,
                       "theme": "red", "dismissible": False},
             componentSlots={"actions": {"slotName": "actions", "slotContent": [retry]}},
             visibilityCondition="%s.error" % source)
@@ -2193,9 +2241,12 @@ class _Page:
         children = [
             self.sidebar(current),
             self.tab_bar(current),
-            # The room at the bottom keeps the phone's bar off the last card.
-            self.box(main, gap="0px", extra={"mobileStyles": {"paddingBottom": PHONE_BAR}},
+            self.box(main, gap="0px", extra={"blockName": "main"},
                      flex="1 1 0", minWidth="0px", height="100%", overflowY="auto"),
+            # Keeps the last card and the foot button above the phone's tab bar, while there is one.
+            self.phone_only(self.box([], extra={"blockName": "tab room",
+                                                "visibilityCondition": HAS_TABS},
+                                     height=PHONE_BAR, flexShrink=0)),
         ]
         return {
             "componentId": "root", "componentName": "div", "blockName": "body",
@@ -2258,7 +2309,7 @@ def _review_record():
     page = _Page()
     blocks = page.shell("approver", "Review",
                         page.review_body(), page.review_actions(),
-                        title=page.crumbs(("'To review'", "'/approver'"), ("route.params.name", "route.path")))
+                        title=page.crumbs(REVIEW_CRUMB, ("route.params.name", "route.path")))
     return _record(
         "Review", "plm-review", "/review/:name", blocks,
         {"review": ("approver.get_eco_review", {"eco": "{{ route.params.name }}"})},
@@ -2268,9 +2319,9 @@ def _review_record():
 
 def _request_record():
     page = _Page()
-    blocks = page.shell("manager", "Change request",
+    blocks = page.shell("plm-eco", "Change request",
                         page.request_body(), page.request_actions(),
-                        title=page.crumbs(("'Today'", "'/manager'"), ("'Change request'", "route.path")))
+                        title=page.crumbs(("'Changes'", "'/changes'"), ("'Change request'", "route.path")))
     return _record(
         "Request", "plm-request", "/request/:name", blocks,
         {"request": ("manager.get_request", {"name": "{{ route.params.name }}"})},
@@ -2624,15 +2675,29 @@ def _icon_classes():
             "export default [\n" + names + "]\n")
 
 
-PAGE_SCRIPT = """// Copyright (c) 2026, Hybrowlabs and contributors
-// License: GNU Affero General Public License v3.0 or later. See LICENSE.
-// Generated by scripts/build_studio.py. Event scripts see only what a page script returns.
-import { dialog } from "frappe-ui"
-
-export default function setup() {
-	return { dialog }
-}
-"""
+def _page_script(record):
+    """The script of a page that asks in a dialog or searches; None for other pages."""
+    asks = "dialog.confirm(" in _render(record)
+    searches = [r["resource_name"] for r in record.get("resources", ())
+                if "{{ search }}" in (r.get("params") or "")]
+    if not asks and not searches:
+        return None
+    lines = ["// Copyright (c) 2026, Hybrowlabs and contributors",
+             "// License: GNU Affero General Public License v3.0 or later. See LICENSE.",
+             "// Generated by scripts/build_studio.py. Event scripts see only what a page script returns."]
+    if searches:
+        lines.append('import { watch } from "vue"')
+    if asks:
+        lines.append('import { dialog } from "frappe-ui"')
+    lines += ["", "export default function setup(%s) {"
+              % ("{ %s }" % ", ".join(searches) if searches else "")]
+    if searches:
+        lines += ["\t// Studio sets the new params just before it sends the request. Cancelling the one",
+                  "\t// before it at that moment keeps a late answer from replacing a newer one."]
+    lines += ['\twatch(() => %s.params, () => %s.abort(), { flush: "sync" })' % (name, name)
+              for name in searches]
+    lines += ["\treturn { dialog }" if asks else "\treturn {}", "}"]
+    return "\n".join(lines) + "\n"
 
 
 def _render(record):
@@ -2683,7 +2748,8 @@ def files():
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: _stamped(path, record) for path, record in records.items()}
     for path, record in records.items():
-        if "dialog.confirm(" in written[path]:
-            written[path[:-len("json")] + "ts"] = PAGE_SCRIPT
+        script = _page_script(record)
+        if script:
+            written[path[:-len("json")] + "ts"] = script
     written["studio/%s/icon_classes.js" % APP] = _icon_classes()
     return written

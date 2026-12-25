@@ -97,18 +97,25 @@ def tell_sharer(share, supplier):
 
 
 def users_by_role(roles):
-	out = {}
-	for role in {r for r in roles if r}:
-		out[role] = frappe.get_all(
-			"Has Role",
-			filters={"role": role, "parenttype": "User"},
-			pluck="parent",
-		)
-		out[role] = [
-			u for u in out[role]
-			if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")
-		]
+	"""{role: its enabled users}."""
+	out = {role: [] for role in roles if role}
+	holders = frappe.get_all(
+		"Has Role",
+		filters={"role": ["in", list(out) or [""]], "parenttype": "User"},
+		fields=["role", "parent"],
+	)
+	enabled = set(frappe.get_all(
+		"User", filters={"name": ["in", [h["parent"] for h in holders] or [""]], "enabled": 1},
+		pluck="name")) - {"Administrator", "Guest"}
+	for holder in holders:
+		if holder["parent"] in enabled:
+			out[holder["role"]].append(holder["parent"])
 	return out
+
+
+def active_suppliers():
+	"""Enabled users with the supplier role: the only ones a part can still be shared with."""
+	return set(users_by_role(["PLM Supplier"])["PLM Supplier"])
 
 
 def _who_can_decide(doc):
@@ -362,6 +369,7 @@ def tell_reshare(revision):
 	shares = frappe.get_all("PLM Supplier Share", filters={"item_revision": ["in", names]},
 			fields=["user", "item_revision"])
 	missing = {s.user for s in shares} - {s.user for s in shares if s.item_revision == revision}
+	missing &= active_suppliers()
 	controllers = missing and users_by_role(["PLM Document Controller"])["PLM Document Controller"]
 	if not controllers:
 		return
@@ -413,7 +421,8 @@ def tell_reshare_after_eco(eco):
 
 
 def remind_aging_approvals():
-	"""Daily scheduler job: remind pending approvers of ECOs waiting too long."""
+	"""Daily scheduler job: remind pending approvers of ECOs waiting too long,
+	or the PLM Managers when nobody can decide."""
 	days = frappe.db.get_single_value("PLM Settings", "approval_reminder_days")
 	days = 3 if days is None else days
 	if days <= 0:
@@ -431,13 +440,19 @@ def remind_aging_approvals():
 		eco = frappe.get_doc("PLM ECO", r["name"])
 		users = _who_can_decide(eco)
 		if users:
-			_send(
-				recipients=users,
-				subject="Reminder: " + notify.approval_subject(eco.name, eco.title),
-				message=linked(notify.approval_subject(eco.name, eco.title), eco.doctype, eco.name),
-				reference_doctype=eco.doctype,
-				reference_name=eco.name,
-			)
+			text = notify.approval_subject(eco.name, eco.title)
+			subject = "Reminder: " + text
+		else:
+			users = users_by_role(["PLM Manager"])["PLM Manager"]
+			subject = notify.undecidable_subject(eco.name, eco.title)
+			text = subject + ". Give it to another person, or give someone the approver role."
+		_send(
+			recipients=users,
+			subject=subject,
+			message=linked(text, eco.doctype, eco.name),
+			reference_doctype=eco.doctype,
+			reference_name=eco.name,
+		)
 
 
 def remind_stale_checkouts():

@@ -38,6 +38,9 @@ class TestNewPartPage(unittest.TestCase):
             self.assertIn(field, create)
         self.assertIn("/plm/part/", create)
 
+    def test_says_when_the_item_group_is_needed(self):
+        labels = [b.get("componentProps", {}).get("label") for b in blocks(self.page)]
+        self.assertIn("Item group (needed before review)", labels)
 
     def test_a_missing_title_is_said_under_the_field(self):
         title = next(b["componentProps"] for b in blocks(self.page)
@@ -102,7 +105,7 @@ class TestApi(FrappeTest):
 class TestNextStepNote(unittest.TestCase):
     def test_the_next_step_is_an_alert(self):
         note, = [b for b in blocks(page_of("plm-part")) if b["componentName"] == "Alert"
-                 and b["componentProps"]["theme"] == "amber"]
+                 and b["componentProps"]["title"] == "Next step"]
         self.assertEqual(note["componentProps"],
                          {"title": "Next step", "description": "{{ part.data?.next_step }}", "theme": "amber"})
         self.assertEqual(note["visibilityCondition"], "part.data?.next_step")

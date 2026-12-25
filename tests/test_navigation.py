@@ -2,6 +2,7 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """Every persona page carries the same navigation, limited to what the user may open."""
 import json
+import subprocess
 import unittest
 
 from chatnext_plm.logic import persona, studio_pages
@@ -49,10 +50,10 @@ class TestNavigationOnThePages(unittest.TestCase):
                 # A record's screen marks the list it belongs to, like its breadcrumb.
                 current = {k: "plm-item-revision" for k in ("parts", "part", "new-part", "edit-part",
                                                             "bom", "compare", "add-document")}
-                current.update({k: "plm-eco" for k in ("changes", "change", "new-change")})
+                current.update({k: "plm-eco" for k in ("changes", "change", "new-change", "request")})
                 current.update({k: "plm-document" for k in ("documents", "document")})
                 # A task reached from a persona's home keeps that persona marked.
-                current.update({"release": "manager", "request": "manager", "review": "approver",
+                current.update({"release": "manager", "review": "approver",
                                 "document-release": "doccontrol", "share": "doccontrol",
                                 "impact": "planner", "sync-log": "admin",
                                 "shared-part": "supplier"})
@@ -80,6 +81,19 @@ class TestNavigationOnThePages(unittest.TestCase):
                 self.assertEqual(crumbs["componentProps"]["items"].split("route: ")[1].split(" ")[0],
                                  "'%s'" % route, key)
 
+    def test_the_review_page_leads_back_to_the_readers_own_home(self):
+        crumbs, = named(pages()["review"]["blocks"][0], "Breadcrumbs")
+        items = crumbs["componentProps"]["items"].strip("{} ")
+        cases = {("PLM Approver",): "/approver", ("PLM Quality Manager",): "/quality",
+                 ("PLM Approver", "PLM Quality Manager"): "/approver",
+                 ("PLM Manager", "PLM Quality Manager"): "/quality", (): "/approver"}
+        for roles, home in cases.items():
+            nav = {"data": persona.navigation(roles, [])}
+            script = ("const nav = %s, route = { params: { name: 'ECO-1' }, path: '/review/ECO-1' };"
+                      "console.log((%s)[0].route)" % (json.dumps(nav), items))
+            shown = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+            self.assertEqual(shown.stdout.strip(), home, roles)
+
     def test_only_the_lists_show_the_phone_row_of_lists(self):
         shown = {key for key, page in pages().items()
                  if any(b.get("blockName") == "library" for b in blocks(page["blocks"][0]))}
@@ -94,7 +108,7 @@ class TestSidebar(unittest.TestCase):
 
     def parts(self, key):
         root = self.pages[key]["blocks"][0]
-        bar, phone, main = root["children"]
+        bar, phone, main, _ = root["children"]
         return root, bar, phone, main
 
     def test_the_bar_is_built_from_the_sidebar_components(self):
@@ -115,7 +129,8 @@ class TestSidebar(unittest.TestCase):
                 self.assertEqual(label["baseStyles"]["marginTop"], "12px")
                 self.assertFalse(named(bar, "Button"))
                 if key not in ("parts", "changes", "documents"):  # they have the library row
-                    self.assertNotIn("nav.data", json.dumps(main))
+                    self.assertFalse([b for b in named(main, "Repeater")
+                                      if "nav.data" in b["componentProps"]["data"]])
 
     def test_the_header_has_a_near_black_mark_and_a_menu(self):
         for key in self.pages:
@@ -182,7 +197,13 @@ class TestSidebar(unittest.TestCase):
                 tab, = named(phone, "Button")
                 self.assertEqual(click(tab), "window.location.assign(dataItem.route)")
                 self.assertEqual(tab["baseStyles"]["flexDirection"], "column")
-                self.assertIn("paddingBottom", main["mobileStyles"])
+                self.assertNotIn("paddingBottom", main.get("mobileStyles", {}))
+                room = root["children"][-1]
+                self.assertEqual(room["mobileStyles"]["display"], "flex")
+                self.assertEqual(room["baseStyles"]["display"], "none")
+                self.assertEqual(room["baseStyles"]["height"], phone["mobileStyles"]["height"])
+                # No tabs, no empty strip (#627).
+                self.assertEqual(room["visibilityCondition"], phone["visibilityCondition"])
 
 
 def side(items):
@@ -265,6 +286,7 @@ class TestNavigationItems(FrappeTest):
         labels = [i["label"] for i in self.menu(["PLM Approver", "PLM Engineer"])]
         self.assertEqual(labels, ["Approvals", "Decided", "Design"])
         self.assertEqual(self.menu(["PLM Engineer"])[0]["label"], "My work")
+        self.assertEqual(self.menu(["PLM Quality Manager"])[0]["label"], "To review")
 
     def test_the_header_names_the_signed_in_user(self):
         self.frappe.tables["User"] = [{"name": self.frappe.session.user, "full_name": "L. Dias"}]

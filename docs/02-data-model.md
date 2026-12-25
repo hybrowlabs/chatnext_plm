@@ -147,7 +147,7 @@ Child `PLM ECO Approval`: approver_role (→ Role), stage (Int; only the lowest 
 
 ## PLM Sync Log
 
-object_type (Select: Item / BOM), source_doctype + source (Dynamic Link), target_doctype + target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Auto-increment naming. Created by the sync job; read-only.
+object_type (Select: Item / BOM), source_doctype + source (Dynamic Link), target_doctype + target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Auto-increment naming. Created by the sync job; read-only. The target is set when the sync worked. A row does not block deleting the records it names.
 
 ## PLM Document Download Log
 
@@ -173,6 +173,12 @@ Script Reports: `PLM Where Used`, `PLM BOM Compare`, `PLM ECO History`. Dashboar
 | PLM BOM Line.component (non-PLM parts) | Item |
 | Reverse custom fields on Item/BOM | `plm_item_revision`, `plm_bom` (see 03 §2) |
 | ECO impact (read-only queries) | Work Order, Bin, Stock Ledger Entry |
+
+## Reading BOMs and indexes
+
+`bom_data.structure_below` and `structure_above` read BOMs one level at a time from the part in question, so the time depends on that part's structure and not on the number of BOMs. Do not load all BOMs to answer a question about one part.
+
+Frappe does not index Link fields by itself. Set `search_index` on a field when code filters on it and the table grows with use; `bench migrate` adds the index.
 
 ## Workflows
 

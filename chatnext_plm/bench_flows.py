@@ -13,7 +13,8 @@ from chatnext_plm.bench_check import _expect, _named, _part, _release_part, _thr
 
 USERS = {"approver": "PLM Approver", "manager": "PLM Manager", "supplier": "PLM Supplier",
          "engineer": "PLM Engineer", "doccontrol": "PLM Document Controller",
-         "planner": "PLM Planner", "viewer": "PLM Viewer"}
+         "planner": "PLM Planner", "viewer": "PLM Viewer",
+         "quality": "PLM Quality Manager", "admin": "PLM Administrator"}
 CHANGE = "Gate flow change"
 
 
@@ -30,6 +31,7 @@ def setup():
     _throwaway_only()
     for who, role in USERS.items():
         _user(who, role)
+    _part("Gate draft part")  # on no change order, so page_shots.py can open the form for one
     shared = _release_part(_part("Gate shared part"))
     _release_part(_part("Gate hidden part"))
     frappe.get_doc({"doctype": "PLM Supplier Share", "item_revision": shared.name,

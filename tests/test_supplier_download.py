@@ -70,6 +70,10 @@ class TestSupplierDownload(FrappeTest):
         self.frappe.tables["PLM Item Revision"][0]["state"] = "Obsolete"
         self.refused()
 
+    def test_refuses_a_document_whose_file_record_is_gone(self):
+        self.frappe.tables["File"] = []
+        self.refused()
+
     def test_refuses_another_suppliers_share(self):
         self.frappe.session.user = "other@example.com"
         self.refused()

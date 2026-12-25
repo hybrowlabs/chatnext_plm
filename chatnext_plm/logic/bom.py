@@ -78,17 +78,40 @@ def per_unit(lines, quantity):
     return [dict(line, qty=float(line.get("qty") or 0) / made) for line in lines]
 
 
-def explode(structure, root, qty=1.0, max_depth=50):
+MAX_DEPTH = 50
+
+
+def levels_within(structure, root, limit):
+    """How many whole levels explode can list in ``limit`` rows, at least one; None if all fit."""
+    paths, rows = {root: 1}, 0
+    for level in range(1, MAX_DEPTH + 1):
+        below = defaultdict(int)
+        for node, count in paths.items():
+            for line in structure.get(node, ()):
+                below[line["component"]] += count
+        if not below:
+            return None
+        rows += sum(below.values())
+        if rows > limit and level > 1:
+            return level - 1
+        if rows > limit and any(structure.get(component) for component in below):
+            return 1
+        paths = below
+    return None
+
+
+def explode(structure, root, qty=1.0, max_depth=MAX_DEPTH, levels=None):
     """Multi-level explosion. Returns rows {component, level, qty, parent}
     in depth-first order; qty is the total for the requested root quantity,
-    including scrap. Raises BOMCycleError on loops.
+    including scrap. Raises BOMCycleError on loops. levels stops after that many.
     """
     rows = []
 
     def walk(node, mult, level, trail):
-        if level > max_depth:
+        lines = structure.get(node, ())
+        if lines and level > max_depth:
             raise ValueError("BOM deeper than %d levels" % max_depth)
-        for line in structure.get(node, ()):
+        for line in lines:
             child = line["component"]
             if child in trail:
                 raise BOMCycleError(trail + [child])
@@ -97,7 +120,8 @@ def explode(structure, root, qty=1.0, max_depth=50):
             rows.append({"component": child, "level": level, "qty": q,
                          "parent": node, "is_phantom": bool(line.get("is_phantom")),
                          "component_type": line.get("component_type"), "uom": line.get("uom")})
-            walk(child, q, level + 1, trail + [child])
+            if level != levels:
+                walk(child, q, level + 1, trail + [child])
 
     walk(root, float(qty), 1, [root])
     return rows
@@ -114,15 +138,35 @@ def flatten(rows, skip_phantom_rows=True):
     return totals
 
 
-def where_used(structure, target, multi_level=True):
-    """Parents that use target. Returns rows {parent, level, path};
-    path runs from the using assembly down to target. Cycle safe.
-    """
-    reverse = defaultdict(set)
+def _users(structure):
+    """{component: the assemblies with it on their BOM}"""
+    users = defaultdict(set)
     for parent, lines in structure.items():
         for line in lines:
-            reverse[line["component"]].add(parent)
+            users[line["component"]].add(parent)
+    return users
 
+
+def assemblies_above(structure, target):
+    """Rows {parent, level}: each assembly that holds target once, at its nearest level."""
+    users = _users(structure)
+    rows, seen, frontier = [], {target}, [target]
+    while frontier:
+        above = {parent for part in frontier for parent in users.get(part, ())}
+        frontier = sorted(above - seen)
+        seen.update(frontier)
+        level = rows[-1]["level"] + 1 if rows else 1
+        rows += [{"parent": parent, "level": level} for parent in frontier]
+    return rows
+
+
+def where_used(structure, target, multi_level=True, limit=None):
+    """Parents that use target. Returns rows {parent, level, path};
+    path runs from the using assembly down to target. Cycle safe.
+    There is a row for every path, so they multiply where parts are shared:
+    limit stops at that many rows, the nearest levels first.
+    """
+    reverse = _users(structure)
     rows, seen = [], set()
     frontier = [(target, [target])]
     level = 1
@@ -137,6 +181,8 @@ def where_used(structure, target, multi_level=True):
                     continue
                 seen.add((parent, tuple(new_path)))
                 rows.append({"parent": parent, "level": level, "path": new_path})
+                if len(rows) == limit:
+                    return rows
                 nxt.append((parent, new_path))
         if not multi_level:
             break

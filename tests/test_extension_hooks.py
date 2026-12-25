@@ -179,8 +179,10 @@ class TestHooks(FrappeTest):
         self.frappe.db.rollback = lambda save_point=None: steps.append("rollback")
         self.frappe.log_error = lambda **kwargs: None
         self.frappe.tables["PLM Item Revision"] = [{"name": "P-A", "erpnext_item": "P"}]
+        self.frappe.tables["Item"] = [{"name": "P"}]
         jobs = self.load("sync_jobs")
-        jobs.write_log = lambda *a, **k: None
+        targets = []
+        jobs.write_log = lambda doctype, name, result, target=None: targets.append(target)
         jobs._handlers = lambda: {"PLM Item Revision": "tests.stub_addin.handlers.webhook"}
         self.assertEqual(jobs.run_one("PLM Item Revision", "P-A"), "Synced")
         self.assertEqual(calls("sync_extension"), [("PLM Item Revision", "P-A", "P")])
@@ -191,6 +193,21 @@ class TestHooks(FrappeTest):
         jobs.extensions.after_sync = fail
         self.assertEqual(jobs.run_one("PLM Item Revision", "P-A"), "Failed")
         self.assertEqual(steps, ["savepoint", "savepoint", "rollback"])
+        # The log names the ERPNext record of a sync that worked, and none for one that did not.
+        self.assertEqual(targets, ["P", None])
+
+    def test_a_sync_whose_erpnext_record_is_gone_logs_no_target(self):
+        # Retiring a BOM keeps its link, also when somebody force-deleted the ERPNext BOM.
+        # Frappe refuses a log row that links to a missing record, which would stop the job.
+        self.frappe.db.savepoint = lambda name: None
+        self.frappe.tables["PLM BOM"] = [{"name": "B-A", "erpnext_bom": "BOM-P-001"}]
+        self.frappe.tables["BOM"] = []
+        jobs = self.load("sync_jobs")
+        targets = []
+        jobs.write_log = lambda doctype, name, result, target=None: targets.append(target)
+        jobs._handlers = lambda: {"PLM BOM": "tests.stub_addin.handlers.webhook"}
+        self.assertEqual(jobs.run_one("PLM BOM", "B-A"), "Synced")
+        self.assertEqual(targets, [None])
 
 
 class TestEcoRelease(ECOControllerCase):

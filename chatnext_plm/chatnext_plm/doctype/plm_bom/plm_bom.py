@@ -1,8 +1,6 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 
-import datetime
-
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -19,6 +17,9 @@ HEADER_FIELDS = ("effective_from", "effective_to", "serial_from", "serial_to", "
 				 "source_bom", "source_bom_modified", "bom_metadata_json")
 #: Written only by the server, with direct database writes.
 SYNC_FIELDS = ("erpnext_bom", "sync_status", "sync_error", "sync_attempts", "last_sync_attempt")
+
+#: Explode shows whole levels up to this many rows.
+MAX_EXPLODE_ROWS = 5000
 
 
 class PLMBOM(Document):
@@ -80,8 +81,8 @@ class PLMBOM(Document):
 				frappe.throw(_("Row {0}: quantity {1} must be a whole number for {2}").format(l.idx, l.qty, uom))
 
 	def _check_cycle(self):
-		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, extra={self.item_revision: self._line_dicts()},
-			every_type=True)
+		structure = bom_data.structure_below([self.item_revision], bom_data.ACTIVE_STATES,
+			extra={self.item_revision: self._line_dicts()}, every_type=True)
 		cycle = bom_logic.find_cycle(structure, self.item_revision)
 		if cycle:
 			frappe.throw(_("BOM cycle detected: {0}").format(" -> ".join(cycle)))
@@ -146,7 +147,7 @@ class PLMBOM(Document):
 			frappe.throw(_("The ECO of a BOM is set by its release"))
 		if old != "Draft" and (
 			float(before.quantity or 0) != float(self.quantity or 0)
-			or _values(before, HEADER_FIELDS) != _values(self, HEADER_FIELDS)
+			or revision_logic.changed_fields(before, self, HEADER_FIELDS)
 			or self._lines_changed(before)
 		):
 			frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
@@ -162,7 +163,8 @@ class PLMBOM(Document):
 	def _lines_changed(self, before):
 		# The line id is assigned by the server, so it is not an edit.
 		keys = [k for k in bom_logic.LINE_FIELDS if k != "bom_line_id"]
-		return [_values(l, keys) for l in before.lines] != [_values(l, keys) for l in self.lines]
+		return [revision_logic.field_values(l, keys) for l in before.lines] != [
+			revision_logic.field_values(l, keys) for l in self.lines]
 
 	def _check_revision_current(self):
 		"""Its sync would replace the Item's default BOM with a superseded structure."""
@@ -180,15 +182,6 @@ class PLMBOM(Document):
 				bad.append("{0} ({1})".format(l.component, state))
 		if bad:
 			frappe.throw(_("Components must be Released first: {0}").format(", ".join(bad)))
-
-
-def _values(record, fields):
-	"""Field values to compare; a stored date equals the same date sent as text."""
-	out = []
-	for field in fields:
-		value = record.get(field) or None
-		out.append(str(value) if isinstance(value, (datetime.date, datetime.datetime)) else value)
-	return out
 
 
 def assign_line_ids(lines, before):
@@ -260,4 +253,7 @@ def explode(name, qty=1):
 	"""Multi-level explosion of a PLM BOM (permission checked)."""
 	doc = frappe.get_doc("PLM BOM", name)
 	doc.check_permission("read")
-	return bom_data.explode(doc, qty)
+	rows, note = bom_data.explode(doc, MAX_EXPLODE_ROWS, qty)
+	if note:
+		frappe.msgprint(note)
+	return rows

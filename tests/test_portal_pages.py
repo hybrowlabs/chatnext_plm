@@ -51,13 +51,20 @@ class TestPhoneLayout(unittest.TestCase):
                              ("ListHeader", "ListRows"))
             row, = rows["componentSlots"]["default"]["slotContent"]
             tracks = table["componentProps"]["columns"]
-            self.assertIn("minmax(8rem, 1fr)", tracks)
+            self.assertTrue([t for t in tracks if t.endswith(", 1fr)")], tracks)
             self.assertEqual(row["componentName"], "ListRow")
             self.assertEqual(len(tracks), len(header["children"]))
             self.assertEqual(len(tracks), len(row["children"]))
             self.assertEqual({c["componentName"] for c in row["children"]}, {"ListCell"})
             # ListRows calls the row `item`; `dataItem` is only a Repeater's.
             self.assertNotIn("dataItem", str(row))
+
+    def test_the_part_history_fits_its_narrow_column(self):
+        table, = [t for t in named(named_page("plm-part"), "List")
+                  if "history" in t["children"][1]["componentProps"]["items"]]
+        # 8rem for the revision made the rows 1rem wider than the header above them (#736).
+        self.assertEqual(table["componentProps"]["columns"],
+                         ["minmax(4rem, 1fr)", "minmax(4rem, 6rem)", "7rem"])
 
     def test_list_states_use_the_built_in_components(self):
         page = page_of("admin")
@@ -359,6 +366,17 @@ class TestPortalData(FrappeTest):
         self.assertEqual((row["reason"], row["impact_summary"]), ("Cracks", "2 work orders"))
         self.assertEqual(row["changes"], "P-A → P-B: Thicker")
 
+    def test_the_queue_returns_every_field_its_pages_show(self):
+        self.queue_with_boms()
+        row = self.load("api.approver").get_queue()[0]
+        lists = [b for name in ("approver", "quality") for b in blocks(page_of(name))
+                 if "queue.data" in str(b.get("componentProps", {}).get("data"))]
+        self.assertEqual(len(lists), 2)
+        for shown in lists:
+            fields = set(re.findall(r"dataItem\.(\w+)", json.dumps(shown)))
+            self.assertIn("changes", fields)
+            self.assertEqual(fields - set(row), set())
+
     def queue_with_boms(self):
         def line(parent, component, qty):
             return {"parent": parent, "parenttype": "PLM BOM", "component": component,
@@ -366,7 +384,9 @@ class TestPortalData(FrappeTest):
 
         self.frappe.roles = ["PLM Approver"]
         self.frappe.tables.update({
-            "PLM ECO": [{"name": "E1", "state": "In Approval", "modified": "2026-01-01 00:00:00"}],
+            "PLM ECO": [{"name": "E1", "title": "Bracket", "eco_type": "Change", "priority": "High",
+                         "reason": "Cracks", "impact_summary": "2 work orders", "state": "In Approval",
+                         "modified": "2026-01-01 00:00:00"}],
             "PLM ECO Approval": [{"parent": "E1", "parenttype": "PLM ECO", "decision": "Pending",
                                   "approver_role": "PLM Approver", "user": None}],
             "PLM ECO Item": [{"parent": "E1", "parenttype": "PLM ECO", "bom_from": "BOM-1",

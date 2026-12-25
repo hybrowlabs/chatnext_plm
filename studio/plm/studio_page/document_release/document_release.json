@@ -395,6 +395,7 @@
       "overflowY": "auto",
       "width": "100%"
      },
+     "blockName": "main",
      "children": [
       {
        "baseStyles": {
@@ -665,7 +666,7 @@
            "componentName": "Badge",
            "componentProps": {
             "label": "{{ subject.data?.state }}",
-            "theme": "{{ subject.data?.state === 'Released' ? 'green' : 'gray' }}",
+            "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[subject.data?.state] || 'gray' }}",
             "variant": "subtle"
            }
           }
@@ -834,10 +835,25 @@
      ],
      "componentId": "div-52",
      "componentName": "div",
-     "mobileStyles": {
-      "paddingBottom": "56px"
-     },
      "originalElement": "div"
+    },
+    {
+     "baseStyles": {
+      "display": "none",
+      "flexDirection": "column",
+      "flexShrink": 0,
+      "gap": "8px",
+      "height": "56px",
+      "width": "100%"
+     },
+     "blockName": "tab room",
+     "componentId": "div-53",
+     "componentName": "div",
+     "mobileStyles": {
+      "display": "flex"
+     },
+     "originalElement": "div",
+     "visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)"
     }
    ],
    "componentId": "root",
@@ -851,7 +867,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:14.474010",
+ "modified": "2027-02-28 00:00:16.907584",
  "name": "document_release",
  "page_name": "plm-document-release",
  "page_title": "Document release",
