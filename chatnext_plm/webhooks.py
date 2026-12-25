@@ -27,7 +27,12 @@ def deliver(payload):
 
 def _post(row, event, data):
     headers = {"Content-Type": "application/json"}
-    secret = row.get_password("secret", raise_exception=False)
+    try:
+        secret = row.get_password("secret", raise_exception=False)
+    except frappe.ValidationError:
+        # Encrypted with another site's key. Never send it unsigned instead.
+        _log(row, event, "the signing secret cannot be read; enter it again")
+        return
     if secret:
         headers[logic.SIGNATURE_HEADER] = logic.signature(secret, data)
     try:
@@ -38,6 +43,10 @@ def _post(row, event, data):
     except requests.RequestException as error:
         problem = type(error).__name__
     if problem:
-        # The host only: a URL path or query often carries a token.
-        frappe.log_error(title="PLM webhook not delivered",
-                         message="%s to %s: %s" % (event, urlsplit(row.url).hostname, problem))
+        _log(row, event, problem)
+
+
+def _log(row, event, problem):
+    # The host only: a URL path or query often carries a token.
+    frappe.log_error(title="PLM webhook not delivered",
+                     message="%s to %s: %s" % (event, urlsplit(row.url).hostname, problem))

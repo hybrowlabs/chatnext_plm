@@ -20,6 +20,7 @@ Add an endpoint under **Webhook Endpoints**. When a part revision, BOM, document
 - With a signing secret, `X-PLM-Signature` is `sha256=` and the HMAC-SHA256 of the raw body.
 - Only `https` URLs are accepted. Redirects are not followed.
 - Each endpoint is tried once, with a 10 second timeout. A failure is written to the Error Log with the host name only. There is no retry.
+- An endpoint whose signing secret cannot be read, for example after restoring a site with another encryption key, is skipped and logged. Enter its secret again.
 
 ## API
 

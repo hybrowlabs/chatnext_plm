@@ -79,6 +79,16 @@ class TestDelivery(FrappeTest):
         self.assertEqual(len(self.posts), 2)
         self.assertEqual(self.errors, ["eco.in_approval to hooks.example.com: HTTP 302"] * 2)
 
+    def test_an_unreadable_secret_is_logged_and_the_rest_still_go(self):
+        self.row(url="https://first.example.com/t0ken")
+        self.rows[0].get_password = lambda *a, **k: self.frappe.throw("Encryption key is invalid!")
+        self.row()
+        self.api.deliver(PAYLOAD)
+        self.assertEqual([url for url, _sent in self.posts], ["https://hooks.example.com/t0ken"])
+        (message,) = self.errors
+        self.assertIn("eco.in_approval to first.example.com: the signing secret cannot be read", message)
+        self.assertNotIn("t0ken", message)
+
 
 class TestOpenAPI(unittest.TestCase):
     def test_the_file_lists_only_methods_that_exist(self):
