@@ -190,7 +190,7 @@ def _can_revise(doc, history):
                 and frappe.has_permission("PLM Item Revision", "create"))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def apply_part_action(name, action):
     """Move a revision along its workflow, which decides who may do what."""
     require_roles(*ROLES)
@@ -200,7 +200,7 @@ def apply_part_action(name, action):
     apply_workflow(frappe.get_doc("PLM Item Revision", name), action)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_part(values, name=None, modified=None):
     """Create a part (no name) or edit a revision; the controller decides what may change.
 
@@ -270,7 +270,7 @@ def _bom_actions(bom):
     return revision_logic.bom_actions(bom.state, frappe.get_roles())
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def apply_bom_action(name, action):
     """Submit, return or release a BOM whose revision went ahead without it."""
     require_roles(*ROLES)
@@ -347,7 +347,7 @@ def _documents_of(revision):
     return documents
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_bom(item_revision, lines, quantity=None, modified=None):
     """Replace all lines of the revision's BOM, creating the BOM when there is none.
 
@@ -405,7 +405,7 @@ def search_components(text="", item_revision=None):
     return out
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def add_document(item_revision, title, doc_type, usage="Reference"):
     """A new document linked to a Draft revision; returns its name."""
     require_roles(*ROLES)
@@ -458,19 +458,19 @@ def _full_name(user):
 
 
 # The document's own methods check write permission and the check-out rules.
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def check_out(name):
     require_roles(*ROLES)
     _document(name).check_out()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def check_in(name, file_url, comment=""):
     require_roles(*ROLES)
     _document(name).check_in(file_url, comment)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def undo_check_out(name):
     require_roles(*ROLES)
     _document(name).undo_check_out()
@@ -521,7 +521,7 @@ def get_change_options(item_revision):
             "can_raise": revision.state == "Draft" and not open_change}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_change(item_revision, title, eco_type, reason, effective_date=None, submit=0):
     """Raise a change for a Draft revision, and submit it if asked."""
     require_roles(*ROLES)
@@ -543,7 +543,7 @@ def create_change(item_revision, title, eco_type, reason, effective_date=None, s
     return doc.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def submit_change(eco):
     """Send a Draft change to approval."""
     require_roles(*ROLES)
