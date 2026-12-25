@@ -54,6 +54,14 @@ class TestFirstChangeApi(SamplesTest):
         self.assertTrue(guide["now"]["mine"])
         self.assertFalse(guide["can_set_up"])
 
+    def test_before_the_change_it_names_the_role_that_the_companys_own_type_asks(self):
+        self.frappe.tables["PLM ECO Type"] = [{"name": "Sample change"}, {"name": "Design Change"}]
+        self.frappe.tables["PLM ECO Type Role"].append(
+            {"parent": "Design Change", "parenttype": "PLM ECO Type", "role": "PLM Manager"})
+        self.assertEqual(self.api.get_guide()["steps"][3]["role"], "PLM Manager")
+        self.frappe.tables["Has Role"] = [row for row in self.frappe.tables["Has Role"] if row["role"] != "PLM Manager"]
+        self.assertEqual(self.api.get_guide()["steps"][3]["role"], "PLM Approver", "nobody holds PLM Manager")
+
     def test_the_author_waits_for_somebody_else(self):
         self.held = ["PLM Engineer", "PLM Approver", "PLM Manager"]
         self.start_change(marked=0)

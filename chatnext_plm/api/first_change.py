@@ -26,14 +26,29 @@ def get_guide():
     if not revision:
         return out
     change = _open_change(revision.name)
-    approver_roles = frappe.get_all("PLM ECO Type Role", pluck="role", order_by="idx", filters={
-        "parent": change["eco_type"] if change else CHANGE_TYPE, "parenttype": "PLM ECO Type"})
+    approver_roles = _approver_roles(change["eco_type"]) if change else _likely_approver_roles()
     authors = [change["owner"], change["requested_by"]] if change else []
     people = _people(approver_roles, [] if not change or practice.allows(change["name"]) else authors)
     decides = bool(change) and practice.may_decide(session_user(), change["name"], *authors)
     return dict(out, loaded=True, needs_other=_needs_other(revision, change, authors),
                 **first_change.guide(revision, change, approver_roles, people, held, decides,
                                      bool(frappe.has_permission("Item", "read"))))
+
+
+def _approver_roles(change_type):
+    return frappe.get_all("PLM ECO Type Role", pluck="role", order_by="idx", filters={
+        "parent": change_type, "parenttype": "PLM ECO Type"})
+
+
+def _likely_approver_roles():
+    """Before the change exists, its type is not known. The company's own types come first, and one that
+    somebody can approve: the sample type asks for a role that a small team does not have."""
+    names = sorted(frappe.get_all("PLM ECO Type", pluck="name"), key=lambda name: (name == CHANGE_TYPE, name))
+    options = [roles for roles in map(_approver_roles, names) if roles]
+    holders = notifications.users_by_role(
+        {role for roles in options for role in roles} | set(eco_logic.DECIDER_ROLES))
+    open_to = [roles for roles in options if not eco_logic.roles_without_decider(roles, holders, ())]
+    return (open_to or options or [[]])[0]
 
 
 def _needs_other(revision, change, authors):

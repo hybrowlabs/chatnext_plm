@@ -25,12 +25,19 @@ def position(revision, change):
     return AT_STATE[change["state"]] if change else RAISE
 
 
+def in_review(step, revision):
+    """Sent for review on its own, the revision cannot go on a change."""
+    return step == RAISE and revision["state"] == "In Review"
+
+
 def page(step, revision, change, sees_item=True):
     """The normal page on which the step is done. Who may not read Items sees the result on the part."""
     if step == SEE_ITEM and not sees_item:
         step = REVISE
     if step == SEE_ITEM:
         return "/desk/item/" + quote(revision.get("erpnext_item") or revision["part_number"], safe="")
+    if in_review(step, revision):
+        return "/plm/part/" + quote(revision["name"], safe="")
     if step in (REVISE, RAISE):
         return "/plm/%s/%s" % (("part", "new-change")[step], quote(revision["name"], safe=""))
     return "/plm/%s/%s" % ({SUBMIT: "change", APPROVE: "review", RELEASE: "release"}[step],
@@ -39,6 +46,8 @@ def page(step, revision, change, sees_item=True):
 
 def note(step, revision, change):
     """What is unusual about this step, or None."""
+    if in_review(step, revision):
+        return "The revision was sent for review by itself. A PLM Manager returns it to Draft, then an engineer raises the change."
     if step == SUBMIT and change["state"] == eco_logic.REJECTED:
         return "The change was rejected. Move it back to Draft, then submit it again."
     if step == SEE_ITEM and revision.get("sync_status") == "Failed":
@@ -62,7 +71,7 @@ def guide(revision, change, approver_roles, people, held, decides, sees_item=Tru
     open_item = OPEN[SEE_ITEM if sees_item else REVISE]
     out = []
     for step, title in enumerate(TITLES):
-        wanted = roles(step, approver_roles)
+        wanted = [MANAGER] if step == now and in_review(step, revision) else roles(step, approver_roles)
         current = step == now and not finished
         mine = current and (not wanted or bool(set(wanted) & set(held))) and (step != APPROVE or decides)
         missing = [role for role in wanted if not people.get(role)] if step >= now and not finished else []
@@ -72,7 +81,7 @@ def guide(revision, change, approver_roles, people, held, decides, sees_item=Tru
             "role": ", ".join(wanted) or "Anyone",
             "people": ", ".join(dict.fromkeys(name for role in wanted for name in people.get(role, []))),
             "missing": ", ".join(missing), "mine": bool(mine),
-            "open": open_item if step == SEE_ITEM else OPEN[step],
+            "open": open_item if step == SEE_ITEM else OPEN[REVISE if in_review(step, revision) else step],
             "page": page(step, revision, change, sees_item) if current or (finished and step == SEE_ITEM) else None,
             "note": note(step, revision, change) if current else None,
         })
