@@ -127,7 +127,7 @@ class TestSetupApi(SetupTest):
             return found and (found["open"], found["steps_left"], bool(found["checklist"]))
 
         self.assertEqual(shown(), (True, 4, True))
-        self.api.close_setup()  # finished: the list of first things goes on
+        self.api.close_setup(dismiss="no")  # finished: the list of first things goes on
         self.assertEqual(shown(), (False, 4, True))
         self.api.close_setup(dismiss="1")
         self.assertIsNone(shown())

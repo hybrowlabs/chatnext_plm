@@ -10,6 +10,7 @@ its setup fields directly.
 
 import frappe
 from frappe import _
+from frappe.utils import cint
 
 from chatnext_plm import samples
 from chatnext_plm.api import profiles, readiness
@@ -118,7 +119,6 @@ def save_step(step):
 def close_setup(dismiss=0):
     """Finish the setup for everyone, or dismiss it with its checklist. PLM Settings can show both again."""
     require_setup_role()
-    dismiss = int(dismiss)
     frappe.db.set_single_value(SETTINGS, "setup_closed", 1)
-    if dismiss:
+    if cint(dismiss):
         frappe.db.set_single_value(SETTINGS, "checklist_closed", 1)
