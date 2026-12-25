@@ -710,7 +710,7 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "What can be shared and with whom: Released revisions and enabled supplier users.",
+    "summary": "Who a part can be shared with: enabled supplier users.",
     "tags": [
      "api.doccontrol"
     ]
@@ -818,6 +818,39 @@
      }
     },
     "summary": "Release a Draft document; the controller checks permission, versions and check-out.",
+    "tags": [
+     "api.doccontrol"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.doccontrol.search_released_parts": {
+   "post": {
+    "operationId": "chatnext_plm.api.doccontrol.search_released_parts",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "chosen": {},
+         "text": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What can be shared: the latest released matches, after the part already chosen.",
     "tags": [
      "api.doccontrol"
     ]
