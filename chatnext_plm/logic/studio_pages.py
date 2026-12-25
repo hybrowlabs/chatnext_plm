@@ -11,7 +11,7 @@ import json
 import os
 import re
 
-from chatnext_plm.logic import next_step, persona
+from chatnext_plm.logic import next_step, persona, setup_steps
 
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
@@ -303,12 +303,15 @@ def _variables_for_queue():
     return [("picked", "String", ""), ("comment", "String", "")]
 
 
-DISPOSE = [
-    (value, "{{ dataItem.disposition === '%s' ? 'solid' : 'outline' }}" % value,
-     _call("planner.set_disposition",
-           "{eco: route.params.name, row: dataItem.row, disposition: '%s'}" % value,
-           "Stock decision saved", ("impact",)), None)
-    for value in ("Use as is", "Rework", "Scrap")]
+#: The lines whose choice differs from what is saved; ``choices`` maps a line to its choice.
+DECIDED_LINES = "impact.data?.items?.filter((i) => %s[i.row] && %s[i.row] !== i.disposition)"
+# The choices are dropped once the page shows what was saved, so an old one is never sent again.
+SAVE_DECISIONS = _call(
+    "planner.save_dispositions",
+    "{eco: route.params.name, decisions: %s.map((i) => ({row: i.row, disposition: choices.value[i.row]}))}"
+    % (DECIDED_LINES % (("choices.value",) * 2)),
+    "Stock decision saved", ("impact",)).replace(
+        "impact.reload()", "impact.reload().then(() => { choices.value = {} })")
 
 
 def _planner_tables():
@@ -509,10 +512,23 @@ def _viewer_table():
         "No released part matches")
 
 
+# Null once the setup is closed, and for who may not run it.
+SETUP_OPEN = "setup.data"
+
+
 SPECS = {
     "admin": dict(
-        resources={"health": ("admin.get_health", None)},
-        actions=[("Open sync log", "window.location.assign('/%s/sync-log')" % APP)],
+        resources={"health": ("admin.get_health", None), "setup": ("setup.get_open_setup", None)},
+        notice=("Setup is not finished. {{ setup.data?.steps_left === 0 ? 'Every step is done.' : "
+                "setup.data?.steps_left === 1 ? '1 step is left.' : "
+                "setup.data?.steps_left + ' steps are left.' }}", SETUP_OPEN),
+        actions=[("Continue setup", "window.location.assign('/%s/setup')" % APP, SETUP_OPEN),
+                 ("Open sync log", "window.location.assign('/%s/sync-log')" % APP),
+                 ("Dismiss setup", _confirm(
+                     "'Dismiss the setup?'",
+                     "'It is hidden for every administrator. PLM Settings can show it again.'", "'Dismiss'",
+                     "call('%ssetup.close_setup').then(() => { %s })" % (API, _refresh(("setup",))[2:])),
+                  SETUP_OPEN)],
         cards=[_card("Failed item syncs", "health", "health.data?.failed_item_syncs"),
                _card("Failed BOM syncs", "health", "health.data?.failed_bom_syncs")],
         lists=[_sync_failures()]),
@@ -848,6 +864,34 @@ REVIEW_CRUMB = ("'To review'", "nav.data?.some((i) => i.key === 'quality') && "
 def _part_crumb(label):
     """The crumb leading to the revision a page is about."""
     return (label, "'/part/' + route.params.name")
+
+
+# The setup page: the step someone opened here, else the one the server remembers.
+AT_STEP = "(at || setup.data?.step)"
+# A profile picked here, else the one the site already follows.
+CHOSEN = "(chosen || setup.data?.profiles.find((p) => p.applied)?.key)"
+
+
+def _to_step(key):
+    """Script showing a setup step, and remembering it for the next visit."""
+    return ("at.value = '%s'; call('%ssetup.save_step', {step: '%s'})"
+            ".catch((e) => %s)" % (key, API, key, FAILED))
+
+
+APPLY_PROFILE = (
+    "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; "
+    "if (!key) { toast.error('Choose a setup, or skip this step') } "
+    "else if (!saving.value) { saving.value = '1'; "
+    "call('%sprofiles.apply_profile', "
+    "{profile: key, part_number_series: typed.value ? series.value : null})"
+    ".then((r) => { saving.value = ''; "
+    "toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + "
+    "(chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); "
+    "chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); %s })"
+    ".catch((e) => { saving.value = ''; %s }) }"
+    % (API, _to_step(setup_steps.FINISH), FAILED))
+FINISH_SETUP = ("call('%ssetup.close_setup').then(() => window.location.assign('/%s/admin'))"
+                ".catch((e) => %s)" % (API, APP, FAILED))
 
 
 PART_TABS = ("BOM", "Changes", "Documents", "Used in")
@@ -1290,13 +1334,125 @@ class _Page:
         retry = self.button("Try again", "outline", "%s.reload()" % source)
         return self.alert(message, "red", "%s.error" % source, [retry])
 
-    def form_errors(self):
+    def setup_steps(self):
+        """The numbered row that opens any step. On phones only the current step shows its name."""
+        def row(names, **extra):
+            pills = []
+            for i, (key, label) in enumerate(setup_steps.STEPS):
+                here = "%s === '%s'" % (AT_STEP, key)
+                done = "setup.data?.steps.find((s) => s.key === '%s')?.done" % key
+                pill = self.button("", "outline", _to_step(key), size="sm")
+                pill["componentProps"].update({
+                    "label": names % (i + 1, here, label),
+                    "iconLeft": "{{ %s && !(%s) ? 'lucide-check' : '' }}" % (done, here),
+                    "variant": "{{ %s && !(%s) ? 'subtle' : 'outline' }}" % (done, here)})
+                pill["baseStyles"] = {
+                    "borderRadius": "999px",
+                    "borderColor": "{{ %s ? 'var(--ink-gray-9)' : '' }}" % here}
+                pills.append(pill)
+            return self.box(pills, direction="row", flexWrap="wrap", **extra)
+
+        return self.box([
+            row("{{ '%d ' + (%s, '%s') }}", extra={"mobileStyles": {"display": "none"}}),
+            self.phone_only(row("{{ '%d' + (%s ? ' %s' : '') }}"))],
+            extra={"blockName": "setup steps", "visibilityCondition": "setup.data"})
+
+    def setup_header(self):
+        names = ", ".join("%s: '%s'" % step for step in setup_steps.STEPS)
+        crumbs = self.crumbs(("'Admin'", "'/admin'"),
+                             ("({ %s })[%s] || 'Setup'" % (names, AT_STEP), "'/setup'"))
+
+        def at(key):
+            return {"visibilityCondition": "%s === '%s'" % (AT_STEP, key)}
+
+        return crumbs, [
+            self.button("Next: choose a setup", "solid", _to_step(setup_steps.PROFILE), **at(setup_steps.SITE)),
+            self.button("Skip this step", "subtle", _to_step(setup_steps.FINISH), **at(setup_steps.PROFILE)),
+            self.button("Save and continue", "solid", APPLY_PROFILE, **at(setup_steps.PROFILE)),
+            self.button("Finish setup", "solid", FINISH_SETUP, **at(setup_steps.FINISH))]
+
+    def setup_body(self):
+        def step(key, blocks):
+            return self.box(blocks, gap="24px", extra={
+                "blockName": "setup " + key, "visibilityCondition": "%s === '%s'" % (AT_STEP, key)})
+
+        loading = self.block("Spinner", styles={"width": "16px", "height": "16px", "color": FAINT},
+                             visibilityCondition="setup.loading && !setup.fetched")
+        return [*self.form_errors("setup", "Could not load the setup."), loading, self.setup_steps(),
+                step(setup_steps.SITE, self.setup_site()), step(setup_steps.PROFILE, self.setup_profile()),
+                step(setup_steps.FINISH, self.setup_finish())]
+
+    def setup_site(self):
+        checks = dict(_table(
+            "setup", "", "setup.data?.checks",
+            [("Check", "24rem", [_cell("strong", "{{ dataItem.label }}"),
+                                 _cell("text", "{{ dataItem.fix }}", condition="dataItem.status !== 'pass'")]),
+             ("Result", "6rem", [_cell(
+                 "badge", "{{ ({ pass: 'Ready', warning: 'Check', fail: 'Fix this' })[dataItem.status] }}",
+                 "{{ ({ pass: 'green', warning: 'amber', fail: 'red' })[dataItem.status] }}")]),
+             ("Action", "5rem", [_cell("link", "Open", "window.location.assign(dataItem.route)",
+                                       "dataItem.route && dataItem.status !== 'pass'")])],
+            "Nothing to check"), key="key")
+        again = self.button("Check again", "subtle", "setup.reload()")
+        again["componentProps"]["loading"] = "{{ setup.loading }}"
+        return [self.table(checks), self.button_row(again)]
+
+    def setup_profile(self):
+        words = self.box([
+            self.text("{{ dataItem.title }}", styles={"fontWeight": "500"}),
+            self.text("{{ dataItem.description }}", "text-sm", MUTED)], gap="4px", flex="1 1 0", minWidth="0px")
+        picked = "dataItem.key === %s" % CHOSEN
+        choose = self.button("Choose", "subtle", "chosen.value = dataItem.key",
+                             visibilityCondition="!(%s)" % picked)
+        badge = self.block("Badge", {"label": "{{ dataItem.applied ? 'In use' : 'Chosen' }}", "theme": "green",
+                                     "variant": "subtle"}, visibilityCondition=picked)
+        card = self.box([words, choose, badge], direction="row", gap="12px", alignItems="center", padding="12px",
+                        borderWidth="1px", borderStyle="solid", borderRadius="12px",
+                        borderColor="{{ %s ? 'var(--ink-gray-9)' : 'var(--outline-gray-1)' }}" % picked)
+        # A site can have change types that no profile describes.
+        own = self.alert("This site already has change types. A setup adds the ones it lacks and "
+                         "changes none of yours.", None,
+                         "setup.data?.steps.some((s) => s.key === '%s' && s.done) && "
+                         "!setup.data.profiles.some((p) => p.applied)" % setup_steps.PROFILE)
+        series = self.block(
+            "TextInput", {"label": "Part number series", "size": "lg",
+                          "modelValue": "{{ typed ? series : setup.data?.series }}"}, {"width": "100%"},
+            componentEvents={"update:modelValue": {
+                "action": "Run Script", "event": "update:modelValue",
+                "script": "typed.value = true; series.value = eventArgs[0]"}})
+        number = self.text("The next part gets {{ next.data?.number }}", "text-sm", MUTED,
+                           visibilityCondition="!next.error && next.data?.number")
+        used_up = self.text("The next 100 numbers of this series are taken. Use another series.", "text-sm",
+                            "var(--ink-red-5)", visibilityCondition="!next.error && next.data && !next.data.number")
+        wrong = self.text("{{ next.error?.messages?.[0] || 'This series does not work.' }}", "text-sm",
+                          "var(--ink-red-5)", visibilityCondition="next.error")
+
+        def heading(text):
+            return self.text(text, "text-lg", styles={"fontWeight": "600"})
+
+        return [self.box([heading("How do you approve changes?"), own,
+                          self.repeater("setup.data?.profiles", "key", card)]),
+                self.box([heading("Part numbers"), series, number, used_up, wrong], maxWidth="576px")]
+
+    def setup_finish(self):
+        steps = dict(_table(
+            "setup", "", "setup.data?.steps",
+            [("Step", "24rem", [_cell("strong", "{{ dataItem.label }}"), _cell("text", "{{ dataItem.note }}")]),
+             ("Result", "6rem", [_cell("badge", "{{ dataItem.done ? 'Done' : 'Not done' }}",
+                                       "{{ dataItem.done ? 'green' : 'gray' }}")]),
+             ("Action", "5rem", [_cell(
+                 "link", "Open", "at.value = dataItem.key; call('%ssetup.save_step', {step: dataItem.key})"
+                 ".catch((e) => %s)" % (API, FAILED))])],
+            "No steps"), key="key")
+        return [self.table(steps)]
+
+    def form_errors(self, source="options", message="Could not load the form."):
         """Why a form's options did not load: a refusal gets a way out, a failure a retry."""
-        refused = "options.error?.exc_type === 'PermissionError'"
+        refused = "%s.error?.exc_type === 'PermissionError'" % source
         # The role_home_page hook decides where "/" leads.
         home = self.button("Go to my home page", "outline", "window.location.assign('/')")
-        failed = self.load_error("options", "Could not load the form.")
-        failed["visibilityCondition"] = "options.error && !(%s)" % refused
+        failed = self.load_error(source, message)
+        failed["visibilityCondition"] = "%s.error && !(%s)" % (source, refused)
         denied = self.alert("You do not have access to this page. "
                             "Ask your administrator if you need it.", "red", refused, [home])
         return [denied, failed]
@@ -1726,11 +1882,18 @@ class _Page:
         no_bom = "part.fetched && part.data?.where_used === null"
         state = self.block("Badge", {"label": "{{ part.data?.part?.state }}", "size": "lg",
                                      "theme": _state_theme("part.data?.part?.state")})
+        next_up = self.alert("Next step. {{ part.data?.next_step }}", "amber", "part.data?.next_step")
+        # On phones the narrower column comes last, below the whole BOM.
+        next_up["mobileStyles"] = {"display": "none"}
+        next_on_phones = self.phone_only(self.box(
+            [self.alert("Next step. {{ part.data?.next_step }}", "amber", "part.data?.next_step")],
+            extra={"blockName": PHONE_COPY, "visibilityCondition": "part.data?.next_step"}))
         head = self.box([
             self.box([state, fact("Rev {{ part.data?.part?.revision }} · "
                                   "{{ [part.data?.part?.item_group, part.data?.part?.stock_uom]"
                                   ".filter(Boolean).join(' · ') }}")],
                      direction="row", alignItems="center"),
+            next_on_phones,
             fact("{{ part.data?.part?.description_text }}", "part.data?.part?.description_text",
                  size="text-base", color=INK, whiteSpace="pre-line"),
             self.button_row(self.part_link("Edit details", "outline", "edit-part",
@@ -1751,7 +1914,6 @@ class _Page:
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
         model = self.model("part.data?.documents || []")
         main = [head, model, self.tabs("tab", PART_TABS), *sections]
-        next_up = self.alert("Next step. {{ part.data?.next_step }}", "amber", "part.data?.next_step")
         own = self.alert("You created this part. Another PLM Manager has to release it.", None,
                          "part.data?.own_release")
         side = [next_up, own, self.part_moves(), self.listing(_part_history())]
@@ -1968,13 +2130,30 @@ class _Page:
              ("Quantity", "6rem", [_cell("text", "{{ dataItem.quantity }}")]),
              ("Detail", "8rem", [_cell("text", "{{ dataItem.detail }}")])],
             "No stock and no open work order")
-        decide = _listing(
-            "impact", "Stock decision", "impact.data?.items", "row",
-            "{{ dataItem.item_code }} rev {{ dataItem.revision }}",
-            "{{ dataItem.disposition || 'Not decided' }}", "No line of this change has a part",
-            buttons=DISPOSE)
+        choice = self.block(
+            "Select", {"label": "{{ dataItem.item_code }} rev {{ dataItem.revision }}", "size": "lg",
+                       "placeholder": "Not decided", "options": list(persona.DISPOSITIONS),
+                       "modelValue": "{{ choices[dataItem.row] || dataItem.disposition }}"},
+            {"width": "100%"},
+            componentEvents={"update:modelValue": {
+                "action": "Run Script", "event": "update:modelValue",
+                "script": "choices.value = {...choices.value, [dataItem.row]: eventArgs[0]}"}})
+        decide = self.box([
+            self.text("Stock decision", "text-lg", styles={"fontWeight": "600"}),
+            self.repeater("impact.data?.items", "row", choice,
+                          visibilityCondition="impact.data?.items?.length"),
+            self.empty_state("No line of this change has a part",
+                             "impact.fetched && !impact.error && !impact.data?.items?.length")])
         return [failed, head, unseen,
-                self.split([self.listing(dict(where, key="key"))], [self.listing(decide)])]
+                self.split([self.listing(dict(where, key="key"))], [decide])]
+
+    def save_decision(self):
+        """Saves the choice of every part of the change at once."""
+        save = self.button("Save decision", "solid", SAVE_DECISIONS,
+                           visibilityCondition="impact.data?.items?.length")
+        save["componentProps"].update(
+            iconLeft="lucide-check", disabled="{{ !%s?.length }}" % (DECIDED_LINES % (("choices",) * 2)))
+        return save
 
     def work_orders_body(self):
         unseen = self.text(
@@ -2032,6 +2211,10 @@ class _Page:
             # A long name is cut short instead of running over the next column; an action is not.
             styles = {"baseStyles": {"maxWidth": "100%"}} if "{{" in value else {}
             return self.button(value, "ghost", argument, size="sm", **styles, **extra)
+        if kind == "lock":  # takes something from somebody else, so it is red
+            button = self.reject_button(argument, value, **extra)
+            button["componentProps"].update(size="sm", iconLeft="lucide-lock")
+            return button
         styles = {"paddingLeft": argument} if argument else {}
         if kind == "strong":
             return self.text(value, "text-sm", INK, styles={"fontWeight": "500", **styles}, **extra)
@@ -2219,10 +2402,10 @@ class _Page:
             extra={"mobileStyles": {"flexDirection": "column"}})
 
     def tree(self, key, heading, spec):
-        body = []
         actions = [self.button(label, "solid" if i == 0 else "outline", script,
                                **({"visibilityCondition": shown[0]} if shown else {}))
                    for i, (label, script, *shown) in enumerate(spec["actions"])]
+        body = [self.alert(spec["notice"][0], None, spec["notice"][1])] if spec.get("notice") else []
         if spec.get("search"):
             body.append(self.block(
                 "TextInput", {"placeholder": spec["search"], "size": "lg",
@@ -2404,11 +2587,11 @@ def _share_record():
 def _checkouts_record():
     page = _Page()
     table = _table(
-        "checkouts", "Checked-out documents", "checkouts.data",
+        "checkouts", None, "checkouts.data",
         [("Document", "18rem", [_cell("text", "{{ dataItem.title }}")]),
          ("Held by", "10rem", [_cell("text", "{{ dataItem.holder }}")]),
          ("For", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")]),
-         ("Action", "8rem", [_cell("link", "Release lock", _release_lock(("checkouts",)))])],
+         ("Action", "8rem", [_cell("lock", "Release lock", _release_lock(("checkouts",)))])],
         "No document is checked out")
     blocks = page.shell("checkouts", "Check-outs",
                         [page.listing(table)])
@@ -2445,11 +2628,12 @@ def _decided_record():
 def _impact_record():
     page = _Page()
     blocks = page.shell("planner", "Impact",
-                        page.impact_body(),
+                        page.impact_body(), [page.save_decision()],
                         title=page.crumbs(("'Changes'", "'/planner'"), ("route.params.name + ' impact'", "route.path")))
     return _record(
         "Impact", "plm-impact", "/impact/:name", blocks,
-        {"impact": ("planner.get_impact", {"eco": "{{ route.params.name }}"})}, [])
+        {"impact": ("planner.get_impact", {"eco": "{{ route.params.name }}"})},
+        [("choices", "Object", "{}")])
 
 
 def _work_orders_record():
@@ -2630,6 +2814,16 @@ def _sync_log_record():
                    {"log": ("admin.get_sync_log", None)}, [])
 
 
+def _setup_record():
+    page = _Page()
+    crumbs, actions = page.setup_header()
+    return _record(
+        "Setup", "plm-setup", "/setup", page.shell("admin", "Setup", page.setup_body(), actions, crumbs),
+        {"setup": ("setup.get_setup", None),
+         "next": ("setup.get_next_part_number", {"series": "{{ series }}"})},
+        [(name, "String", "") for name in ("at", "chosen", "series", "saving")] + [("typed", "Boolean", "false")])
+
+
 def _manager_record(key, spec):
     page = _Page()
     body = [page.listing(item) for item in spec["lists"]]
@@ -2728,7 +2922,7 @@ def _page_script(record):
     """The script of a page that asks in a dialog or searches; None for other pages."""
     asks = "dialog.confirm(" in _render(record)
     searches = [r["resource_name"] for r in record.get("resources", ())
-                if "{{ search }}" in (r.get("params") or "")]
+                if re.search(r"\{\{ (search|series) \}\}", r.get("params") or "")]
     if not asks and not searches:
         return None
     lines = ["// Copyright (c) 2026, Hybrowlabs and contributors",
@@ -2793,7 +2987,7 @@ def files():
             _impact_record(), _work_orders_record(), _upcoming_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
             _compare_record(), _changes_record(), _sync_log_record(), _documents_record(),
-            _notifications_record()] + [
+            _notifications_record(), _setup_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: _stamped(path, record) for path, record in records.items()}
