@@ -59,6 +59,12 @@ class TestPhoneLayout(unittest.TestCase):
             # ListRows calls the row `item`; `dataItem` is only a Repeater's.
             self.assertNotIn("dataItem", str(row))
 
+    def test_a_row_action_has_no_label_on_phones(self):
+        for route in ("plm-doccontrol-home", "plm-checkouts", "plm-admin-home"):
+            rows = named(named_page(route), "ListRow")
+            self.assertTrue(rows)
+            self.assertNotIn('"text": "Action"', json.dumps(rows), route)
+
     def test_the_part_history_fits_its_narrow_column(self):
         table, = [t for t in named(named_page("plm-part"), "List")
                   if "history" in t["children"][1]["componentProps"]["items"]]
@@ -116,7 +122,7 @@ class TestDocumentControllerHome(unittest.TestCase):
         self.assertIn("chatnext_plm.api.doccontrol.get_shares",
                       [r["url"] for r in page["resources"]])
         badges = [b["componentProps"]["label"] for b in named(page, "Badge")]
-        self.assertTrue([t for t in badges if "Not confirmed" in t])
+        self.assertTrue([t for t in badges if "item.status" in t])
 
     def test_checks_and_releases_from_the_header(self):
         self.assertIn("Check and release", labels(self.page))

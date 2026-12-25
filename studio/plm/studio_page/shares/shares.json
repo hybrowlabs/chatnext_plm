@@ -797,7 +797,7 @@
                      "mobileStyles": {
                       "display": "block"
                      },
-                     "visibilityCondition": "[item.user].some((v) => v || v === 0)"
+                     "visibilityCondition": "[item.supplier].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -807,7 +807,7 @@
                      "componentName": "TextBlock",
                      "componentProps": {
                       "fontSize": "text-sm",
-                      "text": "{{ item.user }}"
+                      "text": "{{ item.supplier }}"
                      }
                     }
                    ],
@@ -861,8 +861,8 @@
                      "componentId": "Badge-19",
                      "componentName": "Badge",
                      "componentProps": {
-                      "label": "{{ item.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
-                      "theme": "{{ item.acknowledged ? 'green' : 'amber' }}",
+                      "label": "{{ item.status }}",
+                      "theme": "{{ item.status === 'Confirmed' ? 'green' : item.status === 'Not confirmed' ? 'amber' : 'gray' }}",
                       "variant": "subtle"
                      }
                     }
@@ -1055,7 +1055,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-25 07:42:39.196808",
+ "modified": "2026-12-25 08:58:47.200949",
  "name": "shares",
  "page_name": "plm-shares",
  "page_title": "Shares",
