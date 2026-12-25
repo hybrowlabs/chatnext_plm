@@ -10,6 +10,7 @@ from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import impact as impact_logic
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, next_step, persona, revision_diff
+from chatnext_plm.logic import revision as revision_logic
 
 ROLES = ("PLM Engineer",)
 # The part page is shared; what each of them sees is up to the document permissions.
@@ -20,6 +21,8 @@ UNFINISHED = tuple(s for s in eco_logic.STATES
 PART_FIELDS = ("title", "description", "item_group", "stock_uom", "part_class", "class_attributes",
                "lifecycle_phase", "iteration", "source_type", "company", "mass_kg", "material_spec",
                "finish", "metadata_json")
+# What the page can show in one table without slowing the browser down.
+MAX_LEVEL_ROWS = 500
 NEW_PART_FIELDS = ("part_number", "revision_scheme")
 
 
@@ -103,8 +106,8 @@ def _where_used(name):
     """Assemblies holding this revision, direct or not; None without BOM access."""
     if not frappe.has_permission("PLM BOM", "read"):
         return None
-    structure = bom_data.load_structure(states=bom_data.readable(bom_data.ACTIVE_STATES), every_type=True)
-    rows = bom_logic.where_used(structure, name)
+    structure = bom_data.structure_above(name, bom_data.readable(bom_data.ACTIVE_STATES))
+    rows = bom_logic.assemblies_above(structure, name)
     parents = {p["name"]: p for p in frappe.get_list(
         "PLM Item Revision", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
         fields=["name", "title", "state"], limit_page_length=0)}
@@ -247,26 +250,55 @@ def get_bom(item_revision):
         previous_revision = frappe.db.get_value("PLM Item Revision", revision.previous_revision, "revision")
     for line in lines:
         line["compared"] = compared.get(line["component"])
+    left_behind = bool(bom) and revision_logic.left_behind(
+        revision.state, bom.state, _open_change(item_revision))
+    actions = _bom_actions(bom) if left_behind else []
+    if revision.state != "Released" and "Release" in actions:
+        actions.remove("Release")  # ERPNext has no Item yet to give the BOM to
     return {"name": name, "state": bom.state if bom else None, "quantity": bom.quantity if bom else 1,
             "bom_type": bom.bom_type if bom else None, "lines": lines,
             "previous": previous, "changes": changes,
             "previous_revision": previous_revision, "removed": removed,
+            "modified": str(bom.modified) if bom else "", "left_behind": left_behind,
             "deeper": bom_data.has_sub_boms(lines),
-            "modified": str(bom.modified) if bom else ""}
+            "actions": actions}
+
+
+def _bom_actions(bom):
+    if not frappe.has_permission("PLM BOM", "write", bom.name):
+        return []
+    return revision_logic.bom_actions(bom.state, frappe.get_roles())
+
+
+@frappe.whitelist()
+def apply_bom_action(name, action):
+    """Submit, return or release a BOM whose revision went ahead without it."""
+    require_roles(*ROLES)
+    require_names(name, action)
+    doc = frappe.get_doc("PLM BOM", name)
+    doc.check_permission("write")
+    if action not in _bom_actions(doc):
+        frappe.throw(_("{0} is {1}. You cannot do this now: {2}").format(name, _(doc.state), _(action)))
+    doc.state = revision_logic.BOM_ACTIONS[action]
+    doc.save()
 
 
 @frappe.whitelist()
 def get_bom_levels(item_revision=""):
-    """Every level of the revision's BOM, with total quantities for one unit; none if left out."""
+    """Every level of the revision's BOM, with total quantities for one unit; none if left out.
+
+    Where the list would be too long, `note` says at which level it stops.
+    """
     require_roles(*READERS)
     if not item_revision:
-        return []
+        return {"rows": [], "note": ""}
     _read("PLM Item Revision", item_revision)
     name = _bom_of(item_revision)
-    rows = bom_data.explode(_read("PLM BOM", name)) if name else []
+    rows, note = bom_data.explode(_read("PLM BOM", name), MAX_LEVEL_ROWS) if name else ([], "")
     titles = bom_data.component_titles(rows)
-    return [dict(row, key=str(i), title=titles.get(row["component"]), qty=round(row["qty"], 6))
-            for i, row in enumerate(rows)]
+    return {"note": note, "rows": [
+        dict(row, key=str(i), title=titles.get(row["component"]), qty=round(row["qty"], 6))
+        for i, row in enumerate(rows)]}
 
 
 @frappe.whitelist()

@@ -18,8 +18,11 @@ class TestReshareMail(FrappeTest):
             "PLM Supplier Share": [{"user": "s1@example.com", "item_revision": "P-A"},
                                    {"user": "s2@example.com", "item_revision": "P-A"}],
             "Has Role": [{"role": "PLM Document Controller", "parenttype": "User",
-                          "parent": "dc@example.com"}],
-            "User": [{"name": "dc@example.com", "enabled": 1}]})
+                          "parent": "dc@example.com"}] + [
+                {"role": "PLM Supplier", "parenttype": "User", "parent": u}
+                for u in ("s1@example.com", "s2@example.com")],
+            "User": [{"name": u, "enabled": 1}
+                     for u in ("dc@example.com", "s1@example.com", "s2@example.com")]})
         self.notifications = self.load("chatnext_plm.notifications")
 
     def test_a_form_release_tells_controllers_once(self):
@@ -36,6 +39,12 @@ class TestReshareMail(FrappeTest):
         eco = Row(affected_items=[Row(item_revision_to="P-B"), Row(item_revision_to=None)])
         self.notifications.tell_reshare_after_eco(eco)
         self.assertEqual(len(self.mail), 1)
+
+    def test_silent_when_the_holders_can_no_longer_be_shared_with(self):
+        self.frappe.tables["User"][1]["enabled"] = 0  # s1 is disabled, s2 lost the role
+        self.frappe.tables["Has Role"].pop()
+        self.notifications.tell_reshare_after_eco(Row(affected_items=[Row(item_revision_to="P-B")]))
+        self.assertEqual(self.mail, [])
 
     def test_silent_when_every_supplier_has_it(self):
         self.frappe.tables["PLM Supplier Share"] += [

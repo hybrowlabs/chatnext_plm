@@ -9,6 +9,8 @@ import sys
 import types
 import unittest
 
+from tests.fake_frappe import FakeFrappe
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTROLLER = "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco"
 STUBBED = ("frappe", "frappe.model", "frappe.model.document", "frappe.utils",
@@ -259,6 +261,20 @@ class TestECOGuards(unittest.TestCase):
             self.assertEqual(len(doc.approvals), 1)
             self.assertIn(("Draft", doc.state), allowed)
 
+    def test_a_change_type_without_approver_roles_cannot_be_submitted(self):
+        doc = self._eco("Draft", approvers=())
+        doc.state = "In Approval"
+        with self.assertRaisesRegex(_Throw, "has no approver roles"):
+            doc.validate()
+
+    def test_a_decision_needs_the_recorded_approvals_behind_it(self):
+        self.frappe.flags["plm_approvals_by_server"] = True
+        for state in ("Approved", "Rejected"):
+            doc = self._eco()
+            doc.state = state
+            with self.assertRaisesRegex(_Throw, "do not support this decision"):
+                doc.validate()
+
     def test_the_stored_impact_cannot_be_written_by_a_save(self):
         doc = self._eco()
         doc.impact_json = "made up"
@@ -282,7 +298,7 @@ class TestECOGuards(unittest.TestCase):
 class TestReadableBomStates(unittest.TestCase):
     def test_released_only_readers_lose_draft_states(self):
         saved = {n: sys.modules.pop(n, None) for n in ("frappe", "chatnext_plm.chatnext_plm.bom_data")}
-        frappe = sys.modules["frappe"] = types.ModuleType("frappe")
+        frappe = sys.modules["frappe"] = FakeFrappe()
         try:
             data = importlib.import_module("chatnext_plm.chatnext_plm.bom_data")
             for roles, expected in ((["PLM Viewer"], ("Released",)), (["System Manager"], data.ACTIVE_STATES),

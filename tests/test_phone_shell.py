@@ -25,7 +25,7 @@ class TestPhoneHeader(unittest.TestCase):
         self.pages = pages()
 
     def main(self, key):
-        return self.pages[key]["blocks"][0]["children"][-1]
+        return self.pages[key]["blocks"][0]["children"][2]
 
     def test_the_header_keeps_its_buttons_for_desktop_only(self):
         for key in self.pages:
@@ -140,7 +140,7 @@ class TestPhoneHeader(unittest.TestCase):
 class TestOwnFoot(unittest.TestCase):
     def test_a_page_with_its_own_phone_button_gets_no_second_one(self):
         page = next(p for p in pages().values() if p["page_name"] == "plm-release")
-        main = page["blocks"][0]["children"][-1]
+        main = page["blocks"][0]["children"][2]
         self.assertIsNone(named_block(main, "foot"))
         release = [b for b in named(main, "Button") if b["componentProps"]["label"] == "Release now"]
         self.assertEqual(len(release), 2)  # the header's, and the page's own for phones
@@ -152,13 +152,13 @@ class TestHomeHeader(unittest.TestCase):
     def test_a_home_header_holds_at_most_one_button(self):
         for who in persona.PERSONAS:
             page = next(p for p in pages().values() if p["page_name"] == who.home_page)
-            header = named_block(page["blocks"][0]["children"][-1], "actions")
+            header = named_block(page["blocks"][0]["children"][2], "actions")
             with self.subTest(home=who.key):
                 self.assertLessEqual(len(named(header, "Button")), 1)
 
     def test_other_real_actions_are_in_a_menu_on_every_screen(self):
         page = next(p for p in pages().values() if p["page_name"] == "plm-manager-home")
-        more = named_block(page["blocks"][0]["children"][-1], "more")
+        more = named_block(page["blocks"][0]["children"][2], "more")
         self.assertNotIn("display", more.get("mobileStyles", {}))
         self.assertNotEqual(more["baseStyles"].get("display"), "none")
         self.assertEqual(labels(menu_of(more["children"][0])), ["New change"])
@@ -168,7 +168,7 @@ class TestHomeHeader(unittest.TestCase):
         linked += ["'%s'" % route for route, _ in persona.APP_LISTS.values()]
         for who in persona.PERSONAS:
             page = next(p for p in pages().values() if p["page_name"] == who.home_page)
-            header = page["blocks"][0]["children"][-1]["children"][0]
+            header = page["blocks"][0]["children"][2]["children"][0]
             for button in named(header, "Button"):
                 script = button.get("componentEvents", {}).get("click", {}).get("script", "")
                 for route in linked:

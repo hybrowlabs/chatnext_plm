@@ -3,6 +3,8 @@
 
 """Framework-free revision numbering and lifecycle rules."""
 
+import datetime
+
 STATES = ("Draft", "In Review", "Released", "Obsolete", "Cancelled")
 
 TRANSITIONS = {
@@ -23,6 +25,10 @@ TRANSITION_ROLES = {
     ("Draft", "In Review"): {"PLM Engineer"},
     ("Draft", "Cancelled"): {"PLM Engineer"},
 }
+
+# {action: the state it leads to}, as named in the workflow of a revision. A BOM has no
+# workflow. Cancelling and retiring one stay on its desk form.
+BOM_ACTIONS = {"Submit for Review": "In Review", "Return to Draft": "Draft", "Release": "Released"}
 
 
 def next_revision(current=None, scheme="alpha"):
@@ -75,6 +81,17 @@ def check_transition(from_state, to_state):
         raise ValueError("illegal transition %s -> %s" % (from_state, to_state))
 
 
+def field_values(record, fields):
+    """Field values to compare: a stored date equals the same date sent as text by a form."""
+    values = [record.get(field) or None for field in fields]
+    return [str(v) if isinstance(v, (datetime.date, datetime.datetime)) else v for v in values]
+
+
+def changed_fields(before, after, fields):
+    old, new = field_values(before, fields), field_values(after, fields)
+    return [field for field, was, now in zip(fields, old, new) if was != now]
+
+
 def is_editable(state):
     return state in EDITABLE_STATES
 
@@ -87,3 +104,19 @@ def released_to_obsolete(revisions, new_released):
 
 def role_may_transition(from_state, to_state, roles):
     return bool(set(roles) & (MANAGER_ROLES | TRANSITION_ROLES.get((from_state, to_state), set())))
+
+
+def bom_actions(state, roles):
+    """What a holder of these roles may do with a BOM in this state."""
+    return [action for action, to in BOM_ACTIONS.items()
+            if can_transition(state, to) and role_may_transition(state, to, roles)]
+
+
+def left_behind(revision_state, bom_state, change=None):
+    """Whether a BOM is out of step with its revision until somebody moves it.
+
+    The revision went ahead by itself, or it is a Draft again while its BOM is still
+    locked for review. An open change order would release the two together.
+    """
+    waiting = {"Draft": ("In Review",), "In Review": ("Draft", "In Review"), "Released": ("Draft", "In Review")}
+    return bom_state in waiting.get(revision_state, ()) and not change

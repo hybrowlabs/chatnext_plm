@@ -83,6 +83,11 @@ class TestSyncRollback(unittest.TestCase):
         self.jobs.run_one("PLM BOM", "B1")
         self.assertEqual(self.db.calls[:3], ["commit", "lock", "handler"])  # later reads follow
 
+    def test_a_log_row_does_not_stop_anyone_deleting_the_erpnext_record_it_names(self):
+        from chatnext_plm import hooks
+
+        self.assertIn("PLM Sync Log", hooks.ignore_links_on_delete)
+
 
 if __name__ == "__main__":
     unittest.main()

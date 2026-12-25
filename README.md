@@ -3,7 +3,7 @@
 Product lifecycle management for ERPNext: revisions, engineering changes and controlled documents,
 built only on Frappe and ERPNext primitives.
 
-Version 0.1.0, a first base version. Frappe and ERPNext v16. Dual licence: AGPL-3.0-or-later (free) or a custom licence with paid support;
+Frappe and ERPNext v16. What is new: [release notes](docs/releases). Dual licence: AGPL-3.0-or-later (free) or a custom licence with paid support;
 see [Licence and support](#licence-and-support).
 
 ## Contents
@@ -224,7 +224,7 @@ Use synthetic data only and commit no secrets.
   [data model](docs/02-data-model.md), [ERPNext integration](docs/03-erpnext-integration.md)
 - [Roadmap](docs/04-roadmap.md), [open questions](docs/05-open-questions.md)
 - [Frappe mapping](docs/06-frappe-mapping.md), [personas and Studio](docs/07-personas-and-studio.md)
-- [User guide](docs/08-user-guide.md), [CAD](docs/09-cad.md)
+- [User guide](docs/08-user-guide.md), [CAD](docs/09-cad.md), [release notes](docs/releases)
 
 ## Licence and support
 

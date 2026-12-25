@@ -101,6 +101,12 @@ function draw_shapes(view, geometry) {
 	chatnext_plm_cad.mount(canvas, geometry);
 }
 
+// The server acts on the stored record and the form then reloads, which would drop unsaved edits.
+function add_action(frm, label, run, group) {
+	const run_if_saved = () => (frm.is_dirty() ? frappe.msgprint(__("Save the document first.")) : run());
+	frm.add_custom_button(label, run_if_saved, group);
+}
+
 frappe.ui.form.on("PLM Document", {
 	refresh(frm) {
 		if (frm.is_new()) return;
@@ -116,12 +122,12 @@ frappe.ui.form.on("PLM Document", {
 		const holder = frm.doc.checked_out_by;
 		if (frm.doc.state === "Draft") {
 			if (!holder) {
-				frm.add_custom_button(__("Check Out"), () => frm.call("check_out").then(() => frm.reload_doc()));
+				add_action(frm, __("Check Out"), () => frm.call("check_out").then(() => frm.reload_doc()));
 			} else {
 				frm.dashboard.set_headline(__("Checked out by {0}", [holder]));
 				const mine = holder === frappe.session.user;
 				if (mine || frappe.user.has_role(MANAGER_ROLES)) {
-					frm.add_custom_button(__("Check In"), () => {
+					add_action(frm, __("Check In"), () => {
 						frappe.prompt(
 							[
 								{ fieldname: "file_url", fieldtype: "Attach", label: __("File"), reqd: 1 },
@@ -134,25 +140,25 @@ frappe.ui.form.on("PLM Document", {
 					});
 				}
 				if (mine || canRelease) {
-					frm.add_custom_button(__("Cancel Check Out"), () =>
+					add_action(frm, __("Cancel Check Out"), () =>
 						frm.call("undo_check_out").then(() => frm.reload_doc())
 					);
 				}
 			}
 			if (!holder && canRelease) {
-				frm.add_custom_button(__("Release"), () =>
+				add_action(frm, __("Release"), () =>
 					frappe.confirm(__("Release this document? A released document can no longer be checked out."), () =>
 						frm.call("release").then(() => frm.reload_doc())
 					), __("Actions"));
 			}
 		}
 		if (frm.doc.state === "Released" && frappe.model.can_create("PLM Document")) {
-			frm.add_custom_button(__("Revise"), () =>
+			add_action(frm, __("Revise"), () =>
 				frm.call("revise").then(({ message }) => frappe.set_route("Form", "PLM Document", message))
 			);
 		}
 		if (frm.doc.state === "Released" && canRelease) {
-			frm.add_custom_button(__("Make Obsolete"), () =>
+			add_action(frm, __("Make Obsolete"), () =>
 					frappe.confirm(__("Make this document obsolete? This cannot be undone from the form."), () =>
 						frm.call("make_obsolete").then(() => frm.reload_doc())
 					), __("Actions"));
