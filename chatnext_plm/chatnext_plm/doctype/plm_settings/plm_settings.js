@@ -19,7 +19,7 @@ function adopt_report(preview) {
 	if (!preview.skipped) return html;
 	html += adopt_list(preview.reasons.map((row) => `${__(row.reason)}: ${row.count}`));
 	if (preview.skipped_rows.length) {
-		html += `<p>${__("The first records to look at:")}</p>`;
+		html += `<p>${__("Examples:")}</p>`;
 		html += adopt_list(preview.skipped_rows.map((row) => `${row.doctype} ${row.name}: ${row.reason}`));
 	}
 	return html;

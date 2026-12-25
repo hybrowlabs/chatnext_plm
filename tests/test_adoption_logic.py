@@ -137,6 +137,11 @@ class TestSkippedRecords(unittest.TestCase):
         self.assertEqual(adoption.count_causes(rows), [{"reason": "Template or variant Item", "count": 2},
                                                        {"reason": "Already managed by PLM", "count": 1}])
 
+    def test_one_frequent_cause_does_not_hide_the_others(self):
+        rows = [adoption.skip("Item", "V%d" % n, "variant", "") for n in range(9)]
+        rows += [adoption.skip("Item", "M", "managed", ""), adoption.skip("Item", "D", "incomplete", "")]
+        self.assertEqual([row["name"] for row in adoption.examples(rows, 2)], ["V0", "V1", "D"])
+
     def test_the_table_starts_with_what_to_correct_and_holds_no_formula(self):
         rows = [adoption.skip("Item", "A", "managed", "already managed by PLM"),
                 adoption.skip("Item", "=1+1", "refused", "@bad")]

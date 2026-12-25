@@ -18,8 +18,8 @@ JOB = "chatnext_plm.integration.adoption_run.execute"
 ACTIVE = ("Queued", "Running")
 BATCH = 100
 TIMEOUT = 4 * 60 * 60
-#: Skipped records listed in the preview; the CSV has all of them.
-PREVIEW_ROWS = 20
+#: Skipped records listed in the preview for each cause; the CSV has all of them.
+EXAMPLES = 3
 
 
 @frappe.whitelist()
@@ -28,7 +28,7 @@ def preview(item_groups=None, include_subgroups=0):
     adopt.check_allowed()
     plan = adopt.make_plan(_groups(item_groups, include_subgroups))
     return dict(adoption.summarize(plan), reasons=adoption.count_causes(plan["skipped"]),
-                skipped_rows=adoption.to_correct(plan["skipped"])[:PREVIEW_ROWS])
+                skipped_rows=adoption.examples(plan["skipped"], EXAMPLES))
 
 
 @frappe.whitelist()

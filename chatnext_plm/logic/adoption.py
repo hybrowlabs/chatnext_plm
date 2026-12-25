@@ -157,6 +157,16 @@ def to_correct(skipped):
     return [row for row in skipped if row["cause"] != "managed"]
 
 
+def examples(skipped, per_cause):
+    """The first rows to correct of each cause, so that a frequent one does not hide the rest."""
+    seen, rows = Counter(), []
+    for row in to_correct(skipped):
+        seen[row["cause"]] += 1
+        if seen[row["cause"]] <= per_cause:
+            rows.append(row)
+    return rows
+
+
 def skipped_table(skipped):
     """Rows for a CSV file of every skipped record, those to look at first."""
     rows = to_correct(skipped) + [row for row in skipped if row["cause"] == "managed"]
