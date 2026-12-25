@@ -245,14 +245,22 @@ class TestEngineerApi(FrappeTest):
         self.three_levels()
         self.assertEqual(
             [(r["level"], r["component"], r["title"], r["qty"], r["uom"], r["is_phantom"])
-             for r in self.api.get_bom_levels("P-B")],
+             for r in self.api.get_bom_levels("P-B")["rows"]],
             [(1, "Q-A", "Pin", 2, "Nos", False), (2, "R-A", "Old", 6, "Nos", True),
              (2, "BOLT", "Bolt", 2.2, "Nos", False), (1, "NUT", None, 0.5, "Nos", False)])
+
+    def test_the_page_says_which_levels_it_leaves_out(self):
+        self.three_levels()
+        self.assertEqual(self.api.get_bom_levels("P-B")["note"], "")
+        self.api.MAX_LEVEL_ROWS = 3
+        found = self.api.get_bom_levels("P-B")
+        self.assertEqual([r["component"] for r in found["rows"]], ["Q-A", "NUT"])
+        self.assertIn("stops at level 1", found["note"])
 
     def test_each_row_has_its_own_key(self):
         self.three_levels()
         self.frappe.tables["PLM BOM Line"].append(dict(self.frappe.tables["PLM BOM Line"][2]))
-        keys = [r["key"] for r in self.api.get_bom_levels("P-B")]
+        keys = [r["key"] for r in self.api.get_bom_levels("P-B")["rows"]]
         self.assertEqual(len(set(keys)), 5)
 
     def test_more_levels_are_offered_only_where_the_caller_can_see_them(self):
@@ -261,11 +269,11 @@ class TestEngineerApi(FrappeTest):
         self.assertFalse(self.api.get_bom("Q-A")["deeper"])
         self.three_levels(bolt_bom="Obsolete")
         self.assertFalse(self.api.get_bom("P-B")["deeper"])
-        self.assertEqual([r["component"] for r in self.api.get_bom_levels("P-B")], ["Q-A", "NUT"])
+        self.assertEqual([r["component"] for r in self.api.get_bom_levels("P-B")["rows"]], ["Q-A", "NUT"])
 
     def test_no_levels_without_a_revision_a_bom_or_access(self):
-        self.assertEqual(self.api.get_bom_levels(), [])
-        self.assertEqual(self.api.get_bom_levels("P-B"), [])
+        self.assertEqual(self.api.get_bom_levels(), {"rows": [], "note": ""})
+        self.assertEqual(self.api.get_bom_levels("P-B"), {"rows": [], "note": ""})
         self.three_levels()
         self.frappe.denied.add(("PLM Item Revision", "read"))
         with self.assertRaises(self.frappe.PermissionError):
