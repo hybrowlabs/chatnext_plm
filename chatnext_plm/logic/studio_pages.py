@@ -1325,7 +1325,7 @@ class _Page:
                        label="Part number (leave empty to number it for you)", size="lg"),
             self.field("Select", "stock_uom", label="Unit",
                        options="{{ options.data?.units || [] }}"),
-            self.field("Select", "item_group", label="Item group (optional)",
+            self.field("Select", "item_group", label="Item group (needed before review)",
                        options="{{ options.data?.item_groups || [] }}"),
             self.field("Textarea", "description", label="Description (optional)"),
         ], gap="16px", extra={"visibilityCondition": "options.data"})

@@ -141,16 +141,20 @@ class PLMItemRevision(Document):
                 frappe.throw(_("{0} cannot be edited directly.").format(self.meta.get_label(field)))
         if before.stock_uom != self.stock_uom and self.erpnext_item:
             frappe.throw(_("Unit of measure is locked after the first sync to ERPNext."))
+        # Asked for while the engineer can still add it, not only at the release.
+        if (before.state, self.state) == ("Draft", "In Review") and release_guard(self):
+            frappe.throw(release_guard(self))
         if not rev.is_editable(before.state):
             changed = [f.fieldname for f in self.meta.fields
                        if f.fieldtype not in ("Table", "Section Break", "Column Break")
                        # before_save validates the transition itself.
                        and f.fieldname not in SYNC_FIELDS + ("state",)
                        and (before.get(f.fieldname) or None) != (self.get(f.fieldname) or None)]
-            # A released part still moves on to Service and End of Life.
-            if (before.state == "Released" and "lifecycle_phase" in changed
-                    and {"PLM Manager", "PLM Administrator", "System Manager"} & set(frappe.get_roles())):
-                changed.remove("lifecycle_phase")
+            if before.state == "Released" and rev.MANAGER_ROLES & set(frappe.get_roles()):
+                # A released part still moves on to Service and End of Life. An empty group
+                # may be filled in, because the sync to ERPNext fails without one.
+                allowed = {"lifecycle_phase"} | (set() if before.get("item_group") else {"item_group"})
+                changed = [field for field in changed if field not in allowed]
             if changed or _document_links(before) != _document_links(self):
                 frappe.throw(_("A {0} revision is read-only. Create a new revision through an ECO.")
                              .format(before.state))
@@ -182,6 +186,13 @@ class PLMItemRevision(Document):
                 rev.check_transition(before.state, self.state)
             except ValueError as e:
                 frappe.throw(_(str(e)))
+
+
+def release_guard(doc):
+    """``plm_release_guards``: ERPNext refuses an Item without an Item Group."""
+    if doc.doctype != "PLM Item Revision" or doc.get("item_group"):
+        return None
+    return _("{0}: choose an Item Group first. ERPNext cannot create the Item without it.").format(doc.name)
 
 
 def _document_links(doc):
