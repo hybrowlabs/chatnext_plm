@@ -15,7 +15,7 @@ import sys
 import viewer_check as viewer
 
 VIEWPORT = {"width": 1280, "height": 800}
-VIEWER = "gate-viewer@example.com"  # bench_check.SCREENSHOT_USER; this script cannot import the app
+VIEWER = "gate-screenshots@example.com"  # bench_check.SCREENSHOT_USER; this script cannot import the app
 MODEL = "Demo box"  # bench_check.SCREENSHOT_MODEL
 
 
