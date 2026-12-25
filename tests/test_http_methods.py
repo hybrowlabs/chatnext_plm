@@ -22,7 +22,7 @@ READS = {
     "api.doccontrol": "card_documents_to_release card_stale_checkouts get_checkouts "
                       "get_documents_to_release get_outdated_shares "
                       "get_release_document get_share_options get_share_preview get_shares "
-                      "get_unlinked_documents search_released_parts",
+                      "get_unlinked_documents search_draft_parts search_released_parts",
     "api.engineer": "get_bom get_bom_levels get_change get_change_options get_class_attributes get_compare "
                     "get_document get_new_part_options get_part get_workbench search_components search_parts",
     "api.manager": "card_aging_ecos get_approvers get_pending_approvals get_recent_syncs "

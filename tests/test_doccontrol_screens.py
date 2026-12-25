@@ -136,6 +136,50 @@ class TestDocControlScreens(FrappeTest):
         self.assertEqual(self.api.release("ready"), {"document": "ready"})
         self.assertEqual(released, ["ready"])
 
+    def _draft_part(self):
+        self.frappe.tables["PLM Item Revision"].append(
+            {"name": "P1-C", "part_number": "P1", "revision": "C", "title": "Bracket",
+             "state": "Draft"})
+        part = self.frappe.get_doc("PLM Item Revision", "P1-C")
+        part.documents = []
+        part.append = lambda table, row: part.documents.append(Row(row))
+        kept = self.frappe.get_doc
+        self.frappe.get_doc = lambda doctype, name: (
+            part if name == "P1-C" else kept(doctype, name))
+        return part
+
+    def test_offers_only_draft_revisions_to_link(self):
+        self._draft_part()
+        self.assertEqual([p["value"] for p in self.api.search_draft_parts("P1")], ["P1-C"])
+
+    def test_links_a_document_to_a_draft_revision(self):
+        part = self._draft_part()
+        self.api.link_document("ready", "P1-C")
+        self.assertEqual(part.documents, [{"document": "ready", "usage": "Reference"}])
+        self.assertEqual(self.frappe.saved, [("PLM Item Revision", "P1-C")])
+        # The role only reads part revisions; this one change is theirs to make.
+        self.assertTrue(part.flags.ignore_permissions)
+        self.assertIn("ready", self.frappe.comments[0][1])
+
+    def test_refuses_a_link_the_records_do_not_allow(self):
+        part = self._draft_part()
+        self.frappe.tables["PLM Document"].append({"name": "gone", "state": "Obsolete"})
+        for document, revision in (("ready", "P1-B"), ("gone", "P1-C"), ({"a": 1}, "P1-C")):
+            with self.assertRaises(self.frappe.ValidationError):
+                self.api.link_document(document, revision)
+        part.documents = [Row(document="ready")]
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.link_document("ready", "P1-C")
+        self.assertEqual(self.frappe.saved, [])
+
+    def test_a_link_needs_write_on_the_document_and_read_on_the_part(self):
+        self._draft_part()
+        for denied in (("PLM Document", "write"), ("PLM Item Revision", "read")):
+            self.frappe.denied = {denied}
+            with self.assertRaises(self.frappe.PermissionError):
+                self.api.link_document("ready", "P1-C")
+        self.assertEqual(self.frappe.saved, [])
+
     def test_outdated_rows_have_a_unique_key(self):
         self.assertEqual([r["row"] for r in self.api.get_outdated_shares()], ["s@example.com P1"])
 
@@ -145,6 +189,8 @@ class TestDocControlScreens(FrappeTest):
                      self.api.get_shares, lambda: self.api.share("P1-B", "s@example.com"),
                      lambda: self.api.get_release_document("ready"),
                      lambda: self.api.get_share_preview("P1-B"),
+                     self.api.search_draft_parts,
+                     lambda: self.api.link_document("ready", "P1-B"),
                      lambda: self.api.release("ready")):
             with self.assertRaises(self.frappe.PermissionError):
                 call()

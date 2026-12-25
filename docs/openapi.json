@@ -820,6 +820,44 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.doccontrol.link_document": {
+   "post": {
+    "operationId": "chatnext_plm.api.doccontrol.link_document",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "document": {},
+         "item_revision": {},
+         "usage": {}
+        },
+        "required": [
+         "document",
+         "item_revision"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Link a document to a Draft revision, and nothing else on that revision.",
+    "tags": [
+     "api.doccontrol"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.doccontrol.release": {
    "post": {
     "operationId": "chatnext_plm.api.doccontrol.release",
@@ -850,6 +888,39 @@
      }
     },
     "summary": "Release a Draft document; the controller checks permission, versions and check-out.",
+    "tags": [
+     "api.doccontrol"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.doccontrol.search_draft_parts": {
+   "post": {
+    "operationId": "chatnext_plm.api.doccontrol.search_draft_parts",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "chosen": {},
+         "text": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What a document can be linked to: Draft revisions, the last changed first.",
     "tags": [
      "api.doccontrol"
     ]

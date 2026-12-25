@@ -147,16 +147,27 @@ def get_release_document(document):
 def search_released_parts(text="", chosen=None):
     """What can be shared: the latest released matches, after the part already chosen."""
     require_roles(*ROLES)
+    return _part_options("Released", "released_on desc", text, chosen)
+
+
+@frappe.whitelist()
+def search_draft_parts(text="", chosen=None):
+    """What a document can be linked to: Draft revisions, the last changed first."""
+    require_roles(*ROLES)
+    return _part_options("Draft", "modified desc", text, chosen)
+
+
+def _part_options(state, order_by, text, chosen):
     require_names(*filter(None, (text, chosen)))
     like = ["like", "%" + (text or "").strip() + "%"]
     fields = ["name", "part_number", "revision", "title"]
     found = frappe.get_list(
-        "PLM Item Revision", filters={"state": "Released"},
+        "PLM Item Revision", filters={"state": state},
         or_filters={"part_number": like, "title": like}, fields=fields,
-        order_by="released_on desc", limit=20)
+        order_by=order_by, limit=20)
     # The picker shows a bare document name for a value that is not among its options.
     if chosen and chosen not in [p["name"] for p in found]:
-        found = frappe.get_list("PLM Item Revision", filters={"name": chosen, "state": "Released"},
+        found = frappe.get_list("PLM Item Revision", filters={"name": chosen, "state": state},
                                 fields=fields) + found
     return [{"label": "%s rev %s · %s" % (p["part_number"], p["revision"], p["title"]),
              "value": p["name"]} for p in found]
@@ -245,6 +256,32 @@ def release(document):
     require_roles(*ROLES)
     frappe.get_doc("PLM Document", document).release()
     return {"document": document}
+
+
+@frappe.whitelist(methods=["POST"])
+def link_document(document, item_revision, usage="Reference"):
+    """Link a document to a Draft revision, and nothing else on that revision.
+
+    The role only reads part revisions, so the save skips the write permission after the checks
+    here. The revision's own validation still runs.
+    """
+    require_roles(*ROLES)
+    require_names(document, item_revision)
+    doc = frappe.get_doc("PLM Document", document)
+    doc.check_permission("write")
+    revision = frappe.get_doc("PLM Item Revision", item_revision)
+    revision.check_permission("read")
+    if doc.state == "Obsolete":
+        frappe.throw(frappe._("An Obsolete document cannot be linked"))
+    if revision.state != "Draft":
+        frappe.throw(frappe._("Documents can only be added to a Draft revision."))
+    if document in [row.document for row in revision.get("documents") or []]:
+        frappe.throw(frappe._("The document is already linked to this revision"))
+    revision.append("documents", {"document": document, "usage": usage})
+    revision.flags.ignore_permissions = True
+    revision.save()
+    revision.add_comment("Info", "Document %s linked by document controller" % document)
+    return {"item_revision": item_revision}
 
 
 @frappe.whitelist(methods=["POST"])
