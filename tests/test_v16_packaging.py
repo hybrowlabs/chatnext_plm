@@ -47,6 +47,12 @@ class TestV16Packaging(unittest.TestCase):
         self.assertIn('"has_permission": "chatnext_plm.api.common.has_desk_app_permission"',
                       block.group(1))
 
+    def test_apps_screen_tile_has_a_logo_that_ships_with_the_app(self):
+        text = (ROOT / "chatnext_plm" / "hooks.py").read_text()
+        logo = re.search(r'"logo": "/assets/chatnext_plm/([^"]+)"', text)
+        self.assertIsNotNone(logo)
+        self.assertIn("<svg", (ROOT / "chatnext_plm" / "public" / logo.group(1)).read_text())
+
 
 class TestDeskNavigation(unittest.TestCase):
     """v16 builds an app's desk rail from its Dock record and standard workspaces."""

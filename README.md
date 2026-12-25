@@ -1,3 +1,5 @@
+<img src="chatnext_plm/public/images/chatnext-plm-logo.png" alt="Chatnext PLM logo" width="96">
+
 # Chatnext PLM
 
 Product lifecycle management for ERPNext: revisions, engineering changes and controlled documents,
