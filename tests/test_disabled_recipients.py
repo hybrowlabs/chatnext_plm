@@ -33,6 +33,10 @@ class TestDisabledRecipients(FrappeTest):
     def test_stale_checkout_of_someone_who_left_goes_to_the_managers(self):
         self.assertEqual(self.remind(GONE), [([MANAGER], [])])
 
+    def test_stale_checkout_that_administrator_holds_goes_to_the_managers(self):
+        self.frappe.tables["User"].append({"name": "Administrator", "enabled": 1})
+        self.assertEqual(self.remind("Administrator"), [([MANAGER], [])])
+
     def test_stale_checkout_goes_to_its_holder(self):
         self.assertEqual(self.remind(HERE), [([HERE], [])])
 

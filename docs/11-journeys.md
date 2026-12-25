@@ -13,7 +13,7 @@ Proposed screens for this journey: [12-custom-ui-mockups.md](12-custom-ui-mockup
 | Release the documents | Document controller or PLM manager | Document form | a daily mail lists the documents checked in the day before |
 | Submit the revision for review | Design engineer | Revision form, **Submit for Review** | PLM managers are told |
 | Release the revision; release the BOM | PLM manager | Revision and BOM forms | whoever created the revision or BOM is told of its release |
-| Item and BOM reach ERPNext | system | sync job | the owner is told only if retries give up; the administrator looks at `/plm/admin` |
+| Item and BOM reach ERPNext | system | sync job | the owner (or the PLM Managers, for Administrator's records) is told only if retries give up; the administrator looks at `/plm/admin` |
 
 ## A change to a released part
 
@@ -43,4 +43,4 @@ A read-only stakeholder searches released parts on `/plm/viewer`. The administra
 
 Work waits until someone happens to look at these:
 
-1. **A failing sync.** The owner is told only when the retries are used up.
+1. **A failing sync.** The owner is told only when the retries are used up; for a record of Administrator or of a disabled account the PLM Managers are told.
