@@ -476,6 +476,10 @@ A daily check compares PLM with ERPNext. It finds these differences:
 It also finds BOM lines whose unit had no conversion when the BOM was made, so that ERPNext counts the wrong stock
 quantity. To correct one, add the conversion to the ERPNext Item, cancel the ERPNext BOM and retry.
 
+When a sub-assembly gets a new BOM, the ERPNext BOMs above it move to the new one, also if those assemblies have no
+new revision. Work Orders that are already open keep their materials. The check also finds ERPNext BOMs that still use
+a replaced BOM. Retry the sync of the sub-assembly's BOM to move them.
+
 A retry cannot change a submitted ERPNext BOM. A BOM with a difference stays **Failed** until you correct
 the marks in ERPNext. You can also cancel the ERPNext BOM and retry, which creates it again.
 
