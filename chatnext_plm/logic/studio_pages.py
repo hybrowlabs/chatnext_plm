@@ -978,6 +978,8 @@ INVITE_PEOPLE = (
     "if (left.length) toast.error(left.length === 1 ? '1 person was not added' : "
     "left.length + ' people were not added'); else { %s } })%s } }"
     % (TAKE_PERSON, API, _to_step(setup_steps.FINISH), NOT_SAVED))
+# The caller invites people, and the site cannot send them an invitation.
+NO_MAIL = "invite.data?.may_invite && !invite.data.mail_ready"
 FINISH_SETUP = ("call('%ssetup.close_setup').then(() => window.location.assign('/%s/admin'))"
                 ".catch((e) => %s)" % (API, APP, FAILED))
 
@@ -1593,7 +1595,7 @@ class _Page:
                          "|| 'the person who manages this site' }}.", None, "!%s" % may)
         no_mail = self.alert("No invitation is sent, because this site has no outgoing email. The users are "
                              "created, and you set their passwords in the user list.", None,
-                             "%s && !invite.data.mail_ready" % may)
+                             NO_MAIL, [self.user_list_button()])
         chosen = dict(_table(
             "people", "", rows,
             [("Person", "20rem", [_cell("strong", "{{ dataItem.full_name }}"),
@@ -1624,7 +1626,14 @@ class _Page:
                                        "{{ dataItem.done ? 'green' : 'gray' }}")]),
              ("Action", "5rem", [_cell("link", "Open", _to_step())])],
             "No steps"), key="key")
-        return [self.table(steps)]
+        passwords = self.alert("Set a password for each new user. This site has no outgoing email, so nobody gets "
+                               "an invitation. New users cannot sign in without a password.", None,
+                               NO_MAIL, [self.user_list_button()])
+        return [passwords, self.table(steps)]
+
+    def user_list_button(self):
+        # A new tab, because this page forgets the people who are typed in but not invited yet.
+        return self.button("Open the user list", "outline", "window.open('/desk/user', '_blank')")
 
     def form_errors(self, source="options", message="Could not load the form."):
         """Why a form's options did not load: a refusal gets a way out, a failure a retry."""
