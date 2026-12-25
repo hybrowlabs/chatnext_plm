@@ -52,6 +52,16 @@ def require_names(*values):
         frappe.throw(frappe._("Expected a record name"))
 
 
+def whole_number(value):
+    """A request can send any text, or a list, where a number is expected."""
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        import frappe
+
+        frappe.throw(frappe._("Expected a whole number"))
+
+
 @contextmanager
 def readable_refusals():
     """Show the caller why a rule in logic/ refused.
