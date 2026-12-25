@@ -1,6 +1,6 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
-"""Whoever created a record stays its author, and a plain save cannot approve its own request."""
+"""A plain save cannot approve a record its user created."""
 import json
 import sys
 import types
@@ -42,7 +42,6 @@ class TestAuthorship(FrappeTest):
     def save(self, doctype, old, new, owner=ME, **sent):
         before = Record(doctype=doctype, state=old, owner=owner, creation="2026-01-01")
         doc = Record(before, **dict(before, state=new, **sent))
-        self.authorship.keep_author(doc)
         self.authorship.refuse_own_approval(doc)
         return doc
 
@@ -54,15 +53,6 @@ class TestAuthorship(FrappeTest):
         self.refused("PLM ECR", "Submitted", "Approved")
         self.refused("PLM ECR", "Submitted", "Rejected")
         self.refused("PLM Item Revision", "In Review", "Released")
-
-    def test_naming_someone_else_as_the_author_does_not_help(self):
-        self.refused("PLM ECR", "Submitted", "Approved", **{"creation": "2020-01-01"})
-        before = Record(doctype="PLM ECR", state="Submitted", owner=ME, creation="2026-01-01")
-        doc = Record(before, doctype="PLM ECR", state="Approved", owner=OTHER, creation="2020-01-01")
-        self.authorship.keep_author(doc)
-        self.assertEqual((doc.owner, doc.creation), (ME, "2026-01-01"))
-        with self.assertRaises(self.frappe.PermissionError):
-            self.authorship.refuse_own_approval(doc)
 
     def test_the_author_is_checked_on_the_stored_record(self):
         before = Record(doctype="PLM ECR", state="Submitted", owner=ME)
@@ -88,9 +78,7 @@ class TestAuthorship(FrappeTest):
         self.flows = {}
         self.save("PLM ECR", "Submitted", "Approved")
         doc = Record(None, doctype="PLM ECR", state="Draft", owner=ME)
-        self.authorship.keep_author(doc)
         self.authorship.refuse_own_approval(doc)
-        self.assertEqual(doc.owner, ME)
 
     def test_administrator_is_exempt_as_in_frappe(self):
         self.frappe.session.user = "Administrator"
@@ -99,9 +87,6 @@ class TestAuthorship(FrappeTest):
     def test_the_records_with_an_author_rule_are_covered_before_they_validate(self):
         from chatnext_plm import hooks
 
-        module = "chatnext_plm.chatnext_plm.authorship."
         for doctype in ("PLM ECR", "PLM Item Revision"):
             self.assertEqual(hooks.doc_events[doctype]["before_validate"],
-                             [module + "keep_author", module + "refuse_own_approval"])
-        # An ECO has its own rule, which also covers the named requester.
-        self.assertEqual(hooks.doc_events["PLM ECO"]["before_validate"], module + "keep_author")
+                             "chatnext_plm.chatnext_plm.authorship.refuse_own_approval")

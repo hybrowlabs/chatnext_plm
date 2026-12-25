@@ -176,7 +176,7 @@ Script Reports: `PLM Where Used`, `PLM BOM Compare`, `PLM ECO History`. Dashboar
 
 ## Workflows
 
-Frappe Workflow records are shipped as fixtures: one for Item Revision and one for ECO. BOMs have no Workflow record: their controller applies the Item Revision states and roles, keeps content fixed outside Draft, and allows only Draft and Cancelled ones to be deleted. Whoever created a record stays its author, and the workflow's self-approval setting holds for every save, not only for the action button (`chatnext_plm/chatnext_plm/authorship.py`). Transitions are guarded by role: Engineer submits for review; Approver role(s) approve; PLM Manager can force-obsolete. ECO release is a system transition triggered when all required approvals are `Approved`; it releases the affected revisions/BOMs and enqueues the sync (03 §6).
+Frappe Workflow records are shipped as fixtures: one for Item Revision and one for ECO. BOMs have no Workflow record: their controller applies the Item Revision states and roles, keeps content fixed outside Draft, and allows only Draft and Cancelled ones to be deleted. The workflow's self-approval setting holds for every save, not only for the action button (`chatnext_plm/chatnext_plm/authorship.py`). Transitions are guarded by role: Engineer submits for review; Approver role(s) approve; PLM Manager can force-obsolete. ECO release is a system transition triggered when all required approvals are `Approved`; it releases the affected revisions/BOMs and enqueues the sync (03 §6).
 
 ## Permissions
 
