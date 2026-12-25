@@ -100,7 +100,8 @@ checked out and the changes that were sent back to you.
 #### Create a part
 
 1. On **My work**, press **New part** (`/plm/new-part`).
-2. Enter a **Title**. Leave the part number empty to get the next one.
+2. Enter a **Title**. Leave the part number empty to get the next one. You cannot use the number of an ERPNext
+   Item that PLM does not manage: ask a PLM Manager to adopt the Item, or use another number.
 3. Choose the **Unit**. You cannot change the unit after the part has an ERPNext Item.
    Choose the **Item group** too: you can leave it empty in a Draft, but not when you submit the part for review.
 4. Press **Create part**. The part page opens on the first revision, which is a Draft.
