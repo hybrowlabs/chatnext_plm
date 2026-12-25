@@ -623,14 +623,20 @@ def _bom_lines():
         "bom", "Components", "bom.data?.lines",
         [("Component", "16rem", [_cell(
             "text", "{{ dataItem.component }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}")]),
-         ("Qty", "4rem", [_cell("text", "{{ dataItem.qty }}")]),
-         ("Unit", "4rem", [_cell("text", "{{ dataItem.uom }}")]),
-         ("", "8rem", [_cell("link", "Change quantity",
-                             "line_id.value = dataItem.bom_line_id; "
-                             "line_qty.value = String(dataItem.qty)", IDLE_EDITABLE)]),
-         ("", "5rem", [_cell("link", "Remove", REMOVE_LINE, IDLE_EDITABLE)])],
+         ("Qty", "3rem", [_cell("text", "{{ dataItem.qty }}")]),
+         ("Unit", "3rem", [_cell("text", "{{ dataItem.uom }}")]),
+         ("Scrap %", "4rem", [_cell("text", "{{ dataItem.scrap_percent || 0 }}")]),
+         ("{{ bom.data?.previous_revision ? 'Compared with ' + bom.data.previous_revision : '' }}",
+          "7rem", [_cell("badge", "{{ dataItem.compared }}",
+                         "{{ ({ Added: 'green', Same: 'gray' })[dataItem.compared] || 'amber' }}",
+                         "dataItem.compared")]),
+         ("", "minmax(5rem, 11rem)", [
+             _cell("link", "Edit qty",
+                   "line_id.value = dataItem.bom_line_id; "
+                   "line_qty.value = String(dataItem.qty)", IDLE_EDITABLE),
+             _cell("link", "Remove", REMOVE_LINE, IDLE_EDITABLE)])],
         "No component yet")
-    return dict(spec, key="bom_line_id")
+    return dict(spec, key="bom_line_id", named=True)
 
 
 def _components():
@@ -1321,8 +1327,12 @@ class _Page:
                    "&& bom.data?.previous"})
         add = self.box(
             [self.button("Add component", "subtle", "search.value = ''; picking.value = true",
-                         visibilityCondition=EDITABLE)], direction="row")
-        return [head, locked, copy, self.listing(_bom_lines()), quantity, add,
+                         visibilityCondition=EDITABLE),
+             self.part_link("Compare BOM", "subtle", "compare", "bom.data?.name && bom.data.previous")],
+            direction="row", flexWrap="wrap")
+        removed = self.alert("Removed since rev {{ bom.data?.previous_revision }}. "
+                             "{{ bom.data?.removed?.join(', ') }}", "amber", "bom.data?.removed?.length")
+        return [head, locked, copy, self.listing(_bom_lines()), quantity, removed, add,
                 self.component_picker()]
 
     def component_picker(self):
@@ -1934,7 +1944,7 @@ class _Page:
         if spec.get("lines"):  # a short list keeps its columns on phones, without cards
             phone = {"padding": "8px 0px"}
         # One badge explains itself, but two states side by side need their column names.
-        named = sum(cells[0][0] == "badge" for _, _, cells in spec["columns"][1:]) > 1
+        named = spec.get("named") or sum(cells[0][0] == "badge" for _, _, cells in spec["columns"][1:]) > 1
         cells = [self.list_cell(i, *column, named=named) for i, column in enumerate(spec["columns"])]
         row = self.block(
             "ListRow", {"value": "{{ value }}"},

@@ -157,6 +157,19 @@ class TestEngineerApi(FrappeTest):
             for bom in self.frappe.tables["PLM BOM"] for row in bom["lines"]]
         self.frappe.tables["Item"] = [{"name": "BOLT", "item_name": "Bolt"}]
 
+    def test_the_bom_says_what_changed_since_the_previous_revision(self):
+        self.two_revisions()
+        found = self.api.get_bom("P-B")
+        self.assertEqual([(l["component"], l["compared"]) for l in found["lines"]],
+                         [("Q-A", "Quantity"), ("BOLT", "Same"), ("NUT", "Added")])
+        self.assertEqual((found["previous_revision"], found["removed"]), ("A", ["Old"]))
+
+    def test_a_first_bom_is_compared_with_nothing(self):
+        self.two_revisions()
+        found = self.api.get_bom("P-A")
+        self.assertEqual({l["compared"] for l in found["lines"]}, {None})
+        self.assertEqual((found["previous_revision"], found["removed"]), (None, []))
+
     def test_compare_lists_every_component_of_both_revisions(self):
         self.two_revisions()
         found = self.api.get_compare("P-B")
