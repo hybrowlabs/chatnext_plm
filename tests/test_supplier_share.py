@@ -90,6 +90,42 @@ class TestShareIntegrity(FrappeTest):
         self.share(notes="kept").validate()
 
 
+class TestOwnSharesOnly(FrappeTest):
+    """The list condition and the record rule; hooks.py binds both to the DocType."""
+
+    def setUp(self):
+        super().setUp()
+        model = types.ModuleType("frappe.model")
+        document = types.ModuleType("frappe.model.document")
+        document.Document = object
+        sys.modules.update({"frappe.model": model, "frappe.model.document": document})
+        self.frappe.db.escape = lambda value: "'%s'" % value.replace("'", "\\'")
+        self.frappe.tables["roles"] = {
+            "s@example.com": ["PLM Supplier"], "o'neil@example.com": ["PLM Supplier"],
+            "both@example.com": ["PLM Supplier", "PLM Manager"], "staff@example.com": ["PLM Manager"]}
+        self.share = self.load(CONTROLLER)
+
+    def test_a_supplier_lists_and_opens_only_their_own_shares(self):
+        condition = "`tabPLM Supplier Share`.`user` = "
+        self.assertEqual(self.share.permission_query_conditions("s@example.com"),
+                         condition + "'s@example.com'")
+        self.assertEqual(self.share.permission_query_conditions("o'neil@example.com"),
+                         condition + "'o\\'neil@example.com'")
+        for ptype in ("read", "write"):
+            self.assertTrue(self.share.has_permission({"user": "s@example.com"}, ptype, "s@example.com"))
+            self.assertFalse(self.share.has_permission({"user": "x@example.com"}, ptype, "s@example.com"))
+
+    def test_without_a_user_the_rules_are_for_whoever_is_signed_in(self):
+        self.frappe.session.user, self.frappe.roles = "s@example.com", ["PLM Supplier"]
+        self.assertIn("'s@example.com'", self.share.permission_query_conditions())
+        self.assertFalse(self.share.has_permission({"user": "x@example.com"}))
+
+    def test_staff_are_not_limited(self):
+        for user in ("staff@example.com", "both@example.com"):
+            self.assertEqual(self.share.permission_query_conditions(user), "")
+            self.assertTrue(self.share.has_permission({"user": "x@example.com"}, "read", user))
+
+
 class TestSupplierSearch(FrappeTest):
     def setUp(self):
         super().setUp()
