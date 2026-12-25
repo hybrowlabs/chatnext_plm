@@ -2386,6 +2386,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.readiness.get_readiness": {
+   "post": {
+    "operationId": "chatnext_plm.api.readiness.get_readiness",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Each check: its status (pass, warning or fail), one sentence in fix, and where to do it.",
+    "tags": [
+     "api.readiness"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.samples.get_sample_status": {
    "post": {
     "operationId": "chatnext_plm.api.samples.get_sample_status",
