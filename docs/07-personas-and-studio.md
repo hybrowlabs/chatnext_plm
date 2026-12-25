@@ -155,7 +155,7 @@ Flow: open quality ECO -> check linked procedures/specs -> decide. Reads: PLM EC
 ```
 Flow: open a shared part (`/plm/shared-part/<revision>`: model, one row per file) -> download current released document -> confirm the revision, once there is a file.
 Reads: only PLM Item Revision and PLM Document in state Released and with a `PLM Supplier Share` record (supplier user + item revision). Never sees drafts, BOM costs, ECO internals, other suppliers or sync logs. Writes: acknowledgement record only.
-Enforcement: the role has no read on any PLM DocType except its own share rows. Everything else comes from `chatnext_plm.api.supplier` (`get_shared_parts`, `download(document)`, `acknowledge(share)`), which checks the share on each call. `download` sends only the current file, so earlier versions and check-in comments stay internal. Workspace has no desk modules other than the shared view. Studio page uses only these API methods.
+Enforcement: the role has no read on any PLM DocType, not even on its own share, where staff keep notes. Everything comes from `chatnext_plm.api.supplier` (`get_shared_parts`, `download(document)`, `acknowledge(share)`), which checks the share on each call. `download` sends only the current file, so earlier versions and check-in comments stay internal. Workspace has no desk modules other than the shared view. Studio page uses only these API methods.
 
 ## 7. Document controller
 
