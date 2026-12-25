@@ -389,6 +389,17 @@ class TestEngineerApi(FrappeTest):
         self.assertEqual(change["rejection"], "ann@example.com: too thin")
         self.assertEqual(self.api.get_workbench()["ecos"][0]["rejection"], "ann@example.com: too thin")
 
+    def test_sample_data_is_marked_on_the_part_the_bom_and_the_change(self):
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "B1", "item_revision": "P-B", "state": "Draft", "quantity": 1, "lines": [], "is_sample": 1}]
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "E1", "title": "t", "state": "Draft", "affected_items": [], "is_sample": 1}]
+        self.frappe.db.set_value("PLM Item Revision", "P-B", "is_sample", 1)
+        self.assertEqual((self.api.get_part("P-B")["part"]["is_sample"], self.api.get_bom("P-B")["is_sample"],
+                          self.api.get_change("E1")["eco"]["is_sample"]), (1, 1, 1))
+        self.assertFalse(self.api.get_part("P-A")["part"]["is_sample"])
+        self.assertFalse(self.api.get_bom("P-A")["is_sample"], "it has no BOM")
+
     def test_every_reader_role_opens_the_part_but_cannot_write(self):
         for role in ("PLM Approver", "PLM Viewer", "PLM Planner", "PLM Quality Manager",
                      "PLM Document Controller"):
