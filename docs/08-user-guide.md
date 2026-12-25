@@ -79,11 +79,11 @@ reason. Correct the record in ERPNext. It stays in the preview until then.
 A PLM Administrator or a System Manager can fill a site with sample records, to try PLM on. Every
 sample number starts with `SAMPLE-`, so your own number series stay as they are.
 
-1. Open **PLM Settings** and choose **Sample Data > Load**. The question also tells you if the site
+1. Open **PLM Settings** and choose **Load** in the **Sample Data** menu. The question also tells you if the site
    already has parts of your own.
 2. Confirm. The Released samples also go to ERPNext, as Items and BOMs. Loading again adds only what
    is missing.
-3. To delete them, choose **Sample Data > Remove**. It first lists what goes and what stays.
+3. To delete them, choose **Remove** in the **Sample Data** menu. It first lists what goes and what stays.
 4. Confirm. This cannot be undone.
 
 The removal deletes only records with the **Sample Data** mark, and the ERPNext Items and BOMs that
