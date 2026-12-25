@@ -48,6 +48,15 @@ class TestExplodeQuantity(FrappeTest):
     def test_a_bom_without_a_quantity_makes_one_unit(self):
         self.assertEqual(self.explode(None, 0), [("S", 20.0), ("P", 160.0)])
 
+    def test_the_form_says_where_a_long_list_stops(self):
+        said = []
+        self.frappe.msgprint = lambda message, **kwargs: said.append(message)
+        self.explode(1, 1)
+        self.assertEqual(said, [])
+        self.controller.MAX_EXPLODE_ROWS = 1
+        self.assertEqual(self.explode(1, 1), [("S", 20.0)])
+        self.assertIn("stops at level 1", said[0])
+
     def test_a_cycle_in_stored_boms_is_reported_instead_of_followed(self):
         self.frappe.tables["PLM BOM Line"].append(self.line("BOM-S", "A", 1))
         with self.assertRaisesRegex(self.frappe.ValidationError, "(?i)cycle"):

@@ -78,10 +78,30 @@ def per_unit(lines, quantity):
     return [dict(line, qty=float(line.get("qty") or 0) / made) for line in lines]
 
 
-def explode(structure, root, qty=1.0, max_depth=50):
+MAX_DEPTH = 50
+
+
+def levels_within(structure, root, limit):
+    """How many whole levels explode can list in ``limit`` rows, at least one; None if all fit."""
+    paths, rows = {root: 1}, 0
+    for level in range(1, MAX_DEPTH + 1):
+        below = defaultdict(int)
+        for node, count in paths.items():
+            for line in structure.get(node, ()):
+                below[line["component"]] += count
+        if not below:
+            return None
+        rows += sum(below.values())
+        if rows > limit:
+            return max(level - 1, 1)
+        paths = below
+    return None
+
+
+def explode(structure, root, qty=1.0, max_depth=MAX_DEPTH, levels=None):
     """Multi-level explosion. Returns rows {component, level, qty, parent}
     in depth-first order; qty is the total for the requested root quantity,
-    including scrap. Raises BOMCycleError on loops.
+    including scrap. Raises BOMCycleError on loops. levels stops after that many.
     """
     rows = []
 
@@ -97,7 +117,8 @@ def explode(structure, root, qty=1.0, max_depth=50):
             rows.append({"component": child, "level": level, "qty": q,
                          "parent": node, "is_phantom": bool(line.get("is_phantom")),
                          "component_type": line.get("component_type"), "uom": line.get("uom")})
-            walk(child, q, level + 1, trail + [child])
+            if level != levels:
+                walk(child, q, level + 1, trail + [child])
 
     walk(root, float(qty), 1, [root])
     return rows
