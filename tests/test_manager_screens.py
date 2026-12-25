@@ -178,6 +178,13 @@ class TestSchedule(Screen):
         self.assertEqual([o["value"] for o in self.one("TabButtons")["componentProps"]["options"]],
                          ["Table", "Gantt", "Calendar"])
 
+    def test_the_period_is_chosen_and_sent(self):
+        self.assertEqual(self.resources["schedule"][1], '{"days": "{{ days }}"}')
+        select = self.one("Select")["componentProps"]
+        self.assertEqual(select["modelValue"], {"$type": "variable", "name": "days"})
+        self.assertEqual([o["value"] for o in select["options"]], ["90", "365", "0"])
+        self.assertNotIn("visibilityCondition", self.one("Select"))
+
     def test_the_table_is_a_frappe_ui_list(self):
         self.assertEqual(len(self.one("List")["componentProps"]["columns"]), 5)
         self.assertEqual(self.one("ListRows")["componentProps"]["items"], "{{ schedule.data || [] }}")

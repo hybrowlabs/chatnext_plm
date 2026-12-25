@@ -4,6 +4,8 @@
 """The service applies Item and BOM plans to ERPNext, and only once."""
 
 import sys
+import types
+from unittest import mock
 
 from tests.fake_frappe import FrappeTest, Row
 
@@ -122,6 +124,53 @@ class TestSyncService(FrappeTest):
         self.assertEqual([(l["item_code"], l["qty"], l["plm_scrap_percent"]) for l in bom["items"]],
                          [("RM", 2.0, 5.0)])
         self.assertEqual(self.store[BOM][0]["erpnext_bom"], bom["name"])
+
+    def stock_component(self, general=None, **item):
+        """RM as an Item stocked in Kg, and ERPNext's general conversion to it."""
+        self.store["Item"].append(dict({"name": "RM", "stock_uom": "Kg", "is_stock_item": 1}, **item))
+        module = types.ModuleType("erpnext.stock.doctype.item.item")
+        module.get_uom_conv_factor = lambda uom, stock_uom: general
+        parts = module.__name__.split(".")
+        stubs = {".".join(parts[:i]): types.ModuleType(parts[i - 1]) for i in range(1, len(parts))}
+        patcher = mock.patch.dict(sys.modules, {**stubs, module.__name__: module})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.service.sync_item_revision("FG-A")
+
+    def factor(self):
+        self.assertEqual(self.service.sync_bom("B1")["action"], "create")
+        return self.store["BOM"][0]["items"][0]["conversion_factor"]
+
+    def own_unit(self, parent, factor):
+        self.store.setdefault("UOM Conversion Detail", []).append(
+            {"parenttype": "Item", "parent": parent, "uom": "Nos", "conversion_factor": factor})
+
+    def test_a_line_erpnext_cannot_convert_stops_the_sync_until_it_can(self):
+        self.stock_component()
+        self.assertEqual(self.service.sync_bom("B1")["action"], "blocked")
+        self.assertEqual(self.store["BOM"], [])
+        self.assertIn("RM from Nos to Kg", self.status(BOM, "B1").sync_error)
+        self.own_unit("RM", 0.5)
+        self.assertEqual(self.factor(), 0.5)
+
+    def test_the_units_of_the_item_come_before_the_general_ones(self):
+        self.stock_component(general=3.0)
+        self.assertEqual(self.service.unit_conversion("Nos", "RM"), (3.0, "Kg"))
+        self.own_unit("RM", 0.5)
+        self.assertEqual(self.factor(), 0.5)
+
+    def test_a_variant_uses_the_units_of_a_template_stocked_alike(self):
+        self.stock_component(variant_of="T")
+        self.own_unit("T", 0.5)
+        template = {"name": "T", "stock_uom": "Gram"}
+        self.store["Item"].append(template)
+        self.assertEqual(self.service.unit_conversion("Nos", "RM"), (None, "Kg"))
+        template["stock_uom"] = "Kg"
+        self.assertEqual(self.factor(), 0.5)
+
+    def test_an_item_without_stock_needs_no_conversion(self):
+        self.stock_component(is_stock_item=0)
+        self.assertEqual(self.factor(), 1.0)
 
     def test_adjust_qty_rounds_up_for_whole_number_units(self):
         self.store["UOM"] = [{"name": "Nos", "must_be_whole_number": 1}]

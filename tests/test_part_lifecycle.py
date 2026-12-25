@@ -21,6 +21,13 @@ class TestPartPage(unittest.TestCase):
         # The note about a BOM left behind depends on the part's state.
         self.assertEqual(apply.count("part.reload()).then(() => bom.reload())"), 2)
 
+    def test_says_why_an_own_part_has_no_release(self):
+        (note,) = [b for b in blocks(self.page) if b["componentName"] == "Alert"
+                   and b["componentProps"]["title"] == "You created this part"]
+        self.assertEqual(note["componentProps"]["description"],
+                         "Another PLM Manager has to release it.")
+        self.assertEqual(note["visibilityCondition"], "part.data?.own_release")
+
     def test_starts_a_new_revision_and_opens_it(self):
         button = next(b for b in blocks(self.page)
                       if b.get("componentProps", {}).get("label") == "New revision")
@@ -85,6 +92,20 @@ class TestApi(FrappeTest):
             with self.subTest(owner=owner):
                 self.part.owner = owner
                 self.assertEqual(self.api._part_actions(self.part), expected)
+                self.assertEqual(self.api._own_release(self.part), "Release" not in expected)
+
+    def test_the_note_on_an_own_part_leaves_out_other_roles_and_parts_on_a_change(self):
+        self.part.owner = self.frappe.session.user
+        self.assertFalse(self.api._own_release(self.part))  # nothing to release
+        self.workflow.get_transitions = lambda doc: [Row(action="Release", allow_self_approval=0)]
+        self.assertTrue(self.api._own_release(self.part))
+        self.frappe.tables.update({
+            "PLM ECO Item": [{"parent": "ECO-1", "item_revision_to": "P-A", "parenttype": "PLM ECO"}],
+            "PLM ECO": [{"name": "ECO-1", "state": "In Approval"}]})
+        self.assertFalse(self.api._own_release(self.part))  # the change releases it
+        self.frappe.tables["PLM ECO Item"] = []
+        self.frappe.roles = ["PLM Viewer"]
+        self.assertFalse(self.api._own_release(self.part))
 
     def test_a_viewer_and_a_filter_are_refused(self):
         with self.assertRaises(Exception):
