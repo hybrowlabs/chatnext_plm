@@ -100,9 +100,10 @@ def bom_actions(state, roles):
 
 
 def left_behind(revision_state, bom_state, change=None):
-    """Whether a BOM stays unreleased unless somebody moves it.
+    """Whether a BOM is out of step with its revision until somebody moves it.
 
-    Its revision went ahead by itself, and no open change order will release the two.
+    The revision went ahead by itself, or it is a Draft again while its BOM is still
+    locked for review. An open change order would release the two together.
     """
-    return (revision_state in ("In Review", "Released") and bom_state in ("Draft", "In Review")
-            and not change)
+    waiting = {"Draft": ("In Review",), "In Review": ("Draft", "In Review"), "Released": ("Draft", "In Review")}
+    return bom_state in waiting.get(revision_state, ()) and not change
