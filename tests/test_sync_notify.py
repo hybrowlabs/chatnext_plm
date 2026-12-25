@@ -42,3 +42,12 @@ class TestSyncGiveUpMail(FrappeTest):
         self.frappe.sendmail = refuse
         self.frappe.tables[BOM][0]["sync_attempts"] = 4
         self.assertEqual(self.jobs.run_one(BOM, "B1"), "Failed")
+
+    def test_managers_are_told_when_the_owner_has_left(self):
+        self.frappe.tables[BOM][0]["sync_attempts"] = 4
+        self.frappe.tables["User"] = [{"name": "eng@example.com", "enabled": 0},
+                                      {"name": "m@example.com", "enabled": 1}]
+        self.frappe.tables["Has Role"] = [
+            {"role": "PLM Manager", "parenttype": "User", "parent": "m@example.com"}]
+        self.jobs.run_one(BOM, "B1")
+        self.assertEqual([m["recipients"] for m in self.mails], [["m@example.com"]])
