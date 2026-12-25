@@ -39,6 +39,15 @@ class TestFirstChange(unittest.TestCase):
                 self.assertEqual((step["number"], step["page"]), (number, page))
                 self.assertTrue(step["mine"])
 
+    def test_a_revision_sent_for_review_goes_back_to_draft_first(self):
+        # The page that raises a change refuses it, so the guide must not lead there.
+        (step,) = current(ask(dict(B, state="In Review")))
+        self.assertEqual((step["number"], step["page"], step["open"]),
+                         (2, "/plm/part/SAMPLE-0002-B", "Open the part"))
+        self.assertIn("returns it to Draft", step["note"])
+        self.assertEqual((step["role"], step["people"]), ("PLM Manager", "Cy"))  # an engineer may not
+        self.assertFalse(current(ask(dict(B, state="In Review"), held=("PLM Engineer",)))[0]["mine"])
+
     def test_it_is_finished_when_erpnext_has_the_new_revision(self):
         result = ask(dict(RELEASED, sync_status="Synced"), change("Released"))
         self.assertTrue(result["finished"])
