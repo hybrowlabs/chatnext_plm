@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 
-from chatnext_plm.api.guard import (SUPERVISORS, require_names, require_roles, session_user,
+from chatnext_plm.api.guard import (SUPERVISORS, json_list, json_object, require_names, require_roles, session_user,
                                     with_release_dates, today_date)
 from chatnext_plm.chatnext_plm import approvals, bom_data, notifications, part_classes
 from chatnext_plm.logic import bom_types
@@ -220,7 +220,7 @@ def save_part(values, name=None, modified=None):
     revision that has changed since is refused.
     """
     require_roles(*ROLES)
-    values = frappe.parse_json(values)
+    values = json_object(values)
     if name:
         doc = frappe.get_doc("PLM Item Revision", name)
         doc.check_permission("write")
@@ -367,7 +367,7 @@ def save_bom(item_revision, lines, quantity=None, modified=None):
     over a BOM that has changed since is refused.
     """
     require_roles(*ROLES)
-    lines = frappe.parse_json(lines)
+    lines = json_list(lines, dict)
     _read("PLM Item Revision", item_revision)
     # The BOM the screen shows: the Manufacturing one if there is one.
     found = bom_types.preferred(frappe.get_all(
