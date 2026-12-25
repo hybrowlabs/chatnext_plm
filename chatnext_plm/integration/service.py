@@ -43,7 +43,6 @@ def _open_work_orders(item_code=None, bom_no=None):
 
 def _plan_item(rev, item):
     """Item plan for a revision, including ERPNext template/variant setup."""
-    has_stock = bool(item and _stock_qty(item.name))
     view = revision_record.variant_view(rev)
     template = None
     if view["variant_of"] and not item:
@@ -57,7 +56,7 @@ def _plan_item(rev, item):
             # ERPNext links a variant to the template's Item code.
             template = dict(revision_record.variant_view(doc), part_number=doc.erpnext_item)
     return variants.plan_variant_item_sync(dict(rev.as_dict(), **view), template,
-                                           item.as_dict() if item else None, has_stock=has_stock)
+                                           item.as_dict() if item else None)
 
 
 def _item_of_another_revision(rev):
