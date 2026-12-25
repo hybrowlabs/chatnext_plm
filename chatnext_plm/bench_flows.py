@@ -22,15 +22,20 @@ def email(who):
 
 
 def setup():
-    """One user per persona, a change order waiting for approval and a shared part."""
+    """One user per persona, a shared part, and a change order and a change request to decide.
+
+    page_shots.py opens the newest record of each kind, so the change comes last: its Draft
+    revision is the one the pages for editing a part are for.
+    """
     _throwaway_only()
     for who, role in USERS.items():
         _user(who, role)
-    _submitted_change()
     shared = _release_part(_part("Gate shared part"))
     _release_part(_part("Gate hidden part"))
     frappe.get_doc({"doctype": "PLM Supplier Share", "item_revision": shared.name,
                     "user": email("supplier")}).insert()
+    _submitted_request(shared.name)
+    _submitted_change()
     frappe.db.commit()
 
 
@@ -56,6 +61,16 @@ def _user(who, role):
     frappe.get_doc({"doctype": "User", "email": email(who), "first_name": "Gate " + who,
                     "new_password": os.environ["FLOW_PASSWORD"], "send_welcome_email": 0,
                     "roles": [{"role": role}]}).insert()
+
+
+def _submitted_request(revision):
+    from frappe.model.workflow import apply_workflow
+
+    request = frappe.get_doc({
+        "doctype": "PLM ECR", "title": "Gate change request", "source_type": "Quality",
+        "source_ref_doctype": "PLM Item Revision", "source_ref_name": revision,
+        "problem_statement": "Bench check", "proposed_solution": "Bench check"}).insert()
+    apply_workflow(request, "Submit for Review")
 
 
 def _submitted_change():
