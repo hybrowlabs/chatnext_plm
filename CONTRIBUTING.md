@@ -75,9 +75,9 @@ Only one release is open at a time: none is cut while a `Release.*` branch has n
 to give it up. A fix after the tag needs a new `Release.X.Y.Z` branch. After a release with cherry-picked
 fixes, `deploy` is no longer an ancestor of `main`: to move it by hand, merge `main` into it.
 
-This needs [release-workflow.yml](docs/design/release-workflow.yml) installed by an administrator
-(#536). Until then a release runs on `main` every 15 merged pull requests. If it leaves no tag, the next two
-merges try again.
+`.gitea/workflows/release.yml` does this. If no branch is cut when one is due, the next two merges try again.
+Only an administrator can change that file: propose a change in
+[release-workflow.yml](docs/design/release-workflow.yml) and open an issue.
 
 ### Screenshots in the README
 
@@ -89,7 +89,7 @@ The release job retakes the pictures with `scripts/capture_screens.py`; a new pi
 there. With a model set, `scripts/release_agent.py` checks the pictures and writes the release notes.
 
 The release job saves the pictures on the `release` branch only, because it does not write to `main`.
-**After every release**, whoever merged the pull request that started it brings them to `main` in a
+**After every release**, the person who reviewed the release brings them to `main` in a
 pull request of their own:
 
 ```sh

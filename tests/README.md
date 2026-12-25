@@ -37,7 +37,7 @@ ends with `(browser check skipped)`. It stops at the first failure and ends with
 
     DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
 
-With `BROWSER_CHECKS=1`, as the release job sets it every 15 pull requests, it also runs
+With `BROWSER_CHECKS=1`, as the release job sets it, it also runs
 `scripts/page_shots.py`: every page at 1440 px and 390 px, failing on a script error, a call that
 answers an error, sideways scrolling or an empty page. It also fails on the layout faults in
 `scripts/layout_check.py`: text or controls that overlap, a cut-off title or button, a header on two
@@ -53,8 +53,8 @@ picture of each. Compare them with
 vision model and prints what it finds. It is advice: it never fails. Use it for synthetic data only.
 
 It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. In CI only the release job
-(`.gitea/workflows/release.yml`) runs it, when a release is due (every 15 merged pull
-requests), and without `UPGRADE_FROM`: CI does not test an upgrade of an existing site. Pull
+(`.gitea/workflows/release.yml`) runs it, on every push to a `Release.X.Y.Z` branch
+(cut every 50 merged pull requests), and without `UPGRADE_FROM`: CI does not test an upgrade of an existing site. Pull
 requests are merged on peer review and the site-less tests.
 
 ## Needs a real bench (not covered here)
