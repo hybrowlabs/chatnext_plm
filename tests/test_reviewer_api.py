@@ -34,6 +34,11 @@ class TestReviewerApi(FrappeTest):
                          [("D3", "added", "D3 title"), ("D1", "removed", "D1 title"),
                           ("D2", "usage changed", "D2 title")])
 
+    def test_sample_data_is_marked(self):
+        self.assertFalse(self.api.get_eco_review("E1")["eco"]["is_sample"])
+        self.frappe.tables["PLM ECO"][0]["is_sample"] = 1
+        self.assertTrue(self.api.get_eco_review("E1")["eco"]["is_sample"])
+
     def test_documents_the_reviewer_may_not_list_are_left_out(self):
         listed = self.frappe.get_list
         self.frappe.get_list = lambda doctype, **kw: (

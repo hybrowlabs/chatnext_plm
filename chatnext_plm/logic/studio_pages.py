@@ -1188,6 +1188,7 @@ class _Page:
                 badge("state", _state_theme("review.data?.eco?.state")),
                 badge("priority", "{{ review.data?.eco?.priority === 'High' ? 'red' : 'gray' }}",
                       "{{ review.data?.eco?.priority }} priority"),
+                self.sample_badge("review.data?.eco"),
             ], direction="row", flexWrap="wrap", alignItems="center"),
             self.box([
                 labelled("Type", "{{ review.data?.eco?.eco_type }}"),
@@ -1364,9 +1365,12 @@ class _Page:
         return [*self.form_errors(), form]
 
     def bom_editor_body(self):
-        head = self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
-                         " · {{ part.data?.part?.title }}", "text-lg",
-                         visibilityCondition="part.data?.part")
+        head = self.box([
+            self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
+                      " · {{ part.data?.part?.title }}", "text-lg",
+                      visibilityCondition="part.data?.part"),
+            self.sample_badge("bom.data"),
+        ], direction="row", flexWrap="wrap", alignItems="center")
         locked = self.alert(
             "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it.", None,
             "bom.data?.state && bom.data.state !== 'Draft' && !bom.data.left_behind")
@@ -1430,6 +1434,7 @@ class _Page:
         head = self.box([
             self.block("Badge", {"label": "{{ document.data?.state }}", "size": "lg",
                                  "theme": _state_theme("document.data?.state")}),
+            self.sample_badge("document.data"),
             self.text("{{ document.data?.doc_type }} · version {{ document.data?.version }}",
                       "text-sm", MUTED),
         ], direction="row", alignItems="center", extra={"visibilityCondition": "document.data"})
@@ -1489,6 +1494,11 @@ class _Page:
         return (self.crumbs(("'Changes'", "'/changes'"), ("route.params.name", "route.path")),
                 [desk, submit])
 
+    def sample_badge(self, record):
+        """Tells the made-up records of the sample data from the company's own."""
+        return self.block("Badge", {"label": "Sample", "theme": "blue", "size": "lg"},
+                          visibilityCondition="%s?.is_sample" % record)
+
     def status_steps(self, state, loaded):
         """A badge for each step on the way to release: ticked when finished, filled when current.
 
@@ -1526,7 +1536,9 @@ class _Page:
         failed = self.load_error(
             "change", "Could not load this change. It may not exist, or you may not see it.")
         head = self.box([
-            fact("{{ change.data?.eco?.title }}", "change.data", "text-lg", INK),
+            self.box([fact("{{ change.data?.eco?.title }}", "change.data", "text-lg", INK),
+                      self.sample_badge("change.data?.eco")],
+                     direction="row", flexWrap="wrap", alignItems="center"),
             # The steps below show the state, but a rejected or cancelled change has none.
             fact("{{ change.data?.eco?.eco_type }}"
                  "{{ ['Rejected', 'Cancelled'].includes(change.data?.eco?.state) "
@@ -1727,10 +1739,11 @@ class _Page:
         state = self.block("Badge", {"label": "{{ part.data?.part?.state }}", "size": "lg",
                                      "theme": _state_theme("part.data?.part?.state")})
         head = self.box([
-            self.box([state, fact("Rev {{ part.data?.part?.revision }} · "
-                                  "{{ [part.data?.part?.item_group, part.data?.part?.stock_uom]"
-                                  ".filter(Boolean).join(' · ') }}")],
-                     direction="row", alignItems="center"),
+            self.box([state, self.sample_badge("part.data?.part"),
+                      fact("Rev {{ part.data?.part?.revision }} · "
+                           "{{ [part.data?.part?.item_group, part.data?.part?.stock_uom]"
+                           ".filter(Boolean).join(' · ') }}")],
+                     direction="row", flexWrap="wrap", alignItems="center"),
             fact("{{ part.data?.part?.description_text }}", "part.data?.part?.description_text",
                  size="text-base", color=INK, whiteSpace="pre-line"),
             self.button_row(self.part_link("Edit details", "outline", "edit-part",

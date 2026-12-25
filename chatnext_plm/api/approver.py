@@ -147,7 +147,7 @@ def get_eco_review(eco):
                   and bool(persona.pending_rows_for(asked, user, session_roles())))
     return {
         "eco": dict({k: doc.get(k) for k in ("name", "title", "eco_type", "reason", "priority", "state",
-                                              "impact_summary", "effective_date")},
+                                              "impact_summary", "effective_date", "is_sample")},
                     terms=eco_logic.signoff_terms(doc),
                     effective=persona.short_date(doc.get("effective_date"), today_date()),
                     raised_by=_full_name(doc.get("requested_by") or doc.get("owner"))),
