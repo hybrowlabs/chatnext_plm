@@ -150,6 +150,10 @@ Child `PLM ECO Approval`: approver_role (→ Role), stage (Int; only the lowest 
 
 object_type (Select: Item / BOM), source_doctype + source (Dynamic Link), target_doctype + target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Auto-increment naming. Created by the sync job; read-only. The target is set when the sync worked. A row does not block deleting the records it names.
 
+## PLM Adoption Run
+
+One row per background adoption of ERPNext Items and BOMs: status (Select: Queued / Running / Completed / Stopped), progress (Percent), item_groups (one on each line; empty means all), include_subgroups, parts_adopted, parts_total, boms_adopted, boms_total, skipped, skipped_file (private CSV with the reason and what to correct), message (why it stopped), started_on, finished_on. Written by `integration.adoption_run` only; PLM Manager, PLM Administrator and System Manager can read it. The job commits after every 100 records. A stopped run is not resumed: a new run plans again and leaves out what PLM already has. All runs share one job id, so two cannot run together.
+
 ## PLM Document Download Log
 
 One row per file served by `api.cad` or the supplier download: document, version, file, file_size, user, downloaded_on, share (supplier downloads), ip_address, watermarked (a download transformer changed the bytes). Written by the server only; no role may edit or delete it, and rows remain after a draft document is deleted. PLM Manager, Document Controller and Administrator can read it.
