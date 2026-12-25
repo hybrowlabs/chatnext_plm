@@ -344,7 +344,7 @@ role too.
   5,000 rows, and says at which level it stops.
 - When a new revision and its BOM are released, the BOM of the replaced revision becomes Obsolete.
 - An obsolete BOM is no longer the default in ERPNext. The app deactivates it there when no open Work Order
-  uses it, and checks this every day.
+  uses it, and checks this every day. A stopped order counts as open, because it can be resumed.
 
 ### Change orders
 

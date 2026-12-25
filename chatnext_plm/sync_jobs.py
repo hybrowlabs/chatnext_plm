@@ -130,7 +130,7 @@ def retry_sync(doctype, name):
 def retire_idle_boms():
 	"""Daily: deactivate the ERPNext BOMs of Obsolete PLM BOMs that no open Work Order uses any more.
 
-	The sync leaves a BOM active while orders use it, and those outlast its retries.
+	The sync leaves a BOM active while orders use it, paused ones too, and those outlast its retries.
 	"""
 	if frappe.db.get_single_value("PLM Settings", "enable_release_sync") == 0:
 		return
@@ -143,7 +143,7 @@ def retire_idle_boms():
 			fields=["name", "item_revision", "erpnext_bom"]):
 		in_use = frappe.db.exists(
 			"Work Order", {"docstatus": 1, "bom_no": bom.erpnext_bom,
-			               "status": ["in", list(open_work.SUBMITTED_OPEN_STATUSES)]})
+			               "status": ["in", list(open_work.NEEDS_BOM_STATUSES)]})
 		if not in_use and not _successor_missing(bom.item_revision):
 			run_one("PLM BOM", bom.name)
 

@@ -41,7 +41,7 @@ class TestRetireIdleBoms(FrappeTest):
         return self.ran
 
     def test_it_waits_for_the_last_open_work_order(self):
-        for status in ("Not Started", "In Process"):
+        for status in ("Not Started", "In Process", "Stopped"):
             self.order["status"] = status
             self.assertEqual(self.run_job(), [])
         self.order["status"] = "Completed"
