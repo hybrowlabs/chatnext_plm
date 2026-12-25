@@ -1,42 +1,420 @@
 # Chatnext PLM user guide
 
-## Setup
-1. `bench get-app https://github.com/hybrowlabs/chatnext_plm` then `bench --site <site> install-app chatnext_plm` (needs ERPNext v16 and Frappe 16.60.0 or later, the first release found to include Frappe Studio; no separate Studio app is needed).
-   If an install fails part way, update the app and run `bench --site <site> install-app chatnext_plm` again. **Do not run `bench migrate` first:** on a half-installed site it deletes the app's DocTypes (installing again restores them).
-2. Assign PLM roles to users (Engineer, Approver, Manager, Planner, Quality Manager, Supplier, Document Controller, Viewer, Administrator). Each role lands on its own Studio home page.
-3. Open **PLM Settings** to set the **Part Number Series** for new parts (numbers already used by a part or ERPNext Item are skipped), to tune reminders (stale check-out days, approval reminder days) and switch ERPNext release sync on or off.
-4. Existing ERPNext Items and BOMs are brought under PLM control with **Adopt ERPNext Items** on PLM Settings (Manager/Administrator). It shows what would be created and what is skipped, then asks before writing. Each run adopts up to 500 new Items, so repeat it until the preview shows nothing new. PLM keeps one BOM per revision: the default (else active) ERPNext BOM is adopted and the others are listed as skipped, as are variants and part numbers PLM already holds.
+This guide has five sections:
 
-## Everyday tasks
+1. [Set up the app](#set-up-the-app), for the person who installs it.
+2. [Find your way](#find-your-way), for everyone.
+3. [Work by role](#work-by-role): the tasks of each role, step by step.
+4. [Rules](#rules): what the app allows, refuses and does by itself.
+5. [Reports](#reports) and [ERPNext sync problems](#erpnext-sync-problems).
 
-- **Move around**: every page has the same side bar, with your other pages and, for desk users, Parts, BOMs, Changes and Documents. **Sign out** is at its foot, and in the menu under your name at its top. On a phone the pages are tabs at the bottom, and your initials at the top right open **Notifications** and **Sign out**. **Search** opens the Parts page, and the number beside a page is how much waits for you there. **Notifications** lists what the app told you, newest first: click a message to open its record, or use **Mark all as read**.
-- **Revise an item**: create a PLM Item Revision (next letter is assigned automatically), edit while Draft, submit for review. Only one revision per item is Released at a time. A new revision has no BOM yet: on the Draft, **Copy Previous BOM** creates a Draft copy of each of the previous revision's BOMs for you to edit, and opens the Manufacturing one. It skips a type and plant the Draft already has. A revision has one BOM for each type and plant, so to start over after **Cancel BOM**, a Manager or Administrator deletes the cancelled one. Components are copied as they were, so update any that have since been revised before releasing.
-- **Find where a part is used**: **Where Used** on the part's form lists the assemblies above it, bought-in parts included, with the title and state of each.
-- **Find what belongs to a part**: **Connections** on a part revision lists its BOM and its supplier shares, as far as your role may see them.
-- **Build a BOM**: create a PLM BOM with lines; cycles are rejected on save, and so are a BOM *Quantity* of zero or less and a negative scrap %. So is a fraction of a unit marked Must be Whole Number (for example 1.5 Nos), because ERPNext refuses it. *Sequence* orders the lines in ERPNext and *Find Number* is the drawing balloon; both, with reference designator, phantom and notes, appear on the ERPNext BOM. Set PLM Settings **Scrap Sync Mode** to *Adjust Qty* if ERPNext quantities should include scrap; units that must be whole numbers round up. On a saved BOM, **Explode** lists every level with total quantities for one unit of the item (the BOM *Quantity* and scrap are taken into account) and **Where Used** opens the report for its item revision. The **Actions** menu moves the BOM through Submit for Review, Release, Return to Draft, Cancel and Make Obsolete, offering only what your role may do. **Make Obsolete** also stops the ERPNext BOM being the default; it is deactivated once no open Work Order uses it. Use the *PLM Where Used* and *PLM BOM Compare* reports to inspect structures. **Compare with Previous** opens PLM BOM Compare against the BOM of the previous part revision. Comparisons show quantities for one unit of the item, so a change of the BOM *Quantity* counts. **Submit for Review** on a part revision or BOM mails the PLM Managers, who release it. Whoever created a revision or BOM is mailed when someone else releases it from its form. Once a new revision and its BOM are released, the replaced revision's BOM becomes Obsolete.
-- **Raise a change from a new revision**: **Raise Change Order** on the Draft revision opens a change order with both revisions filled in. Saving a Draft change order also fills in each row's new BOM and the Released BOM it replaces, so releasing covers them.
-- **Change something released**: raise a PLM ECO, list affected items (only one new revision per part; the new one is Draft or In Review and replaces a Released revision of the same part), use **Refresh Impact** on the ECO form (open Work Orders and stock; ECO types that require impact analysis cannot be released without it), collect approvals. PLM Managers are mailed when an approved ECO is waiting for them to release it. ECO types with **Auto Release When Approved** release themselves after the last approval; if they cannot, a comment on the ECO says why and PLM Managers are mailed. One with a future Effective Date is released by the daily job on that date. After the ECO leaves Draft, only a PLM Manager or Administrator can change the Effective Date. A part with an ERPNext Item keeps its unit of measure; for another unit create a new part. Release applies the new revisions and BOMs, obsoletes the replaced ones and queues the ERPNext sync. Only a Draft ECO can be deleted. Type, reason and affected items are fixed once the ECO leaves Draft (planners can still set the stock disposition). Rejecting needs a reason; **Reject** on the form asks for it. Approvals are recorded only by deciding, and a reassigned approval can only be decided by the person named, who must be enabled, hold the approver role of that row and hold PLM Approver, PLM Quality Manager or PLM Manager (Managers and Administrators: **Reassign Approver** on the ECO form while it is In Approval). If nobody can decide an approval (a holder of the row's role who also has the PLM Approver, PLM Quality Manager or PLM Manager role and is not the creator or requester), submitting says so; grant the role to someone. An ECO type can give its approver roles a **Stage**: a later stage is asked, and can decide, only when every earlier one has approved. Class, **Effectivity** (by date, serial or lot) and tasks are recorded on the ECO; a range cannot end before it starts, and numbers compare as numbers (SN9 comes before SN10); effectivity does not yet change what is released or synced. Pending approvers who can decide get an assignment and reminders, and their days waiting count from when their stage was asked; the assignment closes when the decision is no longer theirs. Submitting records the impact for the approvers; after that it is not refreshed. The requester is mailed the decision with a link; a rejection names who rejected it and why.
-- **Review a change**: on the approver or quality home, **All details** opens the change with its BOM and document differences, impact and approvals. You can decide there. The page and the queue also show the change class, effectivity range and source request you sign off. **Decided** in the menu lists your earlier decisions.
-- **Rework a rejected ECO**: move it back to Draft. The approvals start again; who decided what, with their comments, stays on the ECO's timeline.
-- **Change requests**: raise a PLM ECR with the problem and its severity, then **Submit for Review**. PLM Managers and Quality Managers are mailed; one of them approves it, or rejects it with a reason. Whoever raised it is mailed the answer and the reason, which also shows on the request. On an Approved request press **Create Change Order**; the request shows the ECO that answers it.
-- **Controlled documents**: check out a PLM Document, upload the new file, check in to create a version. Document Controllers get a daily mail that lists the documents checked in the day before and not yet released (PLM Managers if nobody holds that role). Stale check-outs trigger a daily reminder, which goes to PLM Managers when the holder's account is disabled; Managers and Document Controllers can cancel someone else's check-out (a Manager can also check in for them); the holder is mailed. The file of a version cannot be deleted, replaced, moved to another record or have its privacy changed; upload it as private before checking in if it must stay private. To change a Released document, press **Revise**: it opens a Draft successor with the same title and its own document number. Check in the new file and release it; the old one notes the successor and stays Released until you make it Obsolete. Existing part revisions keep their link to the old one; **New Revision** of a part links the Released successor.
-- **Weight in ERPNext**: a released part with a mass sets the Item's *Weight Per Unit* in Kg. Without a mass, the Item's weight is left as it is.
-- **Document controller's home**: release drafts that have a checked-in version, send a supplier the current revision when they hold a replaced one. Releasing and sharing ask first. **Shares** in the side bar lists every share and whether the supplier has confirmed it; **Check-outs** releases another person's check-out. To share a part with someone for the first time, use **Share a part** in the **…** menu or on the Shares page.
-- **Released drawings in ERPNext**: released documents linked to a released part are attached to its ERPNext Item and removed again when made obsolete. Anyone who can read the Item can open them. Files you attach to an Item yourself are left alone.
-- **Share a part with a supplier**: **Share with Supplier** on a Released revision (Managers, Document Controllers, Administrators). Pick a user with the PLM Supplier role and add a note if useful. A part is shared with each supplier once. They see the revision and its Released documents marked visible to outside parties, and can confirm receipt. They are mailed a link to their page (the notes are not included). Pointing a share at another revision or user clears the confirmation. To withdraw access, delete the share (open it from **Connections** on the revision). When a supplier confirms, whoever shared the part is mailed. When a new revision of a shared part is released, Document Controllers are mailed.
-- **Suppliers** see only Released documents shared with them. **Details** on a part lists its files with type and size; the confirm button names the revision. If a list cannot load, press **Try again**.
+Labels that you can see on the screen are in **bold**. Two names appear often:
+
+- An **ECO** is a change order. It lists the parts and BOMs that change, and it collects the approvals.
+- An **ECR** is a change request. It describes a problem. A change order can answer it.
+
+## Set up the app
+
+You need ERPNext v16 and Frappe 16.60.0 or later. That is the first release found to include
+Frappe Studio, so you do not install a separate Studio app.
+
+1. Get the app: `bench get-app https://github.com/hybrowlabs/chatnext_plm`
+2. Install it: `bench --site <site> install-app chatnext_plm`
+3. Give each user a PLM role. [Work by role](#work-by-role) lists them.
+4. Open **PLM Settings** in the desk and check the values in the table.
+
+If an install fails part way, update the app and run step 2 again. Do not run `bench migrate` first:
+on a half-installed site it deletes the DocTypes of the app. A new install restores them.
+
+| Setting | What it does |
+| --- | --- |
+| **Part Number Series** | The pattern for new part numbers. The app skips a number that a part or an ERPNext Item already uses. |
+| **Stale Check-out After (days)** | When the reminder for a forgotten check-out starts. 0 turns it off. |
+| **Approval Reminder After (days)** | When the reminder for a waiting approval starts. 0 turns it off. |
+| **Sync Released Records to ERPNext** | Sends released parts and BOMs to ERPNext. |
+| **Scrap Sync Mode** | *Adjust Qty* adds the scrap to the quantities in ERPNext. A unit that must be a whole number rounds up. |
+
+### Bring in existing ERPNext Items
+
+A PLM Manager or a PLM Administrator can do this.
+
+1. Open **PLM Settings** and press **Adopt ERPNext Items**.
+2. Choose an **Item Group**, or leave it empty for all Items.
+3. Press **Preview**. It lists what the app will create and what it skips.
+4. Confirm.
+5. Do this again until the preview shows nothing new. One run takes up to 500 new Items.
+
+PLM keeps one BOM for each adopted part: the default ERPNext BOM, or else an active one. The preview lists
+the other BOMs as skipped. It also skips variants, and part numbers that PLM already has.
+
+## Find your way
+
+When you sign in, you land on the home page of your role. If you have more than one role, you land on
+the home page of the first one in this order: Administrator, Manager, Approver, Engineer,
+Document Controller, Planner, Quality Manager, Supplier, Viewer. The side bar shows the pages of all your roles.
+
+- **Library** in the side bar holds the lists that you may read: **Parts** (`/plm/parts`), **BOMs** (in the
+  desk), **Changes** (`/plm/changes`) and **Documents** (`/plm/documents`). Suppliers do not have it.
+- The number beside a page shows how much waits for you there.
+- **Search** opens the Parts page.
+- **Notifications** (`/plm/notifications`) lists your messages, newest first. Click a message to open its
+  record. **Mark all as read** clears the count.
+- **Sign out** is at the foot of the side bar, and in the menu under your name.
+
+On a phone, the pages are tabs at the bottom. Press your initials at the top right for **Notifications** and
+**Sign out**.
+
+If a list does not load, press **Try again**.
+
+### The part page
+
+Click a part in any list to open its page (`/plm/part/<name>`).
+
+- The tabs are **BOM**, **Changes**, **Documents** and **Used in**. **Used in** lists the assemblies that
+  contain the part.
+- **History** lists every revision of the part.
+- **Compare BOM** shows the BOM beside the one of the previous revision.
+- A CAD file shows as a 3D model or a drawing. [CAD](09-cad.md) lists the formats.
+
+A PLM Engineer also sees **Next step** on a Draft. It says what the revision waits for, such as a missing BOM or
+an approval.
+
+### The change page
+
+Click a change in any list to open its page (`/plm/change/<name>`). It shows the reason, what changes, the
+impact, the approvals and the step the change is at.
+
+## Work by role
+
+### PLM Engineer
+
+Your home is **My work** (`/plm/engineer`). It lists your drafts, your change orders, the documents that you
+checked out and the changes that were sent back to you.
+
+#### Create a part
+
+1. On **My work**, press **New part** (`/plm/new-part`).
+2. Enter a **Title**. Leave the part number empty to get the next one.
+3. Choose the **Unit**. You cannot change the unit after the part has an ERPNext Item.
+4. Press **Create part**. The part page opens on the first revision, which is a Draft.
+5. Press **Edit details** to change the text, or to set a **Part class** and its values.
+
+#### Build a BOM
+
+1. On the part page, open the **BOM** tab and press **Edit BOM** (`/plm/bom/<name>`).
+2. If a previous revision has a BOM, press **Copy previous BOM** to start from it.
+3. Press **Add component**. Enter the quantity and search for the part, then press **Add**.
+4. To correct a line, press **Remove**, or press **Edit qty** and then **Save quantity**. The app saves each edit at once.
+5. Press **Show all levels** to see the whole structure for one unit, with scrap.
+
+You can edit a BOM only while it is a Draft. A copy keeps the old component revisions, so replace any that have
+a newer one before release. For scrap, find numbers, reference designators and phantom lines, open the BOM
+from **BOMs** in the desk.
+
+#### Add a document
+
+1. On the part page, open the **Documents** tab and press **Add document**.
+2. Enter a **Title**, choose the type, and press **Add and upload a file**. The document page opens
+   (`/plm/document/<name>`).
+3. If it is not checked out to you, press **Check out**.
+4. Choose the file, say what changed, and press **Upload file and check in**. This creates a version.
+
+To change the file later, open the document from **Documents** and do steps 3 and 4 again. While you hold a
+document, nobody else can check in a file, except a PLM Manager for you. **Cancel check-out** gives it back without a new
+version.
+
+#### Change a released part
+
+1. Open the released part and press **New revision**. The app gives the next letter and opens the Draft.
+2. Change the details, the BOM and the documents.
+3. Press **Raise change** (`/plm/new-change/<name>`).
+4. Enter a **Title**, a **Change type** and a **Reason**. Add an effective date if the change must wait.
+5. Press **Submit for approval**, or **Save as draft** to finish it later.
+
+The change order replaces the old revision with the new one, and the old BOM with the new BOM. To add more
+parts to a draft change, press **Open in desk** on the change page.
+
+#### Correct a rejected change
+
+1. On **My work**, open the change under **Sent back to you**. It shows who rejected it and why.
+2. Open the change order in the desk (`/desk/plm-eco`) and choose **Reopen** in its **Actions** menu. It is a Draft again.
+3. Correct the revision, the BOM or the documents.
+4. On the change page, press **Submit for approval**. All approvals start again.
+
+The timeline of the change order in the desk keeps the earlier decisions and comments.
+
+### PLM Approver
+
+Your home is **To review** (`/plm/approver`). It lists the changes that wait for your decision.
+
+1. Press **All details** on a change (`/plm/review/<name>`). It shows what changes in the BOMs and the
+   documents, the impact and the other approvals.
+2. Press **Approve**, or press **Reject** and give a reason. The engineer sees the reason.
+
+For a small change, press **Review** in the list and decide there. **Decided** in the side bar
+(`/plm/decided`) lists your earlier decisions.
+
+You cannot approve a change that you created or requested.
+
+### PLM Quality Manager
+
+Your home is **Quality** (`/plm/quality`). It lists the changes that wait for you, the open quality changes and
+the number of released documents. You approve and reject changes in the same way as a
+[PLM Approver](#plm-approver).
+
+You also decide change requests:
+
+1. Open **Changes** and click a request under **Change requests** (`/plm/request/<name>`).
+2. Press **Approve**, or enter a reason and press **Reject**.
+
+### PLM Manager
+
+Your home is **Today** (`/plm/manager`). It lists the changes to release, the change requests to decide, the
+parts and BOMs in review that have no change order, and the changes that wait too long.
+
+#### Release a change
+
+1. On **Today**, press **Check and release**, or click a change under **Ready to release**
+   (`/plm/release/<name>`).
+2. Read **What will happen** and **Checks**. If something stops the release, the page says what.
+3. If nobody decided what to do with the stock, press **Ask planner first**.
+4. Press **Release now** and confirm. If the effective date is later, the confirmation says so.
+
+The page then shows what the release changed, and whether each record reached ERPNext.
+
+#### Release a part or a BOM without a change order
+
+A first revision replaces nothing, so it does not need a change order. The engineer submits it for review, and
+you get a mail.
+
+- For a part, open it from **Today** and press **Release** on its page.
+- For a BOM, open it from **BOMs** in the desk. Choose **Release** in the **Actions** menu.
+
+**Return to Draft** sends it back to the engineer.
+
+#### Decide a change request
+
+Open it from **Today**. Press **Approve**, or enter a reason and press **Reject**. To start the change order for
+an approved request, open the request in the desk and press **Create Change Order**.
+
+#### Keep changes moving
+
+- **Stuck** (`/plm/stuck`) lists the changes and approvals that wait too long. **Give to someone else** moves
+  an approval to another person.
+- **Schedule** (`/plm/schedule`) shows the changes by date, except the cancelled ones, as a table, a Gantt chart or a calendar.
+- **Sync** (`/plm/sync`) lists the records that did not reach ERPNext. Correct the cause and press **Retry**.
+
+### PLM Planner
+
+Your home is **Changes** (`/plm/planner`). It lists the changes that affect stock or production.
+
+1. Click a change (`/plm/impact/<name>`). It shows where the old part is: the stock and the open Work Orders.
+2. For each part, choose **Use as is**, **Rework** or **Scrap**. The choice is saved at once.
+
+- **Work orders** (`/plm/work-orders`) lists the open Work Orders that still use a replaced BOM.
+- **Upcoming** (`/plm/upcoming`) lists the open changes that have an effective date, the earliest first.
+
+To see Work Orders, you also need an ERPNext role that can read them, such as Manufacturing User.
+
+### PLM Document Controller
+
+Your home is **Documents** (`/plm/doccontrol`). It lists the documents to release, the suppliers who have an old
+revision, and the documents that no part uses.
+
+#### Release a document
+
+1. Click a document under **To release** (`/plm/document-release/<name>`).
+2. Press **Open file** and check it. The page also says if suppliers can see the document.
+3. Press **Release** and confirm. Nobody can check out a released document.
+
+#### Share a part with a supplier
+
+1. Open the **More actions** menu (**…**) and choose **Share a part** (`/plm/share`).
+2. Choose the **Released part** and the **Supplier user**. The page lists the files they will receive.
+3. Add a note if it helps, share the part and confirm.
+
+The supplier gets a mail with a link. The mail does not contain the note. **Shares** (`/plm/shares`) lists every
+share, and shows if the supplier confirmed it. If a supplier has an old revision, your home page offers to share
+the current one.
+
+#### Other tasks
+
+- **Check-outs** (`/plm/checkouts`) lists who holds a document. **Release lock** cancels the check-out of
+  another person, and the app mails that person.
+- **New document** in the **More actions** menu opens a new document in the desk.
+- To change a released document, open it in the desk and press **Revise**.
+
+### PLM Supplier
+
+Your home is **My parts** (`/plm/supplier`). It lists the parts shared with you, and the ones to confirm come
+first.
+
+1. Click a part (`/plm/shared-part/<name>`).
+2. If the page says that this revision replaces an older one, stop using the older files.
+3. Press **Download** beside each file.
+4. Press the **Confirm I have rev** button at the top. The person who shared the part gets a mail.
+
+You see only released files of the parts that are shared with you.
+
+### PLM Viewer
+
+Your home is **Search** (`/plm/viewer`). Enter a part number or a title to find a released part, then click it to
+open its page. You can read parts, BOMs, changes and documents. You cannot change them.
+
+### PLM Administrator
+
+Your home is **Admin** (`/plm/admin`). It lists the parts and BOMs that did not reach ERPNext, with the reason.
+
+- Correct the cause, then press **Retry**.
+- **Open sync log** (`/plm/sync-log`) lists the latest attempts.
+
+You can also open the pages of the other internal roles. To release a part, a BOM or a change, you need the PLM Manager
+role too.
+
+## Rules
+
+### Parts and revisions
+
+- A part has only one Released revision at a time.
+- A part keeps its unit after it has an ERPNext Item. For another unit, create a new part.
+- **Submit for Review** mails the PLM Managers. When someone else releases a part or a BOM from its form, the
+  person who created it gets a mail.
+- A new revision has no BOM. It links the released successor of each document that the old revision used.
+- A released part with a mass sets the weight of the ERPNext Item, in Kg. Without a mass, the app leaves the weight as it is.
+- *Connections* on the desk form of a revision lists its BOMs and its supplier shares, as far as you may see
+  them.
+
+### BOMs
+
+- A revision has one BOM for each BOM type and plant.
+- **Copy Previous BOM** on the desk form copies every BOM of the previous revision, and opens the
+  Manufacturing one. It skips a type and plant that the Draft already has.
+- After you cancel a BOM, a PLM Manager or a PLM Administrator must delete it before you can start over.
+- The app refuses these BOMs when you save:
+  - a BOM that contains itself at any level.
+  - a **Quantity** of zero or less.
+  - a negative scrap %.
+  - a fraction of a unit that must be a whole number, such as 1.5 Nos.
+- **Seq** sets the order of the lines in ERPNext. **Find Number** is the number on the drawing. The ERPNext
+  BOM shows both, with the reference designator, the phantom mark and the notes.
+- Comparisons and levels show quantities for one unit of the part, so a change of the BOM **Quantity** counts.
+- **Explode**, **Where Used** and **Compare with Previous** on the desk form of a BOM show its levels, the
+  assemblies that use its part, and the differences from the previous revision.
+- When a new revision and its BOM are released, the BOM of the replaced revision becomes Obsolete.
+- An obsolete BOM is no longer the default in ERPNext. The app deactivates it there when no open Work Order
+  uses it.
+
+### Change orders
+
+- A row names one new revision, which must be Draft or In Review. It replaces a Released revision of the same
+  part. A part can be on a change order only once.
+- A change order needs a type, a reason and the affected parts. You cannot edit them after you submit it. A planner
+  can still choose what to do with the stock.
+- After you submit, only a PLM Manager or a PLM Administrator can change the **Effective Date**.
+- You can delete a change order only while it is a Draft.
+- The app records the impact when you submit, and does not refresh it after that. While the change is a Draft,
+  **Refresh Impact** on the desk form reads it again. Some change types need it before release.
+- The class, the effectivity (a range of dates, serials or lots) and the tasks are information for the
+  approvers. They do not change what the app releases or sends to ERPNext. A range cannot end before it starts. Numbers count as
+  numbers, so SN9 comes before SN10.
+
+### Approvals
+
+- Only a decision records an approval. Nobody can type it in.
+- An approver holds the role that the row asks for, and is a PLM Approver, a PLM Quality Manager or a PLM Manager. The
+  person who created or requested the change cannot approve it.
+- If nobody can decide an approval, the app says so when you submit. Give the role to someone.
+- A change type can put its approver roles in stages. The app asks a later **Stage** when every earlier one
+  has approved.
+- A PLM Manager or a PLM Administrator can give an approval to another person, who must be enabled and hold the
+  right roles. After that, only this person can decide it.
+- An approver gets an assignment and reminders. The days count from the day the app asked that stage.
+- A rejection needs a reason. The person who requested the change gets a mail with the decision.
+
+### Release
+
+- When the last approval arrives, the app mails the PLM Managers.
+- A change type with **Auto Release When Approved** releases itself. If it cannot, a comment on the change order
+  says why, and the PLM Managers get a mail.
+- If such a change has a later **Effective Date**, the app releases it on that date.
+- A release applies the new revisions and BOMs, makes the old ones Obsolete and sends the result to ERPNext.
+- If open Work Orders still use a replaced BOM, the planners get a mail with their names.
+- A Work Order for a replaced revision shows a warning with the newer revision. The warning does not stop the
+  save. If the old BOM is not active, ERPNext refuses the Work Order.
+
+### Change requests
+
+1. In the desk, open a new PLM ECR (`/desk/plm-ecr`). Engineers, planners, quality managers and managers can do
+   this.
+2. Describe the problem and set the severity.
+3. Choose **Submit for Review** in the **Actions** menu, or press it on the page of the request.
+
+The PLM Managers and the PLM Quality Managers get a mail. One of them approves the request, or rejects it with a
+reason. Nobody approves their own request. The person who raised it gets the answer by mail. The request shows
+the change order that answers it.
+
+### Documents
+
+- Each check-in creates a version. Nobody can delete or replace the file of a version, move it to another record
+  or change its privacy. If a file must stay private, upload it as private.
+- The holder of an old check-out gets a daily reminder. If their account is disabled, the PLM Managers get it.
+- A PLM Manager can check in for the holder. A PLM Manager or a PLM Document Controller can cancel the check-out, and the
+  holder gets a mail.
+- The PLM Document Controllers get a daily mail with the documents that were checked in the day before and are not
+  released. If nobody has that role, the PLM Managers get it.
+- **Revise** opens a Draft with the same title and a new document number. The old document stays Released until you
+  choose **Make Obsolete**. Existing revisions of parts keep the old document.
+- The app attaches the released documents of a released part to its ERPNext Item, and removes them when they
+  become Obsolete. Everyone who can read the Item can open them. The app does not touch files that you attach yourself.
+
+### Supplier shares
+
+- PLM Managers, PLM Document Controllers and PLM Administrators can share a Released revision.
+- The app shares a revision with each supplier once.
+- A supplier sees the revision, and its Released documents that are marked as visible to outside parties.
+- If you change the revision or the user of a share, the confirmation is cleared.
+- To take the access away, delete the share. You find it under *Connections* on the desk form of the
+  revision.
+- When a new revision of a shared part is released, the PLM Document Controllers get a mail. The supplier does not see
+  the part until you share the new revision.
 
 ## Reports
-PLM ECO History (audit), PLM Open ECOs, PLM Aging Approvals (one line per pending approval, counted from submission), PLM Superseded BOM Work Orders (open Work Orders still on an obsolete BOM, or on any BOM of a revision that a newer Released one replaced), PLM Outdated Supplier Shares (suppliers who were given an earlier revision and not the current one; they no longer see the part until it is shared again), PLM Superseded Components (released assemblies that still use an obsolete component revision, with the current one), PLM Where Used, PLM BOM Compare. When a change order release leaves open Work Orders on a replaced BOM, Production Planners are mailed their names.
 
-PLM Superseded BOM Work Orders reads ERPNext Work Orders, so the user also needs an ERPNext role that can read them (for example Manufacturing User).
+Open the reports in the desk.
 
-To find the assemblies that use a bought-in part with no PLM revision, open **PLM Where Used** and set **ERPNext Item** instead of **Component**. Choosing an Item needs a role that can read Items.
+| Report | What it lists |
+| --- | --- |
+| **PLM Where Used** | The assemblies that use a part. For a bought-in part without a PLM revision, set **ERPNext Item** instead of **Component**. This needs a role that can read Items. |
+| **PLM BOM Compare** | The differences between two BOMs. |
+| **PLM Open ECOs** | The change orders that are not finished. |
+| **PLM Aging Approvals** | One line for each pending approval, with its age since the change was submitted. |
+| **PLM ECO History** | The history of the change orders, for an audit. |
+| **PLM Superseded BOM Work Orders** | The open Work Orders on an obsolete BOM, or on a BOM of a replaced revision. This needs an ERPNext role that can read Work Orders. |
+| **PLM Superseded Components** | The released assemblies that use an obsolete component, with the current revision. |
+| **PLM Outdated Supplier Shares** | The suppliers who have an earlier revision and not the current one. |
 
-Saving a Work Order whose BOM belongs to a superseded revision shows a warning naming the newer revision. The warning itself does not block the save; if the old ERPNext BOM has been deactivated, ERPNext refuses the Work Order.
+## ERPNext sync problems
 
-## Sync problems
-Check **PLM Sync Log**. Failed syncs retry hourly with back-off, and the record's owner is mailed when the retries are used up; a daily drift check compares PLM with ERPNext: for Items the name, description, group, unit, disabled flag, revision and state; for BOMs the quantity, unit, active and default flags, revision and lines. A retry cannot rewrite a submitted BOM, so a BOM with drift stays **Failed** until a person acts: correct the flags in ERPNext, or cancel the ERPNext BOM and retry to create it again. Fix the cause (for example a missing Item Group) and the next retry succeeds. The form of a failed part or BOM offers **Retry Sync** to Managers and Administrators. A release made while release sync was off in PLM Settings is not sent when you switch it on again: open each such part or BOM and choose **Sync to ERPNext**.
+The app tries a failed sync again every hour, and waits longer after each failure. When it stops, the owner of
+the record gets a mail.
+
+1. Find the record on **Sync** (`/plm/sync`) or on **Admin** (`/plm/admin`). It shows the reason. **PLM Sync Log**
+   in the desk has every attempt.
+2. Correct the cause, such as a missing Item Group.
+3. Press **Retry**. The desk form of the record has **Retry Sync** for PLM Managers and PLM Administrators.
+
+A daily check compares PLM with ERPNext. It finds these differences:
+
+- for an Item: the name, description, group, unit, disabled mark, revision and state.
+- for a BOM: the quantity, unit, active mark, default mark, revision and lines.
+
+A retry cannot change a submitted ERPNext BOM. A BOM with a difference stays **Failed** until you correct
+the marks in ERPNext. You can also cancel the ERPNext BOM and retry, which creates it again.
+
+If someone turns off the sync in **PLM Settings**, the app does not send what you release during that time. When the
+sync is on again, open each of these records in the desk and press **Sync to ERPNext**.
 
 ## Tests
-See `tests/README.md`. The suite runs without a site; Studio page import and ERPNext sync need a real bench.
+
+[tests/README.md](../tests/README.md) explains how to run the test suite without a site, and what needs a real
+bench.
