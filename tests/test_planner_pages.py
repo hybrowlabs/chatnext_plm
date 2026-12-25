@@ -44,6 +44,12 @@ class TestPlannerPages(unittest.TestCase):
         self.assertEqual(empty["visibilityCondition"],
                          "orders.data?.can_read_work_orders && !orders.data?.rows?.length")
 
+    def test_the_home_says_when_it_shows_only_some_of_the_lines(self):
+        titles = [str((b.get("componentProps") or {}).get("text")) for b in
+                  blocks(page_of("plm-planner-home"))]
+        title, = [t for t in titles if t.startswith("Changes hitting stock or production")]
+        self.assertIn("planner.data?.changes_total > planner.data?.changes?.length ?", title)
+
     def test_the_home_opens_both(self):
         found = " ".join(scripts(page_of("plm-planner-home")))
         self.assertIn("/plm/impact/", found)

@@ -78,8 +78,7 @@ def _table(source, title, items, columns, empty, opens=None):
     A cell is (kind, value, argument, visibility): text (argument: its indent), strong (what
     to read first), link (argument: script) or badge (argument: theme). opens is the script a
     click on the row runs; such a row holds no link cell of its own.
-    A caller may add picked, the condition under which a row is drawn as selected, and note,
-    a (text, condition) shown under the title.
+    A caller may add picked, the condition under which a row is drawn as selected.
     """
     return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty,
                 opens=opens)
@@ -300,7 +299,10 @@ DISPOSE = [
 
 def _planner_tables():
     changes = _table(
-        "planner", "Changes hitting stock or production", "planner.data?.changes",
+        "planner", "Changes hitting stock or production"
+        "{{ planner.data?.changes_total > planner.data?.changes?.length ? ', the first ' "
+        "+ planner.data.changes.length + ' of ' + planner.data.changes_total : '' }}",
+        "planner.data?.changes",
         [("Change", "14rem", [_cell("link", "{{ dataItem.eco }} {{ dataItem.title }}",
                                     _page_url("impact", "dataItem.eco"))]),
          ("Part", "8rem", [_cell("text", "{{ dataItem.item_code }}")]),
@@ -309,10 +311,7 @@ def _planner_tables():
          ("Decision", "7rem", [_cell("badge", "{{ dataItem.disposition || 'Not decided' }}",
                                      "{{ dataItem.disposition ? 'gray' : 'amber' }}")])],
         "No pending change affects stock or production")
-    return [dict(changes, key="row", note=(
-        "Showing the first {{ planner.data.changes.length }} of {{ planner.data.changes_total }} "
-        "lines. Changes that need a decision come first.",
-        "planner.data?.changes_total > planner.data?.changes?.length"))]
+    return [dict(changes, key="row")]
 
 
 # The one part of the supplier's list that the shared part page is about.
@@ -2077,9 +2076,6 @@ class _Page:
             body = [self.repeater(items, spec["key"], self.card(spec),
                                   visibilityCondition="%s?.length" % items)]
         heading = [self.text(spec["title"], "text-lg", styles={"fontWeight": "600"})] if spec["title"] else []
-        if "note" in spec:
-            text, condition = spec["note"]
-            heading.append(self.text(text, "text-sm", MUTED, visibilityCondition=condition))
         if not spec["empty"]:
             return self.box([*heading, *body, self.list_error(source)], extra={
                 "visibilityCondition": "%s.error || %s?.length" % (source, items)})
