@@ -47,6 +47,9 @@ A PLM Manager or a PLM Administrator can do this.
 PLM keeps one BOM for each adopted part: the default ERPNext BOM, or else an active one. The preview lists
 the other BOMs as skipped. It also skips variants, and part numbers that PLM already has.
 
+The run also skips a record that breaks a PLM rule, for example a BOM that contains its own part, and shows the
+reason. Correct the record in ERPNext. It stays in the preview until then.
+
 ## Find your way
 
 When you sign in, you land on the home page of your role. If you have more than one role, you land on
@@ -133,10 +136,10 @@ version.
 
 Press **Raise change** on the part page. The change releases the part and its BOM together.
 
-Without a change order, submit each one:
+Without a change order, submit both on the part page:
 
-- For the part, press **Submit for Review** on its page.
-- For the BOM, open it from **BOMs** in the desk and choose **Submit for Review** in the **Actions** menu.
+1. Press **Submit for Review**. If the part has a BOM, a note says that the BOM is still a Draft.
+2. Press **Submit BOM for review** in the note.
 
 #### Change a released part
 
@@ -202,10 +205,11 @@ The page then shows what the release changed, and whether each record reached ER
 A first revision replaces nothing, so it does not need a change order. The engineer submits it for review, and
 you get a mail.
 
-- For a part, open it from **Today** and press **Release** on its page.
-- For a BOM, open it from **BOMs** in the desk. Choose **Release** in the **Actions** menu.
+1. Open the part from **Today** and press **Release** on its page.
+2. If the part has a BOM in review, press **Release BOM** in the note on the page and confirm. ERPNext gets no
+   BOM until you do this.
 
-**Return to Draft** sends it back to the engineer.
+**Return to Draft** sends the part back to the engineer. **Return BOM to Draft** sends back the BOM.
 
 You cannot release a part that you created. Another PLM Manager must do it. This rule does not apply to BOMs.
 
