@@ -108,7 +108,8 @@ checked out and the changes that were sent back to you.
 2. If a previous revision has a BOM, press **Copy previous BOM** to start from it.
 3. Press **Add component**. Enter the quantity and search for the part, then press **Add**.
 4. To correct a line, press **Remove**, or press **Edit qty** and then **Save quantity**. The app saves each edit at once.
-5. If a component has its own BOM, press **Show all levels** to see the whole structure for one unit, with scrap.
+5. If a component has its own BOM, press **Show all levels** to see the structure for one unit, with scrap.
+   It lists whole levels up to 500 rows, and says at which level it stops.
 
 The page also marks what changed since the previous revision, and lists the components that you removed.
 
@@ -122,11 +123,20 @@ from **BOMs** in the desk.
 2. Enter a **Title**, choose the type, and press **Add and upload a file**. The document page opens
    (`/plm/document/<name>`).
 3. If it is not checked out to you, press **Check out**.
-4. Choose the file, say what changed, and press **Upload file and check in**. This creates a version.
+4. Say what changed, press **Upload file and check in** and choose the file. This creates a version.
 
 To change the file later, open the document from **Documents** and do steps 3 and 4 again. While you hold a
 document, nobody else can check in a file, except a PLM Manager for you. **Cancel check-out** gives it back without a new
 version.
+
+#### Release a first revision
+
+Press **Raise change** on the part page. The change releases the part and its BOM together.
+
+Without a change order, submit each one:
+
+- For the part, press **Submit for Review** on its page.
+- For the BOM, open it from **BOMs** in the desk and choose **Submit for Review** in the **Actions** menu.
 
 #### Change a released part
 
@@ -241,9 +251,11 @@ revision, and the documents that no part uses.
 
 #### Share a part with a supplier
 
-1. Open the **More actions** menu (**…**) and choose **Share a part** (`/plm/share`).
-2. Choose the **Released part** and the **Supplier user**. The page lists the files they will receive.
-3. Add a note if it helps, share the part and confirm.
+1. In the desk, open each document that the supplier needs and tick **Visible to Suppliers**. The supplier sees the
+   document after it is Released.
+2. Open the **More actions** menu (**…**) and choose **Share a part** (`/plm/share`).
+3. Choose the **Released part** and the **Supplier user**. The page lists the files they will receive.
+4. Add a note if it helps, share the part and confirm.
 
 The supplier gets a mail with a link. The mail does not contain the note. **Shares** (`/plm/shares`) lists every
 share, and shows if the supplier confirmed it. If a supplier has an old revision, your home page offers to share
@@ -311,7 +323,8 @@ role too.
   BOM shows both, with the reference designator, the phantom mark and the notes.
 - Comparisons and levels show quantities for one unit of the part, so a change of the BOM **Quantity** counts.
 - **Explode**, **Where Used** and **Compare with Previous** on the desk form of a BOM show its levels, the
-  assemblies that use its part, and the differences from the previous revision.
+  assemblies that use its part, and the differences from the previous revision. **Explode** lists whole levels up to
+  5,000 rows, and says at which level it stops.
 - When a new revision and its BOM are released, the BOM of the replaced revision becomes Obsolete.
 - An obsolete BOM is no longer the default in ERPNext. The app deactivates it there when no open Work Order
   uses it.
@@ -383,7 +396,7 @@ the change order that answers it.
 
 - PLM Managers, PLM Document Controllers and PLM Administrators can share a Released revision.
 - The app shares a revision with each supplier once.
-- A supplier sees the revision, and its Released documents that are marked as visible to outside parties.
+- A supplier sees the revision, and its Released documents that have **Visible to Suppliers** ticked.
 - If you change the revision or the user of a share, the confirmation is cleared.
 - To take the access away, delete the share. You find it under *Connections* on the desk form of the
   revision.
@@ -396,7 +409,7 @@ Open the reports in the desk.
 
 | Report | What it lists |
 | --- | --- |
-| **PLM Where Used** | The assemblies that use a part. For a bought-in part without a PLM revision, set **ERPNext Item** instead of **Component**. This needs a role that can read Items. |
+| **PLM Where Used** | The assemblies that use a part. There is a row for every path up to an assembly, and at most 5,000 rows. For a bought-in part without a PLM revision, set **ERPNext Item** instead of **Component**. This needs a role that can read Items. |
 | **PLM BOM Compare** | The differences between two BOMs. |
 | **PLM Open ECOs** | The change orders that are not finished. |
 | **PLM Aging Approvals** | One line for each pending approval, with its age since the change was submitted. |
