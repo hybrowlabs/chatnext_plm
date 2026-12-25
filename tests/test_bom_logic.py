@@ -38,6 +38,13 @@ class TestBom(unittest.TestCase):
         self.assertEqual(d[1]["qty"], 2)
         self.assertEqual(rows[0]["level"], 1)
 
+    def test_an_empty_quantity_or_scrap_counts_as_zero(self):
+        rows = bom.explode({"A": [L("B", None), L("C", 2, scrap_percent=None)]}, "A")
+        self.assertEqual([r["qty"] for r in rows], [0, 2])
+        diff = bom.diff_lines([L("B", None)], [L("B", 1)])
+        self.assertEqual(diff["changed"][0]["changes"]["qty"], {"from": 0.0, "to": 1.0})
+        self.assertEqual(bom.describe_diff(bom.diff_lines([], [L("B", None)])), ["Added B: qty per unit 0"])
+
     def test_where_used(self):
         rows = bom.where_used(S, "D")
         self.assertEqual({r["parent"] for r in rows}, {"B", "C", "A"})
