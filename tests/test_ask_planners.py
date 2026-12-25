@@ -112,6 +112,12 @@ class TestAskPlanners(FrappeTest):
         self.planner.set_disposition("E1", "L2", "Rework")
         self.assertEqual(self.asked(), [])
 
+    def test_deciding_every_part_at_once_closes_the_question(self):
+        self.manager.ask_planners("E1")
+        self.frappe.roles = ["PLM Planner"]
+        self.planner.save_dispositions("E1", [{"row": r, "disposition": "Scrap"} for r in ("L1", "L2")])
+        self.assertEqual(self.asked(), [])
+
     def test_a_released_change_no_longer_asks(self):
         self.manager.ask_planners("E1")
         before = Row(state="Approved", approvals=[])
