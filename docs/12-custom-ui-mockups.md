@@ -2,7 +2,7 @@
 
 Status: **proposal for review**. Nothing here is built into the app. All names and numbers are made up.
 
-Seven roles get their own screens; the Administrator stays on the Desk. The journey follows one change, a thicker bracket plate, from the engineer to the supplier and the viewer (steps 1 to 13).
+Seven roles get their own screens, and the Administrator gets the guided setup. The journey follows one change, a thicker bracket plate, from the engineer to the supplier and the viewer (steps 1 to 13).
 
 **Try it:** download `design/mockups/index.html` and open it in a browser. Pick a role, or follow the main buttons; narrow the window to see the phone layout.
 
@@ -325,6 +325,56 @@ Search released parts and open one.
 | Desktop | Phone |
 |---|---|
 | <img src="design/mockups/screens/desktop-viewer-part.png" alt="Shared part page as the viewer sees it, desktop" width="640"> | <img src="design/mockups/screens/phone-viewer-part.png" alt="Shared part page as the viewer sees it, phone" width="200"> |
+
+## Administrator
+
+Setting up a new site (#784). The wizard at `/plm/setup` has five steps. Any step can be skipped, and opened again from the numbered row.
+
+- A tick means that the step is done on the site itself, worked out from its records. Skipping a step leaves no tick.
+- Progress is kept on the server, so a reload or another administrator continues at the same step.
+- A step is left out of the row until the app can do it, so the row can be shorter than in the pictures.
+- The admin home shows the message and its two actions until setup is finished or dismissed.
+
+| Screen | Already there | New |
+|---|---|---|
+| Admin home | Failed syncs, sync log | Setup message, Continue setup, Dismiss setup |
+| Setup wizard | Part number series in PLM Settings, preview of ERPNext Items to adopt | The page and its saved progress (#787); site check (#786), setup profiles (#785), background adoption (#790), sample data (#792), invitations (#789), guided first change (#793) |
+
+### Administrator: home
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-admin-home.png" alt="Setup is not finished, desktop" width="640"> | <img src="design/mockups/screens/phone-admin-home.png" alt="Setup is not finished, phone" width="200"> |
+
+### Administrator: check the site
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-admin-setup-site.png" alt="Setup step 1, check the site, desktop" width="640"> | <img src="design/mockups/screens/phone-admin-setup-site.png" alt="Setup step 1, check the site, phone" width="200"> |
+
+### Administrator: choose a setup
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-admin-setup-profile.png" alt="Setup step 2, choose a setup, desktop" width="640"> | <img src="design/mockups/screens/phone-admin-setup-profile.png" alt="Setup step 2, choose a setup, phone" width="200"> |
+
+### Administrator: bring in data
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-admin-setup-data.png" alt="Setup step 3, bring in data, desktop" width="640"> | <img src="design/mockups/screens/phone-admin-setup-data.png" alt="Setup step 3, bring in data, phone" width="200"> |
+
+### Administrator: invite people
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-admin-setup-people.png" alt="Setup step 4, invite people, desktop" width="640"> | <img src="design/mockups/screens/phone-admin-setup-people.png" alt="Setup step 4, invite people, phone" width="200"> |
+
+### Administrator: finish
+
+| Desktop | Phone |
+|---|---|
+| <img src="design/mockups/screens/desktop-admin-setup-finish.png" alt="Setup step 5, finish, desktop" width="640"> | <img src="design/mockups/screens/phone-admin-setup-finish.png" alt="Setup step 5, finish, phone" width="200"> |
 
 ## Shared library
 
