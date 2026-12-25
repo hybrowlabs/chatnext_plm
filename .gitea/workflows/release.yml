@@ -1,35 +1,54 @@
-# Proposed .gitea/workflows/release.yml (#426); an administrator installs it. Not yet run.
-# Every merge to main asks scripts/release.py whether 15 pull requests have landed since
-# the last v* tag. If so, the browser checks run on a real bench (as in #392),
-# main is tagged with the new version, and the `release` branch moves to a commit that
-# carries it. main itself is not written to.
+# Proposed .gitea/workflows/release.yml (#426, #536); an administrator installs it. Not yet run.
+# Every merge to main asks scripts/release.py whether 50 pull requests have landed since the last
+# v* tag. If so, it cuts a Release.X.Y.Z branch from that commit. Every push to a Release.* branch
+# runs the checks on a real bench (as in #392). When they pass, the commit is tagged vX.Y.Z and the
+# `release` branch moves to a commit that carries the version. main is not written to.
+#
+# To release sooner (a security or stability fix, a deadline), push a Release.X.Y.Z branch by hand:
+#     git push origin origin/main:refs/heads/Release.X.Y.Z
+# A problem found on the branch is fixed on main first; then only that commit is cherry-picked
+# (git cherry-pick -x, -m 1 for a merge) into the branch, which runs the checks again.
 #
 # Secrets, named as in the infra request on #392: DB_ROOT_PASSWORD, CI_PUSH_TOKEN and, for
 # the deployment, FC_API_KEY, FC_API_SECRET and FC_TEAM, plus FC_DEPLOY_URL (the API method
-# that starts it) and optionally FC_DEPLOY_BODY. Without FC_DEPLOY_URL nothing is deployed.
+# that starts it) and optionally FC_DEPLOY_BODY; PILOT_TOKEN replaces the key pair. Without
+# FC_DEPLOY_URL nothing is deployed.
 # The screenshots are retaken by a script and committed to `release`, not to main. With
 # MODEL_API_BASE, MODEL_API_KEY and MODEL_API_NAME, scripts/release_agent.py has a model check
 # them and write the release notes.
 name: release
 on:
   push:
-    branches: [main]
+    branches: [main, "Release.*"]
 concurrency:
-  group: release
+  group: release-${{ github.ref_name }}
 jobs:
-  due:
+  cut:
+    if: github.ref_name == 'main'
     runs-on: ubuntu-latest
-    outputs:
-      due: ${{ steps.plan.outputs.due }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - id: plan
-        run: python3 scripts/release.py --every 15 >> "$GITHUB_OUTPUT"
+          persist-credentials: false
+      - name: Cut the release branch when one is due
+        env:
+          CI_PUSH_TOKEN: ${{ secrets.CI_PUSH_TOKEN }}
+        run: |
+          plan=$(python3 scripts/release.py --every 50)
+          printf '%s\n' "$plan"
+          case "$plan" in *due=true*) ;; *) exit 0 ;; esac
+          # One release at a time. Its branch takes only cherry-picked fixes; delete it to give it up.
+          open=$(printf '%s\n' "$plan" | sed -n 's/^open=//p')
+          if [ -n "$open" ]; then
+            echo "$open is not released yet"
+            exit 0
+          fi
+          branch="Release.$(printf '%s\n' "$plan" | sed -n 's/^version=//p')"
+          auth=$(printf 'x-access-token:%s' "$CI_PUSH_TOKEN" | base64 -w0)
+          git -c http.extraHeader="Authorization: Basic $auth" push origin "HEAD:refs/heads/$branch"
   release:
-    needs: due
-    if: needs.due.outputs.due == 'true'
+    if: startsWith(github.ref_name, 'Release.')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # The bench steps follow .gitea/workflows/bench.yml (#392): jobs run in containers as
@@ -88,12 +107,23 @@ jobs:
           DB_ROOT_PASSWORD: ${{ secrets.DB_ROOT_PASSWORD }}
           NEW_SITE_ARGS: --mariadb-user-host-login-scope=%
           SCREENSHOTS_DIR: /home/frappe/ci/screenshots
+          PAGE_SHOTS_DIR: /home/frappe/ci/page-shots
           BROWSER_CHECKS: "1"
         run: |
           runuser -u frappe -- env HOME=/home/frappe PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
             DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" NEW_SITE_ARGS="$NEW_SITE_ARGS" \
             SCREENSHOTS_DIR="$SCREENSHOTS_DIR" BROWSER_CHECKS="$BROWSER_CHECKS" \
+            PAGE_SHOTS_DIR="$PAGE_SHOTS_DIR" \
             sh -c 'cd /home/frappe/ci/frappe-bench && sh apps/chatnext_plm/scripts/bench_check.sh'
+      # For the person who reviews the screens and their usability.
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v3
+        with:
+          name: screens
+          path: |
+            /home/frappe/ci/screenshots
+            /home/frappe/ci/page-shots
       - name: Tag and publish
         working-directory: chatnext_plm
         env:
@@ -105,9 +135,12 @@ jobs:
           git config user.name "release job"
           git config user.email "release@example.com"
           # A failure here stops the step; in a pipe it would be hidden.
-          plan=$(python3 scripts/release.py --write)
-          version=$(printf '%s\n' "$plan" | sed -n 's/^version=//p')
-          [ -n "$version" ]
+          version=${GITHUB_REF_NAME#Release.}
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "v$version is already released"
+            exit 0
+          fi
+          python3 scripts/release.py --write --version "$version"
           # Before the tag, which would hide the merged changes. A rejected picture stops here.
           python3 scripts/release_agent.py /home/frappe/ci/screenshots "$version"
           git tag "v$version" HEAD
@@ -120,13 +153,14 @@ jobs:
           auth=$(printf 'x-access-token:%s' "$CI_PUSH_TOKEN" | base64 -w0)
           git -c http.extraHeader="Authorization: Basic $auth" \
             push --atomic origin "v$version" +HEAD:refs/heads/release
-          # The dev site installs from `deploy`. Move it up to the released main commit, never
-          # forced. The release commit stays off it, so `deploy` can keep following main.
+          # The dev site installs from `deploy`, which is never forced. A branch with cherry-picked
+          # fixes does not descend from it, so commit the released files on top of it.
           git -c http.extraHeader="Authorization: Basic $auth" fetch origin deploy
           if git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
             echo "deploy already has $GITHUB_SHA"
           else
-            git -c http.extraHeader="Authorization: Basic $auth" push origin "$GITHUB_SHA:refs/heads/deploy"
+            deployed=$(git commit-tree "$GITHUB_SHA^{tree}" -p FETCH_HEAD -p "$GITHUB_SHA" -m "Deploy $version")
+            git -c http.extraHeader="Authorization: Basic $auth" push origin "$deployed:refs/heads/deploy"
           fi
       - name: Deploy to Frappe Cloud
         working-directory: chatnext_plm
