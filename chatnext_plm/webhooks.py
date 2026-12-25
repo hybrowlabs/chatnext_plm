@@ -28,9 +28,10 @@ def deliver(payload):
 def _post(row, event, data):
     headers = {"Content-Type": "application/json"}
     try:
-        secret = row.get_password("secret", raise_exception=False)
+        # The field holds asterisks when a secret was entered. With raise_exception=False an
+        # unreadable one looks like none at all, and the event would go out unsigned.
+        secret = row.get_password("secret") if row.secret else None
     except frappe.ValidationError:
-        # Encrypted with another site's key. Never send it unsigned instead.
         _log(row, event, "the signing secret cannot be read; enter it again")
         return
     if secret:
