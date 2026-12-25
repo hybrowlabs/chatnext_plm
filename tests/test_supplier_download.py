@@ -70,6 +70,17 @@ class TestSupplierDownload(FrappeTest):
         self.frappe.tables["PLM Item Revision"][0]["state"] = "Obsolete"
         self.refused()
 
+    def test_refuses_a_link_to_another_site_that_has_a_file_record(self):
+        self.document["file"] = self.frappe.tables["File"][0]["file_url"] = "https://example.com/x.pdf"
+        self.refused()
+
+    def test_the_log_says_whether_the_copy_was_marked(self):
+        self.api.download("D1")
+        self.api.extensions.transform_download = lambda document, filename, content: content + b" for S1"
+        self.api.download("D1")
+        self.assertEqual([bool(row["watermarked"]) for row in self.logged], [False, True])
+        self.assertEqual(self.frappe.local.response.filecontent, b"current for S1")
+
     def test_refuses_a_document_whose_file_record_is_gone(self):
         self.frappe.tables["File"] = []
         self.refused()
@@ -128,6 +139,7 @@ class TestSupplierModel(TestSupplierDownload):
     # What only concerns the plain download runs in the parent class.
     test_sends_the_current_file = None
     test_each_download_is_logged_and_kept_even_for_a_get_request = None
+    test_the_log_says_whether_the_copy_was_marked = None
 
 
 if __name__ == "__main__":
