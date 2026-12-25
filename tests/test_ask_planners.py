@@ -3,6 +3,7 @@
 """A manager asks the planners for a missing stock decision before a release."""
 import sys
 import types
+import copy
 import unittest
 
 from tests.fake_frappe import FrappeTest, Row
@@ -116,6 +117,30 @@ class TestAskPlanners(FrappeTest):
         self.manager.ask_planners("E1")
         self.frappe.roles = ["PLM Planner"]
         self.planner.save_dispositions("E1", [{"row": r, "disposition": "Scrap"} for r in ("L1", "L2")])
+        self.assertEqual(self.asked(), [])
+
+    def test_a_decision_made_while_waiting_for_the_lock_counts(self):
+        """Only a locked read sees what another planner wrote after this request started."""
+        self.manager.ask_planners("E1")
+        self.frappe.roles = ["PLM Planner"]
+        db, then = self.frappe.db, copy.deepcopy(self.frappe.tables)
+        get_all, get_value = self.frappe.get_all, db.get_value
+
+        def as_it_was(read):
+            def stale(doctype, *args, for_update=False, **kwargs):
+                if for_update or doctype != "PLM ECO Item":
+                    return read(doctype, *args, **kwargs)
+                now, self.frappe.tables = self.frappe.tables, then
+                try:
+                    return read(doctype, *args, **kwargs)
+                finally:
+                    self.frappe.tables = now
+            return stale
+
+        self.lines[1]["disposition_of_stock"] = "Scrap"  # by the other planner
+        self.frappe.get_all, db.get_value = as_it_was(get_all), as_it_was(get_value)
+        db.get_values = as_it_was(db.get_values)
+        self.planner.set_disposition("E1", "L1", "Scrap")
         self.assertEqual(self.asked(), [])
 
     def test_a_released_change_no_longer_asks(self):

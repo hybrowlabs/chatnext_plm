@@ -214,10 +214,11 @@ def _decide(eco, choices):
         persona.validate_disposition(disposition)
     # Locked, so the change cannot be released while the decision is written.
     state = frappe.db.get_value("PLM ECO", eco, "state", for_update=True)
-    lines = {row: frappe.db.get_value("PLM ECO Item", {"name": row, "parent": eco},
-                                      ["item_revision_from", "disposition_of_stock"], as_dict=True)
-             for row in choices}
-    if not all(lines.values()):
+    # Locked too: a plain read would miss what another planner decided while this one waited.
+    lines = {line["name"]: line for line in frappe.db.get_values(
+        "PLM ECO Item", {"parent": eco, "parenttype": "PLM ECO"},
+        ["name", "item_revision_from", "disposition_of_stock"], as_dict=True, for_update=True)}
+    if not set(choices) <= set(lines):
         frappe.throw(frappe._("Unknown ECO line"))
     if state in ("Released", "Cancelled"):
         frappe.throw(frappe._("The ECO is closed"))
@@ -233,8 +234,8 @@ def _decide(eco, choices):
             part or row, lines[row]["disposition_of_stock"] or "not set", choices[row]))
     # Frappe compares this stamp on save: a form opened earlier would put the old decision back.
     frappe.db.set_value("PLM ECO", eco, "modified", now())
-    left = frappe.get_all("PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
-                          fields=["item_revision_from", "disposition_of_stock"])
+    left = [dict(line, disposition_of_stock=choices.get(row, line["disposition_of_stock"]))
+            for row, line in lines.items()]
     if not eco_logic.stock_undecided(left):
         notifications.close_stock_question(eco)
 
