@@ -1,6 +1,6 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
-"""scripts/bench_check.sh opens every page with the browser checks, so every 15 PRs (#518).
+"""scripts/bench_check.sh opens every page with the browser checks, so every release does (#518).
 
 The script runs for real, with a stand-in ``bench`` and browser Python that only log calls.
 """

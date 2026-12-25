@@ -62,6 +62,11 @@ class TestItemGuard(FrappeTest):
         self.assertEqual(hooks.doc_events["Item"]["before_rename"],
                          "chatnext_plm.integration.guards.item_before_rename")
 
+    def test_only_an_unmanaged_item_can_be_deleted(self):
+        with self.assertRaisesRegex(self.frappe.ValidationError, "cannot be deleted"):
+            self.guards.item_on_trash(Item(dict(LINKED), dict(LINKED)))
+        self.guards.item_on_trash(Item({"item_name": "Bolt"}, {}))
+
     def test_unmanaged_item_stays_editable(self):
         self.validate({"item_name": "Bolt"}, item_name="Nut")
 
