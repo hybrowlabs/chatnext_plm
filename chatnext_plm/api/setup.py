@@ -19,6 +19,7 @@ from chatnext_plm.logic import setup_steps
 
 SETTINGS = "PLM Settings"
 RUN = "PLM Adoption Run"
+OWN = {"is_sample": 0}  # what the company made; the samples can be removed again
 
 
 def _state():
@@ -30,7 +31,7 @@ def _state():
     steps = setup_steps.steps({
         setup_steps.SITE: setup_steps.site(checks),
         setup_steps.PROFILE: setup_steps.profile(
-            frappe.get_all(profiles.ECO_TYPE, pluck="name"), applied, series),
+            frappe.get_all(profiles.ECO_TYPE, filters=OWN, pluck="name"), applied, series),
         setup_steps.DATA: setup_steps.data(**samples.status()),
         setup_steps.PEOPLE: setup_steps.people(next(check for check in found if check["key"] == "people"))})
     return {"checks": checks, "profiles": choices, "series": series, "steps": steps}
@@ -69,9 +70,9 @@ def get_open_setup():
 
 
 def _first_things():
-    """{key: done} for the checklist without the site check, from the records on the site."""
+    """{key: done} for the checklist without the site check, from the company's own records."""
     def exists(doctype, **filters):
-        return bool(frappe.get_all(doctype, filters=filters, limit=1))
+        return bool(frappe.get_all(doctype, filters=dict(OWN, **filters), limit=1))
 
     found = {
         setup_steps.CHOSEN: exists(profiles.ECO_TYPE),

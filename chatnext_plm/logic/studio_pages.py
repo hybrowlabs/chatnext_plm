@@ -1576,8 +1576,8 @@ class _Page:
         may = "invite.data?.may_invite"
         rows = "JSON.parse(people || '[]')"
         warning = self.repeater("invite.data?.warnings", "kind", self.block(
-            "Alert", {"title": "{{ dataItem.text.split('. ')[0] }}", "theme": "amber",
-                      "description": "{{ dataItem.text.split('. ').slice(1).join('. ') }}"}, {"width": "100%"}),
+            "Alert", {"title": "{{ dataItem.text.split(/\\.\\s/)[0] }}", "theme": "amber",
+                      "description": "{{ dataItem.text.split(/\\.\\s/).slice(1).join('. ') }}"}, {"width": "100%"}),
             visibilityCondition="invite.data?.warnings?.length")
         ask = self.alert("Only a System Manager can invite people. Ask {{ invite.data?.ask?.join(', ') "
                          "|| 'the person who manages this site' }}.", None, "!%s" % may)

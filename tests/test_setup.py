@@ -181,6 +181,14 @@ class TestChecklist(SetupTest):
         self.api.readiness.get_readiness = lambda: self.fail("the slow site check ran for nothing")
         self.assertIsNone(self.api.get_open_setup())
 
+    def test_sample_records_do_nothing_for_the_checklist(self):
+        for doctype in (ECO_TYPE, "PLM Item Revision", "PLM ECO"):
+            self.frappe.tables[doctype] = [
+                {"name": "S", "is_sample": 1, "state": "Released", "sync_status": "Synced", "adopted": 0}]
+        self.assertEqual(self.done(), ["ready"])
+        steps = {s["key"]: s["done"] for s in self.api.get_setup()["steps"]}
+        self.assertEqual((steps["profile"], steps["data"]), (False, True))
+
     def test_a_failed_site_check_leaves_the_site_open(self):
         self.checks[0] = check("worker", "fail")
         self.assertFalse(self.rows()["ready"]["done"])
