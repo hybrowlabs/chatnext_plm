@@ -197,6 +197,11 @@ class TestReadiness(ReadinessTest):
         self.frappe.denied = {("Email Account", "read")}
         self.expect("mail", WARNING, "outgoing email account")
 
+    def test_the_sample_change_type_does_not_count(self):
+        self.types(Sample=["PLM Approver"])
+        self.frappe.tables["PLM ECO Type"][0]["is_sample"] = 1
+        self.expect("change_types", FAIL, "Add a change type", "/desk/plm-eco-type")
+
     def test_messages_are_sentences(self):
         self.frappe.tables["PLM ECO Type"] = []
         for check in self.result():

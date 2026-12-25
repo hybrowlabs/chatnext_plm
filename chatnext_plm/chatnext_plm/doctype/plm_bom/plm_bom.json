@@ -2,7 +2,7 @@
  "doctype": "DocType",
  "module": "Chatnext PLM",
  "creation": "2026-12-23 00:00:00",
- "modified": "2026-12-25 03:00:00",
+ "modified": "2026-12-25 12:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "docstatus": 0,
@@ -15,6 +15,7 @@
   "quantity",
   "column_break_1",
   "state",
+  "is_sample",
   "eco",
   "section_lines",
   "lines",
@@ -222,6 +223,17 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "is_sample",
+   "fieldtype": "Check",
+   "label": "Sample Data",
+   "default": "0",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "is_sample",
+   "description": "Set by Load sample data. Remove sample data deletes this record.",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "eco",
