@@ -1728,7 +1728,9 @@ class _Page:
         model = self.model("part.data?.documents || []")
         main = [head, model, self.tabs("tab", PART_TABS), *sections]
         next_up = self.alert("Next step. {{ part.data?.next_step }}", "amber", "part.data?.next_step")
-        side = [next_up, self.part_moves(), self.listing(_part_history())]
+        own = self.alert("You created this part. Another PLM Manager has to release it.", None,
+                         "part.data?.own_release")
+        side = [next_up, own, self.part_moves(), self.listing(_part_history())]
         return [failed, self.bom_left_behind(), self.split(main, side)]
 
     def bom_left_behind(self):
