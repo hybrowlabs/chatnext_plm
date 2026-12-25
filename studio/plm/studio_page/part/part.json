@@ -662,7 +662,7 @@
          "componentId": "Alert-165",
          "componentName": "Alert",
          "componentProps": {
-          "description": "The part is {{ part.data?.part?.state }}, but its BOM has to be released separately. ERPNext gets no BOM until then.",
+          "description": "{{ part.data?.part?.state === 'Draft' ? 'A PLM Manager has to return it to Draft before it can be edited.' : 'The part is ' + part.data?.part?.state + ', but its BOM has to be released separately. ERPNext gets no BOM until then.' }}",
           "theme": "amber",
           "title": "The BOM is still {{ bom.data?.state }}"
          },
@@ -2815,7 +2815,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:26.594953",
+ "modified": "2027-02-28 00:00:27.846256",
  "name": "part",
  "page_name": "plm-part",
  "page_title": "Part",

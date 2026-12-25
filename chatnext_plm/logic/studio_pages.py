@@ -1677,7 +1677,7 @@ class _Page:
         return [failed, self.bom_left_behind(), self.split(main, side)]
 
     def bom_left_behind(self):
-        """Says that the BOM did not go along with its revision, with the way out."""
+        """Says that the BOM is out of step with its revision, with the way out."""
         def move(action, label, variant, script):
             return self.button(label, variant, script,
                                visibilityCondition="bom.data?.actions?.includes('%s')" % action)
@@ -1686,8 +1686,10 @@ class _Page:
             return "%s.catch((e) => %s)" % (APPLY_BOM_ACTION % action, FAILED)
 
         return self.alert(
-            "The BOM is still {{ bom.data?.state }}. The part is {{ part.data?.part?.state }}, "
-            "but its BOM has to be released separately. ERPNext gets no BOM until then.",
+            "The BOM is still {{ bom.data?.state }}. {{ part.data?.part?.state === 'Draft' "
+            "? 'A PLM Manager has to return it to Draft before it can be edited.' "
+            ": 'The part is ' + part.data?.part?.state + ', but its BOM has to be released separately. "
+            "ERPNext gets no BOM until then.' }}",
             "amber", "bom.data?.left_behind",
             [move("Submit for Review", "Submit BOM for review", "solid", apply("Submit for Review")),
              move("Release", "Release BOM", "solid", RELEASE_BOM),
