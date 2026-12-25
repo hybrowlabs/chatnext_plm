@@ -1,5 +1,6 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
+import datetime
 import json
 
 import frappe
@@ -12,6 +13,9 @@ from chatnext_plm.logic import eco_logic, eco_release, persona
 
 ROLES = ("PLM Manager",)
 AGING_DAYS = 5
+#: How far back the schedule looks for changes that are done, unless asked for more.
+SCHEDULE_DAYS = 90
+UNDECIDED_STATES = (eco_logic.DRAFT, *persona.ECO_OPEN_STATES)
 
 
 def _open_ecos():
@@ -39,7 +43,7 @@ def get_stuck_ecos(min_days=AGING_DAYS):
     return ecos
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reassign_approver(eco, approval_row, user):
     """Point a Pending approval row at another user."""
     require_roles(*ROLES)
@@ -329,10 +333,10 @@ STATE_COLOURS = {
 }
 
 
-def _dated_changes(filters=None, order_by="submitted_on", limit=None):
+def _dated_changes(filters=None, order_by="submitted_on", limit=None, or_filters=None):
     """The changes the caller may read, with the dates a table, Gantt or calendar needs."""
     ecos = frappe.get_list(
-        "PLM ECO", filters=filters,
+        "PLM ECO", filters=filters, or_filters=or_filters,
         fields=["name", "title", "state", "owner", "requested_by", "submitted_on",
                 "effective_date", "released_on"],
         order_by=order_by, limit_page_length=limit)
@@ -358,10 +362,23 @@ def _dated_changes(filters=None, order_by="submitted_on", limit=None):
 
 
 @frappe.whitelist()
-def get_schedule():
-    """Every change that is not cancelled."""
+def get_schedule(days=SCHEDULE_DAYS):
+    """Every open change, and those decided or effective in the last ``days`` days (0: all)."""
     require_roles(*ROLES)
-    return _dated_changes({"state": ["!=", eco_logic.CANCELLED]})
+    days = max(int(days), 0)
+    wanted = {"state": ["!=", eco_logic.CANCELLED]}
+    if not days:
+        return _dated_changes(wanted)
+    since = str(today_date() - datetime.timedelta(days=days))
+    # A change is saved when it is decided or released, so ``modified`` misses none of them; it
+    # also moves for other reasons, so the dates of the change have the last word: the one it
+    # landed on, or its release if that came after its effective date.
+    changes = _dated_changes(wanted, or_filters={
+        "state": ["in", UNDECIDED_STATES], "modified": [">=", since],
+        "effective_date": [">=", since]})
+    return [c for c in changes
+            if c["state"] in UNDECIDED_STATES or (c["lands_on"] or "") >= since
+            or str(c.get("released_on") or "") >= since]
 
 
 @frappe.whitelist()

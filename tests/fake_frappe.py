@@ -4,7 +4,7 @@
 """A small stand-in for ``frappe`` so APIs and reports run without a site.
 
 ``tables`` maps a DocType to row dicts. ``get_all`` and ``get_list`` apply the
-``=``, ``!=``, ``<``, ``in``, ``like`` and ``is set`` filters and ``or_filters``; ordering and
+``=``, ``!=``, ``<``, ``>=``, ``in``, ``like`` and ``is set`` filters and ``or_filters``; ordering and
 limits are ignored.
 Real permission evaluation is not imitated: ``denied`` lists refused checks.
 """
@@ -36,6 +36,8 @@ def _matches(row, field, wanted):
         return (value or 0) > arg
     if op == "<":
         return (value or 0) < arg
+    if op == ">=":
+        return value is not None and str(value) >= str(arg)
     if op == "in":
         return value in arg
     if op == "like":

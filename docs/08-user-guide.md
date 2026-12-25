@@ -214,7 +214,8 @@ you get a mail.
 **Return to Draft** sends the part back to the engineer. If its BOM is in review too, also press
 **Return BOM to Draft**. The engineer cannot edit the BOM until you do this.
 
-You cannot release a part that you created. Another PLM Manager must do it. This rule does not apply to BOMs.
+You cannot release a part that you created. Another PLM Manager must do it, and the page of the part
+says so. This rule does not apply to BOMs.
 
 #### Decide a change request
 
@@ -243,7 +244,8 @@ stock and the open Work Orders of the old part.
 
 Both pages can also show a Gantt chart or a calendar.
 
-To see Work Orders, you also need an ERPNext role that can read them, such as Manufacturing User.
+To see Work Orders, you also need an ERPNext role that can read them, such as Manufacturing User. Without
+it, **Orders on a replaced BOM** on your home shows a dash.
 
 ### PLM Document Controller
 
@@ -255,6 +257,13 @@ revision, and the documents that no part uses.
 1. Click a document under **To release** (`/plm/document-release/<name>`).
 2. Press **Open file** and check it. The page also says if suppliers can see the document.
 3. Press **Release** and confirm. Nobody can check out a released document.
+
+#### Link a document to a part
+
+1. Click a document under **Not linked to a part**.
+2. Choose the part under **Link to a draft part**. Only Draft revisions are listed, because other revisions are
+   read-only.
+3. Press **Link** and confirm.
 
 #### Share a part with a supplier
 
