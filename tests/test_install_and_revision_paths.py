@@ -2,14 +2,27 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """Install and uninstall hooks; revision release, delete, history and compare."""
 
+import json
+import pathlib
 import sys
 import types
+import unittest
 
 from chatnext_plm.logic.custom_fields import custom_fields
 from tests.fake_frappe import NOW, FrappeTest, Row
 
 REVISION = "PLM Item Revision"
 CUSTOM_FIELD_MODULE = "frappe.custom.doctype.custom_field.custom_field"
+
+
+class TestNaming(unittest.TestCase):
+    def test_a_controller_that_names_records_does_not_claim_a_random_name(self):
+        """With "hash", Frappe retries a duplicate name and ends in a database error without a reason."""
+        folder = pathlib.Path(__file__).parents[1] / "chatnext_plm/chatnext_plm/doctype"
+        named = [path for path in folder.glob("*/*.py") if "def autoname(" in path.read_text()]
+        self.assertIn("plm_item_revision", [path.stem for path in named])
+        for path in named:
+            self.assertNotIn("autoname", json.loads(path.with_suffix(".json").read_text()), path.stem)
 
 
 class TestInstall(FrappeTest):
