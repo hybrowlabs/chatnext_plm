@@ -6,7 +6,7 @@
 import frappe
 from frappe import _
 
-from chatnext_plm.api.guard import require_setup_role
+from chatnext_plm.api.guard import parsed, require_setup_role
 from chatnext_plm.chatnext_plm.notifications import users_by_role
 from chatnext_plm.logic import team
 
@@ -51,7 +51,7 @@ def invite_people(people: list | str):
 
 
 def _rows(people):
-    rows = frappe.parse_json(people) if people else []
+    rows = parsed(people) if people else []
     if not isinstance(rows, list):
         frappe.throw(_("Expected a list of people"))
     return [_clean(row) for row in rows]
