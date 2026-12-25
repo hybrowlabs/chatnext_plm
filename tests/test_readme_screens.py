@@ -5,6 +5,8 @@ import importlib.util
 import json
 import pathlib
 import re
+import subprocess
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -49,6 +51,51 @@ class TestReadmeScreens(unittest.TestCase):
 
     def test_screenshots_match_the_ui_or_say_they_are_older(self):
         self.assertEqual(problems(self.readme, self.manifest, screens.digest), [])
+
+    def test_every_readme_screenshot_is_there(self):
+        for image in self.manifest["screenshots"]:
+            self.assertTrue((ROOT / image).is_file(), image)
+
+    def test_a_release_brings_its_pictures_and_marks_a_screen_changed_since(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+
+            def git(*args):
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+                               cwd=root, check=True, capture_output=True)
+
+            def write(names, picture):
+                (root / "docs/images").mkdir(parents=True, exist_ok=True)
+                for name in names:
+                    (root / ("docs/images/%s.png" % name)).write_bytes(picture)
+                shots = {"docs/images/%s.png" % n: {"sources": [n + ".js"],
+                                                    "digest": screens.digest([n + ".js"], root)}
+                         for n in names}
+                (root / "docs/images/screens.json").write_text(json.dumps({"screenshots": shots}))
+                (root / "README.md").write_text("x\n## Screenshots\n\n" + "\n\n".join(
+                    "![%s](docs/images/%s.png)" % (n, n) for n in names) + "\n\n## Next\n")
+
+            (root / "a.js").write_text("a")
+            (root / "b.js").write_text("b")
+            (root / "new.js").write_text("new")
+            write(["a", "b"], b"released")
+            git("init", "-q")
+            git("add", "-A")
+            git("commit", "-qm", "release")
+            git("tag", "released")
+            (root / "b.js").write_text("b changed")
+            write(["a", "b", "new"], b"old")
+            # Twice: a second run changes nothing.
+            for _ in range(2):
+                self.assertEqual(screens.take_release("released", root),
+                                 ["docs/images/a.png", "docs/images/b.png"])
+                self.assertEqual([(root / ("docs/images/%s.png" % n)).read_bytes()
+                                  for n in ("a", "b", "new")], [b"released", b"released", b"old"])
+                readme = (root / "README.md").read_text()
+                self.assertEqual(readme.count(OLDER), 1)
+                self.assertIn("![b](docs/images/b.png)\n\n%s\n" % OLDER, readme)
+                manifest = json.loads((root / "docs/images/screens.json").read_text())
+                self.assertEqual(problems(readme, manifest, lambda s: screens.digest(s, root)), [])
 
     def test_every_readme_screenshot_is_tracked(self):
         shown = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", section(self.readme))

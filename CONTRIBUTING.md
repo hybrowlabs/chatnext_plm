@@ -87,3 +87,14 @@ removes the older-screen note under it. Without a site, add that note instead; t
 line. A new page or form script needs a picture or an entry in `docs/images/screens.json`.
 The release job retakes the pictures with `scripts/capture_screens.py`; a new picture needs a function
 there. With a model set, `scripts/release_agent.py` checks the pictures and writes the release notes.
+
+The release job saves the pictures on the `release` branch only, because it does not write to `main`.
+**After every release**, whoever merged the pull request that started it brings them to `main` in a
+pull request of their own:
+
+```sh
+git fetch origin
+python3 scripts/readme_screens.py --release origin/release
+```
+
+The command also puts the older-screen note under a picture whose screen has changed since the release.
