@@ -7,6 +7,7 @@ from functools import cache
 
 import frappe
 
+from chatnext_plm.integration import parent_boms
 from chatnext_plm.integration.service import resolve_component, takes_whole_numbers, unit_conversion
 from chatnext_plm.logic import drift, sync
 from chatnext_plm.logic.bom_types import key
@@ -50,6 +51,7 @@ def find():
         # A BOM older than its PLM BOM was adopted, so its factor was somebody's choice.
         if str(actual["creation"]) >= str(bom.creation):
             diffs += drift.diff_conversions(actual["items"], conversion)
+        diffs += drift.replaced_still_used(parent_boms.replaced_in_use(row.erpnext_bom))
         if diffs:
             yield name, drift.summarize(diffs)
 
