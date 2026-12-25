@@ -176,7 +176,7 @@ You cannot approve a change that you created or requested.
 
 ### PLM Quality Manager
 
-Your home is **Quality** (`/plm/quality`). It lists the changes that wait for you, the open quality changes and
+Your home is **To review** (`/plm/quality`). It lists the changes that wait for you, the open quality changes and
 the number of released documents. You approve and reject changes in the same way as a
 [PLM Approver](#plm-approver).
 

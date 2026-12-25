@@ -808,6 +808,9 @@ MANAGER_SCREENS = {
                _recent_syncs()]),
 }
 PARTS_CRUMB = ("'Parts'", "'/parts'")
+# Approvers and quality managers share the review page; each goes back to their own home.
+REVIEW_CRUMB = ("'To review'", "nav.data?.some((i) => i.key === 'quality') && "
+                "!nav.data.some((i) => i.key === 'approver') ? '/quality' : '/approver'")
 
 
 def _part_crumb(label):
@@ -2276,7 +2279,7 @@ def _review_record():
     page = _Page()
     blocks = page.shell("approver", "Review",
                         page.review_body(), page.review_actions(),
-                        title=page.crumbs(("'To review'", "'/approver'"), ("route.params.name", "route.path")))
+                        title=page.crumbs(REVIEW_CRUMB, ("route.params.name", "route.path")))
     return _record(
         "Review", "plm-review", "/review/:name", blocks,
         {"review": ("approver.get_eco_review", {"eco": "{{ route.params.name }}"})},
