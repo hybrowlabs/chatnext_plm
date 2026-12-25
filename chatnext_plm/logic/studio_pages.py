@@ -649,7 +649,7 @@ def _bom_levels():
             "{{ dataItem.is_phantom ? ' (phantom)' : '' }}")
     return dict(_table(
         "levels", "", "levels.data?.rows",
-        [("Component", "16rem", [_cell("text", name, "{{ (dataItem.level - 1) * 20 + 'px' }}")]),
+        [("Component", "16rem", [_cell("text", name, "{{ Math.min(dataItem.level - 1, 5) * 20 + 'px' }}")]),
          ("Level", "3rem", [_cell("text", "{{ dataItem.level }}")]),
          ("Total qty", "5rem", [_cell("text", "{{ dataItem.qty }}")]),
          ("Unit", "4rem", [_cell("text", "{{ dataItem.uom }}")])],
