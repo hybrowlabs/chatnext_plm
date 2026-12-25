@@ -93,7 +93,8 @@ SAMPLES = {
         <p>Due 24 Dec</p><a href="#">Bracket</a>""",
 }
 
-#: The bottom bar of each role in docs/design/mockups. A role with one page has no bar.
+#: The bottom bar of each role in docs/design/mockups; the administrator has no mock-up.
+#: A role with one page has no bar.
 TABS = {
     "engineer": ["My work", "Parts", "Changes", "Documents"],
     "approver": ["To review", "Decided", "Library"],
@@ -102,6 +103,8 @@ TABS = {
     "planner": ["Changes", "Work orders", "Upcoming", "Library"],
     "viewer": ["Search", "Library"],
     "supplier": [],
+    "quality": ["To review", "Decided", "Library"],
+    "admin": ["Admin", "Library"],
 }
 
 

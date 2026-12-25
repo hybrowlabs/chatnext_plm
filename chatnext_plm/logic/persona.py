@@ -55,7 +55,7 @@ NAV_LABELS = {"admin": "Admin", "manager": "Manage", "approver": "Approvals", "e
 # A user with one role sees its home under the name of that page.
 HOME_LABELS = {"manager": "Today", "approver": "To review", "engineer": "My work",
                "doccontrol": "Documents", "planner": "Changes", "supplier": "My parts",
-               "viewer": "Search"}
+               "viewer": "Search", "quality": "To review"}
 # And its icon there, where the mock-ups differ from the role's own.
 HOME_ICONS = {"manager": "lucide-house", "engineer": "lucide-house",
               "doccontrol": "lucide-file-text",
