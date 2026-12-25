@@ -3,7 +3,7 @@
 <!-- Records as a Gantt chart, one bar a record. frappe-ui has no Gantt component.
      A row has name, title, theme, starts_on and lands_on; route is where a name opens. -->
 <script setup>
-import { computed } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 import { between, span, weeks } from "./dates"
 
 const props = defineProps({
@@ -44,11 +44,23 @@ const bar = ({ dates }) => ({
 })
 const late = ({ dates }) => between(columns.value[0], dates.start) > columns.value.length * 3.5
 const todayAt = computed(() => percent(between(columns.value[0], today) + 0.5))
+
+// A long chart opens on today, not on its first week.
+const scroller = ref()
+function showToday() {
+	const line = scroller.value?.querySelector(".today")
+	if (!line) return
+	const names = scroller.value.querySelector(".name").offsetWidth
+	const room = scroller.value.clientWidth - names
+	scroller.value.scrollLeft = line.offsetLeft - room / 2
+}
+onMounted(showToday)
+watch(columns, showToday, { flush: "post" })
 </script>
 
 <template>
 	<div class="chart">
-		<div class="scroll">
+		<div ref="scroller" class="scroll">
 			<div class="gantt" :style="{ minWidth: 248 + columns.length * 72 + 'px' }">
 				<div class="track head">
 					<span class="name">Record</span>
@@ -76,7 +88,9 @@ a { cursor: pointer; font-weight: 500; }
 .muted { color: var(--ink-gray-5); }
 .scroll { overflow-x: auto; border: 1px solid var(--outline-gray-2); border-radius: 10px; }
 .track { display: flex; border-bottom: 1px solid var(--outline-gray-1); }
-.name { flex: 0 0 248px; padding: 10px 12px; border-right: 1px solid var(--outline-gray-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.name { flex: 0 0 248px; padding: 10px 12px; border-right: 1px solid var(--outline-gray-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+	position: sticky; left: 0; z-index: 1; background: var(--surface-base); }
+.head .name { background: inherit; }
 .scale { position: relative; flex: 1; display: flex; align-items: center; min-height: 36px; }
 .scale > span:not(.bar) { flex: 1; padding-left: 6px; }
 /* A short bar keeps its length; its dates run past it, away from the edge of the chart. */
@@ -88,7 +102,7 @@ a { cursor: pointer; font-weight: 500; }
 	.scroll .gantt { min-width: 0 !important; }
 	.track { flex-direction: column; }
 	.track.head { display: none; }
-	.scale { margin-right: 8px; }
+	.scale { margin-right: 16px; }
 	.name { flex: none; border-right: 0; padding-bottom: 0; white-space: normal; }
 }
 </style>
