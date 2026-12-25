@@ -57,9 +57,18 @@ class TestDelivery(FrappeTest):
         self.frappe.log_error = lambda **kwargs: self.errors.append(kwargs["message"])
         self.api = self.load("webhooks")
 
-    def row(self, url="https://hooks.example.com/t0ken", events="", enabled=1, secret="s"):
+    def row(self, url="https://hooks.example.com/t0ken", events="", enabled=1, secret="s", readable=True):
+        def get_password(fieldname, raise_exception=True):
+            """As in Frappe: a missing or unreadable secret raises, or is None when asked not to."""
+            if secret and readable:
+                return secret
+            if raise_exception:
+                self.frappe.throw("Encryption key is invalid!")
+            return None
+
         self.rows.append(types.SimpleNamespace(
-            url=url, events=events, enabled=enabled, get_password=lambda *a, **k: secret))
+            url=url, events=events, enabled=enabled, secret="*" * len(secret or ""),
+            get_password=get_password))
 
     def test_posts_signed_to_the_endpoints_that_want_the_event(self):
         self.row()
@@ -94,6 +103,22 @@ class TestDelivery(FrappeTest):
         self.api.deliver(PAYLOAD)
         self.assertEqual(len(self.posts), 2)
         self.assertEqual(self.errors, ["eco.in_approval to hooks.example.com: HTTP 302"] * 2)
+
+    def test_an_endpoint_without_a_secret_gets_the_event_unsigned(self):
+        self.row(secret=None)
+        self.api.deliver(PAYLOAD)
+        ((_url, sent),) = self.posts
+        self.assertNotIn("X-PLM-Signature", sent["headers"])
+        self.assertEqual(self.errors, [])
+
+    def test_an_unreadable_secret_is_logged_not_sent_unsigned(self):
+        self.row(url="https://first.example.com/t0ken", readable=False)
+        self.row()
+        self.api.deliver(PAYLOAD)
+        self.assertEqual([url for url, _sent in self.posts], ["https://hooks.example.com/t0ken"])
+        (message,) = self.errors
+        self.assertIn("eco.in_approval to first.example.com: the signing secret cannot be read", message)
+        self.assertNotIn("t0ken", message)
 
 
 class TestOpenAPI(unittest.TestCase):
