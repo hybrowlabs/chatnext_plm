@@ -2,11 +2,17 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """The engineer checks a document out and in on their own screen, without the desk."""
 import os
+import re
 import unittest
 
 from tests.fake_frappe import FrappeTest, Row
 from tests.test_change_screens import blocks, conditions, page_of, resources, scripts
 from tests.test_studio_app import APP_DIR
+
+
+def upload_component():
+    with open(os.path.join(APP_DIR, "components", "CheckInFile.vue")) as handle:
+        return handle.read()
 
 
 class TestDocumentPage(unittest.TestCase):
@@ -28,12 +34,23 @@ class TestDocumentPage(unittest.TestCase):
         self.assertEqual(upload["visibilityCondition"], "document.data?.can_check_in")
         self.assertNotIn("/desk/", found)
 
-    def test_the_upload_is_private_and_attached_to_the_document(self):
-        with open(os.path.join(APP_DIR, "components", "CheckInFile.vue")) as handle:
-            source = handle.read()
-        self.assertIn("private: true", source)
-        self.assertIn('doctype: "PLM Document"', source)
+    def test_the_upload_is_private_and_attached_only_by_the_check_in(self):
+        source = upload_component()
+        uploader = re.search(r"<FileUploader(.*?)>", source, re.S).group(1)
+        self.assertIn(':private="true"', uploader)
+        self.assertNotIn("docname", uploader)
         self.assertIn("chatnext_plm.api.engineer.check_in", source)
+
+    def test_a_refused_upload_says_why(self):
+        source = upload_component()
+        self.assertIn('@failure="showError"', source)
+        self.assertRegex(source, r"function showError\(e\) \{[^}]*error\.value = ")
+        self.assertIn('<ErrorMessage :message="error" />', source)
+
+    def test_the_same_file_can_be_chosen_again_after_a_failure(self):
+        source = upload_component()
+        self.assertIn(':key="failures"', source)
+        self.assertRegex(source, r"function showError\(e\) \{[^}]*failures\.value\+\+")
 
 
 class TestLeadingThere(unittest.TestCase):

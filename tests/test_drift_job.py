@@ -31,6 +31,18 @@ class TestDriftJob(FrappeTest):
         self.jobs.daily_drift_check()
         self.assertEqual((self.status(), self.logs), ("Synced", []))
 
+    def test_no_description_on_either_side_is_not_drift(self):
+        # Adoption leaves such an Item as it is, so it has no copy of the title.
+        self.frappe.tables["Item"][0]["description"] = None
+        self.jobs.daily_drift_check()
+        self.assertEqual((self.status(), self.logs), ("Synced", []))
+
+    def test_a_removed_description_is_flagged(self):
+        self.frappe.tables[REVISION][0]["description"] = "Steel, 3 mm"
+        self.frappe.tables["Item"][0]["description"] = None
+        self.jobs.daily_drift_check()
+        self.assertIn("description", self.logs[0]["message"])
+
     def test_an_edited_item_is_flagged(self):
         self.frappe.tables["Item"][0]["item_group"] = "Scrap"
         self.jobs.daily_drift_check()

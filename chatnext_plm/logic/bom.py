@@ -95,7 +95,8 @@ def explode(structure, root, qty=1.0, max_depth=50):
             q = mult * float(line.get("qty", 1) or 0)
             q *= 1 + float(line.get("scrap_percent", 0) or 0) / 100.0
             rows.append({"component": child, "level": level, "qty": q,
-                         "parent": node, "is_phantom": bool(line.get("is_phantom"))})
+                         "parent": node, "is_phantom": bool(line.get("is_phantom")),
+                         "component_type": line.get("component_type"), "uom": line.get("uom")})
             walk(child, q, level + 1, trail + [child])
 
     walk(root, float(qty), 1, [root])

@@ -19,6 +19,15 @@ def get_my_home():
     return persona.home_route_for(frappe.get_roles())
 
 
+def get_home_page(user):
+    """Hook: the page Frappe opens after sign-in, by our priority and not by the order of the roles.
+
+    With this hook set, Frappe skips ``website_user_home_page``, so other users get that here.
+    """
+    others = frappe.get_hooks("website_user_home_page")
+    return persona.home_route_for(frappe.get_roles(user)) or (others[-1] if others else None)
+
+
 def has_desk_app_permission():
     """Whether to offer the Desk app: portal users land on their Studio page instead."""
     return frappe.db.get_value("User", frappe.session.user, "user_type") != "Website User"

@@ -83,6 +83,17 @@ class TestEngineerApi(FrappeTest):
         kind, doc = self.frappe.written[1]
         self.assertEqual((kind, doc.title, doc.part_number), ("save", "Thick plate", "P"))
 
+    def test_a_part_someone_else_saved_meanwhile_is_not_overwritten(self):
+        part = next(r for r in self.frappe.tables["PLM Item Revision"] if r["name"] == "P-B")
+        part["modified"] = "t1"
+        opened = self.api.get_part("P-B")["part"]["modified"]
+        part["modified"] = "t2"
+        with self.assertRaisesRegex(Exception, "changed"):
+            self.api.save_part({"title": "Mine"}, name="P-B", modified=opened)
+        self.assertEqual(self.frappe.written, [])
+        self.api.save_part({"title": "Mine"}, name="P-B", modified="t2")
+        self.assertEqual(self.frappe.written[0][1].title, "Mine")
+
     def test_a_part_can_lose_its_class(self):
         # The form sends "" for no class, and the JSON column refuses it.
         self.api.save_part({"part_class": "", "class_attributes": ""}, name="P-B")
@@ -164,6 +175,104 @@ class TestEngineerApi(FrappeTest):
         self.assertEqual([(l["component"], l["compared"]) for l in found["lines"]],
                          [("Q-A", "Quantity"), ("BOLT", "Same"), ("NUT", "Added")])
         self.assertEqual((found["previous_revision"], found["removed"]), ("A", ["Old"]))
+
+    def left_behind(self, part="In Review", bom="Draft", roles=("PLM Engineer",)):
+        self.frappe.tables["PLM Item Revision"][1]["state"] = part
+        self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B", "item_revision": "P-B", "state": bom, "lines": []}]
+        self.frappe.roles = list(roles)
+        found = self.api.get_bom("P-B")
+        return found["left_behind"], found["actions"]
+
+    def test_a_bom_that_did_not_go_along_with_its_part_can_follow(self):
+        manager = ["PLM Manager"]
+        for part, bom, roles, expected in (
+                ("Draft", "Draft", ["PLM Engineer"], (False, [])),
+                # The part was returned; its BOM cannot be edited until it is returned too.
+                ("Draft", "In Review", ["PLM Engineer"], (True, [])),
+                ("Draft", "In Review", manager, (True, ["Return to Draft"])),
+                ("Cancelled", "In Review", manager, (False, [])),
+                ("In Review", "Draft", ["PLM Engineer"], (True, ["Submit for Review"])),
+                ("Released", "Draft", ["PLM Engineer"], (True, ["Submit for Review"])),
+                ("Released", "In Review", ["PLM Engineer"], (True, [])),
+                ("Released", "In Review", manager, (True, ["Return to Draft", "Release"])),
+                # Its Item does not exist yet, so the sync of the BOM would fail.
+                ("In Review", "In Review", manager, (True, ["Return to Draft"])),
+                ("Released", "Released", manager, (False, []))):
+            with self.subTest(part=part, bom=bom, roles=roles):
+                self.assertEqual(self.left_behind(part, bom, roles), expected)
+
+    def test_a_reader_is_told_but_offered_nothing(self):
+        self.frappe.denied.add(("PLM BOM", "write"))
+        self.assertEqual(self.left_behind(roles=["PLM Viewer"]), (True, []))
+
+    def test_a_bom_on_an_open_change_is_released_with_it(self):
+        self.frappe.tables["PLM ECO"] = [{"name": "ECO-1", "state": "In Approval"}]
+        self.frappe.tables["PLM ECO Item"] = [
+            {"parent": "ECO-1", "parenttype": "PLM ECO", "item_revision_to": "P-B"}]
+        self.assertEqual(self.left_behind(), (False, []))
+
+    def test_a_bom_action_saves_the_new_state(self):
+        self.left_behind()
+        self.api.apply_bom_action("BOM-P-B", "Submit for Review")
+        ((how, doc),) = self.frappe.written
+        self.assertEqual((how, doc.name, doc.state), ("save", "BOM-P-B", "In Review"))
+
+    def test_a_bom_action_the_role_or_the_state_does_not_allow_is_refused(self):
+        self.left_behind(bom="In Review")
+        for action in ("Release", "Submit for Review", "Cancel BOM"):
+            with self.subTest(action=action), self.assertRaises(Exception):
+                self.api.apply_bom_action("BOM-P-B", action)
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.apply_bom_action("BOM-P-B", "Submit for Review")
+        self.assertEqual(self.frappe.written, [])
+
+    def three_levels(self, bolt_bom="Released"):
+        def line(parent, component, qty, kind="PLM Item Revision", **more):
+            return dict(more, parent=parent, parenttype="PLM BOM", component=component,
+                        component_type=kind, qty=qty, uom="Nos")
+
+        lines = [line("BOM-P-B", "Q-A", 4), line("BOM-P-B", "NUT", 1, "Item"),
+                 line("BOM-Q-A", "R-A", 3, is_phantom=1), line("BOM-Q-A", "BOLT", 1, "Item", scrap_percent=10)]
+        self.frappe.tables["PLM BOM Line"] = lines
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "BOM-P-B", "item_revision": "P-B", "state": "Draft", "quantity": 2,
+             "lines": [Document(self.frappe, "PLM BOM Line", row) for row in lines[:2]]},
+            {"name": "BOM-Q-A", "item_revision": "Q-A", "state": bolt_bom, "quantity": 1, "lines": []}]
+        self.frappe.tables["Item"] = [{"name": "BOLT", "item_name": "Bolt"}]
+
+    def test_all_levels_have_names_and_totals_for_one_unit(self):
+        self.three_levels()
+        self.assertEqual(
+            [(r["level"], r["component"], r["title"], r["qty"], r["uom"], r["is_phantom"])
+             for r in self.api.get_bom_levels("P-B")],
+            [(1, "Q-A", "Pin", 2, "Nos", False), (2, "R-A", "Old", 6, "Nos", True),
+             (2, "BOLT", "Bolt", 2.2, "Nos", False), (1, "NUT", None, 0.5, "Nos", False)])
+
+    def test_each_row_has_its_own_key(self):
+        self.three_levels()
+        self.frappe.tables["PLM BOM Line"].append(dict(self.frappe.tables["PLM BOM Line"][2]))
+        keys = [r["key"] for r in self.api.get_bom_levels("P-B")]
+        self.assertEqual(len(set(keys)), 5)
+
+    def test_more_levels_are_offered_only_where_the_caller_can_see_them(self):
+        self.three_levels()
+        self.assertTrue(self.api.get_bom("P-B")["deeper"])
+        self.assertFalse(self.api.get_bom("Q-A")["deeper"])
+        self.three_levels(bolt_bom="Obsolete")
+        self.assertFalse(self.api.get_bom("P-B")["deeper"])
+        self.assertEqual([r["component"] for r in self.api.get_bom_levels("P-B")], ["Q-A", "NUT"])
+
+    def test_no_levels_without_a_revision_a_bom_or_access(self):
+        self.assertEqual(self.api.get_bom_levels(), [])
+        self.assertEqual(self.api.get_bom_levels("P-B"), [])
+        self.three_levels()
+        self.frappe.denied.add(("PLM Item Revision", "read"))
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_bom_levels("P-B")
+        self.frappe.roles = ["PLM Supplier"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_bom_levels()
 
     def test_a_first_bom_is_compared_with_nothing(self):
         self.two_revisions()

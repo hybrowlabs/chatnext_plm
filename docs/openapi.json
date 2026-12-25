@@ -901,6 +901,43 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.engineer.apply_bom_action": {
+   "post": {
+    "operationId": "chatnext_plm.api.engineer.apply_bom_action",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "action": {},
+         "name": {}
+        },
+        "required": [
+         "name",
+         "action"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Submit, return or release a BOM whose revision went ahead without it.",
+    "tags": [
+     "api.engineer"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.engineer.apply_part_action": {
    "post": {
     "operationId": "chatnext_plm.api.engineer.apply_part_action",
@@ -1084,6 +1121,38 @@
      }
     },
     "summary": "The revision's BOM lines, and what differs from the previous revision's BOM.",
+    "tags": [
+     "api.engineer"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.engineer.get_bom_levels": {
+   "post": {
+    "operationId": "chatnext_plm.api.engineer.get_bom_levels",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "item_revision": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Every level of the revision's BOM, with total quantities for one unit; none if left out.",
     "tags": [
      "api.engineer"
     ]
@@ -1386,6 +1455,7 @@
       "application/json": {
        "schema": {
         "properties": {
+         "modified": {},
          "name": {},
          "values": {}
         },

@@ -54,6 +54,24 @@ def readable(states):
 	return states if visible is None else tuple(s for s in states if s in visible)
 
 
+def explode(bom, qty=1):
+	"""Every level of a loaded PLM BOM, through the BOMs the current user may see."""
+	structure = load_structure(states=readable(ACTIVE_STATES), extra={
+		bom.item_revision: bom_logic.per_unit([l.as_dict() for l in bom.lines], bom.quantity)})
+	try:
+		return bom_logic.explode(structure, bom.item_revision, float(qty))
+	except bom_logic.BOMCycleError as e:
+		frappe.throw(str(e))
+
+
+def has_sub_boms(lines):
+	"""Whether a component on these lines has a BOM that explode would follow."""
+	revisions = [l.get("component") for l in lines if l.get("component_type") != "Item"]
+	return bool(revisions and frappe.get_all(
+		"PLM BOM", filters={"item_revision": ["in", revisions], "state": ["in", list(readable(ACTIVE_STATES))]},
+		pluck="name", limit=1))
+
+
 def retire_replaced_boms(item_revision):
 	"""Obsolete the Released BOMs of the part's Obsolete revisions once a newer one has its BOM
 	of the same type and
@@ -84,6 +102,24 @@ def lines_of(bom_name):
 	)
 	quantity = frappe.db.get_value("PLM BOM", bom_name, "quantity")
 	return bom_logic.per_unit([dict(r) for r in rows], quantity)
+
+
+def lines_by_bom(names):
+	"""{BOM name: what ``lines_of`` returns}, with two queries for any number of BOMs."""
+	lines = {name: [] for name in names}
+	if not lines:
+		return lines
+	quantities = {b["name"]: b["quantity"] for b in frappe.get_all(
+		"PLM BOM", filters={"name": ["in", list(lines)]}, fields=["name", "quantity"])}
+	for row in frappe.get_all(
+		"PLM BOM Line",
+		filters={"parenttype": "PLM BOM", "parent": ["in", list(lines)]},
+		fields=["parent", "component", "qty", *bom_logic.COMPARED_FIELDS],
+		order_by="parent, idx",
+	):
+		line = dict(row)
+		lines[line.pop("parent")].append(line)
+	return {name: bom_logic.per_unit(found, quantities.get(name)) for name, found in lines.items()}
 
 
 def component_titles(lines):
