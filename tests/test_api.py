@@ -223,8 +223,16 @@ class TestManagerApi(FrappeTest):
 
     def test_refuses_a_user_who_is_never_offered_a_decision(self):
         self.row.approver_role = "Finance"
-        with self.assertRaises(self.frappe.ValidationError):
+        self.frappe.tables["User"].append({"name": "plain@example.com", "enabled": 1})
+        with self.assertRaisesRegex(self.frappe.ValidationError, "also needs one of these roles"):
             self.api.reassign_approver("E1", "r1", "plain@example.com")
+        self.assertIsNone(self.row.user)
+
+    def test_a_recorded_decision_is_not_given_to_someone_else(self):
+        self.row.decision = "Approved"
+        for row in ("r1", "r2"):
+            with self.assertRaisesRegex(self.frappe.ValidationError, "No such pending"):
+                self.api.reassign_approver("E1", row, "good@example.com")
         self.assertIsNone(self.row.user)
 
     def test_refuses_the_people_who_could_not_decide(self):
