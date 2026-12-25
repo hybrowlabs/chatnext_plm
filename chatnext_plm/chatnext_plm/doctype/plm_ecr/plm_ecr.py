@@ -7,6 +7,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from chatnext_plm.api.guard import require_names
+
 DRAFT, CANCELLED = "Draft", "Cancelled"
 REVIEWED = ("title", "severity", "source_type", "source_ref_doctype", "source_ref_name",
             "problem_statement", "proposed_solution")
@@ -38,7 +40,8 @@ def reject(name, reason):
     """Reject a change request and say why, so that its author can rework it."""
     from frappe.model.workflow import apply_workflow
 
-    reason = (reason or "").strip()
+    require_names(name)
+    reason = reason.strip() if isinstance(reason, str) else ""
     if not reason:
         frappe.throw(_("Give a reason for the rejection"))
     frappe.flags.plm_ecr_reason = reason  # for the mail to the author

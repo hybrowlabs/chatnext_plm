@@ -8,6 +8,7 @@ from frappe.model.naming import make_autoname
 from frappe.utils import now_datetime
 
 from chatnext_plm import extensions
+from chatnext_plm.api.guard import require_names
 from chatnext_plm.chatnext_plm import bom_data, part_classes
 from chatnext_plm.logic import revision as rev
 from chatnext_plm.logic import revision_diff as rdiff
@@ -214,6 +215,7 @@ def _document_links(doc):
 @frappe.whitelist(methods=["POST"])
 def new_revision(source):
     """Create the next Draft revision from a Released one and return its name."""
+    require_names(source)
     src = frappe.get_doc("PLM Item Revision", source)
     src.check_permission("read")
     frappe.has_permission("PLM Item Revision", "create", throw=True)
