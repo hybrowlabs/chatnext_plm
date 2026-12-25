@@ -138,7 +138,8 @@ class PLMECO(Document):
 			frappe.throw("<br>".join(_(p) for p in problems), title=_("Invalid effectivity"))
 
 	def _on_state_change(self, old_state):
-		eco_logic.assert_transition(old_state, self.state)
+		with readable_refusals():
+			eco_logic.assert_transition(old_state, self.state)
 		if self.state == eco_logic.SUBMITTED or (old_state, self.state) == (eco_logic.DRAFT, eco_logic.IN_APPROVAL):
 			self._build_approvals()
 			self.state = eco_logic.IN_APPROVAL
