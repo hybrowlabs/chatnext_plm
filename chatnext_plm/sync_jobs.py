@@ -89,7 +89,7 @@ def _notify_gave_up(doctype, name, error):
 		return
 	subject = "%s: ERPNext sync failed, automatic retries stopped" % name
 	notifications._send(
-		recipients=[owner], subject=subject,
+		recipients=notifications.user_or_managers(owner), subject=subject,
 		message=notifications.linked("%s. %s" % (subject, error), doctype, name),
 		reference_doctype=doctype, reference_name=name)
 
