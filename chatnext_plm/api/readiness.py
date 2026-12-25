@@ -54,7 +54,8 @@ def _master_data():
 
 
 def _types_and_holders():
-    types = {name: [] for name in frappe.get_all("PLM ECO Type", pluck="name")}
+    """The change types of the company; the sample one goes away with the sample data."""
+    types = {name: [] for name in frappe.get_all("PLM ECO Type", filters={"is_sample": 0}, pluck="name")}
     for row in frappe.get_all("PLM ECO Type Role", fields=["parent", "role"],
                               filters={"parenttype": "PLM ECO Type"}, order_by="idx"):
         if row.role and row.parent in types:
@@ -70,6 +71,12 @@ def _change_types():
 
 def _people():
     return readiness.people(*_types_and_holders())
+
+
+def people_ready():
+    """Whether one person can make a change and another can release it."""
+    require_setup_role()
+    return _people()[0] == readiness.PASS
 
 
 def _sync():

@@ -87,6 +87,11 @@ class TestApi(FrappeTest):
         self.assertNotIn("cad_summary", found["versions"][0])
         self.assertEqual(self.calls, ["read"])
 
+    def test_sample_data_is_marked(self):
+        self.assertFalse(self.api.get_document("DOC-1")["is_sample"])
+        self.document.is_sample = 1
+        self.assertTrue(self.api.get_document("DOC-1")["is_sample"])
+
     def test_only_the_holder_is_offered_check_in(self):
         for holder, expected in ((self.user, True), ("other@example.com", False)):
             self.document.checked_out_by = holder
