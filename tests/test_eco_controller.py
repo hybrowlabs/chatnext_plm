@@ -44,7 +44,7 @@ class TestECOGuards(unittest.TestCase):
             __setattr__ = dict.__setitem__
 
         frappe.flags = _Flags()
-        frappe.db = types.SimpleNamespace(get_value=lambda *a, **k: None)
+        frappe.db = types.SimpleNamespace(get_value=lambda *a, **k: None, get_single_value=lambda *a, **k: None)
         frappe.get_all = lambda *a, **k: []
         # ``from package import impact`` would otherwise reuse one bound to another stub.
         package = sys.modules.get("chatnext_plm.chatnext_plm")
