@@ -100,6 +100,47 @@ class TestDocControlScreens(FrappeTest):
         self.assertEqual((row["part_number"], row["revision"], row["title"], row["acknowledged"]),
                          ("P1", "A", "Bracket", 1))
 
+    def _statuses(self):
+        return {r["item_revision"]: r["status"] for r in self.api.get_shares()}
+
+    def test_a_share_waits_for_confirmation_only_while_the_supplier_has_a_file(self):
+        self.frappe.tables["PLM Supplier Share"] = [
+            {"name": "s1", "user": "s@example.com", "item_revision": "P1-A", "acknowledged": 0},
+            {"name": "s2", "user": "s@example.com", "item_revision": "P1-B", "acknowledged": 0}]
+        self.assertEqual(self._statuses(), {"P1-A": "Replaced", "P1-B": "No file yet"})
+        self._link_drawing()
+        self.frappe.tables["PLM Document"][0]["state"] = "Released"
+        self.assertEqual(self._statuses(), {"P1-A": "Replaced", "P1-B": "Not confirmed"})
+
+    def test_a_confirmed_share_stays_confirmed_after_the_part_is_replaced(self):
+        self.assertEqual(self._statuses(), {"P1-A": "Confirmed"})
+
+    def test_an_outdated_share_says_whether_the_current_revision_has_a_file(self):
+        row, = self.api.get_outdated_shares()
+        self.assertFalse(row["has_file"])
+        self._link_drawing()
+        self.frappe.tables["PLM Document"][0]["state"] = "Released"
+        self.frappe.tables["User"].append({"name": "s@example.com", "enabled": 1})
+        row, = self.api.get_outdated_shares()
+        self.assertTrue(row["has_file"])
+
+    def test_the_preview_says_whether_the_supplier_can_open_a_file(self):
+        self._link_drawing()
+        drawing = self.frappe.tables["PLM Document"][0]
+        drawing["state"] = "Released"
+        self.assertTrue(self.api.get_share_preview("P1-B")["has_file"])
+        drawing["file"] = "https://elsewhere.example/a.pdf"
+        self.assertFalse(self.api.get_share_preview("P1-B")["has_file"])
+
+    def test_suppliers_go_by_name_and_revisions_by_letter(self):
+        self.frappe.tables["User"][0]["full_name"] = "Sam Lee"
+        row, = self.api.get_outdated_shares()
+        self.assertEqual((row["supplier"], row["has"], row["current"]), ("Sam Lee", "A", "B"))
+        self.assertEqual(self.api.get_shares()[0]["supplier"], "Sam Lee")
+
+    def test_a_supplier_without_a_name_goes_by_address(self):
+        self.assertEqual(self.api.get_shares()[0]["supplier"], "s@example.com")
+
     def test_shares_a_released_revision_through_the_record_so_its_checks_run(self):
         self.assertEqual(self.api.share("P1-B", "s@example.com", "new holes"), {"share": "SHARE-1"})
         self.assertEqual(self.inserted, [

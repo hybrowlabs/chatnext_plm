@@ -7,7 +7,7 @@ from functools import cache
 
 import frappe
 
-from chatnext_plm.integration.service import resolve_component, takes_whole_numbers
+from chatnext_plm.integration.service import resolve_component, takes_whole_numbers, unit_conversion
 from chatnext_plm.logic import drift, sync
 from chatnext_plm.logic.bom_types import key
 
@@ -25,6 +25,7 @@ def find():
     tolerance = 0.5 * 10 ** -precision + 1e-9
     # Many BOMs use the same parts and units: look each one up once per run.
     resolve, whole_number = cache(resolve_component), cache(takes_whole_numbers)
+    conversion = cache(unit_conversion)
     for name in frappe.get_all(
             BOM, filters={"state": "Released", "sync_status": "Synced", "erpnext_bom": ["is", "set"]},
             pluck="name"):
@@ -46,6 +47,8 @@ def find():
         if any(d["field"] in flags for d in diffs) and not _is_latest(row.erpnext_bom):
             # A later BOM took over the flags.
             diffs = [d for d in diffs if d["field"] not in flags]
+        if not rev.get("adopted"):
+            diffs += drift.diff_conversions(actual["items"], conversion)
         if diffs:
             yield name, drift.summarize(diffs)
 
@@ -56,7 +59,7 @@ def _erp_bom(name):
     if not header or header.docstatus != 1:
         return None
     header["items"] = frappe.get_all(
-        "BOM Item", filters={"parent": name}, fields=["item_code", *drift.LINE_FIELDS])
+        "BOM Item", filters={"parent": name}, fields=["item_code", "conversion_factor", *drift.LINE_FIELDS])
     return header
 
 
