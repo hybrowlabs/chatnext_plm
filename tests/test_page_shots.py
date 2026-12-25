@@ -24,7 +24,7 @@ class TestPageShots(unittest.TestCase):
         self.assertEqual(missing, [])
 
     def test_a_page_is_opened_at_desktop_and_phone_width(self):
-        self.assertEqual([v["width"] for v in self.shots.WIDTHS.values()], [1280, 390])
+        self.assertEqual([v["width"] for v in self.shots.WIDTHS.values()], [1440, 390])
 
     def test_a_record_page_takes_the_first_record(self):
         found = list(self.shots.addresses(["/plm/part/:name", "/plm/admin"],
@@ -67,16 +67,43 @@ class TestPageShots(unittest.TestCase):
                             location={"url": "http://x:9000/socket.io/?EIO=4"})
         page = mock.Mock()
         page.on.side_effect = lambda event, handler: event == "console" and handler(message)
-        page.evaluate.return_value = {"overflow": 0, "hidden": 0, "text": "Parts"}
+        page.evaluate.side_effect = lambda script: (
+            {"overflow": 0, "hidden": 0, "text": "Parts"} if script == self.shots.MEASURE
+            else {"faults": ["raw date: 2026-12-24"], "tabs": ["Today"]})
         context = mock.Mock(**{"new_page.return_value": page})
-        self.assertEqual(self.shots.open_page(context, "u", self.shots.WIDTHS["phone"], "p.png"), [])
+        # The layout faults and tabs are passed on.
+        self.assertEqual(self.shots.open_page(context, "u", self.shots.WIDTHS["phone"], "p.png"),
+                         (["raw date: 2026-12-24"], ["Today"]))
         message.location = {"url": "http://x/api/method/gone"}
         self.assertIn("/api/method/gone",
-                      self.shots.open_page(context, "u", self.shots.WIDTHS["phone"], "p.png")[0])
+                      self.shots.open_page(context, "u", self.shots.WIDTHS["phone"], "p.png")[0][0])
 
-    def test_bench_check_takes_the_pictures_before_the_flows_change_the_records(self):
+    def test_the_bom_pages_open_a_part_that_has_one(self):
+        # A newest part without a BOM would show both pages empty.
+        asked = []
+        list(self.shots.addresses(["/plm/bom/:name", "/plm/compare/:name"],
+                                  lambda *args: asked.append(args)))
+        self.assertEqual(asked, [("PLM BOM", {}), ("PLM BOM", {"state": "Draft"})])
+        self.assertEqual(self.shots.FIELDS["PLM BOM"], "item_revision")
+
+    def test_a_page_without_a_record_fails_the_check(self):
+        context = mock.Mock()
+        context.request.get.return_value.json.return_value = {"data": []}
+        with mock.patch.object(self.shots, "routes", return_value=["/plm/request/:name"]), \
+                mock.patch.object(self.shots.capture, "sign_in", return_value=context), \
+                mock.patch.dict("os.environ", {"ADMIN_PASSWORD": "synthetic"}):
+            self.assertEqual(self.shots.every_page(None, "", ROOT),
+                             ["/plm/request/:name: the site has no record to open"])
+
+    def test_the_pictures_are_taken_between_making_the_records_and_changing_them(self):
         text = SCRIPT.read_text()
-        self.assertLess(text.index('scripts/page_shots.py'), text.index("bench_flows.setup"))
+        self.assertLess(text.index("bench_flows.setup"), text.index("scripts/page_shots.py"))
+        self.assertLess(text.index("scripts/page_shots.py"), text.index("scripts/flow_check.py"))
+
+    def test_the_role_homes_are_opened_once_their_users_exist(self):
+        text = SCRIPT.read_text()
+        self.assertLess(text.index("bench_flows.setup"), text.index("--roles"))
+        self.assertLess(text.index("--roles"), text.index("scripts/flow_check.py"))
 
 
 if __name__ == "__main__":

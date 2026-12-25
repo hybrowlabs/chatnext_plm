@@ -62,7 +62,7 @@ class TestApisSendWordedDates(FrappeTest):
 
     def test_upcoming_and_ready_changes(self):
         upcoming, = self.load("api.planner").get_upcoming_releases()
-        self.assertEqual(upcoming["effective"], "25 Jan 2001")
+        self.assertEqual(upcoming["landed"], "25 Jan 2001")
         ready, = self.load("api.manager").get_today()["ready"]
         self.assertEqual(ready["effective"], "25 Jan 2001")
 

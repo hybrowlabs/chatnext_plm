@@ -272,7 +272,9 @@ class TestPlannerApi(FrappeTest):
             {"name": "undated", "state": "Approved", "effective_date": None},
             {"name": "done", "state": "Released", "effective_date": "2026-01-01"},
             {"name": "draft", "state": "Draft", "effective_date": "2026-01-01"}]
-        self.assertEqual([e.name for e in self.api.get_upcoming_releases()], ["soon", "late"])
+        found = self.api.get_upcoming_releases()
+        self.assertEqual([(e.name, e.lands_on) for e in found],
+                         [("soon", "2026-02-01"), ("late", "2026-03-01")])
         self.frappe.roles = ["PLM Viewer"]
         with self.assertRaises(self.frappe.PermissionError):
             self.api.get_upcoming_releases()
