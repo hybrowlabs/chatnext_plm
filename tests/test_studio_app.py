@@ -219,6 +219,10 @@ class TestStudioApp(unittest.TestCase):
                     styles = name["baseStyles"]
                     self.assertEqual((styles["color"], styles.get("fontWeight")),
                                      ("var(--ink-gray-8)", "500"), page["page_name"])
+                else:  # a name that is a link; the component already gives it the ink colour
+                    styles = name["baseStyles"]
+                    self.assertEqual((styles.get("fontSize"), styles.get("fontWeight")),
+                                     ("13px", "500"), page["page_name"])
         self.assertGreater(found, 20)
 
     def test_a_state_has_one_colour_on_every_page(self):
