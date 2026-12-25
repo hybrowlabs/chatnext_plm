@@ -36,7 +36,7 @@ Sources used:
 ## F6 Document control
 
 **Behaviour.** A user uploads a drawing or spec as a PLM Document and links it to a revision. "Check out" locks it so others see who holds it; "Check in" uploads a new file, bumps the version and keeps the old file in a version list. Controlled documents keep a full version history.
-**Acceptance.** Only the holder can check in; a manager can force a check-in; all versions downloadable; released documents are read-only.
+**Acceptance.** Only the holder can check in; a manager can force a check-in; the current version downloadable by everyone who can read the document, earlier ones by those who can change it; released documents are read-only.
 
 ## F7 Impact analysis
 

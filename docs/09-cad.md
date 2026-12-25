@@ -24,6 +24,7 @@ CAD files are checked in to a PLM Document like any other file.
   triangles, which is all of a small model) is not logged. Downloading the attachment itself from the desk's
   file list goes through Frappe's own file handling and is not logged.
   Read access on the document is required; earlier versions also need write access.
+  The same rule holds when the file is opened by its address (private files only).
 - A file is parsed only if it is attached to the document, was uploaded by the
   person who checked it in, or the caller can read it.
 - Limits: the size set in PLM Settings per file and 1,000,000 triangles or lines; the preview samples
