@@ -83,16 +83,16 @@ def _supplier_part():
         "This part is no longer shared with you", extra=("part",), note=REPLACED)
 
 
-def _table(source, title, items, columns, empty, opens=None, grow=False):
+def _table(source, title, items, columns, empty, opens=None):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
     A cell is (kind, value, argument, visibility): text, strong (what to read first), link (argument: script) or
     badge (argument: theme). opens is the script a click on the row runs; such a
-    row holds no link cell of its own. grow lets a row get taller when its cells wrap.
+    row holds no link cell of its own.
     A caller may add picked, the condition under which a row is drawn as selected.
     """
     return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty,
-                opens=opens, grow=grow)
+                opens=opens)
 
 
 def _cell(kind, value, argument=None, condition=None):
@@ -212,12 +212,12 @@ def _document_table():
          ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Checked out by", "8rem", [_cell("text", "{{ dataItem.held_by }}")]),
          # shares the spare width with the name; where the actions do not fit, the row grows
-         ("", "minmax(0, 1fr)", [
+         ("", "minmax(7rem, 1fr)", [
              _cell("link", "Download", "window.open(dataItem.file, '_blank')", "dataItem.file"),
              _cell("link", "Open", _page_url("document", "dataItem.name"), "dataItem.can_open"),
              _cell("link", "Open in desk", _go("plm-document", "name"),
                    "dataItem.can_edit_on_desk")])],
-        "No document to show", grow=True)
+        "No document to show")
 
 
 def _card(title, source, value):
@@ -723,6 +723,8 @@ RELEASE = _confirm(
     "call('frappe.model.workflow.apply_workflow', "
     "{doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'})"
     ".then(() => { toast.success('Released'); preview.reload(); counts.reload() })")
+ASK_PLANNERS = _call("manager.ask_planners", "{eco: route.params.name}",
+                     "The planner has been asked", ("preview",))
 CHECK_NAME = ("{{ dataItem.check === 'approvals' ? 'Approvals complete' : "
               "dataItem.check === 'impact' ? 'Impact analysed' : 'Stock decision' }}")
 REASSIGN = _call("manager.reassign_approver",
@@ -1166,7 +1168,7 @@ class _Page:
              ("Documents", "minmax(0, 1fr)", [_cell(
                  "text", "{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join(', ') }}",
                  condition="dataItem.documents?.length > 0")])],
-            "No item is affected", grow=True,
+            "No item is affected",
             opens="if (dataItem.item_revision_to) { %s }" % _open_part("item_revision_to")))
         table = _table(
             "review", "BOM changes, quantity per unit made",
@@ -1181,7 +1183,7 @@ class _Page:
                                      "dataItem.status === 'Removed' ? 'red' : "
                                      "dataItem.status === 'Added' ? 'green' : 'amber' }}")]),
              ("Also", "minmax(0, 1fr)", [_cell("text", "{{ dataItem.detail }}")])],
-            "No line to show", grow=True)
+            "No line to show")
         lines = self.listing(dict(table, key="key"))
         lines["children"].insert(1, self.tabs("show", CHANGE_FILTERS))  # under the heading
         lines["visibilityCondition"] = "review.data?.bom_rows?.length"
@@ -1194,7 +1196,7 @@ class _Page:
                  "badge", "{{ dataItem.decision }}",
                  "{{ dataItem.decision === 'Approved' ? 'green' : "
                  "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")])],
-            "No approval was asked for", grow=True), padding="8px"))
+            "No approval was asked for"), padding="8px"))
         comment = self.block(
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}},
@@ -1217,7 +1219,7 @@ class _Page:
                  _cell("text", "{{ dataItem.%s.note }}" % field, condition="dataItem.%s.note" % field)])
                for label, field in (("In stock", "stock"), ("Work orders", "work"),
                                     ("Purchases", "purchase"), ("Sales", "sales"))]],
-            "No item in stock or on order", grow=True)
+            "No item in stock or on order")
         text = lambda value, condition: self.text(
             value, "text-sm", MUTED, styles={"whiteSpace": "pre-line"}, visibilityCondition=condition)
         return self.box([
@@ -1653,17 +1655,12 @@ class _Page:
             parts = [*self.section_actions(tab), *parts]
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
         model = self.model("part.data?.documents || []")
-        main = self.box([head, model, self.tabs("tab", PART_TABS), *sections], gap="24px",
-                        flex="1 1 0", minWidth="0px")
+        main = [head, model, self.tabs("tab", PART_TABS), *sections]
         next_up = self.block("Alert", {"title": "Next step: {{ part.data?.next_step }}",
                                        "theme": "amber"},
                              visibilityCondition="part.data?.next_step")
-        side = self.box([next_up, self.part_moves(), self.listing(_part_history())], gap="24px",
-                        width="320px", flexShrink=0,
-                        extra={"mobileStyles": {"width": "100%"}})
-        columns = self.box([main, side], direction="row", gap="28px", alignItems="flex-start",
-                           extra={"mobileStyles": {"flexDirection": "column"}})
-        return [failed, columns]
+        side = [next_up, self.part_moves(), self.listing(_part_history())]
+        return [failed, self.split(main, side)]
 
     def compare_body(self):
         failed = self.load_error(
@@ -1705,7 +1702,12 @@ class _Page:
 
     def release_actions(self):
         # On phones the button is at the foot instead, see release_body.
-        return [self.release_button(mobileStyles={"display": "none"})]
+        return [self.ask_button(mobileStyles={"display": "none"}),
+                self.release_button(mobileStyles={"display": "none"})]
+
+    def ask_button(self, **extra):
+        return self.button("Ask planner first", "subtle", ASK_PLANNERS,
+                           visibilityCondition="preview.data?.can_ask_planners", **extra)
 
     def release_body(self):
         head = self.text("{{ preview.data?.title }} · {{ preview.data?.state }}", "text-lg",
@@ -1743,17 +1745,20 @@ class _Page:
             "preview", "Checks", "preview.data?.checks",
             [("Check", "12rem", [
                 _cell("text", CHECK_NAME),
-                _cell("text", "Not decided for every item",
+                _cell("text", "{{ dataItem.asked ? 'The planner has been asked' : "
+                              "'Not decided for every item' }}",
                       condition="dataItem.check === 'stock_decision' && !dataItem.ok")]),
              ("Result", "5rem", [_cell("badge", "{{ dataItem.ok ? 'OK' : 'Open' }}",
                                        "{{ dataItem.ok ? 'green' : 'amber' }}")])],
-            "No checks", grow=True), key="check", lines=True, padding="8px"))
+            "No checks"), key="check", lines=True, padding="8px"))
         steps = self.status_steps("preview.data?.state", "preview.data")
         # Above the tab bar, with room under the checks so the last one can be scrolled to.
         full = self.release_button()
-        full["baseStyles"] = {"width": "100%"}
+        full["baseStyles"] = {"flex": "1 1 0"}
+        ask = self.ask_button()
+        ask["baseStyles"] = {"flex": "1 1 0"}
         foot = self.box(
-            [full], extra={"visibilityCondition": full["visibilityCondition"],
+            [ask, full], direction="row", extra={"visibilityCondition": full["visibilityCondition"],
                            "mobileStyles": {"display": "flex", "position": "fixed",
                                             "bottom": "56px", "left": "0px", "zIndex": 9}},
             display="none", width="100%", padding="8px 12px", borderStyle="solid",
@@ -1897,9 +1902,9 @@ class _Page:
             return self.block("Badge", {"label": value, "theme": argument, "variant": "subtle"},
                               **extra)
         if kind == "link":
-            # A long name is cut short instead of running over the next column.
-            return self.button(value, "ghost", argument, size="sm",
-                               baseStyles={"maxWidth": "100%"}, **extra)
+            # A long name is cut short instead of running over the next column; an action is not.
+            styles = {"baseStyles": {"maxWidth": "100%"}} if "{{" in value else {}
+            return self.button(value, "ghost", argument, size="sm", **styles, **extra)
         if kind == "strong":
             return self.text(value, "text-sm", INK, styles={"fontWeight": "500"}, **extra)
         return self.text(value, "text-sm", MUTED, **extra)
@@ -1925,8 +1930,8 @@ class _Page:
         cells = [self.list_cell(i, *column, named=named) for i, column in enumerate(spec["columns"])]
         row = self.block(
             "ListRow", {"value": "{{ value }}"},
-            {"padding": spec.get("padding", "0px 8px"), "minHeight": "40px",
-             **({"height": "auto"} if spec.get("grow") else {}),
+            {"padding": spec.get("padding", "4px 8px"), "minHeight": "40px",
+             "height": "auto",  # a long name wraps, and the row grows with it
              **({"backgroundColor": "{{ %s ? 'var(--surface-blue-1)' : '' }}" % spec["picked"]}
                 if spec.get("picked") else {})},
             children=cells, mobileStyles=phone)
@@ -2397,7 +2402,7 @@ def _notifications_record():
         [("Message", "24rem", [_cell("text", "{{ dataItem.text }}")]),
          ("When", "8rem", [_cell("text", "{{ dataItem.when }}")]),
          ("", "5rem", [_cell("badge", "New", "blue", "dataItem.unread")])],
-        "No notifications yet", grow=True,
+        "No notifications yet",
         opens=read % ", {name: item.name}" + ".finally(() => { if (item.route) "
               "{ window.location.assign(item.route) } else { messages.reload()%s } })" % _refresh(()))
     done = page.button(
