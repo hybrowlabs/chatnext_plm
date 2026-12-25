@@ -94,12 +94,12 @@ if [ "${BROWSER_CHECKS:-}" = 1 ]; then
         ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/capture_screens.py \
             "http://127.0.0.1:$PORT" "$SCREENSHOTS_DIR"
     fi
-    PAGE_SHOTS_DIR=${PAGE_SHOTS_DIR:-$(mktemp -d)}
-    ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/page_shots.py \
-        "http://127.0.0.1:$PORT" "$PAGE_SHOTS_DIR"
     FLOW_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
     export FLOW_PASSWORD
     site execute chatnext_plm.bench_flows.setup
+    PAGE_SHOTS_DIR=${PAGE_SHOTS_DIR:-$(mktemp -d)}
+    ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/page_shots.py \
+        "http://127.0.0.1:$PORT" "$PAGE_SHOTS_DIR"
     "$BROWSER_PYTHON" apps/chatnext_plm/scripts/page_shots.py "http://127.0.0.1:$PORT" \
         "$PAGE_SHOTS_DIR" --roles
     bench worker --queue default --burst
