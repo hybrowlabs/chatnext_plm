@@ -52,8 +52,8 @@ The page `/plm/setup` has five steps. Only a PLM Administrator or a System Manag
    press **Add a person** for the next one, then press **Invite and continue**. A warning shows which role the team
    still lacks. Someone who already is a user only gets the role. A person who cannot be added stays in the list with
    the reason. Only a System Manager can do this step. Without an outgoing email account the users are created, but
-   they get no invitation.
-5. **Finish** shows what is done and what is not.
+   they get no invitation. **Open the user list** leads to the place where you set their passwords.
+5. **Finish** shows what is done and what is not. Without an outgoing email account it repeats the button.
 
 You can skip a step and open it again from the numbered row. The page remembers the step for all administrators.
 
