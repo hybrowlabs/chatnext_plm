@@ -21,7 +21,7 @@ VIEWER = "gate-screenshots@example.com"
 ENGINEER = "gate-screenshots-engineer@example.com"
 MODEL = "Demo box"
 # Records of demo/synthetic.py: an assembly, its next revision and the change between them.
-RELEASED, DRAFT, CHANGE = "PN-0001-B", "PN-0001-C", "Update PN-0001 to rev C"
+RELEASED, DRAFT, CHANGE = "SAMPLE-0001-B", "SAMPLE-0001-C", "Update SAMPLE-0001 to rev C"
 
 
 def read_only(page, base, out):
@@ -46,7 +46,7 @@ def open_screen(page, address, shows, model=False):
 
 
 def part(page, base, out):
-    open_screen(page, base + "/plm/part/" + RELEASED, "PN-0001", model=True)
+    open_screen(page, base + "/plm/part/" + RELEASED, "SAMPLE-0001", model=True)
     page.screenshot(path=str(out / "part.png"))
 
 
