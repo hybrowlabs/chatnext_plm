@@ -123,6 +123,7 @@ def _notify_owner(plm_bom, message):
     from chatnext_plm.chatnext_plm import notifications
 
     # A missing mail setup must not block, or interrupt, the cancellation in ERPNext.
-    notifications._send(recipients=[owner], subject="%s: %s" % (plm_bom, message),
+    notifications._send(recipients=notifications.user_or_managers(owner),
+                        subject="%s: %s" % (plm_bom, message),
                         message=notifications.linked(message, "PLM BOM", plm_bom),
                         reference_doctype="PLM BOM", reference_name=plm_bom)
