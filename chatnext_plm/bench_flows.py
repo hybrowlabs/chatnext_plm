@@ -31,6 +31,7 @@ def setup():
     _throwaway_only()
     for who, role in USERS.items():
         _user(who, role)
+    _part("Gate draft part")  # on no change order, so page_shots.py can open the form for one
     shared = _release_part(_part("Gate shared part"))
     _release_part(_part("Gate hidden part"))
     frappe.get_doc({"doctype": "PLM Supplier Share", "item_revision": shared.name,

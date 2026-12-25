@@ -83,8 +83,17 @@ class TestPageShots(unittest.TestCase):
         asked = []
         list(self.shots.addresses(["/plm/bom/:name", "/plm/compare/:name"],
                                   lambda *args: asked.append(args)))
-        self.assertEqual(asked, [("PLM BOM", {}), ("PLM BOM", {"state": "Draft"})])
+        # The page of a Released BOM has no edit buttons.
+        self.assertEqual(asked, [("PLM BOM", {"state": "Draft"})] * 2)
         self.assertEqual(self.shots.FIELDS["PLM BOM"], "item_revision")
+
+    def test_the_raise_change_page_opens_a_draft_on_no_change_order(self):
+        # Any other part shows a refusal and not the form. The later revisions are on change
+        # orders; bench_flows.setup makes a first revision that is on none.
+        asked = []
+        list(self.shots.addresses(["/plm/new-change/:name"], lambda *args: asked.append(args)))
+        self.assertEqual(asked, [("PLM Item Revision", {
+            "state": "Draft", "previous_revision": ["is", "not set"]})])
 
     def test_a_page_without_a_record_fails_the_check(self):
         context = mock.Mock()

@@ -35,7 +35,8 @@ RECORDS = {
 #: Which of them a page is for, when not all. The states are persona.ECO_OPEN_STATES; this
 #: script cannot import the app.
 FILTERS = {"impact": {"state": ["in", ["Submitted", "In Approval", "Approved"]]},
-           "compare": {"state": "Draft"}}
+           "compare": {"state": "Draft"}, "bom": {"state": "Draft"},
+           "new-change": {"state": "Draft", "previous_revision": ["is", "not set"]}}
 #: The field that holds a page's `:name`, when it is not the record's own name.
 FIELDS = {"PLM BOM": "item_revision"}
 
