@@ -244,6 +244,8 @@ def _call(method, args, done, reload):
 
 
 QUEUE = ("waiting", "oldest", "queue")
+LIST_ERROR = "Could not load this list"
+LISTS_ERROR = "Could not load these lists"
 # Studio applies mobileStyles below this width.
 PHONE_WIDTH = 576
 CLOSE = "; picked.value = ''; comment.value = ''"
@@ -911,6 +913,11 @@ class _Page:
             "Button", {"label": label, "variant": variant, "size": size},
             componentEvents=self.on_click(script), **extra)
 
+    def reject_button(self, script, label="Reject", **extra):
+        button = self.button(label, "subtle", script, **extra)
+        button["componentProps"]["theme"] = "red"
+        return button
+
     def on_click(self, script):
         return {"click": {"action": "Run Script", "event": "click", "script": script}}
 
@@ -1081,16 +1088,14 @@ class _Page:
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}}, {"width": "100%"})
         buttons = self.box([self.button("Approve", "solid", approve),
-                            self.button("Reject", "subtle", reject)],
+                            self.reject_button(reject)],
                            direction="row", flexWrap="wrap")
         return [comment, buttons]
 
     def review_actions(self):
-        return [self.button(label, variant, script,
-                            visibilityCondition="review.data?.can_decide")
-                for label, variant, script in (
-                    ("Reject", "subtle", _reject_or_ask(self.review_decision("Rejected"))),
-                    ("Approve", "solid", self.review_decision("Approved")))]
+        mine = {"visibilityCondition": "review.data?.can_decide"}
+        return [self.reject_button(_reject_or_ask(self.review_decision("Rejected")), **mine),
+                self.button("Approve", "solid", self.review_decision("Approved"), **mine)]
 
     def review_decision(self, value):
         close = "; comment.value = ''; asking.value = false"
@@ -1102,9 +1107,8 @@ class _Page:
                          "modelValue": {"$type": "variable", "name": "comment"}}, {"width": "100%"})
         buttons = self.box(
             [self.button("Keep reviewing", "subtle", "asking.value = false"),
-             self.button("Reject change", "subtle", _reject(self.review_decision("Rejected")))],
+             self.reject_button(_reject(self.review_decision("Rejected")), "Reject change")],
             direction="row", justifyContent="flex-end", flexWrap="wrap")
-        buttons["children"][1]["componentProps"]["theme"] = "red"
         return self.block(
             "Dialog", {"modelValue": {"$type": "variable", "name": "asking"},
                        "title": "Reject {{ route.params.name }}"},
@@ -1125,11 +1129,8 @@ class _Page:
             return self.box([self.text(label, "text-sm", FAINT), self.text(value, "text-base", INK)],
                             gap="2px", width="auto")
 
-        failed = self.box([
-            fact("Could not load this change. It may not exist, or you may not see it.",
-                 "review.error", color="var(--ink-red-5)"),
-            self.button("Try again", "outline", "review.reload()"),
-        ], extra={"visibilityCondition": "review.error"})
+        failed = self.load_error(
+            "review", "Could not load this change. It may not exist, or you may not see it.")
         head = self.box([
             self.box([
                 self.text("{{ review.data?.eco?.title }}", "text-xl", styles={"fontWeight": "600"}),
@@ -1220,9 +1221,19 @@ class _Page:
                      extra={"visibilityCondition": "%s && !%s?.length" % (summary, rows)}),
         ], extra={"visibilityCondition": summary})
 
-    def alert(self, title, theme, condition, actions=()):
+    def alert(self, message, theme, condition, actions=()):
+        """An Alert whose first sentence is the title and the rest the description.
+
+        A description stacks the Alert, so a phone wraps the text instead of cutting it.
+        """
+        title, _, description = message.partition(". ")
+        props = {"title": title}
+        if theme:
+            props["theme"] = theme
+        if description:
+            props["description"] = description
         slots = {"actions": {"slotName": "actions", "slotContent": list(actions)}} if actions else {}
-        return self.block("Alert", {"title": title, "theme": theme}, {"width": "100%"},
+        return self.block("Alert", props, {"width": "100%"},
                           componentSlots=slots, visibilityCondition=condition)
 
     def load_error(self, source, message):
@@ -1236,9 +1247,8 @@ class _Page:
         home = self.button("Go to my home page", "outline", "window.location.assign('/')")
         failed = self.load_error("options", "Could not load the form.")
         failed["visibilityCondition"] = "options.error && !(%s)" % refused
-        denied = self.alert("You do not have access to this page.", "red", refused, [home])
-        # A description stacks the Alert, so a phone wraps the title instead of cutting it.
-        denied["componentProps"]["description"] = "Ask your administrator if you need it."
+        denied = self.alert("You do not have access to this page. "
+                            "Ask your administrator if you need it.", "red", refused, [home])
         return [denied, failed]
 
     def field(self, component, variable, **props):
@@ -1268,13 +1278,13 @@ class _Page:
             self.field("TextInput", "effective_date", label="Effective date (optional)",
                        type="date", size="lg"),
         ], gap="16px", extra={"visibilityCondition": "options.data?.can_raise"})
-        untyped = self.block("Alert", {"title": "No change type exists. Ask a PLM Manager to add one.",
-                                       "theme": "amber"},
-                             visibilityCondition="options.data?.can_raise && !options.data.types.length")
+        untyped = self.alert("No change type exists. Ask a PLM Manager to add one.", "amber",
+                             "options.data?.can_raise && !options.data.types.length")
         already = self.box([
             self.text("This revision is already on {{ options.data?.open_change }}."),
             self.button("Open that change", "solid",
-                        _page_url("change", "options.data.open_change")),
+                        _page_url("change", "options.data.open_change"),
+                        baseStyles={"alignSelf": "flex-start"}, mobileStyles={"alignSelf": "stretch"}),
         ], extra={"visibilityCondition": "options.data?.open_change"})
         frozen = self.text(
             "Only a Draft revision can be raised for change.", color=MUTED,
@@ -1307,9 +1317,9 @@ class _Page:
         head = self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
                          " · {{ part.data?.part?.title }}", "text-lg",
                          visibilityCondition="part.data?.part")
-        locked = self.block("Alert", {
-            "title": "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it."},
-            visibilityCondition="bom.data?.state && bom.data.state !== 'Draft'")
+        locked = self.alert(
+            "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it.", None,
+            "bom.data?.state && bom.data.state !== 'Draft'")
         quantity = self.box([
             self.field("TextInput", "line_qty", label="New quantity", type="number", size="lg"),
             self.box([self.button("Save quantity", "solid", SET_QUANTITY,
@@ -1448,7 +1458,10 @@ class _Page:
             "change", "Could not load this change. It may not exist, or you may not see it.")
         head = self.box([
             fact("{{ change.data?.eco?.title }}", "change.data", "text-lg", INK),
-            fact("{{ change.data?.eco?.eco_type }} · {{ change.data?.eco?.state }}", "change.data"),
+            # The steps below show the state, but a rejected or cancelled change has none.
+            fact("{{ change.data?.eco?.eco_type }}"
+                 "{{ ['Rejected', 'Cancelled'].includes(change.data?.eco?.state) "
+                 "? ' · ' + change.data.eco.state : '' }}", "change.data"),
             fact("Effective {{ change.data?.eco?.effective }}",
                  "change.data?.eco?.effective_date"),
         ], gap="4px")
@@ -1457,9 +1470,7 @@ class _Page:
         waiting = self.block("Alert", {
             "title": "Waiting for approvals: {{ %s }}" % pending, "theme": "amber"},
             visibilityCondition="change.data?.eco?.state === 'In Approval' && %s" % pending)
-        rejected = self.block("Alert", {"title": "Rejected. {{ change.data?.rejection }}",
-                                        "theme": "red"},
-                              visibilityCondition="change.data?.rejection")
+        rejected = self.alert("Rejected. {{ change.data?.rejection }}", "red", "change.data?.rejection")
         why = self.box([
             fact("{{ change.data?.eco?.reason }}", "change.data?.eco?.reason", "text-base", INK),
         ], gap="4px")
@@ -1482,8 +1493,6 @@ class _Page:
                  "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")]),
              ("Comment", "16rem", [_cell("text", "{{ dataItem.comment }}")])],
             "Not submitted yet"))
-        for listing in (items, approvals):  # one message is enough when the change does not load
-            listing["visibilityCondition"] = "!change.error"
         return [failed, head, steps, waiting, rejected, why, impact, items, approvals]
 
     def request_body(self):
@@ -1513,10 +1522,11 @@ class _Page:
                                  ("Proposed solution", "proposed_solution"))]
         change = self.button("Open the change order", "outline",
                              _page_url("change", "request.data.linked_eco"),
+                             baseStyles={"alignSelf": "flex-start"},
                              visibilityCondition="request.data?.linked_eco")
         reject = self.box([
             self.field("Textarea", "reason", label="Reason for rejection"),
-            self.box([self.button("Reject", "subtle", REJECT_REQUEST)], direction="row"),
+            self.box([self.reject_button(REJECT_REQUEST)], direction="row"),
         ], extra={"visibilityCondition": _can("Reject")})
         return [failed, head, *sections, change, reject]
 
@@ -1645,9 +1655,7 @@ class _Page:
             sections.append(self.box(parts, extra={"visibilityCondition": "tab === '%s'" % tab}))
         model = self.model("part.data?.documents || []")
         main = [head, model, self.tabs("tab", PART_TABS), *sections]
-        next_up = self.block("Alert", {"title": "Next step: {{ part.data?.next_step }}",
-                                       "theme": "amber"},
-                             visibilityCondition="part.data?.next_step")
+        next_up = self.alert("Next step. {{ part.data?.next_step }}", "amber", "part.data?.next_step")
         side = [next_up, self.part_moves(), self.listing(_part_history())]
         return [failed, self.split(main, side)]
 
@@ -1941,6 +1949,9 @@ class _Page:
     def list_cell(self, index, label, width, cells, named=False):
         parts = [self.cell(*cell) for cell in cells]
         if not index:
+            for part in parts:
+                if part["componentName"] == "Button":  # its padding would indent the name
+                    part.setdefault("baseStyles", {})["marginLeft"] = "-8px"
             parts = self.box(parts, gap="2px", alignItems="flex-start", minWidth="0px")
             return self.block("ListCell", children=[parts],
                               mobileStyles={"flex": "0 0 100%", "width": "100%"})
@@ -2034,7 +2045,7 @@ class _Page:
     def list_error(self, source):
         retry = self.button("Try again", "outline", "%s.reload()" % source)
         return self.block(
-            "Alert", {"title": "Could not load this list. Reload the page to try again.",
+            "Alert", {"title": LIST_ERROR,
                       "theme": "red", "dismissible": False},
             componentSlots={"actions": {"slotName": "actions", "slotContent": [retry]}},
             visibilityCondition="%s.error" % source)
@@ -2478,7 +2489,43 @@ def _manager_record(key, spec):
                    spec["resources"], spec.get("variables", []))
 
 
+def _inside(block):
+    """The blocks directly under a block, those in its slots included."""
+    slots = (block.get("componentSlots") or {}).values()
+    return [*block.get("children", []),
+            *(b for slot in slots for b in slot["slotContent"] if isinstance(b, dict))]
+
+
+def _one_alert_each(block, shown, conditions=frozenset()):
+    """Leave out an alert that would only repeat one already shown for the same request.
+
+    `shown` collects (request error, conditions around the alert, alert) in page order. A list
+    that loses its alert hides while its data is missing, so no bare heading stays behind.
+    """
+    condition = block.get("visibilityCondition")
+    around = conditions | {condition} if condition else conditions
+    for child in _inside(block):
+        error = child.get("visibilityCondition") or ""
+        if child["componentName"] != "Alert" or not error.endswith(".error"):
+            _one_alert_each(child, shown, around)
+            continue
+        first = next((alert for source, wider, alert in shown
+                      if source == error and wider <= around), None)
+        if not first:
+            shown.append((error, around, child))
+            continue
+        block["children"].remove(child)
+        if first["componentProps"]["title"] == LIST_ERROR:
+            first["componentProps"]["title"] = LISTS_ERROR
+        data = error[:-len("error")] + "data"
+        if condition and condition.startswith(data):
+            continue  # hidden without data already
+        loaded = "!(%s && !%s)" % (error, data)
+        block["visibilityCondition"] = "(%s) && %s" % (condition, loaded) if condition else loaded
+
+
 def _record(title, page_name, route, tree, resources, variables):
+    _one_alert_each(tree, [])
     return {
         "doctype": "Studio Page",
         "name": title.replace(" ", "_").replace("-", "_").lower(),

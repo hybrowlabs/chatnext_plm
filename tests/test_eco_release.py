@@ -43,6 +43,15 @@ class TestPlanRelease(unittest.TestCase):
         r2 = revs(**{"P1-A": "Released", "P2-B": "Draft"})
         self.assertTrue(plan_release("E", [{"item_revision_from": "P1-A", "item_revision_to": "P2-B"}], r2, {})["errors"])
 
+    def test_the_replaced_revision_must_exist_be_released_and_be_of_the_same_part(self):
+        r = revs(**{"P1-A": "Draft", "P1-B": "Draft", "P2-A": "Released"})
+        for source, reason in (("P1-Z", "does not exist"), ("P1-A", "only a Released revision"),
+                               ("P2-A", "different parts")):
+            with self.subTest(source=source):
+                row = {"item_revision_from": source, "item_revision_to": "P1-B"}
+                error, = plan_release("E", [row], r, {})["errors"]
+                self.assertIn(reason, error)
+
     def test_idempotent_rerun(self):
         r = revs(**{"P1-A": "Obsolete", "P1-B": "Released"})
         r["P1-B"]["eco"] = "ECO-1"

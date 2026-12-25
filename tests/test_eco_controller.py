@@ -152,6 +152,13 @@ class TestECOGuards(unittest.TestCase):
         self.assertEqual(self._decide(two, "Approved")["state"], "In Approval")
         self.assertFalse(self.frappe.flags.get("plm_approvals_by_server"))
 
+    def test_a_decision_needs_an_eco_in_approval(self):
+        for state in ("Submitted", "Approved", "Released"):
+            doc = self._eco(state)
+            with self.assertRaisesRegex(_Throw, "not in approval"):
+                self._decide(doc, "Rejected", "no")
+            self.assertEqual((doc.state, doc.approvals[0].decision), (state, "Pending"))
+
     def test_the_workflow_cannot_reject_without_a_reason(self):
         self.frappe.get_roles = lambda user=None: ["PLM Approver"]
         for comment in (None, "  "):
