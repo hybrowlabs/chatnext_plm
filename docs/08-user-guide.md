@@ -243,7 +243,8 @@ stock and the open Work Orders of the old part.
 
 Both pages can also show a Gantt chart or a calendar.
 
-To see Work Orders, you also need an ERPNext role that can read them, such as Manufacturing User.
+To see Work Orders, you also need an ERPNext role that can read them, such as Manufacturing User. Without
+it, **Orders on a replaced BOM** on your home shows a dash.
 
 ### PLM Document Controller
 

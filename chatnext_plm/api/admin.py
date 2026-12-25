@@ -58,7 +58,7 @@ def get_sync_log():
     return rows
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def retry_sync(doctype, name):
     """Same rules as the form action, attempts reset, run in the background."""
     require_roles(*ROLES)

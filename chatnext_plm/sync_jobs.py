@@ -113,7 +113,7 @@ def retry_due_syncs():
 			run_one(doctype, rec["name"])
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def retry_sync(doctype, name):
 	"""Manager action: queue a failed or never-synced release and run it in the background."""
 	if doctype not in SYNCED_DOCTYPES:

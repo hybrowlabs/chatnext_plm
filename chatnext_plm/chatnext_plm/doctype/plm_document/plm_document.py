@@ -86,7 +86,7 @@ class PLMDocument(Document):
         self.flags.plm_internal = True
         self.save()
 
-    @frappe.whitelist()
+    @frappe.whitelist(methods=["POST"])
     def check_out(self):
         self._load_stored()
         self.check_permission("write")
@@ -98,7 +98,7 @@ class PLMDocument(Document):
         self._save_internal()
         return self.checked_out_by
 
-    @frappe.whitelist()
+    @frappe.whitelist(methods=["POST"])
     def check_in(self, file_url=None, comment=None):
         self._load_stored()
         self.check_permission("write")
@@ -123,7 +123,7 @@ class PLMDocument(Document):
         tell_holder(self.name, self.get("title"), previous)
         return row["version"]
 
-    @frappe.whitelist()
+    @frappe.whitelist(methods=["POST"])
     def undo_check_out(self):
         self._load_stored()
         self.check_permission("write")
@@ -138,7 +138,7 @@ class PLMDocument(Document):
         self._save_internal()
         tell_holder(self.name, self.get("title"), previous)
 
-    @frappe.whitelist()
+    @frappe.whitelist(methods=["POST"])
     def release(self):
         self._load_stored()
         self.check_permission("write")
@@ -156,7 +156,7 @@ class PLMDocument(Document):
             frappe.get_doc("PLM Document", self.supersedes).add_comment(
                 "Info", _("Superseded by {0}, now Released.").format(self.name))
 
-    @frappe.whitelist()
+    @frappe.whitelist(methods=["POST"])
     def revise(self):
         """Start a Draft successor of a Released document and return its name."""
         self._load_stored()  # its lock also holds off a second Revise
@@ -176,7 +176,7 @@ class PLMDocument(Document):
         doc.insert()
         return doc.name
 
-    @frappe.whitelist()
+    @frappe.whitelist(methods=["POST"])
     def make_obsolete(self):
         self._load_stored()
         self.check_permission("write")
