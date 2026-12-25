@@ -44,6 +44,14 @@ class TestSupersededComponents(FrappeTest):
                                    ("B2", "ASM-A", "Obsolete", ["P-A"]),
                                    ("B3", "OLD-A", "Released", ["P-A"])), [])
 
+    def test_a_component_the_caller_may_not_open_has_no_title(self):
+        self.hide("PLM Item Revision", "P-A", "P-B")
+        self.assertEqual(self.rows(("B1", "ASM-A", "Released", ["P-A", "GONE-A"])),
+                         [("B1", "GONE-A", None), ("B1", "P-A", "P-B")])
+        rows = self.load(REPORT).execute()[1]
+        self.assertEqual([(r["assembly_title"], r["component_title"]) for r in rows],
+                         [("ASM title", "GONE title"), ("ASM title", None)])
+
     def test_no_boms(self):
         self.assertEqual(self.rows(), [])
 
