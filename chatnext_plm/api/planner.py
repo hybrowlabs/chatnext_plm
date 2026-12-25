@@ -183,7 +183,7 @@ def get_old_bom_work_orders():
     return {"can_read_work_orders": True, "rows": rows}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def set_disposition(eco, row, disposition):
     """Planner may change only the stock disposition of an ECO line."""
     require_roles(*ROLES)

@@ -58,7 +58,7 @@ def _adopt(records, create, doctype, source):
     return refused
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def adopt_existing(dry_run=1, item_group=None, limit=500):
     """Preview (default) or perform adoption. PLM Manager / Administrator only."""
     if not ({MANAGER, ADMIN, "System Manager"} & set(frappe.get_roles())):

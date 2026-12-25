@@ -43,7 +43,7 @@ def get_stuck_ecos(min_days=AGING_DAYS):
     return ecos
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reassign_approver(eco, approval_row, user):
     """Point a Pending approval row at another user."""
     require_roles(*ROLES)
