@@ -866,6 +866,8 @@ DATE_VIEWS = ("Table", "Gantt", "Calendar")
 PHONE_COPY = "phone-copy"
 # The tab bar's height, and the room each page keeps free for it.
 PHONE_BAR = "56px"
+# Someone with a single page, such as a supplier, has nothing to switch between.
+HAS_TABS = "nav.error || (nav.fetched && nav.data?.length > 1)"
 LIBRARY_PAGES = ("plm-item-revision", "plm-eco", "plm-document")
 
 
@@ -992,7 +994,7 @@ class _Page:
                                   overflowY="hidden")
         return self.box(
             [tabs], extra={
-                "visibilityCondition": "nav.error || (nav.fetched && nav.data?.length > 1)",
+                "visibilityCondition": HAS_TABS,
                 "mobileStyles": {"display": "flex", "position": "fixed", "bottom": "0px",
                                  "left": "0px", "zIndex": 10, "height": PHONE_BAR,
                                  "boxSizing": "border-box"}},
@@ -2137,9 +2139,12 @@ class _Page:
         children = [
             self.sidebar(current),
             self.tab_bar(current),
-            # The room at the bottom keeps the phone's bar off the last card.
-            self.box(main, gap="0px", extra={"mobileStyles": {"paddingBottom": PHONE_BAR}},
+            self.box(main, gap="0px", extra={"blockName": "main"},
                      flex="1 1 0", minWidth="0px", height="100%", overflowY="auto"),
+            # Keeps the last card and the foot button above the phone's tab bar, while there is one.
+            self.phone_only(self.box([], extra={"blockName": "tab room",
+                                                "visibilityCondition": HAS_TABS},
+                                     height=PHONE_BAR, flexShrink=0)),
         ]
         return {
             "componentId": "root", "componentName": "div", "blockName": "body",

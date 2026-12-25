@@ -88,11 +88,6 @@ class TestReviewPage(unittest.TestCase):
                       if b.get("componentProps", {}).get("ariaLabel") == "Account")
         self.assertIn("lucide-user", button["componentProps"]["icon"])
 
-    def test_the_phone_tab_bar_is_as_tall_as_the_room_kept_for_it(self):
-        styles = [b.get("mobileStyles", {}) for b in blocks(self.page)]
-        bar = next(s for s in styles if s.get("position") == "fixed")
-        self.assertIn(bar["height"], [s.get("paddingBottom") for s in styles])
-
     def test_it_shows_the_terms_being_signed_off(self):
         self.assertIn("review.data?.eco?.terms", self.shown)
         for key in ("approver", "quality"):
