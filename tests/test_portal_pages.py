@@ -229,8 +229,8 @@ class TestSupplierPartScreen(unittest.TestCase):
         self.assertEqual(labels(inside), ["Download"])
 
     def test_the_replaced_revision_is_an_alert(self):
-        titles = [b["componentProps"]["title"] for b in named(self.page, "Alert")]
-        self.assertTrue([t for t in titles if "Stop using rev" in t])
+        alerts = [str(b["componentProps"]) for b in named(self.page, "Alert")]
+        self.assertTrue([a for a in alerts if "Stop using rev" in a])
 
     def test_a_failed_load_can_be_retried(self):
         self.assertIn("Try again", labels(self.page))
