@@ -354,6 +354,8 @@ RELEASE_DOCUMENT = _confirm(
     "'Release document'", "'Release ' + subject.data.title + '?'", "'Release'",
     "call('%sdoccontrol.release', {document: route.params.name})"
     ".then(() => window.location.assign('/%s/doccontrol'))" % (API, APP))
+NO_FILE_WARNING = (" + (%s ? '' : ' The supplier gets no file yet: this revision has no released "
+                   "document that suppliers may see.')")
 LINK_DOCUMENT = (
     "if (!item_revision.value) { toast.error('Choose a part') } else { %s }" % _confirm(
         "'Link document'", "'Link ' + subject.data.title + ' to ' + item_revision.value + '?'",
@@ -364,14 +366,17 @@ LINK_DOCUMENT = (
         % API))
 SHARE_CURRENT = _confirm(
     "'Share revision'",
-    "'Share ' + dataItem.current_revision + ' with ' + dataItem.user + '?'", "'Share'",
+    "'Share ' + dataItem.part_number + ' rev ' + dataItem.current + ' with ' + dataItem.supplier + "
+    "' (' + dataItem.user + ')?'" + NO_FILE_WARNING % "dataItem.has_file", "'Share'",
     "call('%sdoccontrol.share', {item_revision: dataItem.current_revision, user: dataItem.user})"
     ".then(() => { toast.success('Shared')%s })"
     % (API, _refresh(DOC_DATA)))
 SHARE_PART = (
     "if (!item_revision.value || !supplier.value) "
     "{ toast.error('Choose a part and a supplier') } else { %s }" % _confirm(
-        "'Share this revision'", "'Share this revision with ' + supplier.value + '?'", "'Share'",
+        "'Share this revision'", "'Share this revision with ' + supplier.value + '?'"
+        + NO_FILE_WARNING % ("(preview.data?.item_revision !== item_revision.value"  # not loaded yet
+                             " || preview.data.has_file)"), "'Share'",
         "call('%sdoccontrol.share', "
         "{item_revision: item_revision.value, user: supplier.value, notes: notes.value})"
         ".then(() => { toast.success('Shared'); supplier.value = ''; notes.value = ''; "
@@ -460,9 +465,9 @@ def _doccontrol_tables():
         "outdated", "Suppliers holding an older revision", "outdated.data",
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} · {{ dataItem.title }}",
                                   _open_part("current_revision"))]),
-         ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")]),
-         ("Has", "8rem", [_cell("text", "rev {{ dataItem.shared_revision }}")]),
-         ("Action", "11rem", [_cell("link", "Share rev {{ dataItem.current_revision }}",
+         ("Supplier", "14rem", [_cell("text", "{{ dataItem.supplier }}")]),
+         ("Has", "8rem", [_cell("text", "rev {{ dataItem.has }}")]),
+         ("Action", "11rem", [_cell("link", "Share rev {{ dataItem.current }}",
                                     SHARE_CURRENT)])],
         "Every supplier has the current revision")
     unlinked = _table(
@@ -2081,7 +2086,8 @@ class _Page:
             parts = self.box(parts, gap="2px", alignItems="flex-start", minWidth="0px")
             return self.block("ListCell", children=[parts],
                               mobileStyles={"flex": "0 0 100%", "width": "100%"})
-        if named or cells[0][0] != "badge":  # the header is hidden on phones
+        # The header is hidden on phones. A badge or an action explains itself there.
+        if named or (cells[0][0] != "badge" and label != "Action"):
             parts.insert(0, self.text(label, "text-sm", FAINT, styles={"display": "none"},
                                       mobileStyles={"display": "block"}))
             shown = _has_content(cells)
@@ -2414,11 +2420,12 @@ def _shares_record():
         "shares", "All shares", "shares.data",
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
                                   _go("plm-supplier-share", "name"))]),
-         ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")]),
+         ("Supplier", "14rem", [_cell("text", "{{ dataItem.supplier }}")]),
          ("Shared", "8rem", [_cell("text", "{{ dataItem.shared }}")]),
          ("State", "9rem", [_cell("badge",
-                                  "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
-                                  "{{ dataItem.acknowledged ? 'green' : 'amber' }}")])],
+                                  "{{ dataItem.status }}",
+                                  "{{ dataItem.status === 'Confirmed' ? 'green' : "
+                                  "dataItem.status === 'Not confirmed' ? 'amber' : 'gray' }}")])],
         "No part is shared with a supplier")
     blocks = page.shell("shares", "Shares", [page.listing(table)],
                         [page.button("Share a part", "solid", OPEN_SHARE)])
