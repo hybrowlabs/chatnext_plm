@@ -747,9 +747,9 @@
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-xl",
-              "text": "{{ documents.data?.length ?? 0 }}"
+              "text": "{{ waiting.data?.value ?? 0 }}"
              },
-             "visibilityCondition": "documents.fetched"
+             "visibilityCondition": "waiting.fetched"
             },
             {
              "baseStyles": {
@@ -896,7 +896,7 @@
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-lg",
-            "text": "To release"
+            "text": "To release{{ waiting.data?.value > documents.data?.length ? ', the first ' + documents.data.length + ' of ' + waiting.data.value : '' }}"
            }
           },
           {
@@ -1520,7 +1520,7 @@
                       "click": {
                        "action": "Run Script",
                        "event": "click",
-                       "script": "dialog.confirm({title: 'Share revision', message: 'Share ' + item.current_revision + ' with ' + item.user + '?', confirmLabel: 'Share', onConfirm: () => call('chatnext_plm.api.doccontrol.share', {item_revision: item.current_revision, user: item.user}).then(() => { toast.success('Shared'); stale.reload(); documents.reload(); outdated.reload(); unlinked.reload(); counts.reload() })})"
+                       "script": "dialog.confirm({title: 'Share revision', message: 'Share ' + item.current_revision + ' with ' + item.user + '?', confirmLabel: 'Share', onConfirm: () => call('chatnext_plm.api.doccontrol.share', {item_revision: item.current_revision, user: item.user}).then(() => { toast.success('Shared'); stale.reload(); waiting.reload(); documents.reload(); outdated.reload(); unlinked.reload(); counts.reload() })})"
                       }
                      },
                      "componentId": "Button-61",
@@ -2003,7 +2003,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:21.195085",
+ "modified": "2027-02-28 00:00:22.789879",
  "name": "document_controller_home",
  "page_name": "plm-doccontrol-home",
  "page_title": "Document controller home",
@@ -2025,6 +2025,16 @@
    "idx": 2,
    "method": "GET",
    "params": null,
+   "resource_name": "waiting",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.doccontrol.card_documents_to_release"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 3,
+   "method": "GET",
+   "params": null,
    "resource_name": "documents",
    "resource_type": "API Resource",
    "url": "chatnext_plm.api.doccontrol.get_documents_to_release"
@@ -2032,7 +2042,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 3,
+   "idx": 4,
    "method": "GET",
    "params": null,
    "resource_name": "outdated",
@@ -2042,7 +2052,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 4,
+   "idx": 5,
    "method": "GET",
    "params": null,
    "resource_name": "unlinked",
@@ -2052,7 +2062,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 5,
+   "idx": 6,
    "method": "GET",
    "params": null,
    "resource_name": "nav",
@@ -2062,7 +2072,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 6,
+   "idx": 7,
    "method": "GET",
    "params": null,
    "resource_name": "counts",
@@ -2072,7 +2082,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 7,
+   "idx": 8,
    "method": "GET",
    "params": null,
    "resource_name": "whoami",

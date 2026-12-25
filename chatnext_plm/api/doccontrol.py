@@ -2,13 +2,16 @@
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
 
-from chatnext_plm.api import supplier
+from chatnext_plm.api import common, supplier
 from chatnext_plm.api.guard import now, require_names, require_roles, today_date
 from chatnext_plm.chatnext_plm.notifications import tell_holder
 from chatnext_plm.logic import open_work, persona
 
 ROLES = ("PLM Document Controller",)
 STALE_DAYS = 7
+TO_RELEASE_SHOWN = 100
+UNLINKED_SHOWN = 50
+TO_RELEASE = {"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"]}
 
 
 def _held():
@@ -20,8 +23,9 @@ def _held():
 def get_checkouts():
     require_roles(*ROLES)
     rows = persona.aging(_held(), now(), 0, since_field="checked_out_on")
+    names = common._full_names([row["checked_out_by"] for row in rows])
     for row in rows:
-        row["holder"] = _full_name(row["checked_out_by"])
+        row["holder"] = names.get(row["checked_out_by"]) or row["checked_out_by"]
     return rows
 
 
@@ -31,10 +35,11 @@ def get_unlinked_documents():
     require_roles(*ROLES)
     linked = set(frappe.get_all("PLM Document Link", filters={"parenttype": "PLM Item Revision"},
                                 pluck="document"))
-    documents = frappe.get_list("PLM Document", filters={"state": ["!=", "Obsolete"]},
-                                fields=["name", "title", "doc_type", "state"],
-                                order_by="modified desc", limit_page_length=0)
-    return [d for d in documents if d["name"] not in linked][:50]
+    current = frappe.get_list("PLM Document", filters={"state": ["!=", "Obsolete"]},
+                              pluck="name", order_by="modified desc", limit_page_length=0)
+    unlinked = [name for name in current if name not in linked][:UNLINKED_SHOWN]
+    return frappe.get_list("PLM Document", filters={"name": ["in", unlinked or [""]]},
+                           fields=["name", "title", "doc_type", "state"], order_by="modified desc")
 
 
 @frappe.whitelist()
@@ -64,20 +69,29 @@ def card_stale_checkouts(filters=None):
 
 
 @frappe.whitelist()
+def card_documents_to_release(filters=None):
+    """How many documents wait for release, also those the list leaves out."""
+    require_roles(*ROLES)
+    waiting = frappe.get_list("PLM Document", filters=TO_RELEASE, pluck="name", limit_page_length=0)
+    return {"value": len(waiting), "fieldtype": "Int"}
+
+
+@frappe.whitelist()
 def get_documents_to_release():
-    """Drafts with a checked-in version that nobody holds, longest untouched first."""
+    """Drafts with a checked-in version that nobody holds: the 100 longest untouched ones."""
     require_roles(*ROLES)
     documents = frappe.get_list(
-        "PLM Document",
-        filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"]},
+        "PLM Document", filters=TO_RELEASE,
         fields=["name", "title", "doc_type", "state", "version", "file", "modified"],
-        order_by="modified asc", limit_page_length=0)
+        order_by="modified asc", limit=TO_RELEASE_SHOWN)
     names = [d["name"] for d in documents]
     parts, versions = _parts_of(names), _versions_of(names)
+    people = common._full_names([v["checked_in_by"] for v in versions.values() if v["checked_in_by"]])
     for document in documents:
         current = versions.get((document["name"], document["version"]), {})
         document["part"] = parts.get(document["name"], "")
-        document["checked_in_by"] = _full_name(current.get("checked_in_by"))
+        user = current.get("checked_in_by")
+        document["checked_in_by"] = people.get(user) or user
     return documents
 
 

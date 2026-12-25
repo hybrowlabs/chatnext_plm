@@ -40,6 +40,19 @@ class TestDocControlScreens(FrappeTest):
     def test_lists_drafts_that_have_a_file_version_and_no_check_out(self):
         self.assertEqual([d["name"] for d in self.api.get_documents_to_release()], ["ready"])
 
+    def test_a_long_list_shows_the_first_hundred_and_counts_them_all(self):
+        self.frappe.tables["PLM Document"] = [
+            {"name": "D%03d" % i, "state": "Draft", "version": 1, "checked_out_by": None}
+            for i in range(130)]
+        self.assertEqual([d["name"] for d in self.api.get_documents_to_release()],
+                         ["D%03d" % i for i in range(100)])
+        self.assertEqual(self.api.card_documents_to_release()["value"], 130)
+
+    def test_only_the_controller_gets_the_number_to_release(self):
+        self.frappe.roles = ["PLM Engineer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.card_documents_to_release()
+
     def _link_drawing(self):
         self.frappe.tables.update({
             "PLM Document Link": [{"parent": "P1-B", "parenttype": "PLM Item Revision",

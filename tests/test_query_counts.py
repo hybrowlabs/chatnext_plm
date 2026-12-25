@@ -57,6 +57,33 @@ class TestQueryCounts(FrappeTest):
         })
         self.frappe.denied.add(("Work Order", "read"))
 
+    def fill_documents(self, count):
+        numbers = range(count)
+        ready = [{"name": "D%d" % i, "title": "Drawing", "state": "Draft", "version": 1,
+                  "checked_out_by": None} for i in numbers]
+        held = [{"name": "H%d" % i, "title": "Drawing", "state": "Draft", "version": 1,
+                 "checked_out_by": "u%d@example.com" % i,
+                 "checked_out_on": self.now} for i in numbers]
+        self.frappe.tables.update({
+            "PLM Document": ready + held,
+            "PLM Document Version": [
+                {"parent": "D%d" % i, "parenttype": "PLM Document", "version": 1,
+                 "checked_in_by": "u%d@example.com" % i} for i in numbers],
+            "User": [{"name": "u%d@example.com" % i, "full_name": "User %d" % i}
+                     for i in numbers],
+        })
+
+    def test_the_documents_to_release_and_the_check_outs(self):
+        self.frappe.roles = ["PLM Document Controller"]
+        api = self.load("api.doccontrol")
+        self.now = api.now()
+        self.assert_same_number(self.fill_documents, api.get_documents_to_release)
+        self.assert_same_number(self.fill_documents, api.get_checkouts)
+        self.assertEqual([d["checked_in_by"] for d in api.get_documents_to_release()],
+                         ["User %d" % i for i in range(40)])
+        self.assertEqual({d["holder"] for d in api.get_checkouts()},
+                         {"User %d" % i for i in range(40)})
+
     def test_a_suppliers_shared_parts(self):
         self.frappe.roles = ["PLM Supplier"]
         api = self.load("api.supplier")
