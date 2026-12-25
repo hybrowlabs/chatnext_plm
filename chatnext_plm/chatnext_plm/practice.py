@@ -24,6 +24,11 @@ def allows(eco):
     return bool(eco) and enabled() and only_samples(eco)
 
 
+def allows_new(item_revision):
+    """Whether the author of a new change for this revision could decide on it."""
+    return enabled() and _sample_parts({item_revision}, set())
+
+
 def may_decide(user, eco, *authors):
     return not eco_logic.is_own_eco(user, *authors) or allows(eco)
 
@@ -52,14 +57,19 @@ def only_samples(eco):
                           fields=["item_revision_from", "item_revision_to", "bom_from", "bom_to"])
     named = {row.get(field) for row in rows for field in ("item_revision_from", "item_revision_to")} - {None, ""}
     boms = {row.get(field) for row in rows for field in ("bom_from", "bom_to")} - {None, ""}
-    if not named or not _all_marked(REVISION, named):
+    return bool(named) and _sample_parts(named, boms)
+
+
+def _sample_parts(named, boms):
+    """Whether these revisions and BOMs, and all that a release of them touches, are sample data."""
+    if not _all_marked(REVISION, named):
         return False
     # The release retires the older revisions and BOMs, and the sync changes the one Item of a part.
     parts = set(frappe.get_all(REVISION, filters={"name": _in(named)}, pluck="part_number"))
     # A Cancelled revision stays as it is, so it only counts when the change names it.
     revisions = named | set(frappe.get_all(REVISION, pluck="name", filters={
         "part_number": _in(parts), "state": ["!=", "Cancelled"]}))
-    boms |= set(frappe.get_all(BOM, filters={"item_revision": _in(revisions)}, pluck="name"))
+    boms = boms | set(frappe.get_all(BOM, filters={"item_revision": _in(revisions)}, pluck="name"))
     return (_all_marked(REVISION, revisions) and _all_marked(BOM, boms)
             and _all_marked("PLM Document", _documents(revisions))
             and sample_lines(_lines({"parent": _in(boms)}))
