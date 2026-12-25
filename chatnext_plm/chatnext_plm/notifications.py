@@ -113,6 +113,11 @@ def users_by_role(roles):
 	return out
 
 
+def active_suppliers():
+	"""Enabled users with the supplier role: the only ones a part can still be shared with."""
+	return set(users_by_role(["PLM Supplier"])["PLM Supplier"])
+
+
 def _who_can_decide(doc):
 	"""Users to ask about the pending rows. Authors cannot approve their own ECO, and
 	without a decider role nobody is offered Approve or Reject."""
@@ -364,6 +369,7 @@ def tell_reshare(revision):
 	shares = frappe.get_all("PLM Supplier Share", filters={"item_revision": ["in", names]},
 			fields=["user", "item_revision"])
 	missing = {s.user for s in shares} - {s.user for s in shares if s.item_revision == revision}
+	missing &= active_suppliers()
 	controllers = missing and users_by_role(["PLM Document Controller"])["PLM Document Controller"]
 	if not controllers:
 		return
