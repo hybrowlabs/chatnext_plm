@@ -87,6 +87,18 @@ def aging_approval_rows(ecos, approvals, now, min_days=0):
     return sorted(rows, key=lambda r: (-r["days_waiting"], r["eco"]))
 
 
+def share_status(share, revision, with_file):
+    """How far a supplier is with a share. Only a Released revision with a file can be confirmed.
+
+    with_file: the names of the revisions that have a file for the supplier.
+    """
+    if share.get("acknowledged"):
+        return "Confirmed"
+    if revision.get("state") != "Released":
+        return "Replaced"
+    return "Not confirmed" if revision["name"] in with_file else "No file yet"
+
+
 def outdated_share_rows(shares, revisions):
     """One row per supplier and part where a shared revision is Obsolete and the
     part's current Released revision has not been shared with that supplier.
@@ -110,5 +122,6 @@ def outdated_share_rows(shares, revisions):
     return [
         {"user": user, "part_number": part, "title": new.get("title"),
          "shared_revision": old["name"], "confirmed": 1 if share.get("acknowledged") else 0,
+         "has": old.get("revision"), "current": new.get("revision"),
          "current_revision": new["name"], "released_on": new.get("released_on")}
         for (user, part), (old, new, share) in sorted(latest.items())]

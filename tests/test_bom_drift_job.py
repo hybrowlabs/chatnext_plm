@@ -107,6 +107,34 @@ class TestBomDriftJob(FrappeTest):
         self.erp["is_default"] = 0
         self.assertEqual(self.check(), "")
 
+    def test_a_line_counted_one_for_one_without_a_conversion_is_reported(self):
+        module = self.load("integration.bom_drift")
+        for uom, used, real, adopted, wanted in [
+                ("Nos", 1.0, None, 0, "Drift: C: ERPNext counts 1 Nos as 1 Kg, but it has no conversion"),
+                ("Nos", 1.0, 0.5, 0, "Drift: C: ERPNext counts 1 Nos as 1 Kg, but it is 0.5"),
+                ("Nos", 1.0, 1.0, 0, ""),
+                ("Nos", 12.0, 10.0, 0, ""),  # changed on the Item since
+                ("Nos", 1.0, None, 1, ""),
+                (None, 1.0, None, 0, "")]:
+            with self.subTest(uom=uom, used=used, real=real, adopted=adopted):
+                self.logs.clear()
+                self.plm["sync_status"] = "Synced"
+                self.plm["lines"][0]["uom"] = self.line["uom"] = uom
+                self.line["conversion_factor"] = used
+                self.frappe.tables["PLM Item Revision"][0]["adopted"] = adopted
+                module.unit_conversion = lambda uom, code, real=real: (real, "Kg")
+                self.assertEqual(self.check(), wanted)
+
+    def test_a_replaced_bom_that_others_still_use_is_reported(self):
+        self.frappe.tables[BOM].append(Row(name="BOM-P-0", state="Obsolete", bom_type="Manufacturing"))
+        self.frappe.tables["BOM"].append(
+            {"name": "BOM-P-000", "item": "P", "plm_bom": "BOM-P-0", "docstatus": 1, "creation": "2025-01-01"})
+        self.assertEqual(self.check(), "")
+        self.frappe.tables["BOM Item"].append(
+            {"parent": "BOM-TOP", "parenttype": "BOM", "item_code": "P", "bom_no": "BOM-P-000", "docstatus": 1})
+        self.assertIn("still use the replaced BOM-P-000", self.check())
+        self.assertEqual(self.plm["sync_status"], "Failed")
+
     def test_parts_and_units_shared_by_boms_are_looked_up_once(self):
         self.frappe.tables[BOM] = [Row(self.plm, name="BOM-P-A%d" % n) for n in range(5)]
         reads, get_value = [], self.frappe.db.get_value

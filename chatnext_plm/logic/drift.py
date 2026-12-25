@@ -58,6 +58,34 @@ def diff_bom(expected, actual, fields, tolerance):
 	return out
 
 
+def diff_conversions(lines, conversion):
+	"""Lines that ERPNext counted one for one because it had no unit conversion.
+
+	``conversion(uom, item_code)`` returns the factor, or ``None``, and the stock unit. Another
+	factor than 1 is left alone: it was right when the BOM was made.
+	"""
+	out = []
+	for line in lines:
+		if not line.get("uom") or float(line.get("conversion_factor") or 1) != 1:
+			continue
+		factor, stock_uom = conversion(line["uom"], line["item_code"])
+		if factor != 1:
+			code, uom = line["item_code"], line["uom"]
+			reason = f"it is {factor:g}" if factor else "it has no conversion"
+			out.append({
+				"field": f"{code} conversion_factor", "expected": factor, "actual": 1,
+				"note": f"{code}: ERPNext counts 1 {uom} as 1 {stock_uom}, but {reason}",
+			})
+	return out
+
+
+def replaced_still_used(names):
+	"""Replaced BOMs of this part that other ERPNext BOMs still build from. A retry moves those."""
+	return [{"field": "bom_no", "expected": None, "actual": name,
+	         "note": f"other ERPNext BOMs still use the replaced {name}; retry the sync to move them"}
+	        for name in names]
+
+
 def _by_item(lines):
 	grouped = {}
 	for line in lines:
