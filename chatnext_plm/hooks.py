@@ -130,8 +130,9 @@ plm_sync_handlers = {
     "PLM BOM": "chatnext_plm.integration.service.sync_bom",
 }
 # Landing pages in the exported Studio app (studio/plm/); tests check this against
-# logic/persona.py. Frappe picks the first matching role of the user, so
-# /api/method/chatnext_plm.api.common.get_my_home resolves the priority for multi-role users.
+# logic/persona.py. Frappe would pick the first role the database returns; it asks
+# get_website_user_home_page before this map, which applies the priority.
+get_website_user_home_page = "chatnext_plm.api.common.get_home_page"
 role_home_page = {
     "PLM Administrator": "/plm/admin",
     "PLM Manager": "/plm/manager",
