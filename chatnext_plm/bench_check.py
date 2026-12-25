@@ -87,19 +87,22 @@ def _release_part(doc):
     return apply_workflow(doc, "Release")
 
 
-#: Signs in for the README pictures, so they show what a read-only user sees.
+#: These sign in for the README pictures, so they show what each role sees.
 SCREENSHOT_USER = "gate-screenshots@example.com"
+SCREENSHOT_ENGINEER = "gate-screenshots-engineer@example.com"
 SCREENSHOT_MODEL = "Demo box"
 
 
 def screenshot_setup():
-    """That user, the box the CAD picture shows, and the gate's own parts listed last."""
+    """Those users, the box the CAD picture shows, and the gate's own parts listed last."""
     _throwaway_only()
     # The password comes from the script's environment, so it is in no file or command line.
-    if not frappe.db.exists("User", SCREENSHOT_USER):
-        frappe.get_doc({"doctype": "User", "email": SCREENSHOT_USER, "first_name": "Viewer",
-                        "new_password": os.environ["SCREENSHOT_PASSWORD"],
-                        "send_welcome_email": 0, "roles": [{"role": "PLM Viewer"}]}).insert()
+    for user, first_name, role in ((SCREENSHOT_USER, "Viewer", "PLM Viewer"),
+                                   (SCREENSHOT_ENGINEER, "Engineer", "PLM Engineer")):
+        if not frappe.db.exists("User", user):
+            frappe.get_doc({"doctype": "User", "email": user, "first_name": first_name,
+                            "new_password": os.environ["SCREENSHOT_PASSWORD"],
+                            "send_welcome_email": 0, "roles": [{"role": role}]}).insert()
     for name in frappe.get_all("PLM Item Revision", filters={"title": ["like", "Gate %"]},
                                pluck="name"):
         frappe.db.set_value("PLM Item Revision", name, "released_on", "2000-01-01",

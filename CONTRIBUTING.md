@@ -75,14 +75,26 @@ Only one release is open at a time: none is cut while a `Release.*` branch has n
 to give it up. A fix after the tag needs a new `Release.X.Y.Z` branch. After a release with cherry-picked
 fixes, `deploy` is no longer an ancestor of `main`: to move it by hand, merge `main` into it.
 
-This needs [release-workflow.yml](docs/design/release-workflow.yml) installed by an administrator
-(#536). Until then a release runs on `main` every 15 merged pull requests.
+`.gitea/workflows/release.yml` does this. If no branch is cut when one is due, the next two merges try again.
+Only an administrator can change that file: propose a change in
+[release-workflow.yml](docs/design/release-workflow.yml) and open an issue.
 
 ### Screenshots in the README
 
-If a change alters a screen, retake its picture on a test site with synthetic data, replace the
-file in `docs/images/`, and run `python3 scripts/readme_screens.py docs/images/<name>.png`, which also
-removes the older-screen note under it. Without a site, add that note instead; the tests print the exact
-line. A new page or form script needs a picture or an entry in `docs/images/screens.json`.
-The release job retakes the pictures with `scripts/capture_screens.py`; a new picture needs a function
-there. With a model set, `scripts/release_agent.py` checks the pictures and writes the release notes.
+The README shows the screens of the latest release, so a change to a screen needs no new picture. The
+release job retakes them all with `scripts/capture_screens.py`. A new page or form script needs a picture,
+with a function there, or an entry under `not_pictured` in `docs/images/screens.json`. With a model set,
+`scripts/release_agent.py` checks the pictures and writes the release notes.
+
+For a release made by hand, retake the pictures, record each with
+`python3 scripts/readme_screens.py docs/images/<name>.png`, then run
+`python3 scripts/readme_screens.py --check`. It fails while a picture is older than its screen.
+
+The release job saves the pictures on the `release` branch only, because it does not write to `main`.
+**After every release**, the person who reviewed the release brings them to `main` in a
+pull request of their own:
+
+```sh
+git fetch origin
+python3 scripts/readme_screens.py --release origin/release
+```
