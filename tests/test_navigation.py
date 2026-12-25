@@ -54,7 +54,8 @@ class TestNavigationOnThePages(unittest.TestCase):
                 # A task reached from a persona's home keeps that persona marked.
                 current.update({"release": "manager", "request": "manager", "review": "approver",
                                 "document-release": "doccontrol", "share": "doccontrol",
-                                "impact": "planner", "sync-log": "admin"})
+                                "impact": "planner", "sync-log": "admin",
+                                "shared-part": "supplier"})
                 current = current.get(key, key)
                 self.assertEqual(item["componentProps"]["active"],
                                  "{{ dataItem.key === '%s' }}" % current)
