@@ -357,7 +357,8 @@ SHARE_PART = (
     "if (!item_revision.value || !supplier.value) "
     "{ toast.error('Choose a part and a supplier') } else { %s }" % _confirm(
         "'Share this revision'", "'Share this revision with ' + supplier.value + '?'"
-        + NO_FILE_WARNING % "preview.data?.documents?.length", "'Share'",
+        + NO_FILE_WARNING % ("(preview.data?.item_revision !== item_revision.value"  # not loaded yet
+                             " || preview.data.has_file)"), "'Share'",
         "call('%sdoccontrol.share', "
         "{item_revision: item_revision.value, user: supplier.value, notes: notes.value})"
         ".then(() => { toast.success('Shared'); supplier.value = ''; notes.value = ''; "

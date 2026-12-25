@@ -180,6 +180,7 @@ def get_share_preview(item_revision=None):
         "documents": [{"document": d["name"], "title": d["title"], "version": d["version"],
                        "file_name": (d["file"] or "").rsplit("/", 1)[-1]}
                       for d in supplier._visible_documents(part["name"])],
+        "has_file": bool(supplier._with_file([part["name"]])),
         "shared_with": sorted(frappe.get_list(
             "PLM Supplier Share", filters={"item_revision": part["name"]}, pluck="user")),
     }

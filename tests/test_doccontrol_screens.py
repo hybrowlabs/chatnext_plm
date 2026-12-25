@@ -124,6 +124,14 @@ class TestDocControlScreens(FrappeTest):
         row, = self.api.get_outdated_shares()
         self.assertTrue(row["has_file"])
 
+    def test_the_preview_says_whether_the_supplier_can_open_a_file(self):
+        self._link_drawing()
+        drawing = self.frappe.tables["PLM Document"][0]
+        drawing["state"] = "Released"
+        self.assertTrue(self.api.get_share_preview("P1-B")["has_file"])
+        drawing["file"] = "https://elsewhere.example/a.pdf"
+        self.assertFalse(self.api.get_share_preview("P1-B")["has_file"])
+
     def test_suppliers_go_by_name_and_revisions_by_letter(self):
         self.frappe.tables["User"][0]["full_name"] = "Sam Lee"
         row, = self.api.get_outdated_shares()

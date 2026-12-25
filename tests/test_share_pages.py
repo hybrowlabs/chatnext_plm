@@ -42,7 +42,7 @@ class TestSharePages(unittest.TestCase):
         warning = "The supplier gets no file yet"
         self.assertIn("item.has_file ? '' : ' %s" % warning,
                       " ".join(scripts(page_of("plm-doccontrol-home"))))
-        self.assertIn("preview.data?.documents?.length ? '' : ' %s" % warning,
+        self.assertIn("preview.data.has_file) ? '' : ' %s" % warning,
                       " ".join(scripts(page_of("plm-share"))))
 
     def test_suppliers_are_not_listed_by_address(self):
