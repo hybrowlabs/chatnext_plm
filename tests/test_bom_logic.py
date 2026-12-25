@@ -55,6 +55,26 @@ class TestBom(unittest.TestCase):
         s = {"A": [L("B")], "B": [L("A")]}
         self.assertTrue(bom.where_used(s, "A"))
 
+    def test_where_used_stops_at_a_limit_nearest_first(self):
+        every = bom.where_used(S, "D")
+        self.assertEqual(bom.where_used(S, "D", limit=2), every[:2])
+        self.assertEqual(bom.where_used(S, "D", limit=50), every)
+
+    def test_assemblies_above_lists_each_one_once_at_its_nearest_level(self):
+        s = {"A": [L("B"), L("C"), L("D")], "B": [L("D")], "C": [L("D")], "E": [L("A")]}
+        self.assertEqual(bom.assemblies_above(s, "D"), [
+            {"parent": "A", "level": 1}, {"parent": "B", "level": 1}, {"parent": "C", "level": 1},
+            {"parent": "E", "level": 2}])
+        self.assertEqual(bom.assemblies_above(s, "E"), [])
+
+    def test_assemblies_above_ends_on_a_loop_and_leaves_out_the_part(self):
+        self.assertEqual(bom.assemblies_above({"A": [L("B")], "B": [L("A")]}, "A"), [{"parent": "B", "level": 1}])
+
+    def test_assemblies_above_stays_small_where_the_routes_multiply(self):
+        # Two parts on each of 40 levels, each used by both above it: 2 ** 40 routes.
+        s = {"%s%d" % (side, n + 1): [L("X%d" % n), L("Y%d" % n)] for side in "XY" for n in range(40)}
+        self.assertEqual(len(bom.assemblies_above(s, "X0")), 80)
+
     def test_diff(self):
         old = [L("X", 1), L("Y", 2, uom="Nos"), L("Z")]
         new = [L("X", 3), L("Y", 2, uom="Nos"), L("W")]

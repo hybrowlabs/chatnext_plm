@@ -24,6 +24,6 @@ class TestWhereUsedReport(FrappeTest):
                               "component_type": "PLM Item Revision", "qty": 1}],
             "PLM Item Revision": [{"name": "TOP", "title": "Pump", "state": "Released"}]})
         report = self.load("chatnext_plm.report.plm_where_used.plm_where_used")
-        columns, data = report.execute({"component": "PART"})
+        columns, data, _ = report.execute({"component": "PART"})
         self.assertEqual((data[0]["title"], data[0]["state"]), ("Pump", "Released"))
         self.assertLessEqual({"title", "state"}, {c["fieldname"] for c in columns})
