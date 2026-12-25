@@ -48,6 +48,11 @@ class TestExplodeQuantity(FrappeTest):
     def test_a_bom_without_a_quantity_makes_one_unit(self):
         self.assertEqual(self.explode(None, 0), [("S", 20.0), ("P", 160.0)])
 
+    def test_a_cycle_in_stored_boms_is_reported_instead_of_followed(self):
+        self.frappe.tables["PLM BOM Line"].append(self.line("BOM-S", "A", 1))
+        with self.assertRaisesRegex(self.frappe.ValidationError, "(?i)cycle"):
+            self.explode(1, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
