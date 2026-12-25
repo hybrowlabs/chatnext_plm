@@ -1,29 +1,24 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
-"""Track which README screenshots still match the UI code.
+"""Keep the README's screenshots those of the latest release.
 
-``docs/images/screens.json`` lists, for each screenshot, the files that draw the screen and
-their digest when it was taken. After retaking a screenshot run
-``python3 scripts/readme_screens.py docs/images/<name>.png`` to record the new digest and drop
-the README's older-screen note under it.
+docs/images/screens.json lists the UI files each screenshot shows and their digest when it was
+taken. The pictures are retaken for every release (scripts/capture_screens.py); then run
+``python3 scripts/readme_screens.py docs/images/<name>.png`` to record the new digest.
+
+``--check`` fails while a screen has changed since its picture was taken: run it before the tag.
 
 After a release, ``python3 scripts/readme_screens.py --release origin/release`` brings its pictures
-here. A screen that has changed since then gets the note.
-
-``--check`` fails while any picture has that note: a release must not carry one.
+to ``main``.
 """
 import hashlib
 import json
 import pathlib
-import re
 import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "docs" / "images" / "screens.json"
-README = ROOT / "README.md"
-# The paragraph tests/test_readme_screens.py asks for under a picture that is out of date.
-OLDER = "*Older screen: it has changed since this picture was taken.*"
 # Everything that changes what a user sees.
 UI_PATTERNS = (
     "studio/*/studio_page/*/*.json",
@@ -60,16 +55,10 @@ def digest(sources, root=ROOT):
     return total.hexdigest()[:16]
 
 
-def current(readme, image):
-    """``readme`` without the older-screen note under ``image``."""
-    note = re.escape(OLDER)
-    return re.sub(r"(\(%s\)\n)\n%s\n" % (re.escape(image), note), r"\1", readme)
-
-
-def noted(readme, image):
-    """``readme`` with the older-screen note under ``image``."""
-    picture = r"(!\[[^\]]*\]\(%s\)\n)" % re.escape(image)
-    return re.sub(picture, lambda found: "%s\n%s\n" % (found.group(1), OLDER), current(readme, image))
+def changed(manifest, root=ROOT):
+    """The screenshots whose screen has changed since they were taken."""
+    return [image for image, entry in manifest["screenshots"].items()
+            if digest(entry["sources"], root) != entry["digest"]]
 
 
 def at(ref, path, root):
@@ -79,35 +68,30 @@ def at(ref, path, root):
 
 def take_release(ref, root=ROOT):
     """Replace the pictures by those of the release ``ref``; returns the images it had."""
-    manifest_file, readme_file = root / "docs/images/screens.json", root / "README.md"
-    manifest, readme = json.loads(manifest_file.read_text()), readme_file.read_text()
+    manifest_file = root / "docs/images/screens.json"
+    manifest = json.loads(manifest_file.read_text())
     released = json.loads(at(ref, "docs/images/screens.json", root))["screenshots"]
     taken = [image for image in manifest["screenshots"] if image in released]
     for image in taken:
-        entry = manifest["screenshots"][image]
         (root / image).write_bytes(at(ref, image, root))
-        # The digest of the released screen, so that a later change to it still shows.
-        entry["digest"] = released[image]["digest"]
-        same = digest(entry["sources"], root) == entry["digest"]
-        readme = (current if same else noted)(readme, image)
-    readme_file.write_text(readme)
+        manifest["screenshots"][image]["digest"] = released[image]["digest"]
     manifest_file.write_text(json.dumps(manifest, indent=1) + "\n")
     return taken
 
 
-def main(images):
-    if images[:1] == ["--release"]:
-        print("\n".join(take_release(images[1])))
-        return
-    if images == ["--check"]:
-        if OLDER in README.read_text():
-            sys.exit("The README has pictures of older screens. Retake them for the release.")
+def main(args):
+    if args[:1] == ["--release"]:
+        print("\n".join(take_release(args[1])))
         return
     manifest = json.loads(MANIFEST.read_text())
-    for image in images:
+    if args == ["--check"]:
+        old = changed(manifest)
+        if old:
+            sys.exit("Retake these for the release, their screens have changed: " + ", ".join(old))
+        return
+    for image in args:
         entry = manifest["screenshots"][image]
         entry["digest"] = digest(entry["sources"])
-        README.write_text(current(README.read_text(), image))
     MANIFEST.write_text(json.dumps(manifest, indent=1) + "\n")
 
 

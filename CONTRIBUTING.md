@@ -81,12 +81,14 @@ Only an administrator can change that file: propose a change in
 
 ### Screenshots in the README
 
-If a change alters a screen, retake its picture on a test site with synthetic data, replace the
-file in `docs/images/`, and run `python3 scripts/readme_screens.py docs/images/<name>.png`, which also
-removes the older-screen note under it. Without a site, add that note instead; the tests print the exact
-line. A new page or form script needs a picture or an entry in `docs/images/screens.json`.
-The release job retakes the pictures with `scripts/capture_screens.py`; a new picture needs a function
-there. With a model set, `scripts/release_agent.py` checks the pictures and writes the release notes.
+The README shows the screens of the latest release, so a change to a screen needs no new picture. The
+release job retakes them all with `scripts/capture_screens.py`. A new page or form script needs a picture,
+with a function there, or an entry under `not_pictured` in `docs/images/screens.json`. With a model set,
+`scripts/release_agent.py` checks the pictures and writes the release notes.
+
+For a release made by hand, retake the pictures, record each with
+`python3 scripts/readme_screens.py docs/images/<name>.png`, then run
+`python3 scripts/readme_screens.py --check`. It fails while a picture is older than its screen.
 
 The release job saves the pictures on the `release` branch only, because it does not write to `main`.
 **After every release**, the person who reviewed the release brings them to `main` in a
@@ -96,8 +98,3 @@ pull request of their own:
 git fetch origin
 python3 scripts/readme_screens.py --release origin/release
 ```
-
-The command also puts the older-screen note under a picture whose screen has changed since the release.
-
-A release must not carry that note. After retaking the pictures on a release branch, run
-`python3 scripts/readme_screens.py --check`; it fails while a note is left.
