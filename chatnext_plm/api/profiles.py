@@ -27,9 +27,14 @@ def get_profiles():
 
 
 @frappe.whitelist(methods=["POST"])
-def apply_profile(profile, part_number_series=None):
-    """Create the change types of a setup profile. A type that already exists stays as it is."""
+def apply_profile(profile=None, part_number_series=None):
+    """Create the change types of a setup profile. A type that already exists stays as it is.
+
+    Without a profile only the series is saved, for a company that has change types of its own."""
     require_setup_role()
+    if part_number_series and not profile:
+        _set_part_number_series(part_number_series)
+        return {"created": [], "kept": []}
     require_names(profile)
     if profile not in setup_profiles.PROFILES:
         frappe.throw(_("Unknown setup profile {0}").format(frappe.utils.escape_html(profile)))
