@@ -41,14 +41,6 @@ def _may_compare(old, new):
         frappe.has_permission("PLM BOM", "read", doc=n) for n in (old, new)))
 
 
-def _bom_changes(old, new):
-    """Line differences of two BOMs, if the caller may read both."""
-    if not _may_compare(old, new):
-        return []
-    return bom_logic.describe_diff(
-        bom_logic.diff_lines(bom_data.lines_of(old), bom_data.lines_of(new)))
-
-
 def _bom_rows(items):
     """One row per component of each BOM pair of the change the caller may read."""
     pairs = [(i.get("bom_from"), i.get("bom_to")) for i in items]
@@ -65,19 +57,26 @@ def _bom_rows(items):
     return rows
 
 
-def _changes(eco):
-    """What each affected item changes, short enough to read on a phone."""
-    lines = []
-    for r in frappe.get_all(
-            "PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
-            fields=["item_revision_from", "item_revision_to", "bom_from", "bom_to",
-                    "change_description"]):
+def _changes_by_eco(ecos):
+    """{change: what each of its affected items changes}, short enough to read on a phone."""
+    items = frappe.get_all(
+        "PLM ECO Item", filters={"parent": ["in", ecos or [""]], "parenttype": "PLM ECO"},
+        fields=["parent", "item_revision_from", "item_revision_to", "bom_from", "bom_to",
+                "change_description"], order_by="parent, idx")
+    pairs = {(r.get("bom_from"), r.get("bom_to")) for r in items}
+    pairs = {pair for pair in pairs if _may_compare(*pair)}
+    bom_lines = bom_data.lines_by_bom({name for pair in pairs for name in pair})
+    texts = {}
+    for r in items:
         pair = [r.get("item_revision_from") or r.get("bom_from"),
                 r.get("item_revision_to") or r.get("bom_to")]
         line = " → ".join(p for p in pair if p)
+        lines = texts.setdefault(r["parent"], [])
         lines.append(": ".join(p for p in (line, r.get("change_description")) if p))
-        lines.extend(_bom_changes(r.get("bom_from"), r.get("bom_to")))
-    return "\n".join(lines)
+        old, new = r.get("bom_from"), r.get("bom_to")
+        if (old, new) in pairs:
+            lines += bom_logic.describe_diff(bom_logic.diff_lines(bom_lines[old], bom_lines[new]))
+    return {eco: "\n".join(lines) for eco, lines in texts.items()}
 
 
 @frappe.whitelist()
@@ -85,8 +84,10 @@ def get_queue():
     require_roles(*ROLES)
     rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0,
                          since_field="asked_on")
+    # The Review panel of the approver's and quality home shows this text beside Approve.
+    changes = _changes_by_eco([eco["name"] for eco in rows])
     for eco in rows:
-        eco["changes"] = _changes(eco["name"])
+        eco["changes"] = changes.get(eco["name"], "")
     return rows
 
 
