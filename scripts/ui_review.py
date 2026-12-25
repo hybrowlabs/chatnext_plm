@@ -32,7 +32,7 @@ PAIRS = {
     "plm-schedule": "manager-schedule", "plm-sync": "manager-sync",
     "plm-document-release": "controller-release", "plm-share": "controller-share",
     "plm-shares": "controller-shares", "plm-checkouts": "controller-checkouts",
-    "plm-impact": "planner-impact", "plm-work-orders": "planner-orders",
+    "plm-setup": "admin-setup-site", "plm-impact": "planner-impact", "plm-work-orders": "planner-orders",
 }
 
 ASK = """The first picture is a page of our app, the second is its mock-up. The data differs; \

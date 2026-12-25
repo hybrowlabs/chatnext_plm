@@ -12,7 +12,7 @@ Studio renderer is listed before any app's and claims these paths first.
 
 import frappe
 
-from chatnext_plm.logic.persona import STUDIO_APP_ROUTE
+from chatnext_plm.logic.persona import BY_KEY, STUDIO_APP_ROUTE, page_route
 
 ENTRY_PATHS = ("", "index", STUDIO_APP_ROUTE)
 
@@ -31,6 +31,9 @@ def resolve(path):
         if home.startswith(STUDIO_APP_ROUTE + "/"):
             # Temporary: the target depends on who is logged in.
             _redirect("/" + home, 302)
+        if request.path.strip("/") == STUDIO_APP_ROUTE and "System Manager" in frappe.get_roles():
+            # Who installed the app has no PLM role yet; the setup starts on the administrator's page.
+            _redirect(page_route(BY_KEY["admin"]), 302)
     try:
         return resolve_path(path)
     except RequestRedirect as e:
