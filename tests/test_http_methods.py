@@ -29,13 +29,16 @@ READS = {
                    "get_release_preview get_release_sync get_request get_schedule get_stuck_ecos get_today",
     "api.planner": "card_ecos_with_open_wos get_impact get_impact_table get_old_bom_work_orders "
                    "get_planner_home get_upcoming_releases",
+    "api.profiles": "get_profiles",
     "api.quality": "card_open_quality_ecos get_summary",
+    "api.readiness": "get_readiness",
     "api.supplier": "download get_preview get_shared_parts supplier_users",
     "api.viewer": "search_parts",
     "chatnext_plm.doctype.plm_bom.plm_bom": "explode",
     "chatnext_plm.doctype.plm_item_revision.plm_item_revision": "compare_revisions get_revision_history",
     "chatnext_plm.report.plm_bom_compare.plm_bom_compare": "compare_boms",
     "extensions": "get_ai_context get_form_sections",
+    "integration.adoption_run": "download_skipped preview",
     "integration.version_files": "zip_files",
 }
 READING = {"chatnext_plm.%s.%s" % (module, name) for module, names in READS.items() for name in names.split()}

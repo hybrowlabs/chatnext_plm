@@ -143,11 +143,15 @@ Child `PLM ECO Item`: item_revision_from (→ PLM Item Revision), item_revision_
 
 Child `PLM ECO Approval`: approver_role (→ Role), stage (Int; only the lowest pending stage can be decided, asked and reminded), user (→ User), decision (Select: Pending / Approved / Rejected), comment (Small Text), decided_on (Datetime).
 
-`PLM ECO Type` (master, named by `type_name`): approver_roles (child table `PLM ECO Type Role`, a Role link and a stage number per row), requires_impact_analysis (Check), auto_release (Check): when the last approval lands, a background job releases the ECO with the normal checks. If it is blocked, or effective_date is in the future, the ECO stays Approved with a comment saying why. A daily job releases it once effective_date arrives; a release that failed is not retried.
+`PLM ECO Type` (master, named by `type_name`): approver_roles (child table `PLM ECO Type Role`, a Role link and a stage number per row), requires_impact_analysis (Check), auto_release (Check): when the last approval lands, a background job releases the ECO with the normal checks. If it is blocked, or effective_date is in the future, the ECO stays Approved with a comment saying why. A daily job releases it once effective_date arrives; a release that failed is not retried. An install adds no types; the setup profiles in `logic/setup_profiles.py` do, through `chatnext_plm.api.profiles.apply_profile`.
 
 ## PLM Sync Log
 
 object_type (Select: Item / BOM), source_doctype + source (Dynamic Link), target_doctype + target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Auto-increment naming. Created by the sync job; read-only. The target is set when the sync worked. A row does not block deleting the records it names.
+
+## PLM Adoption Run
+
+One row per background adoption of ERPNext Items and BOMs: status (Select: Queued / Running / Completed / Stopped), progress (Percent), item_groups (one on each line; empty means all), include_subgroups, parts_adopted, parts_total, boms_adopted, boms_total, skipped, skipped_file (private CSV with the reason and what to correct), message (why it stopped), started_on, finished_on. Written by `integration.adoption_run` only; PLM Manager, PLM Administrator and System Manager can read it. The job commits after every 100 records. A stopped run is not resumed: a new run plans again and leaves out what PLM already has. All runs share one job id, so two cannot run together.
 
 ## PLM Document Download Log
 

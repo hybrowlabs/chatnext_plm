@@ -120,7 +120,8 @@ on a local v16 bench, not on Frappe Cloud.
 ## Quickstart
 
 1. Give users their PLM roles (table below).
-2. Create a **PLM ECO Type** and list its approver roles. An ECO cannot be submitted without one. The quality home shows ECOs of types that PLM Quality Manager approves (and types named Quality, Safety or Compliance).
+2. Add the change types. An ECO cannot be submitted without one, and installing the app adds none. Apply a
+   setup profile (see [Choose the change types](docs/08-user-guide.md)), or create a **PLM ECO Type** and list its approver roles. The quality home shows ECOs of types that PLM Quality Manager approves (and types named Quality, Safety or Compliance).
 3. Create a **PLM Item Revision** and submit it for review. A PLM Manager other than its creator releases it.
 4. To change it, create the next revision, raise a **PLM ECO**, submit it (this records the
    impact; **Refresh Impact** previews it in Draft), collect approvals and release. Nobody can approve their own ECO.
@@ -189,6 +190,8 @@ The reply is `{"message": [...]}`, each row with `name`, `part_number`, `revisio
 first; `dry_run` 0 writes:
 
     bench --site <site> execute chatnext_plm.integration.adopt.adopt_existing --kwargs "{'dry_run': 1}"
+
+From a shell, one call adopts up to 500 new Items. The button adopts everything you select, in the background.
 
 The [user guide](docs/08-user-guide.md) covers everyday tasks and sync problems.
 
