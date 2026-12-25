@@ -78,7 +78,8 @@ def _table(source, title, items, columns, empty, opens=None):
     A cell is (kind, value, argument, visibility): text (argument: its indent), strong (what
     to read first), link (argument: script) or badge (argument: theme). opens is the script a
     click on the row runs; such a row holds no link cell of its own.
-    A caller may add picked, the condition under which a row is drawn as selected.
+    A caller may add picked, the condition under which a row is drawn as selected, and note,
+    a (text, condition) shown under the title.
     """
     return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty,
                 opens=opens)
@@ -308,7 +309,10 @@ def _planner_tables():
          ("Decision", "7rem", [_cell("badge", "{{ dataItem.disposition || 'Not decided' }}",
                                      "{{ dataItem.disposition ? 'gray' : 'amber' }}")])],
         "No pending change affects stock or production")
-    return [dict(changes, key="row")]
+    return [dict(changes, key="row", note=(
+        "Showing the first {{ planner.data.changes.length }} of {{ planner.data.changes_total }} "
+        "lines. Changes that need a decision come first.",
+        "planner.data?.changes_total > planner.data?.changes?.length"))]
 
 
 # The one part of the supplier's list that the shared part page is about.
@@ -761,6 +765,12 @@ def _recent_syncs():
         "Nothing has been sent to ERPNext yet")
 
 
+#: How far back the schedule goes, as (label, days); 0 is no limit. The first is the default.
+SCHEDULE_PERIODS = (("Open, and done in the last 90 days", "90"),
+                    ("Open, and done in the last year", "365"),
+                    ("All except cancelled", "0"))
+
+
 # The PLM manager's further screens: heading, resources, variables and lists.
 MANAGER_SCREENS = {
     "stuck": dict(
@@ -782,9 +792,9 @@ MANAGER_SCREENS = {
                         extra=("reassign",))]),
     "schedule": dict(
         heading="Schedule",
-        resources={"schedule": ("manager.get_schedule", None)},
+        resources={"schedule": ("manager.get_schedule", {"days": "{{ days }}"})},
         lists=[],
-        variables=[("view", "String", "Table")],
+        variables=[("view", "String", "Table"), ("days", "String", SCHEDULE_PERIODS[0][1])],
         schedule=True),
     "sync": dict(
         heading="ERPNext sync",
@@ -2067,6 +2077,9 @@ class _Page:
             body = [self.repeater(items, spec["key"], self.card(spec),
                                   visibilityCondition="%s?.length" % items)]
         heading = [self.text(spec["title"], "text-lg", styles={"fontWeight": "600"})] if spec["title"] else []
+        if "note" in spec:
+            text, condition = spec["note"]
+            heading.append(self.text(text, "text-sm", MUTED, visibilityCondition=condition))
         if not spec["empty"]:
             return self.box([*heading, *body, self.list_error(source)], extra={
                 "visibilityCondition": "%s.error || %s?.length" % (source, items)})
@@ -2526,9 +2539,13 @@ def _manager_record(key, spec):
     page = _Page()
     body = [page.listing(item) for item in spec["lists"]]
     if spec.get("schedule"):
+        body.append(page.box(
+            [page.field("Select", "days", label="Show",
+                        options=[{"label": label, "value": days}
+                                 for label, days in SCHEDULE_PERIODS])], maxWidth="320px"))
         body.extend(page.changes_by_date(
             "schedule", "change", "Decision or effective",
-            ("No change order yet", "Change orders show here with their dates.")))
+            ("No change order to show", "Change orders show here with their dates.")))
     crumbs = page.crumbs(("'Today'", "'/manager'"), ("'%s'" % spec["heading"], "route.path"))
     blocks = page.shell(key, spec["heading"], body, title=crumbs)
     return _record(spec["heading"].replace("ERPNext ", ""), "plm-" + key, "/" + key, blocks,

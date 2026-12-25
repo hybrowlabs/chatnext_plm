@@ -180,6 +180,33 @@ class TestManagerApi(ECOControllerCase):
             [(e["lands_on"], e["theme"], e["color"]) for e in self.api.get_schedule()],
             [(None, "amber", "orange"), ("2027-01-04", "green", "green"), ("2026-12-12", "red", "pink")])
 
+    def test_schedule_keeps_open_changes_and_those_done_in_the_period(self):
+        long_ago, recent = "2025-02-01", "2026-01-10"
+        self.frappe.utils.nowdate = lambda: "2026-01-20"
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "open", "state": "Approved", "modified": long_ago},
+            {"name": "draft", "state": "Draft", "modified": long_ago},
+            {"name": "old", "state": "Released", "released_on": long_ago, "modified": long_ago},
+            # Saved again lately, for another reason than its release.
+            {"name": "touched", "state": "Released", "released_on": long_ago, "modified": recent},
+            {"name": "new", "state": "Released", "released_on": recent, "modified": recent},
+            {"name": "later", "state": "Released", "effective_date": "2026-03-01",
+             "modified": long_ago},
+            {"name": "refused", "state": "Rejected", "modified": recent},
+            {"name": "gone", "state": "Cancelled", "modified": recent}]
+        self.frappe.tables["PLM ECO Approval"] = [
+            {"parent": "refused", "parenttype": "PLM ECO", "decided_on": recent}]
+
+        def shown(*days):
+            return [e["name"] for e in self.api.get_schedule(*days)]
+
+        near = ["open", "draft", "new", "later", "refused"]
+        self.assertEqual(shown(), near)
+        # The page sends the period as text.
+        self.assertEqual(shown("365"), ["open", "draft", "old", "touched", "new", "later", "refused"])
+        self.assertEqual(shown("0"), shown("365"))
+        self.assertEqual(shown("5"), ["open", "draft", "later"])
+
     def test_schedule_words_its_dates_the_way_the_other_lists_do(self):
         self.frappe.tables["PLM ECO"] = [
             {"name": "E1", "state": "Approved", "submitted_on": "2001-12-08 09:00:00",
