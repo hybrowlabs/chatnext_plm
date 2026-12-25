@@ -99,13 +99,13 @@ class TestBuiltInControls(unittest.TestCase):
 
 
 class TestPartPageLeadsThere(unittest.TestCase):
-    def test_edit_bom_is_on_a_draft_part_and_where_the_draft_bom_was_left_behind(self):
+    def test_edit_bom_is_on_a_draft_part_but_not_while_a_bom_left_behind_is_locked(self):
         button = next(b for b in blocks(page_of("plm-part"))
                       if b.get("componentProps", {}).get("label") == "Edit BOM")
         self.assertIn("/plm/bom/", button["componentEvents"]["click"]["script"])
         self.assertEqual(button["visibilityCondition"],
-                         "part.data?.can_raise_change || (part.data?.is_engineer "
-                         "&& bom.data?.left_behind && bom.data.state === 'Draft')")
+                         "bom.data?.left_behind ? part.data?.is_engineer "
+                         "&& bom.data.state === 'Draft' : part.data?.can_raise_change")
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@ class TestPartPage(unittest.TestCase):
         for name in ("plm-part", "plm-bom-editor"):
             (note,) = [b for b in blocks(page_of(name)) if b["componentName"] == "Alert"
                        and b["componentProps"]["title"].startswith("The BOM is still")]
-            self.assertEqual(note["visibilityCondition"], "bom.data?.left_behind")
+            self.assertEqual(note["visibilityCondition"], "bom.data?.left_behind && part.data?.part")
             buttons = {b["componentProps"]["label"]: b for b in note["componentSlots"]["actions"]["slotContent"]}
             self.assertEqual(list(buttons), ["Submit BOM for review", "Release BOM", "Return BOM to Draft"])
             release = buttons["Release BOM"]

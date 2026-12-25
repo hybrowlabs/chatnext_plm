@@ -724,7 +724,7 @@
            "slotName": "actions"
           }
          },
-         "visibilityCondition": "bom.data?.left_behind"
+         "visibilityCondition": "bom.data?.left_behind && part.data?.part"
         },
         {
          "baseStyles": {
@@ -906,7 +906,7 @@
                   "size": "md",
                   "variant": "outline"
                  },
-                 "visibilityCondition": "part.data?.can_raise_change || (part.data?.is_engineer && bom.data?.left_behind && bom.data.state === 'Draft')"
+                 "visibilityCondition": "bom.data?.left_behind ? part.data?.is_engineer && bom.data.state === 'Draft' : part.data?.can_raise_change"
                 },
                 {
                  "componentEvents": {
@@ -2815,7 +2815,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:27.846256",
+ "modified": "2027-02-28 00:00:28.004269",
  "name": "part",
  "page_name": "plm-part",
  "page_title": "Part",

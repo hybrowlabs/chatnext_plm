@@ -1629,9 +1629,9 @@ class _Page:
         engineer = "part.data?.can_raise_change"
         if tab == "BOM":
             return [self.button_row(
-                self.part_link("Edit BOM", "outline", "bom", engineer
-                               + " || (part.data?.is_engineer && bom.data?.left_behind"
-                               " && bom.data.state === 'Draft')"),
+                self.part_link("Edit BOM", "outline", "bom",
+                               "bom.data?.left_behind ? part.data?.is_engineer"
+                               " && bom.data.state === 'Draft' : " + engineer),
                 self.part_link("Compare BOM", "outline", "compare",
                                "part.data?.part?.previous_revision"))]
         if tab == "Documents":
@@ -1690,7 +1690,7 @@ class _Page:
             "? 'A PLM Manager has to return it to Draft before it can be edited.' "
             ": 'The part is ' + part.data?.part?.state + ', but its BOM has to be released separately. "
             "ERPNext gets no BOM until then.' }}",
-            "amber", "bom.data?.left_behind",
+            "amber", "bom.data?.left_behind && part.data?.part",
             [move("Submit for Review", "Submit BOM for review", "solid", apply("Submit for Review")),
              move("Release", "Release BOM", "solid", RELEASE_BOM),
              move("Return to Draft", "Return BOM to Draft", "outline", apply("Return to Draft"))])
