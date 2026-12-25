@@ -170,18 +170,30 @@ def get_part(name):
             "next_step": _next_step(doc) if can_raise else None,
             "is_engineer": bool(set(ROLES) & set(frappe.get_roles())), "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
             "history": with_release_dates(revision_diff.order_history(history)),
-            "actions": _part_actions(doc), "can_revise": _can_revise(doc, history)}
+            "actions": _part_actions(doc), "own_release": _own_release(doc),
+            "can_revise": _can_revise(doc, history)}
 
 
-def _part_actions(doc):
-    """Workflow actions on this revision that the caller may take."""
+def _part_steps(doc):
+    """(action, whether the caller may take it) for the workflow steps open to their role."""
     if not persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS):
         return []
     from frappe.model.workflow import get_transitions, has_approval_access
 
     # get_transitions checks the role only; a creator may not release their own part.
-    return list(dict.fromkeys(t["action"] for t in get_transitions(doc)
-                              if has_approval_access(session_user(), doc, t)))
+    return [(t["action"], has_approval_access(session_user(), doc, t)) for t in get_transitions(doc)]
+
+
+def _part_actions(doc):
+    """Workflow actions on this revision that the caller may take."""
+    return list(dict.fromkeys(action for action, allowed in _part_steps(doc) if allowed))
+
+
+def _own_release(doc):
+    """Whether only having created the part keeps the caller from releasing it."""
+    release = [allowed for action, allowed in _part_steps(doc) if action == "Release"]
+    # A part on an open change is released with that change.
+    return bool(release) and not any(release) and not _open_change(doc.name)
 
 
 def _can_revise(doc, history):

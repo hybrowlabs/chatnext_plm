@@ -212,7 +212,8 @@ you get a mail.
 **Return to Draft** sends the part back to the engineer. If its BOM is in review too, also press
 **Return BOM to Draft**. The engineer cannot edit the BOM until you do this.
 
-You cannot release a part that you created. Another PLM Manager must do it. This rule does not apply to BOMs.
+You cannot release a part that you created. Another PLM Manager must do it, and the page of the part
+says so. This rule does not apply to BOMs.
 
 #### Decide a change request
 
