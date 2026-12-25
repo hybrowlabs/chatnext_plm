@@ -25,7 +25,7 @@ import viewer_check as viewer
 WIDTHS = {"desktop": {"width": 1440, "height": 900}, "phone": {"width": 390, "height": 844}}
 #: First part of a page's route to the DocType its `:name` is a record of.
 RECORDS = {
-    **dict.fromkeys(("part", "edit-part", "new-change", "add-document"), "PLM Item Revision"),
+    **dict.fromkeys(("part", "shared-part", "edit-part", "new-change", "add-document"), "PLM Item Revision"),
     **dict.fromkeys(("bom", "compare"), "PLM BOM"),
     **dict.fromkeys(("change", "release", "impact", "review"), "PLM ECO"),
     **dict.fromkeys(("document", "document-release"), "PLM Document"),
