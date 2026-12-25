@@ -42,7 +42,8 @@ function adopt_items(args) {
 	});
 }
 
-const IMPORT_API = "chatnext_plm.integration.spreadsheet";
+const IMPORT_METHOD = "chatnext_plm.integration.spreadsheet.import_workbook";
+const TEMPLATE_METHOD = "chatnext_plm.integration.spreadsheet.download_template";
 // The server enforces the same limits (logic/part_import.py).
 const IMPORT_LIMITS = { parts: 1000, lines: 5000, mb: 2 };
 
@@ -85,7 +86,7 @@ function import_save_errors(csv) {
 
 function import_call(content, dry_run, done) {
 	frappe.call({
-		method: `${IMPORT_API}.import_workbook`,
+		method: IMPORT_METHOD,
 		args: { content, dry_run },
 		freeze: true,
 		freeze_message: dry_run ? __("Checking the file") : __("Importing"),
@@ -133,7 +134,7 @@ function import_dialog() {
 			{
 				fieldname: "file",
 				fieldtype: "HTML",
-				options: `<p><a href="/api/method/${IMPORT_API}.download_template">${__("Download the template")}</a></p>
+				options: `<p><a href="/api/method/${TEMPLATE_METHOD}">${__("Download the template")}</a></p>
 					<label for="plm-import-file">${__("Excel file (.xlsx)")}</label>
 					<input id="plm-import-file" type="file" accept=".xlsx" class="form-control">
 					<p class="help-box small text-muted">${limits}</p>`,

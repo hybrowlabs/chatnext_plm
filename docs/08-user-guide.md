@@ -55,7 +55,7 @@ reason. Correct the record in ERPNext. It stays in the preview until then.
 A PLM Manager or a PLM Administrator can do this.
 
 1. Open **PLM Settings** and press **Import from Spreadsheet**.
-2. Download the template and fill in its two sheets, **Parts** and **BOM lines**. The **Read me** sheet lists the
+2. Download the template and fill in its two sheets, **Parts** and **BOM lines**. The *Read me* sheet lists the
    required columns.
 3. Choose the file and press **Preview**. It lists what the app will create, skip or refuse.
 4. If there are problems, press **Download Problems**, correct the rows and preview the file again.
