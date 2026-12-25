@@ -121,19 +121,10 @@ on a local v16 bench, not on Frappe Cloud.
 
 ## Quickstart
 
-1. Give users their PLM roles (table below).
-2. Add the change types. An ECO cannot be submitted without one, and installing the app adds none. Apply a
-   setup profile (see [Choose the change types](docs/08-user-guide.md)), or create a **PLM ECO Type** and list its approver roles. The quality home shows ECOs of types that PLM Quality Manager approves (and types named Quality, Safety or Compliance).
-3. Create a **PLM Item Revision** and submit it for review. A PLM Manager other than its creator releases it.
-4. To change it, create the next revision, raise a **PLM ECO**, submit it (this records the
-   impact; **Refresh Impact** previews it in Draft), collect approvals and release. Nobody can approve their own ECO.
+[Your first hour](docs/15-your-first-hour.md) goes from a new install to one released change in ERPNext: choose a
+setup, bring in your Items, invite an engineer and a manager, and try a change on a sample part.
 
-To try it with sample data first, open **PLM Settings**, then **Sample Data**, and choose **Load**. It adds
-1 ECO type, 21 item revisions, 6 BOMs, 9 documents and 3 draft ECOs, all numbered `SAMPLE-…`, and
-creates no users. **Remove** in the same menu deletes them again
-([details](docs/08-user-guide.md)). From a shell, without the ERPNext sync:
-
-    bench --site <site> execute chatnext_plm.demo.synthetic.generate_demo_data
+Each role has its own home page. The [user guide](docs/08-user-guide.md) explains what each one does.
 
 | Role | Home page |
 | --- | --- |
@@ -229,7 +220,7 @@ Use synthetic data only and commit no secrets.
   [data model](docs/02-data-model.md), [ERPNext integration](docs/03-erpnext-integration.md)
 - [Roadmap](docs/04-roadmap.md), [open questions](docs/05-open-questions.md)
 - [Frappe mapping](docs/06-frappe-mapping.md), [personas and Studio](docs/07-personas-and-studio.md)
-- [User guide](docs/08-user-guide.md), [CAD](docs/09-cad.md), [release notes](docs/releases)
+- [Your first hour](docs/15-your-first-hour.md), [user guide](docs/08-user-guide.md), [CAD](docs/09-cad.md), [release notes](docs/releases)
 
 ## Licence and support
 

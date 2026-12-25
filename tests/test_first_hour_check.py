@@ -49,6 +49,18 @@ class TestFirstHourCheck(unittest.TestCase):
         holders = team.with_invited({}, [(email, role) for email, _, role in check.PEOPLE])
         self.assertEqual(team.gaps(setup_profiles.PROFILES["small_team"]["approver_roles"], holders), [])
 
+    def test_the_guide_uses_the_names_on_the_screens(self):
+        guide = " ".join((ROOT / "docs" / "15-your-first-hour.md").read_text().split())
+        pages = "".join(p.read_text() for p in (ROOT / "studio").glob("*/studio_page/*/*.json"))
+        shown = pages + "".join((ROOT / "chatnext_plm/logic" / name).read_text() for name in (
+            "first_change.py", "setup_steps.py", "setup_profiles.py", "team.py", "custom_fields.py",
+            "../permissions_matrix.py"))
+        names = set(re.findall(r"\*\*([^*]+)\*\*", guide)) - {"bold"}
+        self.assertGreater(len(names), 20)
+        self.assertEqual({name for name in names if name not in shown}, set())
+        for label in re.findall(r'\.(?:click|confirm)\("([^"]+)"', SOURCE):
+            self.assertIn("**%s**" % label, guide)
+
     def test_the_site_is_always_dropped(self):
         text = (SCRIPTS / "first_hour_check.sh").read_text()
         self.assertLess(text.index("trap cleanup EXIT"), text.index("first_hour_site.sh \"$SITE\""))
