@@ -75,7 +75,7 @@ class TestPhoneLayout(unittest.TestCase):
     def test_list_states_use_the_built_in_components(self):
         page = page_of("admin")
         self.assertTrue(named(page, "Spinner"))
-        self.assertTrue([a for a in named(page, "Alert") if a["componentProps"]["theme"] == "red"])
+        self.assertTrue([a for a in named(page, "Alert") if a["componentProps"].get("theme") == "red"])
 
     def test_every_page_tightens_its_gutters_on_a_phone(self):
         for page in pages().values():
@@ -432,6 +432,7 @@ class TestPortalData(FrappeTest):
 
     def test_admin_failures_name_the_object_to_retry(self):
         self.frappe.roles = ["PLM Administrator"]
+        self.frappe.singles["PLM Settings", "setup_closed"] = 1
         self.frappe.tables["PLM BOM"] = [{"name": "B1", "sync_status": "Failed"}]
         self.frappe.tables["PLM Sync Log"] = [
             {"name": "L1", "result": "Failed", "source_doctype": "PLM BOM", "source": "B1"}]
