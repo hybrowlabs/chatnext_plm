@@ -77,7 +77,8 @@ class TestAllLevels(unittest.TestCase):
         dialog, = [b for b in blocks(self.page) if b["componentName"] == "Dialog"
                    and b["componentProps"]["modelValue"]["name"] == "all_levels"]
         indents = [b.get("baseStyles", {}).get("paddingLeft", "") for b in blocks({"blocks": [dialog]})]
-        self.assertIn("{{ (item.level - 1) * 20 + 'px' }}", indents)
+        # The indent stops at 100px, or a deep part's name leaves its column (#732).
+        self.assertIn("{{ Math.min(item.level - 1, 5) * 20 + 'px' }}", indents)
 
     def test_a_long_list_can_be_closed_at_its_end(self):
         dialog, = [b for b in blocks(self.page) if b["componentName"] == "Dialog"
