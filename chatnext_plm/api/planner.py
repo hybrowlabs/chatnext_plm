@@ -16,19 +16,28 @@ from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
 ROLES = ("PLM Planner",)
 
 
+def _values(doctype, names, field):
+    """{name: value of the field} for the records that exist."""
+    rows = frappe.get_all(doctype, filters={"name": ["in", [n for n in names if n] or [""]]},
+                          fields=["name", field])
+    return {row["name"]: row[field] for row in rows}
+
+
 def _impact(ecos=None):
     filters = {"state": ["in", list(persona.ECO_OPEN_STATES)]}
     if ecos:
         filters["name"] = ["in", ecos]
-    items = []
-    for eco in frappe.get_list("PLM ECO", filters=filters, pluck="name"):
-        for r in frappe.get_all(
-                "PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
-                fields=["name", "item_revision_from", "disposition_of_stock"]):
-            code = frappe.db.get_value("PLM Item Revision", r["item_revision_from"], "part_number")
-            if code:
-                items.append(dict(eco=eco, row=r["name"], item_code=code,
-                                  disposition_of_stock=r["disposition_of_stock"]))
+    found = {name: i for i, name in enumerate(
+        frappe.get_list("PLM ECO", filters=filters, pluck="name"))}
+    lines = frappe.get_all(
+        "PLM ECO Item", filters={"parent": ["in", list(found) or [""]], "parenttype": "PLM ECO"},
+        fields=["name", "parent", "item_revision_from", "disposition_of_stock"], order_by="idx")
+    part_numbers = _values("PLM Item Revision", [r["item_revision_from"] for r in lines],
+                           "part_number")
+    items = [dict(eco=r["parent"], row=r["name"], item_code=part_numbers[r["item_revision_from"]],
+                  disposition_of_stock=r["disposition_of_stock"])
+             for r in sorted(lines, key=lambda r: found[r["parent"]])
+             if part_numbers.get(r["item_revision_from"])]
     codes = [i["item_code"] for i in items]
     if not codes:
         return []
@@ -76,9 +85,10 @@ def get_planner_home():
     titles = {r["name"]: r["title"] for r in frappe.get_list(
         "PLM ECO", filters={"name": ["in", [c["eco"] for c in changes]]},
         fields=["name", "title"])}
+    units = _values("Item", [c["item_code"] for c in changes], "stock_uom")
     for change in changes:
         change["title"] = titles.get(change["eco"])
-        change["uom"] = frappe.db.get_value("Item", change["item_code"], "stock_uom")
+        change["uom"] = units.get(change["item_code"])
     today = datetime.date.fromisoformat(str(frappe.utils.getdate()))
     week_end = str(today + datetime.timedelta(days=7))
     return {
