@@ -11,6 +11,7 @@ from frappe.utils.background_jobs import is_job_enqueued
 
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.logic import adoption
+from chatnext_plm.logic.revision_record import variant_view
 from chatnext_plm.permissions_matrix import ADMIN, MANAGER
 
 ADOPT_FLAG = "plm_adopting"
@@ -32,6 +33,10 @@ def _refusal(create, rec):
 
 
 def _adopt_part(rec):
+    # The plan counts on the template, but PLM may have refused it since.
+    if rec.get("variant_of") and not frappe.db.exists(
+            "PLM Item Revision", {"part_number": rec["variant_of"], "state": "Released"}):
+        frappe.throw(_("Its template {0} is not Released in PLM.").format(rec["variant_of"]))
     # Frappe only accepts a new document in the workflow's first state,
     # so the adopted state is written after the insert.
     doc = frappe.get_doc(dict(rec, doctype="PLM Item Revision", state="Draft"))
@@ -100,6 +105,9 @@ def make_plan(item_groups=(), limit=None):
                            fields=["item_code", "item_name", "description", "item_group", "stock_uom",
                                    "disabled", "has_variants", "variant_of", "plm_item_revision"])
     codes = [i["item_code"] for i in items]
+    attributes = _attributes([i["item_code"] for i in items if i.get("has_variants") or i.get("variant_of")])
+    for item in items:
+        item["attributes"] = attributes.get(item["item_code"])
     boms = frappe.get_all("BOM", filters={"item": ["in", codes], "docstatus": 1},
                           fields=["name", "item", "quantity", "is_active", "is_default",
                                   "docstatus", "plm_bom"]) if codes else []
@@ -112,18 +120,32 @@ def make_plan(item_groups=(), limit=None):
     for b in boms:
         b["items"] = lines.get(b["name"], [])
 
-    # Components may already be managed even when they are outside ``item_group``.
-    wanted = sorted({*codes, *(l["item_code"] for b in boms for l in b["items"])})
+    # Components and templates may already be managed even when they are outside ``item_groups``.
+    wanted = sorted({*codes, *(l["item_code"] for b in boms for l in b["items"]),
+                     *(i["variant_of"] for i in items if i.get("variant_of"))})
     revisions = frappe.get_all(
         "PLM Item Revision", filters={"erpnext_item": ["in", wanted]},
-        fields=["name", "erpnext_item", "state"]) if wanted else []
+        fields=["name", "erpnext_item", "state", "part_number", "is_template",
+                "attributes"]) if wanted else []
     # A Released revision wins over drafts and obsolete ones.
-    linked = {r.erpnext_item: r.name
-              for r in sorted(revisions, key=lambda r: (r.state == "Released", r.name))}
+    current = {r.erpnext_item: r for r in sorted(revisions, key=lambda r: (r.state == "Released", r.name))}
+    linked = {code: r.name for code, r in current.items()}
+    templates = {i["variant_of"]: variant_view(current[i["variant_of"]])
+                 for i in items if i.get("variant_of") in current}
     return adoption.plan_adoption(
-        items, boms, linked_items=linked, limit=limit,
+        items, boms, linked_items=linked, limit=limit, templates=templates,
         existing_parts=frappe.get_all("PLM Item Revision", pluck="part_number"),
         revisions_with_bom=frappe.get_all("PLM BOM", pluck="item_revision"))
+
+
+def _attributes(codes):
+    """{Item code: its attribute rows} of templates and variants."""
+    rows = frappe.get_all("Item Variant Attribute", order_by="idx", fields=["parent", "attribute", "attribute_value"],
+                          filters={"parent": ["in", codes], "parenttype": "Item"}) if codes else []
+    found = {}
+    for row in rows:
+        found.setdefault(row["parent"], []).append(row)
+    return found
 
 
 @frappe.whitelist(methods=["POST"])
