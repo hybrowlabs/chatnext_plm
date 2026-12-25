@@ -176,6 +176,53 @@ class TestEngineerApi(FrappeTest):
                          [("Q-A", "Quantity"), ("BOLT", "Same"), ("NUT", "Added")])
         self.assertEqual((found["previous_revision"], found["removed"]), ("A", ["Old"]))
 
+    def left_behind(self, part="In Review", bom="Draft", roles=("PLM Engineer",)):
+        self.frappe.tables["PLM Item Revision"][1]["state"] = part
+        self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B", "item_revision": "P-B", "state": bom, "lines": []}]
+        self.frappe.roles = list(roles)
+        found = self.api.get_bom("P-B")
+        return found["left_behind"], found["actions"]
+
+    def test_a_bom_that_did_not_go_along_with_its_part_can_follow(self):
+        manager = ["PLM Manager"]
+        for part, bom, roles, expected in (
+                ("Draft", "Draft", ["PLM Engineer"], (False, [])),
+                ("In Review", "Draft", ["PLM Engineer"], (True, ["Submit for Review"])),
+                ("Released", "Draft", ["PLM Engineer"], (True, ["Submit for Review"])),
+                ("Released", "In Review", ["PLM Engineer"], (True, [])),
+                ("Released", "In Review", manager, (True, ["Return to Draft", "Release"])),
+                # Its Item does not exist yet, so the sync of the BOM would fail.
+                ("In Review", "In Review", manager, (True, ["Return to Draft"])),
+                ("Released", "Released", manager, (False, []))):
+            with self.subTest(part=part, bom=bom, roles=roles):
+                self.assertEqual(self.left_behind(part, bom, roles), expected)
+
+    def test_a_reader_is_told_but_offered_nothing(self):
+        self.frappe.denied.add(("PLM BOM", "write"))
+        self.assertEqual(self.left_behind(roles=["PLM Viewer"]), (True, []))
+
+    def test_a_bom_on_an_open_change_is_released_with_it(self):
+        self.frappe.tables["PLM ECO"] = [{"name": "ECO-1", "state": "In Approval"}]
+        self.frappe.tables["PLM ECO Item"] = [
+            {"parent": "ECO-1", "parenttype": "PLM ECO", "item_revision_to": "P-B"}]
+        self.assertEqual(self.left_behind(), (False, []))
+
+    def test_a_bom_action_saves_the_new_state(self):
+        self.left_behind()
+        self.api.apply_bom_action("BOM-P-B", "Submit for Review")
+        ((how, doc),) = self.frappe.written
+        self.assertEqual((how, doc.name, doc.state), ("save", "BOM-P-B", "In Review"))
+
+    def test_a_bom_action_the_role_or_the_state_does_not_allow_is_refused(self):
+        self.left_behind(bom="In Review")
+        for action in ("Release", "Submit for Review", "Cancel BOM"):
+            with self.subTest(action=action), self.assertRaises(Exception):
+                self.api.apply_bom_action("BOM-P-B", action)
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.apply_bom_action("BOM-P-B", "Submit for Review")
+        self.assertEqual(self.frappe.written, [])
+
     def test_a_first_bom_is_compared_with_nothing(self):
         self.two_revisions()
         found = self.api.get_bom("P-A")

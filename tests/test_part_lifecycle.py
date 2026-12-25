@@ -35,6 +35,17 @@ class TestPartPage(unittest.TestCase):
                       if b.get("blockName") == "copy-bom")
         self.assertIn("part.data?.can_raise_change", button["visibilityCondition"])
 
+    def test_both_pages_say_that_the_bom_was_left_behind(self):
+        for name in ("plm-part", "plm-bom-editor"):
+            (note,) = [b for b in blocks(page_of(name)) if b["componentName"] == "Alert"
+                       and b["componentProps"]["title"].startswith("The BOM is still")]
+            self.assertEqual(note["visibilityCondition"], "bom.data?.left_behind")
+            buttons = {b["componentProps"]["label"]: b for b in note["componentSlots"]["actions"]["slotContent"]}
+            self.assertEqual(list(buttons), ["Submit BOM for review", "Release BOM", "Return BOM to Draft"])
+            release = buttons["Release BOM"]
+            self.assertIn("dialog.confirm(", release["componentEvents"]["click"]["script"])
+            self.assertEqual(release["visibilityCondition"], "bom.data?.actions?.includes('Release')")
+
 
 class TestApi(FrappeTest):
     def setUp(self):

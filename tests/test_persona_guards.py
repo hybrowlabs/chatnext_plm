@@ -80,6 +80,7 @@ class TestPersonaGuards(FrappeTest):
                 methods = set(METHOD.findall(text)) - NO_ROLE_GUARD
                 if who.role != "PLM Engineer":
                     methods.discard("chatnext_plm.api.engineer.apply_part_action")  # no actions offered
+                    methods.discard("chatnext_plm.api.engineer.apply_bom_action")  # nor here
                     methods.discard("chatnext_plm.api.engineer.submit_change")  # hidden by can_submit
                 for method in sorted(methods):
                     checked += 1

@@ -680,10 +680,15 @@ FAILED = "toast.error(e.messages?.[0] || 'That did not work. Try again.')"
 APPLY_PART_ACTION = (
     "call('%sengineer.apply_part_action', {name: route.params.name, action: dataItem.action})"
     ".then(() => part.reload())" % API)
+APPLY_BOM_ACTION = (
+    "call('%sengineer.apply_bom_action', {name: bom.data.name, action: '%%s'})"
+    ".then(() => bom.reload())" % API)
 PART_ACTION = (
     "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { %s } else { %s.catch((e) => %s) }"
     % (_confirm("dataItem.action + ' this revision?'", "'This cannot be undone.'",
                 "dataItem.action", APPLY_PART_ACTION), APPLY_PART_ACTION, FAILED))
+RELEASE_BOM = _confirm("'Release this BOM?'", "'Its lines cannot be edited after this.'", "'Release'",
+                       APPLY_BOM_ACTION % "Release")
 NEW_REVISION = (
     "call('chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision.new_revision', "
     "{source: route.params.name})"
@@ -1325,7 +1330,7 @@ class _Page:
                          visibilityCondition="part.data?.part")
         locked = self.alert(
             "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it.", None,
-            "bom.data?.state && bom.data.state !== 'Draft'")
+            "bom.data?.state && bom.data.state !== 'Draft' && !bom.data.left_behind")
         quantity = self.box([
             self.field("TextInput", "line_qty", label="New quantity", type="number", size="lg"),
             self.box([self.button("Save quantity", "solid", SET_QUANTITY,
@@ -1344,7 +1349,7 @@ class _Page:
             direction="row", flexWrap="wrap")
         removed = self.alert("Removed since rev {{ bom.data?.previous_revision }}. "
                              "{{ bom.data?.removed?.join(', ') }}", "amber", "bom.data?.removed?.length")
-        return [head, locked, copy, self.listing(_bom_lines()), quantity, removed, add,
+        return [head, locked, self.bom_left_behind(), copy, self.listing(_bom_lines()), quantity, removed, add,
                 self.component_picker()]
 
     def component_picker(self):
@@ -1624,7 +1629,9 @@ class _Page:
         engineer = "part.data?.can_raise_change"
         if tab == "BOM":
             return [self.button_row(
-                self.part_link("Edit BOM", "outline", "bom", engineer),
+                self.part_link("Edit BOM", "outline", "bom", engineer
+                               + " || (part.data?.is_engineer && bom.data?.left_behind"
+                               " && bom.data.state === 'Draft')"),
                 self.part_link("Compare BOM", "outline", "compare",
                                "part.data?.part?.previous_revision"))]
         if tab == "Documents":
@@ -1667,7 +1674,24 @@ class _Page:
         main = [head, model, self.tabs("tab", PART_TABS), *sections]
         next_up = self.alert("Next step. {{ part.data?.next_step }}", "amber", "part.data?.next_step")
         side = [next_up, self.part_moves(), self.listing(_part_history())]
-        return [failed, self.split(main, side)]
+        return [failed, self.bom_left_behind(), self.split(main, side)]
+
+    def bom_left_behind(self):
+        """Says that the BOM did not go along with its revision, with the way out."""
+        def move(action, label, variant, script):
+            return self.button(label, variant, script,
+                               visibilityCondition="bom.data?.actions?.includes('%s')" % action)
+
+        def apply(action):
+            return "%s.catch((e) => %s)" % (APPLY_BOM_ACTION % action, FAILED)
+
+        return self.alert(
+            "The BOM is still {{ bom.data?.state }}. The part is {{ part.data?.part?.state }}, "
+            "but its BOM has to be released separately. ERPNext gets no BOM until then.",
+            "amber", "bom.data?.left_behind",
+            [move("Submit for Review", "Submit BOM for review", "solid", apply("Submit for Review")),
+             move("Release", "Release BOM", "solid", RELEASE_BOM),
+             move("Return to Draft", "Return BOM to Draft", "outline", apply("Return to Draft"))])
 
     def compare_body(self):
         failed = self.load_error(
