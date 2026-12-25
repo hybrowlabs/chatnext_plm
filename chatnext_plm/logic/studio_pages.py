@@ -911,6 +911,11 @@ class _Page:
             "Button", {"label": label, "variant": variant, "size": size},
             componentEvents=self.on_click(script), **extra)
 
+    def reject_button(self, script, label="Reject", **extra):
+        button = self.button(label, "subtle", script, **extra)
+        button["componentProps"]["theme"] = "red"
+        return button
+
     def on_click(self, script):
         return {"click": {"action": "Run Script", "event": "click", "script": script}}
 
@@ -1081,16 +1086,14 @@ class _Page:
             "Textarea", {"placeholder": "Comment (needed to reject)",
                          "modelValue": {"$type": "variable", "name": "comment"}}, {"width": "100%"})
         buttons = self.box([self.button("Approve", "solid", approve),
-                            self.button("Reject", "subtle", reject)],
+                            self.reject_button(reject)],
                            direction="row", flexWrap="wrap")
         return [comment, buttons]
 
     def review_actions(self):
-        return [self.button(label, variant, script,
-                            visibilityCondition="review.data?.can_decide")
-                for label, variant, script in (
-                    ("Reject", "subtle", _reject_or_ask(self.review_decision("Rejected"))),
-                    ("Approve", "solid", self.review_decision("Approved")))]
+        mine = {"visibilityCondition": "review.data?.can_decide"}
+        return [self.reject_button(_reject_or_ask(self.review_decision("Rejected")), **mine),
+                self.button("Approve", "solid", self.review_decision("Approved"), **mine)]
 
     def review_decision(self, value):
         close = "; comment.value = ''; asking.value = false"
@@ -1102,9 +1105,8 @@ class _Page:
                          "modelValue": {"$type": "variable", "name": "comment"}}, {"width": "100%"})
         buttons = self.box(
             [self.button("Keep reviewing", "subtle", "asking.value = false"),
-             self.button("Reject change", "subtle", _reject(self.review_decision("Rejected")))],
+             self.reject_button(_reject(self.review_decision("Rejected")), "Reject change")],
             direction="row", justifyContent="flex-end", flexWrap="wrap")
-        buttons["children"][1]["componentProps"]["theme"] = "red"
         return self.block(
             "Dialog", {"modelValue": {"$type": "variable", "name": "asking"},
                        "title": "Reject {{ route.params.name }}"},
@@ -1125,11 +1127,8 @@ class _Page:
             return self.box([self.text(label, "text-sm", FAINT), self.text(value, "text-base", INK)],
                             gap="2px", width="auto")
 
-        failed = self.box([
-            fact("Could not load this change. It may not exist, or you may not see it.",
-                 "review.error", color="var(--ink-red-5)"),
-            self.button("Try again", "outline", "review.reload()"),
-        ], extra={"visibilityCondition": "review.error"})
+        failed = self.load_error(
+            "review", "Could not load this change. It may not exist, or you may not see it.")
         head = self.box([
             self.box([
                 self.text("{{ review.data?.eco?.title }}", "text-xl", styles={"fontWeight": "600"}),
@@ -1274,7 +1273,8 @@ class _Page:
         already = self.box([
             self.text("This revision is already on {{ options.data?.open_change }}."),
             self.button("Open that change", "solid",
-                        _page_url("change", "options.data.open_change")),
+                        _page_url("change", "options.data.open_change"),
+                        baseStyles={"alignSelf": "flex-start"}, mobileStyles={"alignSelf": "stretch"}),
         ], extra={"visibilityCondition": "options.data?.open_change"})
         frozen = self.text(
             "Only a Draft revision can be raised for change.", color=MUTED,
@@ -1448,7 +1448,10 @@ class _Page:
             "change", "Could not load this change. It may not exist, or you may not see it.")
         head = self.box([
             fact("{{ change.data?.eco?.title }}", "change.data", "text-lg", INK),
-            fact("{{ change.data?.eco?.eco_type }} · {{ change.data?.eco?.state }}", "change.data"),
+            # The steps below show the state, but a rejected or cancelled change has none.
+            fact("{{ change.data?.eco?.eco_type }}"
+                 "{{ ['Rejected', 'Cancelled'].includes(change.data?.eco?.state) "
+                 "? ' · ' + change.data.eco.state : '' }}", "change.data"),
             fact("Effective {{ change.data?.eco?.effective }}",
                  "change.data?.eco?.effective_date"),
         ], gap="4px")
@@ -1513,10 +1516,11 @@ class _Page:
                                  ("Proposed solution", "proposed_solution"))]
         change = self.button("Open the change order", "outline",
                              _page_url("change", "request.data.linked_eco"),
+                             baseStyles={"alignSelf": "flex-start"},
                              visibilityCondition="request.data?.linked_eco")
         reject = self.box([
             self.field("Textarea", "reason", label="Reason for rejection"),
-            self.box([self.button("Reject", "subtle", REJECT_REQUEST)], direction="row"),
+            self.box([self.reject_button(REJECT_REQUEST)], direction="row"),
         ], extra={"visibilityCondition": _can("Reject")})
         return [failed, head, *sections, change, reject]
 
@@ -1941,6 +1945,9 @@ class _Page:
     def list_cell(self, index, label, width, cells, named=False):
         parts = [self.cell(*cell) for cell in cells]
         if not index:
+            for part in parts:
+                if part["componentName"] == "Button":  # its padding would indent the name
+                    part.setdefault("baseStyles", {})["marginLeft"] = "-8px"
             parts = self.box(parts, gap="2px", alignItems="flex-start", minWidth="0px")
             return self.block("ListCell", children=[parts],
                               mobileStyles={"flex": "0 0 100%", "width": "100%"})
