@@ -58,16 +58,18 @@ HOME_LABELS = {"manager": "Today", "approver": "To review", "engineer": "My work
                "viewer": "Search"}
 # And its icon there, where the mock-ups differ from the role's own.
 HOME_ICONS = {"manager": "lucide-house", "engineer": "lucide-house",
-              "doccontrol": "lucide-file-text", "supplier": "lucide-package"}
+              "doccontrol": "lucide-file-text",
+              "planner": "lucide-git-pull-request-arrow", "supplier": "lucide-package"}
 # A role's other pages, listed under its home: (page route, label).
 NAV_PAGES = {"manager": (("stuck", "Stuck"), ("schedule", "Schedule"), ("sync", "Sync")),
              "doccontrol": (("shares", "Shares"), ("checkouts", "Check-outs")),
-             "planner": (("work-orders", "Work orders"),),
+             "planner": (("work-orders", "Work orders"), ("upcoming", "Upcoming")),
              "approver": (("decided", "Decided"),),
              "quality": (("decided", "Decided"),)}
 NAV_ICONS = {"stuck": "lucide-triangle-alert", "schedule": "lucide-calendar-days",
              "sync": "lucide-refresh-cw", "checkouts": "lucide-lock", "shares": "lucide-send",
-             "work-orders": "lucide-cog", "decided": "lucide-clock",
+             "work-orders": "lucide-cog", "upcoming": "lucide-calendar-clock",
+             "decided": "lucide-clock",
              "admin": "lucide-settings", "manager": "lucide-chart-gantt",
              "approver": "lucide-circle-check", "engineer": "lucide-pencil-ruler",
              "doccontrol": "lucide-files", "planner": "lucide-calendar", "quality": "lucide-shield-check",

@@ -121,7 +121,7 @@ class TestChangeList(FrappeTest):
             self.frappe.roles = [role]
             (row,) = self.common.get_changes()
             self.assertEqual(
-                (row["raised_by"], row["submitted"], row["due"]),
+                (row["requested_by_name"], row["submitted"], row["landed"]),
                 ("Asha Rao", "1 Mar", "9 Mar"), role)
 
     def test_names_are_read_once_for_the_whole_list(self):
@@ -129,8 +129,20 @@ class TestChangeList(FrappeTest):
         self.frappe.tables["PLM ECO"].append(dict(self.frappe.tables["PLM ECO"][0], name="E2",
                                                   requested_by="gone@example.com"))
         self.frappe.db.get_value = lambda *args, **kwargs: self.fail("one query per row")
-        self.assertEqual([row["raised_by"] for row in self.common.get_changes()],
+        self.assertEqual([row["requested_by_name"] for row in self.common.get_changes()],
                          ["Asha Rao", "gone@example.com"])
+
+    def test_a_cancelled_change_is_listed_but_stands_on_no_chart(self):
+        self.frappe.roles = ["PLM Viewer"]
+        self.frappe.tables["PLM ECO"][0]["state"] = "Cancelled"
+        (row,) = self.common.get_changes()
+        self.assertEqual((row["submitted"], row["starts_on"], row["lands_on"]), ("1 Mar", None, None))
+
+    def test_the_page_shows_them_as_table_gantt_or_calendar_above_the_requests(self):
+        (page,) = [json.dumps(p) for p in pages().values() if p["page_name"] == "plm-changes"]
+        for part in ("GanttChart", '"Calendar"', "/plm/change/", "Decision or effective"):
+            self.assertIn(part, page)
+        self.assertLess(page.index("GanttChart"), page.index("Change requests"))
 
     def test_a_supplier_does_not(self):
         self.frappe.roles = ["PLM Supplier"]

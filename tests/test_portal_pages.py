@@ -51,7 +51,7 @@ class TestPhoneLayout(unittest.TestCase):
                              ("ListHeader", "ListRows"))
             row, = rows["componentSlots"]["default"]["slotContent"]
             tracks = table["componentProps"]["columns"]
-            self.assertIn("minmax(0, 1fr)", tracks)
+            self.assertIn("minmax(8rem, 1fr)", tracks)
             self.assertEqual(row["componentName"], "ListRow")
             self.assertEqual(len(tracks), len(header["children"]))
             self.assertEqual(len(tracks), len(row["children"]))
@@ -233,6 +233,20 @@ class TestDocumentsRowActions(unittest.TestCase):
         self.assertEqual(row["baseStyles"]["height"], "auto")
 
 
+class TestNarrowTables(unittest.TestCase):
+    """#633: at 820 px the name column shrank to nothing and the badge was drawn over it."""
+
+    def test_every_table_fits_a_window_of_820_px(self):
+        def least(track):
+            return float(re.match(r"(?:minmax\()?(\d+)", track)[1]) * 16
+
+        for page in pages().values():
+            for table in named(page, "List"):
+                tracks = table["componentProps"]["columns"]
+                width = sum(map(least, tracks)) + 16 * (len(tracks) - 1)
+                self.assertLessEqual(width, 560, (page["page_name"], tracks))
+
+
 class TestVersionsTable(unittest.TestCase):
     """#555: the Version column took the spare width, and By showed an address."""
 
@@ -240,7 +254,7 @@ class TestVersionsTable(unittest.TestCase):
         page = named_page("plm-document-check-in")
         (table,) = named(page, "List")
         self.assertEqual(table["componentProps"]["columns"],
-                         ["5rem", "minmax(0, 1fr)", "10rem", "6rem", "7rem"])
+                         ["5rem", "minmax(8rem, 1fr)", "minmax(4rem, 10rem)", "minmax(4rem, 6rem)", "minmax(4rem, 7rem)"])
         texts = [b["componentProps"]["text"] for b in named(page, "TextBlock")]
         self.assertIn("{{ item.by }}", texts)
         self.assertIn("{{ item.date }}", texts)

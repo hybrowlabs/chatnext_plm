@@ -12,9 +12,9 @@ export const addDays = (day, count) => text(at(day) + count * DAY)
 export const between = (from, to) => Math.round((at(to) - at(from)) / DAY)
 export const monday = (day) => addDays(day, -((new Date(at(day)).getUTCDay() + 6) % 7))
 
-// A change runs from submission to the day it lands (`lands_on`); an open one runs to today.
+// A bar runs from `starts_on` to `lands_on`; a record that has no end yet runs to today.
 export function span(row, today) {
-	const start = dayOf(row.submitted_on) || row.lands_on
+	const start = dayOf(row.starts_on) || row.lands_on
 	if (!start) return null
 	const last = row.lands_on || today
 	return last < start ? { start: last, end: start } : { start, end: last }

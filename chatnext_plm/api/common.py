@@ -2,7 +2,7 @@
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
 
-from chatnext_plm.api import engineer
+from chatnext_plm.api import engineer, manager
 from chatnext_plm.api.guard import require_names, require_roles, session_user, today_date
 from chatnext_plm.logic import notify, persona
 
@@ -87,20 +87,7 @@ def mark_notifications_read(name=None):
 def get_changes():
     """The change orders the caller may read, the most recently changed first."""
     require_roles(*engineer.READERS)
-    changes = frappe.get_list(
-        "PLM ECO",
-        fields=["name", "title", "state", "owner", "requested_by", "submitted_on",
-                "effective_date", "released_on"],
-        order_by="modified desc", limit=CHANGES_SHOWN)
-    users = [change["requested_by"] or change["owner"] for change in changes]
-    names = _full_names(users)
-    today = today_date()
-    for change, user in zip(changes, users):
-        change["raised_by"] = names.get(user) or user
-        change["submitted"] = persona.short_date(change["submitted_on"], today)
-        change["due"] = persona.short_date(
-            change["released_on"] or change["effective_date"], today)
-    return changes
+    return manager._dated_changes(order_by="modified desc", limit=CHANGES_SHOWN)
 
 
 @frappe.whitelist()
