@@ -758,7 +758,8 @@
            "componentName": "Badge",
            "componentProps": {
             "label": "{{ document.data?.state }}",
-            "size": "lg"
+            "size": "lg",
+            "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[document.data?.state] || 'gray' }}"
            }
           },
           {
@@ -1289,7 +1290,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:22.657713",
+ "modified": "2027-02-28 00:00:23.622877",
  "name": "document_check_in",
  "page_name": "plm-document-check-in",
  "page_title": "Document check-in",

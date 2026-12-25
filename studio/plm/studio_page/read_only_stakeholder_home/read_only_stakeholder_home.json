@@ -839,7 +839,7 @@
                      "componentName": "Badge",
                      "componentProps": {
                       "label": "{{ item.state }}",
-                      "theme": "green",
+                      "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[item.state] || 'gray' }}",
                       "variant": "subtle"
                      }
                     }
@@ -1060,7 +1060,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:20.389737",
+ "modified": "2027-02-28 00:00:21.405501",
  "name": "read_only_stakeholder_home",
  "page_name": "plm-viewer-home",
  "page_title": "Read-only stakeholder home",

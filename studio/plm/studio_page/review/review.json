@@ -693,7 +693,7 @@
              "componentProps": {
               "label": "{{ review.data?.eco?.state }}",
               "size": "lg",
-              "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'In Approval': 'amber' })[review.data?.eco?.state] || 'gray' }}",
+              "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[review.data?.eco?.state] || 'gray' }}",
               "variant": "subtle"
              },
              "visibilityCondition": "review.data?.eco?.state"
@@ -2658,7 +2658,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:28.730640",
+ "modified": "2027-02-28 00:00:29.838453",
  "name": "review",
  "page_name": "plm-review",
  "page_title": "Review",
