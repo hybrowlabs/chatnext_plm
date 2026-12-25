@@ -218,8 +218,9 @@ def _document_table():
         "No document to show")
 
 
-def _card(title, source, value):
-    return dict(title=title, source=source, value=value)
+def _card(title, source, value, missing="0"):
+    """``missing`` is the JS expression to show when the loaded data has no value."""
+    return dict(title=title, source=source, value=value, missing=missing)
 
 
 def _confirm(title, message, label, run):
@@ -549,7 +550,8 @@ SPECS = {
         resources={"planner": ("planner.get_planner_home", None)},
         actions=[],
         cards=[_card("Need a decision", "planner", "planner.data?.needs_decision"),
-               _card("Orders on a replaced BOM", "planner", "planner.data?.on_old_bom"),
+               _card("Orders on a replaced BOM", "planner", "planner.data?.on_old_bom",
+                     missing="'–'"),  # this planner may not read Work Orders
                _card("Due in seven days", "planner", "planner.data?.due_this_week")],
         lists=_planner_tables()),
     "quality": dict(
@@ -2169,7 +2171,7 @@ class _Page:
     def count_strip(self, cards):
         cells = []
         for i, card in enumerate(cards):
-            value = self.text("{{ %s ?? 0 }}" % card["value"], "text-xl",
+            value = self.text("{{ %s ?? %s }}" % (card["value"], card["missing"]), "text-xl",
                               styles={"fontWeight": "600"},
                               visibilityCondition="%s.fetched" % card["source"])
             cells.append(self.box(
