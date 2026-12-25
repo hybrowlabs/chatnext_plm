@@ -88,14 +88,20 @@ def readable(states):
 	return states if visible is None else tuple(s for s in states if s in visible)
 
 
-def explode(bom, qty=1):
-	"""Every level of a loaded PLM BOM, through the BOMs the current user may see."""
+def explode(bom, limit, qty=1):
+	"""The levels of a loaded PLM BOM that fit in ``limit`` rows, through the BOMs the current user
+	may see, and a note that says where the list stops, if it does.
+	"""
 	structure = structure_below([bom.item_revision], readable(ACTIVE_STATES), extra={
 		bom.item_revision: bom_logic.per_unit([l.as_dict() for l in bom.lines], bom.quantity)})
 	try:
-		return bom_logic.explode(structure, bom.item_revision, float(qty))
-	except bom_logic.BOMCycleError as e:
+		levels = bom_logic.levels_within(structure, bom.item_revision, limit)
+		rows = bom_logic.explode(structure, bom.item_revision, float(qty), levels=levels)
+	except ValueError as e:  # a loop, or more levels than explode follows
 		frappe.throw(str(e))
+	note = levels and frappe._("This list stops at level {0}. All levels together are more than {1} rows.").format(
+		levels, limit)
+	return rows, note or ""
 
 
 def has_sub_boms(lines):
