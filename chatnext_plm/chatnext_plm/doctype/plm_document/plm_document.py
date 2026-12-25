@@ -9,6 +9,7 @@ from frappe.utils import now_datetime
 from chatnext_plm.chatnext_plm.notifications import tell_holder
 from chatnext_plm.integration import cad_files, item_files, version_files
 from chatnext_plm.logic import document_control as dc
+from chatnext_plm.logic.revision import changed_fields
 
 MANAGER_ROLES = {"PLM Manager", "PLM Administrator", "System Manager"}
 RELEASE_ROLES = {"PLM Manager", "PLM Document Controller", "PLM Administrator", "System Manager"}
@@ -48,10 +49,9 @@ class PLMDocument(Document):
         before = self.get_doc_before_save()
         if not before or self.flags.plm_internal:
             return
-        for field in PROTECTED:
-            if (before.get(field) or None) != (self.get(field) or None):
-                frappe.throw(_("{0} can only be changed through document control actions.").format(
-                    self.meta.get_label(field)))
+        for field in changed_fields(before, self, PROTECTED):
+            frappe.throw(_("{0} can only be changed through document control actions.").format(
+                self.meta.get_label(field)))
         if _version_rows(before) != _version_rows(self):
             frappe.throw(_("Versions can only be changed by checking in."))
         if before.state == "Draft":
