@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """The reads and writes behind the design engineer screens."""
+import json
 import sys
 import types
 import unittest
@@ -116,6 +117,20 @@ class TestEngineerApi(FrappeTest):
         self.api.save_bom("P-B", [dict(line, qty=5)], quantity=10)
         kind, doc = self.frappe.written[1]
         self.assertEqual((kind, doc.quantity, [l.qty for l in doc.lines]), ("save", 10, [5]))
+
+    def test_a_wrongly_shaped_save_is_refused_and_writes_nothing(self):
+        self.frappe.parse_json = lambda value: json.loads(value) if isinstance(value, str) else value
+        self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B", "item_revision": "P-B", "lines": []}]
+        for call, wrong in ((lambda v: self.api.save_bom("P-B", v), ("{}", "null", "no", '["Q-A"]', {}, None)),
+                            (lambda v: self.api.save_part(v, name="P-B"), ("[]", "null", "no", [], None))):
+            for value in wrong:
+                with self.subTest(value=value), \
+                        self.assertRaisesRegex(self.frappe.ValidationError, "Expected a JSON"):
+                    call(value)
+        self.assertEqual(self.frappe.written, [])
+        self.api.save_bom("P-B", "[]")  # no lines clears the BOM
+        self.api.save_part('{"title": "New"}', name="P-B")
+        self.assertEqual([kind for kind, _ in self.frappe.written], ["save", "save"])
 
     def test_a_save_from_a_stale_screen_is_refused(self):
         line = {"component_type": "PLM Item Revision", "component": "Q-A", "qty": 2}

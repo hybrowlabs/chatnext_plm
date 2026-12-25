@@ -149,6 +149,14 @@ class TestAdoptionRun(unittest.TestCase):
         self.assertEqual((self.files[0]["is_private"], self.files[0]["attached_to_name"]), (1, run["name"]))
         self.assertEqual(self.files[0]["content"][1][:3], ["Item", "I-003", "Too long"])
 
+    def test_a_wrongly_shaped_selection_is_refused_before_anything_starts(self):
+        for method in (self.api.preview, self.api.download_skipped, self.api.start):
+            for wrong in ({"item_groups": "Bought"}, {"item_groups": '""'}, {"item_groups": '{"Bought": 1}'},
+                          {"item_groups": "[1]"}, {"include_subgroups": "all"}):
+                with self.subTest(method.__name__, **wrong), self.assertRaisesRegex(Exception, "Expected a "):
+                    method(**wrong)
+        self.assertEqual((self.tables[RUN], self.enqueued, self.csv), ([], [], []))
+
     def test_groups_can_include_those_below_them(self):
         self.assertEqual(self.api.preview('["All"]')["revisions"], 0)
         self.assertEqual(self.api.preview('["All"]', 1)["revisions"], 6)
