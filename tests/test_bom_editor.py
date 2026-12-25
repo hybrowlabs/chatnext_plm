@@ -79,6 +79,13 @@ class TestAllLevels(unittest.TestCase):
         indents = [b.get("baseStyles", {}).get("paddingLeft", "") for b in blocks({"blocks": [dialog]})]
         self.assertIn("{{ (item.level - 1) * 20 + 'px' }}", indents)
 
+    def test_a_long_list_can_be_closed_at_its_end(self):
+        dialog, = [b for b in blocks(self.page) if b["componentName"] == "Dialog"
+                   and b["componentProps"]["modelValue"]["name"] == "all_levels"]
+        last = list(blocks({"blocks": [dialog]}))[-1]
+        self.assertEqual(last["componentProps"]["label"], "Close")
+        self.assertIn("all_levels.value = false", last["componentEvents"]["click"]["script"])
+
     def test_the_structure_is_read_only_while_it_is_shown(self):
         method, params = resources(self.page)["levels"]
         self.assertEqual(method, "chatnext_plm.api.engineer.get_bom_levels")

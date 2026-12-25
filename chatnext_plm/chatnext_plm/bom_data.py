@@ -97,7 +97,7 @@ def explode(bom, limit, qty=1):
 	try:
 		levels = bom_logic.levels_within(structure, bom.item_revision, limit)
 		rows = bom_logic.explode(structure, bom.item_revision, float(qty), levels=levels)
-	except bom_logic.BOMCycleError as e:
+	except ValueError as e:  # a loop, or more levels than explode follows
 		frappe.throw(str(e))
 	note = levels and frappe._("This list stops at level {0}. All levels together are more than {1} rows.").format(
 		levels, limit)

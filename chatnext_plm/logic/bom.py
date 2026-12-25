@@ -92,8 +92,10 @@ def levels_within(structure, root, limit):
         if not below:
             return None
         rows += sum(below.values())
-        if rows > limit:
-            return max(level - 1, 1)
+        if rows > limit and level > 1:
+            return level - 1
+        if rows > limit and any(structure.get(component) for component in below):
+            return 1
         paths = below
     return None
 
