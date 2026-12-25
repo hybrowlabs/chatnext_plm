@@ -10,7 +10,7 @@ from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
 from chatnext_plm import extensions
-from chatnext_plm.chatnext_plm import impact, notifications
+from chatnext_plm.chatnext_plm import bom_data, impact, notifications
 from chatnext_plm.logic import eco_logic, eco_release
 from chatnext_plm.logic import impact as impact_logic
 
@@ -307,13 +307,16 @@ class PLMECO(Document):
 			frappe.db.set_value("PLM Item Revision", name, values)
 			extensions.state_written("PLM Item Revision", name, old, state)
 		self._release_affected_boms()
+		# A new BOM that was released before its revision is not saved above, so its old one is retired here.
+		for name, state in plan["revisions"].items():
+			if state == "Released":
+				bom_data.retire_replaced_boms(name)
 		for method in frappe.get_hooks("chatnext_plm_on_eco_release"):
 			frappe.get_attr(method)(self)
 
 
 	def _release_affected_boms(self):
 		"""Release bom_to (sub-assemblies first) and obsolete bom_from."""
-		from chatnext_plm.chatnext_plm import bom_data
 		from chatnext_plm.logic import bom as bom_logic
 
 		targets = {r.bom_to for r in self.affected_items if r.bom_to}
