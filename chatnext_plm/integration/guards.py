@@ -39,7 +39,9 @@ def item_on_trash(doc, method=None):
 
 
 def item_before_rename(doc, method=None, old=None, new=None, merge=False):
-    errors = plan.guard_item_rename(bool(doc.get("plm_item_revision")))
+    revision = doc.get("plm_item_revision")
+    part_number = revision and (frappe.db.get_value("PLM Item Revision", revision, "part_number") or revision)
+    errors = plan.guard_item_rename(part_number, new)
     if errors:
         frappe.throw(_(errors[0]), title=_("Controlled by PLM"))
 

@@ -53,6 +53,15 @@ class TestItemGuard(FrappeTest):
             with self.assertRaisesRegex(Exception, "cannot be renamed"):
                 self.guards.item_before_rename(managed, "before_rename", "PN-1", "PN-2", merge)
 
+    def test_a_managed_item_can_get_its_part_number_as_code(self):
+        """ERPNext may have named it by a series before PLM set the code itself."""
+        self.frappe.tables["PLM Item Revision"] = [{"name": "PN-1-A", "part_number": "PN-1"}]
+        managed = Item(dict(LINKED), dict(LINKED))
+        for merge in (False, True):
+            self.guards.item_before_rename(managed, "before_rename", "STO-1", "PN-1", merge)
+            with self.assertRaisesRegex(Exception, "cannot be renamed"):
+                self.guards.item_before_rename(managed, "before_rename", "STO-1", "PN-1-A", merge)
+
     def test_unmanaged_item_can_be_renamed(self):
         self.guards.item_before_rename(Item({"item_name": "Bolt"}, {}), "before_rename", "B", "C", False)
 
