@@ -200,7 +200,7 @@ def assign_line_ids(lines, before):
 		taken.add(line.bom_line_id)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def copy_previous(item_revision):
 	"""Give a Draft revision Draft copies of the previous revision's BOMs; return one's name.
 
