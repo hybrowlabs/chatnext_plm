@@ -121,9 +121,16 @@ def _has_content(cells):
 
 
 DECISION_THEME = "{{ dataItem.decision === 'Rejected' ? 'red' : 'green' }}"
-STATE_THEME = ("{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', "
-               "'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })"
-               "[dataItem.state] || 'gray' }}")
+
+
+def _state_theme(value):
+    """The badge colour of the state that `value` reads, the same on every page."""
+    return ("{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', "
+            "'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })"
+            "[%s] || 'gray' }}" % value)
+
+
+STATE_THEME = _state_theme("dataItem.state")
 
 
 def _sync_failures():
@@ -372,7 +379,7 @@ def _manager_tables():
         "today", "Ready to release", "today.data?.ready",
         [("Change", "18rem", [_cell("link", "{{ dataItem.name }} {{ dataItem.title }}",
                                     _page_url("release", "dataItem.name"))]),
-         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", "green")]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Approvals", "6rem", [_cell("text", "{{ dataItem.approved }} of {{ dataItem.approvals }}")]),
          ("Effective", "7rem", [_cell("text", "{{ dataItem.effective }}")])],
         "No change is waiting for release")
@@ -380,7 +387,7 @@ def _manager_tables():
         "today", "Submitted for review, no change order", "today.data?.in_review",
         [("Part or BOM", "20rem", [_cell("link", "{{ dataItem.name }} · {{ dataItem.title }}",
                                          _open_part("part"))]),
-         ("State", "7rem", [_cell("badge", "In Review", "blue")]),
+         ("State", "7rem", [_cell("badge", "In Review", _state_theme("'In Review'"))]),
          ("By", "9rem", [_cell("text", "{{ dataItem.by }}")])],
         "Nothing is waiting without a change order")
     requests = _table(
@@ -471,7 +478,7 @@ def _viewer_table():
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
                                   _open_part("name"))]),
          ("Rev", "5rem", [_cell("text", "{{ dataItem.revision }}")]),
-         ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", "green")]),
+         ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)]),
          ("Unit", "5rem", [_cell("text", "{{ dataItem.stock_uom }}")]),
          ("Released", "8rem",
           [_cell("text", "{{ dataItem.released }}")])],
@@ -810,8 +817,6 @@ def _part_crumb(label):
 
 PART_TABS = ("BOM", "Changes", "Documents", "Used in")
 CHANGE_FILTERS = ("All", "Added", "Removed", "Changed")
-#: A state's colour on the part page, for the part itself (row) and its lists.
-PART_THEME = "{{ %s === 'Released' ? 'green' : %s === 'Draft' ? 'gray' : 'blue' }}"
 
 
 def _text_column(label, width, value):
@@ -819,7 +824,7 @@ def _text_column(label, width, value):
 
 
 def _state_column(value):
-    return ("State", "7rem", [_cell("badge", "{{ %s }}" % value, PART_THEME % (value, value))])
+    return ("State", "7rem", [_cell("badge", "{{ %s }}" % value, _state_theme(value))])
 
 
 def _part_sections():
@@ -1143,8 +1148,7 @@ class _Page:
         head = self.box([
             self.box([
                 self.text("{{ review.data?.eco?.title }}", "text-xl", styles={"fontWeight": "600"}),
-                badge("state", "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', "
-                               "'In Approval': 'amber' })[review.data?.eco?.state] || 'gray' }}"),
+                badge("state", _state_theme("review.data?.eco?.state")),
                 badge("priority", "{{ review.data?.eco?.priority === 'High' ? 'red' : 'gray' }}",
                       "{{ review.data?.eco?.priority }} priority"),
             ], direction="row", flexWrap="wrap", alignItems="center"),
@@ -1384,7 +1388,8 @@ class _Page:
 
     def document_body(self):
         head = self.box([
-            self.block("Badge", {"label": "{{ document.data?.state }}", "size": "lg"}),
+            self.block("Badge", {"label": "{{ document.data?.state }}", "size": "lg",
+                                 "theme": _state_theme("document.data?.state")}),
             self.text("{{ document.data?.doc_type }} · version {{ document.data?.version }}",
                       "text-sm", MUTED),
         ], direction="row", alignItems="center", extra={"visibilityCondition": "document.data"})
@@ -1529,9 +1534,7 @@ class _Page:
         head = self.box([
             fact("{{ request.data?.title }}", "request.data", "text-lg", INK),
             self.block("Badge", {"label": "{{ request.data?.state }}", "variant": "subtle",
-                                 "theme": "{{ request.data?.state === 'Rejected' ? 'red' : "
-                                          "request.data?.state === 'Approved' ? 'green' : "
-                                          "'blue' }}"},
+                                 "theme": _state_theme("request.data?.state")},
                        visibilityCondition="request.data"),
             fact("{{ request.data?.severity }} severity · {{ request.data?.source_type }} · "
                  "by {{ request.data?.by }}", "request.data"),
@@ -1682,7 +1685,7 @@ class _Page:
 
         no_bom = "part.fetched && part.data?.where_used === null"
         state = self.block("Badge", {"label": "{{ part.data?.part?.state }}", "size": "lg",
-                                     "theme": PART_THEME % (("part.data?.part?.state",) * 2)})
+                                     "theme": _state_theme("part.data?.part?.state")})
         head = self.box([
             self.box([state, fact("Rev {{ part.data?.part?.revision }} · "
                                   "{{ [part.data?.part?.item_group, part.data?.part?.stock_uom]"
@@ -1849,8 +1852,7 @@ class _Page:
             fact("{{ subject.data?.title }}, version {{ subject.data?.version }}",
                  "subject.data", "text-lg", INK),
             self.block("Badge", {"label": "{{ subject.data?.state }}", "variant": "subtle",
-                                 "theme": "{{ subject.data?.state === 'Released' ? 'green' : "
-                                          "'gray' }}"}),
+                                 "theme": _state_theme("subject.data?.state")}),
         ], direction="row", alignItems="center", flexWrap="wrap",
             extra={"visibilityCondition": "subject.data"})
         part = fact("{{ subject.data?.part }}", "subject.data?.part")
@@ -2292,9 +2294,9 @@ def _review_record():
 
 def _request_record():
     page = _Page()
-    blocks = page.shell("manager", "Change request",
+    blocks = page.shell("plm-eco", "Change request",
                         page.request_body(), page.request_actions(),
-                        title=page.crumbs(("'Today'", "'/manager'"), ("'Change request'", "route.path")))
+                        title=page.crumbs(("'Changes'", "'/changes'"), ("'Change request'", "route.path")))
     return _record(
         "Request", "plm-request", "/request/:name", blocks,
         {"request": ("manager.get_request", {"name": "{{ route.params.name }}"})},

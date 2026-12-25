@@ -157,7 +157,7 @@
              "componentId": "SidebarItem-46",
              "componentName": "SidebarItem",
              "componentProps": {
-              "active": "{{ dataItem.key === 'manager' }}",
+              "active": "{{ dataItem.key === 'plm-eco' }}",
               "icon": "{{ dataItem.icon }}",
               "label": "{{ dataItem.label }}",
               "suffix": "{{ counts.data?.[dataItem.key] > 99 ? '99+' : String(counts.data?.[dataItem.key] || '') }}"
@@ -330,7 +330,7 @@
             },
             {
              "baseStyles": {
-              "color": "{{ dataItem.key === 'manager' || dataItem.covers?.includes('manager') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
+              "color": "{{ dataItem.key === 'plm-eco' || dataItem.covers?.includes('plm-eco') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
               "whiteSpace": "nowrap"
              },
              "componentId": "TextBlock-58",
@@ -417,7 +417,7 @@
          "componentId": "Breadcrumbs-22",
          "componentName": "Breadcrumbs",
          "componentProps": {
-          "items": "{{ [{ label: 'Today', route: '/manager' }, { label: 'Change request', route: route.path }] }}"
+          "items": "{{ [{ label: 'Changes', route: '/changes' }, { label: 'Change request', route: route.path }] }}"
          }
         },
         {
@@ -787,7 +787,7 @@
            "componentName": "Badge",
            "componentProps": {
             "label": "{{ request.data?.state }}",
-            "theme": "{{ request.data?.state === 'Rejected' ? 'red' : request.data?.state === 'Approved' ? 'green' : 'blue' }}",
+            "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[request.data?.state] || 'gray' }}",
             "variant": "subtle"
            },
            "visibilityCondition": "request.data"
@@ -1077,7 +1077,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:16.654061",
+ "modified": "2027-02-28 00:00:17.930489",
  "name": "request",
  "page_name": "plm-request",
  "page_title": "Request",
