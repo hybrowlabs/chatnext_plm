@@ -147,7 +147,7 @@ Child `PLM ECO Approval`: approver_role (→ Role), stage (Int; only the lowest 
 
 ## PLM Sync Log
 
-object_type (Select: Item / BOM), source_doctype + source (Dynamic Link), target_doctype + target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Auto-increment naming. Created by the sync job; read-only.
+object_type (Select: Item / BOM), source_doctype + source (Dynamic Link), target_doctype + target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Auto-increment naming. Created by the sync job; read-only. The target is set when the sync worked. A row does not block deleting the records it names.
 
 ## PLM Document Download Log
 
