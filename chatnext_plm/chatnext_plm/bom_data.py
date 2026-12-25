@@ -26,7 +26,8 @@ def structure_below(roots, states, extra=None, every_type=False):
 	while level:
 		seen |= level
 		structure.update(_own_lines(level - set(structure), states, every_type))
-		level = {l["component"] for revision in level for l in structure.get(revision, ())} - seen
+		# A new line may still lack its component: Frappe checks mandatory fields after validate.
+		level = {l["component"] for revision in level for l in structure.get(revision, ()) if l["component"]} - seen
 	return structure
 
 
