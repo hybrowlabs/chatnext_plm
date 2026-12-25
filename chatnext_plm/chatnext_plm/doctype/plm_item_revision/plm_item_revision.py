@@ -209,7 +209,7 @@ def _document_links(doc):
     return sorted((row.document, row.usage or "") for row in doc.get("documents") or [])
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def new_revision(source):
     """Create the next Draft revision from a Released one and return its name."""
     src = frappe.get_doc("PLM Item Revision", source)
