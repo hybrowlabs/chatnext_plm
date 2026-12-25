@@ -29,6 +29,7 @@ READS = {
     "api.planner": "card_ecos_with_open_wos get_impact get_impact_table get_old_bom_work_orders "
                    "get_planner_home get_upcoming_releases",
     "api.quality": "card_open_quality_ecos get_summary",
+    "api.readiness": "get_readiness",
     "api.supplier": "download get_preview get_shared_parts supplier_users",
     "api.viewer": "search_parts",
     "chatnext_plm.doctype.plm_bom.plm_bom": "explode",
