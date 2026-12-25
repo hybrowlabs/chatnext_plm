@@ -159,9 +159,9 @@ One row per file served by `api.cad` or the supplier download: document, version
 
 ## PLM Supplier Share
 
-One record per (supplier user, Item Revision) share: user (→ User), item_revision (→ PLM Item Revision), shared_on, notes, acknowledged, acknowledged_on. Suppliers read only their own rows (`permission_query_conditions`) and only see Released revisions through `chatnext_plm.api.supplier`. See docs/07.
+One record per (supplier user, Item Revision) share: user (→ User), item_revision (→ PLM Item Revision), shared_on, notes, acknowledged, acknowledged_on. The PLM Supplier role cannot read this DocType, because notes, comments and history on it are internal. Suppliers see Released revisions through `chatnext_plm.api.supplier`, which checks the share. See docs/07.
 
-A supplier reads only their own share rows, in lists and single records. Only the supplier can acknowledge; changing the user or revision of a share clears the acknowledgement and re-dates it. After Draft a PLM Document is read-only; only release roles may still change `external_visible`.
+If a site gives the role read permission again, a list condition and a record rule still limit a supplier to their own rows. Only the supplier can acknowledge; changing the user or revision of a share clears the acknowledgement and re-dates it. After Draft a PLM Document is read-only; only release roles may still change `external_visible`.
 
 ## Reports, dashboards, workspaces
 
