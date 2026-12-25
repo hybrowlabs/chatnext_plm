@@ -26,6 +26,11 @@ class TestPlannerPages(unittest.TestCase):
         # Choosing saves nothing by itself.
         self.assertNotIn("call(", choice["componentEvents"]["update:modelValue"]["script"])
 
+    def test_a_change_that_cannot_load_shows_no_decision_heading(self):
+        side, = [b for b in blocks(page_of("plm-impact"))
+                 if any(c.get("componentProps", {}).get("text") == "Stock decision" for c in b.get("children", []))]
+        self.assertEqual(side["visibilityCondition"], "impact.data")
+
     def test_work_orders_open_in_erpnext(self):
         self.assertIn("/desk/work-order/", " ".join(scripts(page_of("plm-work-orders"))))
 

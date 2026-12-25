@@ -341,7 +341,7 @@ DOC_DATA = ("stale", "waiting", "documents", "outdated", "unlinked")
 def _release_lock(reload):
     """Script releasing a check-out after a confirmation. ``reload`` names this page's data."""
     return _confirm(
-        "'Release lock'", "'Release the check-out held by ' + dataItem.checked_out_by + '?'",
+        "'Release lock'", "'Release the check-out held by ' + dataItem.holder + '?'",
         "'Release lock'",
         "call('%sdoccontrol.force_release_lock', {document: dataItem.name})"
         ".then(() => { toast.success('Check-out released')%s })"
@@ -1771,7 +1771,7 @@ class _Page:
                       "text-sm", MUTED),
         ], direction="row", alignItems="center", extra={"visibilityCondition": "document.data"})
         held = self.block("Alert", {
-            "title": "Checked out by {{ document.data?.checked_out_by }}", "theme": "amber"},
+            "title": "Checked out by {{ document.data?.held_by }}", "theme": "amber"},
             visibilityCondition="document.data?.checked_out_by")
         # Our own component, studio/plm/components/CheckInFile.vue.
         upload = self.block("CheckInFile", {"document": "{{ route.params.name }}"},
@@ -2332,7 +2332,8 @@ class _Page:
             self.repeater("impact.data?.items", "row", choice,
                           visibilityCondition="impact.data?.items?.length"),
             self.empty_state("No line of this change has a part",
-                             "impact.fetched && !impact.error && !impact.data?.items?.length")])
+                             "impact.fetched && !impact.error && !impact.data?.items?.length")],
+            extra={"visibilityCondition": "impact.data"})
         return [failed, head, unseen,
                 self.split([self.listing(dict(where, key="key"))], [decide])]
 
