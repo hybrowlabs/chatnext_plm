@@ -201,6 +201,7 @@ def remove():
     """Delete the sample records that nothing else uses. All of them go, or on an error none."""
     from frappe.workflow.doctype.workflow_action.workflow_action import clear_workflow_actions
 
+    _wait_for_sync()
     going, kept, contents = _plan()
     before = frappe.flags.get(SYNC_FLAG)
     # The guards on Item and BOM leave the sync's own changes alone; this is one of them.
@@ -222,6 +223,20 @@ def remove():
         names = [name for doctype, name in going if doctype in DOCTYPES]
         frappe.db.delete(log, {field: ["in", names or [""]]})
     return _report(going, kept, contents)
+
+
+def _wait_for_sync():
+    """Hold the samples, so that the sync cannot make an Item or BOM that the plan does not know.
+
+    ``sync_jobs.run_one`` locks the same row: this waits for a record that is being synced, and
+    the sync skips the records that are gone when it gets there.
+    """
+    names = {doctype: _marked(doctype) for doctype in (REVISION, BOM)}
+    # A new transaction, to see what the sync has written. The request has changed nothing yet.
+    frappe.db.commit()  # gate: ok - nothing is written before this
+    for doctype, samples in names.items():
+        if samples:
+            frappe.db.get_values(doctype, {"name": ["in", samples]}, "name", for_update=True)
 
 
 def _cancel(name):

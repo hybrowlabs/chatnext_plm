@@ -2,7 +2,14 @@
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
 
-from chatnext_plm.api.guard import now, require_roles, session_roles, session_user, today_date
+from chatnext_plm.api.guard import (
+    now,
+    readable_refusals,
+    require_roles,
+    session_roles,
+    session_user,
+    today_date,
+)
 from chatnext_plm.chatnext_plm import approvals, bom_data, practice
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, persona, revision_diff
@@ -191,14 +198,16 @@ def get_decisions():
 def decide(eco, decision, comment=None):
     """Record the caller's decision on their own pending approval row."""
     require_roles(*ROLES)
-    persona.validate_decision(decision, comment)
+    with readable_refusals():
+        persona.validate_decision(decision, comment)
     user, roles = session_user(), session_roles()
     doc = frappe.get_doc("PLM ECO", eco)
     if doc.state != "In Approval":
         frappe.throw(frappe._("ECO is not in approval"))
     is_practice = practice.check_decision(doc)
     rows = [r.as_dict() for r in doc.get("approvals")]
-    updated = persona.apply_decision(rows, user, roles, decision, comment, now())
+    with readable_refusals():
+        updated = persona.apply_decision(rows, user, roles, decision, comment, now())
     for row, new in zip(doc.get("approvals"), updated):
         if row.decision != new["decision"]:
             row.decision, row.comment = new["decision"], new["comment"]

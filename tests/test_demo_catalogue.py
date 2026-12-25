@@ -49,6 +49,18 @@ class TestCatalogue(unittest.TestCase):
         self.assertTrue(all(("BOM", v["item_code"]) in made for v in variants))
         self.assertNotEqual(made[("Item", "CAT-T")]["item_group"], variants[0]["item_group"])
 
+    def test_the_first_hour_starts_with_500_items_and_50_boms(self):
+        made = []
+        self.catalogue._make_group = lambda name: None
+        self.catalogue._make_item = lambda code, name, **values: made.append(("Item", code))
+        self.catalogue._make_bom = lambda parent, components: made.append(("BOM", parent))
+        self.catalogue.frappe.db = types.SimpleNamespace(
+            commit=lambda: None, exists=lambda *a: True,
+            count=lambda doctype, filters=None: sum(kind == doctype for kind, _name in set(made)))
+        with mock.patch("builtins.print") as said:
+            self.catalogue.make_first_hour()
+        said.assert_called_once_with("500 Items, 50 BOMs")
+
     def test_it_needs_enough_items(self):
         with self.assertRaises(ValueError):
             self.catalogue.bom_rows(50, 50)

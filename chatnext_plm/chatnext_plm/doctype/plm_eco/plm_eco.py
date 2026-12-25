@@ -10,6 +10,7 @@ from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
 from chatnext_plm import extensions
+from chatnext_plm.api.guard import readable_refusals
 from chatnext_plm.chatnext_plm import bom_data, impact, notifications, practice
 from chatnext_plm.logic import eco_logic, eco_release
 from chatnext_plm.logic import impact as impact_logic
@@ -214,9 +215,10 @@ class PLMECO(Document):
 			frappe.throw(_("Give a reason for rejecting; use Reject on the ECO form"))
 		comment = comment or _("Decided via workflow action")
 		view = [dict(r) for r in rows]
-		new_state = eco_logic.apply_decision(
-			view, frappe.get_roles(), requested, user=frappe.session.user, comment=comment
-		)
+		with readable_refusals():
+			new_state = eco_logic.apply_decision(
+				view, frappe.get_roles(), requested, user=frappe.session.user, comment=comment
+			)
 		for row, done in zip(self.approvals, view):
 			if row.decision != done["decision"]:
 				row.decision = done["decision"]

@@ -37,6 +37,7 @@ class TestECOGuards(unittest.TestCase):
         self.saved = {name: sys.modules.pop(name, None) for name in STUBBED}
         frappe = types.ModuleType("frappe")
         frappe._ = lambda s: s
+        frappe.PermissionError = _Throw
         frappe.flags = {}
 
         class _Flags(dict):
@@ -153,6 +154,14 @@ class TestECOGuards(unittest.TestCase):
         two = self._eco(approvers=("PLM Approver", "PLM Quality Manager"))
         self.assertEqual(self._decide(two, "Approved")["state"], "In Approval")
         self.assertFalse(self.frappe.flags.get("plm_approvals_by_server"))
+
+    def test_the_api_says_why_it_refuses_a_decision(self):
+        doc = self._eco()
+        for decision, comment, reason in (("Rejected", " ", "Enter a comment"),
+                                          ("Maybe", "x", "must be one of")):
+            with self.assertRaisesRegex(_Throw, reason):
+                self._decide(doc, decision, comment)
+        self.assertEqual(doc.approvals[0].decision, "Pending")
 
     def test_a_decision_needs_an_eco_in_approval(self):
         for state in ("Submitted", "Approved", "Released"):
@@ -285,7 +294,7 @@ class TestECOGuards(unittest.TestCase):
         doc = self._eco(approvers=("PLM Quality Manager", "PLM Approver"))
         doc.approvals[0]["stage"], doc.approvals[1]["stage"] = 1, 2
         doc._before = copy.deepcopy(doc)
-        with self.assertRaises(PermissionError):
+        with self.assertRaisesRegex(_Throw, "No approval of this change is waiting for you"):
             self._decide(doc, "Approved")
 
     def test_a_draft_with_an_incomplete_effectivity_is_refused(self):

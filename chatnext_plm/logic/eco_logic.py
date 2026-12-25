@@ -194,7 +194,7 @@ def apply_decision(approvals, user_roles, decision, user=None, comment=None):
 			row["comment"] = comment
 			break
 	else:
-		raise PermissionError("No pending approval matches your roles")
+		raise PermissionError("No approval of this change is waiting for you")
 	status = approval_status(approvals)
 	return {"approved": APPROVED, "rejected": REJECTED}.get(status, IN_APPROVAL)
 
