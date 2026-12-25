@@ -168,6 +168,12 @@ has_permission = {
 
 extend_doctype_class = {"File": ["chatnext_plm.integration.version_files.VersionFile"]}
 
+# Both addresses: Frappe looks an override up once, so its own alias would skip ours.
+override_whitelisted_methods = {
+    "frappe.core.api.file.zip_files": "chatnext_plm.integration.version_files.zip_files",
+    "frappe.core.doctype.file.file.zip_files": "chatnext_plm.integration.version_files.zip_files",
+}
+
 plm_webhook_events = ["chatnext_plm.webhooks.deliver"]
 
 plm_release_guards = ["chatnext_plm.chatnext_plm.part_classes.release_guard"]

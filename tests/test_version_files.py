@@ -1,8 +1,11 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """The files behind document versions cannot be deleted, moved or republished."""
+import json
 import sys
+import types
 import unittest
+from unittest import mock
 
 from tests.fake_frappe import FrappeTest, Row
 
@@ -70,6 +73,12 @@ class CoreFile(File):
     def is_downloadable(self):
         return True
 
+    def validate_private_file_access(self):
+        pass
+
+    def is_new(self):
+        return not self.get("name")
+
 
 class TestEarlierVersions(FrappeTest):
     OLD = "/private/files/drawing-v1.pdf"
@@ -118,12 +127,56 @@ class TestEarlierVersions(FrappeTest):
         self.frappe.session.user = "engineer@example.com"
         self.assertFalse(file.is_downloadable())
 
+    def stored(self):
+        """Both versions' File records, and a way to load them as Frappe would."""
+        records = {name: type("Extended", (self.files.VersionFile, CoreFile), {})(
+            name=name, file_url=url, owner="engineer@example.com") for name, url in (("F1", self.OLD), ("F2", URL))}
+        self.frappe.tables["File"] = [dict(r) for r in records.values()]
+        self.frappe.get_doc = lambda doctype, name: records[name]
+        return records
+
+    def register(self, user, url, name=None):
+        self.stored()
+        self.frappe.session.user = user
+        type("Extended", (self.files.VersionFile, CoreFile), {})(
+            name=name, file_url=url, attached_to_doctype=None, attached_to_name=None,
+            owner=user).validate_private_file_access()
+
+    def test_reader_cannot_register_an_earlier_file_as_their_own(self):
+        for name in (None, "F9"):
+            with self.subTest(name), self.assertRaises(self.frappe.PermissionError):
+                self.register("viewer@example.com", self.OLD, name)
+
+    def test_files_the_user_may_open_can_be_registered(self):
+        self.register("viewer@example.com", URL)
+        self.register("engineer@example.com", self.OLD)
+        self.register("viewer@example.com", "/private/files/new.pdf")
+        self.register("viewer@example.com", None)
+
+    def test_zip_leaves_out_what_the_user_may_not_open(self):
+        self.stored()
+        sent = []
+        core = types.ModuleType("frappe.core.api.file")
+        core.zip_files = lambda files: sent.append(json.loads(files))
+        package = types.ModuleType("frappe.core.api")
+        package.file = core
+        self.frappe.parse_json, self.frappe.as_json = json.loads, json.dumps
+        with mock.patch.dict(sys.modules, {
+                "frappe.core": types.ModuleType("frappe.core"), "frappe.core.api": package,
+                "frappe.core.api.file": core}):
+            for user in ("viewer@example.com", "engineer@example.com"):
+                self.frappe.session.user = user
+                self.files.zip_files('["F1", "F2"]')
+        self.assertEqual(sent, [["F2"], ["F1", "F2"]])
+
     def test_hooks_cover_reads_and_downloads(self):
         from chatnext_plm import hooks
 
         module = "chatnext_plm.integration.version_files."
         self.assertEqual(hooks.has_permission["File"], module + "has_permission")
         self.assertEqual(hooks.extend_doctype_class["File"], [module + "VersionFile"])
+        for path in ("frappe.core.api.file.zip_files", "frappe.core.doctype.file.file.zip_files"):
+            self.assertEqual(hooks.override_whitelisted_methods[path], module + "zip_files")
 
 
 if __name__ == "__main__":

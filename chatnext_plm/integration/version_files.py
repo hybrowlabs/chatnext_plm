@@ -51,10 +51,29 @@ def has_permission(doc, ptype=None, user=None):
 
 
 class VersionFile:
-    """Extends File: a download asks Frappe's own rule only, not the ``has_permission`` hooks."""
+    """Extends File where Frappe asks its own rule only, not the ``has_permission`` hooks."""
 
     def is_downloadable(self):
         return super().is_downloadable() and has_permission(self, "read")
+
+    def validate_private_file_access(self):
+        """A new File on a stored file's address would make the reader an owner of that file."""
+        super().validate_private_file_access()
+        filters = {"file_url": self.get("file_url"), "is_private": 1}
+        if not self.is_new():
+            filters["name"] = ["!=", self.get("name")]
+        names = frappe.get_all("File", filters=filters, pluck="name") if self.get("file_url") else []
+        if names and not any(frappe.get_doc("File", name).is_downloadable() for name in names):
+            frappe.throw(_("You do not have permission to access this file"), frappe.PermissionError)
+
+
+@frappe.whitelist()
+def zip_files(files: str):
+    """Frappe's zip download of files, without those ``has_permission`` refuses."""
+    from frappe.core.api import file as core
+
+    names = [name for name in frappe.parse_json(files) if isinstance(name, str)]
+    core.zip_files(frappe.as_json([name for name in names if has_permission(frappe.get_doc("File", name), "read")]))
 
 
 def check_usable(document, file_url):
