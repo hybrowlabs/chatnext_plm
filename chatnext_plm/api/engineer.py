@@ -104,7 +104,7 @@ def _where_used(name):
     if not frappe.has_permission("PLM BOM", "read"):
         return None
     structure = bom_data.structure_above(name, bom_data.readable(bom_data.ACTIVE_STATES))
-    rows = bom_logic.where_used(structure, name)
+    rows = bom_logic.assemblies_above(structure, name)
     parents = {p["name"]: p for p in frappe.get_list(
         "PLM Item Revision", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
         fields=["name", "title", "state"], limit_page_length=0)}
