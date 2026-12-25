@@ -46,6 +46,8 @@ class TestAdminApi(FrappeTest):
     def test_retry_of_a_missing_record_says_so(self):
         with self.assertRaisesRegex(self.frappe.DoesNotExistError, "PLM BOM gone does not exist"):
             self.api.retry_sync("PLM BOM", "gone")
+        with self.assertRaisesRegex(self.frappe.DoesNotExistError, "PLM BOM &lt;b&gt; does not exist"):
+            self.api.retry_sync("PLM BOM", "<b>")
         self.assertEqual(self.frappe.enqueued, [])
 
     def test_a_release_made_while_sync_was_off_can_be_synced(self):
