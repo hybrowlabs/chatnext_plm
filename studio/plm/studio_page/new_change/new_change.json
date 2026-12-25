@@ -714,8 +714,9 @@
          "componentId": "Alert-16",
          "componentName": "Alert",
          "componentProps": {
+          "description": "It may not exist, or you may not see it.",
           "theme": "red",
-          "title": "Could not load this part. It may not exist, or you may not see it."
+          "title": "Could not load this part"
          },
          "componentSlots": {
           "actions": {
@@ -814,12 +815,17 @@
          "visibilityCondition": "options.data && options.data.part.state !== 'Draft' && !options.data.open_change"
         },
         {
+         "baseStyles": {
+          "width": "100%"
+         },
          "componentId": "Alert-10",
          "componentName": "Alert",
          "componentProps": {
+          "description": "Ask a PLM Manager to add one.",
           "theme": "amber",
-          "title": "No change type exists. Ask a PLM Manager to add one."
+          "title": "No change type exists"
          },
+         "componentSlots": {},
          "visibilityCondition": "options.data?.can_raise && !options.data.types.length"
         },
         {
@@ -974,7 +980,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:15.535909",
+ "modified": "2027-02-28 00:00:16.928449",
  "name": "new_change",
  "page_name": "plm-new-change",
  "page_title": "New change",
