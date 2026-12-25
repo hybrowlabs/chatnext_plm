@@ -81,6 +81,7 @@ def _add_next_steps(drafts, checked_out):
 
 
 def _read(doctype, name):
+    require_names(name)
     doc = frappe.get_doc(doctype, name)
     doc.check_permission("read")
     return doc
@@ -222,6 +223,7 @@ def save_part(values, name=None, modified=None):
     require_roles(*ROLES)
     values = json_object(values)
     if name:
+        require_names(name)
         doc = frappe.get_doc("PLM Item Revision", name)
         doc.check_permission("write")
         if modified is not None and modified != str(doc.modified):

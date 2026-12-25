@@ -14,6 +14,7 @@ from chatnext_plm.api.guard import readable_refusals
 from chatnext_plm.chatnext_plm import bom_data, impact, notifications
 from chatnext_plm.logic import eco_logic, eco_release
 from chatnext_plm.logic import impact as impact_logic
+from chatnext_plm.api.guard import require_names
 
 
 AUTO_RELEASE = "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.auto_release"
@@ -396,6 +397,7 @@ def release_due_ecos():
 @frappe.whitelist(methods=["POST"])
 def decide(name, decision, comment=None):
 	"""Approve or reject an ECO in approval as the current user (role-checked)."""
+	require_names(name)
 	if decision not in ("Approved", "Rejected"):
 		frappe.throw(_("Decision must be Approved or Rejected"))
 	doc = frappe.get_doc("PLM ECO", name)
@@ -411,6 +413,7 @@ def decide(name, decision, comment=None):
 @frappe.whitelist(methods=["POST"])
 def release(name):
 	"""Release an Approved ECO."""
+	require_names(name)
 	doc = frappe.get_doc("PLM ECO", name)
 	doc.check_permission("write")
 	if "PLM Manager" not in frappe.get_roles() and "System Manager" not in frappe.get_roles():
