@@ -6,11 +6,15 @@
 their digest when it was taken. After retaking a screenshot run
 ``python3 scripts/readme_screens.py docs/images/<name>.png`` to record the new digest and drop
 the README's older-screen note under it.
+
+After a release, ``python3 scripts/readme_screens.py --release origin/release`` brings its pictures
+here. A screen that has changed since then gets the note.
 """
 import hashlib
 import json
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -60,7 +64,39 @@ def current(readme, image):
     return re.sub(r"(\(%s\)\n)\n%s\n" % (re.escape(image), note), r"\1", readme)
 
 
+def noted(readme, image):
+    """``readme`` with the older-screen note under ``image``."""
+    picture = r"(!\[[^\]]*\]\(%s\)\n)" % re.escape(image)
+    return re.sub(picture, lambda found: "%s\n%s\n" % (found.group(1), OLDER), current(readme, image))
+
+
+def at(ref, path, root):
+    return subprocess.run(["git", "show", "%s:%s" % (ref, path)], cwd=root, check=True,
+                          capture_output=True).stdout
+
+
+def take_release(ref, root=ROOT):
+    """Replace the pictures by those of the release ``ref``; returns the images it had."""
+    manifest_file, readme_file = root / "docs/images/screens.json", root / "README.md"
+    manifest, readme = json.loads(manifest_file.read_text()), readme_file.read_text()
+    released = json.loads(at(ref, "docs/images/screens.json", root))["screenshots"]
+    taken = [image for image in manifest["screenshots"] if image in released]
+    for image in taken:
+        entry = manifest["screenshots"][image]
+        (root / image).write_bytes(at(ref, image, root))
+        # The digest of the released screen, so that a later change to it still shows.
+        entry["digest"] = released[image]["digest"]
+        same = digest(entry["sources"], root) == entry["digest"]
+        readme = (current if same else noted)(readme, image)
+    readme_file.write_text(readme)
+    manifest_file.write_text(json.dumps(manifest, indent=1) + "\n")
+    return taken
+
+
 def main(images):
+    if images[:1] == ["--release"]:
+        print("\n".join(take_release(images[1])))
+        return
     manifest = json.loads(MANIFEST.read_text())
     for image in images:
         entry = manifest["screenshots"][image]

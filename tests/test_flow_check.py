@@ -81,6 +81,12 @@ class TestSiteSide(FrappeTest):
     def test_the_personas_it_makes_hold_their_roles_only(self):
         self.assertEqual(self.flows.USERS, {k: persona.BY_KEY[k].role for k in self.flows.USERS})
 
+    def test_no_persona_takes_the_screenshot_user(self):
+        # Both are made on one site when a release retakes the screenshots.
+        gate = self.load("bench_check")
+        self.assertFalse({gate.SCREENSHOT_USER, gate.SCREENSHOT_ENGINEER}
+                         & {self.flows.email(who) for who in self.flows.USERS})
+
     def test_a_change_that_was_not_released_fails(self):
         self.frappe.conf = {"allow_tests": 1}
         self.frappe.db.get_value = lambda doctype, filters, field: "ECO-1"
