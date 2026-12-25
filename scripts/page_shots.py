@@ -10,7 +10,7 @@ empty page or a layout fault (layout_check.py). The pictures are for comparing w
 Pages are opened as Administrator, so this does not check who may see what. A page of one
 record shows the first record the site has; without one it is listed as not checked.
 With --roles it opens each role's own home as the user bench_flows.setup makes for it, and
-compares the phone's bottom bar with the mock-up.
+compares the phone's bottom bar with the mock-up. The supplier also opens the part shared with them.
 """
 import json
 import os
@@ -141,18 +141,34 @@ def every_page(browser, base, out):
     return broken
 
 
+def pages_of(who, request, base):
+    """Picture name to address of the pages a role's own user opens: the home, and for the
+    supplier the part shared with them, which Administrator cannot see."""
+    pages = {who: "/plm/" + who}
+    if who == "supplier":
+        shared = request.get(
+            base + "/api/method/chatnext_plm.api.supplier.get_shared_parts").json()["message"]
+        if not shared:
+            raise AssertionError("No part is shared with the supplier of the check")
+        pages["supplier-shared-part"] = "/plm/shared-part/" + urllib.parse.quote(
+            shared[0]["name"], safe="")
+    return pages
+
+
 def role_homes(browser, base, out):
-    """Each role's home at each width as a user with that role only; the faults found."""
+    """Each role's own pages at each width as a user with that role only; the faults found."""
     broken, tabs_found = [], []
     for who in layout_check.TABS:
         context = capture.sign_in(browser, base, "gate-%s@example.com" % who,
                                   os.environ["FLOW_PASSWORD"])
+        pages = pages_of(who, context.request, base)
         for width, viewport in WIDTHS.items():
-            found, tabs = open_page(context, "%s/plm/%s" % (base, who), viewport,
-                                    out / ("%s-as-%s.png" % (width, who)))
-            broken += ["%s home of the %s: %s" % (width, who, p) for p in found]
-            if width == "phone":
-                tabs_found += layout_check.tab_faults(who, tabs)
+            for name, address in pages.items():
+                found, tabs = open_page(context, base + address, viewport,
+                                        out / ("%s-as-%s.png" % (width, name)))
+                broken += ["%s %s as the %s: %s" % (width, address, who, p) for p in found]
+                if width == "phone" and name == who:
+                    tabs_found += layout_check.tab_faults(who, tabs)
         context.close()
     return broken + layout_check.news(tabs_found)
 
