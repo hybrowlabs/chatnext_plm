@@ -213,6 +213,12 @@ def release_blockers(state, approvals, affected_items, requires_impact=False, im
 	return problems
 
 
+def stock_undecided(affected_items):
+    """Whether a replaced revision lacks a stock decision. A new part has no old stock."""
+    return any(row.get("item_revision_from") and not row.get("disposition_of_stock")
+               for row in affected_items or [])
+
+
 def validate_affected_items(items):
 	"""Each row needs a target revision; from/to must differ; no duplicate targets."""
 	problems = []

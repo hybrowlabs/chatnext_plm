@@ -25,6 +25,13 @@ def pending_approvers(approvals, users_by_role):
 APPROVAL_PREFIX = "Approval requested: "
 
 
+STOCK_PREFIX = "Stock decision needed: "
+
+
+def stock_question(eco_name):
+    return STOCK_PREFIX + eco_name
+
+
 def approval_subject(eco_name, title):
     return "%s%s - %s" % (APPROVAL_PREFIX, eco_name, title)
 

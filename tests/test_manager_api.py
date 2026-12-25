@@ -61,6 +61,23 @@ class TestManagerApi(ECOControllerCase):
         self.assertFalse(result["can_release"])
         self.assertIn({"check": "approvals", "ok": False}, result["checks"])
 
+    def test_preview_offers_to_ask_the_planner_once(self):
+        def stock(result):
+            check, = [c for c in result["checks"] if c["check"] == "stock_decision"]
+            return check["ok"], check["asked"], result["can_ask_planners"]
+
+        self.assertEqual(stock(self.preview(state="Approved")), (False, False, True))
+        self.assertEqual(stock(self.preview(state="In Approval")), (False, False, False))
+        self.frappe.tables["ToDo"] = [
+            {"name": "T", "reference_type": "PLM ECO", "reference_name": "ECO-1", "status": "Open",
+             "allocated_to": "asha", "description": "Stock decision needed: ECO-1"}]
+        self.assertEqual(stock(self.preview(state="Approved")), (False, True, False))
+
+    def test_a_new_part_needs_no_stock_decision(self):
+        result = self.preview(state="Approved", items=((None, "P-B"),))
+        self.assertFalse(result["can_ask_planners"])
+        self.assertIn({"check": "stock_decision", "asked": False, "ok": True}, result["checks"])
+
     def test_preview_reports_a_component_that_is_not_released(self):
         self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B", "state": "Draft"}]
         self.frappe.tables["PLM Item Revision"].append({"name": "Q-A", "state": "Draft", "part_number": "Q"})

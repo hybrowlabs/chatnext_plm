@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 
 from chatnext_plm.api import engineer
-from chatnext_plm.api.guard import now, require_roles, session_user, today_date
+from chatnext_plm.api.guard import now, require_names, require_roles, session_user, today_date
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.logic import eco_logic, eco_release, persona
 
@@ -202,16 +202,43 @@ def get_release_preview(eco):
     if needs_impact:
         checks.append({"check": "impact", "ok": analysed})
     # Advice only: release does not wait for the planner.
-    checks.append({"check": "stock_decision",
-                   "ok": all(r.get("disposition_of_stock") for r in items)})
+    asked = notifications.planners_asked(doc.name)
+    checks.append({"check": "stock_decision", "asked": asked,
+                   "ok": not eco_logic.stock_undecided(items)})
     blockers = eco_logic.release_blockers(
         doc.state, approvals, items, requires_impact=needs_impact, impact_summary=doc.impact_summary)
     blockers += plan["errors"] + _unreleased_components(plan)
     due = str(doc.get("effective_date") or "")
     return {"eco": doc.name, "title": doc.title, "state": doc.state, "changes": changes,
-            "checks": checks, "blockers": blockers, "can_release": not blockers,
+            "checks": checks, "can_ask_planners": _needs_planners(doc) and not asked, "blockers": blockers, "can_release": not blockers,
             # Set only when releasing now would apply the change before its date.
             "early_for": due if due > now().strftime("%Y-%m-%d") else None}
+
+
+def _needs_planners(doc):
+    return doc.state == eco_logic.APPROVED and eco_logic.stock_undecided(doc.affected_items)
+
+
+@frappe.whitelist(methods=["POST"])
+def ask_planners(eco):
+    """Ask the planners for the stock decisions an approved change still lacks.
+
+    Asking again while the question is open does nothing.
+    """
+    require_roles(*ROLES)
+    require_names(eco)
+    doc = frappe.get_doc("PLM ECO", eco)
+    doc.check_permission("read")
+    if not _needs_planners(doc):
+        frappe.throw(_("This change does not wait for a stock decision"))
+    if notifications.planners_asked(eco):
+        return
+    if not notifications.ask_planners(eco):
+        frappe.throw(_("There is no planner who may read this change"))
+    # Frappe skips a user who already has any open assignment on the record.
+    if not notifications.planners_asked(eco):
+        frappe.throw(_("Not asked: every planner already has another open assignment on this change"))
+    return {"eco": eco}
 
 
 def _released_changes(doc, rows):

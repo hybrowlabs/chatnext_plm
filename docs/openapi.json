@@ -1549,6 +1549,41 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.manager.ask_planners": {
+   "post": {
+    "operationId": "chatnext_plm.api.manager.ask_planners",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "eco": {}
+        },
+        "required": [
+         "eco"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Ask the planners for the stock decisions an approved change still lacks.",
+    "tags": [
+     "api.manager"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.manager.card_aging_ecos": {
    "post": {
     "operationId": "chatnext_plm.api.manager.card_aging_ecos",

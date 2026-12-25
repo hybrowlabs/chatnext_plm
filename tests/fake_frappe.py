@@ -152,8 +152,8 @@ class FakeFrappe(types.ModuleType):
     def get_roles(self, user=None):
         return self.roles if user in (None, self.session.user) else self.tables["roles"][user]
 
-    def has_permission(self, doctype, ptype="read", doc=None, throw=False):
-        allowed = (doctype, ptype) not in self.denied
+    def has_permission(self, doctype, ptype="read", doc=None, throw=False, user=None):
+        allowed = not {(doctype, ptype), (doctype, ptype, user)} & self.denied
         if not allowed and throw:
             raise self.PermissionError(doctype)
         return allowed

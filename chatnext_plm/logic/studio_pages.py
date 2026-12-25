@@ -723,6 +723,8 @@ RELEASE = _confirm(
     "call('frappe.model.workflow.apply_workflow', "
     "{doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'})"
     ".then(() => { toast.success('Released'); preview.reload(); counts.reload() })")
+ASK_PLANNERS = _call("manager.ask_planners", "{eco: route.params.name}",
+                     "The planner has been asked", ("preview",))
 CHECK_NAME = ("{{ dataItem.check === 'approvals' ? 'Approvals complete' : "
               "dataItem.check === 'impact' ? 'Impact analysed' : 'Stock decision' }}")
 REASSIGN = _call("manager.reassign_approver",
@@ -1705,7 +1707,12 @@ class _Page:
 
     def release_actions(self):
         # On phones the button is at the foot instead, see release_body.
-        return [self.release_button(mobileStyles={"display": "none"})]
+        return [self.ask_button(mobileStyles={"display": "none"}),
+                self.release_button(mobileStyles={"display": "none"})]
+
+    def ask_button(self, **extra):
+        return self.button("Ask planner first", "subtle", ASK_PLANNERS,
+                           visibilityCondition="preview.data?.can_ask_planners", **extra)
 
     def release_body(self):
         head = self.text("{{ preview.data?.title }} · {{ preview.data?.state }}", "text-lg",
@@ -1743,7 +1750,8 @@ class _Page:
             "preview", "Checks", "preview.data?.checks",
             [("Check", "12rem", [
                 _cell("text", CHECK_NAME),
-                _cell("text", "Not decided for every item",
+                _cell("text", "{{ dataItem.asked ? 'The planner has been asked' : "
+                              "'Not decided for every item' }}",
                       condition="dataItem.check === 'stock_decision' && !dataItem.ok")]),
              ("Result", "5rem", [_cell("badge", "{{ dataItem.ok ? 'OK' : 'Open' }}",
                                        "{{ dataItem.ok ? 'green' : 'amber' }}")])],
@@ -1751,9 +1759,11 @@ class _Page:
         steps = self.status_steps("preview.data?.state", "preview.data")
         # Above the tab bar, with room under the checks so the last one can be scrolled to.
         full = self.release_button()
-        full["baseStyles"] = {"width": "100%"}
+        full["baseStyles"] = {"flex": "1 1 0"}
+        ask = self.ask_button()
+        ask["baseStyles"] = {"flex": "1 1 0"}
         foot = self.box(
-            [full], extra={"visibilityCondition": full["visibilityCondition"],
+            [ask, full], direction="row", extra={"visibilityCondition": full["visibilityCondition"],
                            "mobileStyles": {"display": "flex", "position": "fixed",
                                             "bottom": "56px", "left": "0px", "zIndex": 9}},
             display="none", width="100%", padding="8px 12px", borderStyle="solid",

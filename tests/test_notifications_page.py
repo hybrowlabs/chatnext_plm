@@ -77,6 +77,8 @@ class TestRecordRoute(unittest.TestCase):
         self.check("PLM Approver", "/plm/change/E", "PLM ECO", "E", "Released")
         self.check("PLM Manager", "/plm/release/E", "PLM ECO", "E", "Approved")
         self.check("PLM Engineer", "/plm/change/E", "PLM ECO", "E", "Approved")
+        self.check("PLM Planner", "/plm/impact/E", "PLM ECO", "E", "Approved")
+        self.check("PLM Planner", "/plm/change/E", "PLM ECO", "E", "Released")
 
     def test_other_records(self):
         self.check("PLM Quality Manager", "/plm/request/R", "PLM ECR", "R")
