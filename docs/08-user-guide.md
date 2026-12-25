@@ -309,7 +309,7 @@ revision, and the documents that no part uses.
 3. Choose the **Released part** and the **Supplier user**. The page lists the files they will receive.
 4. Add a note if it helps, share the part and confirm.
 
-The supplier gets a mail with a link. The mail does not contain the note. **Shares** (`/plm/shares`) lists every
+The supplier gets a mail with a link. The note is for your team: the supplier cannot see it. **Shares** (`/plm/shares`) lists every
 share, and shows if the supplier confirmed it. If a supplier has an old revision, your home page offers to share
 the current one.
 
