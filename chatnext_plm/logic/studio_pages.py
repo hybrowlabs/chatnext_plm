@@ -86,9 +86,9 @@ def _supplier_part():
 def _table(source, title, items, columns, empty, opens=None):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
-    A cell is (kind, value, argument, visibility): text, strong (what to read first), link (argument: script) or
-    badge (argument: theme). opens is the script a click on the row runs; such a
-    row holds no link cell of its own.
+    A cell is (kind, value, argument, visibility): text (argument: its indent), strong (what
+    to read first), link (argument: script) or badge (argument: theme). opens is the script a
+    click on the row runs; such a row holds no link cell of its own.
     A caller may add picked, the condition under which a row is drawn as selected.
     """
     return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty,
@@ -649,6 +649,18 @@ def _bom_lines():
              _cell("link", "Remove", REMOVE_LINE, IDLE_EDITABLE)])],
         "No component yet")
     return dict(spec, key="bom_line_id", named=True)
+
+
+def _bom_levels():
+    name = ("{{ dataItem.component }}{{ dataItem.title ? ' · ' + dataItem.title : '' }}"
+            "{{ dataItem.is_phantom ? ' (phantom)' : '' }}")
+    return dict(_table(
+        "levels", "", "levels.data",
+        [("Component", "16rem", [_cell("text", name, "{{ (dataItem.level - 1) * 20 + 'px' }}")]),
+         ("Level", "3rem", [_cell("text", "{{ dataItem.level }}")]),
+         ("Total qty", "5rem", [_cell("text", "{{ dataItem.qty }}")]),
+         ("Unit", "4rem", [_cell("text", "{{ dataItem.uom }}")])],
+        ""), key="key")
 
 
 def _components():
@@ -1340,12 +1352,23 @@ class _Page:
         add = self.box(
             [self.button("Add component", "subtle", "search.value = ''; picking.value = true",
                          visibilityCondition=EDITABLE),
+             self.button("Show all levels", "subtle", "all_levels.value = true",
+                         visibilityCondition="bom.data?.deeper"),
              self.part_link("Compare BOM", "subtle", "compare", "bom.data?.name && bom.data.previous")],
             direction="row", flexWrap="wrap")
         removed = self.alert("Removed since rev {{ bom.data?.previous_revision }}. "
                              "{{ bom.data?.removed?.join(', ') }}", "amber", "bom.data?.removed?.length")
         return [head, locked, copy, self.listing(_bom_lines()), quantity, removed, add,
-                self.component_picker()]
+                self.component_picker(), self.all_levels()]
+
+    def all_levels(self):
+        """A dialog with the BOM's whole structure, read when it is opened."""
+        loading = self.block("Spinner", styles={"width": "16px", "height": "16px", "color": FAINT},
+                             visibilityCondition="levels.loading || !levels.fetched")
+        return self.block(
+            "Dialog", {"modelValue": {"$type": "variable", "name": "all_levels"},
+                       "title": "All levels, for one unit with scrap", "size": "3xl"},
+            children=[self.box([loading, self.listing(_bom_levels())], gap="12px")])
 
     def component_picker(self):
         """A dialog that lists components once something is typed."""
@@ -1917,7 +1940,8 @@ class _Page:
             return self.button(value, "ghost", argument, size="sm", **styles, **extra)
         if kind == "strong":
             return self.text(value, "text-sm", INK, styles={"fontWeight": "500"}, **extra)
-        return self.text(value, "text-sm", MUTED, **extra)
+        indent = {"styles": {"paddingLeft": argument}} if argument else {}
+        return self.text(value, "text-sm", MUTED, **indent, **extra)
 
     def table(self, spec):
         """Studio's List. On phones each row is a card, its cells wrapped under the first."""
@@ -2381,8 +2405,10 @@ def _bom_editor_record():
         {"part": ("engineer.get_part", {"name": "{{ route.params.name }}"}),
          "bom": ("engineer.get_bom", {"item_revision": "{{ route.params.name }}"}),
          "components": ("engineer.search_components", {
-             "text": "{{ search }}", "item_revision": "{{ route.params.name }}"})},
-        [("search", "String", ""), ("add_qty", "String", "1"), ("line_id", "String", ""),
+             "text": "{{ search }}", "item_revision": "{{ route.params.name }}"}),
+         "levels": ("engineer.get_bom_levels", {
+             "item_revision": "{{ all_levels ? route.params.name : '' }}"})},
+        [("all_levels", "Boolean", "false"), ("search", "String", ""), ("add_qty", "String", "1"), ("line_id", "String", ""),
          ("line_qty", "String", ""), ("saving", "String", ""), ("picking", "Boolean", "false")])
 
 

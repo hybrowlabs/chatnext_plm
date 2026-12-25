@@ -242,7 +242,22 @@ def get_bom(item_revision):
             "bom_type": bom.bom_type if bom else None, "lines": lines,
             "previous": previous, "changes": changes,
             "previous_revision": previous_revision, "removed": removed,
+            "deeper": bom_data.has_sub_boms(lines),
             "modified": str(bom.modified) if bom else ""}
+
+
+@frappe.whitelist()
+def get_bom_levels(item_revision=""):
+    """Every level of the revision's BOM, with total quantities for one unit; none if left out."""
+    require_roles(*READERS)
+    if not item_revision:
+        return []
+    _read("PLM Item Revision", item_revision)
+    name = _bom_of(item_revision)
+    rows = bom_data.explode(_read("PLM BOM", name)) if name else []
+    titles = bom_data.component_titles(rows)
+    return [dict(row, key=str(i), title=titles.get(row["component"]), qty=round(row["qty"], 6))
+            for i, row in enumerate(rows)]
 
 
 @frappe.whitelist()
