@@ -114,8 +114,10 @@ class _ControllerCase(unittest.TestCase):
             self.series_used.append(series)
             return self.numbers.pop(0)
         naming.make_autoname = make_autoname
+        self.items = {}  # ERPNext Items, by code
         fr.db = types.SimpleNamespace(
             get_single_value=lambda dt, field: self.setting,
+            get_value=lambda dt, name, fields, as_dict=False: self.items.get(name),
             exists=lambda dt, f: (dt, f["part_number"] if isinstance(f, dict) else f) in self.taken)
         utils = types.ModuleType("frappe.utils")
         utils.now_datetime = lambda: "now"
@@ -221,6 +223,21 @@ class TestController(_ControllerCase):
     def test_a_typed_part_number_is_fine_for_a_new_or_cancelled_part(self):
         for states in ([], ["Cancelled"]):
             self.assertEqual(self.hand_typed(states).state, "Draft")
+
+    def item(self, revision=None, state=None):
+        self.items["PN-7"] = types.SimpleNamespace(plm_item_revision=revision,
+                                                   plm_lifecycle_state=state)
+
+    def test_a_part_cannot_take_the_number_of_an_item_plm_does_not_manage(self):
+        self.item()
+        with self.assertRaisesRegex(self.fr.Throw, "Adopt it"):
+            self.hand_typed([])
+        self.hand_typed(["Released"], plm_internal=True)  # as new_revision() does
+
+    def test_a_part_may_take_an_item_the_sync_would_update(self):
+        for owner in ({"revision": "PN-7-A"}, {"state": "Obsolete"}):
+            self.item(**owner)
+            self.assertEqual(self.hand_typed(["Cancelled"]).state, "Draft")
 
     def test_the_server_can_still_add_revisions(self):
         self.hand_typed(["Released"], plm_internal=True)
