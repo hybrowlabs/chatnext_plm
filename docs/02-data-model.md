@@ -83,7 +83,7 @@ Naming: `BOM-{item_revision}-{type code}`, with `-{plant}` added when a plant is
 | state | Select | Lifecycle states. |
 | lines | Table → PLM BOM Line | |
 | erpnext_bom | → BOM | Set on sync. |
-| sync_status, sync_error, sync_attempts, last_sync_attempt | as above | |
+| sync_status, sync_error, sync_attempts, last_sync_attempt | as above | A save never changes these or `erpnext_bom`. |
 | eco | → PLM ECO | |
 | effective_from, effective_to | Date | Effectivity range; an empty end is open. |
 | serial_from, serial_to, lot_from, lot_to | Data | As above, for serial and lot numbers. |

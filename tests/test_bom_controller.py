@@ -24,6 +24,9 @@ class _Document:
     def get(self, key):
         return getattr(self, key, None)
 
+    def set(self, key, value):
+        setattr(self, key, value)
+
     def is_new(self):
         return self._before is None
 
@@ -124,6 +127,19 @@ class TestBomWrites(FrappeTest):
                        {"source_bom": "BOM-X"}, {"bom_metadata_json": '{"a": 1}'},
                        {"lines": [_line(condition_expr="x == 1")]}):
             self._refused(self._bom("Released", **change))
+
+    def test_a_form_opened_before_the_sync_keeps_what_the_sync_wrote(self):
+        self.frappe.roles = ["PLM Manager"]
+        synced = {"erpnext_bom": "BOM-PN-1-001", "sync_status": "Synced", "sync_error": None,
+                  "sync_attempts": 0, "last_sync_attempt": "2026-01-01 10:00:00"}
+        stale = {"erpnext_bom": None, "sync_status": "Queued", "sync_error": "Old error",
+                 "sync_attempts": 2, "last_sync_attempt": None}
+        for state in ("Released", "Obsolete"):
+            doc = self._bom("Released", state=state, **stale)
+            doc.get_doc_before_save().__dict__.update(synced)
+            doc.validate()
+            self.assertEqual({field: doc.get(field) for field in synced}, synced)
+            self.assertEqual(doc.state, state)
 
     def test_a_stored_date_and_the_same_date_from_the_form_are_not_a_change(self):
         self.frappe.roles = ["PLM Manager"]
