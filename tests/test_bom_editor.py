@@ -96,6 +96,13 @@ class TestAllLevels(unittest.TestCase):
                  and b["componentProps"].get("description") == "{{ levels.data?.note }}"]
         self.assertEqual(note["visibilityCondition"], "levels.data?.note")
 
+    def test_a_structure_the_server_refuses_gives_its_reason_and_no_retry(self):
+        [refused] = [b for b in blocks(self.page) if b["componentName"] == "Alert"
+                     and b.get("visibilityCondition") == "levels.error"]
+        self.assertIn("levels.error.messages?.[0]", refused["componentProps"]["title"])
+        [retry] = refused["componentSlots"]["actions"]["slotContent"]
+        self.assertEqual(retry["visibilityCondition"], "levels.error?.exc_type !== 'ValidationError'")
+
 
 class TestBuiltInControls(unittest.TestCase):
     def setUp(self):

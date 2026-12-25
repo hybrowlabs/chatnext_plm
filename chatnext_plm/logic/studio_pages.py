@@ -653,7 +653,7 @@ def _bom_levels():
          ("Level", "3rem", [_cell("text", "{{ dataItem.level }}")]),
          ("Total qty", "5rem", [_cell("text", "{{ dataItem.qty }}")]),
          ("Unit", "4rem", [_cell("text", "{{ dataItem.uom }}")])],
-        ""), key="key")
+        ""), key="key", refusable=True)
 
 
 def _components():
@@ -2112,7 +2112,7 @@ class _Page:
                                   visibilityCondition="%s?.length" % items)]
         heading = [self.text(spec["title"], "text-lg", styles={"fontWeight": "600"})] if spec["title"] else []
         if not spec["empty"]:
-            return self.box([*heading, *body, self.list_error(source)], extra={
+            return self.box([*heading, *body, self.list_error(source, spec.get("refusable"))], extra={
                 "visibilityCondition": "%s.error || %s?.length" % (source, items)})
         return self.box([
             *heading,
@@ -2120,16 +2120,21 @@ class _Page:
                        visibilityCondition="%s.loading && !%s.fetched" % (source, source)),
             *body,
             self.empty_state(spec["empty"], "%s.fetched && !%s?.length" % (source, items)),
-            self.list_error(source),
+            self.list_error(source, spec.get("refusable")),
         ])
 
     def empty_state(self, message, condition):
         return self.text(message, "text-sm", MUTED, visibilityCondition=condition)
 
-    def list_error(self, source):
-        retry = self.button("Try again", "outline", "%s.reload()" % source)
+    def list_error(self, source, refusable=False):
+        """Why a list did not load. A refusable one may break a rule: it gives the reason, and no retry."""
+        retry, title = self.button("Try again", "outline", "%s.reload()" % source), LIST_ERROR
+        if refusable:
+            retry["visibilityCondition"] = "%s.error?.exc_type !== 'ValidationError'" % source
+            title = "{{ %s.error?.exc_type === 'ValidationError' && %s.error.messages?.[0] || '%s' }}" % (
+                source, source, LIST_ERROR)
         return self.block(
-            "Alert", {"title": LIST_ERROR,
+            "Alert", {"title": title,
                       "theme": "red", "dismissible": False},
             componentSlots={"actions": {"slotName": "actions", "slotContent": [retry]}},
             visibilityCondition="%s.error" % source)
