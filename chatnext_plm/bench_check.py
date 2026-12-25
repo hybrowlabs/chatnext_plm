@@ -251,6 +251,39 @@ def cad_preview():
     frappe.db.commit()
 
 
+CONTROLLER = "gate-link@example.com"
+
+
+def controller_link():
+    """A document controller links a document to a Draft part, which the role may only read."""
+    _throwaway_only()
+    from chatnext_plm.api.doccontrol import link_document
+
+    document = frappe.get_doc({"doctype": "PLM Document", "title": "Gate linked document",
+                               "doc_type": "Drawing"}).insert().name
+    draft = _part("Gate linked part").name
+    released = _release_part(_part("Gate linked released part")).name
+    frappe.get_doc({"doctype": "User", "email": CONTROLLER, "first_name": "Gate link",
+                    "send_welcome_email": 0, "roles": [{"role": "PLM Document Controller"}]}).insert()
+    frappe.set_user(CONTROLLER)
+    try:
+        _expect(not frappe.has_permission("PLM Item Revision", "write", draft),
+                "The document controller may write parts, so this check proves nothing")
+        link_document(document, draft)
+        try:
+            link_document(document, released)
+        except frappe.ValidationError:
+            pass
+        else:
+            _expect(False, "A document was linked to a Released part")
+    finally:
+        frappe.set_user("Administrator")
+    links = frappe.get_all("PLM Document Link", filters={
+        "parenttype": "PLM Item Revision", "document": document}, pluck="parent")
+    _expect(links == [draft], "The document is linked to %s, not to %s" % (links, draft))
+    frappe.db.commit()
+
+
 def large_stl():
     """A binary STL of one repeated triangle, as large as the check needs."""
     triangle = struct.pack("<12fH", 0, 0, 1, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0)
