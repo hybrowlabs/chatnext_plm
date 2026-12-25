@@ -21,8 +21,6 @@ STAMP = "%Y-%m-%d %H:%M:%S.%f"
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
 
-
-
 def _go(path, field=None):
     """Script opening a desk route, optionally for the record of the tapped card."""
     target = "'/desk/%s'" % path
