@@ -226,8 +226,8 @@ class TestScript(unittest.TestCase):
     def test_runs_every_step_in_order_and_always_drops_its_site(self):
         steps = ["new-site", "install-app erpnext", "install-app chatnext_plm",
                  "bench_check.setup_site", "migrate", "migrate", "build --app chatnext_plm",
-                 "bench_check.setup_profile", "generate_demo_data", "bench_check.records", "bench_check.release",
-                 "bench_check.controller_link", "bench worker", "bench_check.synced",
+                 "bench_check.setup_profile", "bench_check.invite", "generate_demo_data", "bench_check.records",
+                 "bench_check.release", "bench_check.controller_link", "bench worker", "bench_check.synced",
                  "bench_check.replace_sub_assembly", "bench worker", "bench_check.sub_assembly_replaced",
                  "bench_check.cad_preview", "bench_check.large_cad", "serve --port",
                  "scripts/viewer_check.py", "bench_check.downloads_logged",

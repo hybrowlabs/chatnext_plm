@@ -199,7 +199,7 @@ Reads: Released PLM Item Revision, PLM BOM, PLM Document, PLM ECO (title, state)
 | Sync log (latest failures)  [Retry]                          |
 +--------------------------------------------------------------+
 ```
-Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configuration DocTypes, retry action. API: `chatnext_plm.api.admin.get_health` (latest failure of each record that is still Failed), `retry_sync`, and `chatnext_plm.api.profiles` with `get_profiles` and `apply_profile` (PLM Administrator and System Manager only; the second creates the change types of a setup profile). Mostly no-code shortcuts.
+Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configuration DocTypes, retry action. API: `chatnext_plm.api.admin.get_health` (latest failure of each record that is still Failed), `retry_sync`, and `chatnext_plm.api.profiles` with `get_profiles` and `apply_profile` (PLM Administrator and System Manager only; the second creates the change types of a setup profile), and `chatnext_plm.api.invites` with `get_invite_options` (the same two roles) and `invite_people` (System Manager only: creates users and adds PLM roles). Mostly no-code shortcuts.
 
 **Readiness check** (`chatnext_plm.api.readiness.get_readiness`, for PLM Administrator and System Manager): what would stop PLM from working on this site. It only reads. Each check returns `pass`, `warning` or `fail`, one sentence on what to do, and a link to the place to do it if the caller may open it.
 
