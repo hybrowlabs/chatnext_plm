@@ -19,7 +19,8 @@ READS = {
     "api.common": "get_changes get_library_documents get_my_home get_navigation get_notifications "
                   "get_requests get_user_name",
     "api.counts": "get_counts",
-    "api.doccontrol": "card_stale_checkouts get_checkouts get_documents_to_release get_outdated_shares "
+    "api.doccontrol": "card_documents_to_release card_stale_checkouts get_checkouts "
+                      "get_documents_to_release get_outdated_shares "
                       "get_release_document get_share_options get_share_preview get_shares "
                       "get_unlinked_documents search_draft_parts search_released_parts",
     "api.engineer": "get_bom get_bom_levels get_change get_change_options get_class_attributes get_compare "
