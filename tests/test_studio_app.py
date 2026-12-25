@@ -250,7 +250,7 @@ class TestStudioApp(unittest.TestCase):
                     searches.add(resource["url"].split(".api.")[1])
         self.assertEqual(searches, {
             "viewer.search_parts", "engineer.search_parts", "engineer.search_components",
-            "doccontrol.search_released_parts"})
+            "doccontrol.search_released_parts", "doccontrol.search_draft_parts"})
 
     def test_every_side_bar_icon_is_where_tailwind_reads(self):
         sources = ""

@@ -3,7 +3,7 @@
 """The controller reads a draft document and releases it on their own screen (#453)."""
 import unittest
 
-from tests.test_change_screens import page_of, resources, scripts
+from tests.test_change_screens import conditions, page_of, resources, scripts
 
 
 class TestDocumentReleasePage(unittest.TestCase):
@@ -23,6 +23,24 @@ class TestDocumentReleasePage(unittest.TestCase):
     def test_the_home_opens_it_and_not_the_desk(self):
         home = " ".join(scripts(page_of("plm-doccontrol-home")))
         self.assertIn("/plm/document-release/", home)
+
+    def test_a_document_without_a_part_opens_here_too(self):
+        home = " ".join(scripts(page_of("plm-doccontrol-home")))
+        self.assertNotIn("/desk/plm-document/' +", home)
+
+    def test_links_a_document_that_has_no_part(self):
+        self.assertEqual(resources(self.page)["parts"], (
+            "chatnext_plm.api.doccontrol.search_draft_parts",
+            '{"text": "{{ search }}", "chosen": "{{ item_revision }}"}'))
+        (script,) = [s for s in scripts(self.page) if "doccontrol.link_document" in s]
+        self.assertIn("dialog.confirm(", script)
+        self.assertIn("subject.reload()", script)
+        self.assertIn("subject.data && !subject.data.part && subject.data.state !== 'Obsolete'",
+                      conditions(self.page))
+
+    def test_a_document_without_a_file_offers_no_release(self):
+        self.assertIn("subject.data?.state === 'Draft' && subject.data?.version > 0",
+                      conditions(self.page))
 
 
 if __name__ == "__main__":
