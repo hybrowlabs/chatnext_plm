@@ -25,7 +25,7 @@ class TestCompareScreen(unittest.TestCase):
     def test_the_model_switches_between_the_revisions(self):
         with open("studio/plm/components/CadView.vue") as handle:
             viewer = handle.read()
-        self.assertIn('<TabButtons v-if="groups.length"', viewer)
+        self.assertIn('<div v-if="groups.length" class="switch">', viewer)
         self.assertIn('(d.group || "") === group.value', viewer)
 
     def test_a_click_on_a_line_picks_it_for_the_model(self):
