@@ -882,7 +882,9 @@ def _part_crumb(label):
 
 
 # The setup page: the step someone opened here, else the one the server remembers.
-AT_STEP = "(at || route.query.step || setup.data?.step)"
+# An address can name a step that does not exist; then the saved one shows.
+AT_STEP = "(at || %s.find((s) => s === route.query.step) || setup.data?.step)" % (
+    "[%s]" % ", ".join("'%s'" % key for key, _ in setup_steps.STEPS))
 # A profile picked here, else the one the site already follows.
 CHOSEN = "(chosen || setup.data?.profiles.find((p) => p.applied)?.key)"
 
