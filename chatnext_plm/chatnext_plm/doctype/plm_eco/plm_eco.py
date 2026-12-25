@@ -251,7 +251,7 @@ class PLMECO(Document):
 			frappe.throw("<br>".join(plan["errors"]), title=_("Cannot release"))
 		self.released_on = now_datetime()
 		# Read before anything is written: afterwards the plan is empty and old states are gone.
-		self.release_changes = json.dumps(eco_release.planned_changes(plan, frappe.db.get_value))
+		self.release_changes = json.dumps(eco_release.planned_changes(plan, _locked_value))
 
 	def on_trash(self):
 		if self.state != eco_logic.DRAFT:
@@ -271,7 +271,8 @@ class PLMECO(Document):
 		if frappe.db.get_value("PLM ECO Type", self.eco_type, "auto_release"):
 			frappe.enqueue(AUTO_RELEASE, name=self.name, enqueue_after_commit=True)
 
-	def _release_plan(self):
+	def _release_plan(self, lock=True):
+		"""What a release changes. A preview passes ``lock=False``: it must not hold up others."""
 		rows = [r.as_dict() for r in self.affected_items]
 		names = {r.get("item_revision_to") for r in rows} | {r.get("item_revision_from") for r in rows}
 		names.discard(None)
@@ -296,6 +297,13 @@ class PLMECO(Document):
 			for b in frappe.get_all(
 				"PLM BOM", filters={"name": ["in", list(bom_names)]}, fields=["name", "state", "bom_type", "plant"])
 		}
+		if lock:
+			# The release writes these states directly, so a change saved since the reads above
+			# must be seen, and none may follow. Only a locked read is current. Sorted, so that
+			# two releases wait for each other instead of blocking each other.
+			for doctype, records in (("PLM Item Revision", revisions), ("PLM BOM", boms)):
+				for name in sorted(records):
+					records[name]["state"] = _locked_value(doctype, name, "state")
 		return rows, eco_release.plan_release(self.name, rows, revisions, boms)
 
 	def _release_affected_items(self):
@@ -354,6 +362,10 @@ class PLMECO(Document):
 					extensions.state_written("PLM BOM", row.bom_from, "Released", "Obsolete")
 
 
+def _locked_value(doctype, name, field):
+	return frappe.db.get_value(doctype, name, field, for_update=True)
+
+
 def _date(value):
 	return getdate(value) if value else None
 
@@ -373,6 +385,8 @@ def auto_release(name):
 		doc.save()
 	except Exception as e:
 		frappe.db.rollback()  # gate: ok - background job: undo the failed release before recording why
+		if frappe.db.get_value("PLM ECO", name, "state") != eco_logic.APPROVED:
+			return  # someone released or cancelled it while this job ran
 		doc.add_comment("Comment", _(FAILED_COMMENT + ": {0}").format(e))
 		frappe.log_error(title="ECO auto release failed")
 		from chatnext_plm.chatnext_plm.notifications import tell_release_failed

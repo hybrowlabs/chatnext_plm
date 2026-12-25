@@ -205,7 +205,7 @@ def get_release_preview(eco):
     require_roles(*ROLES)
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("read")
-    rows, plan = doc._release_plan()
+    rows, plan = doc._release_plan(lock=False)
     released = doc.state == eco_logic.RELEASED
     changes = _released_changes(doc, rows) if released else eco_release.planned_changes(plan, frappe.db.get_value)
 
