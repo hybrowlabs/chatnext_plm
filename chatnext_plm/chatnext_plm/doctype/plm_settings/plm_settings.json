@@ -19,7 +19,9 @@
   "section_setup",
   "setup_closed",
   "checklist_closed",
-  "setup_step"
+  "setup_step",
+  "section_practice",
+  "practice_mode"
  ],
  "fields": [
   {
@@ -111,6 +113,18 @@
    "hidden": 1,
    "read_only": 1,
    "no_copy": 1
+   },
+   {
+   "fieldname": "section_practice",
+   "fieldtype": "Section Break",
+   "label": "Practice"
+  },
+  {
+   "fieldname": "practice_mode",
+   "fieldtype": "Check",
+   "label": "Practice Mode",
+   "default": "0",
+   "description": "Lets one person approve their own change to try the whole journey. It works only when every record in the change is sample data."
   }
  ],
  "permissions": [
