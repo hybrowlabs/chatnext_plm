@@ -28,7 +28,8 @@ class Row(dict):
 def _matches(row, field, wanted):
     value = row.get(field)
     if not isinstance(wanted, (list, tuple)):
-        return value == wanted
+        # A Check that a test leaves out is 0, as in the database.
+        return value == wanted or (wanted == 0 and value is None)
     op, arg = wanted
     if op == "!=":
         return value != arg
@@ -197,7 +198,7 @@ class FakeFrappe(types.ModuleType):
 
 def _fresh(name):
     return name.startswith(("chatnext_plm.api", "chatnext_plm.sync_jobs", "chatnext_plm.chatnext_plm.",
-                            "chatnext_plm.extensions", "chatnext_plm.permissions",
+                            "chatnext_plm.extensions", "chatnext_plm.samples", "chatnext_plm.permissions",
                             "chatnext_plm.root_redirect", "chatnext_plm.integration.download_log",
                             "chatnext_plm.integration.cad_files",
                             "chatnext_plm.integration.parent_boms",

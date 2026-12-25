@@ -107,6 +107,28 @@ a variant without a value for each attribute, and templates whose variants diffe
 The run also skips a record that breaks a PLM rule, for example a BOM that contains its own part, and shows the
 reason. Correct the record in ERPNext. It stays in the preview until then.
 
+### Sample data
+
+A PLM Administrator or a System Manager can fill a site with sample records, to try PLM on. Every
+sample number starts with `SAMPLE-`, so your own number series stay as they are. The pages of a sample part,
+BOM, document and change show the badge **Sample**.
+
+1. Open **PLM Settings** and choose **Load** in the **Sample Data** menu. The question also tells you if the site
+   already has parts of your own.
+2. Confirm. The Released samples also go to ERPNext, as Items and BOMs. Loading again adds only what
+   is missing.
+3. To delete them, choose **Remove** in the **Sample Data** menu. It first lists what goes and what stays.
+4. Confirm. This cannot be undone.
+
+The removal deletes only records with the **Sample Data** mark, and the ERPNext Items and BOMs that
+PLM made from them. Nobody can set or clear that mark by hand. A sample stays if a record of
+your own uses it, for example a BOM, a price, stock or an order, or if someone attached a file to it.
+It also stays if you put a record of your own in it, for example your part in a sample change or BOM, and so
+do the samples in it. The list gives the reason. Remove the cause first, then run the removal again.
+
+PLM sends no daily reminders about sample records. Demo records from version 1.0 (numbers that start
+with `PN-`) have no mark, so the removal leaves them alone.
+
 ## Find your way
 
 When you sign in, you land on the home page of your role. If you have more than one role, you land on

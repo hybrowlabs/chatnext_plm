@@ -31,6 +31,7 @@ READS = {
     "api.planner": "card_ecos_with_open_wos get_impact get_impact_table get_old_bom_work_orders "
                    "get_planner_home get_upcoming_releases",
     "api.profiles": "get_profiles",
+    "api.samples": "get_sample_status preview_removal",
     "api.quality": "card_open_quality_ecos get_summary",
     "api.readiness": "get_readiness",
     "api.setup": "get_next_part_number get_open_setup get_setup",
