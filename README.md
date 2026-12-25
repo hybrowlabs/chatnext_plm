@@ -31,19 +31,32 @@ history is kept and the next change goes through a new revision.
 
 ## Screenshots
 
-Taken on a v16 bench with synthetic data.
+Pictures of the latest release, on a v16 bench with synthetic data. They are retaken for every
+release, so `main` can be a little ahead of them.
 
 The home page of a read-only stakeholder:
 
 ![Read-only page listing released parts](docs/images/persona-read-only.png)
 
-*Older screen: it has changed since this picture was taken.*
+A part with its 3D model, BOM and history, as an engineer sees it:
+
+![Part page with a 3D model](docs/images/part.png)
+
+What changes between two revisions of an assembly:
+
+![BOM comparison of two revisions beside the 3D model](docs/images/bom-compare.png)
+
+Change orders and their state:
+
+![List of change orders](docs/images/changes.png)
+
+One change order, before it is sent for approval:
+
+![Change order page](docs/images/change.png)
 
 **View CAD** on a PLM Document, here with a GLB box:
 
 ![CAD preview of a GLB box on a PLM Document](docs/images/view-cad.png)
-
-*Older screen: it has changed since this picture was taken.*
 
 ## Features
 

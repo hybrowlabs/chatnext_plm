@@ -1120,7 +1120,7 @@
                  "componentName": "List",
                  "componentProps": {
                   "columns": [
-                   "minmax(0, 1fr)",
+                   "minmax(8rem, 1fr)",
                    "7rem",
                    "8rem"
                   ],
@@ -1146,7 +1146,7 @@
                  "componentProps": {
                   "dismissible": false,
                   "theme": "red",
-                  "title": "Could not load this list. Reload the page to try again."
+                  "title": "Could not load these lists"
                  },
                  "componentSlots": {
                   "actions": {
@@ -1390,7 +1390,7 @@
                "componentName": "List",
                "componentProps": {
                 "columns": [
-                 "minmax(0, 1fr)",
+                 "minmax(8rem, 1fr)",
                  "5rem"
                 ],
                 "rowHeight": 40
@@ -1408,44 +1408,12 @@
                 "text": "No checks"
                },
                "visibilityCondition": "preview.fetched && !preview.data?.checks?.length"
-              },
-              {
-               "componentId": "Alert-79",
-               "componentName": "Alert",
-               "componentProps": {
-                "dismissible": false,
-                "theme": "red",
-                "title": "Could not load this list. Reload the page to try again."
-               },
-               "componentSlots": {
-                "actions": {
-                 "slotContent": [
-                  {
-                   "componentEvents": {
-                    "click": {
-                     "action": "Run Script",
-                     "event": "click",
-                     "script": "preview.reload()"
-                    }
-                   },
-                   "componentId": "Button-78",
-                   "componentName": "Button",
-                   "componentProps": {
-                    "label": "Try again",
-                    "size": "md",
-                    "variant": "outline"
-                   }
-                  }
-                 ],
-                 "slotName": "actions"
-                }
-               },
-               "visibilityCondition": "preview.error"
               }
              ],
              "componentId": "div-80",
              "componentName": "div",
-             "originalElement": "div"
+             "originalElement": "div",
+             "visibilityCondition": "!(preview.error && !preview.data)"
             }
            ],
            "componentId": "div-101",
@@ -1789,10 +1757,10 @@
              "componentName": "List",
              "componentProps": {
               "columns": [
-               "minmax(0, 1fr)",
+               "minmax(8rem, 1fr)",
                "7rem",
                "7rem",
-               "14rem"
+               "minmax(8rem, 14rem)"
               ],
               "rowHeight": 40
              },
@@ -1816,7 +1784,7 @@
              "componentProps": {
               "dismissible": false,
               "theme": "red",
-              "title": "Could not load this list. Reload the page to try again."
+              "title": "Could not load this list"
              },
              "componentSlots": {
               "actions": {
@@ -1965,7 +1933,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:22.481928",
+ "modified": "2027-02-28 00:00:24.158968",
  "name": "release",
  "page_name": "plm-release",
  "page_title": "Release",

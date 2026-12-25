@@ -590,8 +590,9 @@
          "componentId": "Alert-2",
          "componentName": "Alert",
          "componentProps": {
+          "description": "It may be closed, or you may not see it.",
           "theme": "red",
-          "title": "Could not load this change. It may be closed, or you may not see it."
+          "title": "Could not load this change"
          },
          "componentSlots": {
           "actions": {
@@ -972,10 +973,10 @@
                "componentName": "List",
                "componentProps": {
                 "columns": [
-                 "minmax(0, 1fr)",
-                 "10rem",
-                 "6rem",
-                 "8rem"
+                 "minmax(8rem, 1fr)",
+                 "minmax(4rem, 10rem)",
+                 "minmax(4rem, 6rem)",
+                 "minmax(4rem, 8rem)"
                 ],
                 "rowHeight": 40
                },
@@ -992,44 +993,12 @@
                 "text": "No stock and no open work order"
                },
                "visibilityCondition": "impact.fetched && !impact.data?.rows?.length"
-              },
-              {
-               "componentId": "Alert-33",
-               "componentName": "Alert",
-               "componentProps": {
-                "dismissible": false,
-                "theme": "red",
-                "title": "Could not load this list. Reload the page to try again."
-               },
-               "componentSlots": {
-                "actions": {
-                 "slotContent": [
-                  {
-                   "componentEvents": {
-                    "click": {
-                     "action": "Run Script",
-                     "event": "click",
-                     "script": "impact.reload()"
-                    }
-                   },
-                   "componentId": "Button-32",
-                   "componentName": "Button",
-                   "componentProps": {
-                    "label": "Try again",
-                    "size": "md",
-                    "variant": "outline"
-                   }
-                  }
-                 ],
-                 "slotName": "actions"
-                }
-               },
-               "visibilityCondition": "impact.error"
               }
              ],
              "componentId": "div-34",
              "componentName": "div",
-             "originalElement": "div"
+             "originalElement": "div",
+             "visibilityCondition": "!(impact.error && !impact.data)"
             }
            ],
            "componentId": "div-49",
@@ -1212,44 +1181,12 @@
                 "text": "No line of this change has a part"
                },
                "visibilityCondition": "impact.fetched && !impact.data?.items?.length"
-              },
-              {
-               "componentId": "Alert-47",
-               "componentName": "Alert",
-               "componentProps": {
-                "dismissible": false,
-                "theme": "red",
-                "title": "Could not load this list. Reload the page to try again."
-               },
-               "componentSlots": {
-                "actions": {
-                 "slotContent": [
-                  {
-                   "componentEvents": {
-                    "click": {
-                     "action": "Run Script",
-                     "event": "click",
-                     "script": "impact.reload()"
-                    }
-                   },
-                   "componentId": "Button-46",
-                   "componentName": "Button",
-                   "componentProps": {
-                    "label": "Try again",
-                    "size": "md",
-                    "variant": "outline"
-                   }
-                  }
-                 ],
-                 "slotName": "actions"
-                }
-               },
-               "visibilityCondition": "impact.error"
               }
              ],
              "componentId": "div-48",
              "componentName": "div",
-             "originalElement": "div"
+             "originalElement": "div",
+             "visibilityCondition": "!(impact.error && !impact.data)"
             }
            ],
            "componentId": "div-50",
@@ -1296,7 +1233,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:17.565218",
+ "modified": "2027-02-28 00:00:19.879843",
  "name": "impact",
  "page_name": "plm-impact",
  "page_title": "Impact",

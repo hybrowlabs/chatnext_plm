@@ -28,12 +28,13 @@ const props = defineProps({
 const models = computed(() => props.documents.filter((d) => CAD.test(d.file || "")))
 // Documents may carry a group, a revision for instance: then one group shows at a time.
 const groups = computed(() => [...new Set(models.value.map((d) => d.group).filter(Boolean))])
-// The last group is the newest revision: it opens first, and the changes are shown on it.
+// The last group is the newest revision. The changes are shown on it, and open first.
 const newest = computed(() => groups.value.at(-1) || "")
 const offered = computed(() => [...groups.value, ...(props.lines.length ? [CHANGES] : [])])
 const tabs = computed(() => offered.value.map((g) => ({ label: g, value: g })))
 const picked = ref("")
-const tab = computed(() => (offered.value.includes(picked.value) ? picked.value : newest.value))
+const first = computed(() => (props.lines.length && groups.value.length > 1 ? CHANGES : newest.value))
+const tab = computed(() => (offered.value.includes(picked.value) ? picked.value : first.value))
 const changes = computed(() => tab.value === CHANGES)
 const group = computed(() => (changes.value ? newest.value : tab.value))
 const line = computed(() => props.lines.find((l) => l.component === props.selected))
@@ -153,7 +154,8 @@ async function show(name) {
 watch(() => files.value.map((d) => d.name + d.file).join(), () => show(files.value[0]?.name), { immediate: true })
 // A line that is in one revision only is shown on that one's model.
 watch(line, (now) => {
-	if (now && !now.groups.includes(group.value)) picked.value = now.groups.find((g) => groups.value.includes(g)) || picked.value
+	if (!now || now.groups.includes(group.value)) return
+	picked.value = now.groups.includes(newest.value) ? "" : now.groups.find((g) => groups.value.includes(g)) || picked.value
 })
 watch([line, tab], paint)
 onBeforeUnmount(close)
@@ -162,7 +164,9 @@ onBeforeUnmount(close)
 <template>
 	<div v-if="files.length" class="viewer">
 		<div class="bar">
-			<TabButtons v-if="groups.length" :options="tabs" :modelValue="tab" @update:modelValue="picked = $event" />
+			<div v-if="groups.length" class="switch">
+				<TabButtons fluid :options="tabs" :modelValue="tab" @update:modelValue="picked = $event" />
+			</div>
 			<template v-if="turns">
 				<Button
 					v-for="name in VIEWS"
@@ -199,6 +203,8 @@ onBeforeUnmount(close)
 <style scoped>
 .viewer { position: relative; width: 100%; overflow: hidden; border: 1px solid var(--outline-gray-1); border-radius: 12px; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 41px; padding: 6px; border-bottom: 1px solid var(--outline-gray-1); }
+/* Its buttons share the width equally, so it has to be three times the longest. */
+.switch { min-width: 260px; }
 .file { margin-left: auto; padding: 0 6px; overflow: hidden; color: var(--ink-gray-5); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .files { margin-left: auto; }
 .note { padding: 12px; }
@@ -208,5 +214,6 @@ onBeforeUnmount(close)
 
 @media (max-width: 640px) {
 	.file { display: none; }
+	.switch { flex: 0 0 100%; }
 }
 </style>
