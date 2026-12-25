@@ -199,7 +199,23 @@ Reads: Released PLM Item Revision, PLM BOM, PLM Document, PLM ECO (title, state)
 | Sync log (latest failures)  [Retry]                          |
 +--------------------------------------------------------------+
 ```
-Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configuration DocTypes, retry action. API: `chatnext_plm.api.admin.get_health` (latest failure of each record that is still Failed), `retry_sync`. Mostly no-code shortcuts.
+Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configuration DocTypes, retry action. API: `chatnext_plm.api.admin.get_health` (latest failure of each record that is still Failed), `retry_sync`, and `chatnext_plm.api.profiles` with `get_profiles` and `apply_profile` (PLM Administrator and System Manager only; the second creates the change types of a setup profile). Mostly no-code shortcuts.
+
+**Readiness check** (`chatnext_plm.api.readiness.get_readiness`, for PLM Administrator and System Manager): what would stop PLM from working on this site. It only reads. Each check returns `pass`, `warning` or `fail`, one sentence on what to do, and a link to the place to do it if the caller may open it.
+
+| Check | Fail | Warning |
+|---|---|---|
+| Versions | Frappe or ERPNext is outside the supported versions | |
+| ERPNext setup | The setup wizard is not finished | |
+| Background workers | No worker listens to the default, short or long queue | |
+| Scheduler | It is off | Its process was not found |
+| Outgoing email | | No default outgoing account, or email is switched off |
+| ERPNext basics | No Company, Item Group or UOM | |
+| Change types | None, or nobody can approve any of them | Nobody can approve one of them |
+| People | No engineer, approver or manager, or one person holds the roles alone and could not approve or release their own work | |
+| Sync to ERPNext | | It is off, or records failed |
+
+A check that breaks returns a warning and writes the details to the Error Log; the other checks still run.
 
 ## Permission matrix summary
 
@@ -211,6 +227,7 @@ Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configurati
 | PLM ECO | CRW own | all | R + decide | R | R + decide | none | R | R (title, state) | all |
 | PLM ECO Type | R | all | R | none | R | none | none | none | all |
 | PLM Sync Log | none | R | none | none | none | none | none | none | all |
+| PLM Adoption Run | none | R | none | none | none | none | none | none | R |
 
 C=create, R=read, W=write. Hidden fields (cost, internal comments) use permlevel 1 so personas without the matching role do not receive them in API responses.
 
