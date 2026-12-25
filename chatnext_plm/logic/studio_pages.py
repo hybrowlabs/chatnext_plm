@@ -907,7 +907,9 @@ APPLY_PROFILE = (
     ".then((r) => { saving.value = ''; "
     "toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + "
     "(chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); "
-    "chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); %s })"
+    "chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); "
+    # Its warnings depend on the change types.
+    "invite.reload(); %s })"
     ".catch((e) => { saving.value = ''; %s }) }"
     % (API, _to_step(setup_steps.DATA), FAILED))
 # Setup actions that take a while: saving names the one that is running, and a second click does nothing.

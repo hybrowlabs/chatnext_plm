@@ -289,7 +289,7 @@ class TestPageScripts(unittest.TestCase):
 const calls = [], toasts = [], reloads = [];
 const chosen = {value: %s}, typed = {value: %s}, saving = {value: %s}, series = {value: %s}, at = {value: ''};
 const setup = {data: {profiles: [{key: 'standard', applied: %s}]}, reload: () => reloads.push('setup')};
-const next = {reload: () => reloads.push('next')};
+const next = {reload: () => reloads.push('next')}, invite = {reload: () => reloads.push('invite')};
 const toast = {success: (t) => toasts.push(t), error: (t) => toasts.push('error: ' + t)};
 const call = (m, args) => { calls.push([m.split('.').pop(), args]);
   return %s && m.endsWith('apply_profile') ? Promise.reject({messages: ['Bad series']})
@@ -308,7 +308,7 @@ setTimeout(() => console.log(JSON.stringify({calls, toasts, reloads, at: at.valu
             ["apply_profile", {"profile": "regulated", "part_number_series": "ACME-.##"}],
             ["save_step", {"step": "data"}]])
         self.assertEqual(found["address"], "/plm/setup?step=data")  # so a reload stays on this step
-        self.assertEqual((found["at"], found["reloads"], found["saving"]), ("data", ["setup", "next"], ""))
+        self.assertEqual((found["at"], found["reloads"], found["saving"]), ("data", ["setup", "next", "invite"], ""))
         self.assertEqual(found["toasts"], ["Added Design Change. Kept as it was: Quality"])
 
     def test_the_series_is_sent_only_when_it_was_changed(self):
