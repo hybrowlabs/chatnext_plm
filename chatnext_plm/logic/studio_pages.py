@@ -1351,11 +1351,13 @@ class _Page:
         """A dialog with the BOM's whole structure, read when it is opened."""
         loading = self.block("Spinner", styles={"width": "16px", "height": "16px", "color": FAINT},
                              visibilityCondition="levels.loading || !levels.fetched")
+        # The dialog's own close button scrolls away with a long list, and a phone has no Esc key.
+        close = self.button("Close", "subtle", "all_levels.value = false")
         note = self.alert("Some levels are left out. {{ levels.data?.note }}", "amber", "levels.data?.note")
         return self.block(
             "Dialog", {"modelValue": {"$type": "variable", "name": "all_levels"},
                        "title": "All levels, for one unit with scrap", "size": "3xl"},
-            children=[self.box([loading, note, self.listing(_bom_levels())], gap="12px")])
+            children=[self.box([loading, note, self.listing(_bom_levels()), close], gap="12px")])
 
     def component_picker(self):
         """A dialog that lists components once something is typed."""
