@@ -139,7 +139,7 @@ def _sync_failures():
         [("Record", "16rem", [_cell("text", "{{ dataItem.object_type }} {{ dataItem.source }}")]),
          ("What went wrong", "minmax(0, 24rem)", [_cell("text", "{{ dataItem.message }}")]),
          ("Last tried", "10rem", [_cell("text", "{{ dataItem.tried }}")]),
-         ("", "5rem", [_cell("link", "Retry", RETRY)])],
+         ("Action", "5rem", [_cell("link", "Retry", RETRY)])],
         "No failed syncs")
 
 
@@ -448,7 +448,7 @@ def _doccontrol_tables():
                                   _open_part("current_revision"))]),
          ("Supplier", "14rem", [_cell("text", "{{ dataItem.supplier }}")]),
          ("Has", "8rem", [_cell("text", "rev {{ dataItem.has }}")]),
-         ("", "11rem", [_cell("link", "Share rev {{ dataItem.current }}",
+         ("Action", "11rem", [_cell("link", "Share rev {{ dataItem.current }}",
                                     SHARE_CURRENT)])],
         "Every supplier has the current revision")
     unlinked = _table(
@@ -2044,7 +2044,8 @@ class _Page:
             parts = self.box(parts, gap="2px", alignItems="flex-start", minWidth="0px")
             return self.block("ListCell", children=[parts],
                               mobileStyles={"flex": "0 0 100%", "width": "100%"})
-        if named or cells[0][0] != "badge":  # the header is hidden on phones
+        # The header is hidden on phones. A badge or an action explains itself there.
+        if named or (cells[0][0] != "badge" and label != "Action"):
             parts.insert(0, self.text(label, "text-sm", FAINT, styles={"display": "none"},
                                       mobileStyles={"display": "block"}))
             shown = _has_content(cells)
@@ -2360,7 +2361,7 @@ def _checkouts_record():
         [("Document", "18rem", [_cell("text", "{{ dataItem.title }}")]),
          ("Held by", "10rem", [_cell("text", "{{ dataItem.holder }}")]),
          ("For", "6rem", [_cell("text", "{{ dataItem.days_waiting }} days")]),
-         ("", "8rem", [_cell("link", "Release lock", _release_lock(("checkouts",)))])],
+         ("Action", "8rem", [_cell("link", "Release lock", _release_lock(("checkouts",)))])],
         "No document is checked out")
     blocks = page.shell("checkouts", "Check-outs",
                         [page.listing(table)])

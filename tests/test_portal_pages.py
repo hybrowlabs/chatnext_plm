@@ -59,6 +59,12 @@ class TestPhoneLayout(unittest.TestCase):
             # ListRows calls the row `item`; `dataItem` is only a Repeater's.
             self.assertNotIn("dataItem", str(row))
 
+    def test_a_row_action_has_no_label_on_phones(self):
+        for route in ("plm-doccontrol-home", "plm-checkouts", "plm-admin-home"):
+            rows = named(named_page(route), "ListRow")
+            self.assertTrue(rows)
+            self.assertNotIn('"text": "Action"', json.dumps(rows), route)
+
     def test_list_states_use_the_built_in_components(self):
         page = page_of("admin")
         self.assertTrue(named(page, "Spinner"))
@@ -169,7 +175,7 @@ class TestAdminHome(unittest.TestCase):
         table, = named(page_of("admin"), "List")
         header, rows = table["children"]
         self.assertEqual([t["componentProps"]["text"] for t in named({"blocks": [header]}, "TextBlock")],
-                         ["Record", "What went wrong", "Last tried", ""])
+                         ["Record", "What went wrong", "Last tried", "Action"])
         retry, = named({"blocks": [rows]}, "Button")
         self.assertEqual(retry["componentProps"]["label"], "Retry")
         self.assertIn("admin.retry_sync", retry["componentEvents"]["click"]["script"])
@@ -445,5 +451,5 @@ class TestRoleListsAreTables(unittest.TestCase):
     def test_quality_and_document_control_lists_are_tables(self):
         self.assertEqual(len(self.headers("quality")), 2)  # the queue opens in place
         self.assertEqual(self.headers("doccontrol")[:2], [
-            ["Document", "Part", "State", "Checked in by"], ["Part", "Supplier", "Has", ""]])
+            ["Document", "Part", "State", "Checked in by"], ["Part", "Supplier", "Has", "Action"]])
         self.assertEqual(self.headers("shares"), [["Part", "Supplier", "Shared", "State"]])
