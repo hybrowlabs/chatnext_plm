@@ -15,6 +15,17 @@ class TestPlannerPages(unittest.TestCase):
         self.assertEqual(resources(page)["impact"], (
             "chatnext_plm.api.planner.get_impact", '{"eco": "{{ route.params.name }}"}'))
 
+    def test_one_button_saves_the_decision_of_every_part(self):
+        page = page_of("plm-impact")
+        save, = [b for b in blocks(page) if b["componentName"] == "Button"
+                 and b["componentProps"].get("label") == "Save decision"]
+        # The foot bar on phones holds a copy of it, which test_phone_shell checks.
+        self.assertEqual(save["componentProps"]["variant"], "solid")
+        self.assertIn("!impact.data?.items?.filter(", save["componentProps"]["disabled"])
+        choice, = [b for b in blocks(page) if b["componentName"] == "Select"]
+        # Choosing saves nothing by itself.
+        self.assertNotIn("call(", choice["componentEvents"]["update:modelValue"]["script"])
+
     def test_work_orders_open_in_erpnext(self):
         self.assertIn("/desk/work-order/", " ".join(scripts(page_of("plm-work-orders"))))
 
