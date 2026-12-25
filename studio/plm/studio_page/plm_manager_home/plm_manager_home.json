@@ -1040,7 +1040,7 @@
                      "componentName": "Badge",
                      "componentProps": {
                       "label": "{{ item.state }}",
-                      "theme": "green",
+                      "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[item.state] || 'gray' }}",
                       "variant": "subtle"
                      }
                     }
@@ -1381,7 +1381,7 @@
                      "componentName": "Badge",
                      "componentProps": {
                       "label": "In Review",
-                      "theme": "blue",
+                      "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })['In Review'] || 'gray' }}",
                       "variant": "subtle"
                      }
                     }
@@ -2267,7 +2267,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:20.560242",
+ "modified": "2027-02-28 00:00:21.230124",
  "name": "plm_manager_home",
  "page_name": "plm-manager-home",
  "page_title": "PLM manager home",
