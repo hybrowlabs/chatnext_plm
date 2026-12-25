@@ -81,6 +81,9 @@ def state_changed(doctype, name, old_state, new_state):
         return
     for handler in handlers("plm_lifecycle_events"):
         handler(doctype, name, old_state, new_state)
+    if frappe.flags.get("plm_importing"):
+        # One job for each record would fill the queue, and Frappe then refuses all other jobs.
+        return
     payload = {"doctype": doctype, "name": name, "from_state": old_state,
                "to_state": new_state, "user": frappe.session.user}
     for path in frappe.get_hooks("plm_webhook_events") or []:

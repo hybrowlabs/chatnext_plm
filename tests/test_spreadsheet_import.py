@@ -47,13 +47,14 @@ class TestImport(FrappeTest):
         fake.get_message_log = lambda: []
         fake.utils.escape_html = lambda text: text.replace("<", "&lt;")
         fake.utils.strip_html = lambda text: text
-        self.inserted, self.refuse = [], None
+        self.inserted, self.refuse, self.flagged = [], None, []
 
         def get_doc(values):
             def insert():
                 if self.refuse in values.values():
                     raise fake.ValidationError("No")
                 self.inserted.append(values)
+                self.flagged.append(fake.flags.get("plm_importing"))
             return types.SimpleNamespace(insert=insert)
         fake.get_doc = get_doc
         sys.modules.pop("chatnext_plm.integration.spreadsheet", None)
@@ -83,6 +84,10 @@ class TestImport(FrappeTest):
         self.assertEqual([d["doctype"] for d in self.inserted], ["PLM Item Revision"] * 2 + ["PLM BOM"])
         self.assertFalse([d for d in self.inserted if "state" in d])
         self.assertEqual(self.inserted[2]["lines"][0]["component"], "Q-A")
+
+    def test_webhooks_are_held_back_during_the_import_only(self):
+        self.api.import_workbook("", dry_run=0)
+        self.assertEqual((self.flagged, self.frappe.flags["plm_importing"]), ([True] * 3, False))
 
     def test_a_mistake_stops_the_whole_file(self):
         self.sheets[0] = sheet("Parts", PARTS + [("R", "", "Products", "Nos")])

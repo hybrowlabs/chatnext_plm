@@ -16,6 +16,7 @@ Add an endpoint under **Webhook Endpoints**. When a part revision, BOM, document
 ```
 
 - Event names are `item_revision`, `bom`, `document` or `eco`, a dot, and the new state in lower case with `_` for spaces.
+- Records created by **Import from Spreadsheet** send no event: hundreds of jobs at once would block the queue.
 - **Events** takes one name or `*` pattern per line. Blank sends every event.
 - With a signing secret, `X-PLM-Signature` is `sha256=` and the HMAC-SHA256 of the raw body.
 - Only `https` URLs are accepted. Redirects are not followed.

@@ -114,6 +114,12 @@ class TestHooks(FrappeTest):
         ((payload,),) = calls("webhook")
         self.assertEqual(payload["to_state"], "Released")
 
+    def test_an_import_is_announced_but_not_queued_for_webhooks(self):
+        self.frappe.flags["plm_importing"] = True
+        self.ext.on_update(Saved(None, doctype="PLM Item Revision", name="P-A", state="Draft"))
+        self.assertEqual(calls("lifecycle"), [("PLM Item Revision", "P-A", None, "Draft")])
+        self.assertEqual(self.frappe.enqueued, [])
+
     def test_the_webhook_job_runs_only_hooked_handlers(self):
         self.ext.deliver_webhook_event("tests.stub_addin.handlers.lifecycle", {})
         self.assertEqual(handlers.calls, [])

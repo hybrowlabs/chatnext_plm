@@ -23,6 +23,7 @@ from chatnext_plm.permissions_matrix import ADMIN, MANAGER, SYSTEM_MANAGER
 
 REVISION, BOM = "PLM Item Revision", "PLM BOM"
 SAVEPOINT = "plm_spreadsheet"
+IMPORT_FLAG = "plm_importing"  # read by extensions.state_changed
 HELP_SHEET = "Read me"
 # A small file can unpack to a huge one, and a sheet can hold a million blank rows.
 MAX_UNPACKED = 60 * 1024 * 1024
@@ -170,6 +171,7 @@ def _create(plan):
     messages = frappe.get_message_log()
     frappe.db.savepoint(SAVEPOINT)
     sheet, row = rules.PARTS, 0
+    frappe.flags[IMPORT_FLAG] = True
     try:
         for part in plan["parts"]:
             row = part["row"]
@@ -189,6 +191,8 @@ def _create(plan):
         frappe.local.message_log = messages  # listed with its row instead
         reason = frappe.utils.strip_html(str(error)) or type(error).__name__
         return [rules.problem(sheet, row, None, reason)]
+    finally:
+        frappe.flags[IMPORT_FLAG] = False
     return []
 
 
