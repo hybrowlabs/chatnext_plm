@@ -89,7 +89,7 @@ def _notify_gave_up(doctype, name, error):
 		return
 	subject = "%s: ERPNext sync failed, automatic retries stopped" % name
 	notifications._send(
-		recipients=[owner], subject=subject,
+		recipients=notifications.user_or_managers(owner), subject=subject,
 		message=notifications.linked("%s. %s" % (subject, error), doctype, name),
 		reference_doctype=doctype, reference_name=name)
 
@@ -133,15 +133,19 @@ def daily_drift_check():
 
 
 def _check_items():
-	for rev in frappe.get_all(
+	for name in frappe.get_all(
 		"PLM Item Revision",
 		# Superseded revisions share the Item, which carries the newer values.
 		filters={"state": "Released", "sync_status": "Synced", "erpnext_item": ["is", "set"]},
-		fields=[
-			"name", "part_number", "revision", "title", "state", "erpnext_item",
-			"description", "item_group", "stock_uom",
-		],
+		pluck="name",
 	):
+		# Read again: _flag commits, so the Item below may be newer than the list above.
+		rev = frappe.db.get_value(
+			"PLM Item Revision", name,
+			["name", "part_number", "revision", "title", "state", "sync_status", "erpnext_item",
+			 "description", "item_group", "stock_uom"], as_dict=True)
+		if not rev or rev.state != "Released" or rev.sync_status != "Synced":
+			continue
 		actual = frappe.db.get_value("Item", rev.erpnext_item, list(drift.ITEM_FIELD_MAP.values()), as_dict=True)
 		if not actual:
 			_flag(rev.name, "PLM Item Revision", "Linked Item no longer exists")
@@ -160,3 +164,5 @@ def _flag(name, doctype, message, **values):
 		update_modified=False,
 	)
 	write_log(doctype, name, {"log": {"attempt": 0, "result": "Failed", "message": "Drift: " + message, "timestamp": now_datetime()}})
+	# A run that is cut short keeps what it found so far.
+	frappe.db.commit()  # gate: ok - background job: keep each record's result

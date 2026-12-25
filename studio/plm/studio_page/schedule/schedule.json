@@ -590,8 +590,9 @@
          "componentId": "Alert-32",
          "componentName": "Alert",
          "componentProps": {
+          "description": "Reload it to try again.",
           "theme": "red",
-          "title": "Could not load this page. Reload it to try again."
+          "title": "Could not load this page"
          },
          "componentSlots": {
           "actions": {
@@ -1047,11 +1048,11 @@
            "componentName": "List",
            "componentProps": {
             "columns": [
-             "minmax(0, 1fr)",
+             "minmax(8rem, 1fr)",
              "7rem",
-             "10rem",
-             "6rem",
-             "10rem"
+             "minmax(4rem, 10rem)",
+             "minmax(4rem, 6rem)",
+             "minmax(4rem, 10rem)"
             ],
             "rowHeight": 40
            },
@@ -1072,10 +1073,11 @@
          },
          "children": [
           {
-           "componentId": "ChangeGantt-29",
-           "componentName": "ChangeGantt",
+           "componentId": "GanttChart-29",
+           "componentName": "GanttChart",
            "componentProps": {
-            "rows": "{{ schedule.data }}"
+            "route": "/plm/change/",
+            "rows": "{{ schedule.data || [] }}"
            },
            "isCustomVueComponent": true
           }
@@ -1152,7 +1154,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:17.551437",
+ "modified": "2027-02-28 00:00:19.663875",
  "name": "schedule",
  "page_name": "plm-schedule",
  "page_title": "Schedule",

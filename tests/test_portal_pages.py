@@ -51,7 +51,7 @@ class TestPhoneLayout(unittest.TestCase):
                              ("ListHeader", "ListRows"))
             row, = rows["componentSlots"]["default"]["slotContent"]
             tracks = table["componentProps"]["columns"]
-            self.assertIn("minmax(0, 1fr)", tracks)
+            self.assertIn("minmax(8rem, 1fr)", tracks)
             self.assertEqual(row["componentName"], "ListRow")
             self.assertEqual(len(tracks), len(header["children"]))
             self.assertEqual(len(tracks), len(row["children"]))
@@ -149,8 +149,9 @@ class TestActingOnThePage(unittest.TestCase):
         self.check("admin", "Retry", "admin.retry_sync")
 
     def test_supplier_downloads_and_signs_out(self):
-        self.assertIn("window.open", " ".join(scripts(page_of("supplier"))))
-        self.assertIn("Sign out", labels(page_of("supplier")))
+        self.assertIn("window.open", " ".join(scripts(named_page("plm-shared-part"))))
+        for page in (page_of("supplier"), named_page("plm-shared-part")):
+            self.assertIn("Sign out", labels(page))
 
     def test_an_action_refreshes_the_page_data(self):
         for who in persona.PERSONAS:
@@ -181,39 +182,64 @@ class TestSupplierHome(unittest.TestCase):
         heads = [c["children"][0]["componentProps"]["text"] for c in table["children"][0]["children"]]
         self.assertEqual(heads, ["Part", "Rev", "State", "Shared"])
         self.assertIn("b.to_confirm - a.to_confirm", table["children"][1]["componentProps"]["items"])
-        self.assertIn("picked.value = parts.data?.find((p) => p.to_confirm).name", scripts(page))
+        found = " ".join(scripts(page))
+        self.assertIn("'/plm/shared-part/' + encodeURIComponent(parts.data?.find((p) => p.to_confirm).name)", found)
+        self.assertIn("'/plm/shared-part/' + encodeURIComponent(item.name)", found)
 
 
 class TestSupplierPartScreen(unittest.TestCase):
+    """#608: a page of its own, as in the mock-up supplier-part."""
+
     def setUp(self):
-        self.page = page_of("supplier")
+        self.page = named_page("plm-shared-part")
+        self.header = next(b for b in blocks(self.page) if b["componentName"] == "header")
 
-    def test_a_row_opens_the_part_and_back_returns(self):
-        found = scripts(self.page)
-        self.assertIn("picked.value = item.name", found)
-        self.assertIn("picked.value = ''", found)
-        conditions = [b.get("visibilityCondition") for b in blocks(self.page)]
-        self.assertIn("picked", conditions)
-        self.assertIn("!picked", conditions)
-        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["picked"])
+    def confirm_buttons(self, where):
+        return [b for b in named(where, "Button")
+                if "supplier.acknowledge" in b.get("componentEvents", {}).get("click", {}).get("script", "")]
 
-    def test_every_confirm_button_names_the_revision(self):
-        confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")
-                   if "supplier.acknowledge" in b.get("componentEvents", {}).get("click", {}).get("script", "")]
-        self.assertEqual(confirm, ["Confirm I have rev {{ dataItem.revision }}"])
+    def texts(self):
+        return [b["componentProps"]["text"] for b in named(self.page, "TextBlock")]
 
-    def test_a_part_with_no_file_says_so_and_is_not_asked_about(self):
-        button = next(b for b in named(self.page, "Button")
-                      if "supplier.acknowledge" in b.get("componentEvents", {}).get("click", {}).get("script", ""))
-        self.assertEqual(button["visibilityCondition"], "dataItem.to_confirm")
-        said = [str(b["componentProps"]) for b in blocks(self.page) if "componentProps" in b]
-        self.assertTrue([x for x in said if "There is no file for this revision yet." in x])
-        self.assertTrue([x for x in said if "No file yet" in x])
+    def test_breadcrumbs_lead_back_to_the_list(self):
+        crumbs, = named({"blocks": [self.header]}, "Breadcrumbs")
+        self.assertIn("{ label: 'My parts', route: '/supplier' }", crumbs["componentProps"]["items"])
+        self.assertFalse([x for x in labels(self.page) if x and x.startswith("Back")])
 
-    def test_files_show_type_and_size_and_a_failed_list_can_be_retried(self):
-        self.assertTrue([x for x in labels(self.page) if "dataItem.info" in x])
+    def test_confirm_is_in_the_header_and_at_the_foot_on_phones(self):
+        self.assertEqual(len(self.confirm_buttons({"blocks": [self.header]})), 1)
+        self.assertEqual(len(self.confirm_buttons(self.page)), 1)
+        # test_phone_shell holds the copies at the foot to the header's buttons
+        self.assertTrue([b for b in blocks(self.page) if b.get("blockName") == "foot"])
+
+    def test_confirm_names_the_revision_and_shows_only_with_something_to_confirm(self):
+        for button in self.confirm_buttons(self.page):
+            self.assertTrue(button["componentProps"]["label"].startswith("Confirm I have rev {{"))
+            self.assertTrue(button["visibilityCondition"].endswith("?.to_confirm"))
+
+    def test_a_part_with_no_file_says_so(self):
+        self.assertIn("There is no file for this revision yet.", self.texts())
+
+    def test_a_file_row_shows_name_type_and_size_with_a_download(self):
+        rows = next(b for b in named(self.page, "Repeater")
+                    if "documents" in b["componentProps"]["data"])
+        inside = {"blocks": rows["children"]}
+        self.assertEqual([b["componentProps"]["text"] for b in named(inside, "TextBlock")],
+                         ["{{ dataItem.title }}", "{{ dataItem.info }}"])
+        self.assertEqual(labels(inside), ["Download"])
+
+    def test_the_replaced_revision_is_an_alert(self):
+        alerts = [str(b["componentProps"]) for b in named(self.page, "Alert")]
+        self.assertTrue([a for a in alerts if "Stop using rev" in a])
+
+    def test_a_failed_load_can_be_retried(self):
         self.assertIn("Try again", labels(self.page))
         self.assertIn("parts.reload()", scripts(self.page))
+
+    def test_the_page_reads_only_what_is_shared(self):
+        urls = {r["url"].rsplit("api.", 1)[-1] for r in self.page["resources"]}
+        self.assertEqual({u for u in urls if u.startswith(("engineer", "common.get_part"))}, set())
+        self.assertIn("supplier.get_shared_parts", urls)
 
     def test_file_info(self):
         info = persona.file_info
@@ -233,6 +259,20 @@ class TestDocumentsRowActions(unittest.TestCase):
         self.assertEqual(row["baseStyles"]["height"], "auto")
 
 
+class TestNarrowTables(unittest.TestCase):
+    """#633: at 820 px the name column shrank to nothing and the badge was drawn over it."""
+
+    def test_every_table_fits_a_window_of_820_px(self):
+        def least(track):
+            return float(re.match(r"(?:minmax\()?(\d+)", track)[1]) * 16
+
+        for page in pages().values():
+            for table in named(page, "List"):
+                tracks = table["componentProps"]["columns"]
+                width = sum(map(least, tracks)) + 16 * (len(tracks) - 1)
+                self.assertLessEqual(width, 560, (page["page_name"], tracks))
+
+
 class TestVersionsTable(unittest.TestCase):
     """#555: the Version column took the spare width, and By showed an address."""
 
@@ -240,7 +280,7 @@ class TestVersionsTable(unittest.TestCase):
         page = named_page("plm-document-check-in")
         (table,) = named(page, "List")
         self.assertEqual(table["componentProps"]["columns"],
-                         ["5rem", "minmax(0, 1fr)", "10rem", "6rem", "7rem"])
+                         ["5rem", "minmax(8rem, 1fr)", "minmax(4rem, 10rem)", "minmax(4rem, 6rem)", "minmax(4rem, 7rem)"])
         texts = [b["componentProps"]["text"] for b in named(page, "TextBlock")]
         self.assertIn("{{ item.by }}", texts)
         self.assertIn("{{ item.date }}", texts)
@@ -250,9 +290,9 @@ class TestCardText(unittest.TestCase):
     def texts(self, key):
         return [b["componentProps"]["text"] for b in named(page_of(key), "TextBlock")]
 
-    def test_release_dates_are_shown_without_the_time(self):
+    def test_dates_are_shown_without_the_time(self):
         shown = self.texts("supplier")
-        self.assertIn("{{ dataItem.title }} · released {{ dataItem.released }}", shown)
+        self.assertIn("{{ item.shared_on }}", shown)
         self.assertFalse([t for t in shown if "released_on" in t])
 
 

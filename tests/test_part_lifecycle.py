@@ -46,6 +46,10 @@ class TestApi(FrappeTest):
         workflow = types.ModuleType("frappe.model.workflow")
         workflow.apply_workflow = lambda doc, action: self.applied.append((doc.name, action))
         workflow.get_transitions = lambda doc: [Row(action="Submit for Review")]
+        # As in Frappe, which only asks this when the action is taken.
+        workflow.has_approval_access = lambda user, doc, transition: (
+            user == "Administrator" or transition.get("allow_self_approval") or user != doc.get("owner"))
+        self.workflow = workflow
         sys.modules.update({"frappe.model": types.ModuleType("frappe.model"),
                             "frappe.model.workflow": workflow})
         self.api = self.load("api.engineer")
@@ -59,6 +63,16 @@ class TestApi(FrappeTest):
         self.assertEqual(self.api._part_actions(self.part), ["Submit for Review"])
         self.frappe.roles = ["PLM Viewer"]
         self.assertEqual(self.api._part_actions(self.part), [])
+
+    def test_a_creator_is_not_offered_the_release_of_their_own_part(self):
+        self.frappe.roles = ["PLM Manager"]
+        self.workflow.get_transitions = lambda doc: [
+            Row(action="Return to Draft", allow_self_approval=1), Row(action="Release", allow_self_approval=0)]
+        for owner, expected in ((self.frappe.session.user, ["Return to Draft"]),
+                                ("eng@example.com", ["Return to Draft", "Release"])):
+            with self.subTest(owner=owner):
+                self.part.owner = owner
+                self.assertEqual(self.api._part_actions(self.part), expected)
 
     def test_a_viewer_and_a_filter_are_refused(self):
         with self.assertRaises(Exception):
