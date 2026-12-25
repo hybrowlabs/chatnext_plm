@@ -126,8 +126,6 @@ def bom_on_cancel(doc, method=None):
 
 def _notify_owner(plm_bom, message):
     owner = frappe.db.get_value("PLM BOM", plm_bom, "owner")
-    if not owner or owner in ("Administrator", "Guest"):
-        return
     from chatnext_plm.chatnext_plm import notifications
 
     # A missing mail setup must not block, or interrupt, the cancellation in ERPNext.

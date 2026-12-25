@@ -69,7 +69,7 @@ def run_one(doctype, name):
 			# The link can outlive a force-deleted ERPNext record, and the log refuses a missing one.
 			target = made if made and frappe.db.exists(SYNCED_DOCTYPES[doctype], made) else None
 	except Exception as exc:
-		error = exc or "Sync failed"
+		error = str(exc) or "Sync failed"
 		frappe.db.rollback(save_point=SAVEPOINT)  # gate: ok - rolls back to the savepoint only
 		frappe.log_error(title=f"PLM sync failed: {doctype} {name}")
 	result = sync_queue.outcome(attempts, error, now_datetime())
@@ -88,8 +88,6 @@ def run_one(doctype, name):
 def _notify_gave_up(doctype, name, error):
 	"""No more automatic retries: somebody has to fix the cause and retry by hand."""
 	owner = frappe.db.get_value(doctype, name, "owner")
-	if not owner or owner in ("Administrator", "Guest"):
-		return
 	subject = "%s: ERPNext sync failed, automatic retries stopped" % name
 	notifications._send(
 		recipients=notifications.user_or_managers(owner), subject=subject,
