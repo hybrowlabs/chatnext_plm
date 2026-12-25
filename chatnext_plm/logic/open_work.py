@@ -8,7 +8,8 @@ from chatnext_plm.logic.eco_logic import asked_on, current_rows, waiting_since
 OPEN_ECO_STATES = ("Draft", "Submitted", "In Approval", "Approved")
 #: Submitted Work Orders that still have production to do. ERPNext moves a
 #: not-started order to one of the "Reserved" statuses when stock is reserved.
-SUBMITTED_OPEN_STATUSES = ("Not Started", "In Process", "Stock Reserved", "Stock Partially Reserved")
+IN_PROCESS = "In Process"
+SUBMITTED_OPEN_STATUSES = ("Not Started", IN_PROCESS, "Stock Reserved", "Stock Partially Reserved")
 OPEN_WORK_ORDER_STATUSES = ("Draft",) + SUBMITTED_OPEN_STATUSES
 
 

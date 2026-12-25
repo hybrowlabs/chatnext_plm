@@ -80,6 +80,22 @@ class TestDelivery(FrappeTest):
         self.assertFalse(sent["allow_redirects"])
         self.assertEqual(self.errors, [])
 
+    def test_an_endpoint_that_cannot_be_reached_is_logged_and_the_rest_still_go(self):
+        requests = sys.modules["requests"]
+        answer = requests.post
+
+        def post(url, **kwargs):
+            if "down" in url:
+                raise requests.RequestException("https://down.example.com/t0ken refused")
+            return answer(url, **kwargs)
+
+        requests.post = post
+        self.row(url="https://down.example.com/t0ken")
+        self.row()
+        self.api.deliver(PAYLOAD)
+        self.assertEqual(len(self.posts), 1)
+        self.assertEqual(self.errors, ["eco.in_approval to down.example.com: RequestException"])
+
     def test_a_failure_is_logged_without_the_path_and_the_rest_still_go(self):
         self.status = 302
         self.row()
