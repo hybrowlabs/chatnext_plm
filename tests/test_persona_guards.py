@@ -2,6 +2,7 @@
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 """Each persona passes the role guard of every method its pages call (#428)."""
 import inspect
+import json
 import re
 
 from chatnext_plm.logic import persona
@@ -15,6 +16,7 @@ NO_ROLE_GUARD = {"chatnext_plm.api.common.get_navigation", "chatnext_plm.api.com
                  "chatnext_plm.api.common.get_notifications",
                  "chatnext_plm.api.common.mark_notifications_read",
                  "chatnext_plm.sync_jobs.retry_sync"}
+PRACTICE = "chatnext_plm.api.first_change.set_practice_mode"
 METHOD = re.compile(r"chatnext_plm\.(?:api\.\w+|sync_jobs)\.\w+")
 
 
@@ -89,6 +91,8 @@ class TestPersonaGuards(FrappeTest):
                     methods.discard("chatnext_plm.api.engineer.apply_part_action")  # no actions offered
                     methods.discard("chatnext_plm.api.engineer.apply_bom_action")  # nor here
                     methods.discard("chatnext_plm.api.engineer.submit_change")  # hidden by can_submit
+                if who.role != "PLM Administrator":
+                    methods.discard(PRACTICE)  # hidden by can_set_up, see below
                 for method in sorted(methods):
                     checked += 1
                     if self.refusal(method, who.role):
@@ -96,6 +100,27 @@ class TestPersonaGuards(FrappeTest):
         self.assertEqual(refused, [])
         self.assertEqual(len(visited), len(pages()), "a page no persona reaches is not checked")
         self.assertGreater(checked, 0)
+
+    def test_only_who_may_set_up_sees_the_practice_mode_buttons(self):
+        """The guide is open to everyone, but its practice mode buttons are not."""
+        page = next(p for p in pages().values() if p["route"].strip("/") == "first-change")
+        found = []
+
+        def walk(node, shown):
+            if isinstance(node, list):
+                for child in node:
+                    walk(child, shown)
+            elif isinstance(node, dict):
+                shown = shown + [str(node.get("visibilityCondition") or "")]
+                if PRACTICE in str(node.get("componentEvents") or ""):
+                    found.append(any("can_set_up" in condition for condition in shown))
+                for child in node.values():
+                    walk(child, shown)
+
+        blocks = page["blocks"]
+        walk(json.loads(blocks) if isinstance(blocks, str) else blocks, [])
+        self.assertTrue(found)
+        self.assertTrue(all(found))
 
     def test_the_check_sees_a_refusal(self):
         self.assertTrue(self.refusal("chatnext_plm.api.admin.get_health", "PLM Supplier"))
