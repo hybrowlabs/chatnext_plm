@@ -126,6 +126,32 @@ class TestDuplicatesPatch(FrappeTest):
         self.assertIn("chatnext_plm.patches.remove_duplicate_shares", before)
 
 
+class TestUserMerge(FrappeTest):
+    """Merging two users moves the shares of one to the other, where the unique key would stop them."""
+
+    def rename(self, **options):
+        self.frappe.tables["PLM Supplier Share"] = [
+            {"name": name, "user": user, "item_revision": part, "acknowledged": acknowledged, "creation": day}
+            for name, user, part, acknowledged, day in (
+                ("SH-1", "old", "P-A", 0, "2026-01-01"), ("SH-2", "new", "P-A", 1, "2026-01-02"),
+                ("SH-3", "old", "P-B", 0, "2026-01-03"), ("SH-4", "third", "P-B", 0, "2026-01-01"))]
+        deleted = []
+        self.frappe.delete_doc = lambda doctype, name, **_: deleted.append(name)
+        self.load("chatnext_plm.shares").before_user_rename(None, "before_rename", "old", "new", **options)
+        return deleted
+
+    def test_only_a_part_that_both_users_have_loses_a_share(self):
+        self.assertEqual(self.rename(merge=True), ["SH-1"])
+
+    def test_a_plain_rename_deletes_nothing(self):
+        self.assertEqual(self.rename(merge=False), [])
+
+    def test_the_merge_calls_it(self):
+        hooks = self.load("hooks")
+        self.assertEqual(hooks.doc_events["User"], {
+            "before_rename": "chatnext_plm.chatnext_plm.shares.before_user_rename"})
+
+
 class TestOwnSharesOnly(FrappeTest):
     """The list condition and the record rule; hooks.py binds both to the DocType."""
 

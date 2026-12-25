@@ -95,6 +95,7 @@ doc_events = {
         "before_validate": "chatnext_plm.integration.version_files.before_validate",
         "on_trash": "chatnext_plm.integration.version_files.on_trash",
     },
+    "User": {"before_rename": "chatnext_plm.chatnext_plm.shares.before_user_rename"},
     "PLM ECO": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.chatnext_plm.notifications.on_eco_update",
         "chatnext_plm.extensions.on_update",
