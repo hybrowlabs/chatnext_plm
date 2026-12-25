@@ -17,8 +17,6 @@ from chatnext_plm.logic.numbers import quantity
 
 SYNC_STATUSES = ("Not Synced", "Queued", "Synced", "Failed")
 
-#: Item fields never changed by a sync once the Item exists.
-LOCKED_ITEM_FIELDS = ("item_code", "stock_uom")
 #: Item fields a released revision may update in place.
 UPDATABLE_ITEM_FIELDS = ("item_name", "description", "item_group")
 #: Custom fields written on the Item (read-only in the ERPNext form).
@@ -67,8 +65,6 @@ def plan_item_sync(rev, item=None, has_stock=False):
     if item.get("stock_uom") and wanted["stock_uom"] != item["stock_uom"]:
         errors.append("Stock UOM cannot change after the Item exists (%s -> %s); "
                       "create a new part number." % (item["stock_uom"], wanted["stock_uom"]))
-    if item.get("item_code") and item["item_code"] != wanted["item_code"]:
-        errors.append("Item code cannot change (%s -> %s)." % (item["item_code"], wanted["item_code"]))
     if errors:
         return {"action": "blocked", "values": {}, "errors": errors}
 
@@ -231,9 +227,11 @@ def guard_item_delete(plm_managed):
     return ["This Item is linked to a PLM revision and cannot be deleted."] if plm_managed else []
 
 
-def guard_item_rename(plm_managed):
-    """The next release finds the Item by the part number, and would create a second one."""
-    return ["This Item is linked to a PLM revision and cannot be renamed or merged."] if plm_managed else []
+def guard_item_rename(part_number, new_code):
+    """PLM names the Item after the part, so only that code is right. ``part_number`` is empty without PLM."""
+    if not part_number or new_code == part_number:
+        return []
+    return ["This Item is linked to a PLM revision and cannot be renamed or merged."]
 
 
 def bom_cancel_effect(plm_bom_name):

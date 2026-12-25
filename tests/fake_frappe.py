@@ -271,5 +271,18 @@ class FrappeTest(unittest.TestCase):
             del sys.modules[name]
         sys.modules.update(self._saved)
 
+    def hide(self, doctype, *names):
+        """Keep these records from get_list, as a User Permission does; get_all still reads them."""
+        def get_list(wanted, *args, **kwargs):
+            tables = self.frappe.tables
+            if wanted != doctype:
+                return self.frappe.get_all(wanted, *args, **kwargs)
+            self.frappe.tables = {**tables, doctype: [r for r in tables[doctype] if r["name"] not in names]}
+            try:
+                return self.frappe.get_all(wanted, *args, **kwargs)
+            finally:
+                self.frappe.tables = tables
+        self.frappe.get_list = get_list
+
     def load(self, name):
         return importlib.import_module("chatnext_plm." + name)

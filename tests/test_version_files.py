@@ -2,6 +2,7 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """The files behind document versions cannot be deleted, moved or republished."""
 import json
+import sqlite3
 import sys
 import types
 import unittest
@@ -182,6 +183,73 @@ class TestEarlierVersions(FrappeTest):
         self.assertEqual(hooks.extend_doctype_class["File"], [module + "VersionFile"])
         for path in ("frappe.core.api.file.zip_files", "frappe.core.doctype.file.file.zip_files"):
             self.assertEqual(hooks.override_whitelisted_methods[path], module + "zip_files")
+
+
+class TestFileList(FrappeTest):
+    """The File list's condition, run on a real SQL engine."""
+
+    ROWS = (("draft", "PLM Document", "DOC-1", "/private/files/1.pdf", 1, "engineer@example.com"),
+            ("old", "PLM Document", "DOC-2", "/private/files/2a.pdf", 1, "engineer@example.com"),
+            ("current", "PLM Document", "DOC-2", "/private/files/2b.pdf", 1, "engineer@example.com"),
+            ("own", "PLM Document", "DOC-1", "/private/files/3.pdf", 1, "viewer@example.com"),
+            ("note", "PLM Document", "DOC-2", "/private/files/note.pdf", 1, "engineer@example.com"),
+            ("public", "PLM Item Revision", "REV-1", "/files/4.pdf", 0, "engineer@example.com"),
+            ("draft part", "PLM Item Revision", "REV-1", "/private/files/5.pdf", 1, "engineer@example.com"),
+            ("task", "Task", "T-1", "/private/files/6.pdf", 1, "engineer@example.com"),
+            ("loose", None, None, "/private/files/7.pdf", 1, "engineer@example.com"))
+
+    def setUp(self):
+        super().setUp()
+        for name in ("chatnext_plm.integration.version_files", "chatnext_plm.permissions"):
+            sys.modules.pop(name, None)
+        self.files = self.load("integration.version_files")
+        self.roles = []
+        self.frappe.get_roles = lambda user=None: self.roles
+        self.frappe.db.escape = lambda value, percent=True: "'%s'" % str(value).replace("'", "''")
+        self.frappe.has_permission = lambda doctype, ptype="read", doc=None, user=None, **k: (
+            (doctype, ptype) == ("PLM Document", "write") and "PLM Engineer" in self.roles)
+        self.db = sqlite3.connect(":memory:")
+        self.addCleanup(self.db.close)
+        self.db.executescript("""
+            create table `tabFile` (name, attached_to_doctype, attached_to_name, file_url, is_private, owner);
+            create table `tabPLM Document` (name, state, file);
+            create table `tabPLM Document Version` (parent, parenttype, file);
+            create table `tabPLM Item Revision` (name, state);
+            create table `tabPLM BOM` (name, state);
+            create table `tabPLM ECO` (name, state);
+            insert into `tabPLM Document` values ('DOC-1', 'Draft', '/private/files/1.pdf'),
+                ('DOC-2', 'Released', '/private/files/2b.pdf');
+            insert into `tabPLM Document Version` values ('DOC-1', 'PLM Document', '/private/files/1.pdf'),
+                ('DOC-2', 'PLM Document', '/private/files/2a.pdf'),
+                ('DOC-2', 'PLM Document', '/private/files/2b.pdf');
+            insert into `tabPLM Item Revision` values ('REV-1', 'Draft');""")
+        self.db.executemany("insert into `tabFile` values (?, ?, ?, ?, ?, ?)", self.ROWS)
+
+    def names_for(self, user, *roles):
+        self.roles = list(roles)
+        condition = self.files.query(user) or "1=1"
+        return {row[0] for row in self.db.execute("select name from `tabFile` where " + condition)}
+
+    def test_viewer_sees_only_files_of_visible_records_and_their_own(self):
+        self.assertEqual(self.names_for("viewer@example.com", "PLM Viewer"),
+                         {"current", "own", "note", "public", "task", "loose"})
+
+    def test_reader_of_all_states_does_not_see_earlier_versions(self):
+        self.assertEqual(self.names_for("approver@example.com", "PLM Approver"),
+                         {row[0] for row in self.ROWS} - {"old"})
+
+    def test_people_who_may_change_documents_see_every_file(self):
+        self.assertEqual(self.files.query("Administrator"), "")
+        self.assertEqual(self.names_for("other@example.com", "PLM Engineer"), {row[0] for row in self.ROWS})
+
+    def test_other_files_stay_listed_without_a_plm_role(self):
+        self.assertEqual(self.names_for("clerk@example.com", "Desk User"), {"public", "task", "loose"})
+
+    def test_hook_is_registered(self):
+        from chatnext_plm import hooks
+
+        self.assertEqual(hooks.permission_query_conditions["File"],
+                         "chatnext_plm.integration.version_files.query")
 
 
 if __name__ == "__main__":

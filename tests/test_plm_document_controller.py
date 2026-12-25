@@ -265,6 +265,29 @@ class TestPLMDocumentController(unittest.TestCase):
             with self.assertRaises(_Throw):
                 self._guarded(mod, **changes)
 
+    def test_a_released_document_is_saved_unchanged_but_not_exposed_by_an_engineer(self):
+        # The database holds empty fields as None, and a form sends them as text.
+        stored = dict(state="Released", title="t", description=None, external_visible=0,
+                      versions=[_Row(version=1, file="/files/a.pdf", comment=None)])
+        sent = dict(stored, description="", versions=[_Row(version=1, file="/files/a.pdf", comment="")])
+        for role, visible, allowed in (("PLM Engineer", 0, True), ("PLM Engineer", 1, False),
+                                       ("PLM Document Controller", 1, True)):
+            mod = _install_stub([role], "eng@example.com")
+            doc = self._doc(mod, **dict(sent, external_visible=visible))
+            doc.get_doc_before_save = lambda: self._doc(mod, **stored)
+            with self.subTest(role=role, visible=visible):
+                if allowed:
+                    doc._guard_changes()
+                else:
+                    with self.assertRaisesRegex(PermissionError, "can change who sees"):
+                        doc._guard_changes()
+
+    def test_a_document_without_versions_can_be_saved(self):
+        mod = _install_stub(["PLM Engineer"], "eng@example.com")
+        doc = self._doc(mod, versions=None)
+        doc.get_doc_before_save = lambda: self._doc(mod)
+        doc._guard_changes()
+
 
 if __name__ == "__main__":
     unittest.main()

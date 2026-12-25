@@ -13,6 +13,8 @@ REVISION, BOM = "PLM Item Revision", "PLM BOM"
 
 
 class Record(Row):
+    series = False  # "Naming Series" in Stock Settings
+
     def __init__(self, store, values):
         super().__init__(values)
         self.__dict__["store"] = store
@@ -22,11 +24,13 @@ class Record(Row):
 
     def insert(self, **kwargs):
         doctype = self["doctype"]
-        self.setdefault("name", self.get("item_code") or "ERP-%s-%d" % (doctype, len(self.__dict__["store"][doctype])))
+        if self.series and doctype == "Item" and not kwargs.get("set_name"):  # as ERPNext does
+            self["item_code"] = "STO-ITEM-%d" % len(self.__dict__["store"][doctype])
+        self.setdefault("name", kwargs.get("set_name") or self.get("item_code") or "ERP-%s-%d" % (doctype, len(self.__dict__["store"][doctype])))
         self.__dict__["store"][doctype].append(self)
 
     def save(self, **kwargs):
-        pass
+        self.__dict__["row"].update(self)
 
     def submit(self):
         self["docstatus"] = 1
@@ -57,7 +61,7 @@ class TestSyncService(FrappeTest):
             return Record(self.store, doctype)
         row = next(r for r in self.store[doctype] if r["name"] == name)
         record = Record(self.store, row)
-        record.update = lambda values, r=row: r.update(values)
+        record.__dict__["row"] = row
         return record
 
     def status(self, doctype, name):
@@ -69,6 +73,29 @@ class TestSyncService(FrappeTest):
         self.assertEqual([i["item_code"] for i in self.store["Item"]], ["FG"])
         self.assertEqual(self.store[REVISION][0]["erpnext_item"], "FG")
         self.assertEqual(self.status(REVISION, "FG-A").sync_status, "Synced")
+
+    def test_a_part_keeps_its_number_where_items_are_named_by_a_series(self):
+        with mock.patch.object(Record, "series", True):
+            self.service.sync_item_revision("FG-A")
+        self.assertEqual([(i["name"], i["item_code"]) for i in self.store["Item"]], [("FG", "FG")])
+
+    def test_the_next_revision_uses_the_item_of_an_earlier_one_whatever_its_code(self):
+        self.store["Item"].append({"name": "STO-1", "item_code": "STO-1", "stock_uom": "Nos"})
+        self.store[REVISION] += [
+            self.revision("FG-0", "FG", state="Obsolete", erpnext_item="deleted since"),
+            self.revision("FG-1", "FG", state="Obsolete", erpnext_item="STO-1")]
+        self.assertEqual(self.service.sync_item_revision("FG-A")["action"], "update")
+        [item] = self.store["Item"]
+        self.assertEqual((item["item_code"], item["plm_item_revision"]), ("STO-1", "FG-A"))
+        self.assertEqual(self.store[REVISION][0]["erpnext_item"], "STO-1")
+        self.assertEqual(self.service.sync_item_revision("FG-A")["action"], "noop")
+
+    def test_a_variant_points_to_the_item_of_its_template_whatever_its_code(self):
+        self.add_template_and_variant()
+        self.store["Item"].append({"name": "STO-1", "item_code": "STO-1", "stock_uom": "Nos"})
+        self.store[REVISION][-2]["erpnext_item"] = "STO-1"
+        self.service.sync_item_revision("TEE-R-L-A")
+        self.assertEqual(self.store["Item"][1]["variant_of"], "STO-1")
 
     def add_template_and_variant(self):
         self.store[REVISION] += [

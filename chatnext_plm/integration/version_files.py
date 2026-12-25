@@ -15,6 +15,9 @@ import posixpath
 import frappe
 from frappe import _
 
+from chatnext_plm import permissions
+from chatnext_plm import permissions_matrix as pm
+
 CHUNK = 64 * 1024
 
 
@@ -49,6 +52,34 @@ def has_permission(doc, ptype=None, user=None):
             "parent": document, "parenttype": "PLM Document", "file": file_url}):
         return True
     return bool(frappe.has_permission("PLM Document", "write", doc=document, user=user))
+
+
+def query(user=None):
+    """SQL condition for the File list: what ``has_permission`` and the record's own rule refuse stays out.
+
+    Frappe filters File rows by DocType only, so a hidden record's file names would be listed.
+    """
+    user = user or frappe.session.user
+    if user in permissions.BYPASS_USERS:
+        return ""
+    own = "`tabFile`.`owner` = %s" % frappe.db.escape(user)
+    conditions = []
+    for doctype in (pm.ITEM_REVISION, pm.BOM, pm.DOCUMENT, pm.ECO):
+        visible = pm.query_condition(frappe.get_roles(user), doctype, escape=lambda v: frappe.db.escape(v))
+        if visible:
+            conditions.append(
+                "(coalesce(`tabFile`.`attached_to_doctype`, '') != '{0}' or `tabFile`.`is_private` = 0 or {1}"
+                " or exists (select 1 from `tab{0}` where `tab{0}`.`name` = `tabFile`.`attached_to_name`"
+                " and {2}))".format(doctype, own, visible))
+    if not frappe.has_permission("PLM Document", "write", user=user):
+        conditions.append(
+            "(coalesce(`tabFile`.`attached_to_doctype`, '') != 'PLM Document' or {0}"
+            " or not exists (select 1 from `tabPLM Document Version` version"
+            " join `tabPLM Document` document on document.`name` = version.`parent`"
+            " where version.`parenttype` = 'PLM Document' and version.`parent` = `tabFile`.`attached_to_name`"
+            " and version.`file` = `tabFile`.`file_url`"
+            " and coalesce(document.`file`, '') != version.`file`))".format(own))
+    return " and ".join(conditions)
 
 
 class VersionFile:
