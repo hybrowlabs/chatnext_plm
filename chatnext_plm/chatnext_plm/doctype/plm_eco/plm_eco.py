@@ -318,10 +318,10 @@ class PLMECO(Document):
 
 		targets = {r.bom_to for r in self.affected_items if r.bom_to}
 		rev_of = {b: frappe.db.get_value("PLM BOM", b, "item_revision") for b in targets}
-		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, every_type=True)
 		by_rev = {}
 		for b, rev in sorted(rev_of.items()):
 			by_rev.setdefault(rev, []).append(b)
+		structure = bom_data.structure_below(by_rev, bom_data.ACTIVE_STATES, every_type=True)
 		try:
 			order = bom_logic.release_order(structure, list(by_rev))
 		except bom_logic.BOMCycleError as e:

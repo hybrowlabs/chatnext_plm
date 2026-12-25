@@ -14,10 +14,9 @@ def execute(filters=None):
 		frappe.throw(_("Select either a component or an ERPNext Item"))
 	frappe.has_permission("PLM BOM", "read", throw=True)
 	states = ("Released",) if filters.get("released_only") else bom_data.ACTIVE_STATES
-	structure = bom_data.load_structure(states=bom_data.readable(states), every_type=True)
-	target = filters.component
+	target = filters.component or filters.item
+	structure = bom_data.structure_above(target, bom_data.readable(states))
 	if filters.item:
-		target = filters.item
 		# A line naming a part revision of the same name is not this Item.
 		structure = {parent: [l for l in lines if l["component"] != target or l.get("component_type") == "Item"]
 			for parent, lines in structure.items()}
