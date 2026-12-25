@@ -33,6 +33,8 @@ def version_before_insert(doc, method=None):
 
 
 def item_on_trash(doc, method=None):
+    if frappe.flags.get(SYNC_FLAG):
+        return  # sample data is being removed (chatnext_plm.samples)
     errors = plan.guard_item_delete(bool(doc.get("plm_item_revision")))
     if errors:
         frappe.throw(_(errors[0]), title=_("Controlled by PLM"))

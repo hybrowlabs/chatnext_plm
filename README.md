@@ -121,19 +121,10 @@ on a local v16 bench, not on Frappe Cloud.
 
 ## Quickstart
 
-1. Give users their PLM roles (table below).
-2. Add the change types. An ECO cannot be submitted without one, and installing the app adds none. Apply a
-   setup profile (see [Choose the change types](docs/08-user-guide.md)), or create a **PLM ECO Type** and list its approver roles. The quality home shows ECOs of types that PLM Quality Manager approves (and types named Quality, Safety or Compliance).
-3. Create a **PLM Item Revision** and submit it for review. A PLM Manager other than its creator releases it.
-4. To change it, create the next revision, raise a **PLM ECO**, submit it (this records the
-   impact; **Refresh Impact** previews it in Draft), collect approvals and release. Nobody can approve their own ECO.
+[Your first hour](docs/15-your-first-hour.md) goes from a new install to one released change in ERPNext: choose a
+setup, bring in your Items, invite an engineer and a manager, and try a change on a sample part.
 
-To try it with synthetic data instead, on a test site only:
-
-    bench --site <site> execute chatnext_plm.demo.synthetic.generate_demo_data
-
-It adds 2 ECO types, 21 item revisions, 6 BOMs, 3 documents and 3 draft ECOs. It creates no users
-and skips records that already exist.
+Each role has its own home page. The [user guide](docs/08-user-guide.md) explains what each one does.
 
 | Role | Home page |
 | --- | --- |
@@ -164,25 +155,25 @@ Sync and reminders run in the background, so the bench workers and scheduler mus
 
 ## Usage examples
 
-**Where is a part used?** With the demo data, run the *PLM Where Used* report for `PN-0002-A`
+**Where is a part used?** With the sample data, run the *PLM Where Used* report for `SAMPLE-0002-A`
 (Released only):
 
 | Used In | Level | Path |
 | --- | --- | --- |
-| PN-0001-B | 1 | PN-0001-B > PN-0002-A |
+| SAMPLE-0001-B | 1 | SAMPLE-0001-B > SAMPLE-0002-A |
 
-**What changed between two BOMs?** *PLM BOM Compare* of `BOM-PN-0001-B-MBOM` with `BOM-PN-0001-C-MBOM`:
+**What changed between two BOMs?** *PLM BOM Compare* of `BOM-SAMPLE-0001-B-MBOM` with `BOM-SAMPLE-0001-C-MBOM`:
 
 | Component | Change | Detail |
 | --- | --- | --- |
-| PN-0005-A | Removed | qty 1.0 |
-| PN-0002-A | Changed | qty: 2.0 -> 3.0 |
+| SAMPLE-0005-A | Removed | qty 1.0 |
+| SAMPLE-0002-A | Changed | qty: 2.0 -> 3.0 |
 
 **Search released parts over the API** (`chatnext_plm.api.viewer.search_parts`; PLM Viewer or a
 manager, with your own API key):
 
     curl -H "Authorization: token <api_key>:<api_secret>" \
-      "https://<site>/api/method/chatnext_plm.api.viewer.search_parts?text=PN-0001"
+      "https://<site>/api/method/chatnext_plm.api.viewer.search_parts?text=SAMPLE-0001"
 
 The reply is `{"message": [...]}`, each row with `name`, `part_number`, `revision`, `title` and
 `released_on`.
@@ -229,7 +220,7 @@ Use synthetic data only and commit no secrets.
   [data model](docs/02-data-model.md), [ERPNext integration](docs/03-erpnext-integration.md)
 - [Roadmap](docs/04-roadmap.md), [open questions](docs/05-open-questions.md)
 - [Frappe mapping](docs/06-frappe-mapping.md), [personas and Studio](docs/07-personas-and-studio.md)
-- [User guide](docs/08-user-guide.md), [CAD](docs/09-cad.md), [release notes](docs/releases)
+- [Your first hour](docs/15-your-first-hour.md), [user guide](docs/08-user-guide.md), [CAD](docs/09-cad.md), [release notes](docs/releases)
 
 ## Licence and support
 

@@ -37,6 +37,12 @@ def click(block):
 
 
 class TestNavigationOnThePages(unittest.TestCase):
+    def test_the_side_bar_has_room_for_whole_letters(self):
+        for key, page in pages().items():
+            with self.subTest(page=key):
+                bar, = named(page["blocks"][0], "Sidebar")
+                self.assertEqual(bar["classes"], ["[&_.truncate]:!leading-snug"])
+
     def test_every_page_has_the_menu_and_sign_out(self):
         for key, page in pages().items():
             with self.subTest(page=key):
@@ -50,7 +56,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 # A record's screen marks the list it belongs to, like its breadcrumb.
                 current = {k: "plm-item-revision" for k in ("parts", "part", "new-part", "edit-part",
                                                             "bom", "compare", "add-document")}
-                current.update({k: "plm-eco" for k in ("changes", "change", "new-change", "request")})
+                current.update({k: "plm-eco" for k in ("changes", "change", "new-change", "request", "first-change")})
                 current.update({k: "plm-document" for k in ("documents", "document")})
                 # A task reached from a persona's home keeps that persona marked.
                 current.update({"release": "manager", "review": "approver",
