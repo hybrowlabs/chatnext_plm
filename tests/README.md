@@ -37,17 +37,24 @@ ends with `(browser check skipped)`. It stops at the first failure and ends with
 
     DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
 
-With `BROWSER_CHECKS=1`, as the release job sets it every 15 pull requests, it also runs
-`scripts/page_shots.py`: every page at 1280 px and 390 px, failing on a script error, a call that
-answers an error, sideways scrolling or an empty page. `PAGE_SHOTS_DIR=<directory>` keeps one
+With `BROWSER_CHECKS=1`, as the release job sets it, it also runs
+`scripts/page_shots.py`: every page at 1440 px and 390 px, failing on a script error, a call that
+answers an error, sideways scrolling, an empty page, or a page the site has no record for. It also fails on the layout faults in
+`scripts/layout_check.py`: text or controls that overlap, a cut-off title or button, a header on two
+lines, and a raw date. A second run with `--roles` opens each role's home as a user with that role
+and compares the phone's tabs with the mock-up. The supplier also opens the part shared with them. Tabs that are still missing are listed under
+`phone-tabs` in `scripts/ui_known_failures.json`; delete a line when you fix it. `PAGE_SHOTS_DIR=<directory>` keeps one
 picture of each. Compare them with
 `docs/design/mockups/screens` before merging a UI change. Against a site that is already served:
 
     ADMIN_PASSWORD=... python scripts/page_shots.py http://127.0.0.1:8899 shots
 
+`UI_REVIEW_API_KEY=... python3 scripts/ui_review.py shots` sends each picture and its mock-up to a
+vision model and prints what it finds. It is advice: it never fails. Use it for synthetic data only.
+
 It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. In CI only the release job
-(`.gitea/workflows/release.yml`) runs it, when a release is due (every 15 merged pull
-requests), and without `UPGRADE_FROM`: CI does not test an upgrade of an existing site. Pull
+(`.gitea/workflows/release.yml`) runs it, on every push to a `Release.X.Y.Z` branch
+(cut every 50 merged pull requests), and without `UPGRADE_FROM`: CI does not test an upgrade of an existing site. Pull
 requests are merged on peer review and the site-less tests.
 
 ## Needs a real bench (not covered here)
