@@ -347,6 +347,19 @@ Your home is **Admin** (`/plm/admin`). It lists the parts and BOMs that did not 
 You can also open the pages of the other internal roles. To release a part, a BOM or a change, you need the PLM Manager
 role too.
 
+#### Limit a user to some Item Groups
+
+In the desk, you can add a *User Permission* for a user, with *Allow* set to *Item Group*. Know what it covers:
+
+- It hides the parts of the other Item Groups, and their titles, from the lists, pages, searches and reports.
+- It does not hide the BOMs, documents and changes of those parts, because these records have no Item Group. The user
+  still sees the part's name on them, and can still download its CAD files.
+- On a BOM the user may open, a component from another Item Group stays on its line without a title. This
+  is the same in the reports that list components.
+- It does not end a supplier share. Remove the share instead.
+
+Do not use a User Permission on an Item Group to keep drawings secret.
+
 ## Rules
 
 ### Parts and revisions
