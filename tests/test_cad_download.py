@@ -116,6 +116,16 @@ class TestDownload(FrappeTest):
             self.api.download_model("D1")
         self.assertEqual(self.logged, [])
 
+    def test_only_a_cad_file_of_an_existing_version_is_sent(self):
+        self.rights.add("write")
+        for version in ("3", "latest"):
+            with self.assertRaisesRegex(self.frappe.ValidationError, "no such version"):
+                self.api.download_model("D1", version=version)
+        self.row.file = "/private/files/part.pdf"
+        with self.assertRaisesRegex(self.frappe.ValidationError, "not a CAD file"):
+            self.api.download_model("D1")
+        self.assertEqual(self.logged, [])
+
     def test_access_follows_the_document(self):
         self.rights = set()
         with self.assertRaises(self.frappe.PermissionError):
