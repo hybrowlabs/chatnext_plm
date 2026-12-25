@@ -254,7 +254,7 @@ class TestDocumentsRowActions(unittest.TestCase):
     def test_the_actions_have_room_and_the_row_grows_when_they_wrap(self):
         (page,) = [p for p in pages().values() if p["route"] == "/documents"]
         (table,) = named(page, "List")
-        self.assertEqual(table["componentProps"]["columns"][-1], "minmax(0, 1fr)")
+        self.assertEqual(table["componentProps"]["columns"][-1], "minmax(7rem, 1fr)")
         (row,) = named(page, "ListRow")
         self.assertEqual(row["baseStyles"]["height"], "auto")
 
