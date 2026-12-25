@@ -77,6 +77,42 @@ class TestBomWrites(FrappeTest):
         self.frappe.roles = ["PLM Manager"]
         self._refused(self._bom("In Review", state="Released", lines=[_line(scrap_percent=-1)]))
 
+    def _refused_with(self, message, doc):
+        with self.assertRaisesRegex(self.frappe.ValidationError, message):
+            doc.validate()
+
+    def test_a_bom_needs_lines_with_a_quantity_and_not_its_own_revision(self):
+        self._refused_with("at least one line", self._bom("Draft", lines=[]))
+        for qty in (0, -1, None):
+            self._refused_with("Row 1: quantity must be greater", self._bom("Draft", lines=[_line(qty=qty)]))
+        self._refused_with("cannot contain its own", self._bom("Draft", lines=[_line(component="PN-1-A")]))
+
+    def test_a_bom_that_leads_back_to_its_own_revision_is_refused(self):
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "BOM-PN-2-A", "item_revision": "PN-2-A", "bom_type": "Manufacturing", "state": "Released"}]
+        self.frappe.tables["PLM BOM Line"] = [
+            dict(_line(component="PN-1-A"), parent="BOM-PN-2-A", parenttype="PLM BOM")]
+        self._refused_with("BOM cycle detected", self._bom("Draft"))
+
+    def test_the_revision_and_plant_of_a_draft_bom_are_fixed(self):
+        self._refused_with("item revision of a BOM cannot", self._bom("Draft", item_revision="PN-9-A"))
+        self._refused_with("plant of a BOM cannot", self._bom("Draft", plant="Pune"))
+
+    def test_a_state_can_only_follow_the_lifecycle(self):
+        self.frappe.roles = ["PLM Manager"]
+        for old, new in (("Draft", "Released"), ("Released", "Draft"), ("Obsolete", "Released")):
+            self._refused(self._bom(old, state=new))
+
+    def test_a_bom_is_released_only_after_its_components(self):
+        self.frappe.roles = ["PLM Manager"]
+        component = self.frappe.tables["PLM Item Revision"][0]
+        for state in ("Draft", "In Review", "Obsolete"):
+            component["state"] = state
+            self._refused_with(r"Released first: PN-2-A \(%s\)" % state, self._bom("In Review", state="Released"))
+        self.frappe.flags.plm_eco_release = True
+        self._refused_with("Released first", self._bom("Draft", state="Released"))
+        self._bom("Draft", state="Released", lines=[_line(component_type="Item")]).validate()
+
     def test_a_reversed_effectivity_range_or_a_bad_condition_is_refused(self):
         self._refused(self._bom("Draft", effective_from="2026-02-01", effective_to="2026-01-01"))
         self._refused(self._bom("Draft", lines=[_line(condition_expr="run()")]))

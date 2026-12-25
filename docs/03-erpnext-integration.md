@@ -46,6 +46,7 @@ All are read-only in the ERPNext form to prevent drift; edits go through PLM.
 4. Write the new BOM name back to `PLM BOM.erpnext_bom` and set `sync_status`.
    Making a PLM BOM obsolete by hand clears the default flag of its ERPNext BOM and deactivates it; while open Work Orders use it, it stays active and `sync_status` is `Failed` until the retry succeeds.
 5. Multi-level: a released ECO with several BOMs syncs children before parents so every sub-assembly BOM exists first.
+   A BOM released before its item revision has no Item to belong to, so its sync fails; releasing the revision queues it again.
 6. Operations/routing, scrap items and alternative items are not part of a PLM BOM; complete them in ERPNext if needed.
 
 Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (with `sync_error` text). A "Retry sync" button re-queues a failed object. A release made while release sync was off stays `Not Synced`; its form offers "Sync to ERPNext".
@@ -78,7 +79,7 @@ All are declared in `chatnext_plm/hooks.py`.
 | `chatnext_plm_on_eco_release` hook | Queue the sync for everything an ECO releases. Other apps may add their own handlers. |
 | `plm_sync_handlers` hook | The function that syncs each PLM DocType. |
 | `frappe.enqueue` (`enqueue_after_commit`) | Run the sync after commit, so a failed sync never rolls back a release. |
-| `scheduler_events` | Hourly: retry `Failed`/`Queued` syncs with back-off, up to 5 attempts. Daily: compare the linked Item's fields with the PLM source and flag drift (ERPNext BOMs are not compared). |
+| `scheduler_events` | Hourly: retry `Failed`/`Queued` syncs with back-off, up to 5 attempts. A release or retirement starts the count again. Daily: compare the linked Items and BOMs with the PLM source and flag drift. A drifted BOM is not retried automatically, because a submitted BOM cannot be rewritten. |
 | `fixtures` | Ship the roles, the `plm_*` Custom Fields and the workflows. |
 | `after_install` / `before_uninstall` | Create the custom fields; on uninstall, remove only those and leave ERPNext records intact. |
 

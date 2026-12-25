@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """A site that cannot send mail must still let change orders move."""
+import sys
 import types
 import unittest
 
@@ -24,12 +25,24 @@ class TestMailFailure(FrappeTest):
         self.module = self.load("chatnext_plm.notifications")
 
     def test_a_decision_is_not_blocked(self):
+        self.approve()
+        self.assertEqual(self.tried, [["eng@example.com"]])
+        self.assertEqual(len(self.logged), 1)
+
+    def approve(self):
         eco = types.SimpleNamespace(
             name="ECO-1", doctype="PLM ECO", title="Widget", state="Approved", approvals=[], eco_type="Change",
             requested_by="eng@example.com", get_doc_before_save=lambda: None)
         self.module.on_eco_update(eco)
+
+    def test_a_message_that_cannot_be_listed_is_still_mailed(self):
+        def full(users, message):
+            raise RuntimeError("Queue is down")
+
+        sys.modules["frappe.desk.doctype.notification_log.notification_log"].enqueue_create_notification = full
+        self.approve()
         self.assertEqual(self.tried, [["eng@example.com"]])
-        self.assertEqual(len(self.logged), 1)
+        self.assertEqual(self.logged, ["PLM notification failed: ECO-1"] * 2)
 
     def test_one_failed_reminder_does_not_stop_the_others(self):
         self.frappe.db.get_single_value = lambda doctype, field: None

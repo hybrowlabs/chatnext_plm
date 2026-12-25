@@ -173,9 +173,11 @@ def _part_actions(doc):
     """Workflow actions on this revision that the caller may take."""
     if not persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS):
         return []
-    from frappe.model.workflow import get_transitions
+    from frappe.model.workflow import get_transitions, has_approval_access
 
-    return list(dict.fromkeys(t["action"] for t in get_transitions(doc)))
+    # get_transitions checks the role only; a creator may not release their own part.
+    return list(dict.fromkeys(t["action"] for t in get_transitions(doc)
+                              if has_approval_access(session_user(), doc, t)))
 
 
 def _can_revise(doc, history):
@@ -227,13 +229,21 @@ def get_bom(item_revision):
     for line in lines:
         line["title"] = titles.get(line["component"])
     previous = _bom_of(revision.get("previous_revision"), bom)
-    changes = []
+    changes, compared, removed, previous_revision = [], {}, [], None
     if name and previous:
-        changes = bom_logic.describe_diff(
-            bom_logic.diff_lines(bom_data.lines_of(previous), bom_data.lines_of(name)))
+        old_lines, new_lines = bom_data.lines_of(previous), bom_data.lines_of(name)
+        changes = bom_logic.describe_diff(bom_logic.diff_lines(old_lines, new_lines))
+        compared = bom_logic.compared(old_lines, new_lines)
+        gone = [row for row in _read("PLM BOM", previous).lines if compared[row.component] == "Removed"]
+        names = bom_data.component_titles(gone)
+        removed = list(dict.fromkeys(names.get(row.component) or row.component for row in gone))
+        previous_revision = frappe.db.get_value("PLM Item Revision", revision.previous_revision, "revision")
+    for line in lines:
+        line["compared"] = compared.get(line["component"])
     return {"name": name, "state": bom.state if bom else None, "quantity": bom.quantity if bom else 1,
             "bom_type": bom.bom_type if bom else None, "lines": lines,
             "previous": previous, "changes": changes,
+            "previous_revision": previous_revision, "removed": removed,
             "modified": str(bom.modified) if bom else ""}
 
 

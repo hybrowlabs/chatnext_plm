@@ -26,6 +26,7 @@ class TestBomCancelDrift(unittest.TestCase):
         frappe.utils.now_datetime = datetime.datetime.now
         frappe.utils.get_url_to_form = lambda doctype, name: "https://site/%s" % name
         frappe.sendmail = lambda **k: self.mail.append(k)
+        frappe.get_all = lambda *a, **k: []  # nobody is disabled
         frappe.db = types.SimpleNamespace(
             get_value=lambda *a: "engineer@example.com",
             set_value=lambda dt, name, values, **k: self.values.update(values))

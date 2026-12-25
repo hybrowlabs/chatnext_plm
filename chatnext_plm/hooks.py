@@ -99,9 +99,11 @@ doc_events = {
         "chatnext_plm.extensions.on_update",
     ]},
     "PLM Document": {"validate": "chatnext_plm.extensions.validate_document", "on_update": "chatnext_plm.extensions.on_update"},
-    "PLM ECR": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_ecr_update"},
+    "PLM ECR": {"before_validate": "chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
+                "on_update": "chatnext_plm.chatnext_plm.notifications.on_ecr_update"},
     "PLM Supplier Share": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_share_update"},
-    "PLM Item Revision": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+    "PLM Item Revision": {"before_validate": "chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
+                "validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.extensions.on_update",
         "chatnext_plm.integration.triggers.on_state_change",
         "chatnext_plm.chatnext_plm.notifications.on_revision_update",
@@ -120,9 +122,10 @@ scheduler_events = {
         "chatnext_plm.chatnext_plm.notifications.remind_aging_approvals",
         "chatnext_plm.chatnext_plm.notifications.remind_stale_checkouts",
         "chatnext_plm.chatnext_plm.notifications.remind_documents_to_release",
-        "chatnext_plm.sync_jobs.daily_drift_check",
         "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.release_due_ecos",
     ],
+    # Goes through every synced part and BOM, which can outlast the default queue's time limit.
+    "daily_long": ["chatnext_plm.sync_jobs.daily_drift_check"],
 }
 # {doctype: dotted path}; each handler(name) performs the ERPNext sync, raises on failure.
 plm_sync_handlers = {

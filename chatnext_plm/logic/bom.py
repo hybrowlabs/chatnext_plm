@@ -226,6 +226,12 @@ def comparison_rows(old_lines, new_lines):
     return rows
 
 
+def compared(old_lines, new_lines):
+    """{component: Added, Removed, Quantity, Changed (another field) or Same}."""
+    return {row["component"]: "Quantity" if row["status"] == "Changed" and row["before"] != row["after"]
+            else row["status"] for row in comparison_rows(old_lines, new_lines)}
+
+
 def cad_names(rows, part_numbers):
     """{component: the names its part may carry in a CAD file}.
 

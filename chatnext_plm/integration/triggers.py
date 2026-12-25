@@ -11,6 +11,7 @@ job (``enqueue_after_commit``) so a failed sync never rolls back an approval
 import frappe
 
 from chatnext_plm.logic import sync as plan
+from chatnext_plm.logic import sync_queue
 
 REVISION = "PLM Item Revision"
 BOM = "PLM BOM"
@@ -21,13 +22,24 @@ def queue_release_sync(items=(), boms=(), obsolete=()):
     items, boms, obsolete = list(items), list(boms), list(obsolete)
     if frappe.db.get_single_value("PLM Settings", "enable_release_sync") == 0:
         return  # PLM Settings: release sync switched off; a Manager can sync from the form later
+    boms += [name for name in _waiting_boms(items) if name not in boms]
     for doctype, names in ((REVISION, items + obsolete), (BOM, boms)):
         for name in names:
-            frappe.db.set_value(doctype, name, {"sync_status": "Queued", "sync_error": ""},
+            # A new event gets all its retries, whatever the record used up before.
+            frappe.db.set_value(doctype, name, {"sync_status": "Queued", "sync_attempts": 0, "sync_error": ""},
                                 update_modified=False)
     if items or boms or obsolete:
         frappe.enqueue("chatnext_plm.integration.triggers.run_release_batch", items=items, boms=boms,
                        obsolete=obsolete, enqueue_after_commit=True)
+
+
+def _waiting_boms(revisions):
+    """BOMs released before their revision had an Item. Their own retries may have ended."""
+    if not revisions:
+        return []
+    return frappe.get_all(BOM, filters={
+        "item_revision": ["in", revisions], "state": "Released",
+        "sync_status": ["in", list(sync_queue.RETRYABLE)]}, pluck="name")
 
 
 def run_release_batch(items=(), boms=(), obsolete=()):
@@ -72,7 +84,7 @@ def on_state_change(doc, method=None):
             queue_release_sync(items=[doc.name])
         else:
             parent = frappe.db.get_value(REVISION, doc.item_revision, ["erpnext_item", "state"], as_dict=True)
-            # An unreleased parent syncs when it is released; the BOM retries until then.
+            # An unreleased parent syncs when it is released, and takes this BOM along.
             missing = not parent.erpnext_item and parent.state == "Released"
             queue_release_sync(items=[doc.item_revision] if missing else [], boms=[doc.name])
     elif action == "obsolete":

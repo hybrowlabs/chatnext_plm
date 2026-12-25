@@ -10,6 +10,7 @@ import subprocess
 import sys
 import types
 import unittest
+from unittest import mock
 
 from chatnext_plm.logic import cad
 
@@ -221,6 +222,29 @@ class TestFileAccess(unittest.TestCase):
         self._file(owner="eng")
         self.assertIsNone(self.mod.summary_json("D1", "/a.pdf", "eng"))
         self.assertIn("error", json.loads(self.mod.summary_json("D1", "/a.stl", "eng")))
+
+    def test_a_parser_that_crashes_is_logged_and_does_not_block_check_in(self):
+        self._file(owner="eng")
+        logged = []
+        self.mod.frappe.log_error = lambda **k: logged.append(k["title"])
+        with mock.patch.object(self.mod.cad, "parse", side_effect=IndexError):
+            self.assertIsNone(self.mod.summary_json("D1", "/a.stl", "eng"))
+        self.assertEqual(logged, ["CAD summary failed"])
+
+    def test_names_inside_the_file_stay_out_of_the_stored_summary(self):
+        self._file(owner="eng")
+        summary = {"format": "STEP", "parts": [{"name": "Secret"}], "assembly": [{"parent": "Secret"}],
+                   "source_name": "secret.step"}
+        with mock.patch.object(self.mod.cad, "parse", return_value={"summary": summary}):
+            self.assertEqual(json.loads(self.mod.summary_json("D1", "/a.step", "eng")), {"format": "STEP"})
+
+    def test_a_damaged_file_has_no_preview(self):
+        self._file(owner="eng")
+        self.mod.frappe.throw = mock.Mock(side_effect=PermissionError)
+        row = types.SimpleNamespace(version=1, file="/a.stl", checked_in_by="eng")
+        with self.assertRaises(PermissionError):
+            self.mod.preview("D1", row, "address")
+        self.assertIn("STL", self.mod.frappe.throw.call_args.args[0])
 
 
 class TestDrawingSource(unittest.TestCase):
