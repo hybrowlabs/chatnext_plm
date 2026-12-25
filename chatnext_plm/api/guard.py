@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 """Role guard shared by the persona APIs. frappe is imported lazily."""
+from contextlib import contextmanager
 from datetime import date
 
 from chatnext_plm.logic import persona
@@ -49,6 +50,22 @@ def require_names(*values):
         import frappe
 
         frappe.throw(frappe._("Expected a record name"))
+
+
+@contextmanager
+def readable_refusals():
+    """Show the caller why a rule in logic/ refused.
+
+    Those rules raise Python's own errors, which Frappe answers with a 500 and no reason.
+    """
+    import frappe
+
+    try:
+        yield
+    except ValueError as e:
+        frappe.throw(frappe._(str(e)))
+    except PermissionError as e:
+        frappe.throw(frappe._(str(e)), frappe.PermissionError)
 
 
 def session_user():

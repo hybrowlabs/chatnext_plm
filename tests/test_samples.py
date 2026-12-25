@@ -55,6 +55,7 @@ class SamplesTest(FrappeTest):
         self.frappe.get_meta = lambda name: self.metas.get(name) or Row(issingle=0, istable=0)
         self.frappe.db.get_singles_dict = lambda name: self.frappe.singles.get(name, {})
         self.frappe.db.delete = self.delete_rows
+        self.frappe.db.get_values = lambda *args, **options: []
         self.frappe.delete_doc = lambda doctype, name, **options: self.deleted.append((doctype, name, options))
         self.stub("frappe.model.rename_doc", get_link_fields=lambda doctype: [
             {"parent": parent, "fieldname": field} for parent, field in self.links.get(doctype, [])])
@@ -167,6 +168,21 @@ class TestRemove(SamplesTest):
                          [("PLM Item Revision", "SAMPLE-0001-A"), ("Item", "SAMPLE-0001")])
         # ERPNext cleans up after its Item; the on_trash rules of PLM are for company records.
         self.assertEqual([row[2]["ignore_on_trash"] for row in self.deleted], [True, False])
+
+    def test_a_removal_during_the_sync_waits_and_takes_what_the_sync_made(self):
+        revision, order = self.frappe.tables["PLM Item Revision"][0], []
+        self.frappe.tables["Item"], revision["erpnext_item"] = [], None
+        self.frappe.db.commit = lambda: order.append("commit")
+
+        def lock(doctype, filters, field, for_update=False):
+            # The sync has this record: the lock is granted after it has made the Item.
+            order.append((doctype, filters["name"][1], for_update))
+            self.frappe.tables["Item"], revision["erpnext_item"] = [{"name": "SAMPLE-0001"}], "SAMPLE-0001"
+
+        self.frappe.db.get_values = lock
+        self.assertEqual(self.samples.remove()["removed"], {"PLM Item Revision": 1, "Item": 1})
+        # Without the commit first, the reads after the lock would not see the new Item.
+        self.assertEqual(order, ["commit", ("PLM Item Revision", ["SAMPLE-0001-A"], True)])
 
     def test_the_preview_changes_nothing(self):
         self.samples.preview_removal()

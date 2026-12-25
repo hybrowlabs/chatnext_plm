@@ -193,7 +193,7 @@ class TestDecisionByWorkflowAction(ECOControllerCase):
             self.decide("Approved")
         self.frappe.roles = ["PLM Viewer"]
         doc = self.eco(state="In Approval", decision="Pending")
-        with self.assertRaises(PermissionError):
+        with self.assertRaises(self.frappe.PermissionError):
             self.decide("Approved")
         self.assertEqual(doc.approvals[0].decision, "Pending")
 
