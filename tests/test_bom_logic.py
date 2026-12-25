@@ -61,6 +61,8 @@ class TestBom(unittest.TestCase):
             with self.subTest(limit=limit):
                 self.assertEqual(bom.levels_within(s, "A", limit), levels)
         self.assertEqual(bom.levels_within(s, "E", 1), None)
+        # A flat BOM longer than the limit shows in full, so nothing is left out.
+        self.assertEqual(bom.levels_within({"A": [L("B"), L("C")]}, "A", 1), None)
         self.assertEqual([r["level"] for r in bom.explode(s, "A", levels=2)], [1, 2, 1, 2])
 
     def test_levels_are_counted_fast_where_the_routes_multiply(self):
