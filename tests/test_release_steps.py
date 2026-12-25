@@ -110,8 +110,21 @@ class TestScreenshots(unittest.TestCase):
         self.assertIn('SCREENSHOT_MODEL = "%s"' % capture.MODEL,
                       (ROOT / "chatnext_plm" / "bench_check.py").read_text())
 
-    def test_the_read_only_picture_is_not_taken_as_administrator(self):
+    def test_only_the_desk_picture_is_taken_as_administrator(self):
         capture = script_with_siblings("capture_screens")
+        self.assertEqual([image for image, shot in capture.SHOTS.items() if shot[0] == "Administrator"],
+                         ["view-cad.png"])
         self.assertEqual(capture.SHOTS["persona-read-only.png"][0], capture.VIEWER)
-        self.assertIn('SCREENSHOT_USER = "%s"' % capture.VIEWER,
-                      (ROOT / "chatnext_plm" / "bench_check.py").read_text())
+        setup = (ROOT / "chatnext_plm" / "bench_check.py").read_text()
+        self.assertIn('SCREENSHOT_USER = "%s"' % capture.VIEWER, setup)
+        self.assertIn('SCREENSHOT_ENGINEER = "%s"' % capture.ENGINEER, setup)
+
+    def test_the_pictured_records_are_in_the_demo_data(self):
+        from chatnext_plm.demo.synthetic import build_dataset
+
+        capture = script_with_siblings("capture_screens")
+        demo = build_dataset()
+        states = {r["name"]: r["state"] for r in demo["PLM Item Revision"]}
+        self.assertEqual((states[capture.RELEASED], states[capture.DRAFT]), ("Released", "Draft"))
+        change, = [c for c in demo["PLM ECO"] if c["title"] == capture.CHANGE]
+        self.assertEqual(change["affected_items"][0]["item_revision_to"], capture.DRAFT)
