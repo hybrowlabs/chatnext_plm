@@ -53,7 +53,7 @@ class Walk:
             self.button(name, within).click()
         if not answer.value.ok:
             raise AssertionError("%s answered %s: %s" % (name, answer.value.status, answer.value.text()[:500]))
-        return answer.value.json().get("message")
+        return answer.value  # its body is gone once the page moves on
 
     def confirm(self, name, calls):
         """Answer the question that is open."""
@@ -91,6 +91,7 @@ def choose_setup(admin):
 
 def bring_in_data(admin):
     plan = admin.click("See what is added", "adoption_run.preview")
+    plan = plan.json()["message"]
     if (plan["revisions"], plan["boms"]) != (ITEMS, BOMS):
         raise AssertionError("Expected %d parts and %d BOMs, the page offers %s" % (ITEMS, BOMS, plan))
     admin.confirm("Create them", "adoption_run.start")
@@ -116,6 +117,7 @@ def invite(admin):
         admin.click("Add a person")
         admin.sees(email)
     answer = admin.click("Invite and continue", "invites.invite_people")
+    answer = answer.json()["message"]
     if [row["status"] for row in answer["results"]] != ["created", "created"]:
         raise AssertionError("Not everyone was invited: %s" % json.dumps(answer))
     admin.click("Finish setup", "setup.close_setup")
