@@ -205,6 +205,36 @@ class TestStudioApp(unittest.TestCase):
                     continue  # #563: the failures are hidden while there are none
                 self.assertIn("%s.fetched" % source, conditions, page["page_name"])
 
+    def test_every_table_shows_the_records_name_first(self):
+        """The first text of a row is in ink and weight 500; the lines under it are not (#542)."""
+        found = 0
+        for page in pages().values():
+            for block in blocks(page):
+                if block["componentName"] != "ListRow":
+                    continue
+                name = next(b for b in blocks({"blocks": [block["children"][0]]})
+                            if b["componentName"] in ("TextBlock", "Button"))
+                if name["componentName"] == "TextBlock":
+                    found += 1
+                    styles = name["baseStyles"]
+                    self.assertEqual((styles["color"], styles.get("fontWeight")),
+                                     ("var(--ink-gray-8)", "500"), page["page_name"])
+                else:  # a name that is a link; the component already gives it the ink colour
+                    styles = name["baseStyles"]
+                    self.assertEqual((styles.get("fontSize"), styles.get("fontWeight")),
+                                     ("13px", "500"), page["page_name"])
+                for cell in block["children"][1:]:  # a link further along is an action
+                    for link in blocks({"blocks": [cell]}):
+                        if link["componentName"] == "Button":
+                            self.assertNotIn("fontWeight", link.get("baseStyles", {}), page["page_name"])
+        self.assertGreater(found, 20)
+
+    def test_a_state_has_one_colour_on_every_page(self):
+        """Obsolete is a normal result, so no page shows it in red (#541)."""
+        themes = [b["componentProps"].get("theme", "") for page in pages().values() for b in blocks(page)
+                  if b["componentName"] == "Badge"]
+        self.assertFalse([t for t in themes if "Obsolete" in t])
+
     def test_personas_without_desk_access_get_no_desk_links(self):
         roles = load(os.path.join(ROOT, "chatnext_plm", "fixtures", "role.json"))
         no_desk = {r["role_name"] for r in roles if not r.get("desk_access")}
