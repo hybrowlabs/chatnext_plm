@@ -125,7 +125,10 @@ scheduler_events = {
         "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.release_due_ecos",
     ],
     # Goes through every synced part and BOM, which can outlast the default queue's time limit.
-    "daily_long": ["chatnext_plm.sync_jobs.daily_drift_check"],
+    "daily_long": [
+        "chatnext_plm.sync_jobs.daily_drift_check",
+        "chatnext_plm.sync_jobs.retire_idle_boms",
+    ],
 }
 # {doctype: dotted path}; each handler(name) performs the ERPNext sync, raises on failure.
 plm_sync_handlers = {

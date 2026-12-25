@@ -368,7 +368,7 @@ role too.
   5,000 rows, and says at which level it stops.
 - When a new revision and its BOM are released, the BOM of the replaced revision becomes Obsolete.
 - An obsolete BOM is no longer the default in ERPNext. The app deactivates it there when no open Work Order
-  uses it.
+  uses it, and checks this every day. A stopped order counts as open, because it can be resumed.
 
 ### Change orders
 
@@ -478,7 +478,9 @@ A daily check compares PLM with ERPNext. It finds these differences:
 - for a BOM: the quantity, unit, active mark, default mark, revision and lines.
 
 It also finds BOM lines whose unit had no conversion when the BOM was made, so that ERPNext counts the wrong stock
-quantity. To correct one, add the conversion to the ERPNext Item, cancel the ERPNext BOM and retry.
+quantity. To correct one, add the conversion to the ERPNext Item, cancel the ERPNext BOM and retry. ERPNext refuses the
+cancel if a submitted Work Order or another BOM uses it. In that case create the part's next revision, press
+**Copy previous BOM**, and release both.
 
 When a sub-assembly gets a new BOM, the ERPNext BOMs above it move to the new one, also if those assemblies have no
 new revision. Work Orders that are already open keep their materials. The check also finds ERPNext BOMs that still use
