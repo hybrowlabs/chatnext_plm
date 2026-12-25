@@ -2,6 +2,7 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """Run adopt_existing against a small in-memory stand-in for the database."""
 
+import copy
 import importlib
 import sys
 import types
@@ -18,11 +19,18 @@ def fake_frappe(tables):
     frappe.flags = {}
     frappe._ = lambda s: s
     frappe.PermissionError = PermissionError
+    frappe.ValidationError = type("ValidationError", (Exception,), {})
+    frappe.NameError = type("NameError", (Exception,), {})
+    frappe.refuse = {}  # {name of a PLM record: the error its insert raises}
+    frappe.queries = []
+    frappe.local = types.SimpleNamespace(message_log=["earlier"])
+    frappe.get_message_log = lambda: list(frappe.local.message_log)
     frappe.whitelist = lambda *a, **k: (lambda fn: fn)
     frappe.get_roles = lambda: ["PLM Manager"]
     frappe.inserted, frappe.updates = [], []
 
     def get_all(doctype, filters=None, fields=None, pluck=None, **kw):
+        frappe.queries.append(doctype)
         rows = [Row(r) for r in tables.get(doctype, [])]
         for key, value in (filters or {}).items():
             allowed = value[1] if isinstance(value, list) else [value]
@@ -34,6 +42,10 @@ def fake_frappe(tables):
             row = dict(data)
             if row["doctype"] == "PLM Item Revision":
                 row["name"] = "%s-%s" % (row["part_number"], row["revision"])
+            if row["name"] in frappe.refuse:
+                error = frappe.refuse[row["name"]]
+                frappe.local.message_log.append(str(error))
+                raise error
             frappe.inserted.append(data)
             tables.setdefault(row["doctype"], []).append(row)
             doc.name = row.get("name")
@@ -45,14 +57,25 @@ def fake_frappe(tables):
         return next(r.get(field) for r in tables[doctype] if r.get("name") == name)
 
     frappe.get_all, frappe.get_doc = get_all, get_doc
-    frappe.utils = types.SimpleNamespace(now_datetime=lambda: "2026-01-01 00:00:00")
+    frappe.utils = types.SimpleNamespace(now_datetime=lambda: "2026-01-01 00:00:00",
+                                         strip_html=lambda text: text)
     def set_value(doctype, name, values, **kw):
         frappe.updates.append((doctype, name, values))
         for row in tables.get(doctype, []):
             if row.get("name") == name:
                 row.update(values)
 
-    frappe.db = types.SimpleNamespace(get_value=get_value, set_value=set_value)
+    def savepoint(name):
+        frappe.saved = copy.deepcopy(tables), len(frappe.updates)
+
+    def rollback(save_point):
+        tables.clear()
+        tables.update(frappe.saved[0])
+        del frappe.updates[frappe.saved[1]:]
+
+    frappe.db = types.SimpleNamespace(
+        get_value=get_value, set_value=set_value, savepoint=savepoint, rollback=rollback,
+        DataError=type("DataError", (Exception,), {}))
     return frappe
 
 
@@ -62,7 +85,8 @@ def erp_tables():
         "Item": [dict(item, item_code="FG", disabled=0), dict(item, item_code="OLD", disabled=1)],
         "BOM": [{"name": "ERP-BOM-1", "item": "FG", "docstatus": 1, "is_active": 1,
                  "is_default": 1, "quantity": 1}],
-        "BOM Item": [{"parent": "ERP-BOM-1", "item_code": "BOUGHT", "qty": 2, "uom": "Nos"}],
+        "BOM Item": [{"parent": "ERP-BOM-1", "parenttype": "BOM", "item_code": "BOUGHT",
+                      "qty": 2, "uom": "Nos"}],
     }
 
 
@@ -100,6 +124,45 @@ class TestAdoptApi(unittest.TestCase):
         states = {name: values["state"] for dt, name, values in frappe.updates
                   if dt == "PLM Item Revision"}
         self.assertEqual(sorted(states.values()), ["Obsolete", "Released"])
+
+    def test_a_bom_plm_refuses_is_skipped_and_the_rest_is_adopted(self):
+        tables = erp_tables()
+        tables["BOM"].append(dict(tables["BOM"][0], name="ERP-BOM-2", item="OLD"))
+        tables["BOM Item"].append(dict(tables["BOM Item"][0], parent="ERP-BOM-2"))
+        frappe = fake_frappe(tables)
+        reason = "BOM cycle detected: FG-A -> OLD-A -> FG-A"
+        frappe.refuse = {"BOM-FG-A-MBOM": frappe.ValidationError(reason)}
+        result = self.run_adopt(frappe, dry_run=0)
+        self.assertEqual((result["revisions"], result["boms"], result["skipped"]), (2, 1, 1))
+        self.assertEqual(result["skipped_rows"],
+                         [{"doctype": "BOM", "name": "ERP-BOM-1", "reason": reason}])
+        self.assertEqual([b.get("plm_bom") for b in tables["BOM"]], [None, "BOM-OLD-A-MBOM"])
+        self.assertEqual(frappe.local.message_log, ["earlier"])
+
+    def test_an_item_plm_refuses_keeps_no_link_to_plm(self):
+        for kind in ("NameError", "DataError"):
+            with self.subTest(kind=kind):
+                frappe = fake_frappe(erp_tables())
+                error = getattr(frappe, kind, None) or getattr(frappe.db, kind)
+                frappe.refuse = {"FG-A": error(), "BOM-FG-A-MBOM": frappe.ValidationError("Could not find FG-A")}
+                result = self.run_adopt(frappe, dry_run=0)
+                self.assertEqual((result["revisions"], result["boms"], result["skipped"]), (1, 0, 2))
+                self.assertEqual(result["skipped_rows"][0]["reason"], kind)
+                self.assertEqual([name for doctype, name, _values in frappe.updates if doctype == "Item"], ["OLD"])
+
+    def test_an_error_that_is_not_a_refusal_still_stops_the_run(self):
+        frappe = fake_frappe(erp_tables())
+        frappe.refuse = {"FG-A": RuntimeError("Lost connection")}
+        with self.assertRaises(RuntimeError):
+            self.run_adopt(frappe, dry_run=0)
+        self.assertFalse(any(frappe.flags.values()))
+
+    def test_the_lines_of_all_boms_are_read_together(self):
+        tables = erp_tables()
+        tables["BOM"] += [dict(tables["BOM"][0], name="ERP-BOM-%d" % n) for n in range(2, 9)]
+        frappe = fake_frappe(tables)
+        self.run_adopt(frappe)
+        self.assertEqual(frappe.queries.count("BOM Item"), 1)
 
     def test_non_managers_are_refused(self):
         frappe = fake_frappe(erp_tables())
