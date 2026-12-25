@@ -100,8 +100,10 @@ checked out and the changes that were sent back to you.
 #### Create a part
 
 1. On **My work**, press **New part** (`/plm/new-part`).
-2. Enter a **Title**. Leave the part number empty to get the next one.
+2. Enter a **Title**. Leave the part number empty to get the next one. You cannot use the number of an ERPNext
+   Item that PLM does not manage: ask a PLM Manager to adopt the Item, or use another number.
 3. Choose the **Unit**. You cannot change the unit after the part has an ERPNext Item.
+   Choose the **Item group** too: you can leave it empty in a Draft, but not when you submit the part for review.
 4. Press **Create part**. The part page opens on the first revision, which is a Draft.
 5. Press **Edit details** to change the text, or to set a **Part class** and its values.
 
@@ -312,6 +314,7 @@ role too.
 ### Parts and revisions
 
 - A part has only one Released revision at a time.
+- A part needs an Item Group before it can be reviewed or released, because ERPNext needs one for the Item.
 - A part keeps its unit after it has an ERPNext Item. For another unit, create a new part.
 - **Submit for Review** mails the PLM Managers. When someone else releases a part or a BOM from its form, the
   person who created it gets a mail.
@@ -438,7 +441,8 @@ the record gets a mail.
 
 1. Find the record on **Sync** (`/plm/sync`) or on **Admin** (`/plm/admin`). It shows the reason. **PLM Sync Log**
    in the desk has every attempt.
-2. Correct the cause, such as a missing Item Group.
+2. Correct the cause. If a part was released without an Item Group, a PLM Manager can still fill it in on the
+   desk form of the revision.
 3. Press **Retry**. The desk form of the record has **Retry Sync** for PLM Managers and PLM Administrators.
 
 A daily check compares PLM with ERPNext. It finds these differences:

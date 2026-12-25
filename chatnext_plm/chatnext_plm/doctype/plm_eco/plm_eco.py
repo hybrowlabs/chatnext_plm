@@ -388,7 +388,7 @@ def release_due_ecos():
 			frappe.enqueue(AUTO_RELEASE, name=eco.name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def decide(name, decision, comment=None):
 	"""Approve or reject an ECO in approval as the current user (role-checked)."""
 	if decision not in ("Approved", "Rejected"):
@@ -403,7 +403,7 @@ def decide(name, decision, comment=None):
 	return doc.state
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def release(name):
 	"""Release an Approved ECO."""
 	doc = frappe.get_doc("PLM ECO", name)

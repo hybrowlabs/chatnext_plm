@@ -97,6 +97,12 @@ def _track(width, cells):
     return "minmax(%drem, %s)" % (floor, width)
 
 
+def _stretch_track(width):
+    """The track of the column that takes the free room: 8rem at least, or its own width if less."""
+    fixed = re.fullmatch(r"(\d+)rem", width)
+    return "minmax(%drem, 1fr)" % (min(int(fixed[1]), 8) if fixed else 8)
+
+
 def _row_opens(spec):
     """A table whose one link is the row's name opens from anywhere on the row instead."""
     columns = spec["columns"]
@@ -1333,7 +1339,7 @@ class _Page:
                        label="Part number (leave empty to number it for you)", size="lg"),
             self.field("Select", "stock_uom", label="Unit",
                        options="{{ options.data?.units || [] }}"),
-            self.field("Select", "item_group", label="Item group (optional)",
+            self.field("Select", "item_group", label="Item group (needed before review)",
                        options="{{ options.data?.item_groups || [] }}"),
             self.field("Textarea", "description", label="Description (optional)"),
         ], gap="16px", extra={"visibilityCondition": "options.data"})
@@ -2046,7 +2052,8 @@ class _Page:
             "ListRows", {"items": "{{ %s || [] }}" % spec["items"], "rowKey": spec["key"]},
             componentSlots={"default": {"slotName": "default", "slotContent": [_as_item(row)]}})
         tracks = [_track(width, cells) for _, width, cells in spec["columns"]]
-        tracks[spec.get("stretch", 0)] = "minmax(8rem, 1fr)"
+        stretch = spec.get("stretch", 0)
+        tracks[stretch] = _stretch_track(spec["columns"][stretch][1])
         return self.block("List", {"columns": tracks, "rowHeight": 40}, {"width": "100%"},
                           [header, rows], visibilityCondition="%s?.length" % spec["items"])
 

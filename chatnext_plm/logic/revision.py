@@ -3,6 +3,8 @@
 
 """Framework-free revision numbering and lifecycle rules."""
 
+import datetime
+
 STATES = ("Draft", "In Review", "Released", "Obsolete", "Cancelled")
 
 TRANSITIONS = {
@@ -77,6 +79,17 @@ def check_transition(from_state, to_state):
         raise ValueError("unknown state: %s -> %s" % (from_state, to_state))
     if not can_transition(from_state, to_state):
         raise ValueError("illegal transition %s -> %s" % (from_state, to_state))
+
+
+def field_values(record, fields):
+    """Field values to compare: a stored date equals the same date sent as text by a form."""
+    values = [record.get(field) or None for field in fields]
+    return [str(v) if isinstance(v, (datetime.date, datetime.datetime)) else v for v in values]
+
+
+def changed_fields(before, after, fields):
+    old, new = field_values(before, fields), field_values(after, fields)
+    return [field for field, was, now in zip(fields, old, new) if was != now]
 
 
 def is_editable(state):

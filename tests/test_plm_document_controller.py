@@ -2,6 +2,7 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """Exercise the PLM Document controller against a minimal stub of ``frappe``."""
 import copy
+import datetime
 import importlib
 import sys
 import types
@@ -200,6 +201,13 @@ class TestPLMDocumentController(unittest.TestCase):
             doc.meta = types.SimpleNamespace(get_label=str)
             with self.assertRaisesRegex(_Throw, "%s can only be changed" % field):
                 doc._guard_changes()
+
+    def test_a_checked_out_document_can_be_saved_from_its_form(self):
+        mod = _install_stub(["PLM Engineer"], "eng@example.com")
+        since = datetime.datetime(2026, 12, 25, 9, 8, 12, 5000)
+        doc = self._doc(mod, checked_out_on=str(since))  # the form sends a date as text
+        doc.get_doc_before_save = lambda: self._doc(mod, checked_out_on=since)
+        doc._guard_changes()
 
     def test_other_user_cannot_check_in_unless_manager(self):
         mod = _install_stub(["PLM Engineer"], "other@example.com")

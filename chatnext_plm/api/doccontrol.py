@@ -37,7 +37,7 @@ def get_unlinked_documents():
     return [d for d in documents if d["name"] not in linked][:50]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def force_release_lock(document):
     """Clear a check-out held by someone else (audited through track_changes)."""
     require_roles(*ROLES)
@@ -236,7 +236,7 @@ def get_outdated_shares():
     return [dict(r, row="%s %s" % (r["user"], r["part_number"])) for r in rows]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def release(document):
     """Release a Draft document; the controller checks permission, versions and check-out."""
     require_roles(*ROLES)
@@ -270,7 +270,7 @@ def link_document(document, item_revision, usage="Reference"):
     return {"item_revision": item_revision}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def share(item_revision, user, notes=None):
     """Give a supplier a Released revision. Inserting checks create permission and the rest."""
     require_roles(*ROLES)
