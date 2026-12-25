@@ -2118,9 +2118,9 @@
                "componentId": "Alert-93",
                "componentName": "Alert",
                "componentProps": {
-                "description": "{{ dataItem.text.split('. ').slice(1).join('. ') }}",
+                "description": "{{ dataItem.text.split(/\\.\\s/).slice(1).join('. ') }}",
                 "theme": "amber",
-                "title": "{{ dataItem.text.split('. ')[0] }}"
+                "title": "{{ dataItem.text.split(/\\.\\s/)[0] }}"
                }
               }
              ],
@@ -2918,7 +2918,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-25 14:18:34.167550",
+ "modified": "2026-12-25 14:31:10.500188",
  "name": "setup",
  "page_name": "plm-setup",
  "page_title": "Setup",

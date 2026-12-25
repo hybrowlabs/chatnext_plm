@@ -45,9 +45,9 @@ The page `/plm/setup` has five steps. Only a PLM Administrator or a System Manag
 2. **Choose a setup** creates the [change types](#choose-the-change-types) and sets the part number series. It
    shows the number that the next part gets.
 3. **Bring in data** offers three ways to start. **See what is added** counts the parts and BOMs that the ERPNext
-   Items would become, and creates them in the background after you confirm. To choose Item Groups, use **Adopt
-   ERPNext Items** in **PLM Settings** instead. **Load samples** adds the [sample data](#sample-data), and **Remove
-   samples** deletes it again. **Start empty** changes nothing.
+   Items would become, and creates them in the background after you confirm. To choose Item Groups, use
+   **Adopt ERPNext Items** in **PLM Settings** instead. **Load samples** adds the [sample data](#sample-data), and
+   **Remove samples** deletes it again. **Start empty** changes nothing.
 4. **Invite people** adds the users of PLM and gives each one a role. Enter a name, an email address and a role,
    press **Add a person** for the next one, then press **Invite and continue**. A warning shows which role the team
    still lacks. Someone who already is a user only gets the role. A person who cannot be added stays in the list with
@@ -61,7 +61,7 @@ The administrator's page shows the setup until somebody presses **Finish setup**
 menu. To show it again, clear **Setup Finished or Dismissed** in **PLM Settings**.
 
 **Getting started** on the same page lists what a new site does first, up to the first release in ERPNext. PLM marks
-an item as done when the records exist. The list goes away when everything is done. **Dismiss setup** hides it too;
+an item as done when the records exist; sample data does not count. The list goes away when everything is done. **Dismiss setup** hides it too;
 clear **Getting Started List Dismissed** in **PLM Settings** to bring it back.
 
 A site that already has parts,
