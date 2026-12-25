@@ -18,7 +18,7 @@
      },
      "children": [
       {
-       "componentId": "SidebarHeader-30",
+       "componentId": "SidebarHeader-35",
        "componentName": "SidebarHeader",
        "componentProps": {
         "menuItems": "{{ [{ label: 'Sign out', icon: 'lucide-log-out', onClick: () => call('logout').then(() => window.location.assign('/login')) }] }}",
@@ -46,14 +46,14 @@
               "height": "16px",
               "width": "16px"
              },
-             "componentId": "Icon-28",
+             "componentId": "Icon-33",
              "componentName": "Icon",
              "componentProps": {
               "icon": "lucide-layers"
              }
             }
            ],
-           "componentId": "div-29",
+           "componentId": "div-34",
            "componentName": "div",
            "originalElement": "div"
           }
@@ -83,7 +83,7 @@
            "script": "window.location.assign(nav.data?.find((i) => i.key === 'plm-item-revision').route)"
           }
          },
-         "componentId": "SidebarItem-36",
+         "componentId": "SidebarItem-41",
          "componentName": "SidebarItem",
          "componentProps": {
           "icon": "lucide-search",
@@ -99,7 +99,7 @@
            "script": "window.location.assign('/plm/notifications')"
           }
          },
-         "componentId": "SidebarItem-38",
+         "componentId": "SidebarItem-43",
          "componentName": "SidebarItem",
          "componentProps": {
           "active": false,
@@ -134,7 +134,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-5)"
                },
-               "componentId": "TextBlock-31",
+               "componentId": "TextBlock-36",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-base",
@@ -142,7 +142,7 @@
                }
               }
              ],
-             "componentId": "SidebarLabel-32",
+             "componentId": "SidebarLabel-37",
              "componentName": "SidebarLabel",
              "visibilityCondition": "dataItem.heading"
             },
@@ -154,7 +154,7 @@
                "script": "window.location.assign(dataItem.route)"
               }
              },
-             "componentId": "SidebarItem-33",
+             "componentId": "SidebarItem-38",
              "componentName": "SidebarItem",
              "componentProps": {
               "active": "{{ dataItem.key === 'doccontrol' }}",
@@ -164,12 +164,12 @@
              }
             }
            ],
-           "componentId": "div-34",
+           "componentId": "div-39",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "Repeater-35",
+         "componentId": "Repeater-40",
          "componentName": "Repeater",
          "componentProps": {
           "data": "{{ (nav.data || []).filter((i) => !i.tab_only) || [] }}",
@@ -181,7 +181,7 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-37",
+         "componentId": "TextBlock-42",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -190,7 +190,7 @@
          "visibilityCondition": "nav.error"
         }
        ],
-       "componentId": "div-39",
+       "componentId": "div-44",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -212,7 +212,7 @@
            "script": "call('logout').then(() => window.location.assign('/login'))"
           }
          },
-         "componentId": "SidebarItem-40",
+         "componentId": "SidebarItem-45",
          "componentName": "SidebarItem",
          "componentProps": {
           "icon": "lucide-log-out",
@@ -220,16 +220,16 @@
          }
         },
         {
-         "componentId": "SidebarCollapseToggle-41",
+         "componentId": "SidebarCollapseToggle-46",
          "componentName": "SidebarCollapseToggle"
         }
        ],
-       "componentId": "div-42",
+       "componentId": "div-47",
        "componentName": "div",
        "originalElement": "div"
       }
      ],
-     "componentId": "Sidebar-43",
+     "componentId": "Sidebar-48",
      "componentName": "Sidebar",
      "componentProps": {
       "width": "220px"
@@ -297,7 +297,7 @@
                 "height": "20px",
                 "width": "20px"
                },
-               "componentId": "Icon-44",
+               "componentId": "Icon-49",
                "componentName": "Icon",
                "componentProps": {
                 "icon": "{{ dataItem.icon }}"
@@ -315,7 +315,7 @@
                 "textAlign": "center",
                 "top": "-6px"
                },
-               "componentId": "TextBlock-47",
+               "componentId": "TextBlock-52",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-xs",
@@ -324,7 +324,7 @@
                "visibilityCondition": "counts.data?.[dataItem.key]"
               }
              ],
-             "componentId": "div-48",
+             "componentId": "div-53",
              "componentName": "div",
              "originalElement": "div"
             },
@@ -333,7 +333,7 @@
               "color": "{{ dataItem.key === 'doccontrol' || dataItem.covers?.includes('doccontrol') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
               "whiteSpace": "nowrap"
              },
-             "componentId": "TextBlock-45",
+             "componentId": "TextBlock-50",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-xs",
@@ -341,7 +341,7 @@
              }
             }
            ],
-           "componentId": "div-49",
+           "componentId": "div-54",
            "componentName": "div",
            "originalElement": "div"
           }
@@ -353,7 +353,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-46",
+         "componentId": "Button-51",
          "componentName": "Button",
          "componentProps": {
           "label": "{{ dataItem.label }}",
@@ -362,7 +362,7 @@
          }
         }
        ],
-       "componentId": "Repeater-50",
+       "componentId": "Repeater-55",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ (nav.data || []).filter((i) => !i.no_tab) || [] }}",
@@ -370,7 +370,7 @@
        }
       }
      ],
-     "componentId": "div-51",
+     "componentId": "div-56",
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
@@ -415,10 +415,10 @@
        },
        "children": [
         {
-         "componentId": "Breadcrumbs-15",
+         "componentId": "Breadcrumbs-20",
          "componentName": "Breadcrumbs",
          "componentProps": {
-          "items": "{{ [{ label: 'Documents', route: '/doccontrol' }, { label: 'Release document', route: route.path }] }}"
+          "items": "{{ [{ label: 'Documents', route: '/doccontrol' }, { label: 'Document', route: route.path }] }}"
          }
         },
         {
@@ -448,10 +448,10 @@
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "subject.data?.state === 'Draft'"
+           "visibilityCondition": "subject.data?.state === 'Draft' && subject.data?.version > 0"
           }
          ],
-         "componentId": "div-16",
+         "componentId": "div-21",
          "componentName": "div",
          "mobileStyles": {
           "display": "none"
@@ -477,7 +477,7 @@
            "blockName": "account",
            "children": [
             {
-             "componentId": "Popover-21",
+             "componentId": "Popover-26",
              "componentName": "Popover",
              "componentProps": {
               "align": "end",
@@ -512,7 +512,7 @@
                      "script": "window.location.assign('/plm/notifications')"
                     }
                    },
-                   "componentId": "Button-18",
+                   "componentId": "Button-23",
                    "componentName": "Button",
                    "componentProps": {
                     "label": "{{ 'Notifications' + (counts.data?.notifications ? ' (' + (counts.data?.notifications > 99 ? '99+' : String(counts.data?.notifications || '')) + ')' : '') }}",
@@ -532,7 +532,7 @@
                      "script": "call('logout').then(() => window.location.assign('/login'))"
                     }
                    },
-                   "componentId": "Button-19",
+                   "componentId": "Button-24",
                    "componentName": "Button",
                    "componentProps": {
                     "label": "Sign out",
@@ -541,7 +541,7 @@
                    }
                   }
                  ],
-                 "componentId": "div-20",
+                 "componentId": "div-25",
                  "componentName": "div",
                  "originalElement": "div"
                 }
@@ -554,7 +554,7 @@
                  "baseStyles": {
                   "borderRadius": "999px"
                  },
-                 "componentId": "Button-17",
+                 "componentId": "Button-22",
                  "componentName": "Button",
                  "componentProps": {
                   "ariaLabel": "Account",
@@ -569,7 +569,7 @@
              }
             }
            ],
-           "componentId": "div-22",
+           "componentId": "div-27",
            "componentName": "div",
            "mobileStyles": {
             "display": "flex"
@@ -577,7 +577,7 @@
            "originalElement": "div"
           }
          ],
-         "componentId": "div-23",
+         "componentId": "div-28",
          "componentName": "div",
          "mobileStyles": {
           "margin": "0 0 0 auto"
@@ -585,7 +585,7 @@
          "originalElement": "div"
         }
        ],
-       "componentId": "header-24",
+       "componentId": "header-29",
        "componentName": "header",
        "mobileStyles": {
         "padding": "8px 12px"
@@ -657,7 +657,7 @@
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-lg",
-            "text": "{{ subject.data?.title }}, version {{ subject.data?.version }}"
+            "text": "{{ subject.data?.title }}{{ subject.data?.version ? ', version ' + subject.data.version : '' }}"
            },
            "visibilityCondition": "subject.data"
           },
@@ -692,6 +692,89 @@
          "baseStyles": {
           "display": "flex",
           "flexDirection": "column",
+          "gap": "8px",
+          "maxWidth": "576px",
+          "width": "100%"
+         },
+         "children": [
+          {
+           "baseStyles": {
+            "width": "100%"
+           },
+           "componentEvents": {
+            "update:query": {
+             "action": "Run Script",
+             "event": "update:query",
+             "script": "search.value = parts.data?.some((p) => p.label === eventArgs[0]) ? '' : eventArgs[0]"
+            }
+           },
+           "componentId": "Combobox-8",
+           "componentName": "Combobox",
+           "componentProps": {
+            "emptyText": "No draft part matches",
+            "filterable": false,
+            "label": "Link to a draft part",
+            "modelValue": {
+             "$type": "variable",
+             "name": "item_revision"
+            },
+            "options": "{{ parts.data || [] }}",
+            "placeholder": "Search by part number or title",
+            "query": "{{ search }}",
+            "trigger": "button"
+           }
+          },
+          {
+           "baseStyles": {
+            "display": "flex",
+            "flexDirection": "row",
+            "gap": "8px",
+            "width": "100%"
+           },
+           "children": [
+            {
+             "componentEvents": {
+              "click": {
+               "action": "Run Script",
+               "event": "click",
+               "script": "if (!item_revision.value) { toast.error('Choose a part') } else { dialog.confirm({title: 'Link document', message: 'Link ' + subject.data.title + ' to ' + item_revision.value + '?', confirmLabel: 'Link', onConfirm: () => call('chatnext_plm.api.doccontrol.link_document', {document: route.params.name, item_revision: item_revision.value}).then(() => { toast.success('Linked'); item_revision.value = ''; subject.reload() })}) }"
+              }
+             },
+             "componentId": "Button-9",
+             "componentName": "Button",
+             "componentProps": {
+              "label": "Link",
+              "size": "md",
+              "variant": "outline"
+             }
+            }
+           ],
+           "componentId": "div-10",
+           "componentName": "div",
+           "originalElement": "div"
+          }
+         ],
+         "componentId": "div-11",
+         "componentName": "div",
+         "originalElement": "div",
+         "visibilityCondition": "subject.data && !subject.data.part && subject.data.state !== 'Obsolete'"
+        },
+        {
+         "baseStyles": {
+          "color": "var(--ink-gray-6)"
+         },
+         "componentId": "TextBlock-12",
+         "componentName": "TextBlock",
+         "componentProps": {
+          "fontSize": "text-sm",
+          "text": "No file is checked in yet."
+         },
+         "visibilityCondition": "subject.data && !subject.data.file"
+        },
+        {
+         "baseStyles": {
+          "display": "flex",
+          "flexDirection": "column",
           "gap": "4px",
           "width": "100%"
          },
@@ -700,7 +783,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-8)"
            },
-           "componentId": "TextBlock-8",
+           "componentId": "TextBlock-13",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-base",
@@ -712,7 +795,7 @@
            "baseStyles": {
             "color": "var(--ink-gray-6)"
            },
-           "componentId": "TextBlock-9",
+           "componentId": "TextBlock-14",
            "componentName": "TextBlock",
            "componentProps": {
             "fontSize": "text-sm",
@@ -736,7 +819,7 @@
                "script": "window.open(encodeURI(subject.data.file).replaceAll('#', '%23'))"
               }
              },
-             "componentId": "Button-10",
+             "componentId": "Button-15",
              "componentName": "Button",
              "componentProps": {
               "label": "Open file",
@@ -745,18 +828,18 @@
              }
             }
            ],
-           "componentId": "div-11",
+           "componentId": "div-16",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "div-12",
+         "componentId": "div-17",
          "componentName": "div",
          "originalElement": "div",
          "visibilityCondition": "subject.data?.file"
         },
         {
-         "componentId": "CadView-13",
+         "componentId": "CadView-18",
          "componentName": "CadView",
          "componentProps": {
           "documents": "{{ subject.data ? [{name: subject.data.document, title: subject.data.title, file: subject.data.file}] : [] }}"
@@ -767,7 +850,7 @@
          "baseStyles": {
           "color": "var(--ink-gray-6)"
          },
-         "componentId": "TextBlock-14",
+         "componentId": "TextBlock-19",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -776,7 +859,7 @@
          "visibilityCondition": "subject.data"
         }
        ],
-       "componentId": "div-25",
+       "componentId": "div-30",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -814,26 +897,26 @@
            "script": "dialog.confirm({title: 'Release document', message: 'Release ' + subject.data.title + '?', confirmLabel: 'Release', onConfirm: () => call('chatnext_plm.api.doccontrol.release', {document: route.params.name}).then(() => window.location.assign('/plm/doccontrol'))})"
           }
          },
-         "componentId": "Button-26",
+         "componentId": "Button-31",
          "componentName": "Button",
          "componentProps": {
           "label": "Release",
           "size": "md",
           "variant": "solid"
          },
-         "visibilityCondition": "subject.data?.state === 'Draft'"
+         "visibilityCondition": "subject.data?.state === 'Draft' && subject.data?.version > 0"
         }
        ],
-       "componentId": "div-27",
+       "componentId": "div-32",
        "componentName": "div",
        "mobileStyles": {
         "display": "flex"
        },
        "originalElement": "div",
-       "visibilityCondition": "(subject.data?.state === 'Draft')"
+       "visibilityCondition": "(subject.data?.state === 'Draft' && subject.data?.version > 0)"
       }
      ],
-     "componentId": "div-52",
+     "componentId": "div-57",
      "componentName": "div",
      "originalElement": "div"
     },
@@ -847,7 +930,7 @@
       "width": "100%"
      },
      "blockName": "tab room",
-     "componentId": "div-53",
+     "componentId": "div-58",
      "componentName": "div",
      "mobileStyles": {
       "display": "flex"
@@ -867,7 +950,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:16.907584",
+ "modified": "2027-02-28 00:00:17.808721",
  "name": "document_release",
  "page_name": "plm-document-release",
  "page_title": "Document release",
@@ -888,6 +971,16 @@
    "doctype": "Studio Page Resource",
    "idx": 2,
    "method": "GET",
+   "params": "{\"text\": \"{{ search }}\", \"chosen\": \"{{ item_revision }}\"}",
+   "resource_name": "parts",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.doccontrol.search_draft_parts"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 3,
+   "method": "GET",
    "params": null,
    "resource_name": "nav",
    "resource_type": "API Resource",
@@ -896,7 +989,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 3,
+   "idx": 4,
    "method": "GET",
    "params": null,
    "resource_name": "counts",
@@ -906,7 +999,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 4,
+   "idx": 5,
    "method": "GET",
    "params": null,
    "resource_name": "whoami",
@@ -916,5 +1009,20 @@
  ],
  "route": "/document-release/:name",
  "studio_app": "plm",
- "variables": []
+ "variables": [
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 1,
+   "initial_value": "\"\"",
+   "variable_name": "item_revision",
+   "variable_type": "String"
+  },
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 2,
+   "initial_value": "\"\"",
+   "variable_name": "search",
+   "variable_type": "String"
+  }
+ ]
 }
