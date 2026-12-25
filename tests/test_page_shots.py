@@ -105,6 +105,23 @@ class TestPageShots(unittest.TestCase):
         self.assertLess(text.index("bench_flows.setup"), text.index("--roles"))
         self.assertLess(text.index("--roles"), text.index("scripts/flow_check.py"))
 
+    def test_the_supplier_also_opens_the_part_shared_with_them(self):
+        # Administrator has no shares, so the run over every page shows only a refusal there.
+        shared = mock.Mock(**{"get.return_value.json.return_value": {"message": [{"name": "A/1"}]}})
+        self.assertEqual(self.shots.pages_of("supplier", shared, "http://x"),
+                         {"supplier": "/plm/supplier",
+                          "supplier-shared-part": "/plm/shared-part/A%2F1"})
+        self.assertIn("/shared-part/:name", [p["route"] for p in PAGES])
+
+    def test_a_supplier_without_a_shared_part_fails_the_check(self):
+        none = mock.Mock(**{"get.return_value.json.return_value": {"message": []}})
+        with self.assertRaisesRegex(AssertionError, "No part is shared"):
+            self.shots.pages_of("supplier", none, "http://x")
+
+    def test_other_roles_open_their_home_only(self):
+        self.assertEqual(self.shots.pages_of("manager", mock.Mock(), "http://x"),
+                         {"manager": "/plm/manager"})
+
 
 if __name__ == "__main__":
     unittest.main()
