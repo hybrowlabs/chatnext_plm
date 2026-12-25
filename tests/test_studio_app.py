@@ -131,7 +131,7 @@ class TestStudioApp(unittest.TestCase):
         self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-shared-part", "plm-release", "plm-document-release", "plm-share", "plm-checkouts",
                                       "plm-shares", "plm-decided",
                                       "plm-impact", "plm-work-orders", "plm-upcoming", "plm-review",
-                                      "plm-new-change", "plm-change", "plm-changes", "plm-sync-log", "plm-documents",
+                                      "plm-new-change", "plm-change", "plm-changes", "plm-sync-log", "plm-setup", "plm-documents",
                                       "plm-notifications",
                                       "plm-parts", "plm-new-part", "plm-compare",
                                       "plm-bom-editor", "plm-document-check-in",
@@ -198,12 +198,44 @@ class TestStudioApp(unittest.TestCase):
                 if not sources([block]):
                     continue
                 source = sources([block])[0].strip("{}( ").split(".")[0]
-                if source == "dataItem":  # nested in a card; the outer list has the states
+                if source in ("dataItem", "JSON"):  # nested in a card, or kept on the page itself
                     continue
                 self.assertIn("%s.error" % source, conditions, page["page_name"])
                 if (page["page_name"], source) == ("plm-sync", "sync"):
                     continue  # #563: the failures are hidden while there are none
+                if (page["page_name"], source) == ("plm-admin-home", "setup"):
+                    continue  # the checklist goes away when everything on it is done
                 self.assertIn("%s.fetched" % source, conditions, page["page_name"])
+
+    def test_every_table_shows_the_records_name_first(self):
+        """The first text of a row is in ink and weight 500; the lines under it are not (#542)."""
+        found = 0
+        for page in pages().values():
+            for block in blocks(page):
+                if block["componentName"] != "ListRow":
+                    continue
+                name = next(b for b in blocks({"blocks": [block["children"][0]]})
+                            if b["componentName"] in ("TextBlock", "Button"))
+                if name["componentName"] == "TextBlock":
+                    found += 1
+                    styles = name["baseStyles"]
+                    self.assertEqual((styles["color"], styles.get("fontWeight")),
+                                     ("var(--ink-gray-8)", "500"), page["page_name"])
+                else:  # a name that is a link; the component already gives it the ink colour
+                    styles = name["baseStyles"]
+                    self.assertEqual((styles.get("fontSize"), styles.get("fontWeight")),
+                                     ("13px", "500"), page["page_name"])
+                for cell in block["children"][1:]:  # a link further along is an action
+                    for link in blocks({"blocks": [cell]}):
+                        if link["componentName"] == "Button":
+                            self.assertNotIn("fontWeight", link.get("baseStyles", {}), page["page_name"])
+        self.assertGreater(found, 20)
+
+    def test_a_state_has_one_colour_on_every_page(self):
+        """Obsolete is a normal result, so no page shows it in red (#541)."""
+        themes = [b["componentProps"].get("theme", "") for page in pages().values() for b in blocks(page)
+                  if b["componentName"] == "Badge"]
+        self.assertFalse([t for t in themes if "Obsolete" in t])
 
     def test_personas_without_desk_access_get_no_desk_links(self):
         roles = load(os.path.join(ROOT, "chatnext_plm", "fixtures", "role.json"))
@@ -243,14 +275,15 @@ class TestStudioApp(unittest.TestCase):
         searches = set()
         for path, page in pages().items():
             for resource in page["resources"]:
-                searched = "{{ search }}" in (resource.get("params") or "")
+                searched = re.search(r"{{ (search|series|people) }}", resource.get("params") or "") is not None
                 name = resource["resource_name"]
                 self.assertEqual(searched, "%s.abort()" % name in page_script(path), (path, name))
                 if searched:
                     searches.add(resource["url"].split(".api.")[1])
         self.assertEqual(searches, {
             "viewer.search_parts", "engineer.search_parts", "engineer.search_components",
-            "doccontrol.search_released_parts", "doccontrol.search_draft_parts"})
+            "doccontrol.search_released_parts", "doccontrol.search_draft_parts",
+            "setup.get_next_part_number", "invites.get_invite_options"})
 
     def test_every_side_bar_icon_is_where_tailwind_reads(self):
         sources = ""

@@ -104,11 +104,25 @@ class TestApi(FrappeTest):
 
 class TestNextStepNote(unittest.TestCase):
     def test_the_next_step_is_an_alert(self):
-        note, = [b for b in blocks(page_of("plm-part")) if b["componentName"] == "Alert"
+        notes = [b for b in blocks(page_of("plm-part")) if b["componentName"] == "Alert"
                  and b["componentProps"]["title"] == "Next step"]
-        self.assertEqual(note["componentProps"],
-                         {"title": "Next step", "description": "{{ part.data?.next_step }}", "theme": "amber"})
-        self.assertEqual(note["visibilityCondition"], "part.data?.next_step")
+        for note in notes:
+            self.assertEqual(note["componentProps"], {
+                "title": "Next step", "description": "{{ part.data?.next_step }}", "theme": "amber"})
+            self.assertEqual(note["visibilityCondition"], "part.data?.next_step")
+
+    def test_on_phones_it_stands_under_the_state_and_only_there(self):
+        def is_note(block):
+            return (block.get("componentProps") or {}).get("title") == "Next step"
+
+        found = list(blocks(page_of("plm-part")))
+        head, = [b for b in found if any(is_note(n) for c in b.get("children") or []
+                                         if c.get("blockName") == "phone-copy" for n in c.get("children") or [])]
+        state, phone = head["children"][:2]
+        self.assertEqual(state["children"][0]["componentName"], "Badge")
+        self.assertEqual((phone["baseStyles"]["display"], phone["mobileStyles"]["display"]), ("none", "flex"))
+        desktop, = [b for b in found if is_note(b) and b not in phone["children"]]
+        self.assertEqual(desktop["mobileStyles"]["display"], "none")
 
 
 if __name__ == "__main__":
