@@ -35,6 +35,20 @@ class TestSmallGaps(unittest.TestCase):
         self.assertIn("!" + off, steps["visibilityCondition"])
         self.assertIn(off + " ?", words[0]["componentProps"]["text"])
 
+    def test_a_lone_button_is_not_as_wide_as_the_page(self):
+        # A column stretches its children, so a button straight inside one must say it does not.
+        for name, label in (("plm-new-change", "Open that change"),
+                            ("plm-request", "Open the change order")):
+            button, = [b for b in named(page_of(name), "Button")
+                       if b["componentProps"]["label"] == label]
+            self.assertEqual(button["baseStyles"].get("alignSelf"), "flex-start", label)
+
+    def test_a_review_that_did_not_load_says_so_in_an_alert(self):
+        alerts = [b for b in named(page_of("plm-review"), "Alert")
+                  if b.get("visibilityCondition") == "review.error"
+                  and b["componentProps"]["title"].startswith("Could not load this change")]
+        self.assertEqual(len(alerts), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
