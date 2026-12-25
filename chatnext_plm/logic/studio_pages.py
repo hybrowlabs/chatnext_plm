@@ -2030,8 +2030,7 @@ class _Page:
                               **extra)
         if kind == "link":
             # A long name is cut short instead of running over the next column; an action is not.
-            # It is a record's name, so it looks like the names that are text (#542).
-            styles = {"baseStyles": {"maxWidth": "100%", "fontSize": "13px", "fontWeight": "500"}}
+            styles = {"baseStyles": {"maxWidth": "100%"}}
             return self.button(value, "ghost", argument, size="sm",
                                **(styles if "{{" in value else {}), **extra)
         styles = {"paddingLeft": argument} if argument else {}
@@ -2085,6 +2084,8 @@ class _Page:
             for part in parts:
                 if part["componentName"] == "Button":  # its padding would indent the name
                     part.setdefault("baseStyles", {})["marginLeft"] = "-8px"
+                    if "{{" in part["componentProps"]["label"]:  # looks like a name that is text (#542)
+                        part["baseStyles"].update(fontSize="13px", fontWeight="500")
             parts = self.box(parts, gap="2px", alignItems="flex-start", minWidth="0px")
             return self.block("ListCell", children=[parts],
                               mobileStyles={"flex": "0 0 100%", "width": "100%"})

@@ -223,6 +223,10 @@ class TestStudioApp(unittest.TestCase):
                     styles = name["baseStyles"]
                     self.assertEqual((styles.get("fontSize"), styles.get("fontWeight")),
                                      ("13px", "500"), page["page_name"])
+                for cell in block["children"][1:]:  # a link further along is an action
+                    for link in blocks({"blocks": [cell]}):
+                        if link["componentName"] == "Button":
+                            self.assertNotIn("fontWeight", link.get("baseStyles", {}), page["page_name"])
         self.assertGreater(found, 20)
 
     def test_a_state_has_one_colour_on_every_page(self):
