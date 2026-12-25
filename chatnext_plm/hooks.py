@@ -156,6 +156,7 @@ role_home_page = {
 website_path_resolver = ["chatnext_plm.root_redirect.resolve"]
 
 permission_query_conditions = {
+    "File": "chatnext_plm.integration.version_files.query",
     "PLM Item Revision": "chatnext_plm.permissions.item_revision_query",
     "PLM BOM": "chatnext_plm.permissions.bom_query",
     "PLM Document": "chatnext_plm.permissions.document_query",
