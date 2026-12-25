@@ -679,7 +679,7 @@ FAILED = "toast.error(e.messages?.[0] || 'That did not work. Try again.')"
 # Nothing brings a revision back from these.
 APPLY_PART_ACTION = (
     "call('%sengineer.apply_part_action', {name: route.params.name, action: dataItem.action})"
-    ".then(() => part.reload())" % API)
+    ".then(() => part.reload()).then(() => bom.reload())" % API)  # its note depends on the part's state
 APPLY_BOM_ACTION = (
     "call('%sengineer.apply_bom_action', {name: bom.data.name, action: '%%s'})"
     ".then(() => bom.reload())" % API)

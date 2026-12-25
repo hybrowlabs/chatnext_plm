@@ -18,7 +18,8 @@ class TestPartPage(unittest.TestCase):
         apply = next(s for s in scripts(self.page) if "engineer.apply_part_action" in s)
         self.assertIn("action: dataItem.action", apply)
         self.assertIn("dialog.confirm(", apply)
-        self.assertIn("part.reload()", apply)
+        # The note about a BOM left behind depends on the part's state.
+        self.assertEqual(apply.count("part.reload()).then(() => bom.reload())"), 2)
 
     def test_starts_a_new_revision_and_opens_it(self):
         button = next(b for b in blocks(self.page)
