@@ -76,6 +76,11 @@ class TestBomWalk(FrappeTest):
         self.assertEqual(bom_logic.find_cycle(below, "LOW"), ["LOW", "TOP", "MID", "LOW"])
         self.assertNotIn("B-LOW", self.read)
 
+    def test_a_line_without_a_component_is_left_to_the_mandatory_check(self):
+        saved = {"LOW": [{"component": None, "qty": 1}, {"component": "MID", "qty": 1}]}
+        below = self.data.structure_below(["LOW"], ACTIVE, extra=saved, every_type=True)
+        self.assertEqual(bom_logic.find_cycle(below, "LOW"), ["LOW", "MID", "LOW"])
+
     def test_a_loop_already_stored_ends(self):
         self.frappe.tables["PLM BOM Line"].append(
             dict(parent="B-LOW", parenttype="PLM BOM", component="TOP", component_type="PLM Item Revision", qty=1))
