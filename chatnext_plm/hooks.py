@@ -16,6 +16,7 @@ ignore_links_on_delete = ["PLM Document Download Log", "PLM Sync Log"]
 add_to_apps_screen = [
     {
         "name": "chatnext_plm",
+        "logo": "/assets/chatnext_plm/images/chatnext-plm-logo.svg",
         "title": "Chatnext PLM",
         "has_permission": "chatnext_plm.api.common.has_desk_app_permission",
     },
