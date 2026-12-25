@@ -10,6 +10,7 @@ from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import impact as impact_logic
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, next_step, persona, revision_diff
+from chatnext_plm.logic import revision as revision_logic
 
 ROLES = ("PLM Engineer",)
 # The part page is shared; what each of them sees is up to the document permissions.
@@ -249,12 +250,37 @@ def get_bom(item_revision):
         previous_revision = frappe.db.get_value("PLM Item Revision", revision.previous_revision, "revision")
     for line in lines:
         line["compared"] = compared.get(line["component"])
+    left_behind = bool(bom) and revision_logic.left_behind(
+        revision.state, bom.state, _open_change(item_revision))
+    actions = _bom_actions(bom) if left_behind else []
+    if revision.state != "Released" and "Release" in actions:
+        actions.remove("Release")  # ERPNext has no Item yet to give the BOM to
     return {"name": name, "state": bom.state if bom else None, "quantity": bom.quantity if bom else 1,
             "bom_type": bom.bom_type if bom else None, "lines": lines,
             "previous": previous, "changes": changes,
             "previous_revision": previous_revision, "removed": removed,
+            "modified": str(bom.modified) if bom else "", "left_behind": left_behind,
             "deeper": bom_data.has_sub_boms(lines),
-            "modified": str(bom.modified) if bom else ""}
+            "actions": actions}
+
+
+def _bom_actions(bom):
+    if not frappe.has_permission("PLM BOM", "write", bom.name):
+        return []
+    return revision_logic.bom_actions(bom.state, frappe.get_roles())
+
+
+@frappe.whitelist()
+def apply_bom_action(name, action):
+    """Submit, return or release a BOM whose revision went ahead without it."""
+    require_roles(*ROLES)
+    require_names(name, action)
+    doc = frappe.get_doc("PLM BOM", name)
+    doc.check_permission("write")
+    if action not in _bom_actions(doc):
+        frappe.throw(_("{0} is {1}. You cannot do this now: {2}").format(name, _(doc.state), _(action)))
+    doc.state = revision_logic.BOM_ACTIONS[action]
+    doc.save()
 
 
 @frappe.whitelist()

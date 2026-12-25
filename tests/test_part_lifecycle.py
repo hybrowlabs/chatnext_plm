@@ -18,7 +18,8 @@ class TestPartPage(unittest.TestCase):
         apply = next(s for s in scripts(self.page) if "engineer.apply_part_action" in s)
         self.assertIn("action: dataItem.action", apply)
         self.assertIn("dialog.confirm(", apply)
-        self.assertIn("part.reload()", apply)
+        # The note about a BOM left behind depends on the part's state.
+        self.assertEqual(apply.count("part.reload()).then(() => bom.reload())"), 2)
 
     def test_starts_a_new_revision_and_opens_it(self):
         button = next(b for b in blocks(self.page)
@@ -34,6 +35,17 @@ class TestPartPage(unittest.TestCase):
         button = next(b for b in blocks(page_of("plm-bom-editor"))
                       if b.get("blockName") == "copy-bom")
         self.assertIn("part.data?.can_raise_change", button["visibilityCondition"])
+
+    def test_both_pages_say_that_the_bom_was_left_behind(self):
+        for name in ("plm-part", "plm-bom-editor"):
+            (note,) = [b for b in blocks(page_of(name)) if b["componentName"] == "Alert"
+                       and b["componentProps"]["title"].startswith("The BOM is still")]
+            self.assertEqual(note["visibilityCondition"], "bom.data?.left_behind && part.data?.part")
+            buttons = {b["componentProps"]["label"]: b for b in note["componentSlots"]["actions"]["slotContent"]}
+            self.assertEqual(list(buttons), ["Submit BOM for review", "Release BOM", "Return BOM to Draft"])
+            release = buttons["Release BOM"]
+            self.assertIn("dialog.confirm(", release["componentEvents"]["click"]["script"])
+            self.assertEqual(release["visibilityCondition"], "bom.data?.actions?.includes('Release')")
 
 
 class TestApi(FrappeTest):
