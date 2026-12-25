@@ -123,7 +123,7 @@ def format_summary(impact):
         remaining = float(wo.get("qty") or 0) - float(wo.get("produced_qty") or 0)
         lines.append("  - %s: %s (%s), %s remaining" % (
             wo["name"], wo["production_item"], wo["status"], quantity(remaining)))
-    lines.append("On-hand stock:")
+    lines.append("On-hand stock:%s" % ("" if impact["stock"] else " none"))
     for code, qty in sorted(impact["stock"].items()):
         lines.append("  - %s: %s" % (code, quantity(qty)))
     for field, title in (("purchase", "On open purchase orders"), ("sales", "On open sales orders")):

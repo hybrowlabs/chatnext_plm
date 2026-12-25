@@ -23,7 +23,7 @@ MOCKUPS = "docs/design/mockups/screens"
 PAIRS = {
     "as-engineer": "engineer-home", "as-approver": "reviewer-home", "as-manager": "manager-home",
     "as-doccontrol": "controller-home", "as-planner": "planner-home", "as-viewer": "viewer-home",
-    "as-supplier": "supplier-home",
+    "as-supplier": "supplier-home", "as-supplier-shared-part": "supplier-part",
     "plm-part": "engineer-part", "plm-bom": "engineer-bom", "plm-compare": "engineer-compare",
     "plm-new-change": "engineer-change", "plm-change": "engineer-change-status",
     "plm-document": "engineer-document", "plm-parts": "engineer-lib-parts",

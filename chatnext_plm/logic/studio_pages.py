@@ -21,9 +21,6 @@ STAMP = "%Y-%m-%d %H:%M:%S.%f"
 INK, MUTED, FAINT = "var(--ink-gray-8)", "var(--ink-gray-6)", "var(--ink-gray-5)"
 
 
-RELEASED_LINE = "{{ dataItem.title }} · released {{ dataItem.released }}"
-
-
 def _go(path, field=None):
     """Script opening a desk route, optionally for the record of the tapped card."""
     target = "'/desk/%s'" % path
@@ -57,7 +54,7 @@ def _new(label, doctype):
 
 
 def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
-             open_field="name", buttons=(), extra=None, note=None):
+             open_field="name", buttons=(), extra=None):
     """A list of cards. buttons are (label, variant, script, visibility) per card.
 
     Without an empty message, the whole section is hidden while it has no rows.
@@ -72,15 +69,7 @@ def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
             script = _go(open_doctype, open_field)
         buttons.append(("Open", "ghost", script, None))
     return dict(source=source, title=title, items=items, key=key, heading=heading, meta=meta,
-                empty=empty, buttons=buttons, extra=extra, note=note)
-
-
-def _supplier_part():
-    """The part screen: the one part the supplier opened, with its files and the confirmation."""
-    return _listing(
-        "parts", "Part", "parts.data?.filter((p) => p.name === picked)", "name",
-        "{{ dataItem.part_number }} rev {{ dataItem.revision }}", RELEASED_LINE,
-        "This part is no longer shared with you", extra=("part",), note=REPLACED)
+                empty=empty, buttons=buttons, extra=extra)
 
 
 def _table(source, title, items, columns, empty, opens=None):
@@ -322,7 +311,9 @@ def _planner_tables():
     return [dict(changes, key="row")]
 
 
-ACKNOWLEDGE = _call("supplier.acknowledge", "{share: dataItem.share}", "Receipt acknowledged",
+# The one part of the supplier's list that the shared part page is about.
+SHARED_PART = "parts.data?.find((p) => p.name === route.params.name)"
+ACKNOWLEDGE = _call("supplier.acknowledge", "{share: %s.share}" % SHARED_PART, "Confirmed",
                     ("parts",))
 DOC_DATA = ("stale", "documents", "outdated", "unlinked")
 
@@ -363,9 +354,6 @@ SHARE_PART = (
 RETRY = _call("admin.retry_sync",
               "{doctype: dataItem.source_doctype, name: dataItem.source}", "Retry started",
               ("health",))
-REPLACED = ("New revision: you confirmed rev {{ dataItem.previous_revision }}",
-            "dataItem.previous_revision", "var(--ink-amber-6)")
-CONFIRM = "Confirm I have rev {{ dataItem.revision }}"
 # What waits on the page a menu item opens, as text; empty when nothing does.
 COUNT = ("{{ counts.data?.[dataItem.key] > 99 ? '99+' : "
          "String(counts.data?.[dataItem.key] || '') }}")
@@ -421,7 +409,7 @@ def _supplier_table():
     return _table(
         "parts", "Your parts", "parts.data?.slice().sort((a, b) => b.to_confirm - a.to_confirm)",
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} {{ dataItem.title }}",
-                                  "picked.value = dataItem.name")]),
+                                  _page_url("shared-part", "dataItem.name"))]),
          ("Rev", "9rem",
           [_cell("text", "{{ dataItem.revision }}{{ dataItem.previous_revision "
                          "? ', replaces ' + dataItem.previous_revision : '' }}")]),
@@ -554,10 +542,8 @@ SPECS = {
                *_quality_tables()]),
     "supplier": dict(
         resources={"parts": ("supplier.get_shared_parts", None)},
-        variables=[("picked", "String", "")],
-        detail=_supplier_part(),
         actions=[("Open {{ %s?.part_number }}" % TO_CONFIRM,
-                  "picked.value = %s.name" % TO_CONFIRM, "!picked && %s" % TO_CONFIRM)],
+                  _page_url("shared-part", TO_CONFIRM + ".name"), TO_CONFIRM)],
         cards=[],
         lists=[_supplier_table()]),
     "viewer": dict(
@@ -1552,35 +1538,62 @@ class _Page:
                 for action, variant in (("Return to Draft", "outline"),
                                         ("Submit for Review", "solid"), ("Approve", "solid"))]
 
-    def part(self):
-        """Files with type and size, then the confirmation at the bottom."""
-        full = {"baseStyles": {"width": "100%"}}
-        confirm = self.button(CONFIRM, "solid", ACKNOWLEDGE, size="lg",
-                              visibilityCondition="dataItem.to_confirm", **full)
+    def shared_part_header(self):
+        """Breadcrumbs back to the supplier's list, and the confirmation while it is due."""
+        crumbs = self.crumbs(("'My parts'", "'/supplier'"), (
+            "%s ? %s.part_number + ' rev ' + %s.revision : 'Part'" % ((SHARED_PART,) * 3),
+            "'/shared-part/' + route.params.name"))
+        confirm = self.button("Confirm I have rev {{ %s?.revision }}" % SHARED_PART, "solid",
+                              ACKNOWLEDGE, visibilityCondition="%s?.to_confirm" % SHARED_PART)
+        confirm["componentProps"]["iconLeft"] = "lucide-check"
+        return crumbs, [confirm]
+
+    def shared_part_body(self):
+        """What the part is, whether it replaces another revision, its model and its files."""
+        documents = SHARED_PART + "?.documents"
         return [
-            self.text("Download the new files before you make more parts.", "text-sm", MUTED,
-                      visibilityCondition="dataItem.previous_revision "
-                                          "&& dataItem.documents?.some((d) => d.file)"),
-            self.model("(dataItem.documents || []).map((d) => "
-                       "({ name: d.document, title: d.title, file: d.file_name }))",
-                       preview="chatnext_plm.api.supplier.get_preview"),
-            self.files("{{ dataItem.title }}{{ dataItem.info ? ' · ' + dataItem.info : '' }}"),
-            self.text("There is no file for this revision yet.", color=FAINT,
-                      visibilityCondition="!dataItem.documents?.some((d) => d.file)"),
-            self.text("Confirmed on {{ dataItem.confirmed_on }}. You are up to date.", "text-sm",
-                      visibilityCondition="dataItem.acknowledged"),
-            confirm,
+            self.block("Spinner", styles={"width": "16px", "height": "16px", "color": FAINT},
+                       visibilityCondition="parts.loading && !parts.fetched"),
+            self.load_error("parts", "Could not load this part."),
+            self.empty_state("This part is not shared with you, or no longer is.",
+                             "parts.fetched && !%s" % SHARED_PART),
+            self.box([
+                self.text("{{ %s?.title }}" % SHARED_PART, color=MUTED),
+                self.alert(
+                    "Rev {{ %s?.revision }} replaces rev {{ %s?.previous_revision }}. "
+                    "Stop using rev {{ %s?.previous_revision }} files." % ((SHARED_PART,) * 3),
+                    "amber", "%s?.previous_revision" % SHARED_PART),
+                self.model("(%s || []).map((d) => "
+                           "({ name: d.document, title: d.title, file: d.file_name }))" % documents,
+                           preview="chatnext_plm.api.supplier.get_preview"),
+                self.shared_files(documents + "?.filter((d) => d.file)"),
+                self.text("There is no file for this revision yet.", color=MUTED,
+                          visibilityCondition="!%s?.some((d) => d.file)" % documents),
+                self.text("Confirmed on {{ %s?.confirmed_on }}. You are up to date." % SHARED_PART,
+                          "text-sm", MUTED, visibilityCondition="%s?.acknowledged" % SHARED_PART),
+            ], gap="16px", extra={"visibilityCondition": SHARED_PART}),
         ]
 
-    def files(self, label="{{ dataItem.title }}"):
-        """One download button per shared document of the part."""
-        download = self.button(label, "outline",
+    def shared_files(self, files):
+        """One row per file: what it is on the left, its download on the right."""
+        icon = self.block("Icon", {"icon": "{{ /\\.pdf$/i.test(dataItem.file_name) "
+                                           "? 'lucide-file-text' : 'lucide-box' }}"},
+                          {"width": "20px", "height": "20px", "flexShrink": 0, "color": MUTED})
+        name = self.box([self.text("{{ dataItem.title }}", styles={"fontWeight": "500"}),
+                         self.text("{{ dataItem.info }}", "text-sm", MUTED,
+                                   visibilityCondition="dataItem.info")],
+                        gap="2px", flex="1 1 0", minWidth="0px", width="auto")
+        download = self.button("Download", "subtle",
                                "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))",
-                               visibilityCondition="dataItem.file")
+                               baseStyles={"flexShrink": 0})
         download["componentProps"]["iconLeft"] = "lucide-download"
+        row = self.box([icon, name, download], direction="row", gap="12px", alignItems="center",
+                       padding="12px 0px", borderStyle="solid", borderWidth="0px 0px 1px 0px",
+                       borderColor="var(--outline-gray-1)")
         # An empty Repeater prints "No data", so hide it when there is nothing to download.
-        return self.repeater("dataItem.documents", "document", download,
-                             visibilityCondition="dataItem.documents?.length")
+        rows = self.repeater(files, "document", row, visibilityCondition="%s?.length" % files)
+        rows["baseStyles"]["gap"] = "0px"
+        return rows
 
     def model(self, documents, **props):
         """Our own component, studio/plm/components/CadView.vue: nothing without a CAD file."""
@@ -1912,13 +1925,6 @@ class _Page:
         if spec["meta"]:
             parts.append(self.text(spec["meta"], "text-sm", MUTED))
         extra = spec["extra"]
-        if spec["note"]:
-            text, condition, color = spec["note"]
-            parts.append(self.text(text, "text-sm", color, visibilityCondition=condition))
-        if extra and extra[0] == "files":
-            parts.append(self.files())
-        if extra and extra[0] == "part":
-            parts.extend(self.part())
         if spec["buttons"]:
             parts.append(self.box([
                 self.button(label, variant, script,
@@ -2128,12 +2134,7 @@ class _Page:
         if spec["cards"]:
             body.append(self.count_strip(spec["cards"]))
         lists = [self.listing(item) for item in spec["lists"]]
-        if spec.get("detail"):
-            back = self.button("Back to all parts", "ghost", "picked.value = ''")
-            body.append(self.box(lists, gap="24px", extra={"visibilityCondition": "!picked"}))
-            body.append(self.box([back, self.listing(spec["detail"])],
-                                 extra={"visibilityCondition": "picked"}))
-        elif spec.get("aside"):
+        if spec.get("aside"):
             body.append(self.split(lists, [self.listing(item) for item in spec["aside"]]))
         else:
             body.extend(lists)
@@ -2203,6 +2204,15 @@ def _page_record(who):
     return _record(
         "%s home" % who.title, who.home_page, "/" + who.key,
         _Page().tree(who.key, who.title, spec), spec["resources"], spec.get("variables", []))
+
+
+def _shared_part_record():
+    """The supplier's own part page: only what is shared with the signed-in contact."""
+    page = _Page()
+    crumbs, actions = page.shared_part_header()
+    blocks = page.shell("supplier", "Shared part", page.shared_part_body(), actions, crumbs)
+    return _record("Shared part", "plm-shared-part", "/shared-part/:name", blocks,
+                   {"parts": ("supplier.get_shared_parts", None)}, [])
 
 
 def _part_record():
@@ -2649,7 +2659,7 @@ def files():
     }
     records = {"studio/%s/%s.json" % (APP, APP): app}
     for page in [_page_record(who) for who in persona.PERSONAS] + [
-            _part_record(), _release_record(), _review_record(),
+            _part_record(), _shared_part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
             _request_record(), _document_release_record(),
             _share_record(), _checkouts_record(), _shares_record(), _decided_record(),

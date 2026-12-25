@@ -7,6 +7,7 @@ import json
 import pathlib
 import tempfile
 import unittest
+from unittest import mock
 import urllib.error
 
 from tests.test_release_steps import ROOT, script_with_siblings
@@ -60,9 +61,12 @@ class TestUiReview(unittest.TestCase):
     def test_every_pair_names_a_mock_up_and_a_page_that_exist(self):
         pages = [json.loads(p.read_text())["route"].strip("/").split("/")[0]
                  for p in ROOT.glob("studio/*/studio_page/*/*.json")]
-        tabs = script_with_siblings("layout_check").TABS
+        shots = script_with_siblings("page_shots")
+        shared = mock.Mock(**{"get.return_value.json.return_value": {"message": [{"name": "A"}]}})
+        as_role = {name for who in script_with_siblings("layout_check").TABS
+                   for name in shots.pages_of(who, shared, "http://x")}
         for name, mockup in self.review.PAIRS.items():
-            self.assertIn(name.split("-", 1)[1], tabs if name.startswith("as-") else pages)
+            self.assertIn(name.split("-", 1)[1], as_role if name.startswith("as-") else pages)
             for width in ("desktop", "phone"):
                 self.assertTrue((ROOT / self.review.MOCKUPS / ("%s-%s.png" % (width, mockup))).exists())
 
