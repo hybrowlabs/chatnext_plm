@@ -48,6 +48,12 @@ class TestDocControlScreens(FrappeTest):
                          ["D%03d" % i for i in range(100)])
         self.assertEqual(self.api.card_documents_to_release()["value"], 130)
 
+    def test_the_unlinked_list_shows_at_most_fifty(self):
+        self.frappe.tables["PLM Document"] = [
+            {"name": "D%03d" % i, "state": "Draft"} for i in range(60)]
+        self.assertEqual([d["name"] for d in self.api.get_unlinked_documents()],
+                         ["D%03d" % i for i in range(50)])
+
     def test_only_the_controller_gets_the_number_to_release(self):
         self.frappe.roles = ["PLM Engineer"]
         with self.assertRaises(self.frappe.PermissionError):
