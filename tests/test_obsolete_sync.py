@@ -56,6 +56,12 @@ class TestObsoleteSync(unittest.TestCase):
         self.assertEqual(self.item["disabled"], 1)
         self.assertEqual(self.status["sync_status"], "Synced")
 
+    def test_a_stopped_work_order_can_be_resumed_so_it_keeps_the_item_enabled(self):
+        for status, disabled in (("Stopped", 0), ("Completed", 1)):
+            self.frappe.db.count = lambda doctype, filters, status=status: int(status in filters["status"][1])
+            self.service.sync_item_revision("P-A")
+            self.assertEqual(self.item["disabled"], disabled, status)
+
 
 if __name__ == "__main__":
     unittest.main()
