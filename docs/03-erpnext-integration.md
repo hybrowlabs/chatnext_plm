@@ -97,7 +97,8 @@ The release job runs as `Administrator`, not as the person who released, so thei
 - Each object syncs inside a database savepoint. If its handler raises, its ERPNext writes are rolled back before the `Failed` status and Sync Log row are saved.
 - Unresolved links, locked Item fields and open Work Orders are reported by the sync, not checked before approval.
 - Each sync attempt writes a `PLM Sync Log` row (see docs/02).
-- When the automatic retries are used up, the record's owner is mailed.
+- When the automatic retries are used up, the record's owner is mailed, or the PLM Managers
+  when the owner is Administrator or has a disabled account.
 
 ## 9. Out of scope for v1
 

@@ -1,0 +1,333 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""Who is told, about what, and who is left alone (#853)."""
+import datetime
+import sys
+import types
+
+from tests.fake_frappe import NOW, FrappeTest, Row
+
+ME = "me@example.com"
+MANAGER = "max@example.com"
+SECOND = "mia@example.com"
+GONE = "gone@example.com"
+DAY = datetime.timedelta(days=1)
+
+
+def record(doctype, state, before=None, **values):
+    """A document as a doc_events hook gets it, saved from the state ``before``."""
+    old = None
+    if before:
+        old = Row(values, doctype=doctype, state=before)
+        old.setdefault("approvals", [])
+    values.setdefault("name", "X-1")
+    values.setdefault("approvals", [])
+    return Row(values, doctype=doctype, state=state, get_doc_before_save=lambda: old)
+
+
+class NotificationCase(FrappeTest):
+    def setUp(self):
+        super().setUp()
+        self.mail, self.added, self.closed, self.errors = [], [], [], []
+        assign_to = types.ModuleType("frappe.desk.form.assign_to")
+        assign_to.add = self.added.append
+        assign_to.set_status = lambda doctype, name, todo, **values: self.closed.append(todo)
+        sys.modules.update({"frappe.desk.form": types.ModuleType("frappe.desk.form"),
+                            "frappe.desk.form.assign_to": assign_to})
+        sys.modules["frappe.desk.form"].assign_to = assign_to
+        self.frappe.sendmail = lambda **message: self.mail.append(message)
+        self.frappe.log_error = lambda title: self.errors.append(title)
+        self.frappe.utils.get_url_to_report = lambda name: "https://site/report"
+        self.frappe.utils.get_url = lambda path="": "https://site" + path
+        self.frappe.tables.update({
+            "User": [{"name": u, "enabled": int(u != GONE)} for u in (ME, MANAGER, SECOND, GONE)],
+            "Has Role": [], "ToDo": [], "PLM ECO Type": [], "PLM Item Revision": [], "PLM BOM": [],
+            "PLM Supplier Share": [], "PLM ECO Approval": [], "PLM ECO": [], "PLM Document": [],
+            "PLM Document Version": [], "BOM": [], "Work Order": []})
+        self.api = self.load("chatnext_plm.notifications")
+
+    def give(self, role, *users):
+        self.frappe.tables["Has Role"] += [{"role": role, "parenttype": "User", "parent": u} for u in users]
+
+    def told(self):
+        """Who got a mail, and the messages listed in the app match the mails."""
+        self.assertEqual(self.errors, [])
+        self.assertEqual([users for users, _ in self.listed],
+                         [[*m["recipients"], *m.get("cc", [])] for m in self.mail])
+        found = [m["recipients"] for m in self.mail]
+        self.mail.clear()
+        self.listed.clear()
+        return found
+
+
+class TestRecipients(NotificationCase):
+    def test_a_disabled_account_gets_nothing_and_the_others_still_do(self):
+        self.api._send(recipients=[MANAGER, GONE], cc=[SECOND, GONE], subject="s", message="m")
+        self.assertEqual((self.mail[0]["recipients"], self.mail[0]["cc"]), ([MANAGER], [SECOND]))
+        self.told()
+        self.api._send(recipients=[GONE], subject="s", message="m")
+        self.assertEqual(self.told(), [])
+
+    def test_a_message_links_to_its_record_or_names_its_kind(self):
+        self.api._send(recipients=[MANAGER], subject="s", message="m", reference_doctype="PLM BOM", reference_name="B1")
+        self.api._send(recipients=[MANAGER], subject="s", message="m", about="PLM Document")
+        self.assertEqual([entry["document_type"] for _, entry in self.listed], ["PLM BOM", "PLM Document"])
+
+    def test_a_role_on_something_other_than_a_user_is_not_a_person(self):
+        self.give("PLM Manager", MANAGER)
+        self.frappe.tables["Has Role"].append({"role": "PLM Manager", "parenttype": "Page", "parent": SECOND})
+        self.assertEqual(self.api.users_by_role(["PLM Manager", None, ""]), {"PLM Manager": [MANAGER]})
+
+    def test_a_check_out_nobody_held_tells_nobody(self):
+        self.api.tell_holder("D1", "Drawing", None)
+        self.api.tell_holder("D1", "Drawing", ME)
+        self.assertEqual(self.told(), [])
+        self.api.tell_holder("D1", "Drawing", SECOND)
+        self.assertEqual(self.told(), [[SECOND]])
+
+
+class TestChange(NotificationCase):
+    def update(self, state, before, **values):
+        self.api.on_eco_update(record("PLM ECO", state, before, title=values.pop("title", None), **values))
+        return self.told()
+
+    def test_only_the_other_managers_are_asked_to_release(self):
+        self.assertEqual(self.update("Approved", "In Approval"), [])  # no manager yet
+        self.give("PLM Manager", ME, MANAGER)
+        self.assertEqual(self.update("Approved", "In Approval"), [[MANAGER]])
+
+    def test_the_mail_to_the_managers_shows_the_title(self):
+        self.give("PLM Manager", MANAGER)
+        for title, shown in (("Thicker <plate>", "<br>Thicker &lt;plate&gt;<br>"), (None, "<br><br>")):
+            self.api._ask_for_release(record("PLM ECO", "Approved", title=title))
+            self.assertIn(shown, self.mail[-1]["message"])
+
+    def test_the_requester_is_told_of_a_decision_once(self):
+        for state in ("Approved", "Rejected", "Released"):
+            self.assertEqual(self.update(state, "In Approval", requested_by=SECOND), [[SECOND]])
+            self.assertEqual(self.update(state, state, requested_by=SECOND), [])
+            self.assertEqual(self.update(state, "In Approval"), [])
+        for state in ("Draft", "Submitted", "In Approval", "Cancelled"):
+            self.assertEqual(self.update(state, "Approved", requested_by=SECOND), [])
+        self.assertEqual(self.update("Submitted", None, requested_by=SECOND), [])
+
+    def todo(self, name, **values):
+        return dict({"name": name, "reference_type": "PLM ECO", "reference_name": "X-1", "status": "Open",
+                     "allocated_to": SECOND, "description": "Stock decision needed: X-1"}, **values)
+
+    def test_the_stock_question_closes_once_it_is_answered_or_no_longer_matters(self):
+        self.frappe.tables["ToDo"] = [self.todo("T1")]
+        open_line, decided = ({"item_revision_from": "P-A", "disposition_of_stock": d} for d in (None, "Scrap"))
+        for state, before, line, closed in (
+                ("Approved", "Approved", open_line, []), ("Approved", "Approved", decided, ["T1"]),
+                ("Released", "Approved", open_line, ["T1"]), ("Approved", "In Approval", decided, []),
+                ("Draft", None, decided, [])):
+            self.closed.clear()
+            self.update(state, before, affected_items=[line])
+            self.assertEqual(self.closed, closed, (state, before))
+
+    def test_only_this_changes_own_open_questions_close(self):
+        self.frappe.tables["ToDo"] = [
+            self.todo("T1"), self.todo("T2", reference_type="Task"), self.todo("T3", reference_name="X-2"),
+            self.todo("T4", status="Closed"), self.todo("T5", description="Call the customer")]
+        self.api.close_stock_question("X-1")
+        self.assertEqual(self.closed, ["T1"])
+
+    def test_nobody_is_assigned_when_there_is_no_planner(self):
+        self.assertEqual(self.api.ask_planners("X-1"), 0)
+        self.assertEqual(self.added, [])
+
+    def test_a_save_that_changes_no_approver_touches_no_assignment(self):
+        # A colleague's assignment stays, also when that person has no row.
+        self.frappe.tables["ToDo"] = [self.todo("T1", description="Approval requested: X-1")]
+        self.update("Submitted", "Draft")
+        self.assertEqual((self.added, self.closed), ([], []))
+        self.update("In Approval", "In Approval")
+        self.assertEqual((self.added, self.closed), ([], []))
+        self.update("Approved", "In Approval")
+        self.assertEqual(self.closed, ["T1"])
+
+    def test_a_failed_automatic_release_without_a_manager_mails_nobody(self):
+        self.api.tell_release_failed(Row(name="X-1"))
+        self.assertEqual(self.told(), [])
+
+
+class TestReview(NotificationCase):
+    def test_a_submitted_part_tells_the_other_managers_once(self):
+        def submit(before):
+            self.api.on_review_update(record("PLM Item Revision", "In Review", before))
+            return self.told()
+        self.assertEqual(submit("Draft"), [])
+        self.give("PLM Manager", ME, MANAGER)
+        self.assertEqual(submit("Draft"), [[MANAGER]])
+        self.assertEqual(submit(None), [[MANAGER]])
+        self.assertEqual(submit("In Review"), [])
+
+    def request(self, state, owner=SECOND):
+        self.api.on_ecr_update(record("PLM ECR", state, "Submitted" if state != "Submitted" else "Draft", owner=owner))
+        return self.told()
+
+    def test_a_request_tells_its_deciders_and_an_answer_its_author(self):
+        self.assertEqual(self.request("Submitted"), [])
+        self.give("PLM Manager", ME, MANAGER)
+        self.assertEqual(self.request("Submitted"), [[MANAGER]])
+        for state in ("Approved", "Rejected"):
+            self.assertEqual(self.request(state), [[SECOND]])
+        for state, owner in (("Converted", SECOND), ("Draft", SECOND), ("Approved", GONE), ("Approved", ME)):
+            self.assertEqual(self.request(state, owner), [], (state, owner))
+
+    def released(self, hook, before, owner=SECOND):
+        getattr(self.api, hook)(record("PLM BOM", "Released", before, owner=owner))
+        return self.told()
+
+    def test_the_owner_hears_of_a_release_once(self):
+        self.assertEqual(self.released("on_bom_update", "In Review"), [[SECOND]])
+        for before, owner in (("Released", SECOND), (None, SECOND), ("In Review", GONE), ("In Review", ME)):
+            self.assertEqual(self.released("on_bom_update", before, owner), [], (before, owner))
+        self.api.on_bom_update(record("PLM BOM", "In Review", "Draft", owner=SECOND))
+        self.assertEqual(self.told(), [])
+
+
+class TestShares(NotificationCase):
+    def setUp(self):
+        super().setUp()
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": "P-A", "part_number": "P", "revision": "A", "state": "Obsolete"},
+            {"name": "P-B", "part_number": "P", "revision": "B", "state": "Released", "title": None},
+            {"name": "Q-A", "part_number": "Q", "revision": "A", "state": "Obsolete"}]
+
+    def shared(self, revision, user=SECOND):
+        self.api.on_share_update(record("PLM Supplier Share", None, item_revision=revision, user=user))
+        return self.told()
+
+    def test_a_supplier_hears_of_a_released_part_only(self):
+        self.api.on_share_update(record("PLM Supplier Share", None, item_revision="P-B", user=SECOND))
+        self.assertIn("<br><br>", self.mail[0]["message"])  # the part has no title
+        self.assertEqual(self.told(), [[SECOND]])
+        for revision, user in (("P-A", SECOND), ("unknown", SECOND), ("P-B", GONE)):
+            self.assertEqual(self.shared(revision, user), [], (revision, user))
+        self.frappe.get_all = None  # the disabled account is not even looked up for the mail
+        self.assertEqual(self.shared("P-B", GONE), [])
+
+    def test_a_new_revision_is_shared_again_only_with_holders_of_this_part(self):
+        self.give("PLM Supplier", SECOND)
+        share = {"user": SECOND, "item_revision": "Q-A"}
+        self.frappe.tables["PLM Supplier Share"] = [share]
+        self.give("PLM Document Controller", MANAGER)
+        self.api.tell_reshare("P-B")
+        self.assertEqual(self.told(), [])
+        share["item_revision"] = "P-A"
+        self.api.tell_reshare("unknown")
+        self.assertEqual(self.told(), [])
+        share["item_revision"] = "P-B"
+        self.api.tell_reshare("P-A")  # replaced, so it is not shared again
+        self.assertEqual(self.told(), [])
+        share["item_revision"] = "P-A"
+        self.api.tell_reshare("P-B")
+        self.assertEqual(self.told(), [[MANAGER]])
+        self.frappe.tables["Has Role"].pop()
+        self.api.tell_reshare("P-B")
+        self.assertEqual(self.told(), [])
+
+
+class TestPlanners(NotificationCase):
+    def setUp(self):
+        super().setUp()
+        self.give("PLM Planner", SECOND)
+        self.frappe.tables.update({
+            "PLM Item Revision": [
+                {"name": "P-A", "part_number": "P", "state": "Obsolete"},
+                {"name": "P-B", "part_number": "P", "state": "Released"},
+                {"name": "Q-A", "part_number": "Q", "state": "Obsolete"},
+                {"name": "Q-B", "part_number": "Q", "state": "Released"}],
+            "PLM BOM": [{"name": "B-OLD", "item_revision": "P-A", "state": "Obsolete"},
+                        {"name": "B-NEW", "item_revision": "P-B", "state": "Released"},
+                        {"name": "B-ELSE", "item_revision": "Q-A", "state": "Obsolete"}],
+            "BOM": [{"name": "ERP-OLD", "plm_bom": "B-OLD"}, {"name": "ERP-NEW", "plm_bom": "B-NEW"},
+                    {"name": "ERP-ELSE", "plm_bom": "B-ELSE"}],
+            "Work Order": [{"name": "WO-OLD", "bom_no": "ERP-OLD", "status": "In Process"},
+                           {"name": "WO-NEW", "bom_no": "ERP-NEW", "status": "In Process"},
+                           {"name": "WO-ELSE", "bom_no": "ERP-ELSE", "status": "In Process"},
+                           {"name": "WO-DONE", "bom_no": "ERP-OLD", "status": "Completed"}]})
+
+    def tell(self, **line):
+        keys = ("item_revision_from", "item_revision_to", "bom_from", "bom_to")
+        self.api.tell_planners(Row(name="X-1", affected_items=[Row({k: line.get(k) for k in keys})]))
+        found = [m["message"].split("<br>")[1] for m in self.mail]
+        self.told()
+        return found
+
+    def test_the_mail_names_the_open_orders_on_what_this_change_replaced(self):
+        self.assertEqual(self.tell(item_revision_from="P-A", item_revision_to="P-B"), ["WO-OLD"])
+        self.assertEqual(self.tell(bom_from="B-OLD", bom_to="B-NEW"), ["WO-OLD"])
+
+    def test_nothing_is_sent_when_nothing_was_replaced_or_nobody_plans(self):
+        self.assertEqual(self.tell(item_revision_to="P-B"), [])
+        self.assertEqual(self.tell(bom_from="B-OLD", bom_to="B-OLD"), [])
+        self.frappe.tables["Has Role"] = []
+        self.assertEqual(self.tell(item_revision_from="P-A", item_revision_to="P-B"), [])
+
+
+class TestDailyJobs(NotificationCase):
+    def setUp(self):
+        super().setUp()
+        self.give("PLM Manager", MANAGER)
+
+    def waiting(self, days, **values):
+        self.frappe.tables["PLM ECO"] = [dict(
+            {"name": "X-1", "title": "t", "state": "In Approval", "submitted_on": NOW - days * DAY,
+             "modified": NOW - days * DAY, "approvals": []}, **values)]
+        self.api.remind_aging_approvals()
+        return len(self.told())
+
+    def remind_after(self, days):
+        self.frappe.singles[("PLM Settings", "approval_reminder_days")] = days
+        self.frappe.singles[("PLM Settings", "stale_checkout_days")] = days
+
+    def test_approvals_are_reminded_after_three_days_or_as_set(self):
+        self.assertEqual((self.waiting(4), self.waiting(2)), (1, 0))
+        self.remind_after(5)
+        self.assertEqual((self.waiting(6), self.waiting(4)), (1, 0))
+        self.remind_after(0)
+        self.assertEqual(self.waiting(90), 0)
+
+    def test_the_wait_counts_from_the_last_earlier_stage(self):
+        # Asked for the second stage yesterday, so ten days since submission do not matter.
+        row = {"parent": "X-1", "parenttype": "PLM ECO", "approver_role": "PLM Approver"}
+        self.frappe.tables["PLM ECO Approval"] = [
+            dict(row, stage=1, decision="Approved", decided_on=NOW - DAY), dict(row, stage=2, decision="Pending")]
+        self.assertEqual(self.waiting(10), 0)
+        self.frappe.tables["PLM ECO Approval"][0]["decided_on"] = NOW - 8 * DAY
+        self.assertEqual(self.waiting(10), 1)
+
+    def held(self, days):
+        self.frappe.tables["PLM Document"] = [
+            {"name": "D1", "title": "t", "checked_out_by": SECOND, "checked_out_on": NOW - days * DAY},
+            {"name": "D2", "title": "t", "checked_out_by": None, "checked_out_on": NOW - days * DAY}]
+        self.api.remind_stale_checkouts()
+        copied = [m["cc"] for m in self.mail]
+        return self.told(), copied
+
+    def test_check_outs_are_reminded_after_seven_days_or_as_set(self):
+        self.assertEqual((self.held(8), self.held(6)), (([[SECOND]], [[]]), ([], [])))
+        self.remind_after(9)
+        self.assertEqual(self.held(8), ([], []))
+        self.remind_after(0)
+        self.assertEqual(self.held(90), ([], []))
+
+    def test_managers_get_a_copy_when_the_site_asks_for_it(self):
+        self.frappe.singles[("PLM Settings", "notify_manager_on_stale")] = 1
+        self.assertEqual(self.held(8), ([[SECOND]], [[MANAGER]]))
+
+    def test_only_a_checked_in_draft_waits_for_release(self):
+        self.give("PLM Document Controller", SECOND)
+        self.frappe.tables["PLM Document"] = [
+            {"name": "D%d" % n, "title": "t", "state": "Draft", "version": n, "checked_out_by": None} for n in (0, 1)]
+        self.frappe.tables["PLM Document Version"] = [
+            {"parent": "D%d" % n, "parenttype": "PLM Document", "version": n, "checked_in_on": NOW - DAY} for n in (0, 1)]
+        self.api.remind_documents_to_release()
+        self.assertEqual(self.mail[0]["subject"], "Waiting for release: 1 document checked in yesterday")
+        self.assertEqual(self.told(), [[SECOND]])
+        self.frappe.tables["Has Role"] = []
+        self.api.remind_documents_to_release()
+        self.assertEqual(self.told(), [])

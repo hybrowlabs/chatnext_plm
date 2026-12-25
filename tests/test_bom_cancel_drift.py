@@ -49,6 +49,14 @@ class TestBomCancelDrift(unittest.TestCase):
             self.values["sync_status"], self.values["sync_attempts"], None, now))
         self.assertEqual(self.mail[0]["recipients"], ["engineer@example.com"])
 
+    def test_the_managers_are_told_when_administrator_owns_the_bom(self):
+        self.frappe.db.get_value = lambda *a: "Administrator"
+        self.frappe.get_all = lambda doctype, **k: (
+            [{"role": "PLM Manager", "parent": "m@example.com"}] if doctype == "Has Role" else ["m@example.com"]
+            if k["filters"].get("enabled") == 1 else [])
+        self.cancel()
+        self.assertEqual([m["recipients"] for m in self.mail], [["m@example.com"]])
+
     def test_mail_failure_does_not_block_cancel(self):
         def broken(**kwargs):
             raise RuntimeError("no mail account")

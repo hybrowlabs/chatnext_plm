@@ -43,11 +43,21 @@ class TestSyncGiveUpMail(FrappeTest):
         self.frappe.tables[BOM][0]["sync_attempts"] = 4
         self.assertEqual(self.jobs.run_one(BOM, "B1"), "Failed")
 
-    def test_managers_are_told_when_the_owner_has_left(self):
-        self.frappe.tables[BOM][0]["sync_attempts"] = 4
+    def test_managers_are_told_when_the_owner_has_left_or_is_no_person(self):
         self.frappe.tables["User"] = [{"name": "eng@example.com", "enabled": 0},
                                       {"name": "m@example.com", "enabled": 1}]
         self.frappe.tables["Has Role"] = [
             {"role": "PLM Manager", "parenttype": "User", "parent": "m@example.com"}]
+        for owner in ("eng@example.com", "Administrator", "Guest", None):
+            self.mails.clear()
+            self.frappe.tables[BOM][0].update(owner=owner, sync_attempts=4)
+            self.jobs.run_one(BOM, "B1")
+            self.assertEqual([m["recipients"] for m in self.mails], [["m@example.com"]], owner)
+
+    def test_a_failure_without_a_text_still_gives_a_reason(self):
+        self.frappe.get_attr = lambda path: self.fail_without_text
         self.jobs.run_one(BOM, "B1")
-        self.assertEqual([m["recipients"] for m in self.mails], [["m@example.com"]])
+        self.assertEqual(self.frappe.tables[BOM][0]["sync_error"], "Sync failed")
+
+    def fail_without_text(self, name):
+        raise RuntimeError

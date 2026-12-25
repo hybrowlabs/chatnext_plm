@@ -281,11 +281,13 @@ class TestErpnextGuards(FrappeTest):
         self.assertEqual(self.cancel("ERP-S", "S"), [None, None])
         self.assertEqual(self.mailed, [])
 
-    def test_drift_is_told_to_the_person_who_owns_the_bom(self):
-        self.assertEqual(self.cancel("ERP-M", "M"), [None, "Failed"])
-        self.assertEqual(self.mailed, [])
+    def test_drift_is_told_to_the_person_who_owns_the_bom_or_the_managers(self):
+        self.frappe.tables["User"] = [{"name": "boss", "enabled": 1}]
+        self.frappe.tables["Has Role"] = [{"role": "PLM Manager", "parenttype": "User", "parent": "boss"}]
+        self.assertEqual(self.cancel("ERP-M", "M"), [None, "Failed"])  # Administrator owns it
+        self.assertEqual(self.mailed, [["boss"]])
         self.assertEqual(self.cancel("ERP-S", "S"), ["Failed", "Failed"])
-        self.assertEqual(self.mailed, [["a"]])
+        self.assertEqual(self.mailed, [["boss"], ["a"]])
 
     def test_a_work_order_is_offered_the_bom_of_its_own_plant(self):
         boms = self.frappe.tables["PLM BOM"]
