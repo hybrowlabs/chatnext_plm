@@ -6,6 +6,7 @@ import pathlib
 import re
 import sys
 import unittest
+from unittest import mock
 
 from chatnext_plm.logic import persona
 from tests.fake_frappe import FrappeTest, Row
@@ -30,9 +31,22 @@ class TestBrowserFlows(unittest.TestCase):
         pages = "".join(p.read_text() for p in (ROOT / "studio").glob("*/studio_page/*/*.json"))
         source = (SCRIPTS / "flow_check.py").read_text()
         buttons = re.findall(r'(?:click\(page, |name=)"([^"]+)"', source)
-        self.assertEqual(set(buttons), {"Review", "Approve", "Check and release", "Release now"})
-        for label in buttons:
+        in_dialog = {"Release"}
+        self.assertEqual(set(buttons) - in_dialog,
+                         {"Review", "Approve", "Check and release", "Release now"})
+        for label in set(buttons) - in_dialog:
             self.assertIn('"label": "%s"' % label, pages)
+        for label in in_dialog:
+            self.assertIn("confirmLabel: '%s'" % label, pages)
+
+    def test_the_release_is_confirmed_in_the_dialog_the_page_opens(self):
+        """The page asks in a dialog of its own, which a handler for the browser's dialogs never sees."""
+        page, check = mock.MagicMock(), flow_check()
+        with mock.patch.object(check, "click") as click:
+            check.release(page, "")
+        opened = [call.kwargs["name"] for call in page.get_by_role.call_args_list]
+        self.assertEqual(opened, ["Check and release", "Release now"])
+        click.assert_called_once_with(page, "Release", "apply_workflow")
 
     def test_its_titles_are_the_ones_the_site_is_given(self):
         check = flow_check()

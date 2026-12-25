@@ -111,6 +111,8 @@ def record_route(roles, doctype, name, state=None):
             return page("review", name)
         if state == "Approved" and has_any_role(roles, ("PLM Manager",)):
             return page("release", name)
+        if state in ECO_OPEN_STATES and has_any_role(roles, ("PLM Planner",)):
+            return page("impact", name)
         return page("change", name)
     if doctype == "PLM Document":
         if has_any_role(roles, ("PLM Engineer",) + SUPERVISORS):
