@@ -75,6 +75,18 @@ def setup_site():
     _expect(frappe.is_setup_complete(), "The setup wizard did not complete; see the Error Log")
 
 
+def setup_profile():
+    """A profile adds the change types once; the demo data and the flows then use them."""
+    _throwaway_only()
+    from chatnext_plm.api.profiles import apply_profile
+
+    apply_profile("standard", "PN-.#####")
+    again = apply_profile("standard")
+    _expect(again == {"created": [], "kept": ["Design Change", "Document Only"]},
+            "Applying a setup profile twice gave %s" % again)
+    frappe.db.commit()
+
+
 def _part(title):
     return frappe.get_doc({"doctype": "PLM Item Revision", "title": title, "stock_uom": "Nos",
                            "item_group": "Products"}).insert()

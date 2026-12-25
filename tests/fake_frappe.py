@@ -165,6 +165,10 @@ class FakeFrappe(types.ModuleType):
             raise self.PermissionError(doctype)
         return allowed
 
+    def only_for(self, roles, message=False):
+        if not set(roles) & set(self.roles):
+            raise self.PermissionError
+
     def throw(self, message, exc=None, **kwargs):
         raise (exc or self.ValidationError)(message)
 
