@@ -211,6 +211,7 @@ Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configurati
 | PLM ECO | CRW own | all | R + decide | R | R + decide | none | R | R (title, state) | all |
 | PLM ECO Type | R | all | R | none | R | none | none | none | all |
 | PLM Sync Log | none | R | none | none | none | none | none | none | all |
+| PLM Adoption Run | none | R | none | none | none | none | none | none | R |
 
 C=create, R=read, W=write. Hidden fields (cost, internal comments) use permlevel 1 so personas without the matching role do not receive them in API responses.
 
