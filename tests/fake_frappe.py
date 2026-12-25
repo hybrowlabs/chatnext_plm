@@ -10,6 +10,7 @@ Real permission evaluation is not imitated: ``denied`` lists refused checks.
 """
 
 import datetime
+import html
 import importlib
 import sys
 import types
@@ -99,6 +100,9 @@ class FakeFrappe(types.ModuleType):
     class ValidationError(Exception):
         pass
 
+    class DoesNotExistError(ValidationError):
+        pass
+
     def __init__(self):
         super().__init__("frappe")
         self.tables, self.denied = {}, set()
@@ -118,6 +122,7 @@ class FakeFrappe(types.ModuleType):
         self.utils.get_url = lambda: "https://site"
         self.utils.get_url_to_form = lambda doctype, name: "https://site/%s" % name
         self.utils.getdate = lambda value=None: str(value or NOW)[:10]
+        self.utils.escape_html = html.escape
         self.utils.nowdate = lambda: str(NOW)[:10]
 
     def _select(self, doctype, filters=None):
@@ -256,6 +261,19 @@ class FrappeTest(unittest.TestCase):
         for name in set(sys.modules) - set(self._saved):
             del sys.modules[name]
         sys.modules.update(self._saved)
+
+    def hide(self, doctype, *names):
+        """Keep these records from get_list, as a User Permission does; get_all still reads them."""
+        def get_list(wanted, *args, **kwargs):
+            tables = self.frappe.tables
+            if wanted != doctype:
+                return self.frappe.get_all(wanted, *args, **kwargs)
+            self.frappe.tables = {**tables, doctype: [r for r in tables[doctype] if r["name"] not in names]}
+            try:
+                return self.frappe.get_all(wanted, *args, **kwargs)
+            finally:
+                self.frappe.tables = tables
+        self.frappe.get_list = get_list
 
     def load(self, name):
         return importlib.import_module("chatnext_plm." + name)

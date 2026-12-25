@@ -141,6 +141,19 @@ class TestChangeOrderAnswersARequest(ECOControllerCase):
         self.frappe.tables["PLM ECO"][0]["state"] = "Cancelled"
         self.order().validate()
 
+    def test_a_change_order_saved_while_waiting_for_the_lock_is_seen(self):
+        # The list still shows the start of the transaction, the locked request does not.
+        self.ecr["linked_eco"] = "ECO-0"
+        with self.assertRaises(self.frappe.ValidationError):
+            self.order().validate()
+
+    def test_a_link_to_this_or_a_cancelled_change_order_does_not_block(self):
+        self.ecr["linked_eco"] = "ECO-1"
+        self.order().validate()
+        self.ecr["linked_eco"] = "ECO-0"
+        self.frappe.tables["PLM ECO"] = [{"name": "ECO-0", "source_ecr": "ECR-1", "state": "Cancelled"}]
+        self.order().validate()
+
     def test_unlinking_frees_the_request(self):
         self.ecr["linked_eco"] = "ECO-1"
         doc = self.order(source=None, was="ECR-1")

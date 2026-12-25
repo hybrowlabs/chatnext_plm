@@ -199,7 +199,9 @@ Without a change order, submit both on the part page:
 1. Open the released part and press **New revision**. The app gives the next letter and opens the Draft.
 2. Change the details, the BOM and the documents.
 3. Press **Raise change** (`/plm/new-change/<name>`).
-4. Enter a **Title**, a **Change type** and a **Reason**. Add an effective date if the change must wait.
+4. Enter a **Title**, a **Change type** and a **Reason**. Add an effective date if the change must wait. A type that nobody
+   else can approve yet says so. The change then waits until another user has the named role and one of the roles PLM
+   Approver, PLM Quality Manager or PLM Manager.
 5. Press **Submit for approval**, or **Save as draft** to finish it later.
 
 The change order replaces the old revision with the new one, and the old BOM with the new BOM. To add more
@@ -362,6 +364,19 @@ Your home is **Admin** (`/plm/admin`). It lists the parts and BOMs that did not 
 
 You can also open the pages of the other internal roles. To release a part, a BOM or a change, you need the PLM Manager
 role too.
+
+#### Limit a user to some Item Groups
+
+In the desk, you can add a *User Permission* for a user, with *Allow* set to *Item Group*. Know what it covers:
+
+- It hides the parts of the other Item Groups, and their titles, from the lists, pages, searches and reports.
+- It does not hide the BOMs, documents and changes of those parts, because these records have no Item Group. The user
+  still sees the part's name on them, and can still download its CAD files.
+- On a BOM the user may open, a component from another Item Group stays on its line without a title. This
+  is the same in the reports that list components.
+- It does not end a supplier share. Remove the share instead.
+
+Do not use a User Permission on an Item Group to keep drawings secret.
 
 ## Rules
 

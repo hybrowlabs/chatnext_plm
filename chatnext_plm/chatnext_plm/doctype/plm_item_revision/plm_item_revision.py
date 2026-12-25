@@ -13,6 +13,7 @@ from chatnext_plm.logic import revision as rev
 from chatnext_plm.logic import revision_diff as rdiff
 from chatnext_plm.logic import revision_record as rrec
 from chatnext_plm.logic import variants
+from chatnext_plm.api.guard import require_names
 
 MANAGER_ROLES = {"PLM Manager", "PLM Administrator", "System Manager"}
 # Never edited by hand. State is excluded: the Workflow engine and the ECO release
@@ -211,6 +212,7 @@ def _document_links(doc):
 @frappe.whitelist(methods=["POST"])
 def new_revision(source):
     """Create the next Draft revision from a Released one and return its name."""
+    require_names(source)
     src = frappe.get_doc("PLM Item Revision", source)
     src.check_permission("read")
     frappe.has_permission("PLM Item Revision", "create", throw=True)

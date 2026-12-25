@@ -3,6 +3,8 @@
 """Released assemblies that still use a superseded component revision."""
 import frappe
 
+from chatnext_plm.chatnext_plm import bom_data
+
 COLUMNS = (
     ("bom", "BOM", "Link", "PLM BOM", 160),
     ("assembly", "Assembly", "Link", "PLM Item Revision", 140),
@@ -16,7 +18,7 @@ COLUMNS = (
 
 def _revisions(filters):
     return frappe.get_all(
-        "PLM Item Revision", filters=filters, fields=["name", "part_number", "title", "state"],
+        "PLM Item Revision", filters=filters, fields=["name", "part_number", "state"],
         limit_page_length=0)
 
 
@@ -38,12 +40,14 @@ def execute(filters=None):
     parts = sorted({revisions[line["component"]]["part_number"] for line in stale})
     current = {r["part_number"]: r["name"] for r in _revisions(
         {"part_number": ["in", parts or [""]], "state": "Released"})}
+    # A part the caller may not open keeps its line, which the BOM shows, but not its title.
+    titles = bom_data.component_titles([{"component": name} for name in wanted])
     data = []
     for line in sorted(stale, key=lambda line: (line["parent"], line["component"])):
         component, assembly = revisions[line["component"]], boms[line["parent"]]
         data.append({
             "bom": line["parent"], "assembly": assembly,
-            "assembly_title": revisions.get(assembly, {}).get("title"),
-            "component": line["component"], "component_title": component.get("title"),
+            "assembly_title": titles.get(assembly),
+            "component": line["component"], "component_title": titles.get(line["component"]),
             "qty": line["qty"], "current_revision": current.get(component["part_number"])})
     return columns, data

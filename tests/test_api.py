@@ -40,8 +40,15 @@ class TestAdminApi(FrappeTest):
 
     def test_retry_refuses_an_object_that_did_not_fail(self):
         self.bom["sync_status"] = "Synced"
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(self.frappe.ValidationError, "Only a failed sync"):
             self.api.retry_sync("PLM BOM", "B1")
+
+    def test_retry_of_a_missing_record_says_so(self):
+        with self.assertRaisesRegex(self.frappe.DoesNotExistError, "PLM BOM gone does not exist"):
+            self.api.retry_sync("PLM BOM", "gone")
+        with self.assertRaisesRegex(self.frappe.DoesNotExistError, "PLM BOM &lt;b&gt; does not exist"):
+            self.api.retry_sync("PLM BOM", "<b>")
+        self.assertEqual(self.frappe.enqueued, [])
 
     def test_a_release_made_while_sync_was_off_can_be_synced(self):
         self.bom.update(sync_status="Not Synced", sync_attempts=0, state="Released")
@@ -405,7 +412,7 @@ class TestSupplierApi(FrappeTest):
     def test_acknowledges_own_share_once(self):
         self.api.acknowledge("S1")
         self.assertEqual(self.share["acknowledged"], 1)
-        for share in ("S1", "S2"):
+        for share in ("S1", "S2", "gone"):
             with self.assertRaises(self.frappe.PermissionError):
                 self.api.acknowledge(share)
 

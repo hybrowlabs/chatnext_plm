@@ -10,9 +10,11 @@ from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
 from chatnext_plm import extensions
+from chatnext_plm.api.guard import readable_refusals
 from chatnext_plm.chatnext_plm import bom_data, impact, notifications
 from chatnext_plm.logic import eco_logic, eco_release
 from chatnext_plm.logic import impact as impact_logic
+from chatnext_plm.api.guard import require_names
 
 
 AUTO_RELEASE = "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.auto_release"
@@ -74,11 +76,16 @@ class PLMECO(Document):
 		source = self.get("source_ecr")
 		if not source or self.state == eco_logic.CANCELLED or (before and before.get("source_ecr") == source):
 			return
-		# The row lock makes a second ECO for the same request wait for this one.
-		if frappe.db.get_value("PLM ECR", source, "state", for_update=True) != "Approved":
+		# The row lock makes a second ECO for the same request wait for this one. Only the locked
+		# row is up to date after the wait: other reads still show the start of the transaction.
+		request = frappe.db.get_value("PLM ECR", source, ["state", "linked_eco"], as_dict=True, for_update=True)
+		if not request or request.state != "Approved":
 			frappe.throw(_("Change request {0} is not Approved").format(source))
 		other = frappe.db.get_value("PLM ECO", {
 			"source_ecr": source, "name": ["!=", self.name or ""], "state": ["!=", eco_logic.CANCELLED]})
+		linked = request.linked_eco
+		if linked and linked != self.name and frappe.db.get_value("PLM ECO", linked, "state") != eco_logic.CANCELLED:
+			other = linked
 		if other:
 			frappe.throw(_("Change request {0} is already answered by {1}").format(source, other))
 
@@ -214,9 +221,10 @@ class PLMECO(Document):
 			frappe.throw(_("Give a reason for rejecting; use Reject on the ECO form"))
 		comment = comment or _("Decided via workflow action")
 		view = [dict(r) for r in rows]
-		new_state = eco_logic.apply_decision(
-			view, frappe.get_roles(), requested, user=frappe.session.user, comment=comment
-		)
+		with readable_refusals():
+			new_state = eco_logic.apply_decision(
+				view, frappe.get_roles(), requested, user=frappe.session.user, comment=comment
+			)
 		for row, done in zip(self.approvals, view):
 			if row.decision != done["decision"]:
 				row.decision = done["decision"]
@@ -394,6 +402,7 @@ def release_due_ecos():
 @frappe.whitelist(methods=["POST"])
 def decide(name, decision, comment=None):
 	"""Approve or reject an ECO in approval as the current user (role-checked)."""
+	require_names(name)
 	if decision not in ("Approved", "Rejected"):
 		frappe.throw(_("Decision must be Approved or Rejected"))
 	doc = frappe.get_doc("PLM ECO", name)
@@ -409,6 +418,7 @@ def decide(name, decision, comment=None):
 @frappe.whitelist(methods=["POST"])
 def release(name):
 	"""Release an Approved ECO."""
+	require_names(name)
 	doc = frappe.get_doc("PLM ECO", name)
 	doc.check_permission("write")
 	if "PLM Manager" not in frappe.get_roles() and "System Manager" not in frappe.get_roles():

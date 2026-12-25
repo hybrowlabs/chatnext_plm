@@ -95,6 +95,7 @@ doc_events = {
         "before_validate": "chatnext_plm.integration.version_files.before_validate",
         "on_trash": "chatnext_plm.integration.version_files.on_trash",
     },
+    "User": {"before_rename": "chatnext_plm.chatnext_plm.shares.before_user_rename"},
     "PLM ECO": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.chatnext_plm.notifications.on_eco_update",
         "chatnext_plm.extensions.on_update",
@@ -156,6 +157,7 @@ role_home_page = {
 website_path_resolver = ["chatnext_plm.root_redirect.resolve"]
 
 permission_query_conditions = {
+    "File": "chatnext_plm.integration.version_files.query",
     "PLM Item Revision": "chatnext_plm.permissions.item_revision_query",
     "PLM BOM": "chatnext_plm.permissions.bom_query",
     "PLM Document": "chatnext_plm.permissions.document_query",
