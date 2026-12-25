@@ -15,6 +15,8 @@ ATTRIBUTE = "PLM Test Colour"
 COLOURS = {"Red": "RED", "Blue": "BLU", "Green": "GRN"}
 LINES = 5
 BATCH = 200
+# make_variants adds five Items and three BOMs to these: 500 Items and 50 BOMs in all.
+FIRST_HOUR = {"items": 495, "boms": 47}
 
 
 def item_code(number):
@@ -58,6 +60,13 @@ def make_variants():
                    attributes=[{"attribute": ATTRIBUTE, "attribute_value": colour}])
         _make_bom(code, ["CAT-SCREW"])
     frappe.db.commit()  # gate: ok - a shell command
+
+
+def make_first_hour():
+    """The company that scripts/first_hour_site.sh starts with. The app need not be installed."""
+    make(**FIRST_HOUR)
+    make_variants()
+    print("%d Items, %d BOMs" % (frappe.db.count("Item"), frappe.db.count("BOM", {"docstatus": 1})))
 
 
 def _make_group(name):
