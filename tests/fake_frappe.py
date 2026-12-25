@@ -65,6 +65,9 @@ class Doc(Row):
             if doctype == self._doctype:
                 self.pop(field, None)
 
+    def as_dict(self):
+        return Row(self)
+
     def check_permission(self, ptype):
         self._frappe.has_permission(self._doctype, ptype, self.name, throw=True)
 
