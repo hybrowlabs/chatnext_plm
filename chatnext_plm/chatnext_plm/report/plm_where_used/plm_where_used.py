@@ -7,6 +7,9 @@ from frappe import _
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom as bom_logic
 
+#: A widely shared part can have millions of paths to the top.
+MAX_ROWS = 5000
+
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
@@ -20,7 +23,11 @@ def execute(filters=None):
 		# A line naming a part revision of the same name is not this Item.
 		structure = {parent: [l for l in lines if l["component"] != target or l.get("component_type") == "Item"]
 			for parent, lines in structure.items()}
-	rows = bom_logic.where_used(structure, target, bool(filters.get("multi_level")))
+	rows = bom_logic.where_used(structure, target, bool(filters.get("multi_level")), limit=MAX_ROWS + 1)
+	message = None
+	if len(rows) > MAX_ROWS:
+		rows = rows[:MAX_ROWS]
+		message = _("Only the first {0} rows are shown, the nearest levels first.").format(MAX_ROWS)
 	parts = {p["name"]: p for p in frappe.get_list(
 		"PLM Item Revision", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
 		fields=["name", "title", "state"], limit_page_length=0)}
@@ -34,4 +41,4 @@ def execute(filters=None):
 		{"fieldname": "level", "label": _("Level"), "fieldtype": "Int", "width": 70},
 		{"fieldname": "path", "label": _("Path"), "fieldtype": "Data", "width": 400},
 	]
-	return columns, data
+	return columns, data, message
