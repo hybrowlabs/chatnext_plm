@@ -76,7 +76,8 @@ to give it up. A fix after the tag needs a new `Release.X.Y.Z` branch. After a r
 fixes, `deploy` is no longer an ancestor of `main`: to move it by hand, merge `main` into it.
 
 This needs [release-workflow.yml](docs/design/release-workflow.yml) installed by an administrator
-(#536). Until then a release runs on `main` every 15 merged pull requests.
+(#536). Until then a release runs on `main` every 15 merged pull requests. If it leaves no tag, the next two
+merges try again.
 
 ### Screenshots in the README
 
