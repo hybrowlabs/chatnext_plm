@@ -23,8 +23,9 @@ class TestRevision(unittest.TestCase):
         self.assertEqual(r.next_revision("9", "numeric"), "10")
 
     def test_bad(self):
-        with self.assertRaises(ValueError):
-            r.next_revision("A1")
+        for label, scheme in (("A1", "alpha"), ("1", "alpha"), ("A", "numeric"), ("1.5", "numeric")):
+            with self.subTest(label), self.assertRaisesRegex(ValueError, "does not fit the revision scheme"):
+                r.next_revision(label, scheme)
         with self.assertRaises(ValueError):
             r.next_revision("A", "roman")
 
