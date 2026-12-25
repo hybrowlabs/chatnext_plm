@@ -17,6 +17,8 @@ from chatnext_plm.logic import revision as revision_logic
 #: What is locked with the lines once a BOM leaves Draft.
 HEADER_FIELDS = ("effective_from", "effective_to", "serial_from", "serial_to", "lot_from", "lot_to",
 				 "source_bom", "source_bom_modified", "bom_metadata_json")
+#: Written only by the server, with direct database writes.
+SYNC_FIELDS = ("erpnext_bom", "sync_status", "sync_error", "sync_attempts", "last_sync_attempt")
 
 
 class PLMBOM(Document):
@@ -99,6 +101,9 @@ class PLMBOM(Document):
 		before = self.get_doc_before_save()
 		old = before.state if before else "Draft"
 		if before:
+			# Restored, not refused: a form left open while a sync ran holds old values.
+			for field in SYNC_FIELDS:
+				self.set(field, before.get(field))
 			self._check_content(before, old)
 		if old == self.state:
 			return
