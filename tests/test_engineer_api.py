@@ -345,6 +345,17 @@ class TestEngineerApi(FrappeTest):
         self.assertEqual(self.api.get_part("Q-A")["where_used"],
                          [{"parent": "P-B", "title": "Plate", "state": "Draft", "level": 1}])
 
+    def test_an_assembly_reached_by_two_routes_is_listed_once(self):
+        parts = self.frappe.tables["PLM Item Revision"]
+        parts += [dict(parts[0], name=name, title=name) for name in ("LEFT", "RIGHT", "WHOLE")]
+        uses = {"LEFT": ["Q-A"], "RIGHT": ["Q-A"], "WHOLE": ["LEFT", "RIGHT"]}
+        self.frappe.tables["PLM BOM"] = [{"name": "B-" + p, "item_revision": p, "state": "Draft"} for p in uses]
+        self.frappe.tables["PLM BOM Line"] = [
+            {"parent": "B-" + parent, "parenttype": "PLM BOM", "component": c,
+             "component_type": "PLM Item Revision", "qty": 1} for parent, below in uses.items() for c in below]
+        self.assertEqual([(r["parent"], r["level"]) for r in self.api.get_part("Q-A")["where_used"]],
+                         [("LEFT", 1), ("RIGHT", 1), ("WHOLE", 2)])
+
     def test_every_role_that_opens_a_part_may_search_them(self):
         for role in self.api.READERS:
             self.frappe.roles = [role]
