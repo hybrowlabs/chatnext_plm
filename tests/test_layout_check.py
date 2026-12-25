@@ -60,6 +60,9 @@ class TestLayoutCheck(unittest.TestCase):
         self.assertEqual(self.check.news([], known),
                          ["fixed, so delete it from ui_known_failures.json: old"])
 
+    def test_no_role_is_left_out(self):
+        self.assertEqual(set(self.check.TABS), set(persona.BY_KEY))
+
     def test_each_role_with_a_mock_up_signs_in_and_has_a_home(self):
         users = (ROOT / "chatnext_plm" / "bench_flows.py").read_text()
         for who in self.check.TABS:

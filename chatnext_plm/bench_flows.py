@@ -13,7 +13,8 @@ from chatnext_plm.bench_check import _expect, _named, _part, _release_part, _thr
 
 USERS = {"approver": "PLM Approver", "manager": "PLM Manager", "supplier": "PLM Supplier",
          "engineer": "PLM Engineer", "doccontrol": "PLM Document Controller",
-         "planner": "PLM Planner", "viewer": "PLM Viewer"}
+         "planner": "PLM Planner", "viewer": "PLM Viewer",
+         "quality": "PLM Quality Manager", "admin": "PLM Administrator"}
 CHANGE = "Gate flow change"
 
 
