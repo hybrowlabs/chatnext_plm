@@ -120,6 +120,8 @@ class PLMItemRevision(Document):
         # A new record is always checked: its state is reset to Draft afterwards.
         if not self.is_new() and self.state in ("Obsolete", "Cancelled"):
             return
+        if frappe.flags.get("plm_adopting"):
+            return  # the adoption plan checked these rules for every record
         try:
             view = rrec.variant_view(self)
         except ValueError as e:
@@ -130,13 +132,13 @@ class PLMItemRevision(Document):
             tmpl_name = frappe.db.get_value(
                 self.doctype, {"part_number": view["variant_of"], "state": "Released"}, "name")
             template = rrec.variant_view(frappe.get_doc(self.doctype, tmpl_name)) if tmpl_name else None
-            siblings = [rrec.variant_view(frappe.get_doc(self.doctype, n)) for n in frappe.get_all(
+            siblings = [rrec.variant_view(row) for row in frappe.get_all(
                 self.doctype, filters={"variant_of": view["variant_of"], "state": ["!=", "Cancelled"]},
-                pluck="name")]
+                fields=["name", "part_number", "attribute_values"])]
             errors = variants.validate_variant(view, template, siblings)
         else:
             errors = []
-        if errors and not frappe.flags.get("plm_adopting"):
+        if errors:
             frappe.throw("<br>".join(_(e) for e in errors), title=_("Invalid variant setup"))
 
     def _guard(self, before):
