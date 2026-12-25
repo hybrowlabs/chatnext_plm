@@ -160,6 +160,7 @@ def get_part(name):
         fields=["name", "revision", "title", "state", "released_on", "eco", "previous_revision"])
     part = {k: doc.get(k) for k in ("name", "part_number", "revision", "state", "previous_revision",
                                     "eco", "released_on", "revision_scheme", *PART_FIELDS)}
+    part["modified"] = str(doc.modified)
     part["description_text"] = persona.plain_text(part["description"])
     can_raise = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
     return {"part": part, "can_raise_change": can_raise,
@@ -195,13 +196,19 @@ def apply_part_action(name, action):
 
 
 @frappe.whitelist()
-def save_part(values, name=None):
-    """Create a part (no name) or edit a revision; the controller decides what may change."""
+def save_part(values, name=None, modified=None):
+    """Create a part (no name) or edit a revision; the controller decides what may change.
+
+    ``modified`` is the stamp of the revision the values were read from; a save over a
+    revision that has changed since is refused.
+    """
     require_roles(*ROLES)
     values = frappe.parse_json(values)
     if name:
         doc = frappe.get_doc("PLM Item Revision", name)
         doc.check_permission("write")
+        if modified is not None and modified != str(doc.modified):
+            frappe.throw(_("The part has changed since you opened it. Reload the page and try again."))
         allowed = PART_FIELDS
     else:
         doc = frappe.new_doc("PLM Item Revision")

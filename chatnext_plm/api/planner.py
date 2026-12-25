@@ -4,7 +4,7 @@ import datetime
 
 import frappe
 
-from chatnext_plm.api.guard import require_names, require_roles, today_date
+from chatnext_plm.api.guard import now, require_names, require_roles, today_date
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
     plm_superseded_bom_work_orders as old_bom_report,
@@ -164,15 +164,19 @@ def set_disposition(eco, row, disposition):
     require_roles(*ROLES)
     require_names(eco, row)
     persona.validate_disposition(disposition)
+    # Locked, so the change cannot be released while the decision is written.
+    state = frappe.db.get_value("PLM ECO", eco, "state", for_update=True)
     line = frappe.db.get_value("PLM ECO Item", {"name": row, "parent": eco},
                                ["item_revision_from", "disposition_of_stock"], as_dict=True)
     if not line:
         frappe.throw(frappe._("Unknown ECO line"))
-    if frappe.db.get_value("PLM ECO", eco, "state") in ("Released", "Cancelled"):
+    if state in ("Released", "Cancelled"):
         frappe.throw(frappe._("The ECO is closed"))
     before = line["disposition_of_stock"]
     if before != disposition:
         frappe.db.set_value("PLM ECO Item", row, "disposition_of_stock", disposition)
+        # Frappe compares this stamp on save: a form opened earlier would put the old decision back.
+        frappe.db.set_value("PLM ECO", eco, "modified", now())
         # set_value writes no Version entry, so the change is noted on the ECO.
         part = frappe.db.get_value("PLM Item Revision", line["item_revision_from"], "part_number")
         frappe.get_doc("PLM ECO", eco).add_comment(
