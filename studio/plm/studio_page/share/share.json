@@ -438,7 +438,7 @@
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "if (!item_revision.value || !supplier.value) { toast.error('Choose a part and a supplier') } else { dialog.confirm({title: 'Share this revision', message: 'Share this revision with ' + supplier.value + '?', confirmLabel: 'Share', onConfirm: () => call('chatnext_plm.api.doccontrol.share', {item_revision: item_revision.value, user: supplier.value, notes: notes.value}).then(() => { toast.success('Shared'); supplier.value = ''; notes.value = ''; preview.reload() })}) }"
+             "script": "if (!item_revision.value || !supplier.value) { toast.error('Choose a part and a supplier') } else { dialog.confirm({title: 'Share this revision', message: 'Share this revision with ' + supplier.value + '?' + (preview.data?.documents?.length ? '' : ' The supplier gets no file yet: this revision has no released document that suppliers may see.'), confirmLabel: 'Share', onConfirm: () => call('chatnext_plm.api.doccontrol.share', {item_revision: item_revision.value, user: supplier.value, notes: notes.value}).then(() => { toast.success('Shared'); supplier.value = ''; notes.value = ''; preview.reload() })}) }"
             }
            },
            "componentId": "Button-1",
@@ -947,7 +947,7 @@
           "click": {
            "action": "Run Script",
            "event": "click",
-           "script": "if (!item_revision.value || !supplier.value) { toast.error('Choose a part and a supplier') } else { dialog.confirm({title: 'Share this revision', message: 'Share this revision with ' + supplier.value + '?', confirmLabel: 'Share', onConfirm: () => call('chatnext_plm.api.doccontrol.share', {item_revision: item_revision.value, user: supplier.value, notes: notes.value}).then(() => { toast.success('Shared'); supplier.value = ''; notes.value = ''; preview.reload() })}) }"
+           "script": "if (!item_revision.value || !supplier.value) { toast.error('Choose a part and a supplier') } else { dialog.confirm({title: 'Share this revision', message: 'Share this revision with ' + supplier.value + '?' + (preview.data?.documents?.length ? '' : ' The supplier gets no file yet: this revision has no released document that suppliers may see.'), confirmLabel: 'Share', onConfirm: () => call('chatnext_plm.api.doccontrol.share', {item_revision: item_revision.value, user: supplier.value, notes: notes.value}).then(() => { toast.success('Shared'); supplier.value = ''; notes.value = ''; preview.reload() })}) }"
           }
          },
          "componentId": "Button-33",
@@ -1003,7 +1003,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:19.404379",
+ "modified": "2027-02-28 00:00:20.667109",
  "name": "share",
  "page_name": "plm-share",
  "page_title": "Share",

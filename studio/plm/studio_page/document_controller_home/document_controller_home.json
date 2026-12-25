@@ -1341,7 +1341,7 @@
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-sm",
-                  "text": "Action"
+                  "text": ""
                  }
                 }
                ],
@@ -1437,7 +1437,7 @@
                      "mobileStyles": {
                       "display": "block"
                      },
-                     "visibilityCondition": "[item.user].some((v) => v || v === 0)"
+                     "visibilityCondition": "[item.supplier].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1447,7 +1447,7 @@
                      "componentName": "TextBlock",
                      "componentProps": {
                       "fontSize": "text-sm",
-                      "text": "{{ item.user }}"
+                      "text": "{{ item.supplier }}"
                      }
                     }
                    ],
@@ -1474,7 +1474,7 @@
                      "mobileStyles": {
                       "display": "block"
                      },
-                     "visibilityCondition": "[item.shared_revision].some((v) => v || v === 0)"
+                     "visibilityCondition": "[item.has].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1484,7 +1484,7 @@
                      "componentName": "TextBlock",
                      "componentProps": {
                       "fontSize": "text-sm",
-                      "text": "rev {{ item.shared_revision }}"
+                      "text": "rev {{ item.has }}"
                      }
                     }
                    ],
@@ -1506,12 +1506,12 @@
                      "componentName": "TextBlock",
                      "componentProps": {
                       "fontSize": "text-sm",
-                      "text": "Action"
+                      "text": ""
                      },
                      "mobileStyles": {
                       "display": "block"
                      },
-                     "visibilityCondition": "[item.current_revision].some((v) => v || v === 0)"
+                     "visibilityCondition": "[item.current].some((v) => v || v === 0)"
                     },
                     {
                      "baseStyles": {
@@ -1521,13 +1521,13 @@
                       "click": {
                        "action": "Run Script",
                        "event": "click",
-                       "script": "dialog.confirm({title: 'Share revision', message: 'Share ' + item.current_revision + ' with ' + item.user + '?', confirmLabel: 'Share', onConfirm: () => call('chatnext_plm.api.doccontrol.share', {item_revision: item.current_revision, user: item.user}).then(() => { toast.success('Shared'); stale.reload(); documents.reload(); outdated.reload(); unlinked.reload(); counts.reload() })})"
+                       "script": "dialog.confirm({title: 'Share revision', message: 'Share ' + item.part_number + ' rev ' + item.current + ' with ' + item.supplier + ' (' + item.user + ')?' + (item.has_file ? '' : ' The supplier gets no file yet: this revision has no released document that suppliers may see.'), confirmLabel: 'Share', onConfirm: () => call('chatnext_plm.api.doccontrol.share', {item_revision: item.current_revision, user: item.user}).then(() => { toast.success('Shared'); stale.reload(); documents.reload(); outdated.reload(); unlinked.reload(); counts.reload() })})"
                       }
                      },
                      "componentId": "Button-61",
                      "componentName": "Button",
                      "componentProps": {
-                      "label": "Share rev {{ item.current_revision }}",
+                      "label": "Share rev {{ item.current }}",
                       "size": "sm",
                       "variant": "ghost"
                      }
@@ -2019,7 +2019,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:22.724409",
+ "modified": "2027-02-28 00:00:23.040544",
  "name": "document_controller_home",
  "page_name": "plm-doccontrol-home",
  "page_title": "Document controller home",

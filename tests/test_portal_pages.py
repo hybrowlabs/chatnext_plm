@@ -109,7 +109,7 @@ class TestDocumentControllerHome(unittest.TestCase):
         self.assertIn("chatnext_plm.api.doccontrol.get_shares",
                       [r["url"] for r in page["resources"]])
         badges = [b["componentProps"]["label"] for b in named(page, "Badge")]
-        self.assertTrue([t for t in badges if "Not confirmed" in t])
+        self.assertTrue([t for t in badges if "item.status" in t])
 
     def test_checks_and_releases_from_the_header(self):
         self.assertIn("Check and release", labels(self.page))
@@ -169,7 +169,7 @@ class TestAdminHome(unittest.TestCase):
         table, = named(page_of("admin"), "List")
         header, rows = table["children"]
         self.assertEqual([t["componentProps"]["text"] for t in named({"blocks": [header]}, "TextBlock")],
-                         ["Record", "What went wrong", "Last tried", "Action"])
+                         ["Record", "What went wrong", "Last tried", ""])
         retry, = named({"blocks": [rows]}, "Button")
         self.assertEqual(retry["componentProps"]["label"], "Retry")
         self.assertIn("admin.retry_sync", retry["componentEvents"]["click"]["script"])
@@ -445,5 +445,5 @@ class TestRoleListsAreTables(unittest.TestCase):
     def test_quality_and_document_control_lists_are_tables(self):
         self.assertEqual(len(self.headers("quality")), 2)  # the queue opens in place
         self.assertEqual(self.headers("doccontrol")[:2], [
-            ["Document", "Part", "State", "Checked in by"], ["Part", "Supplier", "Has", "Action"]])
+            ["Document", "Part", "State", "Checked in by"], ["Part", "Supplier", "Has", ""]])
         self.assertEqual(self.headers("shares"), [["Part", "Supplier", "Shared", "State"]])

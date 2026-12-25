@@ -38,6 +38,19 @@ class TestSharePages(unittest.TestCase):
                          ["chatnext_plm.api.doccontrol.get_shares"])
         self.assertIn("/plm/share", " ".join(scripts(page)))
 
+    def test_sharing_without_a_file_warns_first(self):
+        warning = "The supplier gets no file yet"
+        self.assertIn("item.has_file ? '' : ' %s" % warning,
+                      " ".join(scripts(page_of("plm-doccontrol-home"))))
+        self.assertIn("preview.data?.documents?.length ? '' : ' %s" % warning,
+                      " ".join(scripts(page_of("plm-share"))))
+
+    def test_suppliers_are_not_listed_by_address(self):
+        for route in ("plm-shares", "plm-doccontrol-home"):
+            blocks = json.dumps(page_of(route)["blocks"])
+            self.assertIn("{{ item.supplier }}", blocks)
+            self.assertNotIn("{{ item.user }}", blocks)
+
     def test_the_home_opens_them_and_not_the_desk(self):
         found = " ".join(scripts(page_of("plm-doccontrol-home")))
         self.assertIn("/plm/share", found)
