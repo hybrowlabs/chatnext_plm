@@ -29,7 +29,8 @@ You need:
 The page `/plm/first-change` shows the six steps, whose turn it is and the button for the next one. Come back to it
 after each step.
 
-1. Sign in as the engineer and open `/plm/first-change`. Press **Open the part**, then **New revision**.
+1. Sign in as the engineer and open `/plm/first-change`. Press **Open the part**, then **New revision**. Leave the new
+   revision as it is. Do not press **Submit for Review**, because the change takes the revision along.
 2. Open `/plm/first-change` again and press **Raise the change**.
 3. Enter a **Title** and a **Reason**. For **Change type**, choose **Design Change**. The manager can approve this
    type.
@@ -49,6 +50,7 @@ If the step says that ERPNext did not accept the update, open `/plm/sync-log`. I
 
 ## After the first hour
 
-- To delete the sample data, open `/plm/setup?step=data` and press **Remove samples**.
+- To delete the sample data, open `/plm/setup?step=data` and press **Remove samples**. The part `SAMPLE-0002`, its Item
+  and your first change stay, because a released change is part of your records.
 - Your own parts start at the page `/plm/parts`.
 - The [user guide](08-user-guide.md) explains each role, the rules and the settings.
