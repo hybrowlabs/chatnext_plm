@@ -375,6 +375,9 @@ UNREAD = COUNT.replace("[dataItem.key]", "notifications")
 OPEN_NOTIFICATIONS = "window.location.assign('/%s/notifications')" % APP
 PARTS_ITEM = "nav.data?.find((i) => i.key === 'plm-item-revision')"
 TO_CONFIRM = "parts.data?.find((p) => p.to_confirm)"
+# The built-in labels hide what is outside a line of 1.15, which cuts off "g" and "y" (#764).
+WHOLE_LETTERS = "[&_.truncate]:!leading-snug"
+
 SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
 
 OPEN_FIRST_READY = ("window.location.assign('/%s/release/' + "
@@ -997,7 +1000,7 @@ class _Page:
         foot = self.box([sign_out, self.block("SidebarCollapseToggle")], gap="2px",
                         marginTop="auto", padding="0px 8px 8px")
         return self.block("Sidebar", {"width": "220px"}, {"height": "100%"}, [header, scroll, foot],
-                          mobileStyles={"display": "none"})
+                          mobileStyles={"display": "none"}, classes=[WHOLE_LETTERS])
 
     def tab_bar(self, current):
         """On phones the menu is a row of tabs, icon over label, fixed to the bottom."""
