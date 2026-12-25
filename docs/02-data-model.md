@@ -144,7 +144,7 @@ Child `PLM ECO Item`: item_revision_from (→ PLM Item Revision), item_revision_
 
 Child `PLM ECO Approval`: approver_role (→ Role), stage (Int; only the lowest pending stage can be decided, asked and reminded), user (→ User), practice (Check, set by the server when the author decided in practice mode), decision (Select: Pending / Approved / Rejected), comment (Small Text), decided_on (Datetime).
 
-`PLM ECO Type` (master, named by `type_name`): approver_roles (child table `PLM ECO Type Role`, a Role link and a stage number per row), requires_impact_analysis (Check), auto_release (Check): when the last approval lands, a background job releases the ECO with the normal checks. If it is blocked, or effective_date is in the future, the ECO stays Approved with a comment saying why. A daily job releases it once effective_date arrives; a release that failed is not retried. An install adds no types; the setup profiles in `logic/setup_profiles.py` do, through `chatnext_plm.api.profiles.apply_profile`.
+`PLM ECO Type` (master, named by `type_name`): approver_roles (child table `PLM ECO Type Role`, a Role link and a stage number per row), requires_impact_analysis (Check), auto_release (Check): when the last approval lands, a background job releases the ECO with the normal checks. If it is blocked, or effective_date is in the future, the ECO stays Approved with a comment saying why. A daily job releases it once effective_date arrives; a release that failed is not retried. A release locks the revisions and BOMs it depends on, so one that is cancelled at the same moment stops it. An install adds no types; the setup profiles in `logic/setup_profiles.py` do, through `chatnext_plm.api.profiles.apply_profile`.
 
 ## PLM Sync Log
 
@@ -160,11 +160,11 @@ One row per file served by `api.cad` or the supplier download: document, version
 
 ## PLM Supplier Share
 
-One record per (supplier user, Item Revision) share: user (→ User), item_revision (→ PLM Item Revision), shared_on, notes, acknowledged, acknowledged_on. Suppliers read only their own rows (`permission_query_conditions`) and only see Released revisions through `chatnext_plm.api.supplier`. See docs/07.
+One record per (supplier user, Item Revision) share: user (→ User), item_revision (→ PLM Item Revision), shared_on, notes, acknowledged, acknowledged_on. The PLM Supplier role cannot read this DocType, because notes, comments and history on it are internal. Suppliers see Released revisions through `chatnext_plm.api.supplier`, which checks the share. See docs/07.
 
 A unique key on user and revision stops a second share. When an administrator merges two users who both have a share of the same revision, the acknowledged share stays, else the oldest.
 
-A supplier reads only their own share rows, in lists and single records. Only the supplier can acknowledge; changing the user or revision of a share clears the acknowledgement and re-dates it. After Draft a PLM Document is read-only; only release roles may still change `external_visible`.
+If a site gives the role read permission again, a list condition and a record rule still limit a supplier to their own rows. Only the supplier can acknowledge; changing the user or revision of a share clears the acknowledgement and re-dates it. After Draft a PLM Document is read-only; only release roles may still change `external_visible`.
 
 ## Reports, dashboards, workspaces
 
