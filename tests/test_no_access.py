@@ -21,7 +21,7 @@ class TestNoAccess(unittest.TestCase):
         for name, action in (("plm-share", "Share"), ("plm-new-part", "Create part")):
             page = page_of(name)
             found = alerts(page)
-            self.assertEqual(found["You do not have access to this page."],
+            self.assertEqual(found["You do not have access to this page"],
                              (REFUSED, ["Go to my home page"]), name)
             refusal = next(b["componentProps"] for b in blocks(page)
                            if b.get("componentName") == "Alert" and b["visibilityCondition"] == REFUSED)

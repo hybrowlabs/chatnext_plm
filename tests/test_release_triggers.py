@@ -57,6 +57,33 @@ class TestReleaseTriggers(FrappeTest):
         self.assertEqual(self.queued(), [{"items": [], "boms": ["B-TOP"], "obsolete": []}])
         self.assertIsNone(self.status(REVISION, "D-A"))
 
+    def test_releasing_a_revision_takes_its_waiting_boms_along(self):
+        self.frappe.tables[BOM] += [
+            {"name": "B-WAITS", "item_revision": "P-A", "state": "Released", "sync_status": "Failed",
+             "sync_attempts": 5, "sync_error": "no Item"},
+            {"name": "B-DONE", "item_revision": "P-A", "state": "Released", "sync_status": "Synced"},
+            {"name": "B-OFF", "item_revision": "P-A", "state": "Released", "sync_status": "Not Synced"},
+            {"name": "B-DRAFT", "item_revision": "P-A", "state": "Draft", "sync_status": "Failed"},
+            {"name": "B-OTHER", "item_revision": "S-A", "state": "Released", "sync_status": "Failed"}]
+        self.triggers.on_state_change(Saved(REVISION, "In Review", name="P-A", state="Released"))
+        self.assertEqual(self.queued(), [{"items": ["P-A"], "boms": ["B-WAITS"], "obsolete": []}])
+        self.assertEqual(self.status(BOM, "B-WAITS"), "Queued")
+
+    def test_a_waiting_bom_that_is_released_too_is_queued_once(self):
+        self.frappe.tables[BOM][0].update(state="Released", sync_status="Queued")
+        self.triggers.queue_release_sync(items=["P-A"], boms=["B-TOP"])
+        self.assertEqual(self.queued()[0]["boms"], ["B-TOP"])
+
+    def test_a_retired_record_gets_all_its_retries_again(self):
+        from chatnext_plm.logic import sync_queue
+        self.frappe.tables[REVISION][0].update(sync_status="Failed", sync_attempts=5)
+        self.frappe.tables[BOM][0].update(erpnext_bom="BOM-1", sync_status="Failed", sync_attempts=5)
+        self.triggers.on_state_change(Saved(REVISION, "Released", name="P-A", state="Obsolete"))
+        self.triggers.on_state_change(
+            Saved(BOM, "Released", name="B-TOP", item_revision="P-A", state="Obsolete", erpnext_bom="BOM-1"))
+        for record in (self.frappe.tables[REVISION][0], self.frappe.tables[BOM][0]):
+            self.assertTrue(sync_queue.is_due(record["sync_status"], record["sync_attempts"], None, None))
+
     def test_an_eco_queues_a_retired_bom_but_not_a_draft_one(self):
         self.frappe.tables[BOM] += [{"name": "B-OLD", "state": "Obsolete"}, {"name": "B-DRAFT", "state": "Draft"}]
         rows = [{"bom_from": "B-OLD"}, {"bom_from": "B-DRAFT"}]

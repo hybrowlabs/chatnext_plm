@@ -48,6 +48,7 @@ class TestEngineerApi(FrappeTest):
         workflow = types.ModuleType("frappe.model.workflow")
         workflow.apply_workflow = lambda doc, action: self.actions.append((doc.name, action)) or doc
         workflow.get_transitions = lambda doc: []
+        workflow.has_approval_access = lambda user, doc, transition: True
         sys.modules.update({"frappe.model": types.ModuleType("frappe.model"), "frappe.model.workflow": workflow})
         frappe.tables.update({
             "PLM Item Revision": [
@@ -81,6 +82,17 @@ class TestEngineerApi(FrappeTest):
         self.api.save_part({"title": "Thick plate", "part_number": "Z"}, name="P-B")
         kind, doc = self.frappe.written[1]
         self.assertEqual((kind, doc.title, doc.part_number), ("save", "Thick plate", "P"))
+
+    def test_a_part_someone_else_saved_meanwhile_is_not_overwritten(self):
+        part = next(r for r in self.frappe.tables["PLM Item Revision"] if r["name"] == "P-B")
+        part["modified"] = "t1"
+        opened = self.api.get_part("P-B")["part"]["modified"]
+        part["modified"] = "t2"
+        with self.assertRaisesRegex(Exception, "changed"):
+            self.api.save_part({"title": "Mine"}, name="P-B", modified=opened)
+        self.assertEqual(self.frappe.written, [])
+        self.api.save_part({"title": "Mine"}, name="P-B", modified="t2")
+        self.assertEqual(self.frappe.written[0][1].title, "Mine")
 
     def test_a_part_can_lose_its_class(self):
         # The form sends "" for no class, and the JSON column refuses it.
@@ -156,6 +168,19 @@ class TestEngineerApi(FrappeTest):
             dict(row, parent=bom["name"], parenttype="PLM BOM")
             for bom in self.frappe.tables["PLM BOM"] for row in bom["lines"]]
         self.frappe.tables["Item"] = [{"name": "BOLT", "item_name": "Bolt"}]
+
+    def test_the_bom_says_what_changed_since_the_previous_revision(self):
+        self.two_revisions()
+        found = self.api.get_bom("P-B")
+        self.assertEqual([(l["component"], l["compared"]) for l in found["lines"]],
+                         [("Q-A", "Quantity"), ("BOLT", "Same"), ("NUT", "Added")])
+        self.assertEqual((found["previous_revision"], found["removed"]), ("A", ["Old"]))
+
+    def test_a_first_bom_is_compared_with_nothing(self):
+        self.two_revisions()
+        found = self.api.get_bom("P-A")
+        self.assertEqual({l["compared"] for l in found["lines"]}, {None})
+        self.assertEqual((found["previous_revision"], found["removed"]), (None, []))
 
     def test_compare_lists_every_component_of_both_revisions(self):
         self.two_revisions()

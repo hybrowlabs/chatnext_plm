@@ -11,6 +11,51 @@ from chatnext_plm.logic import adoption
 from chatnext_plm.permissions_matrix import ADMIN, MANAGER
 
 ADOPT_FLAG = "plm_adopting"
+SAVEPOINT = "plm_adopt_record"
+
+
+def _refusal(create, rec):
+    """Create a record and return None, or undo only its own writes and return why it was refused."""
+    messages = frappe.get_message_log()
+    frappe.db.savepoint(SAVEPOINT)
+    try:
+        create(rec)
+    except (frappe.ValidationError, frappe.NameError, frappe.db.DataError) as error:
+        frappe.db.rollback(save_point=SAVEPOINT)  # gate: ok - rolls back to the savepoint only
+        frappe.local.message_log = messages  # the reason is listed with the skipped records instead
+        return frappe.utils.strip_html(str(error)) or type(error).__name__
+
+
+def _adopt_part(rec):
+    # Frappe only accepts a new document in the workflow's first state,
+    # so the adopted state is written after the insert.
+    doc = frappe.get_doc(dict(rec, doctype="PLM Item Revision", state="Draft"))
+    doc.insert(ignore_permissions=True)
+    values = {"state": rec["state"]}
+    if rec["state"] == "Released":
+        values["released_on"] = frappe.utils.now_datetime()
+    frappe.db.set_value("PLM Item Revision", doc.name, values, update_modified=False)
+    frappe.db.set_value("Item", rec["erpnext_item"], {
+        "plm_item_revision": doc.name, "plm_revision_label": rec["revision"],
+        "plm_lifecycle_state": rec["state"]}, update_modified=False)
+
+
+def _adopt_bom(rec):
+    doc = frappe.get_doc(dict(rec, doctype="PLM BOM"))
+    doc.insert(ignore_permissions=True)
+    label = frappe.db.get_value("PLM Item Revision", rec["item_revision"], "revision")
+    frappe.db.set_value("BOM", rec["erpnext_bom"], {"plm_bom": doc.name, "plm_revision_label": label},
+                        update_modified=False)
+
+
+def _adopt(records, create, doctype, source):
+    """Create every record PLM accepts. Returns the skipped rows of the others."""
+    refused = []
+    for rec in records:
+        reason = _refusal(create, rec)
+        if reason:
+            refused.append({"doctype": doctype, "name": rec[source], "reason": reason})
+    return refused
 
 
 @frappe.whitelist()
@@ -31,10 +76,14 @@ def adopt_existing(dry_run=1, item_group=None, limit=500):
     boms = frappe.get_all("BOM", filters={"item": ["in", codes], "docstatus": 1},
                           fields=["name", "item", "quantity", "is_active", "is_default",
                                   "docstatus", "plm_bom"]) if codes else []
+    lines = {}
+    for line in frappe.get_all(
+            "BOM Item", order_by="idx", fields=["parent", "item_code", "qty", "uom"],
+            filters={"parent": ["in", [b["name"] for b in boms if not b.get("plm_bom")] or [""]],
+                     "parenttype": "BOM"}):
+        lines.setdefault(line["parent"], []).append(line)
     for b in boms:
-        b["items"] = [] if b.get("plm_bom") else frappe.get_all(
-            "BOM Item", filters={"parent": b["name"]}, order_by="idx",
-            fields=["item_code", "qty", "uom"])
+        b["items"] = lines.get(b["name"], [])
 
     # Components may already be managed even when they are outside ``item_group``.
     wanted = sorted({*codes, *(l["item_code"] for b in boms for l in b["items"])})
@@ -48,35 +97,18 @@ def adopt_existing(dry_run=1, item_group=None, limit=500):
         items, boms, linked_items=linked, limit=limit,
         existing_parts=frappe.get_all("PLM Item Revision", pluck="part_number"),
         revisions_with_bom=frappe.get_all("PLM BOM", pluck="item_revision"))
-    result = dict(adoption.summarize(plan), dry_run=dry_run, skipped_rows=plan["skipped"])
     if dry_run:
-        return result
+        return dict(adoption.summarize(plan), dry_run=dry_run, skipped_rows=plan["skipped"])
 
     frappe.flags[ADOPT_FLAG] = True
     frappe.flags[SYNC_FLAG] = True
     try:
-        for rec in plan["revisions"]:
-            # Frappe only accepts a new document in the workflow's first state,
-            # so the adopted state is written after the insert.
-            doc = frappe.get_doc(dict(rec, doctype="PLM Item Revision", state="Draft"))
-            doc.insert(ignore_permissions=True)
-            values = {"state": rec["state"]}
-            if rec["state"] == "Released":
-                values["released_on"] = frappe.utils.now_datetime()
-            frappe.db.set_value("PLM Item Revision", doc.name, values, update_modified=False)
-        for rec in plan["revisions"]:
-            frappe.db.set_value("Item", rec["erpnext_item"], {
-                "plm_item_revision": plan["links"]["Item"][rec["erpnext_item"]],
-                "plm_revision_label": rec["revision"],
-                "plm_lifecycle_state": rec["state"]}, update_modified=False)
-        for rec in plan["boms"]:
-            frappe.get_doc(dict(rec, doctype="PLM BOM")).insert(ignore_permissions=True)
-        for erp, plm in plan["links"]["BOM"].items():
-            item_revision = frappe.db.get_value("PLM BOM", plm, "item_revision")
-            label = frappe.db.get_value("PLM Item Revision", item_revision, "revision")
-            frappe.db.set_value("BOM", erp, {"plm_bom": plm, "plm_revision_label": label},
-                                update_modified=False)
+        parts = _adopt(plan["revisions"], _adopt_part, "Item", "erpnext_item")
+        boms = _adopt(plan["boms"], _adopt_bom, "BOM", "erpnext_bom")
     finally:
         frappe.flags[ADOPT_FLAG] = False
         frappe.flags[SYNC_FLAG] = False
-    return result
+    # What PLM refused comes first: the report on the form is cut after some rows.
+    skipped = parts + boms + plan["skipped"]
+    return {"revisions": len(plan["revisions"]) - len(parts), "boms": len(plan["boms"]) - len(boms),
+            "skipped": len(skipped), "dry_run": dry_run, "skipped_rows": skipped}

@@ -223,8 +223,16 @@ class TestManagerApi(FrappeTest):
 
     def test_refuses_a_user_who_is_never_offered_a_decision(self):
         self.row.approver_role = "Finance"
-        with self.assertRaises(self.frappe.ValidationError):
+        self.frappe.tables["User"].append({"name": "plain@example.com", "enabled": 1})
+        with self.assertRaisesRegex(self.frappe.ValidationError, "also needs one of these roles"):
             self.api.reassign_approver("E1", "r1", "plain@example.com")
+        self.assertIsNone(self.row.user)
+
+    def test_a_recorded_decision_is_not_given_to_someone_else(self):
+        self.row.decision = "Approved"
+        for row in ("r1", "r2"):
+            with self.assertRaisesRegex(self.frappe.ValidationError, "No such pending"):
+                self.api.reassign_approver("E1", row, "good@example.com")
         self.assertIsNone(self.row.user)
 
     def test_refuses_the_people_who_could_not_decide(self):
@@ -264,7 +272,9 @@ class TestPlannerApi(FrappeTest):
             {"name": "undated", "state": "Approved", "effective_date": None},
             {"name": "done", "state": "Released", "effective_date": "2026-01-01"},
             {"name": "draft", "state": "Draft", "effective_date": "2026-01-01"}]
-        self.assertEqual([e.name for e in self.api.get_upcoming_releases()], ["soon", "late"])
+        found = self.api.get_upcoming_releases()
+        self.assertEqual([(e.name, e.lands_on) for e in found],
+                         [("soon", "2026-02-01"), ("late", "2026-03-01")])
         self.frappe.roles = ["PLM Viewer"]
         with self.assertRaises(self.frappe.PermissionError):
             self.api.get_upcoming_releases()
@@ -283,6 +293,27 @@ class TestPlannerApi(FrappeTest):
         self.assertEqual(self.frappe.comments, [
             ("E1", "Stock disposition of P changed from not set to Scrap"),
             ("E1", "Stock disposition of P changed from Scrap to Rework")])
+
+    def test_a_decision_makes_forms_opened_before_it_stale(self):
+        eco = self.frappe.tables["PLM ECO"][0]
+        eco["modified"] = "earlier"
+        self.api.set_disposition("E1", "L1", "Scrap")
+        stamp = eco["modified"]
+        self.assertNotEqual(stamp, "earlier")
+        eco["modified"] = "later"
+        self.api.set_disposition("E1", "L1", "Scrap")
+        self.assertEqual(eco["modified"], "later", "nothing was decided, so nothing is stale")
+
+    def test_the_change_is_locked_before_its_state_is_judged(self):
+        read, locks = self.frappe.db.get_value, []
+
+        def get_value(doctype, name, field="name", **kwargs):
+            if doctype == "PLM ECO" and field == "state":
+                locks.append(kwargs.get("for_update"))
+            return read(doctype, name, field, **kwargs)
+        self.frappe.db.get_value = get_value
+        self.api.set_disposition("E1", "L1", "Scrap")
+        self.assertEqual(locks, [True])
 
     def test_a_filter_is_not_accepted_as_a_line_or_an_eco(self):
         anything = ["like", "%"]

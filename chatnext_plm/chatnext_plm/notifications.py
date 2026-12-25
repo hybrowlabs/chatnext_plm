@@ -17,7 +17,15 @@ def _send(about=None, **message):
 
 	Both are a courtesy: a site that cannot send must not block the work.
 	about is the DocType of a message that names several records.
+	Frappe also mails disabled accounts, so those are taken out here.
 	"""
+	people = [*message["recipients"], *message.get("cc", [])]
+	gone = frappe.get_all("User", filters={"name": ["in", people or [""]], "enabled": 0}, pluck="name")
+	for field in ("recipients", "cc"):
+		if field in message:
+			message[field] = [u for u in message[field] if u not in gone]
+	if not message["recipients"]:
+		return
 	_list(message, about)
 	try:
 		frappe.sendmail(**message)
@@ -51,6 +59,13 @@ def linked(text, doctype, name):
 def _person(user):
 	"""How a message names a user: by full name, or by login where there is none."""
 	return frappe.db.get_value("User", user, "full_name") or user
+
+
+def user_or_managers(user):
+	"""Who to ask to act: this user, or the PLM Managers when the account is disabled."""
+	if frappe.db.get_value("User", user, "enabled") == 0:
+		return users_by_role(["PLM Manager"])["PLM Manager"]
+	return [user]
 
 
 def tell_holder(document, title, holder):
@@ -443,11 +458,12 @@ def remind_stale_checkouts():
 	copy_managers = frappe.db.get_single_value("PLM Settings", "notify_manager_on_stale")
 	managers = users_by_role(["PLM Manager"]).get("PLM Manager", []) if copy_managers else []
 	for r in notify.stale_checkouts(rows, now, days):
+		recipients = user_or_managers(r["checked_out_by"])
 		age = int((now - r["checked_out_on"]).total_seconds() // 86400)
 		subject = notify.stale_checkout_subject(r["name"], r["title"], _person(r["checked_out_by"]), age)
 		_send(
-			recipients=[r["checked_out_by"]],
-			cc=[m for m in managers if m != r["checked_out_by"]],
+			recipients=recipients,
+			cc=[m for m in managers if m not in recipients],
 			subject=subject,
 			message=linked(subject, "PLM Document", r["name"]),
 			reference_doctype="PLM Document",

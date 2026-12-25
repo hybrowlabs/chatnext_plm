@@ -160,6 +160,7 @@ def get_part(name):
         fields=["name", "revision", "title", "state", "released_on", "eco", "previous_revision"])
     part = {k: doc.get(k) for k in ("name", "part_number", "revision", "state", "previous_revision",
                                     "eco", "released_on", "revision_scheme", *PART_FIELDS)}
+    part["modified"] = str(doc.modified)
     part["description_text"] = persona.plain_text(part["description"])
     can_raise = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
     return {"part": part, "can_raise_change": can_raise,
@@ -173,9 +174,11 @@ def _part_actions(doc):
     """Workflow actions on this revision that the caller may take."""
     if not persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS):
         return []
-    from frappe.model.workflow import get_transitions
+    from frappe.model.workflow import get_transitions, has_approval_access
 
-    return list(dict.fromkeys(t["action"] for t in get_transitions(doc)))
+    # get_transitions checks the role only; a creator may not release their own part.
+    return list(dict.fromkeys(t["action"] for t in get_transitions(doc)
+                              if has_approval_access(session_user(), doc, t)))
 
 
 def _can_revise(doc, history):
@@ -195,13 +198,19 @@ def apply_part_action(name, action):
 
 
 @frappe.whitelist()
-def save_part(values, name=None):
-    """Create a part (no name) or edit a revision; the controller decides what may change."""
+def save_part(values, name=None, modified=None):
+    """Create a part (no name) or edit a revision; the controller decides what may change.
+
+    ``modified`` is the stamp of the revision the values were read from; a save over a
+    revision that has changed since is refused.
+    """
     require_roles(*ROLES)
     values = frappe.parse_json(values)
     if name:
         doc = frappe.get_doc("PLM Item Revision", name)
         doc.check_permission("write")
+        if modified is not None and modified != str(doc.modified):
+            frappe.throw(_("The part has changed since you opened it. Reload the page and try again."))
         allowed = PART_FIELDS
     else:
         doc = frappe.new_doc("PLM Item Revision")
@@ -227,13 +236,21 @@ def get_bom(item_revision):
     for line in lines:
         line["title"] = titles.get(line["component"])
     previous = _bom_of(revision.get("previous_revision"), bom)
-    changes = []
+    changes, compared, removed, previous_revision = [], {}, [], None
     if name and previous:
-        changes = bom_logic.describe_diff(
-            bom_logic.diff_lines(bom_data.lines_of(previous), bom_data.lines_of(name)))
+        old_lines, new_lines = bom_data.lines_of(previous), bom_data.lines_of(name)
+        changes = bom_logic.describe_diff(bom_logic.diff_lines(old_lines, new_lines))
+        compared = bom_logic.compared(old_lines, new_lines)
+        gone = [row for row in _read("PLM BOM", previous).lines if compared[row.component] == "Removed"]
+        names = bom_data.component_titles(gone)
+        removed = list(dict.fromkeys(names.get(row.component) or row.component for row in gone))
+        previous_revision = frappe.db.get_value("PLM Item Revision", revision.previous_revision, "revision")
+    for line in lines:
+        line["compared"] = compared.get(line["component"])
     return {"name": name, "state": bom.state if bom else None, "quantity": bom.quantity if bom else 1,
             "bom_type": bom.bom_type if bom else None, "lines": lines,
             "previous": previous, "changes": changes,
+            "previous_revision": previous_revision, "removed": removed,
             "modified": str(bom.modified) if bom else ""}
 
 

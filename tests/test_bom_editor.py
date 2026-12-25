@@ -44,6 +44,26 @@ class TestBomEditor(unittest.TestCase):
         found = " ".join(conditions(self.page))
         self.assertIn("!bom.data?.state || bom.data.state === 'Draft'", found)
 
+    def test_a_line_shows_its_scrap_and_what_changed(self):
+        texts = [b["componentProps"].get("text", "") for b in blocks(self.page)
+                 if b["componentName"] == "TextBlock"]
+        self.assertIn("Scrap %", texts)
+        self.assertIn("{{ item.scrap_percent || 0 }}", texts)
+        # Once in the header, once on the phone's card, where a lone badge would explain nothing.
+        self.assertEqual(sum("Compared with" in t for t in texts), 2)
+
+    def test_components_that_are_gone_are_named(self):
+        note, = [b for b in blocks(self.page) if b["componentName"] == "Alert"
+                 and b["componentProps"]["title"].startswith("Removed since")]
+        self.assertIn("bom.data?.removed", note["componentProps"]["description"])
+        self.assertEqual(note["visibilityCondition"], "bom.data?.removed?.length")
+
+    def test_the_comparison_opens_once_there_is_something_to_compare(self):
+        button, = [b for b in blocks(self.page)
+                   if b.get("componentProps", {}).get("label") == "Compare BOM"]
+        self.assertIn("/compare/", button["componentEvents"]["click"]["script"])
+        self.assertEqual(button["visibilityCondition"], "bom.data?.name && bom.data.previous")
+
 
 class TestBuiltInControls(unittest.TestCase):
     def setUp(self):
