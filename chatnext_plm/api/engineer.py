@@ -5,7 +5,7 @@ from frappe import _
 
 from chatnext_plm.api.guard import (SUPERVISORS, require_names, require_roles, session_user,
                                     with_release_dates, today_date)
-from chatnext_plm.chatnext_plm import approvals, bom_data, part_classes
+from chatnext_plm.chatnext_plm import approvals, bom_data, notifications, part_classes, practice
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import impact as impact_logic
 from chatnext_plm.logic import bom as bom_logic
@@ -527,11 +527,26 @@ def get_change_options(item_revision):
     require_roles(*ROLES)
     revision = _read("PLM Item Revision", item_revision)
     open_change = _open_change(revision.name)
-    types = frappe.get_list("PLM ECO Type", fields=["name"], order_by="name")
     return {"part": {k: revision.get(k) for k in ("name", "part_number", "revision", "title", "state")},
-            "types": [{"label": t["name"], "value": t["name"]} for t in types],
+            "types": _change_types([] if practice.allows_new(revision.name) else [session_user()]),
             "open_change": open_change,
             "can_raise": revision.state == "Draft" and not open_change}
+
+
+def _change_types(authors):
+    """The types to choose from. One that nobody but the *authors* could approve says so and comes last;
+    it stays on offer, because the role can still be granted while the change waits."""
+    names = frappe.get_list("PLM ECO Type", pluck="name", order_by="name")
+    roles = {name: [] for name in names}
+    for row in frappe.get_all("PLM ECO Type Role", fields=["parent", "role"], order_by="idx", filters={
+            "parent": ["in", names or [""]], "parenttype": "PLM ECO Type"}):
+        roles[row["parent"]].append(row["role"])
+    holders = notifications.users_by_role(
+        {role for found in roles.values() for role in found} | set(eco_logic.DECIDER_ROLES))
+    missing = {name: eco_logic.roles_without_decider(roles[name], holders, authors) for name in names}
+    return [{"value": name, "label": name if not missing[name] else _(
+        "{0} (nobody else can approve it yet: {1})").format(name, ", ".join(missing[name]))}
+        for name in sorted(names, key=lambda name: bool(missing[name]))]
 
 
 @frappe.whitelist(methods=["POST"])

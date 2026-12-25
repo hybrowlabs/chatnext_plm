@@ -5,7 +5,8 @@
 # is back in ERPNext, clicked in a browser by an administrator, an engineer and a manager.
 # For major releases, not for every pull request. It makes a new site and drops it.
 # Run from a bench directory that has erpnext and the chatnext_plm commit to test
-# in apps/, with MariaDB and Redis running.
+# in apps/, with MariaDB and Redis running. Its worker takes the jobs of every site on the
+# bench, so use a bench on which no other site is busy.
 #   DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/first_hour_check.sh
 # NEW_SITE_ARGS, BROWSER_PYTHON, CHROMIUM and PORT work as in bench_check.sh.
 # HOUR_SHOT=<file.png> keeps a picture of the page on which it stopped.

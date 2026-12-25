@@ -108,6 +108,15 @@ class TestDecision(PracticeTest):
                 self.assertFalse(self.practice.allows("ECO-1"))
                 self.refused()
 
+    def test_a_new_change_is_judged_like_one_that_exists(self):
+        self.assertTrue(self.practice.allows_new("S-1-B"))
+        self.assertFalse(self.practice.allows_new("OWN-A"))
+        self.frappe.tables[REVISION].append({"name": "S-1-C", "part_number": "S-1"})
+        self.assertFalse(self.practice.allows_new("S-1-B"))
+        self.frappe.tables[REVISION].pop()
+        self.turn(0)
+        self.assertFalse(self.practice.allows_new("S-1-B"))
+
     def test_a_cancelled_revision_does_not_stop_practice(self):
         # Somebody who started without practice mode cancels that revision and starts again.
         revisions = self.frappe.tables[REVISION]
