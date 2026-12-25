@@ -173,9 +173,11 @@ def _part_actions(doc):
     """Workflow actions on this revision that the caller may take."""
     if not persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS):
         return []
-    from frappe.model.workflow import get_transitions
+    from frappe.model.workflow import get_transitions, has_approval_access
 
-    return list(dict.fromkeys(t["action"] for t in get_transitions(doc)))
+    # get_transitions checks the role only; a creator may not release their own part.
+    return list(dict.fromkeys(t["action"] for t in get_transitions(doc)
+                              if has_approval_access(session_user(), doc, t)))
 
 
 def _can_revise(doc, history):
