@@ -50,6 +50,23 @@ the other BOMs as skipped. It also skips variants, and part numbers that PLM alr
 The run also skips a record that breaks a PLM rule, for example a BOM that contains its own part, and shows the
 reason. Correct the record in ERPNext. It stays in the preview until then.
 
+### Import parts and BOMs from a spreadsheet
+
+A PLM Manager or a PLM Administrator can do this.
+
+1. Open **PLM Settings** and press **Import from Spreadsheet**.
+2. Download the template and fill in its two sheets, **Parts** and **BOM lines**. The **Read me** sheet lists the
+   required columns.
+3. Choose the file and press **Preview**. It lists what the app will create, skip or refuse.
+4. If there are problems, press **Download Problems**, correct the rows and preview the file again.
+5. Confirm.
+
+One file holds up to 1,000 parts, 5,000 BOM lines and 2 MB. If one row has a mistake, nothing is imported.
+
+The app creates every part and BOM as **Draft**, so the normal review and release still apply. It does not
+change a part or BOM that PLM already has, so you can upload the same file again. If ERPNext already has an Item
+with the part number, adopt the Item first (see above) and delete its row.
+
 ## Find your way
 
 When you sign in, you land on the home page of your role. If you have more than one role, you land on

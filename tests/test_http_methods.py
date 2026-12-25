@@ -36,6 +36,7 @@ READS = {
     "chatnext_plm.doctype.plm_item_revision.plm_item_revision": "compare_revisions get_revision_history",
     "chatnext_plm.report.plm_bom_compare.plm_bom_compare": "compare_boms",
     "extensions": "get_ai_context get_form_sections",
+    "integration.spreadsheet": "download_template",
     "integration.version_files": "zip_files",
 }
 READING = {"chatnext_plm.%s.%s" % (module, name) for module, names in READS.items() for name in names.split()}

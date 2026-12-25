@@ -3032,6 +3032,62 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.integration.spreadsheet.download_template": {
+   "post": {
+    "operationId": "chatnext_plm.integration.spreadsheet.download_template",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "An empty workbook with the sheets and headings that import_workbook reads.",
+    "tags": [
+     "integration.spreadsheet"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.integration.spreadsheet.import_workbook": {
+   "post": {
+    "operationId": "chatnext_plm.integration.spreadsheet.import_workbook",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "content": {},
+         "dry_run": {}
+        },
+        "required": [
+         "content"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Preview (default) or import an .xlsx file, sent as base64. PLM Manager / Administrator only.",
+    "tags": [
+     "integration.spreadsheet"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.integration.version_files.zip_files": {
    "post": {
     "operationId": "chatnext_plm.integration.version_files.zip_files",

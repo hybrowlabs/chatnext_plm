@@ -26,7 +26,7 @@ global.frappe = {
   msgprint: ({ message }) => out.messages.push(message),
 };
 require(script);
-handlers.refresh({ add_custom_button: (label, fn) => { out.buttons.push(label); action = fn; } });
+handlers.refresh({ add_custom_button: (label, fn) => { out.buttons.push(label); if (label === "Adopt ERPNext Items") action = fn; } });
 if (action) action();
 console.log(JSON.stringify(out));
 """
@@ -47,7 +47,8 @@ class TestAdoptButton(unittest.TestCase):
 
     def test_only_adopting_roles_get_the_button(self):
         for role in ("PLM Manager", "PLM Administrator", "System Manager"):
-            self.assertEqual(self.run_form(roles=[role])["buttons"], ["Adopt ERPNext Items"], role)
+            self.assertEqual(self.run_form(roles=[role])["buttons"],
+                             ["Import from Spreadsheet", "Adopt ERPNext Items"], role)
         self.assertEqual(self.run_form(roles=["PLM Engineer"])["buttons"], [])
 
     def test_declining_the_preview_writes_nothing(self):
