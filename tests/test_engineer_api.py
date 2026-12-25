@@ -187,6 +187,10 @@ class TestEngineerApi(FrappeTest):
         manager = ["PLM Manager"]
         for part, bom, roles, expected in (
                 ("Draft", "Draft", ["PLM Engineer"], (False, [])),
+                # The part was returned; its BOM cannot be edited until it is returned too.
+                ("Draft", "In Review", ["PLM Engineer"], (True, [])),
+                ("Draft", "In Review", manager, (True, ["Return to Draft"])),
+                ("Cancelled", "In Review", manager, (False, [])),
                 ("In Review", "Draft", ["PLM Engineer"], (True, ["Submit for Review"])),
                 ("Released", "Draft", ["PLM Engineer"], (True, ["Submit for Review"])),
                 ("Released", "In Review", ["PLM Engineer"], (True, [])),
