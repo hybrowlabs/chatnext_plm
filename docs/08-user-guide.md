@@ -444,6 +444,9 @@ A daily check compares PLM with ERPNext. It finds these differences:
 - for an Item: the name, description, group, unit, disabled mark, revision and state.
 - for a BOM: the quantity, unit, active mark, default mark, revision and lines.
 
+It also finds BOM lines whose unit had no conversion when the BOM was made, so that ERPNext counts the wrong stock
+quantity. To correct one, add the conversion to the ERPNext Item, cancel the ERPNext BOM and retry.
+
 A retry cannot change a submitted ERPNext BOM. A BOM with a difference stays **Failed** until you correct
 the marks in ERPNext. You can also cancel the ERPNext BOM and retry, which creates it again.
 
