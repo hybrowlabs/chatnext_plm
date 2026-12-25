@@ -1126,6 +1126,38 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.engineer.get_bom_levels": {
+   "post": {
+    "operationId": "chatnext_plm.api.engineer.get_bom_levels",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "item_revision": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Every level of the revision's BOM, with total quantities for one unit; none if left out.",
+    "tags": [
+     "api.engineer"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.engineer.get_change": {
    "post": {
     "operationId": "chatnext_plm.api.engineer.get_change",

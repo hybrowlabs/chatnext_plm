@@ -65,6 +65,26 @@ class TestBomEditor(unittest.TestCase):
         self.assertEqual(button["visibilityCondition"], "bom.data?.name && bom.data.previous")
 
 
+class TestAllLevels(unittest.TestCase):
+    def setUp(self):
+        self.page = page_of("plm-bom-editor")
+
+    def test_the_button_opens_the_whole_structure_where_there_is_one(self):
+        button, = [b for b in blocks(self.page)
+                   if b.get("componentProps", {}).get("label") == "Show all levels"]
+        self.assertEqual(button["visibilityCondition"], "bom.data?.deeper")
+        self.assertIn("all_levels.value = true", button["componentEvents"]["click"]["script"])
+        dialog, = [b for b in blocks(self.page) if b["componentName"] == "Dialog"
+                   and b["componentProps"]["modelValue"]["name"] == "all_levels"]
+        indents = [b.get("baseStyles", {}).get("paddingLeft", "") for b in blocks({"blocks": [dialog]})]
+        self.assertIn("{{ (item.level - 1) * 20 + 'px' }}", indents)
+
+    def test_the_structure_is_read_only_while_it_is_shown(self):
+        method, params = resources(self.page)["levels"]
+        self.assertEqual(method, "chatnext_plm.api.engineer.get_bom_levels")
+        self.assertIn("all_levels ? route.params.name : ''", str(params))
+
+
 class TestBuiltInControls(unittest.TestCase):
     def setUp(self):
         self.blocks = list(blocks(page_of("plm-bom-editor")))
@@ -80,7 +100,8 @@ class TestBuiltInControls(unittest.TestCase):
         self.assertNotIn("Back", [b.get("componentProps", {}).get("label") for b in self.blocks])
 
     def test_the_picker_is_a_dialog_opened_from_add_component(self):
-        (dialog,) = [b for b in self.blocks if b["componentName"] == "Dialog"]
+        (dialog,) = [b for b in self.blocks if b["componentName"] == "Dialog"
+                     and b["componentProps"]["title"] == "Add a component"]
         self.assertEqual(dialog["componentProps"]["modelValue"], {"$type": "variable", "name": "picking"})
         (button,) = [b for b in self.blocks if b.get("componentProps", {}).get("label") == "Add component"]
         self.assertIn("picking.value = true", button["componentEvents"]["click"]["script"])
