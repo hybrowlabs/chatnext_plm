@@ -34,6 +34,7 @@ All are read-only in the ERPNext form to prevent drift; edits go through PLM.
 ## 3. Item sync
 
 - **Creation**: on release of the first revision of a PLM Item Revision with no linked Item, create an Item with item_code from the PLM part number, item_group/uom/description from PLM fields, `plm_*` custom fields filled.
+- **Item code**: a new Item always gets the part number as its code, also when Stock Settings names Items by a series. Version 1.0.1 and older let ERPNext pick the code there, and each revision got its own Item. Such a part now keeps the Item of its latest synced revision. The planner pages find stock and Work Orders by the part number, so rename that Item to the part number. PLM allows this one rename. If the part has several Items, merge them into that one in ERPNext.
 - **Revision update**: allowed in-place fields (description, weight, custom attributes) are updated. Fields that would invalidate history (item_code, stock_uom once stock exists) are **never** changed; if the ECO changes them, release is blocked with a validation message and the engineer must create a new Item (new part number).
 - **Obsolete**: moving the PLM revision to *Obsolete* with no newer released revision sets Item `disabled=1`, unless open Work Orders or stock exist, in which case the revision shows `sync_status = Failed` with the blockers and the hourly retry (or a manual retry) disables the Item once they clear.
 - **Variants**: a *template* revision (`is_template`, `attributes`) syncs as an Item with `has_variants=1`; a *variant* revision (`variant_of` = template part number, `attribute_values`) syncs as an Item with `variant_of` and attribute values. Rules live in `chatnext_plm/logic/variants.py`: the template must be Released, every attribute needs exactly one value, and a combination cannot repeat. Attribute sets are not changed after the Item exists. The attributes and their values must already exist as ERPNext **Item Attribute** records, or ERPNext refuses the Item and the sync is marked Failed. A variant whose template has no Item yet is retried. Adoption (`logic/adoption.py`) takes templates before their variants, stores the same fields, and skips a variant that breaks these rules, because its next revision could not be saved. Configurators remain out of scope.
@@ -69,7 +70,7 @@ All are declared in `chatnext_plm/hooks.py`.
 |---|---|
 | `doc_events` on `Item`: `validate` | Block direct edits to `plm_*` fields and to PLM-controlled fields of a PLM-managed Item (unless the change comes from the sync service flag). |
 | `doc_events` on `Item`: `on_trash` | Prevent deletion of an Item linked to a PLM revision. |
-| `doc_events` on `Item`: `before_rename` | Prevent renaming or merging away an Item linked to a PLM revision. |
+| `doc_events` on `Item`: `before_rename` | Prevent renaming or merging away an Item linked to a PLM revision, except to its own part number. |
 | `doc_events` on `BOM`: `before_validate`, `before_update_after_submit` | Only a Manufacturing PLM BOM may be marked default. |
 | `doc_events` on `BOM`: `on_submit`, `on_update_after_submit`, `on_cancel` | Take back a default that ERPNext gave to a BOM of another type. |
 | `doc_events` on `File`: `before_validate`, `on_trash` | The files behind document versions cannot be changed or removed. |
