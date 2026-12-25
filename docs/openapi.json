@@ -1972,6 +1972,18 @@
   "/api/method/chatnext_plm.api.manager.get_schedule": {
    "post": {
     "operationId": "chatnext_plm.api.manager.get_schedule",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "days": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "The return value is in `message`."
@@ -1983,7 +1995,7 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "Every change that is not cancelled.",
+    "summary": "Every open change, and those decided or effective in the last ``days`` days (0: all).",
     "tags": [
      "api.manager"
     ]

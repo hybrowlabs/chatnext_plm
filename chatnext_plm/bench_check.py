@@ -160,7 +160,7 @@ def _synced_bom(records, wait):
 def synced():
     """Check what the queued sync made in ERPNext, then that a repeat changes nothing."""
     _throwaway_only()
-    from chatnext_plm.integration import triggers
+    from chatnext_plm.integration import service, triggers
 
     part = _named("PLM Item Revision", title="Gate component")
     assembly = _named("PLM Item Revision", title="Gate assembly")
@@ -170,6 +170,7 @@ def synced():
     line, = frappe.get_all("BOM Item", filters={"parent": created}, fields=["item_code", "qty"])
     item = frappe.db.get_value("PLM Item Revision", part, "erpnext_item")
     _expect((line.item_code, line.qty) == (item, 3), "Wrong BOM line: %s" % line)
+    _expect(service.unit_conversion("Kg", item) == (None, "Nos"), "Kg converts to Nos without a rule")
     triggers.run_release_batch(items=[part, assembly], boms=[bom])
     frappe.db.commit()
     _expect(_synced_bom(records, wait=0) == created, "A repeated sync replaced the ERPNext BOM")

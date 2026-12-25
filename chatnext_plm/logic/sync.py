@@ -98,7 +98,8 @@ REFERENCE_ONLY, ADJUST_QTY = "Reference Only", "Adjust Qty"
 
 
 def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previous_bom=None,
-                  previous_has_open_work_orders=False, scrap_sync_mode=REFERENCE_ONLY, whole_number=lambda uom, item_code: False):
+                  previous_has_open_work_orders=False, scrap_sync_mode=REFERENCE_ONLY, whole_number=lambda uom, item_code: False,
+                  conversion=None):
     """Plan the ERPNext BOM created for a Released PLM BOM.
 
     ``resolve_item(component)`` returns an Item code or ``None``. If a BOM is
@@ -108,6 +109,8 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
     in which case only its default flag moves (docs/03 section 4).
     Lines follow ``sequence``; with ``scrap_sync_mode`` "Adjust Qty" the quantity includes
     scrap, rounded up where ``whole_number(uom, item_code)`` says the unit takes no fractions.
+    ``conversion(uom, item_code)`` returns the factor to the Item's stock unit, or ``None``, and
+    that stock unit. A line without a factor blocks the sync, because ERPNext would take 1.
     """
     if plm_bom.get("state") != "Released":
         return {"action": "blocked", "payload": None, "previous": None,
@@ -118,7 +121,7 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
         return {"action": "blocked", "payload": None, "previous": None,
                 "errors": ["Parent item has not been synced."]}
 
-    unresolved, items = [], []
+    unresolved, unconverted, items = [], [], []
     # Unnumbered lines keep their order after the numbered ones.
     ordered = sorted(plm_bom.get("lines") or [],
                      key=lambda l: (not l.get("sequence"), l.get("sequence") or 0))
@@ -141,9 +144,19 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
                       "plm_find_number": line.get("find_number"),
                       "plm_notes": line.get("notes"),
                       "plm_bom_line_id": line.get("bom_line_id")})
+        if conversion and line.get("uom"):
+            factor, stock_uom = conversion(line["uom"], code)
+            if factor:
+                items[-1]["conversion_factor"] = factor
+            else:
+                unconverted.append("%s from %s to %s" % (code, line["uom"], stock_uom))
     if unresolved:
         return {"action": "blocked", "payload": None, "previous": None,
                 "errors": ["Unresolved component(s): " + ", ".join(sorted(set(unresolved)))]}
+    if unconverted:
+        return {"action": "blocked", "payload": None, "previous": None,
+                "errors": ["ERPNext has no unit conversion for %s. Add it to the Item, then retry."
+                           % ", ".join(sorted(set(unconverted)))]}
     if not items:
         return {"action": "blocked", "payload": None, "previous": None,
                 "errors": ["BOM has no lines."]}

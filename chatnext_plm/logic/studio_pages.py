@@ -313,7 +313,10 @@ DISPOSE = [
 
 def _planner_tables():
     changes = _table(
-        "planner", "Changes hitting stock or production", "planner.data?.changes",
+        "planner", "Changes hitting stock or production"
+        "{{ planner.data?.changes_total > planner.data?.changes?.length ? ', the first ' "
+        "+ planner.data.changes.length + ' of ' + planner.data.changes_total : '' }}",
+        "planner.data?.changes",
         [("Change", "14rem", [_cell("link", "{{ dataItem.eco }} {{ dataItem.title }}",
                                     _page_url("impact", "dataItem.eco"))]),
          ("Part", "8rem", [_cell("text", "{{ dataItem.item_code }}")]),
@@ -789,6 +792,12 @@ def _recent_syncs():
         "Nothing has been sent to ERPNext yet")
 
 
+#: How far back the schedule goes, as (label, days); 0 is no limit. The first is the default.
+SCHEDULE_PERIODS = (("Open, and done in the last 90 days", "90"),
+                    ("Open, and done in the last year", "365"),
+                    ("All except cancelled", "0"))
+
+
 # The PLM manager's further screens: heading, resources, variables and lists.
 MANAGER_SCREENS = {
     "stuck": dict(
@@ -810,9 +819,9 @@ MANAGER_SCREENS = {
                         extra=("reassign",))]),
     "schedule": dict(
         heading="Schedule",
-        resources={"schedule": ("manager.get_schedule", None)},
+        resources={"schedule": ("manager.get_schedule", {"days": "{{ days }}"})},
         lists=[],
-        variables=[("view", "String", "Table")],
+        variables=[("view", "String", "Table"), ("days", "String", SCHEDULE_PERIODS[0][1])],
         schedule=True),
     "sync": dict(
         heading="ERPNext sync",
@@ -1736,7 +1745,9 @@ class _Page:
         model = self.model("part.data?.documents || []")
         main = [head, model, self.tabs("tab", PART_TABS), *sections]
         next_up = self.alert("Next step. {{ part.data?.next_step }}", "amber", "part.data?.next_step")
-        side = [next_up, self.part_moves(), self.listing(_part_history())]
+        own = self.alert("You created this part. Another PLM Manager has to release it.", None,
+                         "part.data?.own_release")
+        side = [next_up, own, self.part_moves(), self.listing(_part_history())]
         return [failed, self.bom_left_behind(), self.split(main, side)]
 
     def bom_left_behind(self):
@@ -2612,9 +2623,13 @@ def _manager_record(key, spec):
     page = _Page()
     body = [page.listing(item) for item in spec["lists"]]
     if spec.get("schedule"):
+        body.append(page.box(
+            [page.field("Select", "days", label="Show",
+                        options=[{"label": label, "value": days}
+                                 for label, days in SCHEDULE_PERIODS])], maxWidth="320px"))
         body.extend(page.changes_by_date(
             "schedule", "change", "Decision or effective",
-            ("No change order yet", "Change orders show here with their dates.")))
+            ("No change order to show", "Change orders show here with their dates.")))
     crumbs = page.crumbs(("'Today'", "'/manager'"), ("'%s'" % spec["heading"], "route.path"))
     blocks = page.shell(key, spec["heading"], body, title=crumbs)
     return _record(spec["heading"].replace("ERPNext ", ""), "plm-" + key, "/" + key, blocks,

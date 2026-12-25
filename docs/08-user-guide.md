@@ -214,7 +214,8 @@ you get a mail.
 **Return to Draft** sends the part back to the engineer. If its BOM is in review too, also press
 **Return BOM to Draft**. The engineer cannot edit the BOM until you do this.
 
-You cannot release a part that you created. Another PLM Manager must do it. This rule does not apply to BOMs.
+You cannot release a part that you created. Another PLM Manager must do it, and the page of the part
+says so. This rule does not apply to BOMs.
 
 #### Decide a change request
 
@@ -443,7 +444,8 @@ the record gets a mail.
 1. Find the record on **Sync** (`/plm/sync`) or on **Admin** (`/plm/admin`). It shows the reason. **PLM Sync Log**
    in the desk has every attempt.
 2. Correct the cause. If a part was released without an Item Group, a PLM Manager can still fill it in on the
-   desk form of the revision.
+   desk form of the revision. If a BOM line uses a unit that ERPNext cannot convert to the part's stock unit, add
+   the conversion to the ERPNext Item, in its UOMs table.
 3. Press **Retry**. The desk form of the record has **Retry Sync** for PLM Managers and PLM Administrators.
 
 A daily check compares PLM with ERPNext. It finds these differences:
