@@ -27,7 +27,7 @@ You need:
 ## 2. Raise a change (engineer, about 10 minutes)
 
 The page `/plm/first-change` shows the six steps, whose turn it is and the button for the next one. Come back to it
-after each step.
+after each step. The home page of the engineer and of the manager has the button **Open the guide**, which leads there.
 
 1. Sign in as the engineer and open `/plm/first-change`. Press **Open the part**, then **New revision**. Leave the new
    revision as it is. Do not press **Submit for Review**, because the change takes the revision along.

@@ -35,6 +35,27 @@ def get_guide():
                                      bool(frappe.has_permission("Item", "read"))))
 
 
+@frappe.whitelist()
+def get_invitation():
+    """The next step for the home pages of the engineer and the manager, or None when there is nothing to try."""
+    require_roles("PLM Engineer", "System Manager")
+    if not _is_open():
+        return None
+    now = get_guide()["now"]
+    return {"title": now["title"], "mine": now["mine"]}
+
+
+def _is_open():
+    """Whether to lead people here: sample data is loaded, no change is released yet, and no
+    administrator has dismissed the setup."""
+    if frappe.db.get_single_value("PLM Settings", "checklist_closed"):
+        return False
+    revision = _newest_revision()
+    if not revision or first_change.position(revision, None) == first_change.SEE_ITEM:
+        return False
+    return not frappe.get_all("PLM ECO", filters={MARK: 0, "state": eco_logic.RELEASED}, limit=1)
+
+
 def _approver_roles(change_type):
     return frappe.get_all("PLM ECO Type Role", pluck="role", order_by="idx", filters={
         "parent": change_type, "parenttype": "PLM ECO Type"})

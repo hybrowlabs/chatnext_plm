@@ -531,6 +531,13 @@ def _getting_started():
         "")
 
 
+# Leads the engineer and the manager to the guided first change; the server says when there is one to try.
+TRY_FIRST_CHANGE = (
+    "Try a first change on sample data. {{ first.data?.mine ? 'Your turn' : 'Next step, for somebody else' }}: "
+    "{{ first.data?.title }}.", "first.data",
+    ("Open the guide", "window.location.assign('/%s/first-change')" % APP))
+
+
 SPECS = {
     "admin": dict(
         resources={"health": ("admin.get_health", None), "setup": ("setup.get_open_setup", None)},
@@ -552,7 +559,9 @@ SPECS = {
     "manager": dict(
         heading="Today",
         resources={"today": ("manager.get_today", None),
-                   "stuck": ("manager.get_stuck_ecos", None)},
+                   "stuck": ("manager.get_stuck_ecos", None),
+                   "first": ("first_change.get_invitation", None)},
+        notice=TRY_FIRST_CHANGE,
         actions=[("Check and release", OPEN_FIRST_READY, "today.data?.ready?.length"),
                  _new("New change", "plm-eco")],
         cards=[_card("Ready to release", "today", "today.data?.counts?.ready"),
@@ -570,7 +579,8 @@ SPECS = {
         lists=[_approval_queue(QUEUE)]),
     "engineer": dict(
         heading="My work",
-        resources={"work": ("engineer.get_workbench", None)},
+        resources={"work": ("engineer.get_workbench", None), "first": ("first_change.get_invitation", None)},
+        notice=TRY_FIRST_CHANGE,
         actions=[("New part", "window.location.assign('/%s/new-part')" % APP)],
         cards=[_card("Draft revisions", "work", "work.data?.drafts?.length"),
                _card("Checked out by you", "work", "work.data?.checked_out?.length"),
@@ -2650,7 +2660,10 @@ class _Page:
         actions = [self.button(label, "solid" if i == 0 else "outline", script,
                                **({"visibilityCondition": shown[0]} if shown else {}))
                    for i, (label, script, *shown) in enumerate(spec["actions"])]
-        body = [self.alert(spec["notice"][0], None, spec["notice"][1])] if spec.get("notice") else []
+        body = []
+        if spec.get("notice"):
+            text, shown, *ways = spec["notice"]
+            body.append(self.alert(text, None, shown, [self.button(label, "outline", script) for label, script in ways]))
         if spec.get("search"):
             body.append(self.block(
                 "TextInput", {"placeholder": spec["search"], "size": "lg",

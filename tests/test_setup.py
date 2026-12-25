@@ -199,6 +199,12 @@ class TestChecklist(SetupTest):
         self.write(SETTINGS, "enable_release_sync", 0)
         self.assertNotIn("synced", self.rows())
 
+    def test_the_first_change_opens_the_guide_while_samples_are_loaded(self):
+        self.assertEqual(self.rows()["released"]["route"], "/plm/changes")
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": "SAMPLE-0002-A", "part_number": "SAMPLE-0002", "is_sample": 1, "state": "Released"}]
+        self.assertEqual(self.rows()["released"]["route"], "/plm/first-change")
+
     def test_an_item_links_only_to_what_the_caller_may_read(self):
         self.assertTrue(all(row["route"] for row in self.rows().values()))
         self.frappe.denied = {("PLM ECO", "read")}

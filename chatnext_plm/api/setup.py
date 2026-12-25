@@ -13,7 +13,7 @@ from frappe import _
 from frappe.utils import cint
 
 from chatnext_plm import samples
-from chatnext_plm.api import profiles, readiness
+from chatnext_plm.api import first_change, profiles, readiness
 from chatnext_plm.api.guard import may_set_up, require_names, require_roles, require_setup_role
 from chatnext_plm.chatnext_plm import part_numbers
 from chatnext_plm.logic import setup_steps
@@ -67,7 +67,8 @@ def get_open_setup():
     if found:
         found[setup_steps.READY] = next(step["done"] for step in steps if step["key"] == setup_steps.SITE)
     return {"open": is_open, "steps_left": sum(not step["done"] for step in steps),
-            "checklist": setup_steps.checklist(found, frappe.has_permission) if found else None}
+            "checklist": setup_steps.checklist(
+                found, frappe.has_permission, bool(first_change.get_invitation())) if found else None}
 
 
 def _first_things():
