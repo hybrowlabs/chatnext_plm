@@ -2654,6 +2654,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.setup.get_data_sources": {
+   "post": {
+    "operationId": "chatnext_plm.api.setup.get_data_sources",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What the site has to start with: its own parts, the samples, the ERPNext Items and the latest adoption run.",
+    "tags": [
+     "api.setup"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.setup.get_next_part_number": {
    "post": {
     "operationId": "chatnext_plm.api.setup.get_next_part_number",

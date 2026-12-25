@@ -24,9 +24,23 @@ class TestSteps(unittest.TestCase):
                                          check("change_types", "fail"), check("worker", "fail")])
         self.assertEqual([c["key"] for c in found], ["worker", "roles", "sync"])
 
-    def test_no_check_is_dropped_while_its_step_does_not_exist(self):
-        shown = [c["key"] for c in setup_steps.site_checks([check(k) for k in setup_steps.OWN_STEP])]
-        self.assertEqual(shown, [k for k, step in setup_steps.OWN_STEP.items() if step not in setup_steps.KEYS])
+    def test_a_check_with_its_own_step_is_not_repeated(self):
+        self.assertLessEqual(set(setup_steps.OWN_STEP.values()), set(setup_steps.KEYS))
+        self.assertEqual(setup_steps.site_checks([check(k) for k in setup_steps.OWN_STEP]), [])
+
+    def test_the_data_step_counts_parts_and_samples(self):
+        self.assertFalse(setup_steps.data(0, 0)[0])
+        self.assertEqual(setup_steps.data(1, 0), (True, "1 part"))
+        self.assertEqual(setup_steps.data(12, 40), (True, "12 parts and 40 sample records"))
+
+    def test_the_people_step_follows_the_people_check(self):
+        self.assertEqual(setup_steps.people(dict(check("people"), fix="All set.")), (True, "All set"))
+        self.assertFalse(setup_steps.people(check("people", "warning"))[0])
+
+    def test_the_checklist_opens_the_steps(self):
+        for _key, _label, route, _doctype in setup_steps.CHECKLIST:
+            if "?step=" in route:
+                self.assertIn(route.split("=")[1], setup_steps.KEYS)
 
     def test_only_a_failed_check_keeps_the_site_step_open(self):
         self.assertEqual(setup_steps.site([check("a")]), (True, "Everything is ready"))
@@ -54,7 +68,7 @@ class SetupTest(FrappeTest):
         self.frappe.db.set_single_value = self.write
         self.frappe.tables[ECO_TYPE] = []
         self.api = self.load("api.setup")
-        self.checks = [check("worker", "fail"), check("change_types", "fail")]
+        self.checks = [check("worker", "fail"), check("change_types", "fail"), check("people", "fail")]
         self.api.readiness.get_readiness = lambda: self.checks
 
     def write(self, doctype, field, value):
@@ -71,10 +85,25 @@ class TestSetupApi(SetupTest):
 
     def test_steps_are_done_by_what_is_on_the_site(self):
         self.api.save_step("finish")
-        self.assertEqual([s["done"] for s in self.api.get_setup()["steps"]], [False, False])
-        self.checks = [check("worker")]
+        self.assertEqual([s["done"] for s in self.api.get_setup()["steps"]], [False] * 4)
+        self.checks = [check("worker"), check("people")]
         self.frappe.tables[ECO_TYPE].append({"name": "Own type"})
-        self.assertEqual([s["done"] for s in self.api.get_setup()["steps"]], [True, True])
+        self.frappe.tables["PLM Item Revision"] = [{"name": "P-A", "part_number": "P"}]
+        self.assertEqual([s["done"] for s in self.api.get_setup()["steps"]], [True] * 4)
+
+    def test_the_data_step_reads_only_the_site(self):
+        self.assertEqual(self.api.get_data_sources(),
+                         {"own_parts": 0, "sample_records": 0, "items": 0, "run": None})
+        tables = self.frappe.tables
+        tables["PLM Item Revision"] = [
+            {"name": "P-A", "part_number": "P"}, {"name": "P-B", "part_number": "P"},
+            {"name": "S-A", "part_number": "S", "is_sample": 1}]
+        tables["Item"] = [{"name": "P"}, {"name": "Old", "disabled": 1}]
+        tables["PLM Adoption Run"] = [{"name": "RUN-1", "status": "Running", "progress": 40}]
+        found = self.api.get_data_sources()
+        self.assertEqual((found["own_parts"], found["sample_records"], found["items"], found["run"]["status"]),
+                         (1, 1, 1, "Running"))
+        self.assertEqual(self.written, [])
 
     def test_an_unknown_step_is_refused(self):
         for step in ("gone", None, ["!=", ""]):
@@ -85,7 +114,7 @@ class TestSetupApi(SetupTest):
     def test_only_an_administrator_may_use_it(self):
         for role in ("PLM Manager", "PLM Engineer", "PLM Viewer", "PLM Supplier"):
             self.frappe.roles = [role]
-            for call in (self.api.get_setup, self.api.get_next_part_number, self.api.close_setup,
+            for call in (self.api.get_setup, self.api.get_next_part_number, self.api.close_setup, self.api.get_data_sources,
                          lambda: self.api.save_step("finish")):
                 with self.subTest(role), self.assertRaises(self.frappe.PermissionError):
                     call()
@@ -96,13 +125,13 @@ class TestSetupApi(SetupTest):
             found = self.api.get_open_setup()
             return found and (found["open"], found["steps_left"], bool(found["checklist"]))
 
-        self.assertEqual(shown(), (True, 2, True))
+        self.assertEqual(shown(), (True, 4, True))
         self.api.close_setup()  # finished: the list of first things goes on
-        self.assertEqual(shown(), (False, 2, True))
+        self.assertEqual(shown(), (False, 4, True))
         self.api.close_setup(dismiss="1")
         self.assertIsNone(shown())
         self.write(SETTINGS, "setup_closed", 0)  # what clearing the field in PLM Settings does
-        self.assertEqual(shown(), (True, 2, False))
+        self.assertEqual(shown(), (True, 4, False))
 
     def test_a_manager_on_the_admin_page_is_not_offered_it(self):
         self.frappe.roles = ["PLM Manager"]
@@ -116,7 +145,7 @@ class TestChecklist(SetupTest):
     def setUp(self):
         super().setUp()
         self.write(SETTINGS, "setup_closed", 1)
-        self.checks = [check("worker")]
+        self.checks = [check("worker"), check("people")]
         self.frappe.tables["Has Role"] = []
 
     def rows(self):
@@ -153,7 +182,7 @@ class TestChecklist(SetupTest):
         self.assertIsNone(self.api.get_open_setup())
 
     def test_a_failed_site_check_leaves_the_site_open(self):
-        self.checks = [check("worker", "fail")]
+        self.checks[0] = check("worker", "fail")
         self.assertFalse(self.rows()["ready"]["done"])
 
     def test_without_release_sync_there_is_no_sync_item(self):
@@ -163,8 +192,8 @@ class TestChecklist(SetupTest):
 
     def test_an_item_links_only_to_what_the_caller_may_read(self):
         self.assertTrue(all(row["route"] for row in self.rows().values()))
-        self.frappe.denied = {("User", "read")}
-        self.assertEqual([key for key, row in self.rows().items() if not row["route"]], ["team"])
+        self.frappe.denied = {("PLM ECO", "read")}
+        self.assertEqual([key for key, row in self.rows().items() if not row["route"]], ["released"])
 
 
 class TestUsedSites(SetupTest):
@@ -258,8 +287,8 @@ setTimeout(() => console.log(JSON.stringify({calls, toasts, reloads, at: at.valu
         found = self.save(chosen="regulated", typed=True)
         self.assertEqual(found["calls"], [
             ["apply_profile", {"profile": "regulated", "part_number_series": "ACME-.##"}],
-            ["save_step", {"step": "finish"}]])
-        self.assertEqual((found["at"], found["reloads"], found["saving"]), ("finish", ["setup", "next"], ""))
+            ["save_step", {"step": "data"}]])
+        self.assertEqual((found["at"], found["reloads"], found["saving"]), ("data", ["setup", "next"], ""))
         self.assertEqual(found["toasts"], ["Added Design Change. Kept as it was: Quality"])
 
     def test_the_series_is_sent_only_when_it_was_changed(self):
@@ -275,6 +304,130 @@ setTimeout(() => console.log(JSON.stringify({calls, toasts, reloads, at: at.valu
         self.assertEqual((found["at"], found["chosen"], found["typed"], found["series"], found["saving"]),
                          ("", "regulated", True, "ACME-.##", ""))
         self.assertIn("Bad series", found["toasts"][0])
+
+
+class TestDataScripts(unittest.TestCase):
+    def run_script(self, script, answers, confirm=True, own_parts=0, saving=""):
+        """The calls, dialogs and toasts of one button; confirm presses the button of the dialog."""
+        code = """
+const calls = [], dialogs = [], toasts = [], reloads = [];
+const saving = {value: %s}, answers = %s;
+const setup = {reload: () => reloads.push('setup')};
+const sources = {data: {own_parts: %d}, reload: () => reloads.push('sources')};
+const toast = {success: (t) => toasts.push(t), error: (t) => toasts.push('error: ' + t)};
+const call = (m) => { const name = m.split('.').pop(); calls.push(name);
+  return name in answers ? Promise.resolve(answers[name]) : Promise.reject({messages: ['Refused']}); };
+const dialog = {confirm: (d) => { dialogs.push([d.title, d.message]);
+  if (%s) Promise.resolve(d.onConfirm()).catch(() => dialogs.push('stays open')); }};
+%s
+setTimeout(() => console.log(JSON.stringify({calls, dialogs, toasts, reloads, saving: saving.value})), 5);
+""" % (json.dumps(saving), json.dumps(answers), own_parts, json.dumps(confirm), script)
+        done = subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True)
+        return json.loads(done.stdout)
+
+    def test_the_items_are_counted_before_anything_starts(self):
+        plan = {"revisions": 12, "boms": 3, "skipped": 2, "reasons": [{"reason": "No default BOM", "count": 2}]}
+        found = self.run_script(studio_pages.SEE_ITEMS, {"preview": plan, "start": "RUN-1"}, confirm=False)
+        self.assertEqual((found["calls"], found["saving"]), (["preview"], ""))
+        self.assertIn("Parts to add: 12. BOMs to add: 3.", found["dialogs"][0][1])
+        self.assertIn("No default BOM: 2", found["dialogs"][0][1])
+        found = self.run_script(studio_pages.SEE_ITEMS, {"preview": plan, "start": "RUN-1"})
+        self.assertEqual((found["calls"], found["reloads"]), (["preview", "start"], ["sources"]))
+
+    def test_nothing_starts_when_there_is_nothing_to_add(self):
+        plan = {"revisions": 0, "boms": 0, "skipped": 0, "reasons": []}
+        found = self.run_script(studio_pages.SEE_ITEMS, {"preview": plan})
+        self.assertEqual((found["calls"], found["dialogs"][0][0]), (["preview"], "Nothing to bring in"))
+
+    def test_samples_are_loaded_only_after_a_yes(self):
+        made = {"load_sample_data": {"PLM BOM": 2}}
+        found = self.run_script(studio_pages.LOAD_SAMPLES, made, confirm=False, own_parts=7)
+        self.assertEqual(found["calls"], [])
+        self.assertIn("7 of your own parts", found["dialogs"][0][1])
+        found = self.run_script(studio_pages.LOAD_SAMPLES, made)
+        self.assertNotIn("your own parts", found["dialogs"][0][1])
+        self.assertEqual((found["toasts"], found["reloads"], found["saving"]),
+                         (["Sample data loaded"], ["setup", "sources"], ""))
+        found = self.run_script(studio_pages.LOAD_SAMPLES, {})
+        self.assertEqual((found["dialogs"][1], found["saving"]), ("stays open", ""))
+
+    def test_removal_says_what_goes_and_what_stays(self):
+        plan = {"removed": {"PLM BOM": 2, "PLM ECO": 1},
+                "kept": [{"name": "S-A", "reason": "your BOM B-1 uses it"}]}
+        answers = {"preview_removal": plan, "remove_sample_data": {}}
+        found = self.run_script(studio_pages.REMOVE_SAMPLES, answers, confirm=False)
+        self.assertEqual(found["calls"], ["preview_removal"])
+        for text in ("in ERPNext: 3.", "that stay: 1.", "S-A: your BOM B-1 uses it"):
+            self.assertIn(text, found["dialogs"][0][1])
+        found = self.run_script(studio_pages.REMOVE_SAMPLES, answers)
+        self.assertEqual((found["calls"][1:], found["reloads"]), (["remove_sample_data"], ["setup", "sources"]))
+        plan["removed"] = {}
+        found = self.run_script(studio_pages.REMOVE_SAMPLES, answers)
+        self.assertEqual((found["calls"], found["dialogs"][0][0]), (["preview_removal"], "Nothing to remove"))
+
+    def test_a_refusal_is_shown_and_a_second_click_does_nothing(self):
+        for script in (studio_pages.SEE_ITEMS, studio_pages.REMOVE_SAMPLES):
+            found = self.run_script(script, {})
+            self.assertEqual((found["toasts"], found["saving"]), (["error: Refused"], ""))
+            self.assertEqual(self.run_script(script, {}, saving="load")["calls"], [])
+
+
+class TestPeopleScripts(unittest.TestCase):
+    ONE = {"full_name": "A. Rao", "email": "a@example.com", "role": "PLM Engineer", "key": "a@example.com PLM Engineer"}
+
+    def run_script(self, script, rows=(), form=("", "", ""), results=(), fail=False):
+        code = """
+const calls = [], toasts = [], at = {value: ''}, saving = {value: ''}, people = {value: %s};
+const [full_name, email, role] = %s.map((value) => ({value}));
+const setup = {reload: () => {}}, dataItem = {key: 'a@example.com PLM Engineer'};
+const toast = {success: (t) => toasts.push(t), error: (t) => toasts.push('error: ' + t)};
+const call = (m, args) => { calls.push([m.split('.').pop(), args]);
+  return %s ? Promise.reject({messages: ['Refused']}) : Promise.resolve({results: %s}); };
+%s
+setTimeout(() => console.log(JSON.stringify({calls, toasts, at: at.value, saving: saving.value,
+  people: JSON.parse(people.value || '[]'), form: [full_name.value, email.value, role.value]})), 5);
+""" % (json.dumps(json.dumps(list(rows)) if rows else ""), json.dumps(form), json.dumps(fail),
+            json.dumps(results), script)
+        done = subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True)
+        return json.loads(done.stdout)
+
+    def test_a_person_moves_from_the_form_to_the_list(self):
+        found = self.run_script(studio_pages.ADD_PERSON, form=(" A. Rao", "A@Example.com ", "PLM Engineer"))
+        self.assertEqual((found["people"], found["form"], found["calls"]), ([self.ONE], ["", "", ""], []))
+        self.assertEqual(self.run_script(studio_pages.DROP_PERSON, [self.ONE])["people"], [])
+
+    def test_an_incomplete_or_repeated_person_is_refused(self):
+        cases = {("", "b@example.com", "PLM Viewer"): "Enter a name", ("B", "", "PLM Viewer"): "Enter an email address",
+                 ("B", "b@example.com", ""): "Choose what this person does",
+                 ("A", "a@example.com", "PLM Engineer"): "This person is already in the list"}
+        for form, text in cases.items():
+            for script in (studio_pages.ADD_PERSON, studio_pages.INVITE_PEOPLE):
+                with self.subTest(text):
+                    found = self.run_script(script, [self.ONE], form)
+                    self.assertEqual((found["toasts"], found["people"], found["calls"], found["form"]),
+                                     (["error: " + text], [self.ONE], [], list(form)))
+
+    def test_inviting_takes_the_filled_in_form_along_and_moves_on(self):
+        results = [{"status": "created", "invited": True, "reason": ""},
+                   {"status": "added", "invited": False, "reason": ""}]
+        found = self.run_script(studio_pages.INVITE_PEOPLE, [self.ONE], ("B", "b@example.com", "PLM Manager"), results)
+        sent = json.loads(found["calls"][0][1]["people"])
+        self.assertEqual([row["email"] for row in sent], ["a@example.com", "b@example.com"])
+        self.assertEqual((found["at"], found["people"], found["saving"]), ("finish", [], ""))
+        self.assertEqual(found["toasts"], ["2 people are set up. 1 invitation sent by email."])
+
+    def test_a_refused_person_stays_with_the_reason(self):
+        results = [{"status": "failed", "invited": False, "reason": "This user is disabled"}]
+        found = self.run_script(studio_pages.INVITE_PEOPLE, [self.ONE], results=results)
+        self.assertEqual((found["at"], found["people"][0]["reason"], found["toasts"]),
+                         ("", "This user is disabled", ["error: 1 person was not added"]))
+
+    def test_an_error_or_an_empty_list_loses_nothing(self):
+        found = self.run_script(studio_pages.INVITE_PEOPLE, [self.ONE], fail=True)
+        self.assertEqual((found["people"], found["at"], found["saving"], found["toasts"]),
+                         ([self.ONE], "", "", ["error: Refused"]))
+        self.assertEqual(self.run_script(studio_pages.INVITE_PEOPLE)["toasts"],
+                         ["error: Add a person, or skip this step"])
 
 
 if __name__ == "__main__":

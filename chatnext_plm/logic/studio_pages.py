@@ -882,7 +882,7 @@ def _part_crumb(label):
 
 
 # The setup page: the step someone opened here, else the one the server remembers.
-AT_STEP = "(at || setup.data?.step)"
+AT_STEP = "(at || route.query.step || setup.data?.step)"
 # A profile picked here, else the one the site already follows.
 CHOSEN = "(chosen || setup.data?.profiles.find((p) => p.applied)?.key)"
 
@@ -904,7 +904,73 @@ APPLY_PROFILE = (
     "(chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); "
     "chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); %s })"
     ".catch((e) => { saving.value = ''; %s }) }"
-    % (API, _to_step(setup_steps.FINISH), FAILED))
+    % (API, _to_step(setup_steps.DATA), FAILED))
+# Setup actions that take a while: saving names the one that is running, and a second click does nothing.
+SAVED = "saving.value = ''; setup.reload(); sources.reload()"
+NOT_SAVED = ".catch((e) => { saving.value = ''; %s })" % FAILED
+ADOPT = "chatnext_plm.integration.adoption_run."
+SEE_ITEMS = (
+    "if (!saving.value) { saving.value = 'adopt'; call('%spreview').then((plan) => { saving.value = ''; "
+    "const why = plan.reasons.map((r) => r.reason + ': ' + r.count).join('. '); "
+    "const skipped = plan.skipped ? ' Skipped: ' + plan.skipped + '. ' + why + '.' : ''; "
+    "if (!plan.revisions && !plan.boms) { "
+    "dialog.confirm({title: 'Nothing to bring in', message: 'PLM has no Item to add.' + skipped, "
+    "confirmLabel: 'OK', onConfirm: () => {}}) } "
+    "else dialog.confirm({title: 'Create parts from the ERPNext Items?', "
+    "message: 'Parts to add: ' + plan.revisions + '. BOMs to add: ' + plan.boms + "
+    "'. This runs in the background.' + skipped, "
+    "confirmLabel: 'Create them', onConfirm: () => call('%sstart')"
+    ".then(() => { toast.success('Started in the background'); sources.reload() }) }) })%s }"
+    % (ADOPT, ADOPT, NOT_SAVED))
+LOAD_SAMPLES = (
+    "dialog.confirm({title: 'Load sample data?', message: "
+    "(sources.data?.own_parts ? 'This site already has ' + sources.data.own_parts + ' of your own parts. ' : '') + "
+    "'It adds sample parts, BOMs, documents and changes. Released samples also go to ERPNext. "
+    "You can remove them later.', confirmLabel: 'Load samples', "
+    "onConfirm: () => { saving.value = 'load'; return call('%ssamples.load_sample_data').then((made) => { "
+    "toast.success(Object.values(made).some(Boolean) ? 'Sample data loaded' : 'All sample data is already there'); "
+    "%s }).catch((e) => { saving.value = ''; throw e }) }})" % (API, SAVED))
+REMOVE_SAMPLES = (
+    "if (!saving.value) { saving.value = 'remove'; call('%ssamples.preview_removal').then((plan) => { "
+    "saving.value = ''; const kept = plan.kept.slice(0, 3).map((k) => k.name + ': ' + k.reason).join('. '); "
+    "const stays = plan.kept.length ? ' Records that stay: ' + plan.kept.length + '. ' + kept + "
+    "(plan.kept.length > 3 ? ', and more.' : '.') : ''; "
+    "const gone = Object.values(plan.removed).reduce((a, b) => a + b, 0); "
+    "if (!gone) { dialog.confirm({title: 'Nothing to remove', message: 'No sample can go now.' + stays, "
+    "confirmLabel: 'OK', onConfirm: () => {}}) } "
+    "else dialog.confirm({title: 'Delete the sample data?', "
+    "message: 'Records to delete, also in ERPNext: ' + gone + '. This cannot be undone.' + stays, "
+    "confirmLabel: 'Delete samples', onConfirm: () => call('%ssamples.remove_sample_data')"
+    ".then(() => { toast.success('Sample data removed'); %s }) }) })%s }"
+    % (API, API, SAVED, NOT_SAVED))
+# people is the JSON of the rows to invite. TAKE_PERSON moves the form into it and says whether it could.
+TAKE_PERSON = (
+    "const rows = JSON.parse(people.value || '[]'); const take = () => { "
+    "const row = {full_name: full_name.value.trim(), email: email.value.trim().toLowerCase(), role: role.value}; "
+    "const missing = !row.full_name ? 'Enter a name' : !row.email ? 'Enter an email address' : "
+    "!row.role ? 'Choose what this person does' : ''; "
+    "if (missing) { toast.error(missing); return false } "
+    "if (rows.some((r) => r.email === row.email && r.role === row.role)) "
+    "{ toast.error('This person is already in the list'); return false } "
+    "rows.push({...row, key: row.email + ' ' + row.role}); people.value = JSON.stringify(rows); "
+    "full_name.value = ''; email.value = ''; role.value = ''; return true }; ")
+ADD_PERSON = "if (!saving.value) { %stake() }" % TAKE_PERSON
+DROP_PERSON = ("people.value = JSON.stringify(JSON.parse(people.value || '[]')"
+               ".filter((r) => r.key !== dataItem.key))")
+INVITE_PEOPLE = (
+    "if (!saving.value) { %sconst typed_in = full_name.value.trim() || email.value.trim(); "
+    "if (!rows.length && !typed_in) { toast.error('Add a person, or skip this step') } "
+    "else if (!typed_in || take()) { saving.value = 'invite'; "
+    "call('%sinvites.invite_people', {people: JSON.stringify(rows)}).then((r) => { saving.value = ''; "
+    "const left = rows.map((row, i) => ({...row, reason: r.results[i].reason, status: r.results[i].status}))"
+    ".filter((row) => row.status === 'failed'); const mailed = r.results.filter((x) => x.invited).length; "
+    "const done = rows.length - left.length; people.value = JSON.stringify(left); setup.reload(); "
+    "if (done) toast.success((done === 1 ? '1 person is' : done + ' people are') + ' set up. ' + "
+    "(mailed ? mailed + (mailed === 1 ? ' invitation' : ' invitations') + ' sent by email.' : "
+    "'No email was sent.')); "
+    "if (left.length) toast.error(left.length === 1 ? '1 person was not added' : "
+    "left.length + ' people were not added'); else { %s } })%s } }"
+    % (TAKE_PERSON, API, _to_step(setup_steps.FINISH), NOT_SAVED))
 FINISH_SETUP = ("call('%ssetup.close_setup').then(() => window.location.assign('/%s/admin'))"
                 ".catch((e) => %s)" % (API, APP, FAILED))
 
@@ -1383,8 +1449,13 @@ class _Page:
 
         return crumbs, [
             self.button("Next: choose a setup", "solid", _to_step(setup_steps.PROFILE), **at(setup_steps.SITE)),
-            self.button("Skip this step", "subtle", _to_step(setup_steps.FINISH), **at(setup_steps.PROFILE)),
+            self.button("Skip this step", "subtle", "if (%s === '%s') { %s } else { %s }" % (
+                AT_STEP, setup_steps.PROFILE, _to_step(setup_steps.DATA), _to_step(setup_steps.FINISH)),
+                visibilityCondition="['%s', '%s'].includes(%s)" % (setup_steps.PROFILE, setup_steps.PEOPLE, AT_STEP)),
             self.button("Save and continue", "solid", APPLY_PROFILE, **at(setup_steps.PROFILE)),
+            self.button("Next: invite people", "solid", _to_step(setup_steps.PEOPLE), **at(setup_steps.DATA)),
+            self.button("Invite and continue", "solid", INVITE_PEOPLE, visibilityCondition=(
+                "%s === '%s' && invite.data?.may_invite" % (AT_STEP, setup_steps.PEOPLE))),
             self.button("Finish setup", "solid", FINISH_SETUP, **at(setup_steps.FINISH))]
 
     def setup_body(self):
@@ -1396,6 +1467,7 @@ class _Page:
                              visibilityCondition="setup.loading && !setup.fetched")
         return [*self.form_errors("setup", "Could not load the setup."), loading, self.setup_steps(),
                 step(setup_steps.SITE, self.setup_site()), step(setup_steps.PROFILE, self.setup_profile()),
+                step(setup_steps.DATA, self.setup_data()), step(setup_steps.PEOPLE, self.setup_people()),
                 step(setup_steps.FINISH, self.setup_finish())]
 
     def setup_site(self):
@@ -1449,6 +1521,90 @@ class _Page:
         return [self.box([heading("How do you approve changes?"), own,
                           self.repeater("setup.data?.profiles", "key", card)]),
                 self.box([heading("Part numbers"), series, number, used_up, wrong], maxWidth="576px")]
+
+    def setup_data(self):
+        def busy(button, name, condition=None):
+            button["componentProps"]["loading"] = "{{ saving === '%s' }}" % name
+            if condition:
+                button["visibilityCondition"] = condition
+            return button
+
+        def source(title, notes, *buttons):
+            words = self.box([self.text(title, styles={"fontWeight": "500"}), *notes],
+                             gap="4px", flex="1 1 240px", minWidth="0px")
+            actions = self.box(list(buttons), direction="row", flexWrap="wrap", width="auto")
+            return self.box([words, actions], direction="row", gap="12px", flexWrap="wrap", alignItems="center",
+                            padding="12px", borderWidth="1px", borderStyle="solid", borderRadius="12px",
+                            borderColor="var(--outline-gray-1)")
+
+        def note(text, condition=None, color=MUTED):
+            return self.text(text, "text-sm", color, **({"visibilityCondition": condition} if condition else {}))
+
+        run = "sources.data?.run"
+        active = "['Queued', 'Running'].includes(%s?.status)" % run
+        items = source(
+            "Use the Items in ERPNext",
+            [note("{{ sources.data?.items ? 'ERPNext has ' + sources.data.items + ' active Items. "
+                  "You see how many become parts before anything changes.' : 'ERPNext has no active Item yet.' }}"),
+             note("To choose Item Groups, use Adopt ERPNext Items in PLM Settings.", "sources.data?.items"),
+             note("{{ %s ? 'Creating parts in the background: ' + Math.round(%s.progress || 0) + '% done.' : "
+                  "'Latest run, parts added: ' + %s?.parts_adopted + ', BOMs added: ' + %s?.boms_adopted + '.' }}"
+                  .replace("%s", active, 1).replace("%s", run), run + " && %s?.status !== 'Stopped'" % run),
+             note("The latest run stopped. {{ %s?.message || '' }}" % run,
+                  "%s?.status === 'Stopped'" % run, "var(--ink-red-5)")],
+            self.button("Refresh", "ghost", "sources.reload(); setup.reload()", visibilityCondition=active),
+            self.button("Open the run", "ghost",
+                        "window.location.assign('/desk/plm-adoption-run/' + sources.data.run.name)",
+                        visibilityCondition=run),
+            busy(self.button("See what is added", "subtle", SEE_ITEMS), "adopt",
+                 "sources.data?.items"))
+        loaded = "sources.data?.sample_records"
+        samples = source(
+            "Load sample data",
+            [note("Made-up parts, BOMs, documents and changes to try PLM on. You can remove them later."),
+             note("Sample records on this site: {{ %s }}." % loaded, loaded)],
+            busy(self.button("Remove samples", "ghost", REMOVE_SAMPLES), "remove", loaded),
+            busy(self.button("Load samples", "subtle", LOAD_SAMPLES), "load",
+                 "sources.data && !%s" % loaded))
+        empty = source(
+            "Start empty", [note("Engineers create the parts themselves.")],
+            self.button("Start empty", "subtle", _to_step(setup_steps.PEOPLE)))
+        return [self.load_error("sources", "Could not load what is on this site."),
+                self.box([items, samples, empty])]
+
+    def setup_people(self):
+        may = "invite.data?.may_invite"
+        rows = "JSON.parse(people || '[]')"
+        warning = self.repeater("invite.data?.warnings", "kind", self.block(
+            "Alert", {"title": "{{ dataItem.text.split('. ')[0] }}", "theme": "amber",
+                      "description": "{{ dataItem.text.split('. ').slice(1).join('. ') }}"}, {"width": "100%"}),
+            visibilityCondition="invite.data?.warnings?.length")
+        ask = self.alert("Only a System Manager can invite people. Ask {{ invite.data?.ask?.join(', ') "
+                         "|| 'the person who manages this site' }}.", None, "!%s" % may)
+        no_mail = self.alert("No invitation is sent, because this site has no outgoing email. The users are "
+                             "created, and you set their passwords in the user list.", None,
+                             "%s && !invite.data.mail_ready" % may)
+        chosen = dict(_table(
+            "people", "", rows,
+            [("Person", "20rem", [_cell("strong", "{{ dataItem.full_name }}"),
+                                  _cell("text", "{{ dataItem.email }}"),
+                                  _cell("text", "Not added: {{ dataItem.reason }}", condition="dataItem.reason")]),
+             ("Role", "12rem", [_cell("text", "{{ dataItem.role }}")]),
+             ("Action", "6rem", [_cell("link", "Remove", DROP_PERSON)])],
+            "Nobody added yet"), key="key")
+        add = self.button("Add a person", "subtle", ADD_PERSON)
+        add["componentProps"]["iconLeft"] = "lucide-plus"
+        form = self.box([
+            self.field("TextInput", "full_name", label="Name", size="lg"),
+            self.field("TextInput", "email", label="Email", size="lg", type="email"),
+            self.field("Select", "role", label="What they do", placeholder="Choose a role",
+                       options="{{ (invite.data?.roles || []).map((r) => "
+                               "({ label: r.label + ': ' + r.description, value: r.role })) }}"),
+            self.button_row(add)],
+            gap="16px", maxWidth="576px", extra={"visibilityCondition": may})
+        return [self.load_error("invite", "Could not load the roles."),
+                self.box([warning, ask, no_mail], extra={"visibilityCondition": "invite.fetched && invite.data"}),
+                self.table(chosen), form]
 
     def setup_finish(self):
         steps = dict(_table(
@@ -2848,8 +3004,11 @@ def _setup_record():
     return _record(
         "Setup", "plm-setup", "/setup", page.shell("admin", "Setup", page.setup_body(), actions, crumbs),
         {"setup": ("setup.get_setup", None),
-         "next": ("setup.get_next_part_number", {"series": "{{ series }}"})},
-        [(name, "String", "") for name in ("at", "chosen", "series", "saving")] + [("typed", "Boolean", "false")])
+         "next": ("setup.get_next_part_number", {"series": "{{ series }}"}),
+         "sources": ("setup.get_data_sources", None),
+         "invite": ("invites.get_invite_options", {"people": "{{ people }}"})},
+        [(name, "String", "") for name in ("at", "chosen", "series", "saving", "people", "full_name", "email",
+                                           "role")] + [("typed", "Boolean", "false")])
 
 
 def _manager_record(key, spec):
@@ -2950,7 +3109,7 @@ def _page_script(record):
     """The script of a page that asks in a dialog or searches; None for other pages."""
     asks = "dialog.confirm(" in _render(record)
     searches = [r["resource_name"] for r in record.get("resources", ())
-                if re.search(r"\{\{ (search|series) \}\}", r.get("params") or "")]
+                if re.search(r"\{\{ (search|series|people) \}\}", r.get("params") or "")]
     if not asks and not searches:
         return None
     lines = ["// Copyright (c) 2026, Hybrowlabs and contributors",

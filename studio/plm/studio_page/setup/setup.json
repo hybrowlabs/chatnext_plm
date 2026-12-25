@@ -18,7 +18,7 @@
      },
      "children": [
       {
-       "componentId": "SidebarHeader-98",
+       "componentId": "SidebarHeader-169",
        "componentName": "SidebarHeader",
        "componentProps": {
         "menuItems": "{{ [{ label: 'Sign out', icon: 'lucide-log-out', onClick: () => call('logout').then(() => window.location.assign('/login')) }] }}",
@@ -46,14 +46,14 @@
               "height": "16px",
               "width": "16px"
              },
-             "componentId": "Icon-96",
+             "componentId": "Icon-167",
              "componentName": "Icon",
              "componentProps": {
               "icon": "lucide-layers"
              }
             }
            ],
-           "componentId": "div-97",
+           "componentId": "div-168",
            "componentName": "div",
            "originalElement": "div"
           }
@@ -83,7 +83,7 @@
            "script": "window.location.assign(nav.data?.find((i) => i.key === 'plm-item-revision').route)"
           }
          },
-         "componentId": "SidebarItem-104",
+         "componentId": "SidebarItem-175",
          "componentName": "SidebarItem",
          "componentProps": {
           "icon": "lucide-search",
@@ -99,7 +99,7 @@
            "script": "window.location.assign('/plm/notifications')"
           }
          },
-         "componentId": "SidebarItem-106",
+         "componentId": "SidebarItem-177",
          "componentName": "SidebarItem",
          "componentProps": {
           "active": false,
@@ -134,7 +134,7 @@
                "baseStyles": {
                 "color": "var(--ink-gray-5)"
                },
-               "componentId": "TextBlock-99",
+               "componentId": "TextBlock-170",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-base",
@@ -142,7 +142,7 @@
                }
               }
              ],
-             "componentId": "SidebarLabel-100",
+             "componentId": "SidebarLabel-171",
              "componentName": "SidebarLabel",
              "visibilityCondition": "dataItem.heading"
             },
@@ -154,7 +154,7 @@
                "script": "window.location.assign(dataItem.route)"
               }
              },
-             "componentId": "SidebarItem-101",
+             "componentId": "SidebarItem-172",
              "componentName": "SidebarItem",
              "componentProps": {
               "active": "{{ dataItem.key === 'admin' }}",
@@ -164,12 +164,12 @@
              }
             }
            ],
-           "componentId": "div-102",
+           "componentId": "div-173",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "Repeater-103",
+         "componentId": "Repeater-174",
          "componentName": "Repeater",
          "componentProps": {
           "data": "{{ (nav.data || []).filter((i) => !i.tab_only) || [] }}",
@@ -181,7 +181,7 @@
          "baseStyles": {
           "color": "var(--ink-red-5)"
          },
-         "componentId": "TextBlock-105",
+         "componentId": "TextBlock-176",
          "componentName": "TextBlock",
          "componentProps": {
           "fontSize": "text-sm",
@@ -190,7 +190,7 @@
          "visibilityCondition": "nav.error"
         }
        ],
-       "componentId": "div-107",
+       "componentId": "div-178",
        "componentName": "div",
        "originalElement": "div"
       },
@@ -212,7 +212,7 @@
            "script": "call('logout').then(() => window.location.assign('/login'))"
           }
          },
-         "componentId": "SidebarItem-108",
+         "componentId": "SidebarItem-179",
          "componentName": "SidebarItem",
          "componentProps": {
           "icon": "lucide-log-out",
@@ -220,11 +220,11 @@
          }
         },
         {
-         "componentId": "SidebarCollapseToggle-109",
+         "componentId": "SidebarCollapseToggle-180",
          "componentName": "SidebarCollapseToggle"
         }
        ],
-       "componentId": "div-110",
+       "componentId": "div-181",
        "componentName": "div",
        "originalElement": "div"
       }
@@ -232,7 +232,7 @@
      "classes": [
       "[&_.truncate]:!leading-snug"
      ],
-     "componentId": "Sidebar-111",
+     "componentId": "Sidebar-182",
      "componentName": "Sidebar",
      "componentProps": {
       "width": "220px"
@@ -300,7 +300,7 @@
                 "height": "20px",
                 "width": "20px"
                },
-               "componentId": "Icon-112",
+               "componentId": "Icon-183",
                "componentName": "Icon",
                "componentProps": {
                 "icon": "{{ dataItem.icon }}"
@@ -318,7 +318,7 @@
                 "textAlign": "center",
                 "top": "-6px"
                },
-               "componentId": "TextBlock-115",
+               "componentId": "TextBlock-186",
                "componentName": "TextBlock",
                "componentProps": {
                 "fontSize": "text-xs",
@@ -327,7 +327,7 @@
                "visibilityCondition": "counts.data?.[dataItem.key]"
               }
              ],
-             "componentId": "div-116",
+             "componentId": "div-187",
              "componentName": "div",
              "originalElement": "div"
             },
@@ -336,7 +336,7 @@
               "color": "{{ dataItem.key === 'admin' || dataItem.covers?.includes('admin') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
               "whiteSpace": "nowrap"
              },
-             "componentId": "TextBlock-113",
+             "componentId": "TextBlock-184",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-xs",
@@ -344,7 +344,7 @@
              }
             }
            ],
-           "componentId": "div-117",
+           "componentId": "div-188",
            "componentName": "div",
            "originalElement": "div"
           }
@@ -356,7 +356,7 @@
            "script": "window.location.assign(dataItem.route)"
           }
          },
-         "componentId": "Button-114",
+         "componentId": "Button-185",
          "componentName": "Button",
          "componentProps": {
           "label": "{{ dataItem.label }}",
@@ -365,7 +365,7 @@
          }
         }
        ],
-       "componentId": "Repeater-118",
+       "componentId": "Repeater-189",
        "componentName": "Repeater",
        "componentProps": {
         "data": "{{ (nav.data || []).filter((i) => !i.no_tab) || [] }}",
@@ -373,7 +373,7 @@
        }
       }
      ],
-     "componentId": "div-119",
+     "componentId": "div-190",
      "componentName": "div",
      "mobileStyles": {
       "bottom": "0px",
@@ -421,7 +421,7 @@
          "componentId": "Breadcrumbs-1",
          "componentName": "Breadcrumbs",
          "componentProps": {
-          "items": "{{ [{ label: 'Admin', route: '/admin' }, { label: ({ site: 'Check the site', profile: 'Choose a setup', finish: 'Finish' })[(at || setup.data?.step)] || 'Setup', route: '/setup' }] }}"
+          "items": "{{ [{ label: 'Admin', route: '/admin' }, { label: ({ site: 'Check the site', profile: 'Choose a setup', data: 'Bring in data', people: 'Invite people', finish: 'Finish' })[(at || route.query.step || setup.data?.step)] || 'Setup', route: '/setup' }] }}"
          }
         },
         {
@@ -451,14 +451,14 @@
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "(at || setup.data?.step) === 'site'"
+           "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'site'"
           },
           {
            "componentEvents": {
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+             "script": "if ((at || route.query.step || setup.data?.step) === 'profile') { at.value = 'data'; call('chatnext_plm.api.setup.save_step', {step: 'data'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } else { at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
             }
            },
            "componentId": "Button-3",
@@ -468,14 +468,14 @@
             "size": "md",
             "variant": "subtle"
            },
-           "visibilityCondition": "(at || setup.data?.step) === 'profile'"
+           "visibilityCondition": "['profile', 'people'].includes((at || route.query.step || setup.data?.step))"
           },
           {
            "componentEvents": {
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; if (!key) { toast.error('Choose a setup, or skip this step') } else if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.profiles.apply_profile', {profile: key, part_number_series: typed.value ? series.value : null}).then((r) => { saving.value = ''; toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + (chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
+             "script": "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; if (!key) { toast.error('Choose a setup, or skip this step') } else if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.profiles.apply_profile', {profile: key, part_number_series: typed.value ? series.value : null}).then((r) => { saving.value = ''; toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + (chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); at.value = 'data'; call('chatnext_plm.api.setup.save_step', {step: 'data'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
             }
            },
            "componentId": "Button-4",
@@ -485,7 +485,41 @@
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "(at || setup.data?.step) === 'profile'"
+           "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'profile'"
+          },
+          {
+           "componentEvents": {
+            "click": {
+             "action": "Run Script",
+             "event": "click",
+             "script": "at.value = 'people'; call('chatnext_plm.api.setup.save_step', {step: 'people'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+            }
+           },
+           "componentId": "Button-5",
+           "componentName": "Button",
+           "componentProps": {
+            "label": "Next: invite people",
+            "size": "md",
+            "variant": "solid"
+           },
+           "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'data'"
+          },
+          {
+           "componentEvents": {
+            "click": {
+             "action": "Run Script",
+             "event": "click",
+             "script": "if (!saving.value) { const rows = JSON.parse(people.value || '[]'); const take = () => { const row = {full_name: full_name.value.trim(), email: email.value.trim().toLowerCase(), role: role.value}; const missing = !row.full_name ? 'Enter a name' : !row.email ? 'Enter an email address' : !row.role ? 'Choose what this person does' : ''; if (missing) { toast.error(missing); return false } if (rows.some((r) => r.email === row.email && r.role === row.role)) { toast.error('This person is already in the list'); return false } rows.push({...row, key: row.email + ' ' + row.role}); people.value = JSON.stringify(rows); full_name.value = ''; email.value = ''; role.value = ''; return true }; const typed_in = full_name.value.trim() || email.value.trim(); if (!rows.length && !typed_in) { toast.error('Add a person, or skip this step') } else if (!typed_in || take()) { saving.value = 'invite'; call('chatnext_plm.api.invites.invite_people', {people: JSON.stringify(rows)}).then((r) => { saving.value = ''; const left = rows.map((row, i) => ({...row, reason: r.results[i].reason, status: r.results[i].status})).filter((row) => row.status === 'failed'); const mailed = r.results.filter((x) => x.invited).length; const done = rows.length - left.length; people.value = JSON.stringify(left); setup.reload(); if (done) toast.success((done === 1 ? '1 person is' : done + ' people are') + ' set up. ' + (mailed ? mailed + (mailed === 1 ? ' invitation' : ' invitations') + ' sent by email.' : 'No email was sent.')); if (left.length) toast.error(left.length === 1 ? '1 person was not added' : left.length + ' people were not added'); else { at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) } }"
+            }
+           },
+           "componentId": "Button-6",
+           "componentName": "Button",
+           "componentProps": {
+            "label": "Invite and continue",
+            "size": "md",
+            "variant": "solid"
+           },
+           "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'people' && invite.data?.may_invite"
           },
           {
            "componentEvents": {
@@ -495,17 +529,17 @@
              "script": "call('chatnext_plm.api.setup.close_setup').then(() => window.location.assign('/plm/admin')).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
             }
            },
-           "componentId": "Button-5",
+           "componentId": "Button-7",
            "componentName": "Button",
            "componentProps": {
             "label": "Finish setup",
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "(at || setup.data?.step) === 'finish'"
+           "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'finish'"
           }
          ],
-         "componentId": "div-77",
+         "componentId": "div-146",
          "componentName": "div",
          "mobileStyles": {
           "display": "none"
@@ -531,7 +565,7 @@
            "blockName": "more",
            "children": [
             {
-             "componentId": "Popover-81",
+             "componentId": "Popover-150",
              "componentName": "Popover",
              "componentProps": {
               "align": "end",
@@ -564,20 +598,20 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                     "script": "if ((at || route.query.step || setup.data?.step) === 'profile') { at.value = 'data'; call('chatnext_plm.api.setup.save_step', {step: 'data'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } else { at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
                     }
                    },
-                   "componentId": "Button-78",
+                   "componentId": "Button-147",
                    "componentName": "Button",
                    "componentProps": {
                     "label": "Skip this step",
                     "size": "md",
                     "variant": "subtle"
                    },
-                   "visibilityCondition": "(at || setup.data?.step) === 'profile'"
+                   "visibilityCondition": "['profile', 'people'].includes((at || route.query.step || setup.data?.step))"
                   }
                  ],
-                 "componentId": "div-80",
+                 "componentId": "div-149",
                  "componentName": "div",
                  "originalElement": "div"
                 }
@@ -587,7 +621,7 @@
               "trigger": {
                "slotContent": [
                 {
-                 "componentId": "Button-79",
+                 "componentId": "Button-148",
                  "componentName": "Button",
                  "componentProps": {
                   "icon": "lucide-ellipsis",
@@ -601,13 +635,13 @@
              }
             }
            ],
-           "componentId": "div-82",
+           "componentId": "div-151",
            "componentName": "div",
            "mobileStyles": {
             "display": "flex"
            },
            "originalElement": "div",
-           "visibilityCondition": "((at || setup.data?.step) === 'profile')"
+           "visibilityCondition": "(['profile', 'people'].includes((at || route.query.step || setup.data?.step)))"
           },
           {
            "baseStyles": {
@@ -619,7 +653,7 @@
            "blockName": "account",
            "children": [
             {
-             "componentId": "Popover-87",
+             "componentId": "Popover-156",
              "componentName": "Popover",
              "componentProps": {
               "align": "end",
@@ -654,7 +688,7 @@
                      "script": "window.location.assign('/plm/notifications')"
                     }
                    },
-                   "componentId": "Button-84",
+                   "componentId": "Button-153",
                    "componentName": "Button",
                    "componentProps": {
                     "label": "{{ 'Notifications' + (counts.data?.notifications ? ' (' + (counts.data?.notifications > 99 ? '99+' : String(counts.data?.notifications || '')) + ')' : '') }}",
@@ -674,7 +708,7 @@
                      "script": "call('logout').then(() => window.location.assign('/login'))"
                     }
                    },
-                   "componentId": "Button-85",
+                   "componentId": "Button-154",
                    "componentName": "Button",
                    "componentProps": {
                     "label": "Sign out",
@@ -683,7 +717,7 @@
                    }
                   }
                  ],
-                 "componentId": "div-86",
+                 "componentId": "div-155",
                  "componentName": "div",
                  "originalElement": "div"
                 }
@@ -696,7 +730,7 @@
                  "baseStyles": {
                   "borderRadius": "999px"
                  },
-                 "componentId": "Button-83",
+                 "componentId": "Button-152",
                  "componentName": "Button",
                  "componentProps": {
                   "ariaLabel": "Account",
@@ -711,7 +745,7 @@
              }
             }
            ],
-           "componentId": "div-88",
+           "componentId": "div-157",
            "componentName": "div",
            "mobileStyles": {
             "display": "flex"
@@ -719,7 +753,7 @@
            "originalElement": "div"
           }
          ],
-         "componentId": "div-89",
+         "componentId": "div-158",
          "componentName": "div",
          "mobileStyles": {
           "margin": "0 0 0 auto"
@@ -727,7 +761,7 @@
          "originalElement": "div"
         }
        ],
-       "componentId": "header-90",
+       "componentId": "header-159",
        "componentName": "header",
        "mobileStyles": {
         "padding": "8px 12px"
@@ -749,7 +783,7 @@
          "baseStyles": {
           "width": "100%"
          },
-         "componentId": "Alert-10",
+         "componentId": "Alert-12",
          "componentName": "Alert",
          "componentProps": {
           "description": "Ask your administrator if you need it.",
@@ -767,7 +801,7 @@
                "script": "window.location.assign('/')"
               }
              },
-             "componentId": "Button-7",
+             "componentId": "Button-9",
              "componentName": "Button",
              "componentProps": {
               "label": "Go to my home page",
@@ -785,7 +819,7 @@
          "baseStyles": {
           "width": "100%"
          },
-         "componentId": "Alert-9",
+         "componentId": "Alert-11",
          "componentName": "Alert",
          "componentProps": {
           "theme": "red",
@@ -802,7 +836,7 @@
                "script": "setup.reload()"
               }
              },
-             "componentId": "Button-8",
+             "componentId": "Button-10",
              "componentName": "Button",
              "componentProps": {
               "label": "Try again",
@@ -822,7 +856,7 @@
           "height": "16px",
           "width": "16px"
          },
-         "componentId": "Spinner-6",
+         "componentId": "Spinner-8",
          "componentName": "Spinner",
          "visibilityCondition": "setup.loading && !setup.fetched"
         },
@@ -846,7 +880,7 @@
            "children": [
             {
              "baseStyles": {
-              "borderColor": "{{ (at || setup.data?.step) === 'site' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'site' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -856,18 +890,18 @@
                "script": "at.value = 'site'; call('chatnext_plm.api.setup.save_step', {step: 'site'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
-             "componentId": "Button-11",
+             "componentId": "Button-13",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || setup.data?.step) === 'site') ? 'lucide-check' : '' }}",
-              "label": "{{ '1 ' + ((at || setup.data?.step) === 'site', 'Check the site') }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || route.query.step || setup.data?.step) === 'site') ? 'lucide-check' : '' }}",
+              "label": "{{ '1 ' + ((at || route.query.step || setup.data?.step) === 'site', 'Check the site') }}",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || setup.data?.step) === 'site') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || route.query.step || setup.data?.step) === 'site') ? 'subtle' : 'outline' }}"
              }
             },
             {
              "baseStyles": {
-              "borderColor": "{{ (at || setup.data?.step) === 'profile' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'profile' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -877,18 +911,60 @@
                "script": "at.value = 'profile'; call('chatnext_plm.api.setup.save_step', {step: 'profile'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
-             "componentId": "Button-12",
+             "componentId": "Button-14",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || setup.data?.step) === 'profile') ? 'lucide-check' : '' }}",
-              "label": "{{ '2 ' + ((at || setup.data?.step) === 'profile', 'Choose a setup') }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || route.query.step || setup.data?.step) === 'profile') ? 'lucide-check' : '' }}",
+              "label": "{{ '2 ' + ((at || route.query.step || setup.data?.step) === 'profile', 'Choose a setup') }}",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || setup.data?.step) === 'profile') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || route.query.step || setup.data?.step) === 'profile') ? 'subtle' : 'outline' }}"
              }
             },
             {
              "baseStyles": {
-              "borderColor": "{{ (at || setup.data?.step) === 'finish' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'data' ? 'var(--ink-gray-9)' : '' }}",
+              "borderRadius": "999px"
+             },
+             "componentEvents": {
+              "click": {
+               "action": "Run Script",
+               "event": "click",
+               "script": "at.value = 'data'; call('chatnext_plm.api.setup.save_step', {step: 'data'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+              }
+             },
+             "componentId": "Button-15",
+             "componentName": "Button",
+             "componentProps": {
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'data')?.done && !((at || route.query.step || setup.data?.step) === 'data') ? 'lucide-check' : '' }}",
+              "label": "{{ '3 ' + ((at || route.query.step || setup.data?.step) === 'data', 'Bring in data') }}",
+              "size": "sm",
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'data')?.done && !((at || route.query.step || setup.data?.step) === 'data') ? 'subtle' : 'outline' }}"
+             }
+            },
+            {
+             "baseStyles": {
+              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'people' ? 'var(--ink-gray-9)' : '' }}",
+              "borderRadius": "999px"
+             },
+             "componentEvents": {
+              "click": {
+               "action": "Run Script",
+               "event": "click",
+               "script": "at.value = 'people'; call('chatnext_plm.api.setup.save_step', {step: 'people'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+              }
+             },
+             "componentId": "Button-16",
+             "componentName": "Button",
+             "componentProps": {
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'people')?.done && !((at || route.query.step || setup.data?.step) === 'people') ? 'lucide-check' : '' }}",
+              "label": "{{ '4 ' + ((at || route.query.step || setup.data?.step) === 'people', 'Invite people') }}",
+              "size": "sm",
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'people')?.done && !((at || route.query.step || setup.data?.step) === 'people') ? 'subtle' : 'outline' }}"
+             }
+            },
+            {
+             "baseStyles": {
+              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'finish' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -898,17 +974,17 @@
                "script": "at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
-             "componentId": "Button-13",
+             "componentId": "Button-17",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || setup.data?.step) === 'finish') ? 'lucide-check' : '' }}",
-              "label": "{{ '3 ' + ((at || setup.data?.step) === 'finish', 'Finish') }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || route.query.step || setup.data?.step) === 'finish') ? 'lucide-check' : '' }}",
+              "label": "{{ '5 ' + ((at || route.query.step || setup.data?.step) === 'finish', 'Finish') }}",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || setup.data?.step) === 'finish') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || route.query.step || setup.data?.step) === 'finish') ? 'subtle' : 'outline' }}"
              }
             }
            ],
-           "componentId": "div-14",
+           "componentId": "div-18",
            "componentName": "div",
            "mobileStyles": {
             "display": "none"
@@ -926,7 +1002,7 @@
            "children": [
             {
              "baseStyles": {
-              "borderColor": "{{ (at || setup.data?.step) === 'site' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'site' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -936,18 +1012,18 @@
                "script": "at.value = 'site'; call('chatnext_plm.api.setup.save_step', {step: 'site'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
-             "componentId": "Button-15",
+             "componentId": "Button-19",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || setup.data?.step) === 'site') ? 'lucide-check' : '' }}",
-              "label": "{{ '1' + ((at || setup.data?.step) === 'site' ? ' Check the site' : '') }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || route.query.step || setup.data?.step) === 'site') ? 'lucide-check' : '' }}",
+              "label": "{{ '1' + ((at || route.query.step || setup.data?.step) === 'site' ? ' Check the site' : '') }}",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || setup.data?.step) === 'site') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || route.query.step || setup.data?.step) === 'site') ? 'subtle' : 'outline' }}"
              }
             },
             {
              "baseStyles": {
-              "borderColor": "{{ (at || setup.data?.step) === 'profile' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'profile' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -957,18 +1033,60 @@
                "script": "at.value = 'profile'; call('chatnext_plm.api.setup.save_step', {step: 'profile'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
-             "componentId": "Button-16",
+             "componentId": "Button-20",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || setup.data?.step) === 'profile') ? 'lucide-check' : '' }}",
-              "label": "{{ '2' + ((at || setup.data?.step) === 'profile' ? ' Choose a setup' : '') }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || route.query.step || setup.data?.step) === 'profile') ? 'lucide-check' : '' }}",
+              "label": "{{ '2' + ((at || route.query.step || setup.data?.step) === 'profile' ? ' Choose a setup' : '') }}",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || setup.data?.step) === 'profile') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || route.query.step || setup.data?.step) === 'profile') ? 'subtle' : 'outline' }}"
              }
             },
             {
              "baseStyles": {
-              "borderColor": "{{ (at || setup.data?.step) === 'finish' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'data' ? 'var(--ink-gray-9)' : '' }}",
+              "borderRadius": "999px"
+             },
+             "componentEvents": {
+              "click": {
+               "action": "Run Script",
+               "event": "click",
+               "script": "at.value = 'data'; call('chatnext_plm.api.setup.save_step', {step: 'data'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+              }
+             },
+             "componentId": "Button-21",
+             "componentName": "Button",
+             "componentProps": {
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'data')?.done && !((at || route.query.step || setup.data?.step) === 'data') ? 'lucide-check' : '' }}",
+              "label": "{{ '3' + ((at || route.query.step || setup.data?.step) === 'data' ? ' Bring in data' : '') }}",
+              "size": "sm",
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'data')?.done && !((at || route.query.step || setup.data?.step) === 'data') ? 'subtle' : 'outline' }}"
+             }
+            },
+            {
+             "baseStyles": {
+              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'people' ? 'var(--ink-gray-9)' : '' }}",
+              "borderRadius": "999px"
+             },
+             "componentEvents": {
+              "click": {
+               "action": "Run Script",
+               "event": "click",
+               "script": "at.value = 'people'; call('chatnext_plm.api.setup.save_step', {step: 'people'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+              }
+             },
+             "componentId": "Button-22",
+             "componentName": "Button",
+             "componentProps": {
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'people')?.done && !((at || route.query.step || setup.data?.step) === 'people') ? 'lucide-check' : '' }}",
+              "label": "{{ '4' + ((at || route.query.step || setup.data?.step) === 'people' ? ' Invite people' : '') }}",
+              "size": "sm",
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'people')?.done && !((at || route.query.step || setup.data?.step) === 'people') ? 'subtle' : 'outline' }}"
+             }
+            },
+            {
+             "baseStyles": {
+              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'finish' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -978,17 +1096,17 @@
                "script": "at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
               }
              },
-             "componentId": "Button-17",
+             "componentId": "Button-23",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || setup.data?.step) === 'finish') ? 'lucide-check' : '' }}",
-              "label": "{{ '3' + ((at || setup.data?.step) === 'finish' ? ' Finish' : '') }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || route.query.step || setup.data?.step) === 'finish') ? 'lucide-check' : '' }}",
+              "label": "{{ '5' + ((at || route.query.step || setup.data?.step) === 'finish' ? ' Finish' : '') }}",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || setup.data?.step) === 'finish') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || route.query.step || setup.data?.step) === 'finish') ? 'subtle' : 'outline' }}"
              }
             }
            ],
-           "componentId": "div-18",
+           "componentId": "div-24",
            "componentName": "div",
            "mobileStyles": {
             "display": "flex"
@@ -996,7 +1114,7 @@
            "originalElement": "div"
           }
          ],
-         "componentId": "div-19",
+         "componentId": "div-25",
          "componentName": "div",
          "originalElement": "div",
          "visibilityCondition": "setup.data"
@@ -1028,7 +1146,7 @@
                  "baseStyles": {
                   "color": "var(--ink-gray-6)"
                  },
-                 "componentId": "TextBlock-21",
+                 "componentId": "TextBlock-27",
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-sm",
@@ -1036,7 +1154,7 @@
                  }
                 }
                ],
-               "componentId": "ListHeaderCell-22",
+               "componentId": "ListHeaderCell-28",
                "componentName": "ListHeaderCell"
               },
               {
@@ -1045,7 +1163,7 @@
                  "baseStyles": {
                   "color": "var(--ink-gray-6)"
                  },
-                 "componentId": "TextBlock-23",
+                 "componentId": "TextBlock-29",
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-sm",
@@ -1053,7 +1171,7 @@
                  }
                 }
                ],
-               "componentId": "ListHeaderCell-24",
+               "componentId": "ListHeaderCell-30",
                "componentName": "ListHeaderCell"
               },
               {
@@ -1062,7 +1180,7 @@
                  "baseStyles": {
                   "color": "var(--ink-gray-6)"
                  },
-                 "componentId": "TextBlock-25",
+                 "componentId": "TextBlock-31",
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-sm",
@@ -1070,18 +1188,18 @@
                  }
                 }
                ],
-               "componentId": "ListHeaderCell-26",
+               "componentId": "ListHeaderCell-32",
                "componentName": "ListHeaderCell"
               }
              ],
-             "componentId": "ListHeader-27",
+             "componentId": "ListHeader-33",
              "componentName": "ListHeader",
              "mobileStyles": {
               "display": "none"
              }
             },
             {
-             "componentId": "ListRows-37",
+             "componentId": "ListRows-43",
              "componentName": "ListRows",
              "componentProps": {
               "items": "{{ setup.data?.checks || [] }}",
@@ -1114,7 +1232,7 @@
                         "color": "var(--ink-gray-8)",
                         "fontWeight": "500"
                        },
-                       "componentId": "TextBlock-28",
+                       "componentId": "TextBlock-34",
                        "componentName": "TextBlock",
                        "componentProps": {
                         "fontSize": "text-sm",
@@ -1125,7 +1243,7 @@
                        "baseStyles": {
                         "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "TextBlock-29",
+                       "componentId": "TextBlock-35",
                        "componentName": "TextBlock",
                        "componentProps": {
                         "fontSize": "text-sm",
@@ -1134,12 +1252,12 @@
                        "visibilityCondition": "item.status !== 'pass'"
                       }
                      ],
-                     "componentId": "div-30",
+                     "componentId": "div-36",
                      "componentName": "div",
                      "originalElement": "div"
                     }
                    ],
-                   "componentId": "ListCell-31",
+                   "componentId": "ListCell-37",
                    "componentName": "ListCell",
                    "mobileStyles": {
                     "flex": "0 0 100%",
@@ -1153,7 +1271,7 @@
                    },
                    "children": [
                     {
-                     "componentId": "Badge-32",
+                     "componentId": "Badge-38",
                      "componentName": "Badge",
                      "componentProps": {
                       "label": "{{ ({ pass: 'Ready', warning: 'Check', fail: 'Fix this' })[item.status] }}",
@@ -1162,7 +1280,7 @@
                      }
                     }
                    ],
-                   "componentId": "ListCell-33",
+                   "componentId": "ListCell-39",
                    "componentName": "ListCell"
                   },
                   {
@@ -1179,7 +1297,7 @@
                        "script": "window.location.assign(item.route)"
                       }
                      },
-                     "componentId": "Button-34",
+                     "componentId": "Button-40",
                      "componentName": "Button",
                      "componentProps": {
                       "label": "Open",
@@ -1189,11 +1307,11 @@
                      "visibilityCondition": "item.route && item.status !== 'pass'"
                     }
                    ],
-                   "componentId": "ListCell-35",
+                   "componentId": "ListCell-41",
                    "componentName": "ListCell"
                   }
                  ],
-                 "componentId": "ListRow-36",
+                 "componentId": "ListRow-42",
                  "componentName": "ListRow",
                  "componentProps": {
                   "value": "{{ value }}"
@@ -1217,7 +1335,7 @@
              }
             }
            ],
-           "componentId": "List-38",
+           "componentId": "List-44",
            "componentName": "List",
            "componentProps": {
             "columns": [
@@ -1246,7 +1364,7 @@
                "script": "setup.reload()"
               }
              },
-             "componentId": "Button-20",
+             "componentId": "Button-26",
              "componentName": "Button",
              "componentProps": {
               "label": "Check again",
@@ -1256,15 +1374,15 @@
              }
             }
            ],
-           "componentId": "div-39",
+           "componentId": "div-45",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "div-40",
+         "componentId": "div-46",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "(at || setup.data?.step) === 'site'"
+         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'site'"
         },
         {
          "baseStyles": {
@@ -1288,7 +1406,7 @@
               "color": "var(--ink-gray-8)",
               "fontWeight": "600"
              },
-             "componentId": "TextBlock-52",
+             "componentId": "TextBlock-58",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-lg",
@@ -1299,7 +1417,7 @@
              "baseStyles": {
               "width": "100%"
              },
-             "componentId": "Alert-47",
+             "componentId": "Alert-53",
              "componentName": "Alert",
              "componentProps": {
               "description": "A setup adds the ones it lacks and changes none of yours.",
@@ -1346,7 +1464,7 @@
                     "color": "var(--ink-gray-8)",
                     "fontWeight": "500"
                    },
-                   "componentId": "TextBlock-41",
+                   "componentId": "TextBlock-47",
                    "componentName": "TextBlock",
                    "componentProps": {
                     "fontSize": "text-base",
@@ -1357,7 +1475,7 @@
                    "baseStyles": {
                     "color": "var(--ink-gray-6)"
                    },
-                   "componentId": "TextBlock-42",
+                   "componentId": "TextBlock-48",
                    "componentName": "TextBlock",
                    "componentProps": {
                     "fontSize": "text-sm",
@@ -1365,7 +1483,7 @@
                    }
                   }
                  ],
-                 "componentId": "div-43",
+                 "componentId": "div-49",
                  "componentName": "div",
                  "originalElement": "div"
                 },
@@ -1377,7 +1495,7 @@
                    "script": "chosen.value = dataItem.key"
                   }
                  },
-                 "componentId": "Button-44",
+                 "componentId": "Button-50",
                  "componentName": "Button",
                  "componentProps": {
                   "label": "Choose",
@@ -1387,7 +1505,7 @@
                  "visibilityCondition": "!(dataItem.key === (chosen || setup.data?.profiles.find((p) => p.applied)?.key))"
                 },
                 {
-                 "componentId": "Badge-45",
+                 "componentId": "Badge-51",
                  "componentName": "Badge",
                  "componentProps": {
                   "label": "{{ dataItem.applied ? 'In use' : 'Chosen' }}",
@@ -1397,12 +1515,12 @@
                  "visibilityCondition": "dataItem.key === (chosen || setup.data?.profiles.find((p) => p.applied)?.key)"
                 }
                ],
-               "componentId": "div-46",
+               "componentId": "div-52",
                "componentName": "div",
                "originalElement": "div"
               }
              ],
-             "componentId": "Repeater-53",
+             "componentId": "Repeater-59",
              "componentName": "Repeater",
              "componentProps": {
               "data": "{{ setup.data?.profiles || [] }}",
@@ -1410,7 +1528,7 @@
              }
             }
            ],
-           "componentId": "div-54",
+           "componentId": "div-60",
            "componentName": "div",
            "originalElement": "div"
           },
@@ -1428,7 +1546,7 @@
               "color": "var(--ink-gray-8)",
               "fontWeight": "600"
              },
-             "componentId": "TextBlock-55",
+             "componentId": "TextBlock-61",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-lg",
@@ -1446,7 +1564,7 @@
                "script": "typed.value = true; series.value = eventArgs[0]"
               }
              },
-             "componentId": "TextInput-48",
+             "componentId": "TextInput-54",
              "componentName": "TextInput",
              "componentProps": {
               "label": "Part number series",
@@ -1458,7 +1576,7 @@
              "baseStyles": {
               "color": "var(--ink-gray-6)"
              },
-             "componentId": "TextBlock-49",
+             "componentId": "TextBlock-55",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-sm",
@@ -1470,7 +1588,7 @@
              "baseStyles": {
               "color": "var(--ink-red-5)"
              },
-             "componentId": "TextBlock-50",
+             "componentId": "TextBlock-56",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-sm",
@@ -1482,7 +1600,7 @@
              "baseStyles": {
               "color": "var(--ink-red-5)"
              },
-             "componentId": "TextBlock-51",
+             "componentId": "TextBlock-57",
              "componentName": "TextBlock",
              "componentProps": {
               "fontSize": "text-sm",
@@ -1491,15 +1609,906 @@
              "visibilityCondition": "next.error"
             }
            ],
-           "componentId": "div-56",
+           "componentId": "div-62",
            "componentName": "div",
            "originalElement": "div"
           }
          ],
-         "componentId": "div-57",
+         "componentId": "div-63",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "(at || setup.data?.step) === 'profile'"
+         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'profile'"
+        },
+        {
+         "baseStyles": {
+          "display": "flex",
+          "flexDirection": "column",
+          "gap": "24px",
+          "width": "100%"
+         },
+         "blockName": "setup data",
+         "children": [
+          {
+           "baseStyles": {
+            "width": "100%"
+           },
+           "componentId": "Alert-90",
+           "componentName": "Alert",
+           "componentProps": {
+            "theme": "red",
+            "title": "Could not load what is on this site."
+           },
+           "componentSlots": {
+            "actions": {
+             "slotContent": [
+              {
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "sources.reload()"
+                }
+               },
+               "componentId": "Button-89",
+               "componentName": "Button",
+               "componentProps": {
+                "label": "Try again",
+                "size": "md",
+                "variant": "outline"
+               }
+              }
+             ],
+             "slotName": "actions"
+            }
+           },
+           "visibilityCondition": "sources.error"
+          },
+          {
+           "baseStyles": {
+            "display": "flex",
+            "flexDirection": "column",
+            "gap": "8px",
+            "width": "100%"
+           },
+           "children": [
+            {
+             "baseStyles": {
+              "alignItems": "center",
+              "borderColor": "var(--outline-gray-1)",
+              "borderRadius": "12px",
+              "borderStyle": "solid",
+              "borderWidth": "1px",
+              "display": "flex",
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "gap": "12px",
+              "padding": "12px",
+              "width": "100%"
+             },
+             "children": [
+              {
+               "baseStyles": {
+                "display": "flex",
+                "flex": "1 1 240px",
+                "flexDirection": "column",
+                "gap": "4px",
+                "minWidth": "0px",
+                "width": "100%"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-8)",
+                  "fontWeight": "500"
+                 },
+                 "componentId": "TextBlock-71",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-base",
+                  "text": "Use the Items in ERPNext"
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-64",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "{{ sources.data?.items ? 'ERPNext has ' + sources.data.items + ' active Items. You see how many become parts before anything changes.' : 'ERPNext has no active Item yet.' }}"
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-65",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "To choose Item Groups, use Adopt ERPNext Items in PLM Settings."
+                 },
+                 "visibilityCondition": "sources.data?.items"
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-66",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "{{ ['Queued', 'Running'].includes(sources.data?.run?.status) ? 'Creating parts in the background: ' + Math.round(sources.data?.run.progress || 0) + '% done.' : 'Latest run, parts added: ' + sources.data?.run?.parts_adopted + ', BOMs added: ' + sources.data?.run?.boms_adopted + '.' }}"
+                 },
+                 "visibilityCondition": "sources.data?.run && sources.data?.run?.status !== 'Stopped'"
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-red-5)"
+                 },
+                 "componentId": "TextBlock-67",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "The latest run stopped. {{ sources.data?.run?.message || '' }}"
+                 },
+                 "visibilityCondition": "sources.data?.run?.status === 'Stopped'"
+                }
+               ],
+               "componentId": "div-72",
+               "componentName": "div",
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "display": "flex",
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+                "gap": "8px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "sources.reload(); setup.reload()"
+                  }
+                 },
+                 "componentId": "Button-68",
+                 "componentName": "Button",
+                 "componentProps": {
+                  "label": "Refresh",
+                  "size": "md",
+                  "variant": "ghost"
+                 },
+                 "visibilityCondition": "['Queued', 'Running'].includes(sources.data?.run?.status)"
+                },
+                {
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "window.location.assign('/desk/plm-adoption-run/' + sources.data.run.name)"
+                  }
+                 },
+                 "componentId": "Button-69",
+                 "componentName": "Button",
+                 "componentProps": {
+                  "label": "Open the run",
+                  "size": "md",
+                  "variant": "ghost"
+                 },
+                 "visibilityCondition": "sources.data?.run"
+                },
+                {
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "if (!saving.value) { saving.value = 'adopt'; call('chatnext_plm.integration.adoption_run.preview').then((plan) => { saving.value = ''; const why = plan.reasons.map((r) => r.reason + ': ' + r.count).join('. '); const skipped = plan.skipped ? ' Skipped: ' + plan.skipped + '. ' + why + '.' : ''; if (!plan.revisions && !plan.boms) { dialog.confirm({title: 'Nothing to bring in', message: 'PLM has no Item to add.' + skipped, confirmLabel: 'OK', onConfirm: () => {}}) } else dialog.confirm({title: 'Create parts from the ERPNext Items?', message: 'Parts to add: ' + plan.revisions + '. BOMs to add: ' + plan.boms + '. This runs in the background.' + skipped, confirmLabel: 'Create them', onConfirm: () => call('chatnext_plm.integration.adoption_run.start').then(() => { toast.success('Started in the background'); sources.reload() }) }) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
+                  }
+                 },
+                 "componentId": "Button-70",
+                 "componentName": "Button",
+                 "componentProps": {
+                  "label": "See what is added",
+                  "loading": "{{ saving === 'adopt' }}",
+                  "size": "md",
+                  "variant": "subtle"
+                 },
+                 "visibilityCondition": "sources.data?.items"
+                }
+               ],
+               "componentId": "div-73",
+               "componentName": "div",
+               "originalElement": "div"
+              }
+             ],
+             "componentId": "div-74",
+             "componentName": "div",
+             "originalElement": "div"
+            },
+            {
+             "baseStyles": {
+              "alignItems": "center",
+              "borderColor": "var(--outline-gray-1)",
+              "borderRadius": "12px",
+              "borderStyle": "solid",
+              "borderWidth": "1px",
+              "display": "flex",
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "gap": "12px",
+              "padding": "12px",
+              "width": "100%"
+             },
+             "children": [
+              {
+               "baseStyles": {
+                "display": "flex",
+                "flex": "1 1 240px",
+                "flexDirection": "column",
+                "gap": "4px",
+                "minWidth": "0px",
+                "width": "100%"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-8)",
+                  "fontWeight": "500"
+                 },
+                 "componentId": "TextBlock-79",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-base",
+                  "text": "Load sample data"
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-75",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Made-up parts, BOMs, documents and changes to try PLM on. You can remove them later."
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-76",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Sample records on this site: {{ sources.data?.sample_records }}."
+                 },
+                 "visibilityCondition": "sources.data?.sample_records"
+                }
+               ],
+               "componentId": "div-80",
+               "componentName": "div",
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "display": "flex",
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+                "gap": "8px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "if (!saving.value) { saving.value = 'remove'; call('chatnext_plm.api.samples.preview_removal').then((plan) => { saving.value = ''; const kept = plan.kept.slice(0, 3).map((k) => k.name + ': ' + k.reason).join('. '); const stays = plan.kept.length ? ' Records that stay: ' + plan.kept.length + '. ' + kept + (plan.kept.length > 3 ? ', and more.' : '.') : ''; const gone = Object.values(plan.removed).reduce((a, b) => a + b, 0); if (!gone) { dialog.confirm({title: 'Nothing to remove', message: 'No sample can go now.' + stays, confirmLabel: 'OK', onConfirm: () => {}}) } else dialog.confirm({title: 'Delete the sample data?', message: 'Records to delete, also in ERPNext: ' + gone + '. This cannot be undone.' + stays, confirmLabel: 'Delete samples', onConfirm: () => call('chatnext_plm.api.samples.remove_sample_data').then(() => { toast.success('Sample data removed'); saving.value = ''; setup.reload(); sources.reload() }) }) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
+                  }
+                 },
+                 "componentId": "Button-77",
+                 "componentName": "Button",
+                 "componentProps": {
+                  "label": "Remove samples",
+                  "loading": "{{ saving === 'remove' }}",
+                  "size": "md",
+                  "variant": "ghost"
+                 },
+                 "visibilityCondition": "sources.data?.sample_records"
+                },
+                {
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "dialog.confirm({title: 'Load sample data?', message: (sources.data?.own_parts ? 'This site already has ' + sources.data.own_parts + ' of your own parts. ' : '') + 'It adds sample parts, BOMs, documents and changes. Released samples also go to ERPNext. You can remove them later.', confirmLabel: 'Load samples', onConfirm: () => { saving.value = 'load'; return call('chatnext_plm.api.samples.load_sample_data').then((made) => { toast.success(Object.values(made).some(Boolean) ? 'Sample data loaded' : 'All sample data is already there'); saving.value = ''; setup.reload(); sources.reload() }).catch((e) => { saving.value = ''; throw e }) }})"
+                  }
+                 },
+                 "componentId": "Button-78",
+                 "componentName": "Button",
+                 "componentProps": {
+                  "label": "Load samples",
+                  "loading": "{{ saving === 'load' }}",
+                  "size": "md",
+                  "variant": "subtle"
+                 },
+                 "visibilityCondition": "sources.data && !sources.data?.sample_records"
+                }
+               ],
+               "componentId": "div-81",
+               "componentName": "div",
+               "originalElement": "div"
+              }
+             ],
+             "componentId": "div-82",
+             "componentName": "div",
+             "originalElement": "div"
+            },
+            {
+             "baseStyles": {
+              "alignItems": "center",
+              "borderColor": "var(--outline-gray-1)",
+              "borderRadius": "12px",
+              "borderStyle": "solid",
+              "borderWidth": "1px",
+              "display": "flex",
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "gap": "12px",
+              "padding": "12px",
+              "width": "100%"
+             },
+             "children": [
+              {
+               "baseStyles": {
+                "display": "flex",
+                "flex": "1 1 240px",
+                "flexDirection": "column",
+                "gap": "4px",
+                "minWidth": "0px",
+                "width": "100%"
+               },
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-8)",
+                  "fontWeight": "500"
+                 },
+                 "componentId": "TextBlock-85",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-base",
+                  "text": "Start empty"
+                 }
+                },
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-83",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Engineers create the parts themselves."
+                 }
+                }
+               ],
+               "componentId": "div-86",
+               "componentName": "div",
+               "originalElement": "div"
+              },
+              {
+               "baseStyles": {
+                "display": "flex",
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+                "gap": "8px",
+                "width": "auto"
+               },
+               "children": [
+                {
+                 "componentEvents": {
+                  "click": {
+                   "action": "Run Script",
+                   "event": "click",
+                   "script": "at.value = 'people'; call('chatnext_plm.api.setup.save_step', {step: 'people'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+                  }
+                 },
+                 "componentId": "Button-84",
+                 "componentName": "Button",
+                 "componentProps": {
+                  "label": "Start empty",
+                  "size": "md",
+                  "variant": "subtle"
+                 }
+                }
+               ],
+               "componentId": "div-87",
+               "componentName": "div",
+               "originalElement": "div"
+              }
+             ],
+             "componentId": "div-88",
+             "componentName": "div",
+             "originalElement": "div"
+            }
+           ],
+           "componentId": "div-91",
+           "componentName": "div",
+           "originalElement": "div"
+          }
+         ],
+         "componentId": "div-92",
+         "componentName": "div",
+         "originalElement": "div",
+         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'data'"
+        },
+        {
+         "baseStyles": {
+          "display": "flex",
+          "flexDirection": "column",
+          "gap": "24px",
+          "width": "100%"
+         },
+         "blockName": "setup people",
+         "children": [
+          {
+           "baseStyles": {
+            "width": "100%"
+           },
+           "componentId": "Alert-104",
+           "componentName": "Alert",
+           "componentProps": {
+            "theme": "red",
+            "title": "Could not load the roles."
+           },
+           "componentSlots": {
+            "actions": {
+             "slotContent": [
+              {
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "invite.reload()"
+                }
+               },
+               "componentId": "Button-103",
+               "componentName": "Button",
+               "componentProps": {
+                "label": "Try again",
+                "size": "md",
+                "variant": "outline"
+               }
+              }
+             ],
+             "slotName": "actions"
+            }
+           },
+           "visibilityCondition": "invite.error"
+          },
+          {
+           "baseStyles": {
+            "display": "flex",
+            "flexDirection": "column",
+            "gap": "8px",
+            "width": "100%"
+           },
+           "children": [
+            {
+             "baseStyles": {
+              "display": "flex",
+              "flexDirection": "column",
+              "flexWrap": "nowrap",
+              "gap": "8px",
+              "width": "100%"
+             },
+             "children": [
+              {
+               "baseStyles": {
+                "width": "100%"
+               },
+               "componentId": "Alert-93",
+               "componentName": "Alert",
+               "componentProps": {
+                "description": "{{ dataItem.text.split('. ').slice(1).join('. ') }}",
+                "theme": "amber",
+                "title": "{{ dataItem.text.split('. ')[0] }}"
+               }
+              }
+             ],
+             "componentId": "Repeater-94",
+             "componentName": "Repeater",
+             "componentProps": {
+              "data": "{{ invite.data?.warnings || [] }}",
+              "dataKey": "kind"
+             },
+             "visibilityCondition": "invite.data?.warnings?.length"
+            },
+            {
+             "baseStyles": {
+              "width": "100%"
+             },
+             "componentId": "Alert-95",
+             "componentName": "Alert",
+             "componentProps": {
+              "description": "Ask {{ invite.data?.ask?.join(', ') || 'the person who manages this site' }}.",
+              "title": "Only a System Manager can invite people"
+             },
+             "componentSlots": {},
+             "visibilityCondition": "!invite.data?.may_invite"
+            },
+            {
+             "baseStyles": {
+              "width": "100%"
+             },
+             "componentId": "Alert-96",
+             "componentName": "Alert",
+             "componentProps": {
+              "description": "The users are created, and you set their passwords in the user list.",
+              "title": "No invitation is sent, because this site has no outgoing email"
+             },
+             "componentSlots": {},
+             "visibilityCondition": "invite.data?.may_invite && !invite.data.mail_ready"
+            }
+           ],
+           "componentId": "div-105",
+           "componentName": "div",
+           "originalElement": "div",
+           "visibilityCondition": "invite.fetched && invite.data"
+          },
+          {
+           "baseStyles": {
+            "width": "100%"
+           },
+           "children": [
+            {
+             "baseStyles": {
+              "backgroundColor": "var(--surface-gray-2)",
+              "borderRadius": "8px",
+              "padding": "0px 8px"
+             },
+             "children": [
+              {
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-106",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Person"
+                 }
+                }
+               ],
+               "componentId": "ListHeaderCell-107",
+               "componentName": "ListHeaderCell"
+              },
+              {
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-108",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Role"
+                 }
+                }
+               ],
+               "componentId": "ListHeaderCell-109",
+               "componentName": "ListHeaderCell"
+              },
+              {
+               "children": [
+                {
+                 "baseStyles": {
+                  "color": "var(--ink-gray-6)"
+                 },
+                 "componentId": "TextBlock-110",
+                 "componentName": "TextBlock",
+                 "componentProps": {
+                  "fontSize": "text-sm",
+                  "text": "Action"
+                 }
+                }
+               ],
+               "componentId": "ListHeaderCell-111",
+               "componentName": "ListHeaderCell"
+              }
+             ],
+             "componentId": "ListHeader-112",
+             "componentName": "ListHeader",
+             "mobileStyles": {
+              "display": "none"
+             }
+            },
+            {
+             "componentId": "ListRows-124",
+             "componentName": "ListRows",
+             "componentProps": {
+              "items": "{{ JSON.parse(people || '[]') || [] }}",
+              "rowKey": "key"
+             },
+             "componentSlots": {
+              "default": {
+               "slotContent": [
+                {
+                 "baseStyles": {
+                  "height": "auto",
+                  "minHeight": "40px",
+                  "padding": "4px 8px"
+                 },
+                 "children": [
+                  {
+                   "children": [
+                    {
+                     "baseStyles": {
+                      "alignItems": "flex-start",
+                      "display": "flex",
+                      "flexDirection": "column",
+                      "gap": "2px",
+                      "minWidth": "0px",
+                      "width": "100%"
+                     },
+                     "children": [
+                      {
+                       "baseStyles": {
+                        "color": "var(--ink-gray-8)",
+                        "fontWeight": "500"
+                       },
+                       "componentId": "TextBlock-113",
+                       "componentName": "TextBlock",
+                       "componentProps": {
+                        "fontSize": "text-sm",
+                        "text": "{{ item.full_name }}"
+                       }
+                      },
+                      {
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
+                       },
+                       "componentId": "TextBlock-114",
+                       "componentName": "TextBlock",
+                       "componentProps": {
+                        "fontSize": "text-sm",
+                        "text": "{{ item.email }}"
+                       }
+                      },
+                      {
+                       "baseStyles": {
+                        "color": "var(--ink-gray-6)"
+                       },
+                       "componentId": "TextBlock-115",
+                       "componentName": "TextBlock",
+                       "componentProps": {
+                        "fontSize": "text-sm",
+                        "text": "Not added: {{ item.reason }}"
+                       },
+                       "visibilityCondition": "item.reason"
+                      }
+                     ],
+                     "componentId": "div-116",
+                     "componentName": "div",
+                     "originalElement": "div"
+                    }
+                   ],
+                   "componentId": "ListCell-117",
+                   "componentName": "ListCell",
+                   "mobileStyles": {
+                    "flex": "0 0 100%",
+                    "width": "100%"
+                   }
+                  },
+                  {
+                   "baseStyles": {
+                    "flexWrap": "wrap",
+                    "gap": "6px"
+                   },
+                   "children": [
+                    {
+                     "baseStyles": {
+                      "color": "var(--ink-gray-5)",
+                      "display": "none"
+                     },
+                     "componentId": "TextBlock-119",
+                     "componentName": "TextBlock",
+                     "componentProps": {
+                      "fontSize": "text-sm",
+                      "text": "Role"
+                     },
+                     "mobileStyles": {
+                      "display": "block"
+                     },
+                     "visibilityCondition": "[item.role].some((v) => v || v === 0)"
+                    },
+                    {
+                     "baseStyles": {
+                      "color": "var(--ink-gray-6)"
+                     },
+                     "componentId": "TextBlock-118",
+                     "componentName": "TextBlock",
+                     "componentProps": {
+                      "fontSize": "text-sm",
+                      "text": "{{ item.role }}"
+                     }
+                    }
+                   ],
+                   "componentId": "ListCell-120",
+                   "componentName": "ListCell"
+                  },
+                  {
+                   "baseStyles": {
+                    "flexWrap": "wrap",
+                    "gap": "6px"
+                   },
+                   "children": [
+                    {
+                     "componentEvents": {
+                      "click": {
+                       "action": "Run Script",
+                       "event": "click",
+                       "script": "people.value = JSON.stringify(JSON.parse(people.value || '[]').filter((r) => r.key !== item.key))"
+                      }
+                     },
+                     "componentId": "Button-121",
+                     "componentName": "Button",
+                     "componentProps": {
+                      "label": "Remove",
+                      "size": "sm",
+                      "variant": "ghost"
+                     }
+                    }
+                   ],
+                   "componentId": "ListCell-122",
+                   "componentName": "ListCell"
+                  }
+                 ],
+                 "componentId": "ListRow-123",
+                 "componentName": "ListRow",
+                 "componentProps": {
+                  "value": "{{ value }}"
+                 },
+                 "mobileStyles": {
+                  "borderColor": "var(--outline-gray-1)",
+                  "borderRadius": "8px",
+                  "borderStyle": "solid",
+                  "borderWidth": "1px",
+                  "display": "flex",
+                  "flexWrap": "wrap",
+                  "height": "auto",
+                  "marginBottom": "8px",
+                  "padding": "12px",
+                  "rowGap": "6px"
+                 }
+                }
+               ],
+               "slotName": "default"
+              }
+             }
+            }
+           ],
+           "componentId": "List-125",
+           "componentName": "List",
+           "componentProps": {
+            "columns": [
+             "minmax(8rem, 1fr)",
+             "minmax(4rem, 12rem)",
+             "minmax(4rem, 6rem)"
+            ],
+            "rowHeight": 40
+           },
+           "visibilityCondition": "JSON.parse(people || '[]')?.length"
+          },
+          {
+           "baseStyles": {
+            "display": "flex",
+            "flexDirection": "column",
+            "gap": "16px",
+            "maxWidth": "576px",
+            "width": "100%"
+           },
+           "children": [
+            {
+             "baseStyles": {
+              "width": "100%"
+             },
+             "componentId": "TextInput-98",
+             "componentName": "TextInput",
+             "componentProps": {
+              "label": "Name",
+              "modelValue": {
+               "$type": "variable",
+               "name": "full_name"
+              },
+              "size": "lg"
+             }
+            },
+            {
+             "baseStyles": {
+              "width": "100%"
+             },
+             "componentId": "TextInput-99",
+             "componentName": "TextInput",
+             "componentProps": {
+              "label": "Email",
+              "modelValue": {
+               "$type": "variable",
+               "name": "email"
+              },
+              "size": "lg",
+              "type": "email"
+             }
+            },
+            {
+             "baseStyles": {
+              "width": "100%"
+             },
+             "componentId": "Select-100",
+             "componentName": "Select",
+             "componentProps": {
+              "label": "What they do",
+              "modelValue": {
+               "$type": "variable",
+               "name": "role"
+              },
+              "options": "{{ (invite.data?.roles || []).map((r) => ({ label: r.label + ': ' + r.description, value: r.role })) }}",
+              "placeholder": "Choose a role"
+             }
+            },
+            {
+             "baseStyles": {
+              "display": "flex",
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "gap": "8px",
+              "width": "100%"
+             },
+             "children": [
+              {
+               "componentEvents": {
+                "click": {
+                 "action": "Run Script",
+                 "event": "click",
+                 "script": "if (!saving.value) { const rows = JSON.parse(people.value || '[]'); const take = () => { const row = {full_name: full_name.value.trim(), email: email.value.trim().toLowerCase(), role: role.value}; const missing = !row.full_name ? 'Enter a name' : !row.email ? 'Enter an email address' : !row.role ? 'Choose what this person does' : ''; if (missing) { toast.error(missing); return false } if (rows.some((r) => r.email === row.email && r.role === row.role)) { toast.error('This person is already in the list'); return false } rows.push({...row, key: row.email + ' ' + row.role}); people.value = JSON.stringify(rows); full_name.value = ''; email.value = ''; role.value = ''; return true }; take() }"
+                }
+               },
+               "componentId": "Button-97",
+               "componentName": "Button",
+               "componentProps": {
+                "iconLeft": "lucide-plus",
+                "label": "Add a person",
+                "size": "md",
+                "variant": "subtle"
+               }
+              }
+             ],
+             "componentId": "div-101",
+             "componentName": "div",
+             "originalElement": "div"
+            }
+           ],
+           "componentId": "div-102",
+           "componentName": "div",
+           "originalElement": "div",
+           "visibilityCondition": "invite.data?.may_invite"
+          }
+         ],
+         "componentId": "div-126",
+         "componentName": "div",
+         "originalElement": "div",
+         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'people'"
         },
         {
          "baseStyles": {
@@ -1528,7 +2537,7 @@
                  "baseStyles": {
                   "color": "var(--ink-gray-6)"
                  },
-                 "componentId": "TextBlock-58",
+                 "componentId": "TextBlock-127",
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-sm",
@@ -1536,7 +2545,7 @@
                  }
                 }
                ],
-               "componentId": "ListHeaderCell-59",
+               "componentId": "ListHeaderCell-128",
                "componentName": "ListHeaderCell"
               },
               {
@@ -1545,7 +2554,7 @@
                  "baseStyles": {
                   "color": "var(--ink-gray-6)"
                  },
-                 "componentId": "TextBlock-60",
+                 "componentId": "TextBlock-129",
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-sm",
@@ -1553,7 +2562,7 @@
                  }
                 }
                ],
-               "componentId": "ListHeaderCell-61",
+               "componentId": "ListHeaderCell-130",
                "componentName": "ListHeaderCell"
               },
               {
@@ -1562,7 +2571,7 @@
                  "baseStyles": {
                   "color": "var(--ink-gray-6)"
                  },
-                 "componentId": "TextBlock-62",
+                 "componentId": "TextBlock-131",
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-sm",
@@ -1570,18 +2579,18 @@
                  }
                 }
                ],
-               "componentId": "ListHeaderCell-63",
+               "componentId": "ListHeaderCell-132",
                "componentName": "ListHeaderCell"
               }
              ],
-             "componentId": "ListHeader-64",
+             "componentId": "ListHeader-133",
              "componentName": "ListHeader",
              "mobileStyles": {
               "display": "none"
              }
             },
             {
-             "componentId": "ListRows-74",
+             "componentId": "ListRows-143",
              "componentName": "ListRows",
              "componentProps": {
               "items": "{{ setup.data?.steps || [] }}",
@@ -1614,7 +2623,7 @@
                         "color": "var(--ink-gray-8)",
                         "fontWeight": "500"
                        },
-                       "componentId": "TextBlock-65",
+                       "componentId": "TextBlock-134",
                        "componentName": "TextBlock",
                        "componentProps": {
                         "fontSize": "text-sm",
@@ -1625,7 +2634,7 @@
                        "baseStyles": {
                         "color": "var(--ink-gray-6)"
                        },
-                       "componentId": "TextBlock-66",
+                       "componentId": "TextBlock-135",
                        "componentName": "TextBlock",
                        "componentProps": {
                         "fontSize": "text-sm",
@@ -1633,12 +2642,12 @@
                        }
                       }
                      ],
-                     "componentId": "div-67",
+                     "componentId": "div-136",
                      "componentName": "div",
                      "originalElement": "div"
                     }
                    ],
-                   "componentId": "ListCell-68",
+                   "componentId": "ListCell-137",
                    "componentName": "ListCell",
                    "mobileStyles": {
                     "flex": "0 0 100%",
@@ -1652,7 +2661,7 @@
                    },
                    "children": [
                     {
-                     "componentId": "Badge-69",
+                     "componentId": "Badge-138",
                      "componentName": "Badge",
                      "componentProps": {
                       "label": "{{ item.done ? 'Done' : 'Not done' }}",
@@ -1661,7 +2670,7 @@
                      }
                     }
                    ],
-                   "componentId": "ListCell-70",
+                   "componentId": "ListCell-139",
                    "componentName": "ListCell"
                   },
                   {
@@ -1678,7 +2687,7 @@
                        "script": "at.value = item.key; call('chatnext_plm.api.setup.save_step', {step: item.key}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
                       }
                      },
-                     "componentId": "Button-71",
+                     "componentId": "Button-140",
                      "componentName": "Button",
                      "componentProps": {
                       "label": "Open",
@@ -1687,11 +2696,11 @@
                      }
                     }
                    ],
-                   "componentId": "ListCell-72",
+                   "componentId": "ListCell-141",
                    "componentName": "ListCell"
                   }
                  ],
-                 "componentId": "ListRow-73",
+                 "componentId": "ListRow-142",
                  "componentName": "ListRow",
                  "componentProps": {
                   "value": "{{ value }}"
@@ -1715,7 +2724,7 @@
              }
             }
            ],
-           "componentId": "List-75",
+           "componentId": "List-144",
            "componentName": "List",
            "componentProps": {
             "columns": [
@@ -1728,13 +2737,13 @@
            "visibilityCondition": "setup.data?.steps?.length"
           }
          ],
-         "componentId": "div-76",
+         "componentId": "div-145",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "(at || setup.data?.step) === 'finish'"
+         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'finish'"
         }
        ],
-       "componentId": "div-91",
+       "componentId": "div-160",
        "componentName": "div",
        "mobileStyles": {
         "padding": "16px 12px"
@@ -1772,14 +2781,14 @@
            "script": "at.value = 'profile'; call('chatnext_plm.api.setup.save_step', {step: 'profile'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
           }
          },
-         "componentId": "Button-92",
+         "componentId": "Button-161",
          "componentName": "Button",
          "componentProps": {
           "label": "Next: choose a setup",
           "size": "md",
           "variant": "solid"
          },
-         "visibilityCondition": "(at || setup.data?.step) === 'site'"
+         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'site'"
         },
         {
          "baseStyles": {
@@ -1790,17 +2799,59 @@
           "click": {
            "action": "Run Script",
            "event": "click",
-           "script": "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; if (!key) { toast.error('Choose a setup, or skip this step') } else if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.profiles.apply_profile', {profile: key, part_number_series: typed.value ? series.value : null}).then((r) => { saving.value = ''; toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + (chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
+           "script": "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; if (!key) { toast.error('Choose a setup, or skip this step') } else if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.profiles.apply_profile', {profile: key, part_number_series: typed.value ? series.value : null}).then((r) => { saving.value = ''; toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + (chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); at.value = 'data'; call('chatnext_plm.api.setup.save_step', {step: 'data'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
           }
          },
-         "componentId": "Button-93",
+         "componentId": "Button-162",
          "componentName": "Button",
          "componentProps": {
           "label": "Save and continue",
           "size": "md",
           "variant": "solid"
          },
-         "visibilityCondition": "(at || setup.data?.step) === 'profile'"
+         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'profile'"
+        },
+        {
+         "baseStyles": {
+          "flex": "1 1 0"
+         },
+         "blockName": "phone-copy",
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "at.value = 'people'; call('chatnext_plm.api.setup.save_step', {step: 'people'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
+          }
+         },
+         "componentId": "Button-163",
+         "componentName": "Button",
+         "componentProps": {
+          "label": "Next: invite people",
+          "size": "md",
+          "variant": "solid"
+         },
+         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'data'"
+        },
+        {
+         "baseStyles": {
+          "flex": "1 1 0"
+         },
+         "blockName": "phone-copy",
+         "componentEvents": {
+          "click": {
+           "action": "Run Script",
+           "event": "click",
+           "script": "if (!saving.value) { const rows = JSON.parse(people.value || '[]'); const take = () => { const row = {full_name: full_name.value.trim(), email: email.value.trim().toLowerCase(), role: role.value}; const missing = !row.full_name ? 'Enter a name' : !row.email ? 'Enter an email address' : !row.role ? 'Choose what this person does' : ''; if (missing) { toast.error(missing); return false } if (rows.some((r) => r.email === row.email && r.role === row.role)) { toast.error('This person is already in the list'); return false } rows.push({...row, key: row.email + ' ' + row.role}); people.value = JSON.stringify(rows); full_name.value = ''; email.value = ''; role.value = ''; return true }; const typed_in = full_name.value.trim() || email.value.trim(); if (!rows.length && !typed_in) { toast.error('Add a person, or skip this step') } else if (!typed_in || take()) { saving.value = 'invite'; call('chatnext_plm.api.invites.invite_people', {people: JSON.stringify(rows)}).then((r) => { saving.value = ''; const left = rows.map((row, i) => ({...row, reason: r.results[i].reason, status: r.results[i].status})).filter((row) => row.status === 'failed'); const mailed = r.results.filter((x) => x.invited).length; const done = rows.length - left.length; people.value = JSON.stringify(left); setup.reload(); if (done) toast.success((done === 1 ? '1 person is' : done + ' people are') + ' set up. ' + (mailed ? mailed + (mailed === 1 ? ' invitation' : ' invitations') + ' sent by email.' : 'No email was sent.')); if (left.length) toast.error(left.length === 1 ? '1 person was not added' : left.length + ' people were not added'); else { at.value = 'finish'; call('chatnext_plm.api.setup.save_step', {step: 'finish'}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) } }"
+          }
+         },
+         "componentId": "Button-164",
+         "componentName": "Button",
+         "componentProps": {
+          "label": "Invite and continue",
+          "size": "md",
+          "variant": "solid"
+         },
+         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'people' && invite.data?.may_invite"
         },
         {
          "baseStyles": {
@@ -1814,26 +2865,26 @@
            "script": "call('chatnext_plm.api.setup.close_setup').then(() => window.location.assign('/plm/admin')).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.'))"
           }
          },
-         "componentId": "Button-94",
+         "componentId": "Button-165",
          "componentName": "Button",
          "componentProps": {
           "label": "Finish setup",
           "size": "md",
           "variant": "solid"
          },
-         "visibilityCondition": "(at || setup.data?.step) === 'finish'"
+         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'finish'"
         }
        ],
-       "componentId": "div-95",
+       "componentId": "div-166",
        "componentName": "div",
        "mobileStyles": {
         "display": "flex"
        },
        "originalElement": "div",
-       "visibilityCondition": "((at || setup.data?.step) === 'site') || ((at || setup.data?.step) === 'profile') || ((at || setup.data?.step) === 'finish')"
+       "visibilityCondition": "((at || route.query.step || setup.data?.step) === 'site') || ((at || route.query.step || setup.data?.step) === 'profile') || ((at || route.query.step || setup.data?.step) === 'data') || ((at || route.query.step || setup.data?.step) === 'people' && invite.data?.may_invite) || ((at || route.query.step || setup.data?.step) === 'finish')"
       }
      ],
-     "componentId": "div-120",
+     "componentId": "div-191",
      "componentName": "div",
      "originalElement": "div"
     },
@@ -1847,7 +2898,7 @@
       "width": "100%"
      },
      "blockName": "tab room",
-     "componentId": "div-121",
+     "componentId": "div-192",
      "componentName": "div",
      "mobileStyles": {
       "display": "flex"
@@ -1867,7 +2918,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-25 12:55:45.284884",
+ "modified": "2026-12-25 14:18:34.167550",
  "name": "setup",
  "page_name": "plm-setup",
  "page_title": "Setup",
@@ -1899,6 +2950,26 @@
    "idx": 3,
    "method": "GET",
    "params": null,
+   "resource_name": "sources",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.setup.get_data_sources"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 4,
+   "method": "GET",
+   "params": "{\"people\": \"{{ people }}\"}",
+   "resource_name": "invite",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.invites.get_invite_options"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 5,
+   "method": "GET",
+   "params": null,
    "resource_name": "nav",
    "resource_type": "API Resource",
    "url": "chatnext_plm.api.common.get_navigation"
@@ -1906,7 +2977,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 4,
+   "idx": 6,
    "method": "GET",
    "params": null,
    "resource_name": "counts",
@@ -1916,7 +2987,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 5,
+   "idx": 7,
    "method": "GET",
    "params": null,
    "resource_name": "whoami",
@@ -1958,6 +3029,34 @@
   {
    "doctype": "Studio Page Variable",
    "idx": 5,
+   "initial_value": "\"\"",
+   "variable_name": "people",
+   "variable_type": "String"
+  },
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 6,
+   "initial_value": "\"\"",
+   "variable_name": "full_name",
+   "variable_type": "String"
+  },
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 7,
+   "initial_value": "\"\"",
+   "variable_name": "email",
+   "variable_type": "String"
+  },
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 8,
+   "initial_value": "\"\"",
+   "variable_name": "role",
+   "variable_type": "String"
+  },
+  {
+   "doctype": "Studio Page Variable",
+   "idx": 9,
    "initial_value": "false",
    "variable_name": "typed",
    "variable_type": "Boolean"
