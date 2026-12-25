@@ -49,10 +49,10 @@ class TestNavigationOnThePages(unittest.TestCase):
                 # A record's screen marks the list it belongs to, like its breadcrumb.
                 current = {k: "plm-item-revision" for k in ("parts", "part", "new-part", "edit-part",
                                                             "bom", "compare", "add-document")}
-                current.update({k: "plm-eco" for k in ("changes", "change", "new-change")})
+                current.update({k: "plm-eco" for k in ("changes", "change", "new-change", "request")})
                 current.update({k: "plm-document" for k in ("documents", "document")})
                 # A task reached from a persona's home keeps that persona marked.
-                current.update({"release": "manager", "request": "manager", "review": "approver",
+                current.update({"release": "manager", "review": "approver",
                                 "document-release": "doccontrol", "share": "doccontrol",
                                 "impact": "planner", "sync-log": "admin",
                                 "shared-part": "supplier"})
