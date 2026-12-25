@@ -126,6 +126,17 @@ class TestChangeEdges(unittest.TestCase):
         decided = row(decision="Approved", decided_on=datetime.datetime(2026, 1, 5))
         self.assertEqual(eco_logic.asked_on(eco, [decided]), submitted)
 
+    def test_only_an_earlier_stage_restarts_the_wait(self):
+        def day(n):
+            return datetime.datetime(2026, 1, n)
+
+        eco = {"state": eco_logic.IN_APPROVAL, "submitted_on": day(1), "modified": None}
+        waiting = row(stage=2)
+        for stage, decided_on, since in ((1, day(5), day(5)), (2, day(5), day(1)), (1, None, day(1))):
+            decided = row(stage=stage, decision="Approved", decided_on=decided_on)
+            with self.subTest(stage=stage, decided_on=decided_on):
+                self.assertEqual(eco_logic.asked_on(eco, [decided, waiting]), since)
+
     def test_a_bom_that_was_named_is_not_replaced_by_another(self):
         boms = [{"name": name, "item_revision": revision, "state": state, "bom_type": "Manufacturing"}
                 for name, revision, state in (("OLD-1", "P-A", "Released"), ("OLD-2", "P-A", "Released"),
