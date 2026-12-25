@@ -258,6 +258,7 @@ def get_bom(item_revision):
             "previous": previous, "changes": changes,
             "previous_revision": previous_revision, "removed": removed,
             "modified": str(bom.modified) if bom else "", "left_behind": left_behind,
+            "deeper": bom_data.has_sub_boms(lines),
             "actions": actions}
 
 
@@ -278,6 +279,20 @@ def apply_bom_action(name, action):
         frappe.throw(_("{0} is {1}. You cannot do this now: {2}").format(name, _(doc.state), _(action)))
     doc.state = revision_logic.BOM_ACTIONS[action]
     doc.save()
+
+
+@frappe.whitelist()
+def get_bom_levels(item_revision=""):
+    """Every level of the revision's BOM, with total quantities for one unit; none if left out."""
+    require_roles(*READERS)
+    if not item_revision:
+        return []
+    _read("PLM Item Revision", item_revision)
+    name = _bom_of(item_revision)
+    rows = bom_data.explode(_read("PLM BOM", name)) if name else []
+    titles = bom_data.component_titles(rows)
+    return [dict(row, key=str(i), title=titles.get(row["component"]), qty=round(row["qty"], 6))
+            for i, row in enumerate(rows)]
 
 
 @frappe.whitelist()
