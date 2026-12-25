@@ -150,6 +150,24 @@ class TestAdoptApi(unittest.TestCase):
                 self.assertEqual(result["skipped_rows"][0]["reason"], kind)
                 self.assertEqual([name for doctype, name, _values in frappe.updates if doctype == "Item"], ["OLD"])
 
+    def test_a_record_refused_after_its_insert_is_taken_back(self):
+        tables = erp_tables()
+        frappe = fake_frappe(tables)
+        frappe.refuse = {"BOM-FG-A-MBOM": frappe.ValidationError("Could not find FG-A")}
+        write = frappe.db.set_value
+
+        def set_value(doctype, name, values, **kw):
+            if (doctype, name) == ("Item", "FG"):
+                raise frappe.db.DataError("Data too long")
+            write(doctype, name, values, **kw)
+
+        frappe.db.set_value = set_value
+        result = self.run_adopt(frappe, dry_run=0)
+        self.assertEqual(result["revisions"], 1)
+        self.assertIn({"doctype": "Item", "name": "FG", "reason": "Data too long"}, result["skipped_rows"])
+        self.assertEqual([r["name"] for r in tables["PLM Item Revision"]], ["OLD-A"])
+        self.assertNotIn("FG-A", [name for _doctype, name, _values in frappe.updates])
+
     def test_an_error_that_is_not_a_refusal_still_stops_the_run(self):
         frappe = fake_frappe(erp_tables())
         frappe.refuse = {"FG-A": RuntimeError("Lost connection")}
