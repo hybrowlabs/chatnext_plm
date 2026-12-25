@@ -10,6 +10,7 @@ import subprocess
 import sys
 import types
 import unittest
+from unittest import mock
 
 from chatnext_plm.logic import cad
 
@@ -222,6 +223,29 @@ class TestFileAccess(unittest.TestCase):
         self.assertIsNone(self.mod.summary_json("D1", "/a.pdf", "eng"))
         self.assertIn("error", json.loads(self.mod.summary_json("D1", "/a.stl", "eng")))
 
+    def test_a_parser_that_crashes_is_logged_and_does_not_block_check_in(self):
+        self._file(owner="eng")
+        logged = []
+        self.mod.frappe.log_error = lambda **k: logged.append(k["title"])
+        with mock.patch.object(self.mod.cad, "parse", side_effect=IndexError):
+            self.assertIsNone(self.mod.summary_json("D1", "/a.stl", "eng"))
+        self.assertEqual(logged, ["CAD summary failed"])
+
+    def test_names_inside_the_file_stay_out_of_the_stored_summary(self):
+        self._file(owner="eng")
+        summary = {"format": "STEP", "parts": [{"name": "Secret"}], "assembly": [{"parent": "Secret"}],
+                   "source_name": "secret.step"}
+        with mock.patch.object(self.mod.cad, "parse", return_value={"summary": summary}):
+            self.assertEqual(json.loads(self.mod.summary_json("D1", "/a.step", "eng")), {"format": "STEP"})
+
+    def test_a_damaged_file_has_no_preview(self):
+        self._file(owner="eng")
+        self.mod.frappe.throw = mock.Mock(side_effect=PermissionError)
+        row = types.SimpleNamespace(version=1, file="/a.stl", checked_in_by="eng")
+        with self.assertRaises(PermissionError):
+            self.mod.preview("D1", row, "address")
+        self.assertIn("STL", self.mod.frappe.throw.call_args.args[0])
+
 
 class TestDrawingSource(unittest.TestCase):
     def test_decodes_utf8_and_code_page_files(self):
@@ -256,19 +280,24 @@ class TestPreviewApi(unittest.TestCase):
         _forget_extensions()
         guard = types.ModuleType("chatnext_plm.api.guard")
         guard.require_roles = lambda *roles: None
-        files = types.ModuleType("chatnext_plm.integration.cad_files")
-        files.read_version_file = lambda *a: self.data
         package = importlib.import_module("chatnext_plm.integration")
         self.real_files = package.__dict__.get("cad_files")
-        package.cad_files = files
-        stubs = {"frappe": frappe, guard.__name__: guard, files.__name__: files}
-        self.saved = {name: sys.modules.get(name) for name in [*stubs, "chatnext_plm.api.cad"]}
+        stubs = {"frappe": frappe, guard.__name__: guard}
+        fresh = ["chatnext_plm.integration.cad_files", "chatnext_plm.integration.download_log",
+                 "chatnext_plm.api.cad"]
+        self.saved = {name: sys.modules.get(name) for name in [*stubs, *fresh]}
         sys.modules.update(stubs)
-        sys.modules.pop("chatnext_plm.api.cad", None)
+        for name in fresh:
+            sys.modules.pop(name, None)
+            # `from package import module` reads the attribute first.
+            vars(package).pop(name.rsplit(".", 1)[1], None)
+        files = importlib.import_module("chatnext_plm.integration.cad_files")
+        files.read_version_file = lambda *a: self.data
         self.api = importlib.import_module("chatnext_plm.api.cad")
 
     def tearDown(self):
         package = sys.modules["chatnext_plm.integration"]
+        vars(package).pop("download_log")
         if self.real_files:
             package.cad_files = self.real_files
         else:

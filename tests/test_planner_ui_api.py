@@ -25,7 +25,8 @@ class TestPlannerScreens(FrappeTest):
             "Item": [{"name": "P", "stock_uom": "Nos"}],
             "Work Order": [
                 {"name": "WO-1", "production_item": "P", "status": "In Process", "qty": 40,
-                 "produced_qty": 10, "bom_no": "BOM-P"},
+                 "produced_qty": 10, "bom_no": "BOM-P",
+                 "planned_start_date": "2001-01-25 08:00:00", "planned_end_date": "2001-02-03 08:00:00"},
                 {"name": "WO-2", "production_item": "P", "status": "Completed", "qty": 5}],
             "Bin": [{"item_code": "P", "warehouse": "Stores", "actual_qty": 340},
                     {"item_code": "P", "warehouse": "Empty", "actual_qty": 0}],
@@ -58,6 +59,26 @@ class TestPlannerScreens(FrappeTest):
     def test_lists_work_orders_on_a_replaced_bom(self):
         orders = self.api.get_old_bom_work_orders()
         self.assertEqual([(r["work_order"], r["plm_bom"]) for r in orders["rows"]], [("WO-1", "PB")])
+        self.assertEqual(orders["rows"][0]["planned"], "25 Jan 2001 to 3 Feb 2001")
+
+    def test_a_work_order_has_what_the_gantt_and_calendar_draw(self):
+        orders = self.frappe.tables["Work Order"]
+        orders.append(dict(orders[0], name="WO-3", status="Not Started", planned_end_date=None))
+        orders.append(dict(orders[0], name="WO-4", planned_start_date=None, planned_end_date=None))
+        rows = {r["name"]: r for r in self.api.get_old_bom_work_orders()["rows"]}
+        self.assertEqual({n: (r["title"], r["starts_on"], r["lands_on"], r["theme"])
+                          for n, r in rows.items()}, {
+            "WO-1": ("WO-1 · 40 Nos", "2001-01-25", "2001-02-03", "blue"),
+            # Not planned to an end: drawn on its first day, not up to today.
+            "WO-3": ("WO-3 · 40 Nos", "2001-01-25", "2001-01-25", "gray"),
+            "WO-4": ("WO-4 · 40 Nos", None, None, "blue")})
+        self.assertEqual((rows["WO-3"]["planned"], rows["WO-4"]["planned"]), ("25 Jan 2001", ""))
+
+    def test_a_one_day_work_order_shows_its_date_once_and_a_large_quantity_in_full(self):
+        order = self.frappe.tables["Work Order"][0]
+        order.update(planned_end_date="2001-01-25 17:00:00", qty=1500000)
+        row, = self.api.get_old_bom_work_orders()["rows"]
+        self.assertEqual((row["planned"], row["title"]), ("25 Jan 2001", "WO-1 · 1500000 Nos"))
 
     def test_work_orders_stay_hidden_without_permission_to_read_them(self):
         self.frappe.denied.add(("Work Order", "read"))

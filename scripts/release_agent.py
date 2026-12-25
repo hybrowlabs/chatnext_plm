@@ -48,7 +48,7 @@ def ask(env, content, send):
     headers = {"Content-Type": "application/json"}
     if env.get("MODEL_API_KEY"):
         headers["Authorization"] = "Bearer " + env["MODEL_API_KEY"]
-    body = {"model": env["MODEL_API_NAME"], "max_tokens": 2000,
+    body = {"model": env["MODEL_API_NAME"], "max_tokens": 2000, "stream": False,
             "messages": [{"role": "user", "content": content}]}
     request = urllib.request.Request(endpoint(env), data=json.dumps(body).encode(),
                                      headers=headers, method="POST")
@@ -77,8 +77,7 @@ def review(env, path, shown, send):
 
 def merged_titles(root):
     """Titles of the pull requests merged since the last release tag."""
-    tags = release.git("tag", "--list", "v*", "--merged", "HEAD", "--sort=-v:refname",
-                       root=root).split()
+    tags = release.git("tag", "--list", "v*", "--sort=-v:refname", root=root).split()
     since = "%s..HEAD" % tags[0] if tags else "HEAD"
     return ["%s (#%s)" % found for found in
             TITLE.findall(release.git("log", "--format=%s", since, root=root))]

@@ -78,25 +78,50 @@ def per_unit(lines, quantity):
     return [dict(line, qty=float(line.get("qty") or 0) / made) for line in lines]
 
 
-def explode(structure, root, qty=1.0, max_depth=50):
+MAX_DEPTH = 50
+
+
+def levels_within(structure, root, limit):
+    """How many whole levels explode can list in ``limit`` rows, at least one; None if all fit."""
+    paths, rows = {root: 1}, 0
+    for level in range(1, MAX_DEPTH + 1):
+        below = defaultdict(int)
+        for node, count in paths.items():
+            for line in structure.get(node, ()):
+                below[line["component"]] += count
+        if not below:
+            return None
+        rows += sum(below.values())
+        if rows > limit and level > 1:
+            return level - 1
+        if rows > limit and any(structure.get(component) for component in below):
+            return 1
+        paths = below
+    return None
+
+
+def explode(structure, root, qty=1.0, max_depth=MAX_DEPTH, levels=None):
     """Multi-level explosion. Returns rows {component, level, qty, parent}
     in depth-first order; qty is the total for the requested root quantity,
-    including scrap. Raises BOMCycleError on loops.
+    including scrap. Raises BOMCycleError on loops. levels stops after that many.
     """
     rows = []
 
     def walk(node, mult, level, trail):
-        if level > max_depth:
+        lines = structure.get(node, ())
+        if lines and level > max_depth:
             raise ValueError("BOM deeper than %d levels" % max_depth)
-        for line in structure.get(node, ()):
+        for line in lines:
             child = line["component"]
             if child in trail:
                 raise BOMCycleError(trail + [child])
             q = mult * float(line.get("qty", 1) or 0)
             q *= 1 + float(line.get("scrap_percent", 0) or 0) / 100.0
             rows.append({"component": child, "level": level, "qty": q,
-                         "parent": node, "is_phantom": bool(line.get("is_phantom"))})
-            walk(child, q, level + 1, trail + [child])
+                         "parent": node, "is_phantom": bool(line.get("is_phantom")),
+                         "component_type": line.get("component_type"), "uom": line.get("uom")})
+            if level != levels:
+                walk(child, q, level + 1, trail + [child])
 
     walk(root, float(qty), 1, [root])
     return rows
@@ -113,15 +138,35 @@ def flatten(rows, skip_phantom_rows=True):
     return totals
 
 
-def where_used(structure, target, multi_level=True):
-    """Parents that use target. Returns rows {parent, level, path};
-    path runs from the using assembly down to target. Cycle safe.
-    """
-    reverse = defaultdict(set)
+def _users(structure):
+    """{component: the assemblies with it on their BOM}"""
+    users = defaultdict(set)
     for parent, lines in structure.items():
         for line in lines:
-            reverse[line["component"]].add(parent)
+            users[line["component"]].add(parent)
+    return users
 
+
+def assemblies_above(structure, target):
+    """Rows {parent, level}: each assembly that holds target once, at its nearest level."""
+    users = _users(structure)
+    rows, seen, frontier = [], {target}, [target]
+    while frontier:
+        above = {parent for part in frontier for parent in users.get(part, ())}
+        frontier = sorted(above - seen)
+        seen.update(frontier)
+        level = rows[-1]["level"] + 1 if rows else 1
+        rows += [{"parent": parent, "level": level} for parent in frontier]
+    return rows
+
+
+def where_used(structure, target, multi_level=True, limit=None):
+    """Parents that use target. Returns rows {parent, level, path};
+    path runs from the using assembly down to target. Cycle safe.
+    There is a row for every path, so they multiply where parts are shared:
+    limit stops at that many rows, the nearest levels first.
+    """
+    reverse = _users(structure)
     rows, seen = [], set()
     frontier = [(target, [target])]
     level = 1
@@ -136,6 +181,8 @@ def where_used(structure, target, multi_level=True):
                     continue
                 seen.add((parent, tuple(new_path)))
                 rows.append({"parent": parent, "level": level, "path": new_path})
+                if len(rows) == limit:
+                    return rows
                 nxt.append((parent, new_path))
         if not multi_level:
             break
@@ -206,6 +253,48 @@ def _as_text(value):
     if isinstance(value, (int, float)):
         return "%.15g" % value
     return value or "none"
+
+
+def comparison_rows(old_lines, new_lines):
+    """One row per component of either list: quantity before, after and what happened."""
+    a, b = _by_component(old_lines), _by_component(new_lines)
+    changed = {c["component"]: c["changes"] for c in diff_lines(old_lines, new_lines)["changed"]}
+    rows = []
+    for component in sorted(set(a) | set(b)):
+        before, after = (_as_text(float(side[component]["qty"])) if component in side else ""
+                         for side in (a, b))
+        status = ("Added" if component not in a else "Removed" if component not in b
+                  else "Changed" if component in changed else "Same")
+        detail = ", ".join(
+            "%s %s → %s" % (f.replace("_", " "), _as_text(d["from"]), _as_text(d["to"]))
+            for f, d in changed.get(component, {}).items() if f != "qty")
+        rows.append({"component": component, "before": before, "after": after,
+                     "status": status, "detail": detail})
+    return rows
+
+
+def compared(old_lines, new_lines):
+    """{component: Added, Removed, Quantity, Changed (another field) or Same}."""
+    return {row["component"]: "Quantity" if row["status"] == "Changed" and row["before"] != row["after"]
+            else row["status"] for row in comparison_rows(old_lines, new_lines)}
+
+
+def cad_names(rows, part_numbers):
+    """{component: the names its part may carry in a CAD file}.
+
+    The code, the part number of a revision, and the title unless another part has it too.
+    """
+    number = {r["component"]: part_numbers.get(r["component"], r["component"]) for r in rows}
+    titled = defaultdict(set)
+    for row in rows:
+        titled[(row.get("title") or "").strip().lower()].add(number[row["component"]])
+    names = {}
+    for row in rows:
+        component, title = row["component"], (row.get("title") or "").strip()
+        alone = title and len(titled[title.lower()]) == 1
+        names[component] = list(dict.fromkeys(
+            [component, number[component], *([title] if alone else [])]))
+    return names
 
 
 def release_order(structure, roots):

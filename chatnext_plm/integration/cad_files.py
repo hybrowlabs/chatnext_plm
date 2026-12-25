@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 
 from chatnext_plm import extensions
+from chatnext_plm.integration import download_log
 from chatnext_plm.logic import cad
 
 
@@ -51,6 +52,29 @@ def read_version_file(document, file_url, checked_in_by):
     # No encodings: by default binary STL is decoded as a code page and corrupted.
     content = file_doc.get_content(encodings=[])
     return content.encode("utf-8") if isinstance(content, str) else content
+
+
+def preview(document, row, address, share=None):
+    """The preview of a version row the caller has been allowed to see.
+
+    ``address`` is where the browser renderers fetch the file from.
+    """
+    try:
+        original = read_version_file(document, row.file, row.checked_in_by)
+        # Everything shown comes from the transformed bytes, the parsed geometry included.
+        data = extensions.transform_download(document, row.file, original)
+        found = cad.parse(row.file, data, extensions.cad_parsers())
+    except cad.CadError as e:
+        frappe.throw(_(str(e)))
+    # The drawing renderer only pans and zooms, so 3D faces stay in the rotating viewer.
+    if found["summary"]["format"] == "DXF" and not found["geometry"]["triangles"]:
+        found["drawing"] = cad.drawing_text(data)
+        # The whole file leaves the server.
+        download_log.record(document, row.version, row.file, len(data), share=share,
+                            watermarked=data != original)
+    if found["summary"]["format"] in ("STL", "STEP", "GLB"):
+        found["model"] = address
+    return found
 
 
 def summary_json(document, file_url, checked_in_by):

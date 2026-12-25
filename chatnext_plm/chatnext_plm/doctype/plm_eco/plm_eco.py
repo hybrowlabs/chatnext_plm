@@ -41,12 +41,14 @@ class PLMECO(Document):
 		if not before:
 			self.approvals = []
 			self.released_on = None
+			self.release_changes = None
 			self.submitted_on = None
 			self.impact_summary = None
 			self.impact_json = None
 			return
 		# Written by submission, refresh_impact and release, never by a save payload.
 		self.released_on = before.released_on
+		self.release_changes = before.get("release_changes")
 		self.submitted_on = before.get("submitted_on")
 		self.impact_summary = before.impact_summary
 		self.impact_json = before.get("impact_json")
@@ -240,6 +242,8 @@ class PLMECO(Document):
 		if plan["errors"]:
 			frappe.throw("<br>".join(plan["errors"]), title=_("Cannot release"))
 		self.released_on = now_datetime()
+		# Read before anything is written: afterwards the plan is empty and old states are gone.
+		self.release_changes = json.dumps(eco_release.planned_changes(plan, frappe.db.get_value))
 
 	def on_trash(self):
 		if self.state != eco_logic.DRAFT:
@@ -314,10 +318,10 @@ class PLMECO(Document):
 
 		targets = {r.bom_to for r in self.affected_items if r.bom_to}
 		rev_of = {b: frappe.db.get_value("PLM BOM", b, "item_revision") for b in targets}
-		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, every_type=True)
 		by_rev = {}
 		for b, rev in sorted(rev_of.items()):
 			by_rev.setdefault(rev, []).append(b)
+		structure = bom_data.structure_below(by_rev, bom_data.ACTIVE_STATES, every_type=True)
 		try:
 			order = bom_logic.release_order(structure, list(by_rev))
 		except bom_logic.BOMCycleError as e:

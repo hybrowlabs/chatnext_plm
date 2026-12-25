@@ -18,7 +18,8 @@ class TestPartPage(unittest.TestCase):
         apply = next(s for s in scripts(self.page) if "engineer.apply_part_action" in s)
         self.assertIn("action: dataItem.action", apply)
         self.assertIn("dialog.confirm(", apply)
-        self.assertIn("part.reload()", apply)
+        # The note about a BOM left behind depends on the part's state.
+        self.assertEqual(apply.count("part.reload()).then(() => bom.reload())"), 2)
 
     def test_starts_a_new_revision_and_opens_it(self):
         button = next(b for b in blocks(self.page)
@@ -31,6 +32,20 @@ class TestPartPage(unittest.TestCase):
     def test_an_empty_bom_can_start_from_the_previous_one(self):
         editor = " ".join(scripts(page_of("plm-bom-editor")))
         self.assertIn("plm_bom.copy_previous", editor)
+        button = next(b for b in blocks(page_of("plm-bom-editor"))
+                      if b.get("blockName") == "copy-bom")
+        self.assertIn("part.data?.can_raise_change", button["visibilityCondition"])
+
+    def test_both_pages_say_that_the_bom_was_left_behind(self):
+        for name in ("plm-part", "plm-bom-editor"):
+            (note,) = [b for b in blocks(page_of(name)) if b["componentName"] == "Alert"
+                       and b["componentProps"]["title"].startswith("The BOM is still")]
+            self.assertEqual(note["visibilityCondition"], "bom.data?.left_behind && part.data?.part")
+            buttons = {b["componentProps"]["label"]: b for b in note["componentSlots"]["actions"]["slotContent"]}
+            self.assertEqual(list(buttons), ["Submit BOM for review", "Release BOM", "Return BOM to Draft"])
+            release = buttons["Release BOM"]
+            self.assertIn("dialog.confirm(", release["componentEvents"]["click"]["script"])
+            self.assertEqual(release["visibilityCondition"], "bom.data?.actions?.includes('Release')")
 
 
 class TestApi(FrappeTest):
@@ -43,6 +58,10 @@ class TestApi(FrappeTest):
         workflow = types.ModuleType("frappe.model.workflow")
         workflow.apply_workflow = lambda doc, action: self.applied.append((doc.name, action))
         workflow.get_transitions = lambda doc: [Row(action="Submit for Review")]
+        # As in Frappe, which only asks this when the action is taken.
+        workflow.has_approval_access = lambda user, doc, transition: (
+            user == "Administrator" or transition.get("allow_self_approval") or user != doc.get("owner"))
+        self.workflow = workflow
         sys.modules.update({"frappe.model": types.ModuleType("frappe.model"),
                             "frappe.model.workflow": workflow})
         self.api = self.load("api.engineer")
@@ -56,6 +75,16 @@ class TestApi(FrappeTest):
         self.assertEqual(self.api._part_actions(self.part), ["Submit for Review"])
         self.frappe.roles = ["PLM Viewer"]
         self.assertEqual(self.api._part_actions(self.part), [])
+
+    def test_a_creator_is_not_offered_the_release_of_their_own_part(self):
+        self.frappe.roles = ["PLM Manager"]
+        self.workflow.get_transitions = lambda doc: [
+            Row(action="Return to Draft", allow_self_approval=1), Row(action="Release", allow_self_approval=0)]
+        for owner, expected in ((self.frappe.session.user, ["Return to Draft"]),
+                                ("eng@example.com", ["Return to Draft", "Release"])):
+            with self.subTest(owner=owner):
+                self.part.owner = owner
+                self.assertEqual(self.api._part_actions(self.part), expected)
 
     def test_a_viewer_and_a_filter_are_refused(self):
         with self.assertRaises(Exception):

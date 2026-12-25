@@ -6,6 +6,7 @@
 import unittest
 from datetime import datetime
 
+from chatnext_plm import hooks
 from tests.fake_frappe import NOW, FrappeTest, Row
 
 OLD = "2026-01-01 00:00:00"
@@ -63,6 +64,19 @@ class TestPersonaApis(FrappeTest):
     def test_home_route_follows_role(self):
         self.frappe.roles = ["PLM Viewer"]
         self.assertEqual(self.load("api.common").get_my_home(), "/plm/viewer")
+
+    def test_home_page_hook_follows_the_priority_and_not_the_order_of_the_roles(self):
+        module, name = hooks.get_website_user_home_page.removeprefix("chatnext_plm.").rsplit(".", 1)
+        site_hooks = {}
+        self.frappe.get_hooks = lambda hook: site_hooks.get(hook, [])
+        home_page = getattr(self.load(module), name)
+        for roles in (["PLM Viewer", "PLM Manager"], ["PLM Manager", "PLM Viewer"]):
+            self.frappe.roles = roles
+            self.assertEqual(home_page("me@example.com"), "/plm/manager")
+        self.frappe.roles = ["Customer"]
+        self.assertIsNone(home_page("me@example.com"))
+        site_hooks["website_user_home_page"] = ["orders"]
+        self.assertEqual(home_page("me@example.com"), "orders")
 
     def test_engineer_sees_only_own_work(self):
         self.frappe.roles = ["PLM Engineer"]
@@ -159,24 +173,6 @@ class TestDocControlApi(FrappeTest):
         with self.assertRaises(self.frappe.PermissionError):
             self.api.get_unlinked_documents()
 
-    def test_lists_unconfirmed_shares_of_released_parts_oldest_first(self):
-        self.frappe.tables["PLM Item Revision"] = [
-            {"name": "R1", "part_number": "P1", "revision": "A", "title": "Bracket", "state": "Released"},
-            {"name": "R2", "part_number": "P2", "revision": "A", "title": "Cover", "state": "Obsolete"}]
-        share = {"user": "s@example.com", "acknowledged": 0, "item_revision": "R1"}
-        self.frappe.tables["PLM Supplier Share"] = [
-            dict(share, name="new", shared_on=NOW.date()),
-            dict(share, name="old", shared_on=OLD[:10]),
-            dict(share, name="confirmed", acknowledged=1, shared_on=OLD[:10]),
-            dict(share, name="replaced", item_revision="R2", shared_on=OLD[:10])]
-        rows = self.api.get_unconfirmed_shares()
-        self.assertEqual([r["name"] for r in rows], ["old", "new"])
-        self.assertEqual((rows[0]["part_number"], rows[0]["revision"]), ("P1", "A"))
-        self.assertEqual(rows[0]["days_waiting"], (NOW - datetime.fromisoformat(OLD[:10])).days)
-        self.frappe.roles = ["PLM Viewer"]
-        with self.assertRaises(self.frappe.PermissionError):
-            self.api.get_unconfirmed_shares()
-
     def test_force_release_records_who_held_the_lock(self):
         mail = []
         self.frappe.sendmail = lambda **message: mail.append(message)
@@ -241,8 +237,16 @@ class TestManagerApi(FrappeTest):
 
     def test_refuses_a_user_who_is_never_offered_a_decision(self):
         self.row.approver_role = "Finance"
-        with self.assertRaises(self.frappe.ValidationError):
+        self.frappe.tables["User"].append({"name": "plain@example.com", "enabled": 1})
+        with self.assertRaisesRegex(self.frappe.ValidationError, "also needs one of these roles"):
             self.api.reassign_approver("E1", "r1", "plain@example.com")
+        self.assertIsNone(self.row.user)
+
+    def test_a_recorded_decision_is_not_given_to_someone_else(self):
+        self.row.decision = "Approved"
+        for row in ("r1", "r2"):
+            with self.assertRaisesRegex(self.frappe.ValidationError, "No such pending"):
+                self.api.reassign_approver("E1", row, "good@example.com")
         self.assertIsNone(self.row.user)
 
     def test_refuses_the_people_who_could_not_decide(self):
@@ -282,7 +286,9 @@ class TestPlannerApi(FrappeTest):
             {"name": "undated", "state": "Approved", "effective_date": None},
             {"name": "done", "state": "Released", "effective_date": "2026-01-01"},
             {"name": "draft", "state": "Draft", "effective_date": "2026-01-01"}]
-        self.assertEqual([e.name for e in self.api.get_upcoming_releases()], ["soon", "late"])
+        found = self.api.get_upcoming_releases()
+        self.assertEqual([(e.name, e.lands_on) for e in found],
+                         [("soon", "2026-02-01"), ("late", "2026-03-01")])
         self.frappe.roles = ["PLM Viewer"]
         with self.assertRaises(self.frappe.PermissionError):
             self.api.get_upcoming_releases()
@@ -301,6 +307,27 @@ class TestPlannerApi(FrappeTest):
         self.assertEqual(self.frappe.comments, [
             ("E1", "Stock disposition of P changed from not set to Scrap"),
             ("E1", "Stock disposition of P changed from Scrap to Rework")])
+
+    def test_a_decision_makes_forms_opened_before_it_stale(self):
+        eco = self.frappe.tables["PLM ECO"][0]
+        eco["modified"] = "earlier"
+        self.api.set_disposition("E1", "L1", "Scrap")
+        stamp = eco["modified"]
+        self.assertNotEqual(stamp, "earlier")
+        eco["modified"] = "later"
+        self.api.set_disposition("E1", "L1", "Scrap")
+        self.assertEqual(eco["modified"], "later", "nothing was decided, so nothing is stale")
+
+    def test_the_change_is_locked_before_its_state_is_judged(self):
+        read, locks = self.frappe.db.get_value, []
+
+        def get_value(doctype, name, field="name", **kwargs):
+            if doctype == "PLM ECO" and field == "state":
+                locks.append(kwargs.get("for_update"))
+            return read(doctype, name, field, **kwargs)
+        self.frappe.db.get_value = get_value
+        self.api.set_disposition("E1", "L1", "Scrap")
+        self.assertEqual(locks, [True])
 
     def test_a_filter_is_not_accepted_as_a_line_or_an_eco(self):
         anything = ["like", "%"]
@@ -327,7 +354,8 @@ class TestSupplierApi(FrappeTest):
             "PLM Item Revision": [{"name": "A", "state": "Released"}, {"name": "B", "state": "Released"}],
             "PLM Document Link": [{"parent": "A", "parenttype": "PLM Item Revision", "document": d}
                                   for d in ("open", "internal", "draft")],
-            "PLM Document": [{"name": "open", "state": "Released", "external_visible": 1},
+            "PLM Document": [{"name": "open", "state": "Released", "external_visible": 1,
+                              "file": "/private/files/a.pdf"},
                              {"name": "internal", "state": "Released", "external_visible": 0},
                              {"name": "draft", "state": "Draft", "external_visible": 1}]})
         self.api = self.load("api.supplier")
@@ -350,6 +378,18 @@ class TestSupplierApi(FrappeTest):
             with self.assertRaises(self.frappe.ValidationError, msg=share):
                 self.api.acknowledge(share)
         self.assertEqual([s["acknowledged"] for s in self.frappe.tables["PLM Supplier Share"]], [0, 0])
+
+    def test_a_revision_with_no_file_asks_for_no_confirmation(self):
+        self.frappe.tables["PLM Document"][0]["file"] = None
+        self.assertEqual(self.api.get_shared_parts()[0]["to_confirm"], 0)
+        with self.assertRaisesRegex(self.frappe.ValidationError, "no file to confirm"):
+            self.api.acknowledge("S1")
+        self.assertEqual(self.share["acknowledged"], 0)
+
+    def test_a_shared_file_asks_for_confirmation_until_it_is_given(self):
+        self.assertEqual(self.api.get_shared_parts()[0]["to_confirm"], 1)
+        self.api.acknowledge("S1")
+        self.assertEqual(self.api.get_shared_parts()[0]["to_confirm"], 0)
 
     def test_cannot_acknowledge_a_part_that_is_not_shown(self):
         for state in ("Draft", "Obsolete"):

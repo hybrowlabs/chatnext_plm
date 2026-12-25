@@ -54,7 +54,7 @@ def run_one(doctype, name):
 	# sees what the first one made, so it does not create a second ERPNext record.
 	frappe.db.commit()  # gate: ok - background job: keep each record's result
 	attempts = frappe.db.get_value(doctype, name, "sync_attempts", for_update=True) or 0
-	error = None
+	error = target = None
 	# A handler that raises part-way must not leave ERPNext half changed: the job still
 	# commits the status and log below, so undo the handler's own writes first.
 	frappe.db.savepoint(SAVEPOINT)
@@ -64,7 +64,10 @@ def run_one(doctype, name):
 			# Handlers report blocked plans by return value rather than raising.
 			error = "; ".join(res.get("errors") or ["Sync blocked"])
 		else:
-			extensions.after_sync(doctype, name, frappe.db.get_value(doctype, name, TARGET_FIELDS[doctype]))
+			made = frappe.db.get_value(doctype, name, TARGET_FIELDS[doctype])
+			extensions.after_sync(doctype, name, made)
+			# The link can outlive a force-deleted ERPNext record, and the log refuses a missing one.
+			target = made if made and frappe.db.exists(SYNCED_DOCTYPES[doctype], made) else None
 	except Exception as exc:
 		error = exc or "Sync failed"
 		frappe.db.rollback(save_point=SAVEPOINT)  # gate: ok - rolls back to the savepoint only
@@ -76,7 +79,7 @@ def run_one(doctype, name):
 		{k: v for k, v in result.items() if k != "log"},
 		update_modified=False,
 	)
-	write_log(doctype, name, result)
+	write_log(doctype, name, result, target)
 	if sync_queue.exhausted(result["sync_status"], result["sync_attempts"]):
 		_notify_gave_up(doctype, name, result["sync_error"])
 	return result["sync_status"]
@@ -89,7 +92,7 @@ def _notify_gave_up(doctype, name, error):
 		return
 	subject = "%s: ERPNext sync failed, automatic retries stopped" % name
 	notifications._send(
-		recipients=[owner], subject=subject,
+		recipients=notifications.user_or_managers(owner), subject=subject,
 		message=notifications.linked("%s. %s" % (subject, error), doctype, name),
 		reference_doctype=doctype, reference_name=name)
 
@@ -133,21 +136,29 @@ def daily_drift_check():
 
 
 def _check_items():
-	for rev in frappe.get_all(
+	for name in frappe.get_all(
 		"PLM Item Revision",
 		# Superseded revisions share the Item, which carries the newer values.
 		filters={"state": "Released", "sync_status": "Synced", "erpnext_item": ["is", "set"]},
-		fields=[
-			"name", "part_number", "revision", "title", "state", "erpnext_item",
-			"description", "item_group", "stock_uom",
-		],
+		pluck="name",
 	):
+		# Read again: _flag commits, so the Item below may be newer than the list above.
+		rev = frappe.db.get_value(
+			"PLM Item Revision", name,
+			["name", "part_number", "revision", "title", "state", "sync_status", "erpnext_item",
+			 "description", "item_group", "stock_uom"], as_dict=True)
+		if not rev or rev.state != "Released" or rev.sync_status != "Synced":
+			continue
 		actual = frappe.db.get_value("Item", rev.erpnext_item, list(drift.ITEM_FIELD_MAP.values()), as_dict=True)
 		if not actual:
 			_flag(rev.name, "PLM Item Revision", "Linked Item no longer exists")
 			continue
 		# Compare with what the sync writes, including its fallbacks for empty fields.
-		diffs = drift.diff_fields(sync.item_values_from_revision(rev), actual, drift.ITEM_FIELD_MAP)
+		expected = sync.item_values_from_revision(rev)
+		if not rev.description and not actual.description:
+			# An adopted Item never got the title that the sync writes here.
+			expected["description"] = None
+		diffs = drift.diff_fields(expected, actual, drift.ITEM_FIELD_MAP)
 		if diffs:
 			_flag(rev.name, "PLM Item Revision", drift.summarize(diffs))
 
@@ -160,3 +171,5 @@ def _flag(name, doctype, message, **values):
 		update_modified=False,
 	)
 	write_log(doctype, name, {"log": {"attempt": 0, "result": "Failed", "message": "Drift: " + message, "timestamp": now_datetime()}})
+	# A run that is cut short keeps what it found so far.
+	frappe.db.commit()  # gate: ok - background job: keep each record's result

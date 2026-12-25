@@ -17,6 +17,11 @@ from chatnext_plm.logic import revision as revision_logic
 #: What is locked with the lines once a BOM leaves Draft.
 HEADER_FIELDS = ("effective_from", "effective_to", "serial_from", "serial_to", "lot_from", "lot_to",
 				 "source_bom", "source_bom_modified", "bom_metadata_json")
+#: Written only by the server, with direct database writes.
+SYNC_FIELDS = ("erpnext_bom", "sync_status", "sync_error", "sync_attempts", "last_sync_attempt")
+
+#: Explode shows whole levels up to this many rows.
+MAX_EXPLODE_ROWS = 5000
 
 
 class PLMBOM(Document):
@@ -78,8 +83,8 @@ class PLMBOM(Document):
 				frappe.throw(_("Row {0}: quantity {1} must be a whole number for {2}").format(l.idx, l.qty, uom))
 
 	def _check_cycle(self):
-		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, extra={self.item_revision: self._line_dicts()},
-			every_type=True)
+		structure = bom_data.structure_below([self.item_revision], bom_data.ACTIVE_STATES,
+			extra={self.item_revision: self._line_dicts()}, every_type=True)
 		cycle = bom_logic.find_cycle(structure, self.item_revision)
 		if cycle:
 			frappe.throw(_("BOM cycle detected: {0}").format(" -> ".join(cycle)))
@@ -99,6 +104,9 @@ class PLMBOM(Document):
 		before = self.get_doc_before_save()
 		old = before.state if before else "Draft"
 		if before:
+			# Restored, not refused: a form left open while a sync ran holds old values.
+			for field in SYNC_FIELDS:
+				self.set(field, before.get(field))
 			self._check_content(before, old)
 		if old == self.state:
 			return
@@ -255,10 +263,7 @@ def explode(name, qty=1):
 	"""Multi-level explosion of a PLM BOM (permission checked)."""
 	doc = frappe.get_doc("PLM BOM", name)
 	doc.check_permission("read")
-	states = bom_data.readable(bom_data.ACTIVE_STATES)
-	structure = bom_data.load_structure(states=states, extra={
-		doc.item_revision: bom_logic.per_unit([l.as_dict() for l in doc.lines], doc.quantity)})
-	try:
-		return bom_logic.explode(structure, doc.item_revision, float(qty))
-	except bom_logic.BOMCycleError as e:
-		frappe.throw(str(e))
+	rows, note = bom_data.explode(doc, MAX_EXPLODE_ROWS, qty)
+	if note:
+		frappe.msgprint(note)
+	return rows

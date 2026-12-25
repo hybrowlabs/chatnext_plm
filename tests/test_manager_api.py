@@ -18,8 +18,9 @@ class TestManagerApi(ECOControllerCase):
         })
         self.revisions(("P-A", "Released"), ("P-B", "Draft"))
 
-    def preview(self, **values):
+    def preview(self, effective_date=None, **values):
         doc = self.eco(**values)
+        doc.effective_date = effective_date
         doc.check_permission = lambda ptype: None
         doc.title = "Thicker plate"
         self.frappe.get_doc = lambda doctype, name: doc
@@ -31,10 +32,51 @@ class TestManagerApi(ECOControllerCase):
                          [("P-B", "Draft", "Released"), ("P-A", "Released", "Obsolete")])
         self.assertTrue(result["can_release"], result["blockers"])
 
+    def test_a_released_change_keeps_what_it_changed_and_shows_the_sync(self):
+        doc = self.eco(state="Approved")
+        doc.state = "Released"
+        doc.save()
+        doc.check_permission, doc.title = (lambda ptype: None), "t"
+        self.frappe.tables["PLM Item Revision"][1].update(sync_status="Failed", sync_error="No UOM")
+        result = self.api.get_release_preview(doc.name)
+        self.assertEqual(
+            [(c["name"], c["now"], c["after"], c["sync_status"]) for c in result["changes"]],
+            [("P-B", "Draft", "Released", "Failed"), ("P-A", "Released", "Obsolete", None)])
+        self.assertEqual(result["changes"][0]["sync_error"], "No UOM")
+
+    def test_a_change_released_without_a_record_still_lists_its_records(self):
+        self.revisions(("P-A", "Obsolete"), ("P-B", "Released"))
+        self.frappe.tables["PLM Item Revision"][1]["eco"] = "ECO-1"
+        result = self.preview(state="Released")
+        self.assertEqual([(c["name"], c["now"], c["after"]) for c in result["changes"]],
+                         [("P-B", "", "Released"), ("P-A", "", "Obsolete")])
+
+    def test_preview_flags_a_release_before_the_effective_date(self):
+        self.assertEqual(self.preview(effective_date="2099-01-04")["early_for"], "2099-01-04")
+        for date in (None, "2000-01-04"):
+            self.assertIsNone(self.preview(effective_date=date)["early_for"])
+
     def test_preview_says_what_stops_the_release(self):
         result = self.preview(state="In Approval", decision="Pending")
         self.assertFalse(result["can_release"])
         self.assertIn({"check": "approvals", "ok": False}, result["checks"])
+
+    def test_preview_offers_to_ask_the_planner_once(self):
+        def stock(result):
+            check, = [c for c in result["checks"] if c["check"] == "stock_decision"]
+            return check["ok"], check["asked"], result["can_ask_planners"]
+
+        self.assertEqual(stock(self.preview(state="Approved")), (False, False, True))
+        self.assertEqual(stock(self.preview(state="In Approval")), (False, False, False))
+        self.frappe.tables["ToDo"] = [
+            {"name": "T", "reference_type": "PLM ECO", "reference_name": "ECO-1", "status": "Open",
+             "allocated_to": "asha", "description": "Stock decision needed: ECO-1"}]
+        self.assertEqual(stock(self.preview(state="Approved")), (False, True, False))
+
+    def test_a_new_part_needs_no_stock_decision(self):
+        result = self.preview(state="Approved", items=((None, "P-B"),))
+        self.assertFalse(result["can_ask_planners"])
+        self.assertIn({"check": "stock_decision", "asked": False, "ok": True}, result["checks"])
 
     def test_preview_reports_a_component_that_is_not_released(self):
         self.frappe.tables["PLM BOM"] = [{"name": "BOM-P-B", "state": "Draft"}]
@@ -137,6 +179,29 @@ class TestManagerApi(ECOControllerCase):
         self.assertEqual(
             [(e["lands_on"], e["theme"], e["color"]) for e in self.api.get_schedule()],
             [(None, "amber", "orange"), ("2027-01-04", "green", "green"), ("2026-12-12", "red", "pink")])
+
+    def test_schedule_words_its_dates_the_way_the_other_lists_do(self):
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "E1", "state": "Approved", "submitted_on": "2001-12-08 09:00:00",
+             "effective_date": "2002-01-04"},
+            {"name": "E2", "state": "Draft"}]
+        self.assertEqual([(e["submitted"], e["landed"]) for e in self.api.get_schedule()],
+                         [("8 Dec 2001", "4 Jan 2002"), ("", "")])
+
+    def test_recent_syncs_are_the_latest_successful_attempts(self):
+        self.frappe.tables["PLM Sync Log"] = [
+            {"name": "L1", "source": "P-A", "result": "Success", "timestamp": "2001-12-08 09:05:00"},
+            {"name": "L2", "source": "P-B", "result": "Failed", "timestamp": "2001-12-09 09:00:00"},
+            {"name": "L3", "source": "P-C", "result": "Success", "timestamp": "2001-12-10 17:30:00"}]
+        asked, get_list = {}, self.frappe.get_list
+        self.frappe.get_list = lambda doctype, **kwargs: asked.update(kwargs) or get_list(doctype, **kwargs)
+        self.assertEqual([(r["source"], r["when"]) for r in self.api.get_recent_syncs()],
+                         [("P-A", "8 Dec 2001, 09:05"), ("P-C", "10 Dec 2001, 17:30")])
+        # the fake database does not sort or cut, so check what was asked of it
+        self.assertEqual((asked["order_by"], asked["limit_page_length"]), ("timestamp desc", 10))
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_recent_syncs()
 
     def test_release_sync_shows_the_eco_records_or_every_failure(self):
         self.frappe.tables["PLM Item Revision"] = [

@@ -3,22 +3,26 @@
 import frappe
 from frappe import _
 
-from chatnext_plm.api.guard import SUPERVISORS, require_names, require_roles, session_user
-from chatnext_plm.chatnext_plm import bom_data
+from chatnext_plm.api.guard import (SUPERVISORS, require_names, require_roles, session_user,
+                                    with_release_dates, today_date)
+from chatnext_plm.chatnext_plm import approvals, bom_data, part_classes
 from chatnext_plm.logic import bom_types
+from chatnext_plm.logic import impact as impact_logic
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, next_step, persona, revision_diff
+from chatnext_plm.logic import revision as revision_logic
 
 ROLES = ("PLM Engineer",)
 # The part page is shared; what each of them sees is up to the document permissions.
-READERS = ROLES + ("PLM Approver", "PLM Quality Manager", "PLM Planner", "PLM Document Controller",
-                   "PLM Viewer")
+READERS = persona.PART_READERS
 UNFINISHED = tuple(s for s in eco_logic.STATES
                    if s not in (eco_logic.RELEASED, eco_logic.CANCELLED))
 # What an engineer types on a part; everything else is set by the server.
 PART_FIELDS = ("title", "description", "item_group", "stock_uom", "part_class", "class_attributes",
                "lifecycle_phase", "iteration", "source_type", "company", "mass_kg", "material_spec",
                "finish", "metadata_json")
+# What the page can show in one table without slowing the browser down.
+MAX_LEVEL_ROWS = 500
 NEW_PART_FIELDS = ("part_number", "revision_scheme")
 
 
@@ -34,14 +38,25 @@ def get_workbench():
     ecos = frappe.get_list(
         "PLM ECO", filters={"requested_by": user, "state": ["in", list(UNFINISHED)]},
         fields=["name", "title", "state", "modified"], order_by="modified desc", limit=50)
-    docs = frappe.get_list(
-        "PLM Document", filters={"checked_out_by": user},
-        fields=["name", "title", "version"], limit=50)
+    docs = _checked_out_by_me()
     _add_next_steps(drafts, docs)
     for eco in ecos:
         if eco["state"] == eco_logic.REJECTED:
-            eco["rejection"] = _rejection(_approvals(eco["name"]))
+            eco["rejection"] = _rejection(approvals.of_change(eco["name"]))
     return {"drafts": drafts, "ecos": ecos, "checked_out": docs}
+
+
+def _checked_out_by_me():
+    return frappe.get_list(
+        "PLM Document", filters={"checked_out_by": session_user()},
+        fields=["name", "title", "version"], limit=50)
+
+
+def _next_step(doc):
+    """What a Draft revision is waiting on, the same answer as on the home page."""
+    draft = {"name": doc.name, "source_type": doc.source_type}
+    _add_next_steps([draft], _checked_out_by_me())
+    return draft["waiting_on"]
 
 
 def _add_next_steps(drafts, checked_out):
@@ -91,8 +106,8 @@ def _where_used(name):
     """Assemblies holding this revision, direct or not; None without BOM access."""
     if not frappe.has_permission("PLM BOM", "read"):
         return None
-    structure = bom_data.load_structure(states=bom_data.readable(bom_data.ACTIVE_STATES), every_type=True)
-    rows = bom_logic.where_used(structure, name)
+    structure = bom_data.structure_above(name, bom_data.readable(bom_data.ACTIVE_STATES))
+    rows = bom_logic.assemblies_above(structure, name)
     parents = {p["name"]: p for p in frappe.get_list(
         "PLM Item Revision", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
         fields=["name", "title", "state"], limit_page_length=0)}
@@ -109,11 +124,11 @@ def _matching(text):
 @frappe.whitelist()
 def search_parts(text=""):
     """Every revision the caller may read, drafts included."""
-    require_roles(*ROLES)
-    return frappe.get_list(
+    require_roles(*READERS)
+    return with_release_dates(frappe.get_list(
         "PLM Item Revision", or_filters=_matching(text),
         fields=["name", "part_number", "revision", "title", "state", "stock_uom", "released_on"],
-        order_by="modified desc", limit=50)
+        order_by="modified desc", limit=50))
 
 
 @frappe.whitelist()
@@ -123,7 +138,18 @@ def get_new_part_options():
     # get_all: PLM roles have no permission on these setup lists, and only names are read.
     return {"units": frappe.get_all("UOM", filters={"enabled": 1}, pluck="name", order_by="name"),
             "item_groups": frappe.get_all(
-                "Item Group", filters={"is_group": 0}, pluck="name", order_by="name")}
+                "Item Group", filters={"is_group": 0}, pluck="name", order_by="name"),
+            "classes": frappe.get_list(
+                "PLM Part Class", pluck="name", order_by="name", limit_page_length=0)}
+
+
+@frappe.whitelist()
+def get_class_attributes(part_class):
+    """What a part of this class can be given, its own and inherited attributes."""
+    require_roles(*ROLES)
+    require_names(part_class)
+    _read("PLM Part Class", part_class)
+    return part_classes.schema_of(part_class)
 
 
 @frappe.whitelist()
@@ -131,22 +157,19 @@ def get_part(name):
     """One revision with its documents, BOM, history and where it is used."""
     require_roles(*READERS)
     doc = _read("PLM Item Revision", name)
-    links = {r.document: r.usage for r in doc.get("documents") or []}
-    documents = frappe.get_list(
-        "PLM Document", filters={"name": ["in", sorted(links) or [""]]},
-        fields=["name", "title", "doc_type", "state", "version", "file", "checked_out_by"])
-    for document in documents:
-        document["usage"] = links[document["name"]]
+    documents = _documents_of(doc)
     history = frappe.get_list(
         "PLM Item Revision", filters={"part_number": doc.part_number},
         fields=["name", "revision", "title", "state", "released_on", "eco", "previous_revision"])
     part = {k: doc.get(k) for k in ("name", "part_number", "revision", "state", "previous_revision",
                                     "eco", "released_on", "revision_scheme", *PART_FIELDS)}
+    part["modified"] = str(doc.modified)
     part["description_text"] = persona.plain_text(part["description"])
     can_raise = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
     return {"part": part, "can_raise_change": can_raise,
+            "next_step": _next_step(doc) if can_raise else None,
             "is_engineer": bool(set(ROLES) & set(frappe.get_roles())), "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
-            "history": revision_diff.order_history(history),
+            "history": with_release_dates(revision_diff.order_history(history)),
             "actions": _part_actions(doc), "can_revise": _can_revise(doc, history)}
 
 
@@ -154,9 +177,11 @@ def _part_actions(doc):
     """Workflow actions on this revision that the caller may take."""
     if not persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS):
         return []
-    from frappe.model.workflow import get_transitions
+    from frappe.model.workflow import get_transitions, has_approval_access
 
-    return list(dict.fromkeys(t["action"] for t in get_transitions(doc)))
+    # get_transitions checks the role only; a creator may not release their own part.
+    return list(dict.fromkeys(t["action"] for t in get_transitions(doc)
+                              if has_approval_access(session_user(), doc, t)))
 
 
 def _can_revise(doc, history):
@@ -176,13 +201,19 @@ def apply_part_action(name, action):
 
 
 @frappe.whitelist()
-def save_part(values, name=None):
-    """Create a part (no name) or edit a revision; the controller decides what may change."""
+def save_part(values, name=None, modified=None):
+    """Create a part (no name) or edit a revision; the controller decides what may change.
+
+    ``modified`` is the stamp of the revision the values were read from; a save over a
+    revision that has changed since is refused.
+    """
     require_roles(*ROLES)
     values = frappe.parse_json(values)
     if name:
         doc = frappe.get_doc("PLM Item Revision", name)
         doc.check_permission("write")
+        if modified is not None and modified != str(doc.modified):
+            frappe.throw(_("The part has changed since you opened it. Reload the page and try again."))
         allowed = PART_FIELDS
     else:
         doc = frappe.new_doc("PLM Item Revision")
@@ -190,6 +221,8 @@ def save_part(values, name=None):
     for field in allowed:
         if field in values:
             doc.set(field, values[field])
+    if values.get("class_attributes") == "":
+        doc.class_attributes = None  # the JSON column refuses ""
     doc.save() if name else doc.insert()
     return doc.name
 
@@ -202,26 +235,116 @@ def get_bom(item_revision):
     name = _bom_of(item_revision)
     bom = _read("PLM BOM", name) if name else None
     lines = [{f: row.get(f) for f in bom_logic.LINE_FIELDS} for row in (bom.lines if bom else [])]
-    titles = {r["name"]: r["title"] for r in frappe.get_list(
-        "PLM Item Revision", filters={"name": ["in", [l["component"] for l in lines] or [""]]},
-        fields=["name", "title"])}
-    items = [l["component"] for l in lines if l["component_type"] == "Item"]
-    # get_all: PLM roles have no Item permission. Only the name is read, and only for
-    # codes on a BOM this user may read, which already shows the code.
-    names = {r["name"]: r["item_name"] for r in frappe.get_all(
-        "Item", filters={"name": ["in", items or [""]]}, fields=["name", "item_name"])}
+    titles = bom_data.component_titles(lines)
     for line in lines:
-        source = names if line["component_type"] == "Item" else titles
-        line["title"] = source.get(line["component"])
+        line["title"] = titles.get(line["component"])
     previous = _bom_of(revision.get("previous_revision"), bom)
-    changes = []
+    changes, compared, removed, previous_revision = [], {}, [], None
     if name and previous:
-        changes = bom_logic.describe_diff(
-            bom_logic.diff_lines(bom_data.lines_of(previous), bom_data.lines_of(name)))
+        old_lines, new_lines = bom_data.lines_of(previous), bom_data.lines_of(name)
+        changes = bom_logic.describe_diff(bom_logic.diff_lines(old_lines, new_lines))
+        compared = bom_logic.compared(old_lines, new_lines)
+        gone = [row for row in _read("PLM BOM", previous).lines if compared[row.component] == "Removed"]
+        names = bom_data.component_titles(gone)
+        removed = list(dict.fromkeys(names.get(row.component) or row.component for row in gone))
+        previous_revision = frappe.db.get_value("PLM Item Revision", revision.previous_revision, "revision")
+    for line in lines:
+        line["compared"] = compared.get(line["component"])
+    left_behind = bool(bom) and revision_logic.left_behind(
+        revision.state, bom.state, _open_change(item_revision))
+    actions = _bom_actions(bom) if left_behind else []
+    if revision.state != "Released" and "Release" in actions:
+        actions.remove("Release")  # ERPNext has no Item yet to give the BOM to
     return {"name": name, "state": bom.state if bom else None, "quantity": bom.quantity if bom else 1,
             "bom_type": bom.bom_type if bom else None, "lines": lines,
             "previous": previous, "changes": changes,
-            "modified": str(bom.modified) if bom else ""}
+            "previous_revision": previous_revision, "removed": removed,
+            "modified": str(bom.modified) if bom else "", "left_behind": left_behind,
+            "deeper": bom_data.has_sub_boms(lines),
+            "actions": actions}
+
+
+def _bom_actions(bom):
+    if not frappe.has_permission("PLM BOM", "write", bom.name):
+        return []
+    return revision_logic.bom_actions(bom.state, frappe.get_roles())
+
+
+@frappe.whitelist()
+def apply_bom_action(name, action):
+    """Submit, return or release a BOM whose revision went ahead without it."""
+    require_roles(*ROLES)
+    require_names(name, action)
+    doc = frappe.get_doc("PLM BOM", name)
+    doc.check_permission("write")
+    if action not in _bom_actions(doc):
+        frappe.throw(_("{0} is {1}. You cannot do this now: {2}").format(name, _(doc.state), _(action)))
+    doc.state = revision_logic.BOM_ACTIONS[action]
+    doc.save()
+
+
+@frappe.whitelist()
+def get_bom_levels(item_revision=""):
+    """Every level of the revision's BOM, with total quantities for one unit; none if left out.
+
+    Where the list would be too long, `note` says at which level it stops.
+    """
+    require_roles(*READERS)
+    if not item_revision:
+        return {"rows": [], "note": ""}
+    _read("PLM Item Revision", item_revision)
+    name = _bom_of(item_revision)
+    rows, note = bom_data.explode(_read("PLM BOM", name), MAX_LEVEL_ROWS) if name else ([], "")
+    titles = bom_data.component_titles(rows)
+    return {"note": note, "rows": [
+        dict(row, key=str(i), title=titles.get(row["component"]), qty=round(row["qty"], 6))
+        for i, row in enumerate(rows)]}
+
+
+@frappe.whitelist()
+def get_compare(item_revision):
+    """The BOM of a revision against the previous revision's, with the files of both."""
+    require_roles(*READERS)
+    revision = _read("PLM Item Revision", item_revision)
+    before = revision.get("previous_revision")
+    previous = _read("PLM Item Revision", before) if before else None
+    name = _bom_of(item_revision)
+    bom = _read("PLM BOM", name) if name else None
+    old_name = _bom_of(before, bom) if bom else None
+    old = _read("PLM BOM", old_name) if old_name else None
+    rows, missing = [], ""
+    if not previous:
+        missing = "There is no previous revision to compare with."
+    elif not (bom and old):
+        missing = "There is no BOM you can read on both revisions."
+    else:
+        rows = bom_logic.comparison_rows(bom_data.lines_of(old_name), bom_data.lines_of(name))
+        titles = bom_data.component_titles([*old.lines, *bom.lines])
+        for row in rows:
+            row["title"] = titles.get(row["component"])
+        names = bom_logic.cad_names(rows, bom_data.part_numbers([r["component"] for r in rows]))
+        for row in rows:
+            row["names"] = names[row["component"]]
+            # The models to find it in, see the documents below.
+            row["groups"] = ["Rev %s" % r.revision for r, qty in
+                             ((previous, row["before"]), (revision, row["after"])) if qty]
+    documents = [dict(d, group="Rev %s" % r.revision)
+                 for r in (previous, revision) if r for d in _documents_of(r)]
+    heading = "%s rev %s" % (revision.part_number, previous.revision if previous else revision.revision)
+    if previous:
+        heading += " with rev %s" % revision.revision
+    return {"heading": heading, "rows": rows, "missing": missing, "documents": documents}
+
+
+def _documents_of(revision):
+    """The linked documents of a revision that the caller may see, with their usage."""
+    links = {r.document: r.usage for r in revision.get("documents") or []}
+    documents = frappe.get_list(
+        "PLM Document", filters={"name": ["in", sorted(links) or [""]]},
+        fields=["name", "title", "doc_type", "state", "version", "file", "checked_out_by"])
+    for document in documents:
+        document["usage"] = links[document["name"]]
+    return documents
 
 
 @frappe.whitelist()
@@ -317,9 +440,21 @@ def get_document(name):
         "version": doc.version, "checked_out_by": doc.checked_out_by,
         "can_check_out": draft and not doc.checked_out_by,
         "can_check_in": draft and doc.checked_out_by == session_user(),
-        "versions": [{f: v.get(f) for f in ("version", "file", "comment", "checked_in_by",
-                                            "checked_in_on")}
-                     for v in reversed(doc.get("versions") or [])]}
+        "versions": _version_rows(doc)}
+
+
+def _version_rows(doc):
+    """Newest first, with who checked each version in by name and on which day."""
+    today = today_date()
+    return [dict({f: v.get(f) for f in ("version", "file", "comment", "checked_in_by",
+                                        "checked_in_on")},
+                 by=_full_name(v.get("checked_in_by")),
+                 date=persona.short_date(v.get("checked_in_on"), today))
+            for v in reversed(doc.get("versions") or [])]
+
+
+def _full_name(user):
+    return user and (frappe.db.get_value("User", user, "full_name") or user)
 
 
 # The document's own methods check write permission and the check-out rules.
@@ -341,15 +476,9 @@ def undo_check_out(name):
     _document(name).undo_check_out()
 
 
-def _approvals(eco):
-    return frappe.get_all(
-        "PLM ECO Approval", filters={"parent": eco, "parenttype": "PLM ECO"},
-        fields=["name", "approver_role", "user", "decision", "comment", "decided_on", "stage"], order_by="idx")
-
-
-def _rejection(approvals):
-    return "; ".join("%s: %s" % (r.get("user") or r.get("approver_role"), r.get("comment") or "")
-                     for r in approvals if r.get("decision") == eco_logic.DECIDED_REJECTED)
+def _rejection(rows):
+    return "; ".join("%s: %s" % (r.get("user_name") or r.get("approver_role"), r.get("comment") or "")
+                     for r in rows if r.get("decision") == eco_logic.DECIDED_REJECTED)
 
 
 def _submit(doc):
@@ -431,15 +560,19 @@ def get_change(eco):
     doc.apply_fieldlevel_read_permissions()
     # submit_change takes the engineer's roles only.
     submitter = persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS)
-    approvals = _approvals(doc.name)
+    asked = approvals.of_change(doc.name)
+    eco_fields = ("name", "title", "state", "eco_type", "reason", "requested_by", "submitted_on",
+                  "effective_date", "released_on", "impact_summary")
     return {
-        "eco": {k: doc.get(k) for k in ("name", "title", "state", "eco_type", "reason", "requested_by",
-                                         "submitted_on", "effective_date", "released_on", "impact_summary")},
+        "eco": dict({k: doc.get(k) for k in eco_fields},
+                    effective=persona.short_date(doc.get("effective_date"), today_date())),
         "items": [{k: r.get(k) for k in ("name", "item_revision_from", "item_revision_to", "bom_from", "bom_to",
                                          "change_description", "disposition_of_stock")}
                   for r in doc.get("affected_items") or []],
-        "approvals": approvals,
-        "rejection": _rejection(approvals),
+        "approvals": asked,
+        "rejection": _rejection(asked),
+        # Empty for who may not read the impact: the field is hidden from them above.
+        "impact": impact_logic.impact_table(doc.get("impact_json")),
         "can_submit": submitter and doc.state == eco_logic.DRAFT
         and bool(frappe.has_permission("PLM ECO", "write", doc.name)),
     }

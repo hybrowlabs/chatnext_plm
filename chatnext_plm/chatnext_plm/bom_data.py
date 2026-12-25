@@ -13,36 +13,70 @@ from chatnext_plm.logic import bom_types, open_work
 ACTIVE_STATES = ("Draft", "In Review", "Released")
 
 
-def load_structure(states=("Released",), extra=None, every_type=False):
-	"""Return {item_revision: [line dicts]} for BOMs in ``states``, quantities per unit made.
+def structure_below(roots, states, extra=None, every_type=False):
+	"""Return {item_revision: [line dicts]}, quantities per unit made, for ``roots`` and all they contain.
 
-	``extra`` is an optional {item_revision: lines} overlay (the document being
-	validated), which replaces the stored BOM of the same revision. A revision is
+	Only BOMs in ``states`` count. ``extra`` is an optional {item_revision: lines} overlay (the
+	document being validated), which replaces the stored BOM of the same revision. A revision is
 	represented by its Manufacturing BOM for all plants if it has one; ``every_type`` takes the
 	lines of all its BOMs, for cycle checks and release order.
 	"""
-	boms = frappe.get_all(
-		"PLM BOM", filters={"state": ["in", list(states)]},
+	structure = dict(extra or {})
+	seen, level = set(), set(roots)
+	while level:
+		seen |= level
+		structure.update(_own_lines(level - set(structure), states, every_type))
+		# A new line may still lack its component: Frappe checks mandatory fields after validate.
+		level = {l["component"] for revision in level for l in structure.get(revision, ()) if l["component"]} - seen
+	return structure
+
+
+def _own_lines(revisions, states, every_type):
+	"""The lines of these revisions' BOMs, one level only."""
+	boms = revisions and frappe.get_all(
+		"PLM BOM", filters={"item_revision": ["in", sorted(revisions)], "state": ["in", list(states)]},
 		fields=["name", "item_revision", "bom_type", "plant", "quantity"])
+	if not boms:
+		return {}
 	if not every_type:
 		by_revision = {}
 		for b in boms:
 			by_revision.setdefault(b.item_revision, []).append(b)
 		boms = [bom_types.preferred(found) for found in by_revision.values()]
 	names = {b.name: b for b in boms}
-	structure = {b.item_revision: [] for b in boms}
-	if names:
+	found = {b.item_revision: [] for b in boms}
+	lines = frappe.get_all(
+		"PLM BOM Line",
+		filters={"parenttype": "PLM BOM", "parent": ["in", list(names)]},
+		fields=["parent", "component", "component_type", "qty", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number"],
+		order_by="parent, idx",
+	)
+	for l in lines:
+		bom = names[l.parent]
+		found[bom.item_revision] += bom_logic.per_unit([l], bom.get("quantity"))
+	return found
+
+
+def structure_above(target, states):
+	"""Return {item_revision: [{component, component_type}]} for every BOM in ``states`` that
+	contains ``target``, directly or not. Lines that do not lead to it are left out.
+	"""
+	structure, seen, level = {}, set(), {target}
+	while level:
+		seen |= level
 		lines = frappe.get_all(
 			"PLM BOM Line",
-			filters={"parenttype": "PLM BOM", "parent": ["in", list(names)]},
-			fields=["parent", "component", "component_type", "qty", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number"],
-			order_by="parent, idx",
-		)
+			filters={"parenttype": "PLM BOM", "component": ["in", sorted(level)]},
+			fields=["parent", "component", "component_type"])
+		names = sorted({l.parent for l in lines})
+		revisions = {b.name: b.item_revision for b in names and frappe.get_all(
+			"PLM BOM", filters={"name": ["in", names], "state": ["in", list(states)]},
+			fields=["name", "item_revision"])}
 		for l in lines:
-			bom = names[l.parent]
-			structure[bom.item_revision] += bom_logic.per_unit([l], bom.get("quantity"))
-	if extra:
-		structure.update(extra)
+			if l.parent in revisions:
+				structure.setdefault(revisions[l.parent], []).append(
+					{"component": l.component, "component_type": l.component_type})
+		level = set(revisions.values()) - seen
 	return structure
 
 
@@ -52,6 +86,30 @@ def readable(states):
 	roles = [pm.MANAGER if r == pm.SYSTEM_MANAGER else r for r in frappe.get_roles()]
 	visible = pm.visible_states(roles, pm.BOM)
 	return states if visible is None else tuple(s for s in states if s in visible)
+
+
+def explode(bom, limit, qty=1):
+	"""The levels of a loaded PLM BOM that fit in ``limit`` rows, through the BOMs the current user
+	may see, and a note that says where the list stops, if it does.
+	"""
+	structure = structure_below([bom.item_revision], readable(ACTIVE_STATES), extra={
+		bom.item_revision: bom_logic.per_unit([l.as_dict() for l in bom.lines], bom.quantity)})
+	try:
+		levels = bom_logic.levels_within(structure, bom.item_revision, limit)
+		rows = bom_logic.explode(structure, bom.item_revision, float(qty), levels=levels)
+	except ValueError as e:  # a loop, or more levels than explode follows
+		frappe.throw(str(e))
+	note = levels and frappe._("This list stops at level {0}. All levels together are more than {1} rows.").format(
+		levels, limit)
+	return rows, note or ""
+
+
+def has_sub_boms(lines):
+	"""Whether a component on these lines has a BOM that explode would follow."""
+	revisions = [l.get("component") for l in lines if l.get("component_type") != "Item"]
+	return bool(revisions and frappe.get_all(
+		"PLM BOM", filters={"item_revision": ["in", revisions], "state": ["in", list(readable(ACTIVE_STATES))]},
+		pluck="name", limit=1))
 
 
 def retire_replaced_boms(item_revision):
@@ -84,6 +142,45 @@ def lines_of(bom_name):
 	)
 	quantity = frappe.db.get_value("PLM BOM", bom_name, "quantity")
 	return bom_logic.per_unit([dict(r) for r in rows], quantity)
+
+
+def lines_by_bom(names):
+	"""{BOM name: what ``lines_of`` returns}, with two queries for any number of BOMs."""
+	lines = {name: [] for name in names}
+	if not lines:
+		return lines
+	quantities = {b["name"]: b["quantity"] for b in frappe.get_all(
+		"PLM BOM", filters={"name": ["in", list(lines)]}, fields=["name", "quantity"])}
+	for row in frappe.get_all(
+		"PLM BOM Line",
+		filters={"parenttype": "PLM BOM", "parent": ["in", list(lines)]},
+		fields=["parent", "component", "qty", *bom_logic.COMPARED_FIELDS],
+		order_by="parent, idx",
+	):
+		line = dict(row)
+		lines[line.pop("parent")].append(line)
+	return {name: bom_logic.per_unit(found, quantities.get(name)) for name, found in lines.items()}
+
+
+def component_titles(lines):
+	"""Name of each component on BOM lines the caller may read."""
+	revisions = [l.get("component") for l in lines if l.get("component_type") != "Item"]
+	items = [l.get("component") for l in lines if l.get("component_type") == "Item"]
+	titles = {r["name"]: r["title"] for r in frappe.get_list(
+		"PLM Item Revision", filters={"name": ["in", revisions or [""]]},
+		fields=["name", "title"])}
+	# get_all: PLM roles have no Item permission. Only the name is read, and only for
+	# codes on a BOM this user may read, which already shows the code.
+	titles.update({r["name"]: r["item_name"] for r in frappe.get_all(
+		"Item", filters={"name": ["in", items or [""]]}, fields=["name", "item_name"])})
+	return titles
+
+
+def part_numbers(components):
+	"""{revision: part number} for the components that are revisions the caller may read."""
+	return {r["name"]: r["part_number"] for r in frappe.get_list(
+		"PLM Item Revision", filters={"name": ["in", components or [""]]},
+		fields=["name", "part_number"])}
 
 
 def superseded(names):

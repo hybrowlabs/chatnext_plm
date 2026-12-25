@@ -4,29 +4,41 @@ import datetime
 
 import frappe
 
-from chatnext_plm.api.guard import require_names, require_roles
+from chatnext_plm.api import manager
+from chatnext_plm.api.guard import now, require_names, require_roles, today_date
+from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
     plm_superseded_bom_work_orders as old_bom_report,
 )
-from chatnext_plm.logic import persona
-from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
+from chatnext_plm.logic import eco_logic, persona
+from chatnext_plm.logic.numbers import quantity
+from chatnext_plm.logic.open_work import IN_PROCESS, SUBMITTED_OPEN_STATUSES
 
 ROLES = ("PLM Planner",)
+
+
+def _values(doctype, names, field):
+    """{name: value of the field} for the records that exist."""
+    rows = frappe.get_all(doctype, filters={"name": ["in", [n for n in names if n] or [""]]},
+                          fields=["name", field])
+    return {row["name"]: row[field] for row in rows}
 
 
 def _impact(ecos=None):
     filters = {"state": ["in", list(persona.ECO_OPEN_STATES)]}
     if ecos:
         filters["name"] = ["in", ecos]
-    items = []
-    for eco in frappe.get_list("PLM ECO", filters=filters, pluck="name"):
-        for r in frappe.get_all(
-                "PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
-                fields=["name", "item_revision_from", "disposition_of_stock"]):
-            code = frappe.db.get_value("PLM Item Revision", r["item_revision_from"], "part_number")
-            if code:
-                items.append(dict(eco=eco, row=r["name"], item_code=code,
-                                  disposition_of_stock=r["disposition_of_stock"]))
+    found = {name: i for i, name in enumerate(
+        frappe.get_list("PLM ECO", filters=filters, pluck="name"))}
+    lines = frappe.get_all(
+        "PLM ECO Item", filters={"parent": ["in", list(found) or [""]], "parenttype": "PLM ECO"},
+        fields=["name", "parent", "item_revision_from", "disposition_of_stock"], order_by="idx")
+    part_numbers = _values("PLM Item Revision", [r["item_revision_from"] for r in lines],
+                           "part_number")
+    items = [dict(eco=r["parent"], row=r["name"], item_code=part_numbers[r["item_revision_from"]],
+                  disposition_of_stock=r["disposition_of_stock"])
+             for r in sorted(lines, key=lambda r: found[r["parent"]])
+             if part_numbers.get(r["item_revision_from"])]
     codes = [i["item_code"] for i in items]
     if not codes:
         return []
@@ -51,10 +63,8 @@ def get_impact_table():
 def get_upcoming_releases():
     """Open change orders that carry an effective date, earliest first."""
     require_roles(*ROLES)
-    ecos = frappe.get_list(
-        "PLM ECO", filters={"state": ["in", list(persona.ECO_OPEN_STATES)],
-                            "effective_date": ["is", "set"]},
-        fields=["name", "title", "state", "effective_date"])
+    ecos = manager._dated_changes({"state": ["in", list(persona.ECO_OPEN_STATES)],
+                                  "effective_date": ["is", "set"]})
     return sorted(ecos, key=lambda e: str(e["effective_date"]))
 
 
@@ -71,9 +81,10 @@ def get_planner_home():
     titles = {r["name"]: r["title"] for r in frappe.get_list(
         "PLM ECO", filters={"name": ["in", [c["eco"] for c in changes]]},
         fields=["name", "title"])}
+    units = _values("Item", [c["item_code"] for c in changes], "stock_uom")
     for change in changes:
         change["title"] = titles.get(change["eco"])
-        change["uom"] = frappe.db.get_value("Item", change["item_code"], "stock_uom")
+        change["uom"] = units.get(change["item_code"])
     today = datetime.date.fromisoformat(str(frappe.utils.getdate()))
     week_end = str(today + datetime.timedelta(days=7))
     return {
@@ -130,8 +141,8 @@ def _where(item):
               for w in item["work_orders"]]
     part = "%s rev %s" % (item["item_code"], item["revision"])
     return [{"key": "%s %s" % (item["row"], where), "part": part, "where": where,
-             "quantity": "%g %s" % (quantity, item["uom"] or ""), "detail": detail}
-            for where, quantity, detail in found]
+             "quantity": "%s %s" % (quantity(qty), item["uom"] or ""), "detail": detail}
+            for where, qty, detail in found]
 
 
 @frappe.whitelist()
@@ -144,10 +155,22 @@ def get_old_bom_work_orders():
     planned = {w["name"]: w for w in frappe.get_list(
         "Work Order", filters={"name": ["in", [r["work_order"] for r in rows] or [""]]},
         fields=["name", "planned_start_date", "planned_end_date"], limit_page_length=0)}
+    units = {i["name"]: i["stock_uom"] for i in frappe.get_all(
+        "Item", filters={"name": ["in", [r["production_item"] for r in rows] or [""]]},
+        fields=["name", "stock_uom"])}
+    today = today_date()
     for row in rows:
         dates = planned.get(row["work_order"], {})
+        start, end = (str(dates[f])[:10] if dates.get(f) else None
+                      for f in ("planned_start_date", "planned_end_date"))
+        row["name"] = row["work_order"]
+        row["title"] = "%s · %s %s" % (row["work_order"], quantity(row["qty"] or 0),
+                                       units.get(row["production_item"]) or "")
+        # Without a planned end it stands on its first day.
+        row["starts_on"], row["lands_on"] = start or end, end or start
+        row["theme"], row["color"] = ("blue" if row["status"] == IN_PROCESS else "gray"), "blue"
         row["planned"] = " to ".join(
-            str(dates[f])[:10] for f in ("planned_start_date", "planned_end_date") if dates.get(f))
+            persona.short_date(day, today) for day in sorted({d for d in (start, end) if d}))
     return {"can_read_work_orders": True, "rows": rows}
 
 
@@ -157,20 +180,28 @@ def set_disposition(eco, row, disposition):
     require_roles(*ROLES)
     require_names(eco, row)
     persona.validate_disposition(disposition)
+    # Locked, so the change cannot be released while the decision is written.
+    state = frappe.db.get_value("PLM ECO", eco, "state", for_update=True)
     line = frappe.db.get_value("PLM ECO Item", {"name": row, "parent": eco},
                                ["item_revision_from", "disposition_of_stock"], as_dict=True)
     if not line:
         frappe.throw(frappe._("Unknown ECO line"))
-    if frappe.db.get_value("PLM ECO", eco, "state") in ("Released", "Cancelled"):
+    if state in ("Released", "Cancelled"):
         frappe.throw(frappe._("The ECO is closed"))
     before = line["disposition_of_stock"]
     if before != disposition:
         frappe.db.set_value("PLM ECO Item", row, "disposition_of_stock", disposition)
+        # Frappe compares this stamp on save: a form opened earlier would put the old decision back.
+        frappe.db.set_value("PLM ECO", eco, "modified", now())
         # set_value writes no Version entry, so the change is noted on the ECO.
         part = frappe.db.get_value("PLM Item Revision", line["item_revision_from"], "part_number")
         frappe.get_doc("PLM ECO", eco).add_comment(
             "Info", "Stock disposition of %s changed from %s to %s"
             % (part or row, before or "not set", disposition))
+        lines = frappe.get_all("PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
+                               fields=["item_revision_from", "disposition_of_stock"])
+        if not eco_logic.stock_undecided(lines):
+            notifications.close_stock_question(eco)
     return {"eco": eco, "row": row, "disposition": disposition}
 
 

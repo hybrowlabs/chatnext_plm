@@ -31,6 +31,9 @@ def pages():
 
 
 def walk(block):
+    """The page's blocks, without the phone's second copy of a header button."""
+    if block.get("blockName") == "phone-copy":  # test_phone_shell holds these to the originals
+        return
     yield block
     for child in block.get("children", []):
         yield from walk(child)
@@ -70,6 +73,15 @@ def whitelisted(method):
 def git(*args):
     done = subprocess.run(("git",) + args, cwd=ROOT, capture_output=True, text=True)
     return done.stdout if done.returncode == 0 else ""
+
+
+def page_script(path):
+    """The page's own script file, empty when it has none."""
+    path = path[:-len("json")] + "ts"
+    if not os.path.exists(path):
+        return ""
+    with open(path) as handle:
+        return handle.read()
 
 
 class TestPageStamps(unittest.TestCase):
@@ -116,10 +128,12 @@ class TestStudioApp(unittest.TestCase):
     def test_one_published_page_per_persona(self):
         found = {p["page_name"]: p for p in pages().values()}
         # Besides them, the part page every reader shares and the Manager's screens.
-        self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-release", "plm-document-release", "plm-share", "plm-checkouts",
-                                      "plm-impact", "plm-work-orders", "plm-review",
-                                      "plm-new-change", "plm-change", "plm-changes", "plm-sync-log",
-                                      "plm-parts", "plm-new-part",
+        self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-shared-part", "plm-release", "plm-document-release", "plm-share", "plm-checkouts",
+                                      "plm-shares", "plm-decided",
+                                      "plm-impact", "plm-work-orders", "plm-upcoming", "plm-review",
+                                      "plm-new-change", "plm-change", "plm-changes", "plm-sync-log", "plm-documents",
+                                      "plm-notifications",
+                                      "plm-parts", "plm-new-part", "plm-compare",
                                       "plm-bom-editor", "plm-document-check-in",
                                       "plm-edit-part", "plm-add-document",
                                       "plm-stuck", "plm-schedule", "plm-sync", "plm-request"})
@@ -186,8 +200,10 @@ class TestStudioApp(unittest.TestCase):
                 source = sources([block])[0].strip("{}( ").split(".")[0]
                 if source == "dataItem":  # nested in a card; the outer list has the states
                     continue
-                self.assertIn("%s.fetched" % source, conditions, page["page_name"])
                 self.assertIn("%s.error" % source, conditions, page["page_name"])
+                if (page["page_name"], source) == ("plm-sync", "sync"):
+                    continue  # #563: the failures are hidden while there are none
+                self.assertIn("%s.fetched" % source, conditions, page["page_name"])
 
     def test_personas_without_desk_access_get_no_desk_links(self):
         roles = load(os.path.join(ROOT, "chatnext_plm", "fixtures", "role.json"))
@@ -214,14 +230,27 @@ class TestStudioApp(unittest.TestCase):
         for relative, content in studio_pages.files().items():
             with open(os.path.join(ROOT, relative)) as handle:
                 self.assertEqual(handle.read(), content, "run scripts/build_studio.py")
-        scripted = [p for p in pages().values() if any("dialog.confirm(" in s for s in scripts(p))]
+        scripted = [path for path in pages() if page_script(path)]
         self.assertEqual(len(pages()) + len(scripted) + 2, len(studio_pages.files()))
 
     def test_no_browser_dialogs_and_every_dialog_has_its_page_script(self):
         for path, page in pages().items():
             found = " ".join(scripts(page))
             self.assertNotIn("window.confirm", found, path)
-            self.assertEqual("dialog.confirm(" in found, os.path.exists(path[:-len("json")] + "ts"), path)
+            self.assertEqual("dialog.confirm(" in found, "return { dialog }" in page_script(path), path)
+
+    def test_a_new_search_cancels_the_one_before_it(self):
+        searches = set()
+        for path, page in pages().items():
+            for resource in page["resources"]:
+                searched = "{{ search }}" in (resource.get("params") or "")
+                name = resource["resource_name"]
+                self.assertEqual(searched, "%s.abort()" % name in page_script(path), (path, name))
+                if searched:
+                    searches.add(resource["url"].split(".api.")[1])
+        self.assertEqual(searches, {
+            "viewer.search_parts", "engineer.search_parts", "engineer.search_components",
+            "doccontrol.search_released_parts"})
 
     def test_every_side_bar_icon_is_where_tailwind_reads(self):
         sources = ""
@@ -249,7 +278,7 @@ class TestStudioApp(unittest.TestCase):
         for path, page in pages().items():
             found = list(blocks(page))
             headers = [b for b in found if b["componentName"] == "header"]
-            bodies = [b for b in found if b.get("baseStyles", {}).get("maxWidth") == "1200px"]
+            bodies = [b for b in found if b.get("blockName") == "content"]
             self.assertTrue(headers and bodies, path)
             for block in headers + bodies:
                 self.assertEqual(block["baseStyles"].get("flexShrink"), 0, path)

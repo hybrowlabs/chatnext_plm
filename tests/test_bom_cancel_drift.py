@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 from chatnext_plm.logic import sync_queue
+from tests.fake_frappe import notification_log
 
 
 class TestBomCancelDrift(unittest.TestCase):
@@ -17,6 +18,7 @@ class TestBomCancelDrift(unittest.TestCase):
         self.values, self.mail, self.cleared = {}, [], []
         frappe = types.ModuleType("frappe")
         frappe.flags = {}
+        frappe.session = types.SimpleNamespace(user="Administrator")
         frappe._ = lambda s: s
         frappe.log_error = lambda **k: None
         frappe.clear_last_message = lambda: self.cleared.append(True)
@@ -24,11 +26,13 @@ class TestBomCancelDrift(unittest.TestCase):
         frappe.utils.now_datetime = datetime.datetime.now
         frappe.utils.get_url_to_form = lambda doctype, name: "https://site/%s" % name
         frappe.sendmail = lambda **k: self.mail.append(k)
+        frappe.get_all = lambda *a, **k: []  # nobody is disabled
         frappe.db = types.SimpleNamespace(
             get_value=lambda *a: "engineer@example.com",
             set_value=lambda dt, name, values, **k: self.values.update(values))
         self.frappe = frappe
-        patcher = mock.patch.dict(sys.modules, {"frappe": frappe, "frappe.utils": frappe.utils})
+        patcher = mock.patch.dict(sys.modules, {
+            "frappe": frappe, "frappe.utils": frappe.utils, **notification_log([])})
         patcher.start()
         self.addCleanup(patcher.stop)
         sys.modules.pop("chatnext_plm.integration.guards", None)

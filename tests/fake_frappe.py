@@ -65,6 +65,9 @@ class Doc(Row):
             if doctype == self._doctype:
                 self.pop(field, None)
 
+    def as_dict(self):
+        return Row(self)
+
     def check_permission(self, ptype):
         self._frappe.has_permission(self._doctype, ptype, self.name, throw=True)
 
@@ -110,8 +113,10 @@ class FakeFrappe(types.ModuleType):
             count=lambda doctype, filters=None: len(self._select(doctype, filters)))
         self.utils = types.ModuleType("frappe.utils")
         self.utils.now_datetime = lambda: NOW
+        self.utils.get_url = lambda: "https://site"
         self.utils.get_url_to_form = lambda doctype, name: "https://site/%s" % name
         self.utils.getdate = lambda value=None: str(value or NOW)[:10]
+        self.utils.nowdate = lambda: str(NOW)[:10]
 
     def _select(self, doctype, filters=None):
         if isinstance(filters, str):
@@ -151,8 +156,8 @@ class FakeFrappe(types.ModuleType):
     def get_roles(self, user=None):
         return self.roles if user in (None, self.session.user) else self.tables["roles"][user]
 
-    def has_permission(self, doctype, ptype="read", doc=None, throw=False):
-        allowed = (doctype, ptype) not in self.denied
+    def has_permission(self, doctype, ptype="read", doc=None, throw=False, user=None):
+        allowed = not {(doctype, ptype), (doctype, ptype, user)} & self.denied
         if not allowed and throw:
             raise self.PermissionError(doctype)
         return allowed
@@ -186,6 +191,7 @@ def _fresh(name):
     return name.startswith(("chatnext_plm.api", "chatnext_plm.sync_jobs", "chatnext_plm.chatnext_plm.",
                             "chatnext_plm.extensions", "chatnext_plm.permissions",
                             "chatnext_plm.root_redirect", "chatnext_plm.integration.download_log",
+                            "chatnext_plm.integration.cad_files",
                             "chatnext_plm.integration.version_files", "chatnext_plm.patches.")) and name != "chatnext_plm.permissions_matrix"
 
 
@@ -202,6 +208,16 @@ def _forget_app_modules():
             del sys.modules[name]
 
 
+def notification_log(listed):
+    """Stand-ins for the module that lists messages in the app; listed gets (users, message)."""
+    path = "frappe.desk.doctype.notification_log.notification_log"
+    parts = path.split(".")
+    modules = {".".join(parts[:n]): types.ModuleType(".".join(parts[:n]))
+               for n in range(2, len(parts) + 1)}
+    modules[path].enqueue_create_notification = lambda users, doc: listed.append((users, doc))
+    return modules
+
+
 class FrappeTest(unittest.TestCase):
     """Installs a fresh FakeFrappe and imports app modules against it."""
 
@@ -209,7 +225,23 @@ class FrappeTest(unittest.TestCase):
         self.frappe = FakeFrappe()
         self._saved = dict(sys.modules)
         sys.modules.update({"frappe": self.frappe, "frappe.utils": self.frappe.utils})
+        self.listed = []
+        sys.modules.update(notification_log(self.listed))
+        sys.modules["frappe.utils.caching"] = self._caching()
         _forget_app_modules()
+
+    def _caching(self):
+        """Notes how each function is cached, in self.cached, and always calls it."""
+        self.cached = {}
+        module = types.ModuleType("frappe.utils.caching")
+
+        def redis_cache(**options):
+            def keep(function):
+                self.cached[function.__name__] = options
+                return function
+            return keep
+        module.redis_cache = redis_cache
+        return module
 
     def tearDown(self):
         for name in set(sys.modules) - set(self._saved):

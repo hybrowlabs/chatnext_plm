@@ -1,5 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
+import contextlib
+import io
 import pathlib
 import subprocess
 import sys
@@ -56,12 +58,58 @@ class TestPlan(unittest.TestCase):
         self.merge(3)
         self.assertEqual(release.plan(2, self.root), {"due": False, "count": 1, "version": "0.4.1"})
 
-    def test_without_a_release_due_again_only_after_another_batch(self):
+    def due_after_each_merge(self, numbers, every=5):
         due = []
-        for number in range(1, 6):
+        for number in numbers:
             self.merge(number)
-            due.append(release.plan(2, self.root)["due"])
-        self.assertEqual(due, [False, True, False, True, False])
+            if release.plan(every, self.root)["due"]:
+                due.append(number)
+        return due
+
+    def test_without_a_release_the_next_two_merges_try_again(self):
+        self.assertEqual(self.due_after_each_merge(range(1, 14)), [5, 6, 7, 10, 11, 12])
+
+    def test_no_second_try_after_a_release(self):
+        self.assertEqual(self.due_after_each_merge(range(1, 6)), [5])
+        self.git("tag", "v0.2.0")
+        self.assertEqual(self.due_after_each_merge(range(6, 10)), [])
+
+    def test_a_push_that_merges_nothing_is_no_new_try(self):
+        self.due_after_each_merge(range(1, 7))
+        self.git("commit", "-q", "--allow-empty", "-m", "Fix a typo")
+        self.assertFalse(release.plan(5, self.root)["due"])
+
+    def test_a_batch_that_jumps_past_the_multiple_is_due(self):
+        self.due_after_each_merge(range(1, 5))
+        self.git("commit", "-q", "--allow-empty", "-m",
+                 "\n".join("Merge #%d into the batch" % n for n in range(5, 10)))
+        self.assertEqual(release.plan(5, self.root)["count"], 9)
+        self.assertTrue(release.plan(5, self.root)["due"])
+
+    def test_a_release_tagged_off_main_still_resets_the_count(self):
+        self.merge(1)
+        self.git("checkout", "-q", "-b", "Release.0.2.0")
+        self.git("commit", "-q", "--allow-empty", "-m", "Fix, cherry-picked")
+        self.git("tag", "v0.2.0")
+        self.git("checkout", "-q", "-")
+        self.merge(2)
+        self.assertEqual(release.plan(2, self.root), {"due": False, "count": 1, "version": "0.2.1"})
+
+    def test_a_release_branch_names_the_version(self):
+        self.merge(1)
+        with contextlib.redirect_stdout(io.StringIO()):
+            release.main(["--write", "--version", "1.0.0"], self.root)
+        self.assertEqual((self.root / release.VERSION_FILE).read_text(), '__version__ = "1.0.0"\n')
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            release.main(["--version", "1.0"], self.root)
+
+    def test_a_release_branch_stays_open_until_its_tag(self):
+        self.merge(1)
+        self.assertIsNone(release.open_branch(self.root))
+        self.git("update-ref", "refs/remotes/origin/Release.0.2.0", "HEAD")
+        self.assertEqual(release.open_branch(self.root), "Release.0.2.0")
+        self.git("tag", "v0.2.0")
+        self.assertIsNone(release.open_branch(self.root))
 
     def test_write_sets_the_version(self):
         release.write_version("0.2.0", self.root)

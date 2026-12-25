@@ -16,6 +16,8 @@ All tests here run **without a bench or site**: plain `pytest` or `unittest`.
   behind thin wrappers, so permission-check logic can be tested with stubs.
 - Every Python file carries the AGPL header; `test_skeleton.py` enforces it and
   also checks that no banned product names appear anywhere in the repository.
+- Tests must pass in any file order. `conftest.py` undoes the app modules that a test loads.
+  Undo any other change to a shared module yourself, for example with `mock.patch.object`.
 
 `fake_frappe.py` stands in for `frappe` when testing APIs and reports. `sh scripts/check.sh`
 runs the lint step, then the suite with the coverage floor.
@@ -37,18 +39,25 @@ ends with `(browser check skipped)`. It stops at the first failure and ends with
 
     DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
 
-With `BROWSER_CHECKS=1`, as the release job sets it every 15 pull requests, it also runs
-`scripts/page_shots.py`: every page at 1280 px and 390 px, failing on a script error, a call that
-answers an error, sideways scrolling or an empty page. `PAGE_SHOTS_DIR=<directory>` keeps one
+With `BROWSER_CHECKS=1`, as the release job sets it, it also runs
+`scripts/page_shots.py`: every page at 1440 px and 390 px, failing on a script error, a call that
+answers an error, sideways scrolling, an empty page, or a page the site has no record for. It also fails on the layout faults in
+`scripts/layout_check.py`: text or controls that overlap, a cut-off title or button, a header on two
+lines, and a raw date. A second run with `--roles` opens each role's home as a user with that role
+and compares the phone's tabs with the mock-up. The supplier also opens the part shared with them. Tabs that are still missing are listed under
+`phone-tabs` in `scripts/ui_known_failures.json`; delete a line when you fix it. `PAGE_SHOTS_DIR=<directory>` keeps one
 picture of each. Compare them with
 `docs/design/mockups/screens` before merging a UI change. Against a site that is already served:
 
     ADMIN_PASSWORD=... python scripts/page_shots.py http://127.0.0.1:8899 shots
 
-It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. To run it on every pull
-request, an administrator copies [bench-workflow.yml](../docs/design/bench-workflow.yml) to
-`.gitea/workflows/bench.yml` (no pull request may change that directory) and makes its
-check required on `main`.
+`UI_REVIEW_API_KEY=... python3 scripts/ui_review.py shots` sends each picture and its mock-up to a
+vision model and prints what it finds. It is advice: it never fails. Use it for synthetic data only.
+
+It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. In CI only the release job
+(`.gitea/workflows/release.yml`) runs it, on every push to a `Release.X.Y.Z` branch
+(cut every 50 merged pull requests), and without `UPGRADE_FROM`: CI does not test an upgrade of an existing site. Pull
+requests are merged on peer review and the site-less tests.
 
 ## Needs a real bench (not covered here)
 

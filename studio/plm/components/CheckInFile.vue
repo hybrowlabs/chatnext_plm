@@ -3,14 +3,14 @@
 <!-- Uploads the new file of a checked-out document and checks it in. -->
 <script setup>
 import { ref } from "vue"
-import { Button, FileUploader, TextInput, call } from "frappe-ui"
+import { Button, ErrorMessage, FileUploader, TextInput, call } from "frappe-ui"
 
 const props = defineProps({ document: { type: String, required: true } })
 
-const uploadArgs = { private: true, doctype: "PLM Document", docname: props.document }
 const comment = ref("")
 const busy = ref(false)
 const error = ref("")
+const failures = ref(0)
 
 async function checkIn(file) {
 	busy.value = true
@@ -24,19 +24,28 @@ async function checkIn(file) {
 		// The page's own data is out of reach from here.
 		window.location.reload()
 	} catch (e) {
-		const message = e.messages?.filter(Boolean).at(-1) || e.message || "The check-in failed."
-		error.value = message.replace(/<[^>]*>/g, "")
+		showError(e)
 		busy.value = false
 	}
+}
+
+function showError(e) {
+	const message = e.messages?.filter(Boolean).at(-1) || e.message || "The check-in failed."
+	error.value = message.replace(/<[^>]*>/g, "")
+	// A new uploader: the browser reports no change when the same file is chosen again.
+	failures.value++
 }
 </script>
 
 <template>
 	<div style="display: flex; flex-direction: column; gap: 8px; width: 100%">
-		<TextInput v-model="comment" size="lg" placeholder="What changed? (optional)" />
+		<TextInput v-model="comment" size="lg" label="What changed? (optional)" />
+		<!-- The check-in attaches the file; naming the document here too would attach it twice. -->
 		<FileUploader
-			:upload-args="uploadArgs"
+			:key="failures"
+			:private="true"
 			@success="checkIn"
+			@failure="showError"
 		>
 			<template #default="{ openFileSelector, uploading, progress }">
 				<Button
@@ -44,10 +53,10 @@ async function checkIn(file) {
 					iconLeft="lucide-upload"
 					:label="uploading ? `Uploading ${progress}%` : 'Upload file and check in'"
 					:loading="uploading || busy"
-					@click="openFileSelector"
+					@click="error = ''; openFileSelector()"
 				/>
 			</template>
 		</FileUploader>
-		<p v-if="error" style="color: var(--ink-red-5)">{{ error }}</p>
+		<ErrorMessage :message="error" />
 	</div>
 </template>

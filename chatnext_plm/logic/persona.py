@@ -5,8 +5,9 @@
 Nothing here imports frappe; the whitelisted API modules feed it plain dicts.
 """
 from collections import namedtuple
-from datetime import datetime
+from datetime import date, datetime
 from html.parser import HTMLParser
+from urllib.parse import quote
 
 from chatnext_plm.logic.eco_logic import current_rows, waiting_since
 
@@ -35,6 +36,8 @@ BY_ROLE = {p.role: p for p in PERSONAS}
 
 ECO_OPEN_STATES = ("Submitted", "In Approval", "Approved")
 DECISIONS = ("Approved", "Rejected")
+# Not strftime: its month names follow the server's locale.
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
 def page_route(p):
@@ -52,13 +55,21 @@ NAV_LABELS = {"admin": "Admin", "manager": "Manage", "approver": "Approvals", "e
 # A user with one role sees its home under the name of that page.
 HOME_LABELS = {"manager": "Today", "approver": "To review", "engineer": "My work",
                "doccontrol": "Documents", "planner": "Changes", "supplier": "My parts",
-               "viewer": "Search"}
+               "viewer": "Search", "quality": "To review"}
+# And its icon there, where the mock-ups differ from the role's own.
+HOME_ICONS = {"manager": "lucide-house", "engineer": "lucide-house",
+              "doccontrol": "lucide-file-text",
+              "planner": "lucide-git-pull-request-arrow", "supplier": "lucide-package"}
 # A role's other pages, listed under its home: (page route, label).
 NAV_PAGES = {"manager": (("stuck", "Stuck"), ("schedule", "Schedule"), ("sync", "Sync")),
-             "doccontrol": (("checkouts", "Check-outs"),),
-             "planner": (("work-orders", "Work orders"),)}
+             "doccontrol": (("shares", "Shares"), ("checkouts", "Check-outs")),
+             "planner": (("work-orders", "Work orders"), ("upcoming", "Upcoming")),
+             "approver": (("decided", "Decided"),),
+             "quality": (("decided", "Decided"),)}
 NAV_ICONS = {"stuck": "lucide-triangle-alert", "schedule": "lucide-calendar-days",
-             "sync": "lucide-refresh-cw", "checkouts": "lucide-lock", "work-orders": "lucide-cog",
+             "sync": "lucide-refresh-cw", "checkouts": "lucide-lock", "shares": "lucide-send",
+             "work-orders": "lucide-cog", "upcoming": "lucide-calendar-clock",
+             "decided": "lucide-clock",
              "admin": "lucide-settings", "manager": "lucide-chart-gantt",
              "approver": "lucide-circle-check", "engineer": "lucide-pencil-ruler",
              "doccontrol": "lucide-files", "planner": "lucide-calendar", "quality": "lucide-shield-check",
@@ -69,8 +80,46 @@ NAV_ICONS = {"stuck": "lucide-triangle-alert", "schedule": "lucide-calendar-days
 NAV_LISTS = (("Parts", "PLM Item Revision"), ("BOMs", "PLM BOM"), ("Changes", "PLM ECO"),
              ("Documents", "PLM Document"))
 
-# The lists that have a page of their own in the app.
-APP_LISTS = {"PLM ECO": "/%s/changes" % STUDIO_APP_ROUTE}
+# Pass every role guard.
+SUPERVISORS = ("PLM Administrator", "PLM Manager", "System Manager")
+
+# Internal roles that read parts: the parts list and the part page are theirs.
+PART_READERS = ("PLM Engineer", "PLM Approver", "PLM Quality Manager", "PLM Planner",
+                "PLM Document Controller", "PLM Viewer")
+
+# The lists that have a page of their own in the app, and the roles it serves (None: everyone).
+APP_LISTS = {"PLM ECO": ("/%s/changes" % STUDIO_APP_ROUTE, None),
+             "PLM Document": ("/%s/documents" % STUDIO_APP_ROUTE, None),
+             "PLM Item Revision": ("/%s/parts" % STUDIO_APP_ROUTE, PART_READERS + SUPERVISORS)}
+
+
+def record_route(roles, doctype, name, state=None):
+    """The page where these roles see or act on a record, or None. state is a change order's."""
+    def page(key, record=None):
+        return "/%s/%s%s" % (STUDIO_APP_ROUTE, key, "/" + quote(record, safe="") if record else "")
+
+    reads_parts = has_any_role(roles, PART_READERS + SUPERVISORS)
+    controls = has_any_role(roles, ("PLM Document Controller",) + SUPERVISORS)
+    if doctype == "PLM Supplier Share":
+        return page("shares") if controls else page("supplier")
+    if doctype == "PLM Document" and not name:
+        return page("doccontrol") if controls else None
+    if not name or not reads_parts:
+        return None
+    if doctype == "PLM ECO":
+        if state == "In Approval" and has_any_role(roles, ("PLM Approver", "PLM Quality Manager")):
+            return page("review", name)
+        if state == "Approved" and has_any_role(roles, ("PLM Manager",)):
+            return page("release", name)
+        if state in ECO_OPEN_STATES and has_any_role(roles, ("PLM Planner",)):
+            return page("impact", name)
+        return page("change", name)
+    if doctype == "PLM Document":
+        if has_any_role(roles, ("PLM Engineer",) + SUPERVISORS):
+            return page("document", name)
+        return page("document-release", name) if controls else page("documents")
+    pages = {"PLM Item Revision": "part", "PLM ECR": "request"}
+    return page(pages[doctype], name) if doctype in pages else None
 
 
 def navigation(roles, desk_doctypes):
@@ -80,21 +129,49 @@ def navigation(roles, desk_doctypes):
     for p in own:
         label = HOME_LABELS.get(p.key) if len(own) == 1 else None
         items.append({"key": p.key, "label": label or NAV_LABELS[p.key], "route": page_route(p),
-                      "icon": NAV_ICONS[p.key]})
+                      "icon": HOME_ICONS.get(p.key, NAV_ICONS[p.key])
+                      if len(own) == 1 else NAV_ICONS[p.key]})
+        listed = [i["key"] for i in items]  # two roles can share a page
         items += [{"key": key, "label": label, "route": "/%s/%s" % (STUDIO_APP_ROUTE, key),
-                   "icon": NAV_ICONS[key]} for key, label in NAV_PAGES.get(p.key, ())]
+                   "icon": NAV_ICONS[key]} for key, label in NAV_PAGES.get(p.key, ())
+                  if key not in listed]
     if own:
         items[0]["heading"] = own[0].title if len(own) == 1 else "My pages"
     pages_listed = len(items)
     for label, doctype in NAV_LISTS:
         if doctype in desk_doctypes:
             slug = doctype.lower().replace(" ", "-")
-            items.append({"key": slug, "label": label,
-                          "route": APP_LISTS.get(doctype, "/desk/" + slug),
+            items.append({"key": slug, "label": label, "route": _list_route(roles, doctype, slug),
                           "icon": NAV_ICONS[doctype]})
     if len(items) > pages_listed:
         items[pages_listed]["heading"] = "Library"
+        _fit_tabs(items, pages_listed, [p.key for p in own])
     return items
+
+
+def _fit_tabs(items, pages_listed, own):
+    """Mark what the phone's tabs leave out; the side bar ignores what is only a tab."""
+    lists = items[pages_listed:]
+    if own == ["engineer"]:
+        for item in lists:
+            if item["label"] == "BOMs":
+                item["no_tab"] = True
+        return
+    in_app = [i for i in lists if i["route"].startswith("/%s/" % STUDIO_APP_ROUTE)]
+    library = {"key": "library", "label": "Library", "route": (in_app or lists)[0]["route"],
+               "icon": "lucide-layers", "tab_only": True,
+               "lists": [{k: i[k] for k in ("key", "label", "route")} for i in lists],
+               "covers": [i["key"] for i in lists]}
+    for item in lists:
+        item["no_tab"] = True
+    items.append(library)
+
+
+def _list_route(roles, doctype, slug):
+    route, served = APP_LISTS.get(doctype, (None, None))
+    if route and (served is None or has_any_role(roles, served)):
+        return route
+    return "/desk/" + slug
 
 
 def resolve_persona(roles):
@@ -161,6 +238,20 @@ def _dt(v):
     if isinstance(v, datetime):
         return v
     return datetime.fromisoformat(str(v).replace(" ", "T"))
+
+
+def short_date(value, today):
+    """"24 Dec" for a stored date or time, with the year when it is not today's."""
+    if not value:
+        return ""
+    day = date.fromisoformat(str(value)[:10])
+    text = "%d %s" % (day.day, MONTHS[day.month - 1])
+    return text if day.year == today.year else "%s %d" % (text, day.year)
+
+
+def short_time(value, today):
+    """"24 Dec, 17:30" for a stored time."""
+    return value and "%s, %s" % (short_date(value, today), str(value)[11:16]) or ""
 
 
 def days_between(since, now):

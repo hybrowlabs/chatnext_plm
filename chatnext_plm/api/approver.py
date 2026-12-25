@@ -2,10 +2,11 @@
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
 
-from chatnext_plm.api.guard import now, require_roles, session_roles, session_user
-from chatnext_plm.chatnext_plm import bom_data
+from chatnext_plm.api.guard import now, require_roles, session_roles, session_user, today_date
+from chatnext_plm.chatnext_plm import approvals, bom_data
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, persona, revision_diff
+from chatnext_plm.logic import impact as impact_logic
 
 ROLES = ("PLM Approver", "PLM Quality Manager")
 TERM_FIELDS = ("change_class", "effectivity_mode", "effective_from", "effective_to", "serial_from",
@@ -14,15 +15,20 @@ TERM_FIELDS = ("change_class", "effectivity_mode", "effective_from", "effective_
 
 def _waiting_ecos(user, roles):
     names = []
-    for eco in frappe.get_list("PLM ECO", filters={"state": "In Approval"},
-                               fields=["name", "title", "eco_type", "priority", "state", "submitted_on", "modified", "owner",
-                                       "requested_by",
-                                       "reason", "impact_summary", *TERM_FIELDS]):
+    ecos = frappe.get_list("PLM ECO", filters={"state": "In Approval"},
+                           fields=["name", "title", "eco_type", "priority", "state", "submitted_on",
+                                   "modified", "owner", "requested_by", "reason", "impact_summary",
+                                   *TERM_FIELDS])
+    approvals = {}
+    for row in frappe.get_all(
+            "PLM ECO Approval",
+            filters={"parent": ["in", [e["name"] for e in ecos] or [""]], "parenttype": "PLM ECO"},
+            fields=["parent", "approver_role", "user", "decision", "stage", "decided_on"]):
+        approvals.setdefault(row["parent"], []).append(row)
+    for eco in ecos:
         if eco_logic.is_own_eco(user, eco.pop("owner", None), eco.pop("requested_by", None)):
             continue
-        rows = frappe.get_all(
-            "PLM ECO Approval", filters={"parent": eco["name"], "parenttype": "PLM ECO"},
-            fields=["approver_role", "user", "decision", "stage", "decided_on"])
+        rows = approvals.get(eco["name"], [])
         if persona.pending_rows_for(rows, user, roles):
             eco["asked_on"] = eco_logic.asked_on(eco, rows)
             eco["terms"] = eco_logic.signoff_terms(eco)
@@ -30,27 +36,47 @@ def _waiting_ecos(user, roles):
     return names
 
 
-def _bom_changes(old, new):
-    """Line differences of two BOMs, if the caller may read both."""
-    if not (old and new and all(frappe.has_permission("PLM BOM", "read", doc=n) for n in (old, new))):
-        return []
-    return bom_logic.describe_diff(
-        bom_logic.diff_lines(bom_data.lines_of(old), bom_data.lines_of(new)))
+def _may_compare(old, new):
+    return bool(old and new and all(
+        frappe.has_permission("PLM BOM", "read", doc=n) for n in (old, new)))
 
 
-def _changes(eco):
-    """What each affected item changes, short enough to read on a phone."""
-    lines = []
-    for r in frappe.get_all(
-            "PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
-            fields=["item_revision_from", "item_revision_to", "bom_from", "bom_to",
-                    "change_description"]):
+def _bom_rows(items):
+    """One row per component of each BOM pair of the change the caller may read."""
+    pairs = [(i.get("bom_from"), i.get("bom_to")) for i in items]
+    pairs = [(old, new) for old, new in pairs if _may_compare(old, new)]
+    rows = []
+    for old, new in pairs:
+        titles = bom_data.component_titles(
+            [line for name in (old, new) for line in frappe.get_doc("PLM BOM", name).lines])
+        for row in bom_logic.comparison_rows(bom_data.lines_of(old), bom_data.lines_of(new)):
+            # The BOM is named only when the change has more than one.
+            rows.append(dict(row, key="%s %s" % (new, row["component"]),
+                             title=titles.get(row["component"]),
+                             bom=new if len(pairs) > 1 else ""))
+    return rows
+
+
+def _changes_by_eco(ecos):
+    """{change: what each of its affected items changes}, short enough to read on a phone."""
+    items = frappe.get_all(
+        "PLM ECO Item", filters={"parent": ["in", ecos or [""]], "parenttype": "PLM ECO"},
+        fields=["parent", "item_revision_from", "item_revision_to", "bom_from", "bom_to",
+                "change_description"], order_by="parent, idx")
+    pairs = {(r.get("bom_from"), r.get("bom_to")) for r in items}
+    pairs = {pair for pair in pairs if _may_compare(*pair)}
+    bom_lines = bom_data.lines_by_bom({name for pair in pairs for name in pair})
+    texts = {}
+    for r in items:
         pair = [r.get("item_revision_from") or r.get("bom_from"),
                 r.get("item_revision_to") or r.get("bom_to")]
         line = " → ".join(p for p in pair if p)
+        lines = texts.setdefault(r["parent"], [])
         lines.append(": ".join(p for p in (line, r.get("change_description")) if p))
-        lines.extend(_bom_changes(r.get("bom_from"), r.get("bom_to")))
-    return "\n".join(lines)
+        old, new = r.get("bom_from"), r.get("bom_to")
+        if (old, new) in pairs:
+            lines += bom_logic.describe_diff(bom_logic.diff_lines(bom_lines[old], bom_lines[new]))
+    return {eco: "\n".join(lines) for eco, lines in texts.items()}
 
 
 @frappe.whitelist()
@@ -58,8 +84,10 @@ def get_queue():
     require_roles(*ROLES)
     rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0,
                          since_field="asked_on")
+    # The Review panel of the approver's and quality home shows this text beside Approve.
+    changes = _changes_by_eco([eco["name"] for eco in rows])
     for eco in rows:
-        eco["changes"] = _changes(eco["name"])
+        eco["changes"] = changes.get(eco["name"], "")
     return rows
 
 
@@ -85,6 +113,24 @@ def _document_changes(old, new):
     return [dict(readable[name], change=change) for name, change in changed if name in readable]
 
 
+def _models(items):
+    """The CAD files of the changed parts, at the new revision if there is one, that the caller may read."""
+    names = list(dict.fromkeys(i.get("item_revision_to") or i.get("item_revision_from") for i in items))
+    names = [n for n in names if n and frappe.has_permission("PLM Item Revision", "read", doc=n)]
+    links = frappe.get_all(
+        "PLM Document Link", filters={"parent": ["in", names or [""]], "parenttype": "PLM Item Revision"},
+        fields=["parent", "document"])
+    readable = {d["name"]: d for d in frappe.get_list(
+        "PLM Document", filters={"name": ["in", [r["document"] for r in links] or [""]]},
+        fields=["name", "title", "file"])}
+    owners = {}  # a document of several parts is offered once
+    for name in names:
+        for r in links:
+            if r["parent"] == name and r["document"] in readable:
+                owners.setdefault(r["document"], name)
+    return [dict(readable[d], title="%s · %s" % (name, readable[d]["title"])) for d, name in owners.items()]
+
+
 @frappe.whitelist()
 def get_eco_review(eco):
     """ECO, affected items with their differences, approvals. Read-only."""
@@ -93,23 +139,29 @@ def get_eco_review(eco):
     doc.check_permission("read")
     items = [r.as_dict() for r in doc.get("affected_items")]
     for item in items:
-        item["bom_changes"] = _bom_changes(item.get("bom_from"), item.get("bom_to"))
         item["documents"] = _document_changes(item.get("item_revision_from"), item.get("item_revision_to"))
-    approvals = frappe.get_all(
-        "PLM ECO Approval", filters={"parent": doc.name, "parenttype": "PLM ECO"},
-        fields=["name", "approver_role", "user", "decision", "comment", "decided_on", "stage"], order_by="idx")
+    asked = approvals.of_change(doc.name)
     user = session_user()
     can_decide = (doc.state == "In Approval"
                   and not eco_logic.is_own_eco(user, doc.get("owner"), doc.get("requested_by"))
-                  and bool(persona.pending_rows_for(approvals, user, session_roles())))
+                  and bool(persona.pending_rows_for(asked, user, session_roles())))
     return {
         "eco": dict({k: doc.get(k) for k in ("name", "title", "eco_type", "reason", "priority", "state",
                                               "impact_summary", "effective_date")},
-                    terms=eco_logic.signoff_terms(doc)),
+                    terms=eco_logic.signoff_terms(doc),
+                    effective=persona.short_date(doc.get("effective_date"), today_date()),
+                    raised_by=_full_name(doc.get("requested_by") or doc.get("owner"))),
         "items": items,
-        "approvals": approvals,
+        "documents": _models(items),
+        "bom_rows": _bom_rows(items),
+        "impact": impact_logic.impact_table(doc.get("impact_json")),
+        "approvals": asked,
         "can_decide": can_decide,
     }
+
+
+def _full_name(user):
+    return (user and frappe.db.get_value("User", user, "full_name")) or user
 
 
 @frappe.whitelist()
@@ -128,7 +180,8 @@ def get_decisions():
         "PLM ECO", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
         fields=["name", "title", "state"], limit_page_length=0)}
     rows = sorted(rows, key=lambda r: str(r.get("decided_on") or ""), reverse=True)
-    return [{"row": r.get("name"), "eco": r["parent"], "title": ecos[r["parent"]]["title"], "state": ecos[r["parent"]]["state"],
+    today = today_date()
+    return [{"decided": persona.short_date(r.get("decided_on"), today), "row": r.get("name"), "eco": r["parent"], "title": ecos[r["parent"]]["title"], "state": ecos[r["parent"]]["state"],
              "decision": r["decision"], "comment": r.get("comment"), "decided_on": r.get("decided_on")}
             for r in rows if r["parent"] in ecos][:100]
 

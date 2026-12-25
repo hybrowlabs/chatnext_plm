@@ -31,6 +31,15 @@ class TestPages(unittest.TestCase):
             source = handle.read()
         self.assertIn("chatnext_plm.api.engineer.save_part", source)
         self.assertIn("if (form.description !== loaded) values.description", source)
+        self.assertIn("{ values, name: props.part, modified }", source)
+
+    def test_the_form_sets_the_class_and_its_attributes(self):
+        with open(os.path.join(APP_DIR, "components", "EditPartForm.vue")) as handle:
+            source = handle.read()
+        self.assertIn("chatnext_plm.api.engineer.get_class_attributes", source)
+        self.assertIn("values.class_attributes", source)
+        # Without the attribute list, a save would empty the stored values.
+        self.assertIn(':disabled="!schemaReady"', source)
 
     def test_adding_a_document_opens_its_check_in_screen(self):
         page = page_of("plm-add-document")
@@ -38,6 +47,27 @@ class TestPages(unittest.TestCase):
         create = next(s for s in scripts(page) if "engineer.add_document" in s)
         for value in ("title.value", "doc_type.value", "usage.value", "/plm/document/"):
             self.assertIn(value, create)
+
+
+class TestBuiltIns(unittest.TestCase):
+    """Errors, loading and fields come from frappe-ui, not from hand-built markup."""
+
+    def source(self, name):
+        with open(os.path.join(APP_DIR, "components", name)) as handle:
+            return handle.read()
+
+    def test_messages_are_built_ins(self):
+        for name in ("EditPartForm.vue", "CheckInFile.vue", "CadView.vue"):
+            source = self.source(name)
+            self.assertIn('<ErrorMessage :message="error" />', source)
+            self.assertNotIn("<p ", source)
+        self.assertIn("<LoadingText", self.source("EditPartForm.vue"))
+        self.assertIn('label="What changed? (optional)"', self.source("CheckInFile.vue"))
+
+    def test_the_edit_form_is_one_column_that_can_be_left(self):
+        source = self.source("EditPartForm.vue")
+        self.assertIn("max-width: 576px", source)
+        self.assertIn('variant="ghost" label="Cancel"', source)
 
 
 class TestAddDocument(FrappeTest):

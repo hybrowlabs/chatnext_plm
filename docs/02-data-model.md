@@ -83,7 +83,7 @@ Naming: `BOM-{item_revision}-{type code}`, with `-{plant}` added when a plant is
 | state | Select | Lifecycle states. |
 | lines | Table → PLM BOM Line | |
 | erpnext_bom | → BOM | Set on sync. |
-| sync_status, sync_error, sync_attempts, last_sync_attempt | as above | |
+| sync_status, sync_error, sync_attempts, last_sync_attempt | as above | A save never changes these or `erpnext_bom`. |
 | eco | → PLM ECO | |
 | effective_from, effective_to | Date | Effectivity range; an empty end is open. |
 | serial_from, serial_to, lot_from, lot_to | Data | As above, for serial and lot numbers. |
@@ -111,7 +111,7 @@ Change request intake. Naming: `ECR-.YYYY.-.#####`.
 | state | Select | `Draft → Submitted → Approved` or `Rejected`, plus `Cancelled`. Only a Draft can be edited. |
 | linked_eco | → PLM ECO | Read-only, set by the ECO whose `source_ecr` names this request. |
 
-`PLM ECR Workflow`: engineers, planners, quality managers and PLM managers submit; a PLM Manager or Quality Manager approves, rejects or returns to Draft, never their own request.
+`PLM ECR Workflow`: engineers, planners, quality managers and PLM managers submit; a PLM Manager or Quality Manager approves, rejects or returns to Draft. Nobody approves or rejects their own request.
 
 ## PLM ECO
 
@@ -137,6 +137,7 @@ Naming: `ECO-.YYYY.-.#####`.
 | impact_json | JSON (read-only, permission level 1) | The impact as data, stored with impact_summary. |
 | submitted_on | Datetime | Set by the server when the ECO enters In Approval; approval ageing is measured from it. |
 | released_on | Datetime | |
+| release_changes | JSON | Each record the release moved, with its old and new state. Written at release. |
 
 Child `PLM ECO Item`: item_revision_from (→ PLM Item Revision), item_revision_to (→ PLM Item Revision), bom_from / bom_to (→ PLM BOM), change_description (Small Text), disposition_of_stock (Select: Use as is, Rework, Scrap).
 
@@ -146,7 +147,7 @@ Child `PLM ECO Approval`: approver_role (→ Role), stage (Int; only the lowest 
 
 ## PLM Sync Log
 
-object_type (Select: Item / BOM), source_doctype + source (Dynamic Link), target_doctype + target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Auto-increment naming. Created by the sync job; read-only.
+object_type (Select: Item / BOM), source_doctype + source (Dynamic Link), target_doctype + target (Dynamic Link), attempt (Int), result (Select: Success/Failed), message (Small Text), timestamp. Auto-increment naming. Created by the sync job; read-only. The target is set when the sync worked. A row does not block deleting the records it names.
 
 ## PLM Document Download Log
 
@@ -173,9 +174,15 @@ Script Reports: `PLM Where Used`, `PLM BOM Compare`, `PLM ECO History`. Dashboar
 | Reverse custom fields on Item/BOM | `plm_item_revision`, `plm_bom` (see 03 §2) |
 | ECO impact (read-only queries) | Work Order, Bin, Stock Ledger Entry |
 
+## Reading BOMs and indexes
+
+`bom_data.structure_below` and `structure_above` read BOMs one level at a time from the part in question, so the time depends on that part's structure and not on the number of BOMs. Do not load all BOMs to answer a question about one part.
+
+Frappe does not index Link fields by itself. Set `search_index` on a field when code filters on it and the table grows with use; `bench migrate` adds the index.
+
 ## Workflows
 
-Frappe Workflow records are shipped as fixtures: one for Item Revision and one for ECO. BOMs have no Workflow record: their controller applies the Item Revision states and roles, keeps content fixed outside Draft, and allows only Draft and Cancelled ones to be deleted. Transitions are guarded by role: Engineer submits for review; Approver role(s) approve; PLM Manager can force-obsolete. ECO release is a system transition triggered when all required approvals are `Approved`; it releases the affected revisions/BOMs and enqueues the sync (03 §6).
+Frappe Workflow records are shipped as fixtures: one for Item Revision and one for ECO. BOMs have no Workflow record: their controller applies the Item Revision states and roles, keeps content fixed outside Draft, and allows only Draft and Cancelled ones to be deleted. The workflow's self-approval setting holds for every save, not only for the action button (`chatnext_plm/chatnext_plm/authorship.py`). Transitions are guarded by role: Engineer submits for review; Approver role(s) approve; PLM Manager can force-obsolete. ECO release is a system transition triggered when all required approvals are `Approved`; it releases the affected revisions/BOMs and enqueues the sync (03 §6).
 
 ## Permissions
 

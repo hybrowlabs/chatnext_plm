@@ -7,6 +7,8 @@ import sys
 import types
 import unittest
 
+from tests.fake_frappe import notification_log
+
 
 class _Throw(Exception):
     pass
@@ -32,6 +34,9 @@ def _install_stub(roles, user):
     frappe.mail = []
     frappe.locked = []
     frappe.sendmail = lambda **message: frappe.mail.append(message)
+    names = {"other@example.com": "Omar Other"}
+    frappe.db = types.SimpleNamespace(get_value=lambda doctype, name, field: names.get(name),
+                                      get_single_value=lambda doctype, field: 0)
 
     # One File per path; "mine" decides whether the caller may read it.
     frappe.files = {"/files/a.pdf": True, "/files/b.pdf": True, "/private/files/theirs.pdf": False}
@@ -83,7 +88,8 @@ def _install_stub(roles, user):
     frappe.model = model
     model.document = document
     sys.modules.update({"frappe": frappe, "frappe.model": model,
-                        "frappe.model.document": document, "frappe.utils": utils})
+                        "frappe.model.document": document, "frappe.utils": utils,
+                        **notification_log([])})
     # ``from package import module`` reads the package attribute before sys.modules.
     sys.modules.pop("chatnext_plm.notifications", None)
     sys.modules.pop("chatnext_plm.extensions", None)
@@ -100,7 +106,8 @@ def _install_stub(roles, user):
 
 class TestPLMDocumentController(unittest.TestCase):
     def tearDown(self):
-        for k in ("frappe", "frappe.model", "frappe.model.document", "frappe.utils"):
+        for k in ("frappe", "frappe.model", "frappe.model.document", "frappe.utils",
+                  *notification_log([])):
             sys.modules.pop(k, None)
 
     def _doc(self, mod, **kw):
@@ -160,6 +167,40 @@ class TestPLMDocumentController(unittest.TestCase):
         doc.make_obsolete()
         self.assertEqual(doc.state, "Obsolete")
 
+    def test_only_a_draft_without_versions_can_be_deleted(self):
+        mod = _install_stub(["PLM Manager"], "mgr@example.com")
+        self._doc(mod).on_trash()
+        for kept in (dict(versions=[_Row(version=1)]), dict(state="Released"), dict(state="Obsolete")):
+            with self.assertRaisesRegex(_Throw, "can be deleted", msg=kept):
+                self._doc(mod, **kept).on_trash()
+
+    def test_an_engineer_cannot_make_a_document_obsolete(self):
+        mod = _install_stub(["PLM Engineer"], "eng@example.com")
+        doc = self._doc(mod, state="Released", versions=[_Row(version=1)])
+        with self.assertRaises(PermissionError):
+            doc.make_obsolete()
+        self.assertEqual((doc.state, doc.saved), ("Released", 0))
+
+    def test_a_check_out_cannot_be_taken_or_ended_by_another_engineer(self):
+        mod = _install_stub(["PLM Engineer"], "eng@example.com")
+        doc = self._doc(mod, checked_out_by="other@example.com")
+        for action, message in (("check_out", "Already checked out"), ("undo_check_out", "can cancel")):
+            with self.assertRaisesRegex(_Throw, message):
+                getattr(doc, action)()
+        self.assertEqual((doc.checked_out_by, doc.saved), ("other@example.com", 0))
+
+    def test_a_save_cannot_change_what_only_the_actions_may(self):
+        mod = _install_stub(["PLM Manager"], "mgr@example.com")
+        changes = dict(state="Released", checked_out_by="mgr@example.com", checked_out_on="2026-01-01",
+                       version=4, file="/files/b.pdf", supersedes="PLMDOC-9")
+        self.assertEqual(set(changes), set(mod.PROTECTED))
+        for field, value in changes.items():
+            doc = self._doc(mod, **{field: value})
+            doc.get_doc_before_save = lambda: self._doc(mod)
+            doc.meta = types.SimpleNamespace(get_label=str)
+            with self.assertRaisesRegex(_Throw, "%s can only be changed" % field):
+                doc._guard_changes()
+
     def test_other_user_cannot_check_in_unless_manager(self):
         mod = _install_stub(["PLM Engineer"], "other@example.com")
         doc = self._doc(mod, checked_out_by="eng@example.com")
@@ -181,7 +222,7 @@ class TestPLMDocumentController(unittest.TestCase):
             self.assertEqual(mail["recipients"], ["eng@example.com"])
             self.assertEqual((mail["reference_doctype"], mail["reference_name"]),
                              ("PLM Document", "PLMDOC-1"))
-            self.assertIn("other@example.com", mail["subject"])
+            self.assertIn("Omar Other", mail["subject"])
             self.assertIn("Housing", mail["subject"])
 
     def test_ending_your_own_check_out_sends_nothing(self):

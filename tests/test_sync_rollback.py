@@ -37,6 +37,7 @@ class TestSyncRollback(unittest.TestCase):
     def setUp(self):
         self.db = FakeDB()
         frappe = types.ModuleType("frappe")
+        frappe._ = lambda s: s
         frappe.db = self.db
         frappe.whitelist = lambda *a, **k: (lambda f: f)
         frappe.get_hooks = lambda name: {"PLM BOM": ["handler"]} if name == "plm_sync_handlers" else []
@@ -81,6 +82,11 @@ class TestSyncRollback(unittest.TestCase):
         self.handler = lambda name: self.db.calls.append("handler")
         self.jobs.run_one("PLM BOM", "B1")
         self.assertEqual(self.db.calls[:3], ["commit", "lock", "handler"])  # later reads follow
+
+    def test_a_log_row_does_not_stop_anyone_deleting_the_erpnext_record_it_names(self):
+        from chatnext_plm import hooks
+
+        self.assertIn("PLM Sync Log", hooks.ignore_links_on_delete)
 
 
 if __name__ == "__main__":

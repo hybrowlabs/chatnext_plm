@@ -3,8 +3,8 @@
 import frappe
 
 from chatnext_plm.api import supplier
-from chatnext_plm.api.guard import now, require_names, require_roles
-from chatnext_plm.chatnext_plm.notifications import tell_holder
+from chatnext_plm.api.guard import now, require_names, require_roles, today_date
+from chatnext_plm.chatnext_plm.notifications import active_suppliers, tell_holder
 from chatnext_plm.logic import open_work, persona
 
 ROLES = ("PLM Document Controller",)
@@ -35,23 +35,6 @@ def get_unlinked_documents():
                                 fields=["name", "title", "doc_type", "state"],
                                 order_by="modified desc", limit_page_length=0)
     return [d for d in documents if d["name"] not in linked][:50]
-
-
-@frappe.whitelist()
-def get_unconfirmed_shares():
-    """Released parts a supplier has been given and not yet confirmed, longest waiting first."""
-    require_roles(*ROLES)
-    shares = frappe.get_list("PLM Supplier Share", filters={"acknowledged": 0},
-                             fields=["name", "user", "item_revision", "shared_on"],
-                             limit_page_length=0)
-    parts = {r["name"]: r for r in frappe.get_list(
-        "PLM Item Revision",
-        filters={"name": ["in", [s["item_revision"] for s in shares]], "state": "Released"},
-        fields=["name", "part_number", "revision"], limit_page_length=0)}
-    rows = [dict(s, part_number=parts[s["item_revision"]]["part_number"],
-                 revision=parts[s["item_revision"]]["revision"])
-            for s in shares if s["item_revision"] in parts]
-    return persona.aging(rows, now(), 0, since_field="shared_on")
 
 
 @frappe.whitelist()
@@ -87,7 +70,7 @@ def get_documents_to_release():
     documents = frappe.get_list(
         "PLM Document",
         filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"]},
-        fields=["name", "title", "doc_type", "version", "file", "modified"],
+        fields=["name", "title", "doc_type", "state", "version", "file", "modified"],
         order_by="modified asc", limit_page_length=0)
     names = [d["name"] for d in documents]
     parts, versions = _parts_of(names), _versions_of(names)
@@ -147,21 +130,34 @@ def get_release_document(document):
 
 
 @frappe.whitelist()
-def get_share_options():
-    """What can be shared and with whom: Released revisions and enabled supplier users."""
+def search_released_parts(text="", chosen=None):
+    """What can be shared: the latest released matches, after the part already chosen."""
     require_roles(*ROLES)
-    parts = frappe.get_list(
+    require_names(*filter(None, (text, chosen)))
+    like = ["like", "%" + (text or "").strip() + "%"]
+    fields = ["name", "part_number", "revision", "title"]
+    found = frappe.get_list(
         "PLM Item Revision", filters={"state": "Released"},
-        fields=["name", "part_number", "revision", "title"],
-        order_by="released_on desc", limit=500)
+        or_filters={"part_number": like, "title": like}, fields=fields,
+        order_by="released_on desc", limit=20)
+    # The picker shows a bare document name for a value that is not among its options.
+    if chosen and chosen not in [p["name"] for p in found]:
+        found = frappe.get_list("PLM Item Revision", filters={"name": chosen, "state": "Released"},
+                                fields=fields) + found
+    return [{"label": "%s rev %s · %s" % (p["part_number"], p["revision"], p["title"]),
+             "value": p["name"]} for p in found]
+
+
+@frappe.whitelist()
+def get_share_options():
+    """Who a part can be shared with: enabled supplier users."""
+    require_roles(*ROLES)
     # get_all: PLM roles have no User permission. Sharing needs the address of a supplier.
     holders = frappe.get_all("Has Role", filters={"role": "PLM Supplier", "parenttype": "User"},
                              pluck="parent")
     users = frappe.get_all("User", filters={"name": ["in", holders or [""]], "enabled": 1},
                            fields=["name", "full_name"], order_by="full_name")
     return {
-        "parts": [{"label": "%s rev %s · %s" % (p["part_number"], p["revision"], p["title"]),
-                   "value": p["name"]} for p in parts],
         "suppliers": [{"label": "%s (%s)" % (u["full_name"] or u["name"], u["name"]),
                        "value": u["name"]} for u in users],
     }
@@ -210,8 +206,10 @@ def get_shares():
     shares = _shares()
     parts = {r["name"]: r for r in _revisions(
         {"name": ["in", [s["item_revision"] for s in shares]]})}
-    return [dict(s, **{f: parts[s["item_revision"]].get(f)
-                       for f in ("part_number", "revision", "title", "state")})
+    today = today_date()
+    return [dict(s, shared=persona.short_date(s.get("shared_on"), today),
+                 **{f: parts[s["item_revision"]].get(f)
+                    for f in ("part_number", "revision", "title", "state")})
             for s in shares if s["item_revision"] in parts]
 
 
@@ -219,7 +217,8 @@ def get_shares():
 def get_outdated_shares():
     """Suppliers who have a replaced revision and not yet the current one."""
     require_roles(*ROLES)
-    shares = _shares()
+    active = active_suppliers()
+    shares = [s for s in _shares() if s["user"] in active]
     numbers = [r["part_number"] for r in _revisions(
         {"name": ["in", [s["item_revision"] for s in shares]]})]
     rows = open_work.outdated_share_rows(shares, _revisions({"part_number": ["in", numbers]}))

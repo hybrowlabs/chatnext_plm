@@ -4,7 +4,8 @@
 """Framework-free notification recipient and message logic for ECO approvals."""
 
 from datetime import timedelta
-from html import escape
+import re
+from html import escape, unescape
 
 from chatnext_plm.logic.eco_logic import current_rows, waiting_since
 
@@ -24,8 +25,19 @@ def pending_approvers(approvals, users_by_role):
 APPROVAL_PREFIX = "Approval requested: "
 
 
+STOCK_PREFIX = "Stock decision needed: "
+
+
+def stock_question(eco_name):
+    return STOCK_PREFIX + eco_name
+
+
 def approval_subject(eco_name, title):
     return "%s%s - %s" % (APPROVAL_PREFIX, eco_name, title)
+
+
+def undecidable_subject(eco_name, title):
+    return "Nobody can decide the approval: %s - %s" % (eco_name, title)
 
 
 def decision_subject(eco_name, state):
@@ -41,6 +53,11 @@ def decision_message(eco_name, state, approvals, url):
                   for row in approvals if row.get("decision") == "Rejected"]
     lines.append('<a href="%s">%s</a>' % (escape(url), escape(eco_name)))
     return "<br>".join(lines)
+
+
+def plain(subject):
+    """The text of a stored subject, which Frappe keeps as HTML."""
+    return unescape(re.sub(r"<[^>]*>", "", subject or "")).strip()
 
 
 def review_subject(name, by):

@@ -8,9 +8,9 @@ import json
 import re
 import unittest
 
-from chatnext_plm.logic import persona, studio_pages
+from chatnext_plm.logic import persona
 from tests.fake_frappe import FrappeTest
-from tests.test_studio_app import blocks, pages, scripts, sources
+from tests.test_studio_app import blocks, pages, scripts
 
 
 def page_of(key):
@@ -37,6 +37,8 @@ class TestPhoneLayout(unittest.TestCase):
                 header, rows = table["children"]
                 row, = rows["componentSlots"]["default"]["slotContent"]
                 self.assertEqual(header["mobileStyles"]["display"], "none", page["page_name"])
+                if "preview.data?.checks" in rows["componentProps"]["items"]:
+                    continue  # the release checks are plain lines, not cards
                 self.assertEqual((row["mobileStyles"]["display"], row["mobileStyles"]["flexWrap"]),
                                  ("flex", "wrap"), page["page_name"])
 
@@ -49,7 +51,7 @@ class TestPhoneLayout(unittest.TestCase):
                              ("ListHeader", "ListRows"))
             row, = rows["componentSlots"]["default"]["slotContent"]
             tracks = table["componentProps"]["columns"]
-            self.assertEqual(tracks[0], "minmax(0, 1fr)")
+            self.assertIn("minmax(8rem, 1fr)", tracks)
             self.assertEqual(row["componentName"], "ListRow")
             self.assertEqual(len(tracks), len(header["children"]))
             self.assertEqual(len(tracks), len(row["children"]))
@@ -65,11 +67,6 @@ class TestPhoneLayout(unittest.TestCase):
     def test_every_page_tightens_its_gutters_on_a_phone(self):
         for page in pages().values():
             self.assertTrue([b for b in blocks(page) if b.get("mobileStyles")], page["page_name"])
-
-    def test_every_page_says_what_it_is_for(self):
-        for who in persona.PERSONAS:
-            texts = [b["componentProps"]["text"] for b in named(page_of(who.key), "TextBlock")]
-            self.assertIn(studio_pages.SPECS[who.key]["hint"], texts, who.key)
 
 
 class TestQuickActions(unittest.TestCase):
@@ -105,13 +102,18 @@ class TestDocumentControllerHome(unittest.TestCase):
 
     def test_shares_the_current_revision_with_a_supplier_left_behind(self):
         self.assertIn("chatnext_plm.api.doccontrol.share'", self.scripts)
-        self.assertIn("item_revision: dataItem.current_revision, user: dataItem.user", self.scripts)
+        self.assertIn("item_revision: item.current_revision, user: item.user", self.scripts)
 
     def test_lists_every_share_with_its_confirmation(self):
+        page = named_page("plm-shares")
         self.assertIn("chatnext_plm.api.doccontrol.get_shares",
-                      [r["url"] for r in self.page["resources"]])
-        texts = [b["componentProps"].get("text", "") for b in named(self.page, "TextBlock")]
-        self.assertTrue([t for t in texts if "Not confirmed" in t])
+                      [r["url"] for r in page["resources"]])
+        badges = [b["componentProps"]["label"] for b in named(page, "Badge")]
+        self.assertTrue([t for t in badges if "Not confirmed" in t])
+
+    def test_checks_and_releases_from_the_header(self):
+        self.assertIn("Check and release", labels(self.page))
+        self.assertIn("documents.data[0].name", self.scripts)
 
     def test_counts_what_waits(self):
         titles = [b["children"][1]["componentProps"]["text"]
@@ -138,15 +140,18 @@ class TestActingOnThePage(unittest.TestCase):
         self.assertIn("chatnext_plm.api.planner.set_disposition", " ".join(scripts(page)))
 
     def test_controller_releases_a_lock_after_confirming(self):
-        self.check("doccontrol", "Release lock", "doccontrol.force_release_lock")
-        self.assertIn("dialog.confirm(", " ".join(scripts(page_of("doccontrol"))))
+        page = named_page("plm-checkouts")
+        self.assertIn("Release lock", labels(page))
+        self.assertIn("chatnext_plm.api.doccontrol.force_release_lock", " ".join(scripts(page)))
+        self.assertIn("dialog.confirm(", " ".join(scripts(page)))
 
     def test_admin_retries_a_sync(self):
         self.check("admin", "Retry", "admin.retry_sync")
 
     def test_supplier_downloads_and_signs_out(self):
-        self.assertIn("window.open", " ".join(scripts(page_of("supplier"))))
-        self.assertIn("Sign out", labels(page_of("supplier")))
+        self.assertIn("window.open", " ".join(scripts(named_page("plm-shared-part"))))
+        for page in (page_of("supplier"), named_page("plm-shared-part")):
+            self.assertIn("Sign out", labels(page))
 
     def test_an_action_refreshes_the_page_data(self):
         for who in persona.PERSONAS:
@@ -170,41 +175,71 @@ class TestAdminHome(unittest.TestCase):
         self.assertIn("admin.retry_sync", retry["componentEvents"]["click"]["script"])
 
 
-class TestSupplierGroups(unittest.TestCase):
-    def test_open_parts_and_confirmed_parts_are_separate_counted_lists(self):
+class TestSupplierHome(unittest.TestCase):
+    def test_one_table_lists_the_parts_to_confirm_first(self):
         page = page_of("supplier")
-        data = sources(blocks(page))
-        self.assertIn("{{ parts.data?.filter((p) => !p.acknowledged) || [] }}", data)
-        self.assertIn("{{ parts.data?.filter((p) => p.acknowledged) || [] }}", data)
-        texts = " ".join(b["componentProps"]["text"] for b in named(page, "TextBlock"))
-        self.assertIn("Needs you ({{ parts.data?.filter((p) => !p.acknowledged)?.length || 0 }})",
-                      texts)
-        self.assertIn("{{ dataItem.previous_revision }}", texts)
-        self.assertIn("{{ dataItem.confirmed_on }}", texts)
+        (table,) = named(page, "List")
+        heads = [c["children"][0]["componentProps"]["text"] for c in table["children"][0]["children"]]
+        self.assertEqual(heads, ["Part", "Rev", "State", "Shared"])
+        self.assertIn("b.to_confirm - a.to_confirm", table["children"][1]["componentProps"]["items"])
+        found = " ".join(scripts(page))
+        self.assertIn("'/plm/shared-part/' + encodeURIComponent(parts.data?.find((p) => p.to_confirm).name)", found)
+        self.assertIn("'/plm/shared-part/' + encodeURIComponent(item.name)", found)
 
 
 class TestSupplierPartScreen(unittest.TestCase):
+    """#608: a page of its own, as in the mock-up supplier-part."""
+
     def setUp(self):
-        self.page = page_of("supplier")
+        self.page = named_page("plm-shared-part")
+        self.header = next(b for b in blocks(self.page) if b["componentName"] == "header")
 
-    def test_a_card_opens_the_part_and_back_returns(self):
-        found = scripts(self.page)
-        self.assertIn("selected.value = dataItem.name", found)
-        self.assertIn("selected.value = ''", found)
-        conditions = [b.get("visibilityCondition") for b in blocks(self.page)]
-        self.assertIn("selected", conditions)
-        self.assertIn("!selected", conditions)
-        self.assertEqual([v["variable_name"] for v in self.page["variables"]], ["selected"])
+    def confirm_buttons(self, where):
+        return [b for b in named(where, "Button")
+                if "supplier.acknowledge" in b.get("componentEvents", {}).get("click", {}).get("script", "")]
 
-    def test_every_confirm_button_names_the_revision(self):
-        confirm = [b["componentProps"]["label"] for b in named(self.page, "Button")
-                   if "supplier.acknowledge" in b["componentEvents"]["click"]["script"]]
-        self.assertEqual(confirm, ["Confirm I have rev {{ dataItem.revision }}"] * 2)
+    def texts(self):
+        return [b["componentProps"]["text"] for b in named(self.page, "TextBlock")]
 
-    def test_files_show_type_and_size_and_a_failed_list_can_be_retried(self):
-        self.assertTrue([x for x in labels(self.page) if "dataItem.info" in x])
+    def test_breadcrumbs_lead_back_to_the_list(self):
+        crumbs, = named({"blocks": [self.header]}, "Breadcrumbs")
+        self.assertIn("{ label: 'My parts', route: '/supplier' }", crumbs["componentProps"]["items"])
+        self.assertFalse([x for x in labels(self.page) if x and x.startswith("Back")])
+
+    def test_confirm_is_in_the_header_and_at_the_foot_on_phones(self):
+        self.assertEqual(len(self.confirm_buttons({"blocks": [self.header]})), 1)
+        self.assertEqual(len(self.confirm_buttons(self.page)), 1)
+        # test_phone_shell holds the copies at the foot to the header's buttons
+        self.assertTrue([b for b in blocks(self.page) if b.get("blockName") == "foot"])
+
+    def test_confirm_names_the_revision_and_shows_only_with_something_to_confirm(self):
+        for button in self.confirm_buttons(self.page):
+            self.assertTrue(button["componentProps"]["label"].startswith("Confirm I have rev {{"))
+            self.assertTrue(button["visibilityCondition"].endswith("?.to_confirm"))
+
+    def test_a_part_with_no_file_says_so(self):
+        self.assertIn("There is no file for this revision yet.", self.texts())
+
+    def test_a_file_row_shows_name_type_and_size_with_a_download(self):
+        rows = next(b for b in named(self.page, "Repeater")
+                    if "documents" in b["componentProps"]["data"])
+        inside = {"blocks": rows["children"]}
+        self.assertEqual([b["componentProps"]["text"] for b in named(inside, "TextBlock")],
+                         ["{{ dataItem.title }}", "{{ dataItem.info }}"])
+        self.assertEqual(labels(inside), ["Download"])
+
+    def test_the_replaced_revision_is_an_alert(self):
+        alerts = [str(b["componentProps"]) for b in named(self.page, "Alert")]
+        self.assertTrue([a for a in alerts if "Stop using rev" in a])
+
+    def test_a_failed_load_can_be_retried(self):
         self.assertIn("Try again", labels(self.page))
         self.assertIn("parts.reload()", scripts(self.page))
+
+    def test_the_page_reads_only_what_is_shared(self):
+        urls = {r["url"].rsplit("api.", 1)[-1] for r in self.page["resources"]}
+        self.assertEqual({u for u in urls if u.startswith(("engineer", "common.get_part"))}, set())
+        self.assertIn("supplier.get_shared_parts", urls)
 
     def test_file_info(self):
         info = persona.file_info
@@ -213,19 +248,52 @@ class TestSupplierPartScreen(unittest.TestCase):
         self.assertEqual(info("/files/noextension", None), "")
 
 
+class TestDocumentsRowActions(unittest.TestCase):
+    """#548: the three actions of a row were drawn over the next row."""
+
+    def test_the_actions_have_room_and_the_row_grows_when_they_wrap(self):
+        (page,) = [p for p in pages().values() if p["route"] == "/documents"]
+        (table,) = named(page, "List")
+        self.assertEqual(table["componentProps"]["columns"][-1], "minmax(7rem, 1fr)")
+        (row,) = named(page, "ListRow")
+        self.assertEqual(row["baseStyles"]["height"], "auto")
+
+
+class TestNarrowTables(unittest.TestCase):
+    """#633: at 820 px the name column shrank to nothing and the badge was drawn over it."""
+
+    def test_every_table_fits_a_window_of_820_px(self):
+        def least(track):
+            return float(re.match(r"(?:minmax\()?(\d+)", track)[1]) * 16
+
+        for page in pages().values():
+            for table in named(page, "List"):
+                tracks = table["componentProps"]["columns"]
+                width = sum(map(least, tracks)) + 16 * (len(tracks) - 1)
+                self.assertLessEqual(width, 560, (page["page_name"], tracks))
+
+
+class TestVersionsTable(unittest.TestCase):
+    """#555: the Version column took the spare width, and By showed an address."""
+
+    def test_the_comment_takes_the_spare_width_and_who_and_when_are_shown(self):
+        page = named_page("plm-document-check-in")
+        (table,) = named(page, "List")
+        self.assertEqual(table["componentProps"]["columns"],
+                         ["5rem", "minmax(8rem, 1fr)", "minmax(4rem, 10rem)", "minmax(4rem, 6rem)", "minmax(4rem, 7rem)"])
+        texts = [b["componentProps"]["text"] for b in named(page, "TextBlock")]
+        self.assertIn("{{ item.by }}", texts)
+        self.assertIn("{{ item.date }}", texts)
+
+
 class TestCardText(unittest.TestCase):
     def texts(self, key):
         return [b["componentProps"]["text"] for b in named(page_of(key), "TextBlock")]
 
-    def test_release_dates_are_shown_without_the_time(self):
-        for key in ("supplier", "viewer"):
-            shown = [t for t in self.texts(key) if "released_on" in t]
-            self.assertTrue(shown, key)
-            for text in shown:
-                self.assertIn("String(dataItem.released_on || '').slice(0, 10)", text, key)
-
-    def test_empty_confirmed_list_does_not_claim_nothing_was_ever_confirmed(self):
-        self.assertIn("No current revision is confirmed yet", self.texts("supplier"))
+    def test_dates_are_shown_without_the_time(self):
+        shown = self.texts("supplier")
+        self.assertIn("{{ item.shared_on }}", shown)
+        self.assertFalse([t for t in shown if "released_on" in t])
 
 
 class TestRevisionNotice(FrappeTest):
@@ -255,8 +323,20 @@ class TestRevisionNotice(FrappeTest):
                            self.REVISIONS)
         self.assertEqual(parts["P-C"]["previous_revision"], "B")
         self.assertIsNone(parts["P-C"]["confirmed_on"])
+        self.assertIn("shared_on", parts["P-C"])
         self.assertIsNone(parts["Q-A"]["previous_revision"])
-        self.assertEqual(parts["Q-A"]["confirmed_on"], "2026-01-05")
+        self.assertEqual(parts["Q-A"]["confirmed_on"], "5 Jan")
+
+    def test_shows_share_dates_as_the_table_prints_them(self):
+        self.frappe.roles = ["PLM Supplier"]
+        self.frappe.tables.update({
+            "PLM Supplier Share": [{"name": "S", "user": "me@example.com", "item_revision": "Q-A",
+                                    "acknowledged": 0, "shared_on": "2025-12-02 09:00:00"}],
+            "PLM Item Revision": [{"name": "Q-A", "part_number": "Q", "revision": "A",
+                                   "state": "Released"}],
+            "PLM Document Link": [], "PLM Document": []})
+        part = self.load("api.supplier").get_shared_parts()[0]
+        self.assertEqual(part["shared_on"], "2 Dec 2025")
 
     def test_ignores_unconfirmed_and_other_suppliers_confirmations(self):
         parts = self.parts([("P-A", "other@example.com", "2026-01-02 09:00:00"),
@@ -279,6 +359,17 @@ class TestPortalData(FrappeTest):
         self.assertEqual((row["reason"], row["impact_summary"]), ("Cracks", "2 work orders"))
         self.assertEqual(row["changes"], "P-A → P-B: Thicker")
 
+    def test_the_queue_returns_every_field_its_pages_show(self):
+        self.queue_with_boms()
+        row = self.load("api.approver").get_queue()[0]
+        lists = [b for name in ("approver", "quality") for b in blocks(page_of(name))
+                 if "queue.data" in str(b.get("componentProps", {}).get("data"))]
+        self.assertEqual(len(lists), 2)
+        for shown in lists:
+            fields = set(re.findall(r"dataItem\.(\w+)", json.dumps(shown)))
+            self.assertIn("changes", fields)
+            self.assertEqual(fields - set(row), set())
+
     def queue_with_boms(self):
         def line(parent, component, qty):
             return {"parent": parent, "parenttype": "PLM BOM", "component": component,
@@ -286,7 +377,9 @@ class TestPortalData(FrappeTest):
 
         self.frappe.roles = ["PLM Approver"]
         self.frappe.tables.update({
-            "PLM ECO": [{"name": "E1", "state": "In Approval", "modified": "2026-01-01 00:00:00"}],
+            "PLM ECO": [{"name": "E1", "title": "Bracket", "eco_type": "Change", "priority": "High",
+                         "reason": "Cracks", "impact_summary": "2 work orders", "state": "In Approval",
+                         "modified": "2026-01-01 00:00:00"}],
             "PLM ECO Approval": [{"parent": "E1", "parenttype": "PLM ECO", "decision": "Pending",
                                   "approver_role": "PLM Approver", "user": None}],
             "PLM ECO Item": [{"parent": "E1", "parenttype": "PLM ECO", "bom_from": "BOM-1",
@@ -322,7 +415,7 @@ class TestPortalData(FrappeTest):
         self.assertEqual(documents, [
             {"document": "open", "title": "Drawing",
              "file": "/api/method/chatnext_plm.api.supplier.download?document=open",
-             "info": "PDF · 2 KB"}])
+             "file_name": "a.pdf", "info": "PDF · 2 KB"}])
 
     def test_admin_failures_name_the_object_to_retry(self):
         self.frappe.roles = ["PLM Administrator"]
@@ -335,3 +428,22 @@ class TestPortalData(FrappeTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRoleListsAreTables(unittest.TestCase):
+    def headers(self, key):
+        page = next(p for p in pages().values() if p["route"] == "/" + key)
+        return [[c["children"][0]["componentProps"]["text"] for c in table["children"][0]["children"]]
+                for table in named(page, "List")]
+
+    def test_viewer_parts_follow_the_mockup_columns(self):
+        self.assertEqual(self.headers("viewer"), [["Part", "Rev", "State", "Unit", "Released"]])
+
+    def test_past_decisions_show_the_comment(self):
+        self.assertEqual(self.headers("decided"), [["Change", "Decision", "When", "Your comment"]])
+
+    def test_quality_and_document_control_lists_are_tables(self):
+        self.assertEqual(len(self.headers("quality")), 2)  # the queue opens in place
+        self.assertEqual(self.headers("doccontrol")[:2], [
+            ["Document", "Part", "State", "Checked in by"], ["Part", "Supplier", "Has", "Action"]])
+        self.assertEqual(self.headers("shares"), [["Part", "Supplier", "Shared", "State"]])

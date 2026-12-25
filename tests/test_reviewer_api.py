@@ -44,9 +44,52 @@ class TestReviewerApi(FrappeTest):
         self.frappe.has_permission = lambda doctype, ptype="read", doc=None, throw=False: doc != "P-A"
         self.assertEqual(self.api.get_eco_review("E1")["items"][0]["documents"], [])
 
+    def test_the_models_are_those_of_the_new_revision(self):
+        self.assertEqual([(d["name"], d["title"]) for d in self.api.get_eco_review("E1")["documents"]],
+                         [("D2", "P-B · D2 title"), ("D3", "P-B · D3 title")])
+
+    def test_the_models_of_an_unreadable_revision_or_document_are_left_out(self):
+        self.frappe.has_permission = lambda doctype, ptype="read", doc=None, throw=False: doc != "P-B"
+        self.assertEqual(self.api.get_eco_review("E1")["documents"], [])
+        self.frappe.has_permission = lambda *a, **k: True
+        listed = self.frappe.get_list
+        self.frappe.get_list = lambda doctype, **kw: (
+            [] if doctype == "PLM Document" else listed(doctype, **kw))
+        self.assertEqual(self.api.get_eco_review("E1")["documents"], [])
+
+    def test_bom_rows_compare_the_two_boms_with_component_names(self):
+        def lines(name, *wanted):
+            return [Row(parent=name, parenttype="PLM BOM", component=c, component_type="Item",
+                        qty=q, uom="Nos", idx=i) for i, (c, q) in enumerate(wanted, 1)]
+
+        old, new = lines("B1", ("SCREW", 4), ("GASKET", 1)), lines("B2", ("SCREW", 6), ("WASHER", 2))
+        self.frappe.tables.update({
+            "PLM BOM": [{"name": "B1", "quantity": 1, "lines": old},
+                        {"name": "B2", "quantity": 1, "lines": new}],
+            "PLM BOM Line": old + new, "Item": [{"name": "SCREW", "item_name": "M4 screw"}]})
+        self.items[0].update(bom_from="B1", bom_to="B2")
+        rows = self.api.get_eco_review("E1")["bom_rows"]
+        self.assertEqual({(r["component"], r["title"], r["status"], r["bom"]) for r in rows},
+                         {("SCREW", "M4 screw", "Changed", ""), ("GASKET", None, "Removed", ""),
+                          ("WASHER", None, "Added", "")})
+
+    def test_a_bom_the_reviewer_may_not_read_gives_no_rows(self):
+        self.items[0].update(bom_from="B1", bom_to="B2")
+        self.frappe.has_permission = lambda doctype, ptype="read", doc=None, throw=False: doc != "B1"
+        self.assertEqual(self.api.get_eco_review("E1")["bom_rows"], [])
+
+    def test_review_gives_the_facts_in_readable_form(self):
+        self.frappe.tables["User"] = [{"name": "asha@example.com", "full_name": "Asha Rao"}]
+        self.frappe.tables["PLM ECO"][0].update(effective_date="2099-01-04",
+                                                requested_by="asha@example.com")
+        eco = self.api.get_eco_review("E1")["eco"]
+        self.assertEqual((eco["effective"], eco["raised_by"]), ("4 Jan 2099", "Asha Rao"))
+
     def test_review_lists_the_approvals(self):
         self.frappe.tables["PLM ECO Approval"] = [self.approval("E1", "ann@example.com", "Approved")]
-        self.assertEqual([a["user"] for a in self.api.get_eco_review("E1")["approvals"]], ["ann@example.com"])
+        self.frappe.tables["User"] = [{"name": "ann@example.com", "full_name": "Ann Lee"}]
+        self.assertEqual([(a["user"], a["user_name"]) for a in self.api.get_eco_review("E1")["approvals"]],
+                         [("ann@example.com", "Ann Lee")])
 
     def test_i_may_decide_only_while_my_approval_is_pending(self):
         def can_decide(rows, state="In Approval", requested_by=None):
@@ -79,6 +122,8 @@ class TestReviewerApi(FrappeTest):
             self.approval("E1", "me@example.com", "Pending")]
         self.assertEqual([(d["eco"], d["title"], d["decision"]) for d in self.api.get_decisions()],
                          [("E1", "Thicker", "Rejected"), ("E2", "Older", "Approved")])
+        # worded like the other lists, not as a stored time
+        self.assertRegex(self.api.get_decisions()[0]["decided"], r"^9 Jan( \d{4})?$")
 
     def test_other_roles_are_refused(self):
         self.frappe.roles = ["PLM Viewer"]

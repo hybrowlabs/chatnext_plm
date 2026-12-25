@@ -67,15 +67,39 @@ class TestApprovalAssignments(FrappeTest):
         self.on_update(eco("In Approval", rows, before=eco("Submitted", rows)))
         self.assertEqual(self.added, [["a@example.com", "b@example.com", "d@example.com"]])
 
-    def test_reminder_skips_the_requester(self):
-        self.add_holder("eng@example.com", "PLM Approver")
-        doc = eco("In Approval", [approval()])
+    def remind(self, row):
+        doc = eco("In Approval", [row])
         self.frappe.db.get_single_value = lambda doctype, field: 1
         self.frappe.get_doc = lambda doctype, name: doc
         self.frappe.tables["PLM ECO"] = [{"name": "ECO-1", "title": "Widget", "state": "In Approval",
                                           "submitted_on": NOW - timedelta(days=5), "modified": NOW}]
         self.load("chatnext_plm.notifications").remind_aging_approvals()
-        self.assertEqual(self.mail[0]["recipients"], ["a@example.com", "b@example.com"])
+        return self.mail
+
+    def test_reminder_skips_the_requester(self):
+        self.add_holder("eng@example.com", "PLM Approver")
+        (mail,) = self.remind(approval())
+        self.assertEqual(mail["recipients"], ["a@example.com", "b@example.com"])
+
+    def test_managers_are_reminded_when_the_named_approver_has_left(self):
+        self.add_holder("m@example.com", "PLM Manager")
+        self.add_holder("gone@example.com", "PLM Approver")
+        self.frappe.tables["User"][-1]["enabled"] = 0
+        (mail,) = self.remind(approval("gone@example.com"))
+        self.assertEqual(mail["recipients"], ["m@example.com"])
+        self.assertEqual(mail["subject"], "Nobody can decide the approval: ECO-1 - Widget")
+        self.assertIn('href="https://site/eco/ECO-1"', mail["message"])
+
+    def test_managers_are_reminded_when_only_the_requester_holds_the_role(self):
+        self.frappe.tables["Has Role"] = []
+        self.add_holder("eng@example.com", "PLM Approver")
+        self.add_holder("m@example.com", "PLM Manager")
+        (mail,) = self.remind(approval())
+        self.assertEqual(mail["recipients"], ["m@example.com"])
+
+    def test_no_reminder_when_there_is_no_manager_either(self):
+        self.frappe.tables["Has Role"] = []
+        self.assertEqual(self.remind(approval()), [])
 
     def test_reassignment_moves_the_assignment(self):
         before = eco("In Approval", [approval("a@example.com")])

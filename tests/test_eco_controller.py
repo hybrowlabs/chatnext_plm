@@ -9,6 +9,8 @@ import sys
 import types
 import unittest
 
+from tests.fake_frappe import FakeFrappe
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTROLLER = "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco"
 STUBBED = ("frappe", "frappe.model", "frappe.model.document", "frappe.utils",
@@ -57,6 +59,7 @@ class TestECOGuards(unittest.TestCase):
 
         frappe.throw = throw
         frappe.get_roles = lambda: ["PLM Approver"]
+        frappe.get_hooks = lambda name: []
 
         class Document:
             def __init__(self, **kw):
@@ -150,6 +153,13 @@ class TestECOGuards(unittest.TestCase):
         two = self._eco(approvers=("PLM Approver", "PLM Quality Manager"))
         self.assertEqual(self._decide(two, "Approved")["state"], "In Approval")
         self.assertFalse(self.frappe.flags.get("plm_approvals_by_server"))
+
+    def test_a_decision_needs_an_eco_in_approval(self):
+        for state in ("Submitted", "Approved", "Released"):
+            doc = self._eco(state)
+            with self.assertRaisesRegex(_Throw, "not in approval"):
+                self._decide(doc, "Rejected", "no")
+            self.assertEqual((doc.state, doc.approvals[0].decision), (state, "Pending"))
 
     def test_the_workflow_cannot_reject_without_a_reason(self):
         self.frappe.get_roles = lambda user=None: ["PLM Approver"]
@@ -274,7 +284,7 @@ class TestECOGuards(unittest.TestCase):
 class TestReadableBomStates(unittest.TestCase):
     def test_released_only_readers_lose_draft_states(self):
         saved = {n: sys.modules.pop(n, None) for n in ("frappe", "chatnext_plm.chatnext_plm.bom_data")}
-        frappe = sys.modules["frappe"] = types.ModuleType("frappe")
+        frappe = sys.modules["frappe"] = FakeFrappe()
         try:
             data = importlib.import_module("chatnext_plm.chatnext_plm.bom_data")
             for roles, expected in ((["PLM Viewer"], ("Released",)), (["System Manager"], data.ACTIVE_STATES),
