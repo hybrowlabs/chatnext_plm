@@ -191,6 +191,7 @@ def get_share_preview(item_revision=None):
         "documents": [{"document": d["name"], "title": d["title"], "version": d["version"],
                        "file_name": (d["file"] or "").rsplit("/", 1)[-1]}
                       for d in supplier._visible_documents(part["name"])],
+        "has_file": bool(supplier._with_file([part["name"]])),
         "shared_with": sorted(frappe.get_list(
             "PLM Supplier Share", filters={"item_revision": part["name"]}, pluck="user")),
     }
@@ -203,6 +204,14 @@ def _revisions(filters):
         limit_page_length=0)
 
 
+def _with_names(shares):
+    """The shares, each with its supplier's full name, or the address without one."""
+    names = {u["name"]: u.get("full_name") for u in frappe.get_all(
+        "User", filters={"name": ["in", sorted({s["user"] for s in shares}) or [""]]},
+        fields=["name", "full_name"])}
+    return [dict(s, supplier=names.get(s["user"]) or s["user"]) for s in shares]
+
+
 def _shares():
     return frappe.get_list(
         "PLM Supplier Share",
@@ -212,13 +221,15 @@ def _shares():
 
 @frappe.whitelist()
 def get_shares():
-    """Every share with its part and whether the supplier has confirmed it."""
+    """Every share with its part and how far the supplier is with it."""
     require_roles(*ROLES)
-    shares = _shares()
+    shares = _with_names(_shares())
     parts = {r["name"]: r for r in _revisions(
         {"name": ["in", [s["item_revision"] for s in shares]]})}
+    with_file = supplier._with_file(sorted(parts))
     today = today_date()
-    return [dict(s, shared=persona.short_date(s.get("shared_on"), today),
+    return [dict(s, status=open_work.share_status(s, parts[s["item_revision"]], with_file),
+                 shared=persona.short_date(s.get("shared_on"), today),
                  **{f: parts[s["item_revision"]].get(f)
                     for f in ("part_number", "revision", "title", "state")})
             for s in shares if s["item_revision"] in parts]
@@ -233,7 +244,9 @@ def get_outdated_shares():
     numbers = [r["part_number"] for r in _revisions(
         {"name": ["in", [s["item_revision"] for s in shares]]})]
     rows = open_work.outdated_share_rows(shares, _revisions({"part_number": ["in", numbers]}))
-    return [dict(r, row="%s %s" % (r["user"], r["part_number"])) for r in rows]
+    with_file = supplier._with_file(sorted({r["current_revision"] for r in rows}))
+    return [dict(r, row="%s %s" % (r["user"], r["part_number"]),
+                 has_file=r["current_revision"] in with_file) for r in _with_names(rows)]
 
 
 @frappe.whitelist(methods=["POST"])
