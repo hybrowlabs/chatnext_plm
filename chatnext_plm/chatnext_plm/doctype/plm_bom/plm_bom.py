@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from chatnext_plm.api.guard import require_names
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import bom_types
@@ -208,6 +209,7 @@ def copy_previous(item_revision):
 	The name is that of the Manufacturing BOM among the copies, or among the revision's own
 	BOMs when there is nothing to copy.
 	"""
+	require_names(item_revision)
 	revision = frappe.get_doc("PLM Item Revision", item_revision)
 	revision.check_permission("read")
 	own = frappe.get_all(
