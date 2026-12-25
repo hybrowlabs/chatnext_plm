@@ -301,7 +301,7 @@ DISPOSITIONS = ("Use as is", "Rework", "Scrap")
 
 def validate_disposition(value):
     if value not in DISPOSITIONS:
-        raise ValueError("disposition must be one of %s" % ", ".join(DISPOSITIONS))
+        raise ValueError("Choose a stock decision: %s or %s" % (", ".join(DISPOSITIONS[:-1]), DISPOSITIONS[-1]))
 
 
 # ---- supplier sharing ----------------------------------------------------

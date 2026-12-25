@@ -333,7 +333,7 @@ class TestPlannerApi(FrappeTest):
         good = {"row": "L1", "disposition": "Scrap"}
         for bad in ({"row": "other", "disposition": "Scrap"}, {"row": "L1x", "disposition": "Burn"},
                     {"row": ["like", "%"], "disposition": "Scrap"}, {"disposition": "Scrap"}, "L1"):
-            with self.subTest(bad), self.assertRaises((self.frappe.ValidationError, ValueError)):
+            with self.subTest(bad), self.assertRaises(self.frappe.ValidationError):
                 self.api.save_dispositions("E1", [good, bad])
         for nothing in ([], {}, "L1", None):
             with self.subTest(nothing), self.assertRaises(self.frappe.ValidationError):
@@ -382,8 +382,11 @@ class TestPlannerApi(FrappeTest):
     def test_rejects_unknown_line_and_value(self):
         with self.assertRaises(self.frappe.ValidationError):
             self.api.set_disposition("E1", "other", "Scrap")
-        with self.assertRaises(ValueError):
-            self.api.set_disposition("E1", "L1", "Burn")
+        # A Python error would reach the caller as a 500 without the reason.
+        for bad in ("Burn", "", None, ["Scrap"]):
+            with self.subTest(bad), self.assertRaisesRegex(self.frappe.ValidationError, "Use as is, Rework or Scrap"):
+                self.api.set_disposition("E1", "L1", bad)
+        self.assertIsNone(self.line["disposition_of_stock"])
 
 
 class TestSupplierApi(FrappeTest):
