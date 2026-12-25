@@ -15,8 +15,8 @@ from chatnext_plm.logic import samples as logic
 REVISION, BOM = "PLM Item Revision", "PLM BOM"
 DOCTYPES = ("PLM ECO", BOM, REVISION, "PLM Document", "PLM ECO Type")
 LOGS = {"PLM Sync Log": "source", "PLM Document Download Log": "document"}
-#: ERPNext makes these itself. It removes a Bin with its Item, and the logs only tell what happened.
-AUTOMATIC = ("Bin", "BOM Update Log", "BOM Update Batch")
+#: Frappe and ERPNext make these themselves, and nobody loses work with them.
+AUTOMATIC = ("Bin", "BOM Update Log", "BOM Update Batch", "Workflow Action")
 
 
 def protect_mark(doc, method=None):
@@ -95,11 +95,19 @@ def _uses(records):
             for name, user in _links(parent, field, names, extra):
                 if user[0] not in ignored and user != (doctype, name):
                     uses.setdefault((doctype, name), []).append(user)
-        for file in frappe.get_all("File", fields=["name", "attached_to_name", "attached_to_field"], filters={
-                "attached_to_doctype": doctype, "attached_to_name": ["in", names]}):
-            if file.attached_to_field not in (synthetic.FILE_MARK, item_files.MARKER):
-                uses.setdefault((doctype, file.attached_to_name), []).append(("File", file.name))
+        for name, file in _added_files(doctype, names):
+            uses.setdefault((doctype, name), []).append(("File", file))
     return uses
+
+
+def _added_files(doctype, names):
+    """(record, File) for each file a person attached."""
+    files = frappe.get_all("File", fields=["name", "file_url", "attached_to_name", "attached_to_field"],
+                           filters={"attached_to_doctype": doctype, "attached_to_name": ["in", names]})
+    # A check-in makes Frappe attach the loader's file a second time, without the mark.
+    ours = {file.file_url for file in files
+            if file.attached_to_field in (synthetic.FILE_MARK, item_files.MARKER)}
+    return [(file.attached_to_name, file.name) for file in files if file.file_url not in ours]
 
 
 def _links(parent, field, names, extra):
@@ -149,6 +157,8 @@ def preview_removal():
 
 def remove():
     """Delete the sample records that nothing else uses. All of them go, or on an error none."""
+    from frappe.workflow.doctype.workflow_action.workflow_action import clear_workflow_actions
+
     going, kept = _plan()
     before = frappe.flags.get(SYNC_FLAG)
     # The guards on Item and BOM leave the sync's own changes alone; this is one of them.
@@ -162,6 +172,8 @@ def remove():
             # The rules in on_trash are for company records; ERPNext's own clean-up has to run.
             frappe.delete_doc(doctype, name, force=True, ignore_permissions=True, delete_permanently=True,
                               ignore_on_trash=doctype in DOCTYPES)
+        for doctype, name in going:
+            clear_workflow_actions(doctype, name)
     finally:
         frappe.flags[SYNC_FLAG] = before
     for log, field in LOGS.items():

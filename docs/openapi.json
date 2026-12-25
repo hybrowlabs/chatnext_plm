@@ -2330,6 +2330,86 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.samples.get_sample_status": {
+   "post": {
+    "operationId": "chatnext_plm.api.samples.get_sample_status",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "How many sample records there are, and how many parts of its own the company has.",
+    "tags": [
+     "api.samples"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.samples.load_sample_data": {
+   "post": {
+    "operationId": "chatnext_plm.api.samples.load_sample_data",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Add the sample records that are missing. Returns how many of each were added.",
+    "tags": [
+     "api.samples"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.samples.preview_removal": {
+   "post": {
+    "operationId": "chatnext_plm.api.samples.preview_removal",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What remove_sample_data would delete, and what it would keep and why.",
+    "tags": [
+     "api.samples"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.samples.remove_sample_data": {
+   "post": {
+    "operationId": "chatnext_plm.api.samples.remove_sample_data",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Delete the sample records that no company record uses. Returns the same as the preview.",
+    "tags": [
+     "api.samples"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.supplier.acknowledge": {
    "post": {
     "operationId": "chatnext_plm.api.supplier.acknowledge",

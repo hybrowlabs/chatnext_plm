@@ -192,7 +192,7 @@ class TestScript(unittest.TestCase):
                  "bench worker", "bench_check.synced",
                  "bench_check.cad_preview", "bench_check.large_cad", "serve --port",
                  "scripts/viewer_check.py", "bench_check.downloads_logged",
-                 "uninstall-app chatnext_plm"]
+                 "bench_check.sample_data", "uninstall-app chatnext_plm"]
         at = 0
         for step in steps:
             at = self.text.index(step, at) + len(step)

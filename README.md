@@ -125,12 +125,12 @@ on a local v16 bench, not on Frappe Cloud.
 4. To change it, create the next revision, raise a **PLM ECO**, submit it (this records the
    impact; **Refresh Impact** previews it in Draft), collect approvals and release. Nobody can approve their own ECO.
 
-To try it with synthetic data instead, on a test site only:
+To try it with sample data first, open **PLM Settings** and choose **Sample Data > Load**. It adds
+1 ECO type, 21 item revisions, 6 BOMs, 9 documents and 3 draft ECOs, all numbered `SAMPLE-…`, and
+creates no users. **Sample Data > Remove** deletes them again
+([details](docs/08-user-guide.md)). From a shell, without the ERPNext sync:
 
     bench --site <site> execute chatnext_plm.demo.synthetic.generate_demo_data
-
-It adds 2 ECO types, 21 item revisions, 6 BOMs, 3 documents and 3 draft ECOs. It creates no users
-and skips records that already exist.
 
 | Role | Home page |
 | --- | --- |
@@ -161,7 +161,7 @@ Sync and reminders run in the background, so the bench workers and scheduler mus
 
 ## Usage examples
 
-**Where is a part used?** With the demo data, run the *PLM Where Used* report for `SAMPLE-0002-A`
+**Where is a part used?** With the sample data, run the *PLM Where Used* report for `SAMPLE-0002-A`
 (Released only):
 
 | Used In | Level | Path |

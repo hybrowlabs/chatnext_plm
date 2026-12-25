@@ -13,9 +13,6 @@ import time
 
 import frappe
 
-from chatnext_plm import samples
-from chatnext_plm.integration import triggers
-
 APP = pathlib.Path(__file__).resolve().parent
 STL = """solid gate
 facet normal 0 0 1
@@ -227,11 +224,16 @@ def downloads_logged():
 
 
 def _record_counts():
+    from chatnext_plm import samples
+
     return {doctype: frappe.db.count(doctype) for doctype in (*samples.DOCTYPES, "Item", "BOM", "File")}
 
 
 def sample_data():
     """Load, sync and remove sample data leaves the site as it was, apart from samples in use."""
+    from chatnext_plm import samples
+    from chatnext_plm.integration import triggers
+
     _throwaway_only()
     samples.remove()  # the demo data of the earlier steps, as far as those did not build on it
     before, left = _record_counts(), samples.status()["sample_records"]
