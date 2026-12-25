@@ -80,8 +80,8 @@ class PLMBOM(Document):
 				frappe.throw(_("Row {0}: quantity {1} must be a whole number for {2}").format(l.idx, l.qty, uom))
 
 	def _check_cycle(self):
-		structure = bom_data.load_structure(states=bom_data.ACTIVE_STATES, extra={self.item_revision: self._line_dicts()},
-			every_type=True)
+		structure = bom_data.structure_below([self.item_revision], bom_data.ACTIVE_STATES,
+			extra={self.item_revision: self._line_dicts()}, every_type=True)
 		cycle = bom_logic.find_cycle(structure, self.item_revision)
 		if cycle:
 			frappe.throw(_("BOM cycle detected: {0}").format(" -> ".join(cycle)))
