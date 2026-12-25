@@ -16,7 +16,6 @@ class TestAdminApi(FrappeTest):
     def setUp(self):
         super().setUp()
         self.frappe.roles = ["PLM Administrator"]
-        self.frappe.singles["PLM Settings", "setup_closed"] = 1
         self.bom = {"name": "B1", "sync_status": "Failed", "sync_attempts": 5, "sync_error": "boom"}
         self.frappe.tables["PLM BOM"] = [self.bom]
         self.api = self.load("api.admin")

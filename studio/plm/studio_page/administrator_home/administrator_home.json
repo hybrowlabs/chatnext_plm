@@ -453,7 +453,7 @@
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "health.data?.setup"
+           "visibilityCondition": "setup.data"
           }
          ],
          "componentId": "div-42",
@@ -534,7 +534,7 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "dialog.confirm({title: 'Dismiss the setup?', message: 'It is hidden for every administrator. PLM Settings can show it again.', confirmLabel: 'Dismiss', onConfirm: () => call('chatnext_plm.api.setup.close_setup').then(() => { health.reload(); counts.reload() })})"
+                     "script": "dialog.confirm({title: 'Dismiss the setup?', message: 'It is hidden for every administrator. PLM Settings can show it again.', confirmLabel: 'Dismiss', onConfirm: () => call('chatnext_plm.api.setup.close_setup').then(() => { setup.reload(); counts.reload() })})"
                     }
                    },
                    "componentId": "Button-3",
@@ -544,7 +544,7 @@
                     "size": "md",
                     "variant": "outline"
                    },
-                   "visibilityCondition": "health.data?.setup"
+                   "visibilityCondition": "setup.data"
                   }
                  ],
                  "componentId": "div-44",
@@ -718,11 +718,11 @@
          "componentId": "Alert-4",
          "componentName": "Alert",
          "componentProps": {
-          "description": "{{ health.data?.setup?.steps_left === 0 ? 'Every step is done.' : health.data?.setup?.steps_left === 1 ? '1 step is left.' : health.data?.setup?.steps_left + ' steps are left.' }}",
+          "description": "{{ setup.data?.steps_left === 0 ? 'Every step is done.' : setup.data?.steps_left === 1 ? '1 step is left.' : setup.data?.steps_left + ' steps are left.' }}",
           "title": "Setup is not finished"
          },
          "componentSlots": {},
-         "visibilityCondition": "health.data?.setup"
+         "visibilityCondition": "setup.data"
         },
         {
          "baseStyles": {
@@ -1247,7 +1247,7 @@
           "size": "md",
           "variant": "solid"
          },
-         "visibilityCondition": "health.data?.setup"
+         "visibilityCondition": "setup.data"
         }
        ],
        "componentId": "div-57",
@@ -1256,7 +1256,7 @@
         "display": "flex"
        },
        "originalElement": "div",
-       "visibilityCondition": "(health.data?.setup)"
+       "visibilityCondition": "(setup.data)"
       }
      ],
      "componentId": "div-82",
@@ -1293,7 +1293,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:25.088710",
+ "modified": "2027-02-28 00:00:26.498375",
  "name": "administrator_home",
  "page_name": "plm-admin-home",
  "page_title": "Administrator home",
@@ -1315,6 +1315,16 @@
    "idx": 2,
    "method": "GET",
    "params": null,
+   "resource_name": "setup",
+   "resource_type": "API Resource",
+   "url": "chatnext_plm.api.setup.get_open_setup"
+  },
+  {
+   "auto": 1,
+   "doctype": "Studio Page Resource",
+   "idx": 3,
+   "method": "GET",
+   "params": null,
    "resource_name": "nav",
    "resource_type": "API Resource",
    "url": "chatnext_plm.api.common.get_navigation"
@@ -1322,7 +1332,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 3,
+   "idx": 4,
    "method": "GET",
    "params": null,
    "resource_name": "counts",
@@ -1332,7 +1342,7 @@
   {
    "auto": 1,
    "doctype": "Studio Page Resource",
-   "idx": 4,
+   "idx": 5,
    "method": "GET",
    "params": null,
    "resource_name": "whoami",

@@ -92,15 +92,18 @@ class TestSetupApi(SetupTest):
         self.assertEqual(self.written, [])
 
     def test_the_home_page_offers_it_until_it_is_closed(self):
-        self.assertEqual(self.api._summary(), {"steps_left": 2})
+        self.assertEqual(self.api.get_open_setup(), {"steps_left": 2})
         self.api.close_setup()
-        self.assertIsNone(self.api._summary())
+        self.assertIsNone(self.api.get_open_setup())
         self.write(SETTINGS, "setup_closed", 0)  # what clearing the field in PLM Settings does
-        self.assertEqual(self.api._summary(), {"steps_left": 2})
+        self.assertEqual(self.api.get_open_setup(), {"steps_left": 2})
 
     def test_a_manager_on_the_admin_page_is_not_offered_it(self):
         self.frappe.roles = ["PLM Manager"]
-        self.assertIsNone(self.api._summary())
+        self.assertIsNone(self.api.get_open_setup())
+        self.frappe.roles = ["PLM Engineer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_open_setup()
 
 
 class TestUsedSites(SetupTest):

@@ -174,6 +174,8 @@ class TestActingOnThePage(unittest.TestCase):
                     for resource in page["resources"]:
                         if resource["resource_name"] in ("nav", "whoami"):  # no action changes the side bar
                             continue
+                        if (resource["resource_name"] == "setup") != ("api.setup." in script):
+                            continue  # retrying a sync finishes no setup step, and dismissing the setup syncs nothing
                         self.assertIn("%s.reload()" % resource["resource_name"], script, who.key)
 
 
@@ -432,7 +434,6 @@ class TestPortalData(FrappeTest):
 
     def test_admin_failures_name_the_object_to_retry(self):
         self.frappe.roles = ["PLM Administrator"]
-        self.frappe.singles["PLM Settings", "setup_closed"] = 1
         self.frappe.tables["PLM BOM"] = [{"name": "B1", "sync_status": "Failed"}]
         self.frappe.tables["PLM Sync Log"] = [
             {"name": "L1", "result": "Failed", "source_doctype": "PLM BOM", "source": "B1"}]

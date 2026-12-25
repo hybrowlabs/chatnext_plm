@@ -510,21 +510,21 @@ def _viewer_table():
 
 
 # Null once the setup is closed, and for who may not run it.
-SETUP_OPEN = "health.data?.setup"
+SETUP_OPEN = "setup.data"
 
 
 SPECS = {
     "admin": dict(
-        resources={"health": ("admin.get_health", None)},
-        notice=("Setup is not finished. {{ health.data?.setup?.steps_left === 0 ? 'Every step is done.' : "
-                "health.data?.setup?.steps_left === 1 ? '1 step is left.' : "
-                "health.data?.setup?.steps_left + ' steps are left.' }}", SETUP_OPEN),
+        resources={"health": ("admin.get_health", None), "setup": ("setup.get_open_setup", None)},
+        notice=("Setup is not finished. {{ setup.data?.steps_left === 0 ? 'Every step is done.' : "
+                "setup.data?.steps_left === 1 ? '1 step is left.' : "
+                "setup.data?.steps_left + ' steps are left.' }}", SETUP_OPEN),
         actions=[("Continue setup", "window.location.assign('/%s/setup')" % APP, SETUP_OPEN),
                  ("Open sync log", "window.location.assign('/%s/sync-log')" % APP),
                  ("Dismiss setup", _confirm(
                      "'Dismiss the setup?'",
                      "'It is hidden for every administrator. PLM Settings can show it again.'", "'Dismiss'",
-                     "call('%ssetup.close_setup').then(() => { %s })" % (API, _refresh(("health",))[2:])),
+                     "call('%ssetup.close_setup').then(() => { %s })" % (API, _refresh(("setup",))[2:])),
                   SETUP_OPEN)],
         cards=[_card("Failed item syncs", "health", "health.data?.failed_item_syncs"),
                _card("Failed BOM syncs", "health", "health.data?.failed_bom_syncs")],

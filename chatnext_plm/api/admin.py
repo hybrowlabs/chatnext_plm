@@ -3,7 +3,6 @@
 import frappe
 
 from chatnext_plm import sync_jobs
-from chatnext_plm.api import setup
 from chatnext_plm.api.guard import require_roles, today_date
 from chatnext_plm.logic import persona
 
@@ -41,7 +40,6 @@ def get_health():
         "sync_failures": _open_failures(),
         "failed_item_syncs": frappe.db.count("PLM Item Revision", {"sync_status": "Failed"}),
         "failed_bom_syncs": frappe.db.count("PLM BOM", {"sync_status": "Failed"}),
-        "setup": setup._summary(),
     }
 
 
