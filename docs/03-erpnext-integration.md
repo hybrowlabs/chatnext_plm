@@ -78,7 +78,7 @@ All are declared in `chatnext_plm/hooks.py`.
 | `chatnext_plm_on_eco_release` hook | Queue the sync for everything an ECO releases. Other apps may add their own handlers. |
 | `plm_sync_handlers` hook | The function that syncs each PLM DocType. |
 | `frappe.enqueue` (`enqueue_after_commit`) | Run the sync after commit, so a failed sync never rolls back a release. |
-| `scheduler_events` | Hourly: retry `Failed`/`Queued` syncs with back-off, up to 5 attempts. Daily, in the long queue: compare the linked Items and BOMs with the PLM source and flag drift; each flag is saved as it is found. |
+| `scheduler_events` | Hourly: retry `Failed`/`Queued` syncs with back-off, up to 5 attempts. Daily: compare the linked Item's fields with the PLM source and flag drift (ERPNext BOMs are not compared). |
 | `fixtures` | Ship the roles, the `plm_*` Custom Fields and the workflows. |
 | `after_install` / `before_uninstall` | Create the custom fields; on uninstall, remove only those and leave ERPNext records intact. |
 
