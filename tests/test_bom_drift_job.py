@@ -106,3 +106,30 @@ class TestBomDriftJob(FrappeTest):
         self.frappe.tables["PLM Item Revision"][0]["adopted"] = 1
         self.erp["is_default"] = 0
         self.assertEqual(self.check(), "")
+
+    def test_parts_and_units_shared_by_boms_are_looked_up_once(self):
+        self.frappe.tables[BOM] = [Row(self.plm, name="BOM-P-A%d" % n) for n in range(5)]
+        reads, get_value = [], self.frappe.db.get_value
+
+        def counted(doctype, name, *args, **kwargs):
+            reads.append((doctype, str(name), str(args)))
+            return get_value(doctype, name, *args, **kwargs)
+
+        self.frappe.db.get_value = counted
+        self.check()
+        for read in [("PLM Item Revision", "C-A"), ("UOM", "Nos")]:
+            self.assertEqual(len([r for r in reads if r[:2] == read]), 1, read)
+
+    def test_what_was_found_is_kept_when_the_run_is_cut_short(self):
+        self.erp["is_active"] = 0
+        self.frappe.tables[BOM].append(Row(self.plm, name="BOM-P-B", item_revision="cut short"))
+        saved = []
+        self.frappe.db.commit = lambda: saved.append((self.plm["sync_status"], len(self.logs)))
+        with self.assertRaises(RuntimeError):
+            self.jobs.daily_drift_check()
+        self.assertEqual(saved, [("Failed", 1)])
+
+    def test_it_runs_in_the_queue_for_long_jobs(self):
+        events = self.load("hooks").scheduler_events
+        job = "chatnext_plm.sync_jobs.daily_drift_check"
+        self.assertEqual([when for when, jobs in events.items() if job in jobs], ["daily_long"])

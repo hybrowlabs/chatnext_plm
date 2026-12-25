@@ -160,3 +160,5 @@ def _flag(name, doctype, message, **values):
 		update_modified=False,
 	)
 	write_log(doctype, name, {"log": {"attempt": 0, "result": "Failed", "message": "Drift: " + message, "timestamp": now_datetime()}})
+	# A run that is cut short keeps what it found so far.
+	frappe.db.commit()  # gate: ok - background job: keep each record's result

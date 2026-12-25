@@ -3,6 +3,8 @@
 
 """Compare the ERPNext BOMs PLM made with what the sync would write today."""
 
+from functools import cache
+
 import frappe
 
 from chatnext_plm.integration.service import resolve_component, takes_whole_numbers
@@ -18,6 +20,8 @@ def find():
     precision = int(frappe.db.get_single_value("System Settings", "float_precision") or 3)
     tolerance = 0.5 * 10 ** -precision + 1e-9
     current = _current_erp_boms()
+    # Many BOMs use the same parts and units: look each one up once per run.
+    resolve, whole_number = cache(resolve_component), cache(takes_whole_numbers)
     for row in frappe.get_all(
             BOM, filters={"state": "Released", "sync_status": "Synced", "erpnext_bom": ["is", "set"]},
             fields=["name", "erpnext_bom"]):
@@ -27,7 +31,7 @@ def find():
             continue
         bom = frappe.get_doc(BOM, row.name)
         rev = frappe.get_doc(REVISION, bom.item_revision)
-        expected = _expected(bom, rev)
+        expected = _expected(bom, rev, resolve, whole_number)
         if not expected:
             continue
         fields = drift.BOM_FIELDS
@@ -49,12 +53,12 @@ def _erp_bom(name):
     return header
 
 
-def _expected(bom, rev):
+def _expected(bom, rev, resolve, whole_number):
     """The sync's own payload, or None when the sync could not build one."""
     plans = [
         sync.plan_bom_sync(
-            dict(bom.as_dict(), revision=rev.revision), resolve_component, rev.get("erpnext_item"),
-            scrap_sync_mode=mode, whole_number=takes_whole_numbers)
+            dict(bom.as_dict(), revision=rev.revision), resolve, rev.get("erpnext_item"),
+            scrap_sync_mode=mode, whole_number=whole_number)
         for mode in _modes()]
     if plans[0]["action"] != "create":
         return None
