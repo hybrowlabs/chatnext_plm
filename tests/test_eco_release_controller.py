@@ -135,6 +135,21 @@ class TestRelease(ECOControllerCase):
         with self.assertRaises(self.frappe.ValidationError):
             doc.validate()
 
+    def test_boms_released_before_their_revision_retire_the_old_ones(self):
+        def bom(name, revision, state="Released", bom_type="Manufacturing"):
+            return {"name": name, "item_revision": revision, "state": state, "bom_type": bom_type, "plant": None}
+
+        self.frappe.tables["PLM BOM"] = [
+            bom("OLD", "P-A"), bom("NEW", "P-B"),
+            bom("OLD-ENG", "P-A", bom_type="Engineering"), bom("NEW-ENG", "P-B", "Draft", "Engineering"),
+            bom("OTHER", "Q-A")]
+        self.eco()  # its row names no BOM: there was none when it was submitted
+        self.controller.release("ECO-1")
+        self.assertEqual({b["name"]: b["state"] for b in self.frappe.tables["PLM BOM"]}, {
+            "OLD": "Obsolete", "NEW": "Released",
+            # Its replacement is not released yet, so the part keeps it.
+            "OLD-ENG": "Released", "NEW-ENG": "Draft",
+            "OTHER": "Released"})
 
     def test_a_plan_with_errors_changes_nothing(self):
         # Checked again where the revisions are written, whatever called it.
