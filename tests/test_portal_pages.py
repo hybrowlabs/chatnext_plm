@@ -148,13 +148,16 @@ class TestActingOnThePage(unittest.TestCase):
     def test_planner_sets_disposition(self):
         self.assertIn("/plm/impact/", " ".join(scripts(page_of("planner"))))
         page = named_page("plm-impact")
-        for label in ("Use as is", "Rework", "Scrap"):
-            self.assertIn(label, labels(page))
-        self.assertIn("chatnext_plm.api.planner.set_disposition", " ".join(scripts(page)))
+        choice, = named(page, "Select")
+        self.assertEqual(choice["componentProps"]["options"], ["Use as is", "Rework", "Scrap"])
+        self.assertIn("chatnext_plm.api.planner.save_dispositions", " ".join(scripts(page)))
 
     def test_controller_releases_a_lock_after_confirming(self):
         page = named_page("plm-checkouts")
-        self.assertIn("Release lock", labels(page))
+        release, = [b for b in named(page, "Button") if b["componentProps"].get("label") == "Release lock"]
+        self.assertEqual([release["componentProps"][k] for k in ("variant", "theme", "iconLeft")],
+                         ["subtle", "red", "lucide-lock"])
+        self.assertNotIn("Checked-out documents", str(page))
         self.assertIn("chatnext_plm.api.doccontrol.force_release_lock", " ".join(scripts(page)))
         self.assertIn("dialog.confirm(", " ".join(scripts(page)))
 

@@ -225,7 +225,7 @@ See what a change touches, decide on stock, follow open Work Orders.
 | Screen | Shows | Already there | New |
 |---|---|---|---|
 | home | Changes needing a decision | `planner.get_impact_table` | counts per kind |
-| impact | Stock and Work Orders, decision | `planner.set_disposition` | quantities per Work Order |
+| impact | Stock and Work Orders, decision | `planner.save_dispositions` | quantities per Work Order |
 | orders | Work Orders on a replaced BOM | superseded BOM Work Orders report | that list on the page |
 | upcoming | Approved changes with an effective date | `planner.get_upcoming_releases` | - |
 

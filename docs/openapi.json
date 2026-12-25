@@ -2271,6 +2271,43 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.planner.save_dispositions": {
+   "post": {
+    "operationId": "chatnext_plm.api.planner.save_dispositions",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "decisions": {},
+         "eco": {}
+        },
+        "required": [
+         "eco",
+         "decisions"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Set the stock disposition of several lines of one ECO: all of them, or none.",
+    "tags": [
+     "api.planner"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.planner.set_disposition": {
    "post": {
     "operationId": "chatnext_plm.api.planner.set_disposition",
