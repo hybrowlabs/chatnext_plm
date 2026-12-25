@@ -626,8 +626,9 @@
          "componentId": "Alert-12",
          "componentName": "Alert",
          "componentProps": {
+          "description": "It may not exist, or you may not see it.",
           "theme": "red",
-          "title": "Could not load this part. It may not exist, or you may not see it."
+          "title": "Could not load this part"
          },
          "componentSlots": {
           "actions": {
@@ -1221,7 +1222,7 @@
                    "componentProps": {
                     "dismissible": false,
                     "theme": "red",
-                    "title": "Could not load this list. Reload the page to try again."
+                    "title": "Could not load this list"
                    },
                    "componentSlots": {
                     "actions": {
@@ -1493,7 +1494,7 @@
                    "componentProps": {
                     "dismissible": false,
                     "theme": "red",
-                    "title": "Could not load this list. Reload the page to try again."
+                    "title": "Could not load this list"
                    },
                    "componentSlots": {
                     "actions": {
@@ -1966,44 +1967,12 @@
                   "text": "No document is linked"
                  },
                  "visibilityCondition": "part.fetched && !part.data?.documents?.length"
-                },
-                {
-                 "componentId": "Alert-101",
-                 "componentName": "Alert",
-                 "componentProps": {
-                  "dismissible": false,
-                  "theme": "red",
-                  "title": "Could not load this list. Reload the page to try again."
-                 },
-                 "componentSlots": {
-                  "actions": {
-                   "slotContent": [
-                    {
-                     "componentEvents": {
-                      "click": {
-                       "action": "Run Script",
-                       "event": "click",
-                       "script": "part.reload()"
-                      }
-                     },
-                     "componentId": "Button-100",
-                     "componentName": "Button",
-                     "componentProps": {
-                      "label": "Try again",
-                      "size": "md",
-                      "variant": "outline"
-                     }
-                    }
-                   ],
-                   "slotName": "actions"
-                  }
-                 },
-                 "visibilityCondition": "part.error"
                 }
                ],
                "componentId": "div-102",
                "componentName": "div",
-               "originalElement": "div"
+               "originalElement": "div",
+               "visibilityCondition": "!(part.error && !part.data)"
               }
              ],
              "componentId": "div-105",
@@ -2303,44 +2272,12 @@
                     "text": "No assembly uses this revision"
                    },
                    "visibilityCondition": "part.fetched && !part.data?.where_used?.length"
-                  },
-                  {
-                   "componentId": "Alert-128",
-                   "componentName": "Alert",
-                   "componentProps": {
-                    "dismissible": false,
-                    "theme": "red",
-                    "title": "Could not load this list. Reload the page to try again."
-                   },
-                   "componentSlots": {
-                    "actions": {
-                     "slotContent": [
-                      {
-                       "componentEvents": {
-                        "click": {
-                         "action": "Run Script",
-                         "event": "click",
-                         "script": "part.reload()"
-                        }
-                       },
-                       "componentId": "Button-127",
-                       "componentName": "Button",
-                       "componentProps": {
-                        "label": "Try again",
-                        "size": "md",
-                        "variant": "outline"
-                       }
-                      }
-                     ],
-                     "slotName": "actions"
-                    }
-                   },
-                   "visibilityCondition": "part.error"
                   }
                  ],
                  "componentId": "div-129",
                  "componentName": "div",
-                 "originalElement": "div"
+                 "originalElement": "div",
+                 "visibilityCondition": "!(part.error && !part.data)"
                 }
                ],
                "componentId": "div-131",
@@ -2374,12 +2311,17 @@
            },
            "children": [
             {
+             "baseStyles": {
+              "width": "100%"
+             },
              "componentId": "Alert-135",
              "componentName": "Alert",
              "componentProps": {
+              "description": "{{ part.data?.next_step }}",
               "theme": "amber",
-              "title": "Next step: {{ part.data?.next_step }}"
+              "title": "Next step"
              },
+             "componentSlots": {},
              "visibilityCondition": "part.data?.next_step"
             },
             {
@@ -2680,44 +2622,12 @@
                 "text": "No revision to show"
                },
                "visibilityCondition": "part.fetched && !part.data?.history?.length"
-              },
-              {
-               "componentId": "Alert-160",
-               "componentName": "Alert",
-               "componentProps": {
-                "dismissible": false,
-                "theme": "red",
-                "title": "Could not load this list. Reload the page to try again."
-               },
-               "componentSlots": {
-                "actions": {
-                 "slotContent": [
-                  {
-                   "componentEvents": {
-                    "click": {
-                     "action": "Run Script",
-                     "event": "click",
-                     "script": "part.reload()"
-                    }
-                   },
-                   "componentId": "Button-159",
-                   "componentName": "Button",
-                   "componentProps": {
-                    "label": "Try again",
-                    "size": "md",
-                    "variant": "outline"
-                   }
-                  }
-                 ],
-                 "slotName": "actions"
-                }
-               },
-               "visibilityCondition": "part.error"
               }
              ],
              "componentId": "div-161",
              "componentName": "div",
-             "originalElement": "div"
+             "originalElement": "div",
+             "visibilityCondition": "!(part.error && !part.data)"
             }
            ],
            "componentId": "div-163",
@@ -2834,7 +2744,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:23.585240",
+ "modified": "2027-02-28 00:00:24.187897",
  "name": "part",
  "page_name": "plm-part",
  "page_title": "Part",
