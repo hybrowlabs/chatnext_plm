@@ -1,7 +1,8 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 
-"""Guards for the files behind document versions: usable at check-in, unchanged afterwards.
+"""Guards for the files behind document versions: usable at check-in, unchanged afterwards,
+and earlier ones only for people who may change the document.
 
 PLM Document is not submittable, so Frappe's own protection of attached files
 does not apply to it.
@@ -30,6 +31,49 @@ def _attached_to_holder(file_doc, holders):
 
 def _refuse():
     frappe.throw(_("This file is a version of a controlled document and cannot be changed or removed."))
+
+
+def has_permission(doc, ptype=None, user=None):
+    """Refuse an earlier version's file without write access to its document, as ``api.cad`` does.
+
+    Uploaders keep their own files, as everywhere in Frappe.
+    """
+    user = user or frappe.session.user
+    document, file_url = doc.get("attached_to_name"), doc.get("file_url")
+    if doc.get("attached_to_doctype") != "PLM Document" or not document or doc.get("owner") == user:
+        return True
+    if file_url == frappe.db.get_value("PLM Document", document, "file"):
+        return True
+    if not frappe.get_all("PLM Document Version", limit=1, pluck="name", filters={
+            "parent": document, "parenttype": "PLM Document", "file": file_url}):
+        return True
+    return bool(frappe.has_permission("PLM Document", "write", doc=document, user=user))
+
+
+class VersionFile:
+    """Extends File where Frappe asks its own rule only, not the ``has_permission`` hooks."""
+
+    def is_downloadable(self):
+        return super().is_downloadable() and has_permission(self, "read")
+
+    def validate_private_file_access(self):
+        """A new File on a stored file's address would make the reader an owner of that file."""
+        super().validate_private_file_access()
+        filters = {"file_url": self.get("file_url"), "is_private": 1}
+        if not self.is_new():
+            filters["name"] = ["!=", self.get("name")]
+        names = frappe.get_all("File", filters=filters, pluck="name") if self.get("file_url") else []
+        if names and not any(frappe.get_doc("File", name).is_downloadable() for name in names):
+            frappe.throw(_("You do not have permission to access this file"), frappe.PermissionError)
+
+
+@frappe.whitelist()
+def zip_files(files: str):
+    """Frappe's zip download of files, without those ``has_permission`` refuses."""
+    from frappe.core.api import file as core
+
+    names = [name for name in frappe.parse_json(files) if isinstance(name, str)]
+    core.zip_files(frappe.as_json([name for name in names if has_permission(frappe.get_doc("File", name), "read")]))
 
 
 def check_usable(document, file_url):

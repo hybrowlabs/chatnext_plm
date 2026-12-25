@@ -157,12 +157,21 @@ permission_query_conditions = {
 }
 
 has_permission = {
+    "File": "chatnext_plm.integration.version_files.has_permission",
     "PLM Item Revision": "chatnext_plm.permissions.item_revision_has_permission",
     "PLM BOM": "chatnext_plm.permissions.bom_has_permission",
     "PLM Document": "chatnext_plm.permissions.document_has_permission",
     "PLM ECO": "chatnext_plm.permissions.eco_has_permission",
     "PLM Supplier Share":
         "chatnext_plm.chatnext_plm.doctype.plm_supplier_share.plm_supplier_share.has_permission",
+}
+
+extend_doctype_class = {"File": ["chatnext_plm.integration.version_files.VersionFile"]}
+
+# Both addresses: Frappe looks an override up once, so its own alias would skip ours.
+override_whitelisted_methods = {
+    "frappe.core.api.file.zip_files": "chatnext_plm.integration.version_files.zip_files",
+    "frappe.core.doctype.file.file.zip_files": "chatnext_plm.integration.version_files.zip_files",
 }
 
 plm_webhook_events = ["chatnext_plm.webhooks.deliver"]
