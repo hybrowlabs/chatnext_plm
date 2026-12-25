@@ -54,9 +54,20 @@ def _plan_item(rev, item):
             if not doc.get("erpnext_item"):
                 return {"action": "blocked", "values": {},
                         "errors": [_("Template {0} has not been synced yet.").format(view["variant_of"])]}
-            template = revision_record.variant_view(doc)
+            # ERPNext links a variant to the template's Item code.
+            template = dict(revision_record.variant_view(doc), part_number=doc.erpnext_item)
     return variants.plan_variant_item_sync(dict(rev.as_dict(), **view), template,
                                            item.as_dict() if item else None, has_stock=has_stock)
+
+
+def _item_of_another_revision(rev):
+    """The Item code can differ from the part number: ERPNext may have named it by a series."""
+    for item in frappe.get_all(REVISION, filters={"part_number": rev.part_number,
+                                                  "erpnext_item": ["is", "set"]},
+                               pluck="erpnext_item", order_by="creation desc"):
+        if frappe.db.exists("Item", item):
+            return item
+    return None
 
 
 def sync_item_revision(name):
@@ -76,6 +87,8 @@ def sync_item_revision(name):
         else:
             _set_status(REVISION, name, "Failed", _("Item {0} exists and is not managed by PLM").format(rev.part_number))
             return {"action": "blocked", "errors": ["Item exists and is not managed by PLM"]}
+    elif other := _item_of_another_revision(rev):
+        item = frappe.get_doc("Item", other)
 
     result = _plan_item(rev, item)
     if result["action"] == "blocked":
@@ -85,7 +98,8 @@ def sync_item_revision(name):
     try:
         if result["action"] == "create":
             item = frappe.get_doc(dict(result["values"], doctype="Item"))
-            item.insert(ignore_permissions=True)
+            # With "Naming Series" in Stock Settings, ERPNext would replace the part number.
+            item.insert(ignore_permissions=True, set_name=rev.part_number)
         elif result["action"] == "update":
             item.update(result["values"])
             item.save(ignore_permissions=True)
