@@ -144,7 +144,9 @@ The guide takes you through one whole change on the sample part SAMPLE-0002: a n
 approval, the release, and the updated Item in ERPNext. Each step is done on its normal page.
 
 1. Load the sample data.
-2. Open `/plm/first-change`, or press **Try a first change** on the administrator's home page.
+2. Press **Open the guide** on the home page of the engineer or the manager, or **Try a first change** on the
+   administrator's home page. The address is `/plm/first-change`. The home pages stop showing it when a change is
+   released, when the samples are removed or when an administrator dismisses the setup.
 3. Do the step the page shows, then come back. The page says whose turn it is and which role is needed.
    To open the Item at the end you need an ERPNext role that reads Items. Without one, the button opens the part.
 
