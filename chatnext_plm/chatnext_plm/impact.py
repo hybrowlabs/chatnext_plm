@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 
 from chatnext_plm import extensions
+from chatnext_plm.api.guard import require_names
 from chatnext_plm.logic import impact as impact_logic
 
 
@@ -97,6 +98,7 @@ def collect_impact(eco):
 @frappe.whitelist(methods=["POST"])
 def refresh_impact(name):
 	"""Compute impact for an ECO and store the text in impact_summary."""
+	require_names(name)
 	eco = frappe.get_doc("PLM ECO", name)
 	eco.check_permission("write")
 	if eco.state in ("Released", "Cancelled"):

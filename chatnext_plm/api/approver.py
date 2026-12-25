@@ -5,6 +5,7 @@ import frappe
 from chatnext_plm.api.guard import (
     now,
     readable_refusals,
+    require_names,
     require_roles,
     session_roles,
     session_user,
@@ -142,6 +143,7 @@ def _models(items):
 def get_eco_review(eco):
     """ECO, affected items with their differences, approvals. Read-only."""
     require_roles(*ROLES)
+    require_names(eco)
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("read")
     items = [r.as_dict() for r in doc.get("affected_items")]
@@ -198,6 +200,7 @@ def get_decisions():
 def decide(eco, decision, comment=None):
     """Record the caller's decision on their own pending approval row."""
     require_roles(*ROLES)
+    require_names(eco)
     with readable_refusals():
         persona.validate_decision(decision, comment)
     user, roles = session_user(), session_roles()
