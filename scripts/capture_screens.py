@@ -4,19 +4,24 @@
 
     ADMIN_PASSWORD=... SCREENSHOT_PASSWORD=... python capture_screens.py http://127.0.0.1:8899 OUT_DIR
 
-The read-only page is taken as the user that bench_check.screenshot_setup makes, the CAD viewer
+The app's own pages are taken as the users that bench_check.screenshot_setup makes, the CAD viewer
 as Administrator. The site holds synthetic data only. Each picture has the file name it has in docs/images/.
 """
 import json
 import os
 import pathlib
 import sys
+import urllib.parse
 
 import viewer_check as viewer
 
 VIEWPORT = {"width": 1280, "height": 800}
-VIEWER = "gate-screenshots@example.com"  # bench_check.SCREENSHOT_USER; this script cannot import the app
-MODEL = "Demo box"  # bench_check.SCREENSHOT_MODEL
+# As in bench_check.py; this script cannot import the app.
+VIEWER = "gate-screenshots@example.com"
+ENGINEER = "gate-screenshots-engineer@example.com"
+MODEL = "Demo box"
+# Records of demo/synthetic.py: an assembly, its next revision and the change between them.
+RELEASED, DRAFT, CHANGE = "PN-0001-B", "PN-0001-C", "Update PN-0001 to rev C"
 
 
 def read_only(page, base, out):
@@ -28,6 +33,43 @@ def read_only(page, base, out):
     page.screenshot(path=str(out / "persona-read-only.png"))
 
 
+def open_screen(page, address, shows, model=False):
+    """Open a page of the app and wait until ``shows`` is on it, and the 3D model if it has one."""
+    page.goto(address)
+    page.get_by_text(shows).locator("visible=true").first.wait_for(timeout=viewer.MINUTE)
+    if model:
+        page.locator("canvas").first.wait_for(timeout=viewer.MINUTE)
+    page.wait_for_load_state("networkidle")
+    refused = page.get_by_text("Could not load").locator("visible=true")
+    if refused.count():
+        raise AssertionError("%s: %s" % (address, refused.first.inner_text()))
+
+
+def part(page, base, out):
+    open_screen(page, base + "/plm/part/" + RELEASED, "PN-0001", model=True)
+    page.screenshot(path=str(out / "part.png"))
+
+
+def compare(page, base, out):
+    open_screen(page, base + "/plm/compare/" + DRAFT, "BOM lines, quantity per unit made", model=True)
+    page.screenshot(path=str(out / "bom-compare.png"))
+
+
+def changes(page, base, out):
+    open_screen(page, base + "/plm/changes", CHANGE)
+    page.screenshot(path=str(out / "changes.png"))
+
+
+def change(page, base, out):
+    found = page.request.get(base + "/api/resource/PLM ECO", params={
+        "filters": json.dumps({"title": CHANGE})}).json()["data"]
+    if not found:
+        raise AssertionError("The demo change %r is not on the site" % CHANGE)
+    name = urllib.parse.quote(found[0]["name"], safe="")
+    open_screen(page, base + "/plm/change/" + name, CHANGE)
+    page.screenshot(path=str(out / "change.png"))
+
+
 def cad(page, base, out):
     document = viewer.document_name(page.request, base, MODEL)
     viewer.check_viewer(page, base, document)
@@ -37,6 +79,10 @@ def cad(page, base, out):
 
 #: README image name to (user, password variable, function that takes it).
 SHOTS = {"persona-read-only.png": (VIEWER, "SCREENSHOT_PASSWORD", read_only),
+         "part.png": (ENGINEER, "SCREENSHOT_PASSWORD", part),
+         "bom-compare.png": (ENGINEER, "SCREENSHOT_PASSWORD", compare),
+         "changes.png": (ENGINEER, "SCREENSHOT_PASSWORD", changes),
+         "change.png": (ENGINEER, "SCREENSHOT_PASSWORD", change),
          "view-cad.png": ("Administrator", "ADMIN_PASSWORD", cad)}
 
 
