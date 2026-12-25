@@ -188,30 +188,55 @@ def set_disposition(eco, row, disposition):
     """Planner may change only the stock disposition of an ECO line."""
     require_roles(*ROLES)
     require_names(eco, row)
-    persona.validate_disposition(disposition)
+    _decide(eco, {row: disposition})
+    return {"eco": eco, "row": row, "disposition": disposition}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_dispositions(eco, decisions):
+    """Set the stock disposition of several lines of one ECO: all of them, or none.
+
+    decisions is a list of {row, disposition}.
+    """
+    require_roles(*ROLES)
+    decisions = frappe.parse_json(decisions)
+    if not isinstance(decisions, list) or not decisions or not all(
+            isinstance(d, dict) and isinstance(d.get("row"), str) for d in decisions):
+        frappe.throw(frappe._("Choose a stock decision first"))
+    _decide(eco, {d["row"]: d.get("disposition") for d in decisions})
+    return {"eco": eco, "decisions": decisions}
+
+
+def _decide(eco, choices):
+    """Write {line: disposition} on an open ECO. Everything is checked before the first write."""
+    require_names(eco, *choices)
+    for disposition in choices.values():
+        persona.validate_disposition(disposition)
     # Locked, so the change cannot be released while the decision is written.
     state = frappe.db.get_value("PLM ECO", eco, "state", for_update=True)
-    line = frappe.db.get_value("PLM ECO Item", {"name": row, "parent": eco},
-                               ["item_revision_from", "disposition_of_stock"], as_dict=True)
-    if not line:
+    lines = {row: frappe.db.get_value("PLM ECO Item", {"name": row, "parent": eco},
+                                      ["item_revision_from", "disposition_of_stock"], as_dict=True)
+             for row in choices}
+    if not all(lines.values()):
         frappe.throw(frappe._("Unknown ECO line"))
     if state in ("Released", "Cancelled"):
         frappe.throw(frappe._("The ECO is closed"))
-    before = line["disposition_of_stock"]
-    if before != disposition:
-        frappe.db.set_value("PLM ECO Item", row, "disposition_of_stock", disposition)
-        # Frappe compares this stamp on save: a form opened earlier would put the old decision back.
-        frappe.db.set_value("PLM ECO", eco, "modified", now())
+    changed = [row for row in choices if lines[row]["disposition_of_stock"] != choices[row]]
+    if not changed:
+        return
+    doc = frappe.get_doc("PLM ECO", eco)
+    for row in changed:
+        frappe.db.set_value("PLM ECO Item", row, "disposition_of_stock", choices[row])
         # set_value writes no Version entry, so the change is noted on the ECO.
-        part = frappe.db.get_value("PLM Item Revision", line["item_revision_from"], "part_number")
-        frappe.get_doc("PLM ECO", eco).add_comment(
-            "Info", "Stock disposition of %s changed from %s to %s"
-            % (part or row, before or "not set", disposition))
-        lines = frappe.get_all("PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
-                               fields=["item_revision_from", "disposition_of_stock"])
-        if not eco_logic.stock_undecided(lines):
-            notifications.close_stock_question(eco)
-    return {"eco": eco, "row": row, "disposition": disposition}
+        part = frappe.db.get_value("PLM Item Revision", lines[row]["item_revision_from"], "part_number")
+        doc.add_comment("Info", "Stock disposition of %s changed from %s to %s" % (
+            part or row, lines[row]["disposition_of_stock"] or "not set", choices[row]))
+    # Frappe compares this stamp on save: a form opened earlier would put the old decision back.
+    frappe.db.set_value("PLM ECO", eco, "modified", now())
+    left = frappe.get_all("PLM ECO Item", filters={"parent": eco, "parenttype": "PLM ECO"},
+                          fields=["item_revision_from", "disposition_of_stock"])
+    if not eco_logic.stock_undecided(left):
+        notifications.close_stock_question(eco)
 
 
 @frappe.whitelist()
