@@ -6,6 +6,7 @@
 import unittest
 from datetime import datetime
 
+from chatnext_plm import hooks
 from tests.fake_frappe import NOW, FrappeTest, Row
 
 OLD = "2026-01-01 00:00:00"
@@ -63,6 +64,19 @@ class TestPersonaApis(FrappeTest):
     def test_home_route_follows_role(self):
         self.frappe.roles = ["PLM Viewer"]
         self.assertEqual(self.load("api.common").get_my_home(), "/plm/viewer")
+
+    def test_home_page_hook_follows_the_priority_and_not_the_order_of_the_roles(self):
+        module, name = hooks.get_website_user_home_page.removeprefix("chatnext_plm.").rsplit(".", 1)
+        site_hooks = {}
+        self.frappe.get_hooks = lambda hook: site_hooks.get(hook, [])
+        home_page = getattr(self.load(module), name)
+        for roles in (["PLM Viewer", "PLM Manager"], ["PLM Manager", "PLM Viewer"]):
+            self.frappe.roles = roles
+            self.assertEqual(home_page("me@example.com"), "/plm/manager")
+        self.frappe.roles = ["Customer"]
+        self.assertIsNone(home_page("me@example.com"))
+        site_hooks["website_user_home_page"] = ["orders"]
+        self.assertEqual(home_page("me@example.com"), "orders")
 
     def test_engineer_sees_only_own_work(self):
         self.frappe.roles = ["PLM Engineer"]
