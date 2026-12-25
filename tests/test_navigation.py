@@ -2,6 +2,7 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """Every persona page carries the same navigation, limited to what the user may open."""
 import json
+import subprocess
 import unittest
 
 from chatnext_plm.logic import persona, studio_pages
@@ -80,6 +81,19 @@ class TestNavigationOnThePages(unittest.TestCase):
                 self.assertEqual(crumbs["componentProps"]["items"].split("route: ")[1].split(" ")[0],
                                  "'%s'" % route, key)
 
+    def test_the_review_page_leads_back_to_the_readers_own_home(self):
+        crumbs, = named(pages()["review"]["blocks"][0], "Breadcrumbs")
+        items = crumbs["componentProps"]["items"].strip("{} ")
+        cases = {("PLM Approver",): "/approver", ("PLM Quality Manager",): "/quality",
+                 ("PLM Approver", "PLM Quality Manager"): "/approver",
+                 ("PLM Manager", "PLM Quality Manager"): "/quality", (): "/approver"}
+        for roles, home in cases.items():
+            nav = {"data": persona.navigation(roles, [])}
+            script = ("const nav = %s, route = { params: { name: 'ECO-1' }, path: '/review/ECO-1' };"
+                      "console.log((%s)[0].route)" % (json.dumps(nav), items))
+            shown = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+            self.assertEqual(shown.stdout.strip(), home, roles)
+
     def test_only_the_lists_show_the_phone_row_of_lists(self):
         shown = {key for key, page in pages().items()
                  if any(b.get("blockName") == "library" for b in blocks(page["blocks"][0]))}
@@ -115,7 +129,8 @@ class TestSidebar(unittest.TestCase):
                 self.assertEqual(label["baseStyles"]["marginTop"], "12px")
                 self.assertFalse(named(bar, "Button"))
                 if key not in ("parts", "changes", "documents"):  # they have the library row
-                    self.assertNotIn("nav.data", json.dumps(main))
+                    self.assertFalse([b for b in named(main, "Repeater")
+                                      if "nav.data" in b["componentProps"]["data"]])
 
     def test_the_header_has_a_near_black_mark_and_a_menu(self):
         for key in self.pages:
