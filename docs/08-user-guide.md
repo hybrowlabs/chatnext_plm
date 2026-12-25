@@ -258,6 +258,13 @@ revision, and the documents that no part uses.
 2. Press **Open file** and check it. The page also says if suppliers can see the document.
 3. Press **Release** and confirm. Nobody can check out a released document.
 
+#### Link a document to a part
+
+1. Click a document under **Not linked to a part**.
+2. Choose the part under **Link to a draft part**. Only Draft revisions are listed, because other revisions are
+   read-only.
+3. Press **Link** and confirm.
+
 #### Share a part with a supplier
 
 1. In the desk, open each document that the supplier needs and tick **Visible to Suppliers**. The supplier sees the
