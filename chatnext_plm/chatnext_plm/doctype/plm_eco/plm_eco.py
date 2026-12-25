@@ -76,11 +76,16 @@ class PLMECO(Document):
 		source = self.get("source_ecr")
 		if not source or self.state == eco_logic.CANCELLED or (before and before.get("source_ecr") == source):
 			return
-		# The row lock makes a second ECO for the same request wait for this one.
-		if frappe.db.get_value("PLM ECR", source, "state", for_update=True) != "Approved":
+		# The row lock makes a second ECO for the same request wait for this one. Only the locked
+		# row is up to date after the wait: other reads still show the start of the transaction.
+		request = frappe.db.get_value("PLM ECR", source, ["state", "linked_eco"], as_dict=True, for_update=True)
+		if not request or request.state != "Approved":
 			frappe.throw(_("Change request {0} is not Approved").format(source))
 		other = frappe.db.get_value("PLM ECO", {
 			"source_ecr": source, "name": ["!=", self.name or ""], "state": ["!=", eco_logic.CANCELLED]})
+		linked = request.linked_eco
+		if linked and linked != self.name and frappe.db.get_value("PLM ECO", linked, "state") != eco_logic.CANCELLED:
+			other = linked
 		if other:
 			frappe.throw(_("Change request {0} is already answered by {1}").format(source, other))
 
