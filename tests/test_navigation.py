@@ -265,6 +265,7 @@ class TestNavigationItems(FrappeTest):
         labels = [i["label"] for i in self.menu(["PLM Approver", "PLM Engineer"])]
         self.assertEqual(labels, ["Approvals", "Decided", "Design"])
         self.assertEqual(self.menu(["PLM Engineer"])[0]["label"], "My work")
+        self.assertEqual(self.menu(["PLM Quality Manager"])[0]["label"], "To review")
 
     def test_the_header_names_the_signed_in_user(self):
         self.frappe.tables["User"] = [{"name": self.frappe.session.user, "full_name": "L. Dias"}]
