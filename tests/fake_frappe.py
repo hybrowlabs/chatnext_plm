@@ -151,7 +151,7 @@ class FakeFrappe(types.ModuleType):
         return doc
 
     def _get_value(self, doctype, name, field="name", as_dict=False, for_update=False):
-        rows = self._select(doctype, name)
+        rows = self._select(doctype, name) if name is not None else []  # as in Frappe
         if not rows:
             return None
         if isinstance(field, list):
