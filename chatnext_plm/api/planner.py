@@ -236,7 +236,8 @@ def _decide(eco, choices):
     frappe.db.set_value("PLM ECO", eco, "modified", now())
     left = [dict(line, disposition_of_stock=choices.get(row, line["disposition_of_stock"]))
             for row, line in lines.items()]
-    if not eco_logic.stock_undecided(left):
+    # Only the decision that settles the last line closes the question, so it is never closed twice.
+    if eco_logic.stock_undecided(lines.values()) and not eco_logic.stock_undecided(left):
         notifications.close_stock_question(eco)
 
 

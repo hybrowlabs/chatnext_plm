@@ -119,6 +119,15 @@ class TestAskPlanners(FrappeTest):
         self.planner.save_dispositions("E1", [{"row": r, "disposition": "Scrap"} for r in ("L1", "L2")])
         self.assertEqual(self.asked(), [])
 
+    def test_a_later_change_of_mind_does_not_close_the_question_again(self):
+        self.frappe.roles = ["PLM Planner"]
+        for line in self.lines:
+            line["disposition_of_stock"] = "Rework"
+        closed = []
+        self.planner.notifications.close_stock_question = closed.append
+        self.planner.set_disposition("E1", "L1", "Scrap")
+        self.assertEqual((self.lines[0]["disposition_of_stock"], closed), ("Scrap", []))
+
     def test_a_decision_made_while_waiting_for_the_lock_counts(self):
         """Only a locked read sees what another planner wrote after this request started."""
         self.manager.ask_planners("E1")
