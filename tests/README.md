@@ -16,6 +16,8 @@ All tests here run **without a bench or site**: plain `pytest` or `unittest`.
   behind thin wrappers, so permission-check logic can be tested with stubs.
 - Every Python file carries the AGPL header; `test_skeleton.py` enforces it and
   also checks that no banned product names appear anywhere in the repository.
+- Tests must pass in any file order. `conftest.py` undoes the app modules that a test loads.
+  Undo any other change to a shared module yourself, for example with `mock.patch.object`.
 
 `fake_frappe.py` stands in for `frappe` when testing APIs and reports. `sh scripts/check.sh`
 runs the lint step, then the suite with the coverage floor.
