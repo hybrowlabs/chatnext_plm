@@ -449,7 +449,7 @@ def get_document(name):
     draft = doc.state == "Draft"
     return {
         "name": doc.name, "title": doc.title, "doc_type": doc.doc_type, "state": doc.state,
-        "version": doc.version, "checked_out_by": doc.checked_out_by,
+        "version": doc.version, "checked_out_by": doc.checked_out_by, "held_by": _full_name(doc.checked_out_by),
         "can_check_out": draft and not doc.checked_out_by,
         "can_check_in": draft and doc.checked_out_by == session_user(),
         "versions": _version_rows(doc)}
