@@ -209,7 +209,8 @@ you get a mail.
 2. If the part has a BOM in review, press **Release BOM** in the note on the page and confirm. ERPNext gets no
    BOM until you do this.
 
-**Return to Draft** sends the part back to the engineer. **Return BOM to Draft** sends back the BOM.
+**Return to Draft** sends the part back to the engineer. If its BOM is in review too, also press
+**Return BOM to Draft**. The engineer cannot edit the BOM until you do this.
 
 You cannot release a part that you created. Another PLM Manager must do it. This rule does not apply to BOMs.
 
