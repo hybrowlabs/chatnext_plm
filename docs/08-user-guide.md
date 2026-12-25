@@ -118,6 +118,9 @@ approval, the release, and the updated Item in ERPNext. Each step is done on its
 
 If two of you do this, each person sees a button only for their own step.
 
+Do not press **Submit for Review** on the part page here, because the change takes the revision along. If you did, a
+PLM Manager returns the revision to Draft on the same page. Then you can raise the change.
+
 If you work alone, press **Turn on practice mode** before you create the revision. You can then approve your
 own change. You still need the roles of each step: PLM Engineer, PLM Approver and PLM Manager.
 
