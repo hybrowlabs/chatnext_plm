@@ -53,7 +53,10 @@ def run_one(doctype, name):
 	# The row lock makes the second wait; the commit first gives it a transaction that
 	# sees what the first one made, so it does not create a second ERPNext record.
 	frappe.db.commit()  # gate: ok - background job: keep each record's result
-	attempts = frappe.db.get_value(doctype, name, "sync_attempts", for_update=True) or 0
+	row = frappe.db.get_value(doctype, name, ["name", "sync_attempts"], as_dict=True, for_update=True)
+	if not row:
+		return None  # removed sample data: deleted while it waited for its sync
+	attempts = row.sync_attempts or 0
 	error = target = None
 	# A handler that raises part-way must not leave ERPNext half changed: the job still
 	# commits the status and log below, so undo the handler's own writes first.
