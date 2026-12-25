@@ -64,6 +64,7 @@ class PLMItemRevision(Document):
                 return
             if not self.flags.plm_internal:  # set by new_revision()
                 self._refuse_live_part()
+                self._refuse_unmanaged_item()
             self.state = "Draft"
             self.released_on = None
             self._clear_server_fields()
@@ -98,6 +99,15 @@ class PLMItemRevision(Document):
         if any(state != "Cancelled" for state in states):
             frappe.throw(_("Part {0} already exists. Use New revision on its Released revision, "
                            "or leave Part Number empty for a new part.").format(self.part_number))
+
+    def _refuse_unmanaged_item(self):
+        """The sync never takes over an Item that PLM does not manage, not even for a later revision."""
+        number = self.get("part_number")
+        item = number and frappe.db.get_value(
+            "Item", number, ["plm_item_revision", "plm_lifecycle_state"], as_dict=True)
+        if item and not (item.plm_item_revision or item.plm_lifecycle_state):
+            frappe.throw(_("ERPNext already has an Item {0} that PLM does not manage. Adopt it in "
+                           "PLM Settings, or use another part number.").format(number))
 
     def _clear_server_fields(self):
         """read_only is a form hint only, and a duplicated record carries these over."""
