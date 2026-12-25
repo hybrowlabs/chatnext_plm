@@ -117,6 +117,7 @@ def get_shared_parts():
 
 def _shared_document(document):
     """(document, share) if it is on a revision shared with the caller; else refuse."""
+    require_names(document)
     user = session_user()
     shares = _shares(user)
     _revs, allowed = _released_shared(user, shares)
