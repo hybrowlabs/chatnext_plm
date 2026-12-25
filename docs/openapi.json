@@ -1755,6 +1755,73 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.invites.get_invite_options": {
+   "post": {
+    "operationId": "chatnext_plm.api.invites.get_invite_options",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "people": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The roles to choose from, whether the caller may invite and mail goes out, and what the team would still lack once these people are added.",
+    "tags": [
+     "api.invites"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.invites.invite_people": {
+   "post": {
+    "operationId": "chatnext_plm.api.invites.invite_people",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "people": {}
+        },
+        "required": [
+         "people"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Create each person as a user, or add the role to the user they already are.",
+    "tags": [
+     "api.invites"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.manager.ask_planners": {
    "post": {
     "operationId": "chatnext_plm.api.manager.ask_planners",

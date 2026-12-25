@@ -209,6 +209,13 @@ class TestManagerApi(ECOControllerCase):
         self.assertEqual(shown("0"), shown("365"))
         self.assertEqual(shown("5"), ["open", "draft", "later"])
 
+    def test_a_period_that_is_not_a_number_is_refused_with_the_reason(self):
+        for call in (self.api.get_schedule, self.api.get_stuck_ecos):
+            for value in ("soon", ["5"], None):
+                with self.subTest(call=call.__name__, value=value), \
+                        self.assertRaisesRegex(self.frappe.ValidationError, "whole number"):
+                    call(value)
+
     def test_schedule_words_its_dates_the_way_the_other_lists_do(self):
         self.frappe.tables["PLM ECO"] = [
             {"name": "E1", "state": "Approved", "submitted_on": "2001-12-08 09:00:00",

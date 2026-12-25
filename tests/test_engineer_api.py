@@ -467,6 +467,18 @@ class TestEngineerApi(FrappeTest):
                                             {"label": "Deviation", "value": "Deviation"}])
         self.assertEqual(options["part"]["part_number"], "P")
 
+    def test_a_type_that_nobody_else_can_approve_says_so_and_comes_last(self):
+        self.frappe.session.user = "ann@x.com"
+        self.frappe.tables.update({
+            "PLM ECO Type Role": [{"parent": "Change", "parenttype": "PLM ECO Type", "role": "PLM Approver"},
+                                  {"parent": "Deviation", "parenttype": "PLM ECO Type", "role": "PLM Manager"}],
+            "Has Role": [{"role": role, "parent": user, "parenttype": "User"} for role, user in (
+                ("PLM Approver", "ann@x.com"), ("PLM Manager", "bo@x.com"))],
+            "User": [{"name": "ann@x.com", "enabled": 1}, {"name": "bo@x.com", "enabled": 1}]})
+        self.assertEqual(self.api.get_change_options("P-B")["types"], [
+            {"value": "Deviation", "label": "Deviation"},
+            {"value": "Change", "label": "Change (nobody else can approve it yet: PLM Approver)"}])
+
     def test_a_released_part_cannot_be_raised(self):
         self.assertFalse(self.api.get_change_options("P-A")["can_raise"])
 

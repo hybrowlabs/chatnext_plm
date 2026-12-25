@@ -12,7 +12,7 @@ import frappe
 from frappe.utils import now_datetime
 
 from chatnext_plm import extensions
-from chatnext_plm.api.guard import require_names
+from chatnext_plm.api.guard import readable_refusals, require_names
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.integration import bom_drift
 from chatnext_plm.logic import drift, open_work, sync, sync_queue
@@ -121,7 +121,11 @@ def retry_sync(doctype, name):
 	require_names(name)
 	frappe.has_permission(doctype, "write", name, throw=True)
 	row = frappe.db.get_value(doctype, name, ["sync_status", "state"], as_dict=True)
-	values = sync_queue.manual_retry(row.sync_status, frappe.get_roles(), row.state)
+	if not row:
+		frappe.throw(frappe._("{0} {1} does not exist").format(
+			frappe._(doctype), frappe.utils.escape_html(name)), frappe.DoesNotExistError)
+	with readable_refusals():
+		values = sync_queue.manual_retry(row.sync_status, frappe.get_roles(), row.state)
 	frappe.db.set_value(doctype, name, values)
 	frappe.enqueue(run_one, doctype=doctype, name=name, enqueue_after_commit=True)
 	return values["sync_status"]

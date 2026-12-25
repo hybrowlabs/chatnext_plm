@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 import frappe
 
 from chatnext_plm import extensions
-from chatnext_plm.api.guard import now, require_names, require_roles, session_user
+from chatnext_plm.api.guard import now, require_names, require_roles, session_user, whole_number
 from chatnext_plm.integration import cad_files, download_log
 from chatnext_plm.logic import persona
 
@@ -192,4 +192,5 @@ def supplier_users(doctype, txt, searchfield, start, page_len, filters):
     wanted = (txt or "").lower()
     found = [[u["name"], u.get("full_name")] for u in users
              if wanted in (u["name"] + " " + (u.get("full_name") or "")).lower()]
-    return found[int(start):int(start) + int(page_len)]
+    start = whole_number(start)
+    return found[start:start + whole_number(page_len)]

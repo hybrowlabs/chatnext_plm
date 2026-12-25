@@ -10,6 +10,7 @@ Real permission evaluation is not imitated: ``denied`` lists refused checks.
 """
 
 import datetime
+import html
 import importlib
 import sys
 import types
@@ -99,6 +100,9 @@ class FakeFrappe(types.ModuleType):
     class ValidationError(Exception):
         pass
 
+    class DoesNotExistError(ValidationError):
+        pass
+
     def __init__(self):
         super().__init__("frappe")
         self.tables, self.denied = {}, set()
@@ -118,6 +122,7 @@ class FakeFrappe(types.ModuleType):
         self.utils.get_url = lambda: "https://site"
         self.utils.get_url_to_form = lambda doctype, name: "https://site/%s" % name
         self.utils.getdate = lambda value=None: str(value or NOW)[:10]
+        self.utils.escape_html = html.escape
         self.utils.nowdate = lambda: str(NOW)[:10]
 
     def _select(self, doctype, filters=None):
