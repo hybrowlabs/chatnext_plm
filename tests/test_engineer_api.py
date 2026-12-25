@@ -176,6 +176,53 @@ class TestEngineerApi(FrappeTest):
                          [("Q-A", "Quantity"), ("BOLT", "Same"), ("NUT", "Added")])
         self.assertEqual((found["previous_revision"], found["removed"]), ("A", ["Old"]))
 
+    def three_levels(self, bolt_bom="Released"):
+        def line(parent, component, qty, kind="PLM Item Revision", **more):
+            return dict(more, parent=parent, parenttype="PLM BOM", component=component,
+                        component_type=kind, qty=qty, uom="Nos")
+
+        lines = [line("BOM-P-B", "Q-A", 4), line("BOM-P-B", "NUT", 1, "Item"),
+                 line("BOM-Q-A", "R-A", 3, is_phantom=1), line("BOM-Q-A", "BOLT", 1, "Item", scrap_percent=10)]
+        self.frappe.tables["PLM BOM Line"] = lines
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "BOM-P-B", "item_revision": "P-B", "state": "Draft", "quantity": 2,
+             "lines": [Document(self.frappe, "PLM BOM Line", row) for row in lines[:2]]},
+            {"name": "BOM-Q-A", "item_revision": "Q-A", "state": bolt_bom, "quantity": 1, "lines": []}]
+        self.frappe.tables["Item"] = [{"name": "BOLT", "item_name": "Bolt"}]
+
+    def test_all_levels_have_names_and_totals_for_one_unit(self):
+        self.three_levels()
+        self.assertEqual(
+            [(r["level"], r["component"], r["title"], r["qty"], r["uom"], r["is_phantom"])
+             for r in self.api.get_bom_levels("P-B")],
+            [(1, "Q-A", "Pin", 2, "Nos", False), (2, "R-A", "Old", 6, "Nos", True),
+             (2, "BOLT", "Bolt", 2.2, "Nos", False), (1, "NUT", None, 0.5, "Nos", False)])
+
+    def test_each_row_has_its_own_key(self):
+        self.three_levels()
+        self.frappe.tables["PLM BOM Line"].append(dict(self.frappe.tables["PLM BOM Line"][2]))
+        keys = [r["key"] for r in self.api.get_bom_levels("P-B")]
+        self.assertEqual(len(set(keys)), 5)
+
+    def test_more_levels_are_offered_only_where_the_caller_can_see_them(self):
+        self.three_levels()
+        self.assertTrue(self.api.get_bom("P-B")["deeper"])
+        self.assertFalse(self.api.get_bom("Q-A")["deeper"])
+        self.three_levels(bolt_bom="Obsolete")
+        self.assertFalse(self.api.get_bom("P-B")["deeper"])
+        self.assertEqual([r["component"] for r in self.api.get_bom_levels("P-B")], ["Q-A", "NUT"])
+
+    def test_no_levels_without_a_revision_a_bom_or_access(self):
+        self.assertEqual(self.api.get_bom_levels(), [])
+        self.assertEqual(self.api.get_bom_levels("P-B"), [])
+        self.three_levels()
+        self.frappe.denied.add(("PLM Item Revision", "read"))
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_bom_levels("P-B")
+        self.frappe.roles = ["PLM Supplier"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.get_bom_levels()
+
     def test_a_first_bom_is_compared_with_nothing(self):
         self.two_revisions()
         found = self.api.get_bom("P-A")
