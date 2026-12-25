@@ -13,36 +13,69 @@ from chatnext_plm.logic import bom_types, open_work
 ACTIVE_STATES = ("Draft", "In Review", "Released")
 
 
-def load_structure(states=("Released",), extra=None, every_type=False):
-	"""Return {item_revision: [line dicts]} for BOMs in ``states``, quantities per unit made.
+def structure_below(roots, states, extra=None, every_type=False):
+	"""Return {item_revision: [line dicts]}, quantities per unit made, for ``roots`` and all they contain.
 
-	``extra`` is an optional {item_revision: lines} overlay (the document being
-	validated), which replaces the stored BOM of the same revision. A revision is
+	Only BOMs in ``states`` count. ``extra`` is an optional {item_revision: lines} overlay (the
+	document being validated), which replaces the stored BOM of the same revision. A revision is
 	represented by its Manufacturing BOM for all plants if it has one; ``every_type`` takes the
 	lines of all its BOMs, for cycle checks and release order.
 	"""
-	boms = frappe.get_all(
-		"PLM BOM", filters={"state": ["in", list(states)]},
+	structure = dict(extra or {})
+	seen, level = set(), set(roots)
+	while level:
+		seen |= level
+		structure.update(_own_lines(level - set(structure), states, every_type))
+		level = {l["component"] for revision in level for l in structure.get(revision, ())} - seen
+	return structure
+
+
+def _own_lines(revisions, states, every_type):
+	"""The lines of these revisions' BOMs, one level only."""
+	boms = revisions and frappe.get_all(
+		"PLM BOM", filters={"item_revision": ["in", sorted(revisions)], "state": ["in", list(states)]},
 		fields=["name", "item_revision", "bom_type", "plant", "quantity"])
+	if not boms:
+		return {}
 	if not every_type:
 		by_revision = {}
 		for b in boms:
 			by_revision.setdefault(b.item_revision, []).append(b)
 		boms = [bom_types.preferred(found) for found in by_revision.values()]
 	names = {b.name: b for b in boms}
-	structure = {b.item_revision: [] for b in boms}
-	if names:
+	found = {b.item_revision: [] for b in boms}
+	lines = frappe.get_all(
+		"PLM BOM Line",
+		filters={"parenttype": "PLM BOM", "parent": ["in", list(names)]},
+		fields=["parent", "component", "component_type", "qty", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number"],
+		order_by="parent, idx",
+	)
+	for l in lines:
+		bom = names[l.parent]
+		found[bom.item_revision] += bom_logic.per_unit([l], bom.get("quantity"))
+	return found
+
+
+def structure_above(target, states):
+	"""Return {item_revision: [{component, component_type}]} for every BOM in ``states`` that
+	contains ``target``, directly or not. Lines that do not lead to it are left out.
+	"""
+	structure, seen, level = {}, set(), {target}
+	while level:
+		seen |= level
 		lines = frappe.get_all(
 			"PLM BOM Line",
-			filters={"parenttype": "PLM BOM", "parent": ["in", list(names)]},
-			fields=["parent", "component", "component_type", "qty", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number"],
-			order_by="parent, idx",
-		)
+			filters={"parenttype": "PLM BOM", "component": ["in", sorted(level)]},
+			fields=["parent", "component", "component_type"])
+		names = sorted({l.parent for l in lines})
+		revisions = {b.name: b.item_revision for b in names and frappe.get_all(
+			"PLM BOM", filters={"name": ["in", names], "state": ["in", list(states)]},
+			fields=["name", "item_revision"])}
 		for l in lines:
-			bom = names[l.parent]
-			structure[bom.item_revision] += bom_logic.per_unit([l], bom.get("quantity"))
-	if extra:
-		structure.update(extra)
+			if l.parent in revisions:
+				structure.setdefault(revisions[l.parent], []).append(
+					{"component": l.component, "component_type": l.component_type})
+		level = set(revisions.values()) - seen
 	return structure
 
 
@@ -56,7 +89,7 @@ def readable(states):
 
 def explode(bom, qty=1):
 	"""Every level of a loaded PLM BOM, through the BOMs the current user may see."""
-	structure = load_structure(states=readable(ACTIVE_STATES), extra={
+	structure = structure_below([bom.item_revision], readable(ACTIVE_STATES), extra={
 		bom.item_revision: bom_logic.per_unit([l.as_dict() for l in bom.lines], bom.quantity)})
 	try:
 		return bom_logic.explode(structure, bom.item_revision, float(qty))

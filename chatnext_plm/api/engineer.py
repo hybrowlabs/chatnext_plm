@@ -103,7 +103,7 @@ def _where_used(name):
     """Assemblies holding this revision, direct or not; None without BOM access."""
     if not frappe.has_permission("PLM BOM", "read"):
         return None
-    structure = bom_data.load_structure(states=bom_data.readable(bom_data.ACTIVE_STATES), every_type=True)
+    structure = bom_data.structure_above(name, bom_data.readable(bom_data.ACTIVE_STATES))
     rows = bom_logic.where_used(structure, name)
     parents = {p["name"]: p for p in frappe.get_list(
         "PLM Item Revision", filters={"name": ["in", [r["parent"] for r in rows] or [""]]},
