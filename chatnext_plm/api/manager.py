@@ -7,7 +7,14 @@ import frappe
 from frappe import _
 
 from chatnext_plm.api import engineer
-from chatnext_plm.api.guard import now, require_names, require_roles, session_user, today_date
+from chatnext_plm.api.guard import (
+    now,
+    require_names,
+    require_roles,
+    session_user,
+    today_date,
+    whole_number,
+)
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.logic import eco_logic, eco_release, persona
 
@@ -27,7 +34,7 @@ def _open_ecos():
 @frappe.whitelist()
 def get_stuck_ecos(min_days=AGING_DAYS):
     require_roles(*ROLES)
-    ecos = persona.aging(_open_ecos(), now(), int(min_days))
+    ecos = persona.aging(_open_ecos(), now(), whole_number(min_days))
     pending = {}
     for row in frappe.get_all(
             "PLM ECO Approval",
@@ -365,7 +372,7 @@ def _dated_changes(filters=None, order_by="submitted_on", limit=None, or_filters
 def get_schedule(days=SCHEDULE_DAYS):
     """Every open change, and those decided or effective in the last ``days`` days (0: all)."""
     require_roles(*ROLES)
-    days = max(int(days), 0)
+    days = max(whole_number(days), 0)
     wanted = {"state": ["!=", eco_logic.CANCELLED]}
     if not days:
         return _dated_changes(wanted)

@@ -118,7 +118,7 @@ class TestDownload(FrappeTest):
 
     def test_only_a_cad_file_of_an_existing_version_is_sent(self):
         self.rights.add("write")
-        for version in ("3", "latest"):
+        for version in ("3", "latest", ["1"]):
             with self.assertRaisesRegex(self.frappe.ValidationError, "no such version"):
                 self.api.download_model("D1", version=version)
         self.row.file = "/private/files/part.pdf"

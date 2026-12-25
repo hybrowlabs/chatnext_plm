@@ -147,6 +147,10 @@ class TestSupplierSearch(FrappeTest):
         self.assertEqual(self.search(), ["a@example.com", "b@example.com"])
         self.assertEqual(self.search("acme"), ["a@example.com"])
 
+    def test_a_start_that_is_not_a_number_is_refused(self):
+        with self.assertRaisesRegex(self.frappe.ValidationError, "whole number"):
+            self.api.supplier_users("User", "", "name", "x", 20, {})
+
     def test_it_needs_the_right_to_create_a_share(self):
         self.frappe.roles = ["PLM Supplier"]
         with self.assertRaises(self.frappe.PermissionError):
