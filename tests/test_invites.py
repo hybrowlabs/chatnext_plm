@@ -208,7 +208,7 @@ class TestInvite(FrappeTest):
         self.assertEqual(set(result), {"email", "role", "status", "invited", "reason"})
 
     def test_a_request_that_is_not_a_short_list_is_refused(self):
-        for people in ("[]", '"text"', '{"email": "a@example.com"}', json.dumps([{}] * 51)):
+        for people in ("no list", "[]", '"text"', '{"email": "a@example.com"}', json.dumps([{}] * 51)):
             with self.subTest(people[:20]), self.assertRaises(self.frappe.ValidationError):
                 self.api.invite_people(people)
         self.assertEqual([r["status"] for r in self.api.invite_people('["text"]')["results"]], ["failed"])
