@@ -288,6 +288,11 @@ class TestNavigationItems(FrappeTest):
         self.assertEqual(self.menu(["PLM Engineer"])[0]["label"], "My work")
         self.assertEqual(self.menu(["PLM Quality Manager"])[0]["label"], "To review")
 
+    def test_who_installed_the_app_reaches_the_administrators_page(self):
+        self.assertEqual([i["route"] for i in side(self.menu(["System Manager"]))], ["/plm/admin"])
+        self.assertEqual([i["route"] for i in side(self.menu(["System Manager", "PLM Engineer"]))],
+                         ["/plm/engineer"])
+
     def test_the_header_names_the_signed_in_user(self):
         self.frappe.tables["User"] = [{"name": self.frappe.session.user, "full_name": "L. Dias"}]
         self.assertEqual(self.load("api.common").get_user_name(), {"full_name": "L. Dias"})

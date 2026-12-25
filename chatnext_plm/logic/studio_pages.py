@@ -1338,7 +1338,7 @@ class _Page:
                 done = "setup.data?.steps.find((s) => s.key === '%s')?.done" % key
                 pill = self.button("", "outline", _to_step(key), size="sm")
                 pill["componentProps"].update({
-                    "label": names % (i + 1, here, label), "ariaLabel": label,
+                    "label": names % (i + 1, here, label),
                     "iconLeft": "{{ %s && !(%s) ? 'lucide-check' : '' }}" % (done, here),
                     "variant": "{{ %s && !(%s) ? 'subtle' : 'outline' }}" % (done, here)})
                 pill["baseStyles"] = {
@@ -1399,7 +1399,6 @@ class _Page:
         picked = "dataItem.key === %s" % CHOSEN
         choose = self.button("Choose", "subtle", "chosen.value = dataItem.key",
                              visibilityCondition="!(%s)" % picked)
-        choose["componentProps"]["ariaLabel"] = "{{ 'Choose ' + dataItem.title }}"
         badge = self.block("Badge", {"label": "{{ dataItem.applied ? 'In use' : 'Chosen' }}", "theme": "green",
                                      "variant": "subtle"}, visibilityCondition=picked)
         card = self.box([words, choose, badge], direction="row", gap="12px", alignItems="center", padding="12px",
