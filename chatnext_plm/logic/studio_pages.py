@@ -99,6 +99,15 @@ def _cell(kind, value, argument=None, condition=None):
     return (kind, value, argument, condition)
 
 
+def _track(width, cells):
+    """A column's grid track. In a narrow window wide text gives way before the name does."""
+    floor = 8 if cells[0][0] == "badge" else 4  # a badge stays on one line
+    fixed = re.fullmatch(r"(\d+)rem", width)
+    if not fixed or int(fixed[1]) <= floor + 1:
+        return width
+    return "minmax(%drem, %s)" % (floor, width)
+
+
 def _row_opens(spec):
     """A table whose one link is the row's name opens from anywhere on the row instead."""
     columns = spec["columns"]
@@ -819,14 +828,14 @@ def _part_sections():
     documents = _table(
         "part", "Documents", "part.data?.documents",
         [_text_column("Document", "16rem", "{{ dataItem.title }}"),
-         _text_column("Type", "10rem", "{{ dataItem.doc_type }} · {{ dataItem.usage }}"),
-         _text_column("Version", "5rem", "{{ dataItem.version }}"),
+         _text_column("Type", "minmax(5rem, 10rem)", "{{ dataItem.doc_type }} · {{ dataItem.usage }}"),
+         _text_column("Version", "4rem", "{{ dataItem.version }}"),
          _state_column("dataItem.state"),
-         ("File", "7rem", [_cell(
-             "link", "Download",
-             "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file")]),
-         ("", "9rem", [_cell("link", "Check in or out", _page_url("document", "dataItem.name"),
-                             "part.data?.is_engineer")])],
+         ("", "minmax(7rem, 16rem)", [
+             _cell("link", "Download",
+                   "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))", "dataItem.file"),
+             _cell("link", "Check in or out", _page_url("document", "dataItem.name"),
+                   "part.data?.is_engineer")])],
         "No document is linked")
     used = dict(_table(
         "part", "Assemblies that use it", "part.data?.where_used",
@@ -1914,8 +1923,8 @@ class _Page:
         rows = self.block(
             "ListRows", {"items": "{{ %s || [] }}" % spec["items"], "rowKey": spec["key"]},
             componentSlots={"default": {"slotName": "default", "slotContent": [_as_item(row)]}})
-        tracks = [width for _, width, _ in spec["columns"]]
-        tracks[spec.get("stretch", 0)] = "minmax(0, 1fr)"
+        tracks = [_track(width, cells) for _, width, cells in spec["columns"]]
+        tracks[spec.get("stretch", 0)] = "minmax(8rem, 1fr)"
         return self.block("List", {"columns": tracks, "rowHeight": 40}, {"width": "100%"},
                           [header, rows], visibilityCondition="%s?.length" % spec["items"])
 
