@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """PLM Item Revision: schema, workflow consistency and controller behaviour."""
+import datetime
 import importlib
 import json
 import pathlib
@@ -334,6 +335,17 @@ class TestController(_ControllerCase):
         self.part("Released", "Products")._guard(released)
         with self.assertRaises(self.fr.Throw):  # filled in once, not changed
             self.part("Released", "Raw Material")._guard(self.part("Released", "Products"))
+
+    def test_a_released_date_sent_back_as_text_is_not_an_edit(self):
+        stored = datetime.datetime(2026, 12, 25, 9, 8, 12, 5000)
+        released = self.part("Released", "Products")
+        released.released_on = stored
+        after = self.part("Released", "Products")
+        after.released_on = str(stored)
+        after._guard(released)
+        after.released_on = "2026-12-01 09:00:00"
+        with self.assertRaisesRegex(self.fr.Throw, "released_on"):
+            after._guard(released)
 
     def test_state_guard_blocks_swapped_document_on_released(self):
         def record(document, usage):

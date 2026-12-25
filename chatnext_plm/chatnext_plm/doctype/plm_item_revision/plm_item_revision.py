@@ -136,20 +136,19 @@ class PLMItemRevision(Document):
         # Restored, not refused: a form left open while a sync ran holds old values.
         for field in SYNC_FIELDS:
             self.set(field, before.get(field))
-        for field in SYSTEM_FIELDS:
-            if (before.get(field) or None) != (self.get(field) or None):
-                frappe.throw(_("{0} cannot be edited directly.").format(self.meta.get_label(field)))
+        for field in rev.changed_fields(before, self, SYSTEM_FIELDS):
+            frappe.throw(_("{0} cannot be edited directly.").format(self.meta.get_label(field)))
         if before.stock_uom != self.stock_uom and self.erpnext_item:
             frappe.throw(_("Unit of measure is locked after the first sync to ERPNext."))
         # Asked for while the engineer can still add it, not only at the release.
         if (before.state, self.state) == ("Draft", "In Review") and release_guard(self):
             frappe.throw(release_guard(self))
         if not rev.is_editable(before.state):
-            changed = [f.fieldname for f in self.meta.fields
-                       if f.fieldtype not in ("Table", "Section Break", "Column Break")
-                       # before_save validates the transition itself.
-                       and f.fieldname not in SYNC_FIELDS + ("state",)
-                       and (before.get(f.fieldname) or None) != (self.get(f.fieldname) or None)]
+            changed = rev.changed_fields(before, self, [
+                f.fieldname for f in self.meta.fields
+                if f.fieldtype not in ("Table", "Section Break", "Column Break")
+                # before_save validates the transition itself.
+                and f.fieldname not in SYNC_FIELDS + ("state",)])
             if before.state == "Released" and rev.MANAGER_ROLES & set(frappe.get_roles()):
                 # A released part still moves on to Service and End of Life. An empty group
                 # may be filled in, because the sync to ERPNext fails without one.
