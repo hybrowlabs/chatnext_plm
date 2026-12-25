@@ -120,7 +120,7 @@ class TestStudioApp(unittest.TestCase):
         found = {p["page_name"]: p for p in pages().values()}
         # Besides them, the part page every reader shares and the Manager's screens.
         self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-shared-part", "plm-release", "plm-document-release", "plm-share", "plm-checkouts",
-                                      "plm-shares",
+                                      "plm-shares", "plm-decided",
                                       "plm-impact", "plm-work-orders", "plm-review",
                                       "plm-new-change", "plm-change", "plm-changes", "plm-sync-log", "plm-documents",
                                       "plm-notifications",

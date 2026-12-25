@@ -57,7 +57,9 @@ class TestPagesWithBrowserChecks(unittest.TestCase):
 
     def test_the_browser_checks_open_every_page(self):
         calls = self.run_check(BROWSER_CHECKS="1")
-        self.assertRegex(calls, r"serve --port 8899[^\n]*\n(.*\n)*?python \S*page_shots\.py")
+        # The server runs in the background, so its line can come after the browser's.
+        self.assertIn("serve --port 8899", calls)
+        self.assertRegex(calls, r"python \S*page_shots\.py")
 
     def test_without_browser_checks_no_browser_is_started(self):
         calls = self.run_check()

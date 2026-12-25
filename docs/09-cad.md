@@ -54,8 +54,16 @@ rejected. If a renderer fails, STL falls back to the built-in viewer and STEP an
 GLB show the summary only. That fallback is on the desk form; the pages show the error.
 
 STL and STEP files have Z up and are turned upright; GLB has Y up. Sharp edges are
-drawn as lines up to 150,000 triangle corners. Demo data gives each released
-assembly a small invented bracket (`chatnext_plm/demo/model.py`).
+drawn as lines up to 150,000 triangle corners. Demo data gives each
+assembly with a BOM a small invented bracket (`chatnext_plm/demo/model.py`), its
+parts named after the BOM lines.
+
+The BOM comparison colours the parts of a STEP or GLB model by BOM line. A part
+belongs to a line when its name in the file, or that of an assembly around it, is
+the line's item revision, part number or title, in any case. A copy ending such as
+`:2`, `<2>` or `.002` is ignored. A title that two parts in the comparison share is not used.
+Nothing else is guessed: if no name matches, the page says so. STL and other
+formats without part names cannot be coloured.
 
 ## DXF drawings
 

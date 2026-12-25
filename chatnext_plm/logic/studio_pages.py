@@ -80,6 +80,7 @@ def _table(source, title, items, columns, empty, opens=None, grow=False):
     A cell is (kind, value, argument, visibility): text, strong (what to read first), link (argument: script) or
     badge (argument: theme). opens is the script a click on the row runs; such a
     row holds no link cell of its own. grow lets a row get taller when its cells wrap.
+    A caller may add picked, the condition under which a row is drawn as selected.
     """
     return dict(source=source, title=title, items=items, key="name", columns=columns, empty=empty,
                 opens=opens, grow=grow)
@@ -262,7 +263,6 @@ def _reject_or_ask(script):
 
 def _approval_queue(reload):
     """The caller's pending approvals, decided without leaving the page."""
-    reload = reload + ("decided",)
     reject = _reject(_decide("Rejected", "Rejected", reload))
     opened = "picked === dataItem.name"
     toggle = ("picked.value = picked.value === dataItem.name ? '' : dataItem.name; "
@@ -279,7 +279,7 @@ def _approval_queue(reload):
 
 def _decided():
     table = _table(
-        "decided", "Decided by you", "decided.data",
+        "decided", "Your past decisions", "decided.data",
         [("Change", "16rem", [_cell("link", "{{ dataItem.eco }} {{ dataItem.title }}",
                                     _open_review("eco"))]),
          ("Decision", "7rem", [_cell("badge", "{{ dataItem.decision }}", DECISION_THEME)]),
@@ -508,13 +508,12 @@ SPECS = {
     "approver": dict(
         resources={"waiting": ("approver.card_waiting_for_me", None),
                    "oldest": ("approver.card_oldest_waiting_days", None),
-                   "queue": ("approver.get_queue", None),
-                   "decided": ("approver.get_decisions", None)},
+                   "queue": ("approver.get_queue", None)},
         variables=_variables_for_queue(),
         actions=[],
         cards=[_card("Waiting for me", "waiting", "waiting.data?.value"),
                _card("Oldest, in days", "oldest", "oldest.data?.value")],
-        lists=[_approval_queue(QUEUE), _decided()]),
+        lists=[_approval_queue(QUEUE)]),
     "engineer": dict(
         heading="My work",
         resources={"work": ("engineer.get_workbench", None)},
@@ -546,14 +545,12 @@ SPECS = {
     "quality": dict(
         resources={"open": ("quality.card_open_quality_ecos", None),
                    "queue": ("approver.get_queue", None),
-                   "summary": ("quality.get_summary", None),
-                   "decided": ("approver.get_decisions", None)},
+                   "summary": ("quality.get_summary", None)},
         variables=_variables_for_queue(),
         actions=[],
         cards=[_card("Open quality changes", "open", "open.data?.value")],
         lists=[_approval_queue(("open", "queue", "summary")),
-               *_quality_tables(),
-               _decided()]),
+               *_quality_tables()]),
     "supplier": dict(
         resources={"parts": ("supplier.get_shared_parts", None)},
         actions=[("Open {{ %s?.part_number }}" % TO_CONFIRM,
@@ -714,6 +711,8 @@ RELEASE = _confirm(
     "call('frappe.model.workflow.apply_workflow', "
     "{doc: {doctype: 'PLM ECO', name: route.params.name}, action: 'Release'})"
     ".then(() => { toast.success('Released'); preview.reload(); counts.reload() })")
+ASK_PLANNERS = _call("manager.ask_planners", "{eco: route.params.name}",
+                     "The planner has been asked", ("preview",))
 CHECK_NAME = ("{{ dataItem.check === 'approvals' ? 'Approvals complete' : "
               "dataItem.check === 'impact' ? 'Impact analysed' : 'Stock decision' }}")
 REASSIGN = _call("manager.reassign_approver",
@@ -1411,16 +1410,30 @@ class _Page:
                 [desk, submit])
 
     def status_steps(self, state, loaded):
-        """A badge for each step on the way to release, filled once the change has reached it.
+        """A badge for each step on the way to release: ticked when finished, filled when current.
 
-        A rejected or cancelled change is off that way, so it shows none.
+        Approved and Released are finished as soon as they are reached. A rejected or
+        cancelled change is off that way, so it shows none.
         """
-        reached = ("({ Draft: 0, Submitted: 1, 'In Approval': 1, Approved: 2, Released: 3 })"
-                   "[%s] >= %d")
+        at = ("({ Draft: 0, Submitted: 1, 'In Approval': 1, Approved: 2, Released: 3 })[%s]" % state)
+
+        def badge(step, variant, condition, **extra):
+            return self.block("Badge", {"label": step, "size": "lg", "variant": variant},
+                              visibilityCondition=condition, **extra)
+
+        def badges(i, step):
+            tick = self.block("Icon", {"icon": "lucide-check"}, {"width": "12px", "height": "12px"})
+            takes_time = step in ("Draft", "In Approval")
+            # A badge for each look, because an empty prefix slot still takes up room.
+            shown = [badge(step, "subtle", "%s >= %d" % (at, i + takes_time), componentSlots={
+                "prefix": {"slotName": "prefix", "slotContent": [tick]}})]
+            if takes_time:
+                shown.append(badge(step, "subtle", "%s === %d" % (at, i)))
+            return shown + [badge(step, "outline", "!(%s >= %d)" % (at, i))]
+
+        steps = ("Draft", "In Approval", "Approved", "Released")
         return self.box(
-            [self.block("Badge", {"label": step, "size": "lg", "variant":
-                                  "{{ %s ? 'subtle' : 'outline' }}" % (reached % (state, i))})
-             for i, step in enumerate(("Draft", "In Approval", "Approved", "Released"))],
+            [badge for i, step in enumerate(steps) for badge in badges(i, step)],
             direction="row", flexWrap="wrap", extra={
                 "blockName": "steps", "visibilityCondition":
                 "%s && !['Rejected', 'Cancelled'].includes(%s)" % (loaded, state)})
@@ -1676,7 +1689,8 @@ class _Page:
                          visibilityCondition="compare.data")
         missing = self.text("{{ compare.data?.missing }}", color=MUTED,
                             visibilityCondition="compare.data?.missing")
-        model = self.model("compare.data?.documents || []")
+        model = self.model("compare.data?.documents || []", lines="{{ compare.data?.rows || [] }}",
+                           selected="{{ line }}")
         table = _table(
             "compare", "BOM lines, quantity per unit made",
             "compare.data?.rows?.filter((r) => show === 'All' || r.status === show)",
@@ -1689,9 +1703,11 @@ class _Page:
                                      "dataItem.status === 'Removed' ? 'red' : "
                                      "dataItem.status === 'Added' ? 'green' : 'amber' }}")]),
              ("Also", "14rem", [_cell("text", "{{ dataItem.detail }}")])],
-            "No line to show")
+            "No line to show",
+            opens="line.value = line.value === dataItem.component ? '' : dataItem.component")
         lines = self.box([self.tabs("show", CHANGE_FILTERS),
-                          self.listing(dict(table, key="component"))],
+                          self.listing(dict(table, key="component",
+                                            picked="line === dataItem.component"))],
                          extra={"visibilityCondition": "compare.data?.rows?.length"})
         return [failed, head, missing, model, lines]
 
@@ -1706,7 +1722,12 @@ class _Page:
 
     def release_actions(self):
         # On phones the button is at the foot instead, see release_body.
-        return [self.release_button(mobileStyles={"display": "none"})]
+        return [self.ask_button(mobileStyles={"display": "none"}),
+                self.release_button(mobileStyles={"display": "none"})]
+
+    def ask_button(self, **extra):
+        return self.button("Ask planner first", "subtle", ASK_PLANNERS,
+                           visibilityCondition="preview.data?.can_ask_planners", **extra)
 
     def release_body(self):
         head = self.text("{{ preview.data?.title }} · {{ preview.data?.state }}", "text-lg",
@@ -1742,16 +1763,22 @@ class _Page:
             "No record of what this release changed", "preview.data?.state === 'Released'")
         checks = self.listing(dict(_table(
             "preview", "Checks", "preview.data?.checks",
-            [("Check", "12rem", [_cell("text", CHECK_NAME)]),
+            [("Check", "12rem", [
+                _cell("text", CHECK_NAME),
+                _cell("text", "{{ dataItem.asked ? 'The planner has been asked' : "
+                              "'Not decided for every item' }}",
+                      condition="dataItem.check === 'stock_decision' && !dataItem.ok")]),
              ("Result", "5rem", [_cell("badge", "{{ dataItem.ok ? 'OK' : 'Open' }}",
                                        "{{ dataItem.ok ? 'green' : 'amber' }}")])],
-            "No checks"), key="check"))
+            "No checks", grow=True), key="check", lines=True, padding="8px"))
         steps = self.status_steps("preview.data?.state", "preview.data")
         # Above the tab bar, with room under the checks so the last one can be scrolled to.
         full = self.release_button()
-        full["baseStyles"] = {"width": "100%"}
+        full["baseStyles"] = {"flex": "1 1 0"}
+        ask = self.ask_button()
+        ask["baseStyles"] = {"flex": "1 1 0"}
         foot = self.box(
-            [full], extra={"visibilityCondition": full["visibilityCondition"],
+            [ask, full], direction="row", extra={"visibilityCondition": full["visibilityCondition"],
                            "mobileStyles": {"display": "flex", "position": "fixed",
                                             "bottom": "56px", "left": "0px", "zIndex": 9}},
             display="none", width="100%", padding="8px 12px", borderStyle="solid",
@@ -1905,15 +1932,22 @@ class _Page:
             children=[self.block("ListHeaderCell", children=[self.text(label, "text-sm", MUTED)])
                       for label, _, _ in spec["columns"]],
             mobileStyles={"display": "none"})
+        phone = {"display": "flex", "flexWrap": "wrap", "padding": "12px",
+                 "rowGap": "6px", "marginBottom": "8px",
+                 "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
+                 "borderColor": "var(--outline-gray-1)", "height": "auto"}
+        if spec.get("lines"):  # a short list keeps its columns on phones, without cards
+            phone = {"padding": "8px 0px"}
+        # One badge explains itself, but two states side by side need their column names.
+        named = sum(cells[0][0] == "badge" for _, _, cells in spec["columns"][1:]) > 1
+        cells = [self.list_cell(i, *column, named=named) for i, column in enumerate(spec["columns"])]
         row = self.block(
             "ListRow", {"value": "{{ value }}"},
             {"padding": spec.get("padding", "0px 8px"), "minHeight": "40px",
-             **({"height": "auto"} if spec.get("grow") else {})},
-            children=[self.list_cell(i, *column) for i, column in enumerate(spec["columns"])],
-            mobileStyles={"display": "flex", "flexWrap": "wrap", "padding": "12px",
-                          "rowGap": "6px", "marginBottom": "8px",
-                          "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "8px",
-                          "borderColor": "var(--outline-gray-1)", "height": "auto"})
+             **({"height": "auto"} if spec.get("grow") else {}),
+             **({"backgroundColor": "{{ %s ? 'var(--surface-blue-1)' : '' }}" % spec["picked"]}
+                if spec.get("picked") else {})},
+            children=cells, mobileStyles=phone)
         if spec.get("opens"):
             row["componentEvents"] = {"click": {"action": "Run Script", "event": "click",
                                                 "script": spec["opens"]}}
@@ -1925,13 +1959,13 @@ class _Page:
         return self.block("List", {"columns": tracks, "rowHeight": 40}, {"width": "100%"},
                           [header, rows], visibilityCondition="%s?.length" % spec["items"])
 
-    def list_cell(self, index, label, width, cells):
+    def list_cell(self, index, label, width, cells, named=False):
         parts = [self.cell(*cell) for cell in cells]
         if not index:
             parts = self.box(parts, gap="2px", alignItems="flex-start", minWidth="0px")
             return self.block("ListCell", children=[parts],
                               mobileStyles={"flex": "0 0 100%", "width": "100%"})
-        if cells[0][0] != "badge":  # the header is hidden on phones
+        if named or cells[0][0] != "badge":  # the header is hidden on phones
             parts.insert(0, self.text(label, "text-sm", FAINT, styles={"display": "none"},
                                       mobileStyles={"display": "block"}))
             shown = _has_content(cells)
@@ -2153,7 +2187,7 @@ def _compare_record():
     return _record(
         "Compare", "plm-compare", "/compare/:name", blocks,
         {"compare": ("engineer.get_compare", {"item_revision": "{{ route.params.name }}"})},
-        [("show", "String", CHANGE_FILTERS[0])])
+        [("show", "String", CHANGE_FILTERS[0]), ("line", "String", "")])
 
 
 def _release_record():
@@ -2247,6 +2281,13 @@ def _shares_record():
                         [page.button("Share a part", "solid", OPEN_SHARE)])
     return _record("Shares", "plm-shares", "/shares", blocks,
                    {"shares": ("doccontrol.get_shares", None)}, [])
+
+
+def _decided_record():
+    page = _Page()
+    blocks = page.shell("decided", "Decided", [page.listing(_decided())])
+    return _record("Decided", "plm-decided", "/decided", blocks,
+                   {"decided": ("approver.get_decisions", None)}, [])
 
 
 def _impact_record():
@@ -2521,7 +2562,7 @@ def files():
             _part_record(), _shared_part_record(), _release_record(), _review_record(),
             _new_change_record(), _change_record(), _parts_record(), _new_part_record(),
             _request_record(), _document_release_record(),
-            _share_record(), _checkouts_record(), _shares_record(),
+            _share_record(), _checkouts_record(), _shares_record(), _decided_record(),
             _impact_record(), _work_orders_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
             _compare_record(), _changes_record(), _sync_log_record(), _documents_record(),

@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 """The PLM Manager's Today and Release screens."""
+import re
 import unittest
 
 from chatnext_plm.logic import persona
@@ -89,17 +90,62 @@ class TestRelease(Screen):
 
     def test_shows_the_steps_to_release(self):
         steps, = [b for b in self.all if b.get("blockName") == "steps"]
-        self.assertEqual([b["componentProps"]["label"] for b in steps["children"]],
-                         ["Draft", "In Approval", "Approved", "Released"])
+        order = {"Draft": 0, "Submitted": 1, "In Approval": 1, "Approved": 2, "Released": 3}
+
+        def looks(state):
+            """(label, look) of the badges that show for a change in this state."""
+            found = []
+            for b in steps["children"]:
+                negated, sign, limit = re.fullmatch(
+                    r"(!\()?\(\{.*\}\)\[preview\.data\?\.state\] (>=|===) (\d)\)?",
+                    b["visibilityCondition"]).groups()
+                here = order[state] >= int(limit) if sign == ">=" else order[state] == int(limit)
+                if here != bool(negated):
+                    look = "ticked" if "componentSlots" in b else b["componentProps"]["variant"]
+                    found.append((b["componentProps"]["label"], look))
+            return found
+        names = ["Draft", "In Approval", "Approved", "Released"]
+        for state, expected in (
+                ("Draft", ["subtle", "outline", "outline", "outline"]),
+                ("In Approval", ["ticked", "subtle", "outline", "outline"]),
+                ("Approved", ["ticked", "ticked", "ticked", "outline"]),
+                ("Released", ["ticked"] * 4)):
+            self.assertEqual(looks(state), list(zip(names, expected)), state)
         self.assertIn("preview.data?.state", steps["visibilityCondition"])
+
+    def row_of(self, items):
+        # The changes are listed twice: what will happen comes before what happened.
+        rows = next(b for b in self.all if b.get("componentName") == "ListRows"
+                    and b["componentProps"]["items"] == "{{ %s || [] }}" % items)
+        return rows["componentSlots"]["default"]["slotContent"][0]
+
+    def test_a_phone_names_the_state_before_and_after(self):
+        cells = self.row_of("preview.data?.changes")["children"][1:]
+        self.assertEqual([c["children"][0]["componentProps"]["text"] for c in cells],
+                         ["Now", "After release"])
+
+    def test_the_checks_are_plain_lines_on_a_phone(self):
+        row = self.row_of("preview.data?.checks")
+        self.assertNotIn("borderWidth", row["mobileStyles"])
+        self.assertIn("Not decided for every item", str(row))
 
     def test_release_is_at_the_foot_on_a_phone(self):
         header, foot = [b for b in self.all if b.get("componentName") == "Button"
                         and b["componentProps"]["label"] == "Release now"]
         self.assertEqual(header["mobileStyles"]["display"], "none")
-        self.assertEqual(foot["baseStyles"]["width"], "100%")
+        self.assertEqual(foot["baseStyles"]["flex"], "1 1 0")
 
-    def test_only_the_release_button_writes(self):
+    def test_the_planner_can_be_asked_in_the_header_and_at_the_foot(self):
+        header, foot = [b for b in self.all if b.get("componentName") == "Button"
+                        and b["componentProps"]["label"] == "Ask planner first"]
+        self.assertEqual(header["mobileStyles"]["display"], "none")
+        for button in (header, foot):
+            self.assertEqual(button["visibilityCondition"], "preview.data?.can_ask_planners")
+            script = button["componentEvents"]["click"]["script"]
+            for part in ("chatnext_plm.api.manager.ask_planners", "preview.reload()"):
+                self.assertIn(part, script)
+
+    def test_only_the_release_button_releases(self):
         writes = [s for s in scripts(self.page) if "apply_workflow" in s]
         self.assertEqual((len(writes), len(set(writes))), (2, 1))  # header and phone foot
 

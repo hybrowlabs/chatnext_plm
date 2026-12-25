@@ -113,6 +113,59 @@ def _approvers(doc):
 	return _who_can_decide(doc)
 
 
+def _open_todos(eco, prefix):
+	"""Open assignments this module made. The prefix leaves out those made by hand."""
+	return frappe.get_all(
+		"ToDo",
+		filters={
+			"reference_type": "PLM ECO",
+			"reference_name": eco,
+			"status": "Open",
+			"description": ["like", prefix + "%"],
+		},
+		fields=["name", "allocated_to"],
+	)
+
+
+def _close(eco, todos):
+	if not todos:
+		return
+	from frappe.desk.form import assign_to
+
+	for todo in todos:
+		assign_to.set_status(
+			"PLM ECO", eco, todo=todo.name, assign_to=todo.allocated_to,
+			status="Closed", ignore_permissions=True,
+		)
+
+
+def planners_asked(eco):
+	"""Whether a stock decision on this change has been asked for and not yet made."""
+	return bool(_open_todos(eco, notify.STOCK_PREFIX))
+
+
+def ask_planners(eco):
+	"""Assign a change to every planner who may read it; returns how many there are."""
+	planners = [u for u in users_by_role(["PLM Planner"])["PLM Planner"]
+		if frappe.has_permission("PLM ECO", "read", doc=eco, user=u)]
+	if planners:
+		from frappe.desk.form import assign_to
+
+		assign_to.add({
+			"assign_to": planners,
+			"doctype": "PLM ECO",
+			"name": eco,
+			"description": notify.stock_question(eco),
+			"notify": 1,
+		})
+	return len(planners)
+
+
+def close_stock_question(eco):
+	"""The stock decisions are made, or no longer needed."""
+	_close(eco, _open_todos(eco, notify.STOCK_PREFIX))
+
+
 def _sync_assignments(doc, before):
 	"""Open and close approval ToDos as the set of pending approvers changes."""
 	had, wanted = _approvers(before), _approvers(doc)
@@ -120,26 +173,12 @@ def _sync_assignments(doc, before):
 	new = [u for u in wanted if u not in had]
 	if not left and not new and all(u in wanted for u in had):
 		return
-	from frappe.desk.form import assign_to
-
 	# Every approval assignment of someone no longer asked, also one whose holder has
-	# since lost a role. The description prefix keeps assignments made by hand open.
-	for todo in frappe.get_all(
-		"ToDo",
-		filters={
-			"reference_type": doc.doctype,
-			"reference_name": doc.name,
-			"status": "Open",
-			"description": ["like", notify.APPROVAL_PREFIX + "%"],
-		},
-		fields=["name", "allocated_to"],
-	):
-		if todo.allocated_to not in wanted:
-			assign_to.set_status(
-				doc.doctype, doc.name, todo=todo.name, assign_to=todo.allocated_to,
-				status="Closed", ignore_permissions=True,
-			)
+	# since lost a role.
+	_close(doc.name, [t for t in _open_todos(doc.name, notify.APPROVAL_PREFIX) if t.allocated_to not in wanted])
 	if new:
+		from frappe.desk.form import assign_to
+
 		assign_to.add({
 			"assign_to": new,
 			"doctype": doc.doctype,
@@ -174,6 +213,9 @@ def on_eco_update(doc, method=None):
 	requester on a final decision."""
 	before = doc.get_doc_before_save()
 	_sync_assignments(doc, before)
+	if before and before.state == "Approved" and (
+			doc.state != "Approved" or not eco_logic.stock_undecided(doc.get("affected_items"))):
+		close_stock_question(doc.name)
 	if (before.state if before else None) == doc.state:
 		return
 	if doc.state == "Approved":
