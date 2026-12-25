@@ -11,7 +11,7 @@ decisions are unit-tested in tests/test_sync_logic.py.
 import frappe
 from frappe import _
 
-from chatnext_plm.integration import item_files
+from chatnext_plm.integration import item_files, parent_boms
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.logic import revision_record, variants
 from chatnext_plm.logic.bom_types import key, takes_default
@@ -177,8 +177,7 @@ def sync_bom(name):
         _set_status(BOM, name, "Failed", "; ".join(result["errors"]))
         return result
     if result["action"] == "noop":
-        _set_status(BOM, name, "Synced")
-        return result
+        return _finish_bom(name, bom.erpnext_bom, result)
 
     frappe.flags[SYNC_FLAG] = True
     try:
@@ -193,6 +192,15 @@ def sync_bom(name):
     finally:
         frappe.flags[SYNC_FLAG] = False
     frappe.db.set_value(BOM, name, "erpnext_bom", doc.name, update_modified=False)
+    return _finish_bom(name, doc.name, result)
+
+
+def _finish_bom(name, erp_bom, result):
+    """Move the BOMs above to the new BOM. A refusal keeps the new BOM and is tried again."""
+    errors = parent_boms.replace(erp_bom)
+    if errors:
+        _set_status(BOM, name, "Failed", "; ".join(errors))
+        return dict(result, action="blocked", errors=errors)
     _set_status(BOM, name, "Synced")
     return result
 

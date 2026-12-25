@@ -1,0 +1,51 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""ERPNext BOMs that still use the replaced BOM of a sub-assembly.
+
+An ERPNext BOM keeps the sub-assembly BOM that was the default when it was made, and its exploded
+list with it. ERPNext's own "Replace BOM" log moves such lines and rebuilds the lists and costs.
+"""
+
+import frappe
+from frappe import _
+
+from chatnext_plm.logic.bom_types import key
+
+SAVEPOINT = "plm_replace_bom"
+
+
+def replaced_in_use(erp_bom):
+    """Older PLM-made BOMs of the same Item, type and plant that a submitted BOM still uses."""
+    current = frappe.db.get_value("BOM", erp_bom, ["item", "plm_bom", "is_default"], as_dict=True)
+    if not current or not current.is_default:
+        return []  # ERPNext only gives a line the default BOM
+    others = frappe.get_all("BOM", fields=["name", "plm_bom"], filters={
+        "item": current.item, "docstatus": 1, "plm_bom": ["is", "set"], "name": ["!=", erp_bom]})
+    mine = _key(current.plm_bom)
+    older = [other.name for other in others if _key(other.plm_bom) == mine]
+    if not older:
+        return []
+    return sorted(set(frappe.get_all(
+        "BOM Item", filters={"bom_no": ["in", older], "docstatus": 1, "parenttype": "BOM"}, pluck="bom_no")))
+
+
+def _key(plm_bom):
+    return key(frappe.db.get_value("PLM BOM", plm_bom, ["bom_type", "plant"], as_dict=True) or {})
+
+
+def replace(erp_bom):
+    """Queue ERPNext's replacement for each of them. Returns why ERPNext refused, if it did."""
+    errors = []
+    for old in replaced_in_use(erp_bom):
+        frappe.db.savepoint(SAVEPOINT)
+        try:
+            log = frappe.get_doc({"doctype": "BOM Update Log", "update_type": "Replace BOM",
+                                  "current_bom": old, "new_bom": erp_bom})
+            log.insert(ignore_permissions=True)
+            log.submit()
+        except frappe.ValidationError as error:
+            frappe.db.rollback(save_point=SAVEPOINT)  # gate: ok - rolls back to the savepoint only
+            errors.append(_("Other BOMs still use the replaced BOM {0}: {1}").format(
+                old, frappe.utils.strip_html(str(error))))
+    return errors

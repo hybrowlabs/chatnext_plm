@@ -79,6 +79,13 @@ def diff_conversions(lines, conversion):
 	return out
 
 
+def replaced_still_used(names):
+	"""Replaced BOMs of this part that other ERPNext BOMs still build from. A retry moves those."""
+	return [{"field": "bom_no", "expected": None, "actual": name,
+	         "note": f"other ERPNext BOMs still use the replaced {name}; retry the sync to move them"}
+	        for name in names]
+
+
 def _by_item(lines):
 	grouped = {}
 	for line in lines:

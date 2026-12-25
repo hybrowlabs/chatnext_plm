@@ -125,6 +125,16 @@ class TestBomDriftJob(FrappeTest):
                 module.unit_conversion = lambda uom, code, real=real: (real, "Kg")
                 self.assertEqual(self.check(), wanted)
 
+    def test_a_replaced_bom_that_others_still_use_is_reported(self):
+        self.frappe.tables[BOM].append(Row(name="BOM-P-0", state="Obsolete", bom_type="Manufacturing"))
+        self.frappe.tables["BOM"].append(
+            {"name": "BOM-P-000", "item": "P", "plm_bom": "BOM-P-0", "docstatus": 1, "creation": "2025-01-01"})
+        self.assertEqual(self.check(), "")
+        self.frappe.tables["BOM Item"].append(
+            {"parent": "BOM-TOP", "parenttype": "BOM", "item_code": "P", "bom_no": "BOM-P-000", "docstatus": 1})
+        self.assertIn("still use the replaced BOM-P-000", self.check())
+        self.assertEqual(self.plm["sync_status"], "Failed")
+
     def test_parts_and_units_shared_by_boms_are_looked_up_once(self):
         self.frappe.tables[BOM] = [Row(self.plm, name="BOM-P-A%d" % n) for n in range(5)]
         reads, get_value = [], self.frappe.db.get_value
