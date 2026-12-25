@@ -534,6 +534,38 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.doccontrol.card_documents_to_release": {
+   "post": {
+    "operationId": "chatnext_plm.api.doccontrol.card_documents_to_release",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "filters": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "How many documents wait for release, also those the list leaves out.",
+    "tags": [
+     "api.doccontrol"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.doccontrol.card_stale_checkouts": {
    "post": {
     "operationId": "chatnext_plm.api.doccontrol.card_stale_checkouts",
@@ -635,7 +667,7 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "Drafts with a checked-in version that nobody holds, longest untouched first.",
+    "summary": "Drafts with a checked-in version that nobody holds: the 100 longest untouched ones.",
     "tags": [
      "api.doccontrol"
     ]
@@ -762,7 +794,7 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "Every share with its part and whether the supplier has confirmed it.",
+    "summary": "Every share with its part and how far the supplier is with it.",
     "tags": [
      "api.doccontrol"
     ]
@@ -783,6 +815,44 @@
      }
     },
     "summary": "Current documents that no part revision links to, most recently changed first.",
+    "tags": [
+     "api.doccontrol"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.doccontrol.link_document": {
+   "post": {
+    "operationId": "chatnext_plm.api.doccontrol.link_document",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "document": {},
+         "item_revision": {},
+         "usage": {}
+        },
+        "required": [
+         "document",
+         "item_revision"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Link a document to a Draft revision, and nothing else on that revision.",
     "tags": [
      "api.doccontrol"
     ]
@@ -818,6 +888,39 @@
      }
     },
     "summary": "Release a Draft document; the controller checks permission, versions and check-out.",
+    "tags": [
+     "api.doccontrol"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.doccontrol.search_draft_parts": {
+   "post": {
+    "operationId": "chatnext_plm.api.doccontrol.search_draft_parts",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "chosen": {},
+         "text": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What a document can be linked to: Draft revisions, the last changed first.",
     "tags": [
      "api.doccontrol"
     ]
@@ -1901,6 +2004,18 @@
   "/api/method/chatnext_plm.api.manager.get_schedule": {
    "post": {
     "operationId": "chatnext_plm.api.manager.get_schedule",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "days": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "The return value is in `message`."
@@ -1912,7 +2027,7 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "Every change that is not cancelled.",
+    "summary": "Every open change, and those decided or effective in the last ``days`` days (0: all).",
     "tags": [
      "api.manager"
     ]

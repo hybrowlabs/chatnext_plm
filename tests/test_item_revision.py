@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """PLM Item Revision: schema, workflow consistency and controller behaviour."""
+import ast
 import datetime
 import importlib
 import json
@@ -352,6 +353,18 @@ class TestController(_ControllerCase):
         self.part("Released", "Products")._guard(released)
         with self.assertRaises(self.fr.Throw):  # filled in once, not changed
             self.part("Released", "Raw Material")._guard(self.part("Released", "Products"))
+
+    def test_a_manager_fills_nothing_in_before_or_after_the_release(self):
+        self.fr.get_roles = lambda *a: ["PLM Manager"]
+        for state in ("In Review", "Obsolete"):
+            with self.subTest(state=state), self.assertRaisesRegex(self.fr.Throw, "read-only"):
+                self.part(state, "Products")._guard(self.part(state, None))
+
+    def test_the_release_asks_for_the_item_group(self):
+        hooks = ast.parse((ROOT / "hooks.py").read_text())
+        guards = next(ast.literal_eval(node.value) for node in hooks.body
+                      if isinstance(node, ast.Assign) and node.targets[0].id == "plm_release_guards")
+        self.assertIn(self.mod.__name__ + ".release_guard", guards)
 
     def test_a_released_date_sent_back_as_text_is_not_an_edit(self):
         stored = datetime.datetime(2026, 12, 25, 9, 8, 12, 5000)

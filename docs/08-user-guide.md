@@ -214,7 +214,8 @@ you get a mail.
 **Return to Draft** sends the part back to the engineer. If its BOM is in review too, also press
 **Return BOM to Draft**. The engineer cannot edit the BOM until you do this.
 
-You cannot release a part that you created. Another PLM Manager must do it. This rule does not apply to BOMs.
+You cannot release a part that you created. Another PLM Manager must do it, and the page of the part
+says so. This rule does not apply to BOMs.
 
 #### Decide a change request
 
@@ -243,7 +244,8 @@ stock and the open Work Orders of the old part.
 
 Both pages can also show a Gantt chart or a calendar.
 
-To see Work Orders, you also need an ERPNext role that can read them, such as Manufacturing User.
+To see Work Orders, you also need an ERPNext role that can read them, such as Manufacturing User. Without
+it, **Orders on a replaced BOM** on your home shows a dash.
 
 ### PLM Document Controller
 
@@ -255,6 +257,13 @@ revision, and the documents that no part uses.
 1. Click a document under **To release** (`/plm/document-release/<name>`).
 2. Press **Open file** and check it. The page also says if suppliers can see the document.
 3. Press **Release** and confirm. Nobody can check out a released document.
+
+#### Link a document to a part
+
+1. Click a document under **Not linked to a part**.
+2. Choose the part under **Link to a draft part**. Only Draft revisions are listed, because other revisions are
+   read-only.
+3. Press **Link** and confirm.
 
 #### Share a part with a supplier
 
@@ -335,7 +344,7 @@ role too.
   5,000 rows, and says at which level it stops.
 - When a new revision and its BOM are released, the BOM of the replaced revision becomes Obsolete.
 - An obsolete BOM is no longer the default in ERPNext. The app deactivates it there when no open Work Order
-  uses it.
+  uses it, and checks this every day. A stopped order counts as open, because it can be resumed.
 
 ### Change orders
 
@@ -435,13 +444,23 @@ the record gets a mail.
 1. Find the record on **Sync** (`/plm/sync`) or on **Admin** (`/plm/admin`). It shows the reason. **PLM Sync Log**
    in the desk has every attempt.
 2. Correct the cause. If a part was released without an Item Group, a PLM Manager can still fill it in on the
-   desk form of the revision.
+   desk form of the revision. If a BOM line uses a unit that ERPNext cannot convert to the part's stock unit, add
+   the conversion to the ERPNext Item, in its UOMs table.
 3. Press **Retry**. The desk form of the record has **Retry Sync** for PLM Managers and PLM Administrators.
 
 A daily check compares PLM with ERPNext. It finds these differences:
 
 - for an Item: the name, description, group, unit, disabled mark, revision and state.
 - for a BOM: the quantity, unit, active mark, default mark, revision and lines.
+
+It also finds BOM lines whose unit had no conversion when the BOM was made, so that ERPNext counts the wrong stock
+quantity. To correct one, add the conversion to the ERPNext Item, cancel the ERPNext BOM and retry. ERPNext refuses the
+cancel if a submitted Work Order or another BOM uses it. In that case create the part's next revision, press
+**Copy previous BOM**, and release both.
+
+When a sub-assembly gets a new BOM, the ERPNext BOMs above it move to the new one, also if those assemblies have no
+new revision. Work Orders that are already open keep their materials. The check also finds ERPNext BOMs that still use
+a replaced BOM. Retry the sync of the sub-assembly's BOM to move them.
 
 A retry cannot change a submitted ERPNext BOM. A BOM with a difference stays **Failed** until you correct
 the marks in ERPNext. You can also cancel the ERPNext BOM and retry, which creates it again.

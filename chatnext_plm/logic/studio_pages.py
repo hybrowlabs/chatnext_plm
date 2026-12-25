@@ -218,8 +218,9 @@ def _document_table():
         "No document to show")
 
 
-def _card(title, source, value):
-    return dict(title=title, source=source, value=value)
+def _card(title, source, value, missing="0"):
+    """``missing`` is the JS expression to show when the loaded data has no value."""
+    return dict(title=title, source=source, value=value, missing=missing)
 
 
 def _confirm(title, message, label, run):
@@ -312,7 +313,10 @@ DISPOSE = [
 
 def _planner_tables():
     changes = _table(
-        "planner", "Changes hitting stock or production", "planner.data?.changes",
+        "planner", "Changes hitting stock or production"
+        "{{ planner.data?.changes_total > planner.data?.changes?.length ? ', the first ' "
+        "+ planner.data.changes.length + ' of ' + planner.data.changes_total : '' }}",
+        "planner.data?.changes",
         [("Change", "14rem", [_cell("link", "{{ dataItem.eco }} {{ dataItem.title }}",
                                     _page_url("impact", "dataItem.eco"))]),
          ("Part", "8rem", [_cell("text", "{{ dataItem.item_code }}")]),
@@ -328,7 +332,7 @@ def _planner_tables():
 SHARED_PART = "parts.data?.find((p) => p.name === route.params.name)"
 ACKNOWLEDGE = _call("supplier.acknowledge", "{share: %s.share}" % SHARED_PART, "Confirmed",
                     ("parts",))
-DOC_DATA = ("stale", "documents", "outdated", "unlinked")
+DOC_DATA = ("stale", "waiting", "documents", "outdated", "unlinked")
 
 
 def _release_lock(reload):
@@ -350,16 +354,29 @@ RELEASE_DOCUMENT = _confirm(
     "'Release document'", "'Release ' + subject.data.title + '?'", "'Release'",
     "call('%sdoccontrol.release', {document: route.params.name})"
     ".then(() => window.location.assign('/%s/doccontrol'))" % (API, APP))
+NO_FILE_WARNING = (" + (%s ? '' : ' The supplier gets no file yet: this revision has no released "
+                   "document that suppliers may see.')")
+LINK_DOCUMENT = (
+    "if (!item_revision.value) { toast.error('Choose a part') } else { %s }" % _confirm(
+        "'Link document'", "'Link ' + subject.data.title + ' to ' + item_revision.value + '?'",
+        "'Link'",
+        "call('%sdoccontrol.link_document', "
+        "{document: route.params.name, item_revision: item_revision.value})"
+        ".then(() => { toast.success('Linked'); item_revision.value = ''; subject.reload() })"
+        % API))
 SHARE_CURRENT = _confirm(
     "'Share revision'",
-    "'Share ' + dataItem.current_revision + ' with ' + dataItem.user + '?'", "'Share'",
+    "'Share ' + dataItem.part_number + ' rev ' + dataItem.current + ' with ' + dataItem.supplier + "
+    "' (' + dataItem.user + ')?'" + NO_FILE_WARNING % "dataItem.has_file", "'Share'",
     "call('%sdoccontrol.share', {item_revision: dataItem.current_revision, user: dataItem.user})"
     ".then(() => { toast.success('Shared')%s })"
     % (API, _refresh(DOC_DATA)))
 SHARE_PART = (
     "if (!item_revision.value || !supplier.value) "
     "{ toast.error('Choose a part and a supplier') } else { %s }" % _confirm(
-        "'Share this revision'", "'Share this revision with ' + supplier.value + '?'", "'Share'",
+        "'Share this revision'", "'Share this revision with ' + supplier.value + '?'"
+        + NO_FILE_WARNING % ("(preview.data?.item_revision !== item_revision.value"  # not loaded yet
+                             " || preview.data.has_file)"), "'Share'",
         "call('%sdoccontrol.share', "
         "{item_revision: item_revision.value, user: supplier.value, notes: notes.value})"
         ".then(() => { toast.success('Shared'); supplier.value = ''; notes.value = ''; "
@@ -436,7 +453,8 @@ def _supplier_table():
 
 def _doccontrol_tables():
     to_release = _table(
-        "documents", "To release", "documents.data",
+        "documents", "To release{{ waiting.data?.value > documents.data?.length ? ', the first ' "
+        "+ documents.data.length + ' of ' + waiting.data.value : '' }}", "documents.data",
         [("Document", "18rem", [_cell("link", "{{ dataItem.title }}, version {{ dataItem.version }}",
                                       OPEN_DOCUMENT_RELEASE)]),
          ("Part", "12rem", [_cell("text", "{{ dataItem.part }}")]),
@@ -447,15 +465,15 @@ def _doccontrol_tables():
         "outdated", "Suppliers holding an older revision", "outdated.data",
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} · {{ dataItem.title }}",
                                   _open_part("current_revision"))]),
-         ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")]),
-         ("Has", "8rem", [_cell("text", "rev {{ dataItem.shared_revision }}")]),
-         ("Action", "11rem", [_cell("link", "Share rev {{ dataItem.current_revision }}",
+         ("Supplier", "14rem", [_cell("text", "{{ dataItem.supplier }}")]),
+         ("Has", "8rem", [_cell("text", "rev {{ dataItem.has }}")]),
+         ("Action", "11rem", [_cell("link", "Share rev {{ dataItem.current }}",
                                     SHARE_CURRENT)])],
         "Every supplier has the current revision")
     unlinked = _table(
         "unlinked", "Not linked to a part", "unlinked.data",
         [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
-                                      _go("plm-document", "name"))]),
+                                      OPEN_DOCUMENT_RELEASE)]),
          ("Type", "8rem", [_cell("text", "{{ dataItem.doc_type }}")]),
          ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])],
         "Every current document is linked to a part")
@@ -527,13 +545,14 @@ SPECS = {
         lists=_engineer_tables()[0], aside=_engineer_tables()[1]),
     "doccontrol": dict(
         resources={"stale": ("doccontrol.card_stale_checkouts", None),
+                   "waiting": ("doccontrol.card_documents_to_release", None),
                    "documents": ("doccontrol.get_documents_to_release", None),
                    "outdated": ("doccontrol.get_outdated_shares", None),
                    "unlinked": ("doccontrol.get_unlinked_documents", None)},
         actions=[("Check and release", OPEN_FIRST_DOCUMENT, "documents.data?.length"),
                  _new("New document", "plm-document"),
                  ("Share a part", OPEN_SHARE)],
-        cards=[_card("To release", "documents", "documents.data?.length"),
+        cards=[_card("To release", "waiting", "waiting.data?.value"),
                _card("To re-share", "outdated", "outdated.data?.length"),
                _card("Stale check-outs", "stale", "stale.data?.value")],
         lists=_doccontrol_tables()),
@@ -541,7 +560,8 @@ SPECS = {
         resources={"planner": ("planner.get_planner_home", None)},
         actions=[],
         cards=[_card("Need a decision", "planner", "planner.data?.needs_decision"),
-               _card("Orders on a replaced BOM", "planner", "planner.data?.on_old_bom"),
+               _card("Orders on a replaced BOM", "planner", "planner.data?.on_old_bom",
+                     missing="'–'"),  # this planner may not read Work Orders
                _card("Due in seven days", "planner", "planner.data?.due_this_week")],
         lists=_planner_tables()),
     "quality": dict(
@@ -779,6 +799,12 @@ def _recent_syncs():
         "Nothing has been sent to ERPNext yet")
 
 
+#: How far back the schedule goes, as (label, days); 0 is no limit. The first is the default.
+SCHEDULE_PERIODS = (("Open, and done in the last 90 days", "90"),
+                    ("Open, and done in the last year", "365"),
+                    ("All except cancelled", "0"))
+
+
 # The PLM manager's further screens: heading, resources, variables and lists.
 MANAGER_SCREENS = {
     "stuck": dict(
@@ -800,9 +826,9 @@ MANAGER_SCREENS = {
                         extra=("reassign",))]),
     "schedule": dict(
         heading="Schedule",
-        resources={"schedule": ("manager.get_schedule", None)},
+        resources={"schedule": ("manager.get_schedule", {"days": "{{ days }}"})},
         lists=[],
-        variables=[("view", "String", "Table")],
+        variables=[("view", "String", "Table"), ("days", "String", SCHEDULE_PERIODS[0][1])],
         schedule=True),
     "sync": dict(
         heading="ERPNext sync",
@@ -1726,7 +1752,9 @@ class _Page:
         model = self.model("part.data?.documents || []")
         main = [head, model, self.tabs("tab", PART_TABS), *sections]
         next_up = self.alert("Next step. {{ part.data?.next_step }}", "amber", "part.data?.next_step")
-        side = [next_up, self.part_moves(), self.listing(_part_history())]
+        own = self.alert("You created this part. Another PLM Manager has to release it.", None,
+                         "part.data?.own_release")
+        side = [next_up, own, self.part_moves(), self.listing(_part_history())]
         return [failed, self.bom_left_behind(), self.split(main, side)]
 
     def bom_left_behind(self):
@@ -1863,13 +1891,20 @@ class _Page:
         failed = self.load_error(
             "subject", "Could not load this document. It may not exist, or you may not see it.")
         head = self.box([
-            fact("{{ subject.data?.title }}, version {{ subject.data?.version }}",
+            fact("{{ subject.data?.title }}{{ subject.data?.version "
+                 "? ', version ' + subject.data.version : '' }}",
                  "subject.data", "text-lg", INK),
             self.block("Badge", {"label": "{{ subject.data?.state }}", "variant": "subtle",
                                  "theme": _state_theme("subject.data?.state")}),
         ], direction="row", alignItems="center", flexWrap="wrap",
             extra={"visibilityCondition": "subject.data"})
         part = fact("{{ subject.data?.part }}", "subject.data?.part")
+        link = self.box([
+            self.part_picker("Link to a draft part", "No draft part matches"),
+            self.box([self.button("Link", "outline", LINK_DOCUMENT)], direction="row"),
+        ], maxWidth="576px", extra={"visibilityCondition": (
+            "subject.data && !subject.data.part && subject.data.state !== 'Obsolete'")})
+        no_file = fact("No file is checked in yet.", "subject.data && !subject.data.file")
         file = self.box([
             fact("{{ subject.data?.file_name }}", "subject.data", "text-base", INK),
             fact("{{ Math.ceil((subject.data?.size_bytes || 0) / 1024) }} KB, checked in by "
@@ -1883,19 +1918,24 @@ class _Page:
                            "file: subject.data.file}] : []")
         seen = fact("Visible to suppliers: {{ subject.data?.external_visible ? 'Yes' : 'No' }}",
                     "subject.data")
-        return [failed, head, part, file, model, seen]
+        return [failed, head, part, link, no_file, file, model, seen]
 
-    def share_body(self):
+    def part_picker(self, label, nothing):
+        """Chooses ``item_revision`` from ``parts``, which the server searches by ``search``."""
         # The server searches, so the picker must not filter its answer again.
-        part = self.field("Combobox", "item_revision", label="Released part", trigger="button",
+        part = self.field("Combobox", "item_revision", label=label, trigger="button",
                           placeholder="Search by part number or title", filterable=False,
                           query="{{ search }}", options="{{ parts.data || [] }}",
-                          emptyText="No released part matches")
+                          emptyText=nothing)
         # Choosing a part puts its label in the search box, where it would find nothing else.
         part["componentEvents"] = {"update:query": {
             "action": "Run Script", "event": "update:query",
             "script": "search.value = parts.data?.some((p) => p.label === eventArgs[0]) "
                       "? '' : eventArgs[0]"}}
+        return part
+
+    def share_body(self):
+        part = self.part_picker("Released part", "No released part matches")
         form = self.box([
             part,
             self.field("Select", "supplier", label="Supplier user",
@@ -2046,7 +2086,8 @@ class _Page:
             parts = self.box(parts, gap="2px", alignItems="flex-start", minWidth="0px")
             return self.block("ListCell", children=[parts],
                               mobileStyles={"flex": "0 0 100%", "width": "100%"})
-        if named or cells[0][0] != "badge":  # the header is hidden on phones
+        # The header is hidden on phones. A badge or an action explains itself there.
+        if named or (cells[0][0] != "badge" and label != "Action"):
             parts.insert(0, self.text(label, "text-sm", FAINT, styles={"display": "none"},
                                       mobileStyles={"display": "block"}))
             shown = _has_content(cells)
@@ -2149,7 +2190,7 @@ class _Page:
     def count_strip(self, cards):
         cells = []
         for i, card in enumerate(cards):
-            value = self.text("{{ %s ?? 0 }}" % card["value"], "text-xl",
+            value = self.text("{{ %s ?? %s }}" % (card["value"], card["missing"]), "text-xl",
                               styles={"fontWeight": "600"},
                               visibilityCondition="%s.fetched" % card["source"])
             cells.append(self.box(
@@ -2329,14 +2370,17 @@ def _request_record():
 def _document_release_record():
     page = _Page()
     release = page.button("Release", "solid", RELEASE_DOCUMENT,
-                          visibilityCondition="subject.data?.state === 'Draft'")
-    blocks = page.shell("doccontrol", "Release document",
+                          visibilityCondition="subject.data?.state === 'Draft' "
+                                              "&& subject.data?.version > 0")
+    blocks = page.shell("doccontrol", "Document",
                         page.document_release_body(), [release],
-                        title=page.crumbs(("'Documents'", "'/doccontrol'"), ("'Release document'", "route.path")))
+                        title=page.crumbs(("'Documents'", "'/doccontrol'"), ("'Document'", "route.path")))
     return _record(
         "Document release", "plm-document-release", "/document-release/:name", blocks,
-        {"subject": ("doccontrol.get_release_document", {"document": "{{ route.params.name }}"})},
-        [])
+        {"subject": ("doccontrol.get_release_document", {"document": "{{ route.params.name }}"}),
+         "parts": ("doccontrol.search_draft_parts",
+                   {"text": "{{ search }}", "chosen": "{{ item_revision }}"})},
+        [(name, "String", "") for name in ("item_revision", "search")])
 
 
 def _share_record():
@@ -2376,11 +2420,12 @@ def _shares_record():
         "shares", "All shares", "shares.data",
         [("Part", "16rem", [_cell("link", "{{ dataItem.part_number }} rev {{ dataItem.revision }}",
                                   _go("plm-supplier-share", "name"))]),
-         ("Supplier", "14rem", [_cell("text", "{{ dataItem.user }}")]),
+         ("Supplier", "14rem", [_cell("text", "{{ dataItem.supplier }}")]),
          ("Shared", "8rem", [_cell("text", "{{ dataItem.shared }}")]),
          ("State", "9rem", [_cell("badge",
-                                  "{{ dataItem.acknowledged ? 'Confirmed' : 'Not confirmed' }}",
-                                  "{{ dataItem.acknowledged ? 'green' : 'amber' }}")])],
+                                  "{{ dataItem.status }}",
+                                  "{{ dataItem.status === 'Confirmed' ? 'green' : "
+                                  "dataItem.status === 'Not confirmed' ? 'amber' : 'gray' }}")])],
         "No part is shared with a supplier")
     blocks = page.shell("shares", "Shares", [page.listing(table)],
                         [page.button("Share a part", "solid", OPEN_SHARE)])
@@ -2587,9 +2632,13 @@ def _manager_record(key, spec):
     page = _Page()
     body = [page.listing(item) for item in spec["lists"]]
     if spec.get("schedule"):
+        body.append(page.box(
+            [page.field("Select", "days", label="Show",
+                        options=[{"label": label, "value": days}
+                                 for label, days in SCHEDULE_PERIODS])], maxWidth="320px"))
         body.extend(page.changes_by_date(
             "schedule", "change", "Decision or effective",
-            ("No change order yet", "Change orders show here with their dates.")))
+            ("No change order to show", "Change orders show here with their dates.")))
     crumbs = page.crumbs(("'Today'", "'/manager'"), ("'%s'" % spec["heading"], "route.path"))
     blocks = page.shell(key, spec["heading"], body, title=crumbs)
     return _record(spec["heading"].replace("ERPNext ", ""), "plm-" + key, "/" + key, blocks,

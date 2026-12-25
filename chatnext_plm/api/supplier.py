@@ -160,7 +160,7 @@ def download(document):
     frappe.local.response.type = "download"
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def acknowledge(share):
     require_roles(*ROLES)
     require_names(share)

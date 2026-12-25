@@ -17,7 +17,7 @@ DocType names follow docs/02-data-model.md: `PLM Item Revision`, `PLM BOM`, `PLM
 |---|---|---|---|
 | PLM Item Revision (released) | Item | PLM → ERP | Creates the Item on first release; later revisions update allowed fields on the same Item (see 3). |
 | PLM BOM (released) | BOM | PLM → ERP | Creates a new submitted ERPNext BOM per released PLM BOM; the older ERP BOM of the same type and plant is deactivated (`is_active=0`). Only a Manufacturing (or untyped) BOM without a plant is set `is_default=1`; hooks on ERPNext BOM stop any other from becoming the default, including when ERPNext would pick it because the item has none. An ECO row releases one BOM, the Manufacturing one if there is one; the revision's Engineering BOM stays Draft until it is released from the BOM itself. |
-| PLM BOM line | BOM Item | PLM → ERP | item_code resolved via the line's linked Item; qty and uom copied; `sequence` sets the row order (`idx`), unnumbered lines last. Reference designator, phantom, find number, notes, scrap % and the line id are kept in read-only `plm_*` fields. BOM Item has no scrap field, so ERPNext quantities include scrap only when PLM Settings `scrap_sync_mode` is Adjust Qty (default Reference Only), rounding a whole quantity up for units that take no fractions (4 Nos with 10% scrap becomes 5); it applies to BOMs synced from then on. |
+| PLM BOM line | BOM Item | PLM → ERP | item_code resolved via the line's linked Item; qty and uom copied, with ERPNext's conversion factor to the Item's stock unit (without one the sync is Failed, since ERPNext would take 1); `sequence` sets the row order (`idx`), unnumbered lines last. Reference designator, phantom, find number, notes, scrap % and the line id are kept in read-only `plm_*` fields. BOM Item has no scrap field, so ERPNext quantities include scrap only when PLM Settings `scrap_sync_mode` is Adjust Qty (default Reference Only), rounding a whole quantity up for units that take no fractions (4 Nos with 10% scrap becomes 5); it applies to BOMs synced from then on. |
 | PLM Document | File (attachment) | PLM → ERP | Files of the Released documents linked to the Released revision are attached to the Item (after a part syncs, and when a linked document is released or made obsolete); PLM keeps the master copy. Anyone who can read the Item can read them. Upgrading attaches them to parts synced earlier (patch `attach_released_documents`). |
 | PLM ECO | none (PLM-only) | n/a | ECO drives the release; ERPNext only sees its result. |
 | Work Order | read-only reference | ERP → PLM | PLM shows "where used in open Work Orders" for impact analysis (see 5). |
@@ -42,10 +42,11 @@ All are read-only in the ERPNext form to prevent drift; edits go through PLM.
 
 1. When a PLM BOM is released, build the ERPNext BOM payload from its lines (resolve every component to an ERPNext Item; fail the whole sync if any is unresolved, with the list).
 2. Create and submit the ERPNext BOM linked to the parent Item.
-3. Deactivate the previous PLM-created BOM for the same Item unless open Work Orders reference it (those finish on the old BOM; ERPNext keeps it submitted, only the default flag moves).
+3. Deactivate the previous PLM-created BOM for the same Item unless open Work Orders reference it (those finish on the old BOM; ERPNext keeps it submitted, only the default flag moves). A daily job deactivates it once no open Work Order uses it. A stopped order counts as open here, because it can be resumed.
 4. Write the new BOM name back to `PLM BOM.erpnext_bom` and set `sync_status`.
-   Making a PLM BOM obsolete by hand clears the default flag of its ERPNext BOM and deactivates it; while open Work Orders use it, it stays active and `sync_status` is `Failed` until the retry succeeds.
+   Making a PLM BOM obsolete by hand clears the default flag of its ERPNext BOM and deactivates it; while open Work Orders use it, it stays active and `sync_status` is `Failed` until a retry or the daily job succeeds.
 5. Multi-level: a released ECO with several BOMs syncs children before parents so every sub-assembly BOM exists first.
+   An ERPNext BOM keeps the sub-assembly BOM it was made with. So when a sub-assembly gets a new BOM, the sync submits ERPNext's own BOM Update Log ("Replace BOM") for each older PLM-made BOM of the same type that a submitted BOM still uses. All parents then build from the new BOM; open Work Orders keep their materials. If ERPNext refuses the replacement, the new BOM stays and `sync_status` is `Failed` with the reason.
    A BOM released before its item revision has no Item to belong to, so its sync fails; releasing the revision queues it again.
 6. Operations/routing, scrap items and alternative items are not part of a PLM BOM; complete them in ERPNext if needed.
 
@@ -79,7 +80,7 @@ All are declared in `chatnext_plm/hooks.py`.
 | `chatnext_plm_on_eco_release` hook | Queue the sync for everything an ECO releases. Other apps may add their own handlers. |
 | `plm_sync_handlers` hook | The function that syncs each PLM DocType. |
 | `frappe.enqueue` (`enqueue_after_commit`) | Run the sync after commit, so a failed sync never rolls back a release. |
-| `scheduler_events` | Hourly: retry `Failed`/`Queued` syncs with back-off, up to 5 attempts. A release or retirement starts the count again. Daily: compare the linked Items and BOMs with the PLM source and flag drift. A drifted BOM is not retried automatically, because a submitted BOM cannot be rewritten. |
+| `scheduler_events` | Hourly: retry `Failed`/`Queued` syncs with back-off, up to 5 attempts. A release or retirement starts the count again. Daily: compare the linked Items and BOMs with the PLM source and flag drift, and flag a BOM line that ERPNext counted one for one for want of a unit conversion, and a replaced BOM that other BOMs still use. A drifted BOM is not retried automatically, because a submitted BOM cannot be rewritten. |
 | `fixtures` | Ship the roles, the `plm_*` Custom Fields and the workflows. |
 | `after_install` / `before_uninstall` | Create the custom fields; on uninstall, remove only those and leave ERPNext records intact. |
 

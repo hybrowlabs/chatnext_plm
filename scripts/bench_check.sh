@@ -1,9 +1,9 @@
 #!/bin/sh
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
-# The real-site check: install, migrate twice, demo data, sync, CAD preview, a browser
-# check of the persona pages, the CAD viewer and a 50 MB download, three persona flows
-# (approve, release, supplier view), uninstall.
+# The real-site check: install, migrate twice, demo data, linking a document as a document
+# controller, sync, CAD preview, a browser check of the persona pages, the CAD viewer and a
+# 50 MB download, three persona flows (approve, release, supplier view), uninstall.
 # Run from a bench directory that has erpnext and the chatnext_plm commit to test
 # in apps/, with MariaDB and Redis running. It makes a new site and drops it.
 #   DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/bench_check.sh
@@ -72,8 +72,12 @@ site execute chatnext_plm.demo.synthetic.generate_demo_data
 site execute chatnext_plm.demo.synthetic.generate_demo_data
 site execute chatnext_plm.bench_check.records
 site execute chatnext_plm.bench_check.release
+site execute chatnext_plm.bench_check.controller_link
 bench worker --queue default --burst
 site execute chatnext_plm.bench_check.synced
+site execute chatnext_plm.bench_check.replace_sub_assembly
+bench worker --queue default --burst
+site execute chatnext_plm.bench_check.sub_assembly_replaced
 site execute chatnext_plm.bench_check.cad_preview
 NOTE=" (browser check skipped)"
 if [ "${BROWSER_CHECKS:-}" = 1 ]; then

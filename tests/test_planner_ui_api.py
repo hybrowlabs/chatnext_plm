@@ -42,6 +42,18 @@ class TestPlannerScreens(FrappeTest):
                          [("L1", "Thicker plate", 1), ("L2", "Thicker plate", 0)])
         self.assertEqual(home["changes"][0]["uom"], "Nos")
 
+    def test_home_draws_a_limited_number_of_lines_and_counts_all(self):
+        self.api.LINES_SHOWN = 2
+        tables = self.frappe.tables
+        tables["PLM ECO"].insert(0, {"name": "E0", "title": "Decided", "state": "Approved"})
+        tables["PLM ECO Item"].insert(0, dict(
+            tables["PLM ECO Item"][0], name="L0", parent="E0", disposition_of_stock="Scrap"))
+        tables["PLM ECO Item"].append(dict(tables["PLM ECO Item"][1], name="L3", parent="E2"))
+        home = self.api.get_planner_home()
+        # The decided change was changed last, and still does not push out an undecided one.
+        self.assertEqual([c["row"] for c in home["changes"]], ["L1", "L2"])
+        self.assertEqual((home["changes_total"], home["needs_decision"]), (4, 2))
+
     def test_impact_lists_stock_and_work_orders_with_quantities(self):
         impact = self.api.get_impact("E1")
         first = impact["items"][0]

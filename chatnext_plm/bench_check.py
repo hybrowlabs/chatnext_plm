@@ -123,13 +123,18 @@ def release():
     """Release a part and its BOM as a user would; the sync jobs go to the queue."""
     _throwaway_only()
     part, assembly = _release_part(_part("Gate component")), _release_part(_part("Gate assembly"))
-    bom = frappe.get_doc({"doctype": "PLM BOM", "item_revision": assembly.name, "lines": [
-        {"component_type": "PLM Item Revision", "component": part.name, "qty": 3,
+    _release_bom(assembly.name, part.name)
+    frappe.db.commit()
+
+
+def _release_bom(revision, component):
+    bom = frappe.get_doc({"doctype": "PLM BOM", "item_revision": revision, "lines": [
+        {"component_type": "PLM Item Revision", "component": component, "qty": 3,
          "uom": "Nos"}]}).insert()
     for state in ("In Review", "Released"):
         bom.state = state
         bom.save()
-    frappe.db.commit()
+    return bom.name
 
 
 def _named(doctype, **filters):
@@ -160,7 +165,7 @@ def _synced_bom(records, wait):
 def synced():
     """Check what the queued sync made in ERPNext, then that a repeat changes nothing."""
     _throwaway_only()
-    from chatnext_plm.integration import triggers
+    from chatnext_plm.integration import service, triggers
 
     part = _named("PLM Item Revision", title="Gate component")
     assembly = _named("PLM Item Revision", title="Gate assembly")
@@ -170,9 +175,47 @@ def synced():
     line, = frappe.get_all("BOM Item", filters={"parent": created}, fields=["item_code", "qty"])
     item = frappe.db.get_value("PLM Item Revision", part, "erpnext_item")
     _expect((line.item_code, line.qty) == (item, 3), "Wrong BOM line: %s" % line)
+    _expect(service.unit_conversion("Kg", item) == (None, "Nos"), "Kg converts to Nos without a rule")
     triggers.run_release_batch(items=[part, assembly], boms=[bom])
     frappe.db.commit()
     _expect(_synced_bom(records, wait=0) == created, "A repeated sync replaced the ERPNext BOM")
+
+
+def replace_sub_assembly():
+    """Build a top assembly in ERPNext, then release its sub-assembly's next revision."""
+    _throwaway_only()
+    from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+    from chatnext_plm.integration import triggers
+
+    old_part, new_part, sub, top = [
+        _release_part(_part("Gate " + title)).name
+        for title in ("old screw", "new screw", "sub-assembly", "top assembly")]
+    boms = [_release_bom(sub, old_part), _release_bom(top, sub)]
+    triggers.run_release_batch(items=[old_part, new_part, sub, top], boms=boms)
+    _expect(_exploded_parts() == [frappe.db.get_value("PLM Item Revision", old_part, "erpnext_item")],
+            "The top assembly does not start with the old screw")
+    revised = _release_part(frappe.get_doc("PLM Item Revision", new_revision(sub)))
+    _release_bom(revised.name, new_part)
+    frappe.db.commit()
+
+
+def _exploded_parts():
+    """What a Work Order for all levels of the top assembly asks for."""
+    top = _named("PLM Item Revision", title="Gate top assembly")
+    bom = frappe.db.get_value("PLM BOM", {"item_revision": top}, "erpnext_bom")
+    _expect(bom, "The top assembly has no ERPNext BOM")
+    return frappe.get_all("BOM Explosion Item", filters={"parent": bom}, pluck="item_code")
+
+
+def sub_assembly_replaced():
+    """The queued jobs moved the top assembly to the sub-assembly's new BOM."""
+    _throwaway_only()
+    new_part = _named("PLM Item Revision", title="Gate new screw")
+    wanted, end = [frappe.db.get_value("PLM Item Revision", new_part, "erpnext_item")], time.monotonic() + 60
+    while _exploded_parts() != wanted and time.monotonic() < end:
+        time.sleep(2)
+        frappe.db.rollback()  # a new snapshot, to see what a running worker committed
+    _expect(_exploded_parts() == wanted, "ERPNext still builds the top assembly from %s" % _exploded_parts())
 
 
 def _check_in_model(title, content, file_name="gate.stl"):
@@ -193,6 +236,39 @@ def cad_preview():
     preview = get_preview(_check_in_model("Gate model", STL).name)
     _expect(preview["summary"]["format"] == "STL" and preview.get("model"),
             "No STL model in the preview")
+    frappe.db.commit()
+
+
+CONTROLLER = "gate-link@example.com"
+
+
+def controller_link():
+    """A document controller links a document to a Draft part, which the role may only read."""
+    _throwaway_only()
+    from chatnext_plm.api.doccontrol import link_document
+
+    document = frappe.get_doc({"doctype": "PLM Document", "title": "Gate linked document",
+                               "doc_type": "Drawing"}).insert().name
+    draft = _part("Gate linked part").name
+    released = _release_part(_part("Gate linked released part")).name
+    frappe.get_doc({"doctype": "User", "email": CONTROLLER, "first_name": "Gate link",
+                    "send_welcome_email": 0, "roles": [{"role": "PLM Document Controller"}]}).insert()
+    frappe.set_user(CONTROLLER)
+    try:
+        _expect(not frappe.has_permission("PLM Item Revision", "write", draft),
+                "The document controller may write parts, so this check proves nothing")
+        link_document(document, draft)
+        try:
+            link_document(document, released)
+        except frappe.ValidationError:
+            pass
+        else:
+            _expect(False, "A document was linked to a Released part")
+    finally:
+        frappe.set_user("Administrator")
+    links = frappe.get_all("PLM Document Link", filters={
+        "parenttype": "PLM Item Revision", "document": document}, pluck="parent")
+    _expect(links == [draft], "The document is linked to %s, not to %s" % (links, draft))
     frappe.db.commit()
 
 
