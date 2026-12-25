@@ -17,6 +17,7 @@ class TestBomDriftJob(FrappeTest):
         self.frappe.db.get_single_value = lambda doctype, field: self.settings.get(field)
 
         self.plm = Row(name="BOM-P-A", item_revision="P-A", bom_type="Manufacturing", quantity=2,
+                       creation="2025-12-31",
                        state="Released", sync_status="Synced", erpnext_bom="BOM-P-001",
                        lines=[{"component": "C-A", "qty": 3, "uom": "Nos", "scrap_percent": 10,
                                "reference_designator": "R1", "is_phantom": 0, "sequence": 10}])
@@ -109,19 +110,21 @@ class TestBomDriftJob(FrappeTest):
 
     def test_a_line_counted_one_for_one_without_a_conversion_is_reported(self):
         module = self.load("integration.bom_drift")
-        for uom, used, real, adopted, wanted in [
-                ("Nos", 1.0, None, 0, "Drift: C: ERPNext counts 1 Nos as 1 Kg, but it has no conversion"),
-                ("Nos", 1.0, 0.5, 0, "Drift: C: ERPNext counts 1 Nos as 1 Kg, but it is 0.5"),
-                ("Nos", 1.0, 1.0, 0, ""),
-                ("Nos", 12.0, 10.0, 0, ""),  # changed on the Item since
-                ("Nos", 1.0, None, 1, ""),
-                (None, 1.0, None, 0, "")]:
-            with self.subTest(uom=uom, used=used, real=real, adopted=adopted):
+        # PLM also makes BOMs for an adopted part, for example of a second type.
+        self.frappe.tables["PLM Item Revision"][0]["adopted"] = 1
+        for uom, used, real, made, wanted in [
+                ("Nos", 1.0, None, "2026-01-01", "Drift: C: ERPNext counts 1 Nos as 1 Kg, but it has no conversion"),
+                ("Nos", 1.0, 0.5, "2026-01-01", "Drift: C: ERPNext counts 1 Nos as 1 Kg, but it is 0.5"),
+                ("Nos", 1.0, 1.0, "2026-01-01", ""),
+                ("Nos", 12.0, 10.0, "2026-01-01", ""),  # changed on the Item since
+                ("Nos", 1.0, None, "2025-12-30", ""),  # adopted: older than its PLM BOM
+                (None, 1.0, None, "2026-01-01", "")]:
+            with self.subTest(uom=uom, used=used, real=real, made=made):
                 self.logs.clear()
                 self.plm["sync_status"] = "Synced"
                 self.plm["lines"][0]["uom"] = self.line["uom"] = uom
                 self.line["conversion_factor"] = used
-                self.frappe.tables["PLM Item Revision"][0]["adopted"] = adopted
+                self.erp["creation"] = made
                 module.unit_conversion = lambda uom, code, real=real: (real, "Kg")
                 self.assertEqual(self.check(), wanted)
 

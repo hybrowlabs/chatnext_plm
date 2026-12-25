@@ -48,7 +48,8 @@ def find():
         if any(d["field"] in flags for d in diffs) and not _is_latest(row.erpnext_bom):
             # A later BOM took over the flags.
             diffs = [d for d in diffs if d["field"] not in flags]
-        if not rev.get("adopted"):
+        # A BOM older than its PLM BOM was adopted, so its factor was somebody's choice.
+        if str(actual["creation"]) >= str(bom.creation):
             diffs += drift.diff_conversions(actual["items"], conversion)
         diffs += drift.replaced_still_used(parent_boms.replaced_in_use(row.erpnext_bom))
         if diffs:
@@ -57,7 +58,7 @@ def find():
 
 def _erp_bom(name):
     header = frappe.db.get_value(
-        "BOM", name, [*drift.BOM_FIELDS, *drift.BOM_FLAGS, "docstatus"], as_dict=True)
+        "BOM", name, [*drift.BOM_FIELDS, *drift.BOM_FLAGS, "docstatus", "creation"], as_dict=True)
     if not header or header.docstatus != 1:
         return None
     header["items"] = frappe.get_all(
