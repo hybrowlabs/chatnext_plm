@@ -75,6 +75,9 @@ site execute chatnext_plm.bench_check.records
 site execute chatnext_plm.bench_check.release
 bench worker --queue default --burst
 site execute chatnext_plm.bench_check.synced
+site execute chatnext_plm.bench_check.replace_sub_assembly
+bench worker --queue default --burst
+site execute chatnext_plm.bench_check.sub_assembly_replaced
 site execute chatnext_plm.bench_check.cad_preview
 NOTE=" (browser check skipped)"
 if [ "${BROWSER_CHECKS:-}" = 1 ]; then
