@@ -2286,9 +2286,9 @@ def _review_record():
 
 def _request_record():
     page = _Page()
-    blocks = page.shell("manager", "Change request",
+    blocks = page.shell("plm-eco", "Change request",
                         page.request_body(), page.request_actions(),
-                        title=page.crumbs(("'Today'", "'/manager'"), ("'Change request'", "route.path")))
+                        title=page.crumbs(("'Changes'", "'/changes'"), ("'Change request'", "route.path")))
     return _record(
         "Request", "plm-request", "/request/:name", blocks,
         {"request": ("manager.get_request", {"name": "{{ route.params.name }}"})},
