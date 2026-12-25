@@ -2152,7 +2152,7 @@
                "componentProps": {
                 "dismissible": false,
                 "theme": "red",
-                "title": "Could not load this list"
+                "title": "{{ levels.error?.exc_type === 'ValidationError' && levels.error.messages?.[0] || 'Could not load this list' }}"
                },
                "componentSlots": {
                 "actions": {
@@ -2171,7 +2171,8 @@
                     "label": "Try again",
                     "size": "md",
                     "variant": "outline"
-                   }
+                   },
+                   "visibilityCondition": "levels.error?.exc_type !== 'ValidationError'"
                   }
                  ],
                  "slotName": "actions"
@@ -2261,7 +2262,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:27.847232",
+ "modified": "2027-02-28 00:00:28.067971",
  "name": "bom_editor",
  "page_name": "plm-bom-editor",
  "page_title": "BOM editor",
