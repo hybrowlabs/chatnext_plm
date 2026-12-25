@@ -151,7 +151,11 @@ def _check_items():
 			_flag(rev.name, "PLM Item Revision", "Linked Item no longer exists")
 			continue
 		# Compare with what the sync writes, including its fallbacks for empty fields.
-		diffs = drift.diff_fields(sync.item_values_from_revision(rev), actual, drift.ITEM_FIELD_MAP)
+		expected = sync.item_values_from_revision(rev)
+		if not rev.description and not actual.description:
+			# An adopted Item never got the title that the sync writes here.
+			expected["description"] = None
+		diffs = drift.diff_fields(expected, actual, drift.ITEM_FIELD_MAP)
 		if diffs:
 			_flag(rev.name, "PLM Item Revision", drift.summarize(diffs))
 
