@@ -15,6 +15,8 @@ from chatnext_plm.logic.numbers import quantity
 from chatnext_plm.logic.open_work import IN_PROCESS, SUBMITTED_OPEN_STATUSES
 
 ROLES = ("PLM Planner",)
+#: Lines the home draws; its counts are always of all of them.
+LINES_SHOWN = 100
 
 
 def _values(doctype, names, field):
@@ -75,9 +77,15 @@ def _reads_work_orders():
 
 @frappe.whitelist()
 def get_planner_home():
-    """Counts per kind and the affected lines of open changes, with their titles."""
+    """Counts per kind and the affected lines of open changes, with their titles.
+
+    Changes that still need a decision come first, so the limit never hides one behind a
+    decided one.
+    """
     require_roles(*ROLES)
-    changes = _impact()
+    lines = _impact()
+    undecided = {line["eco"] for line in lines if not line["disposition"]}
+    changes = sorted(lines, key=lambda line: line["eco"] not in undecided)[:LINES_SHOWN]
     titles = {r["name"]: r["title"] for r in frappe.get_list(
         "PLM ECO", filters={"name": ["in", [c["eco"] for c in changes]]},
         fields=["name", "title"])}
@@ -88,11 +96,12 @@ def get_planner_home():
     today = datetime.date.fromisoformat(str(frappe.utils.getdate()))
     week_end = str(today + datetime.timedelta(days=7))
     return {
-        "needs_decision": len({c["eco"] for c in changes if not c["disposition"]}),
+        "needs_decision": len(undecided),
         # None, not 0, when the caller cannot see Work Orders at all.
         "on_old_bom": len(old_bom_report.execute()[1]) if _reads_work_orders() else None,
         "due_this_week": sum(str(e["effective_date"]) <= week_end for e in get_upcoming_releases()),
         "changes": changes,
+        "changes_total": len(lines),
     }
 
 

@@ -136,6 +136,25 @@ def takes_whole_numbers(uom, item_code):
     return bool(frappe.db.get_value("UOM", uom, "must_be_whole_number"))
 
 
+def unit_conversion(uom, item_code):
+    """The factor from ``uom`` to the Item's stock unit, or None, and that stock unit."""
+    item = frappe.db.get_value("Item", item_code, ["stock_uom", "variant_of", "is_stock_item"], as_dict=True)
+    if not item:
+        return 1.0, None  # a deleted Item: ERPNext refuses the line and says so
+    if uom == item.stock_uom or not item.is_stock_item:
+        return 1.0, item.stock_uom
+    from erpnext.stock.doctype.item.item import get_uom_conv_factor
+
+    own = {"parenttype": "Item", "uom": uom}
+    factor = frappe.db.get_value("UOM Conversion Detail", dict(own, parent=item_code), "conversion_factor")
+    # A variant also uses its template's units, if both are stocked in the same one.
+    if not factor and item.variant_of and frappe.db.get_value(
+            "Item", item.variant_of, "stock_uom") == item.stock_uom:
+        factor = frappe.db.get_value(
+            "UOM Conversion Detail", dict(own, parent=item.variant_of), "conversion_factor")
+    return factor or get_uom_conv_factor(uom, item.stock_uom) or None, item.stock_uom
+
+
 def sync_bom(name):
     """Create the ERPNext BOM for a Released PLM BOM and switch the default."""
     bom = frappe.get_doc(BOM, name)
@@ -151,7 +170,7 @@ def sync_bom(name):
         existing_bom=bom.get("erpnext_bom") if bom.get("erpnext_bom") and frappe.db.exists(
             "BOM", {"name": bom.erpnext_bom, "docstatus": ["<", 2]}) else None,
         scrap_sync_mode=frappe.db.get_single_value("PLM Settings", "scrap_sync_mode") or plan.REFERENCE_ONLY,
-        whole_number=takes_whole_numbers,
+        whole_number=takes_whole_numbers, conversion=unit_conversion,
         previous_bom=previous,
         previous_has_open_work_orders=bool(previous and _open_work_orders(bom_no=previous)))
     if result["action"] == "blocked":

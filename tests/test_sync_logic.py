@@ -113,6 +113,16 @@ class TestBomSync(unittest.TestCase):
         self.assertEqual(p["action"], "blocked")
         self.assertIn("I9", p["errors"][0])
 
+    def test_a_unit_without_a_conversion_blocks_the_whole_sync(self):
+        p = sync.plan_bom_sync(self.bom, self.mapping.get, "PN-1", conversion=lambda uom, code: (None, "Kg"))
+        self.assertEqual((p["action"], p["payload"]), ("blocked", None))
+        self.assertIn("PN-2 from Nos to Kg", p["errors"][0])
+
+    def test_the_conversion_factor_is_sent(self):
+        p = sync.plan_bom_sync(self.bom, self.mapping.get, "PN-1", conversion=lambda uom, code: (12.0, "Kg"))
+        # The second line has no unit, so ERPNext takes the stock unit.
+        self.assertEqual([i.get("conversion_factor") for i in p["payload"]["items"]], [12.0, None])
+
     def test_already_synced_is_noop(self):
         p = sync.plan_bom_sync(self.bom, self.mapping.get, "PN-1", existing_bom="BOM-0001")
         self.assertEqual(p["action"], "noop")
