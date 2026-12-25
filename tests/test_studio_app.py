@@ -203,6 +203,8 @@ class TestStudioApp(unittest.TestCase):
                 self.assertIn("%s.error" % source, conditions, page["page_name"])
                 if (page["page_name"], source) == ("plm-sync", "sync"):
                     continue  # #563: the failures are hidden while there are none
+                if (page["page_name"], source) == ("plm-admin-home", "setup"):
+                    continue  # the checklist goes away when everything on it is done
                 self.assertIn("%s.fetched" % source, conditions, page["page_name"])
 
     def test_personas_without_desk_access_get_no_desk_links(self):

@@ -55,6 +55,34 @@ def steps(found):
             for key, label in STEPS if key != FINISH]
 
 
+# The checklist on the administrator's page: (key, label, route, the DocType its reader must be able to read).
+# The site comes first, but it is the only slow one to find out, see checklist_done.
+READY, CHOSEN, PARTS, TEAM, RELEASED, SYNCED = "ready", "chosen", "parts", "team", "released", "synced"
+CHECKLIST = (
+    (READY, "Site is ready", "/plm/setup", None),
+    (CHOSEN, "Setup is chosen", "/plm/setup", None),
+    (PARTS, "Parts are brought in or created", "/desk/plm-settings", "PLM Settings"),
+    (TEAM, "An engineer and a separate manager are set up", "/desk/user", "User"),
+    (RELEASED, "First change is released", "/plm/changes", "PLM ECO"),
+    (SYNCED, "First release is in ERPNext", "/plm/sync-log", None),
+)
+
+
+def checklist_done(found):
+    """Whether nothing is left, judged without the site check: a site that did all this is ready.
+
+    found: {key: done}. An item that does not apply to the site is left out of it.
+    """
+    return all(done for key, done in found.items() if key != READY)
+
+
+def checklist(found, may_read):
+    """The rows for the page. may_read tells whether the caller can open a DocType."""
+    return [{"name": key, "label": label, "done": bool(found[key]),
+             "route": route if doctype is None or may_read(doctype) else None}
+            for key, label, route, doctype in CHECKLIST if key in found]
+
+
 def resume_at(saved):
     """The step to open. A saved step can be unknown after an upgrade or a downgrade."""
     return saved if saved in KEYS else KEYS[0]
