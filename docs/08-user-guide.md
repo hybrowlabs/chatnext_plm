@@ -50,8 +50,8 @@ the other BOMs as skipped. It also skips variants, and part numbers that PLM alr
 ## Find your way
 
 When you sign in, you land on the home page of your role. If you have more than one role, you land on
-the home page of the first one in this order: Administrator, Manager, Approver, Engineer,
-Document Controller, Planner, Quality Manager, Supplier, Viewer. The side bar shows the pages of all your roles.
+the home page of the first one in this order: Administrator, Manager, Approver, Document Controller,
+Engineer, Planner, Quality Manager, Supplier, Viewer. The side bar shows the pages of all your roles.
 
 - **Library** in the side bar holds the lists that you may read: **Parts** (`/plm/parts`), **BOMs** (in the
   desk), **Changes** (`/plm/changes`) and **Documents** (`/plm/documents`). Suppliers do not have it.
@@ -73,7 +73,10 @@ Click a part in any list to open its page (`/plm/part/<name>`).
 - The tabs are **BOM**, **Changes**, **Documents** and **Used in**. **Used in** lists the assemblies that
   contain the part.
 - **History** lists every revision of the part.
-- **Compare BOM** shows the BOM beside the one of the previous revision.
+- **Compare BOM** shows the BOM beside the one of the previous revision. If the new revision has a STEP or GLB
+  model, the model shows added parts in green and changed parts in amber. Click a line to show its part in
+  blue. This works only if the parts in the file are named after the part number, the item revision or the title
+  of the BOM line. If no name matches, the page says so.
 - A CAD file shows as a 3D model or a drawing. [CAD](09-cad.md) lists the formats.
 
 A PLM Engineer also sees **Next step** on a Draft. It says what the revision waits for, such as a missing BOM or
@@ -105,7 +108,9 @@ checked out and the changes that were sent back to you.
 2. If a previous revision has a BOM, press **Copy previous BOM** to start from it.
 3. Press **Add component**. Enter the quantity and search for the part, then press **Add**.
 4. To correct a line, press **Remove**, or press **Edit qty** and then **Save quantity**. The app saves each edit at once.
-5. Press **Show all levels** to see the whole structure for one unit, with scrap.
+5. If a component has its own BOM, press **Show all levels** to see the whole structure for one unit, with scrap.
+
+The page also marks what changed since the previous revision, and lists the components that you removed.
 
 You can edit a BOM only while it is a Draft. A copy keeps the old component revisions, so replace any that have
 a newer one before release. For scrap, find numbers, reference designators and phantom lines, open the BOM
@@ -192,10 +197,14 @@ you get a mail.
 
 **Return to Draft** sends it back to the engineer.
 
+You cannot release a part that you created. Another PLM Manager must do it. This rule does not apply to BOMs.
+
 #### Decide a change request
 
 Open it from **Today**. Press **Approve**, or enter a reason and press **Reject**. To start the change order for
 an approved request, open the request in the desk and press **Create Change Order**.
+
+**Return to Draft** sends a request back without a rejection.
 
 #### Keep changes moving
 
@@ -206,13 +215,16 @@ an approved request, open the request in the desk and press **Create Change Orde
 
 ### PLM Planner
 
-Your home is **Changes** (`/plm/planner`). It lists the changes that affect stock or production.
+Your home is **Changes** (`/plm/planner`). It lists the submitted changes that replace a part, with the
+stock and the open Work Orders of the old part.
 
 1. Click a change (`/plm/impact/<name>`). It shows where the old part is: the stock and the open Work Orders.
 2. For each part, choose **Use as is**, **Rework** or **Scrap**. The choice is saved at once.
 
 - **Work orders** (`/plm/work-orders`) lists the open Work Orders that still use a replaced BOM.
 - **Upcoming** (`/plm/upcoming`) lists the open changes that have an effective date, the earliest first.
+
+Both pages can also show a Gantt chart or a calendar.
 
 To see Work Orders, you also need an ERPNext role that can read them, such as Manufacturing User.
 
@@ -252,7 +264,7 @@ first.
 1. Click a part (`/plm/shared-part/<name>`).
 2. If the page says that this revision replaces an older one, stop using the older files.
 3. Press **Download** beside each file.
-4. Press the **Confirm I have rev** button at the top. The person who shared the part gets a mail.
+4. Press the **Confirm I have rev** button. The person who shared the part gets a mail.
 
 You see only released files of the parts that are shared with you.
 
