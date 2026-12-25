@@ -9,7 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils.background_jobs import is_job_enqueued
 
-from chatnext_plm.api.guard import require_names, whole_number
+from chatnext_plm.api.guard import named, whole_number
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.logic import adoption
 from chatnext_plm.logic.revision_record import variant_view
@@ -157,9 +157,7 @@ def adopt_existing(dry_run=1, item_group=None, limit=500):
     """
     check_allowed()
     dry_run, limit = whole_number(dry_run), min(whole_number(limit), 2000)
-    if item_group:
-        require_names(item_group)
-    plan = make_plan([item_group] if item_group else (), limit=limit)
+    plan = make_plan([item_group] if named(item_group) else (), limit=limit)
     if dry_run:
         return dict(adoption.summarize(plan), dry_run=dry_run, skipped_rows=plan["skipped"])
 

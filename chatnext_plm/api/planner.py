@@ -109,6 +109,7 @@ def get_planner_home():
 def get_impact(eco):
     """Stock by warehouse and open Work Orders for each line of one open change."""
     require_roles(*ROLES)
+    require_names(eco)
     found = frappe.get_list(
         "PLM ECO", filters={"name": eco, "state": ["in", list(persona.ECO_OPEN_STATES)]},
         fields=["name", "title", "state", "effective_date"])

@@ -143,6 +143,7 @@ def _models(items):
 def get_eco_review(eco):
     """ECO, affected items with their differences, approvals. Read-only."""
     require_roles(*ROLES)
+    require_names(eco)
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("read")
     items = [r.as_dict() for r in doc.get("affected_items")]
