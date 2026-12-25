@@ -5,6 +5,7 @@ import frappe
 from chatnext_plm.api.guard import (
     now,
     readable_refusals,
+    require_names,
     require_roles,
     session_roles,
     session_user,
@@ -197,6 +198,7 @@ def get_decisions():
 def decide(eco, decision, comment=None):
     """Record the caller's decision on their own pending approval row."""
     require_roles(*ROLES)
+    require_names(eco)
     with readable_refusals():
         persona.validate_decision(decision, comment)
     user, roles = session_user(), session_roles()
