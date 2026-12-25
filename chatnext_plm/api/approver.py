@@ -57,11 +57,38 @@ def _bom_rows(items):
     return rows
 
 
+def _changes_by_eco(ecos):
+    """{change: what each of its affected items changes}, short enough to read on a phone."""
+    items = frappe.get_all(
+        "PLM ECO Item", filters={"parent": ["in", ecos or [""]], "parenttype": "PLM ECO"},
+        fields=["parent", "item_revision_from", "item_revision_to", "bom_from", "bom_to",
+                "change_description"], order_by="parent, idx")
+    pairs = {(r.get("bom_from"), r.get("bom_to")) for r in items}
+    pairs = {pair for pair in pairs if _may_compare(*pair)}
+    bom_lines = bom_data.lines_by_bom({name for pair in pairs for name in pair})
+    texts = {}
+    for r in items:
+        pair = [r.get("item_revision_from") or r.get("bom_from"),
+                r.get("item_revision_to") or r.get("bom_to")]
+        line = " → ".join(p for p in pair if p)
+        lines = texts.setdefault(r["parent"], [])
+        lines.append(": ".join(p for p in (line, r.get("change_description")) if p))
+        old, new = r.get("bom_from"), r.get("bom_to")
+        if (old, new) in pairs:
+            lines += bom_logic.describe_diff(bom_logic.diff_lines(bom_lines[old], bom_lines[new]))
+    return {eco: "\n".join(lines) for eco, lines in texts.items()}
+
+
 @frappe.whitelist()
 def get_queue():
     require_roles(*ROLES)
-    return persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0,
+    rows = persona.aging(_waiting_ecos(session_user(), session_roles()), now(), 0,
                          since_field="asked_on")
+    # The Review panel of the approver's and quality home shows this text beside Approve.
+    changes = _changes_by_eco([eco["name"] for eco in rows])
+    for eco in rows:
+        eco["changes"] = changes.get(eco["name"], "")
+    return rows
 
 
 def _document_changes(old, new):

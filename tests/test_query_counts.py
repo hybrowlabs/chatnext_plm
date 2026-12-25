@@ -101,7 +101,11 @@ class TestQueryCounts(FrappeTest):
                                   "approver_role": "PLM Approver", "user": "u%d" % i, "stage": 1,
                                   "decision": "Pending"} for i in numbers],
             "PLM ECO Item": [{"name": "L%d" % i, "parent": "E%d" % i, "parenttype": "PLM ECO",
-                              "bom_from": "B-A", "bom_to": "B-B"} for i in numbers],
+                              "bom_from": "B%d-A" % i, "bom_to": "B%d-B" % i} for i in numbers],
+            "PLM BOM": [{"name": "B%d-%s" % (i, rev), "quantity": 2} for i in numbers for rev in "AB"],
+            "PLM BOM Line": [{"parent": "B%d-%s" % (i, rev), "parenttype": "PLM BOM",
+                              "component": "Screw", "qty": qty + i}
+                             for i in numbers for rev, qty in (("A", 2), ("B", 4))],
             "Has Role": [{"role": "PLM Approver", "parent": "u%d" % i, "parenttype": "User"}
                          for i in numbers],
             "User": [{"name": "u%d" % i, "full_name": "User %02d" % i, "enabled": int(i != 1)}
@@ -127,4 +131,6 @@ class TestQueryCounts(FrappeTest):
                 row["user"] = None
 
         self.assert_same_number(fill, api.get_queue)
-        self.assertEqual(len(api.get_queue()), 40)
+        changes = {row["name"]: row["changes"] for row in api.get_queue()}
+        self.assertEqual(len(changes), 40)
+        self.assertEqual(changes["E2"], "B2-A → B2-B\nChanged Screw: qty per unit 2 → 3")
