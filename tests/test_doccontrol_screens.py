@@ -32,7 +32,9 @@ class TestDocControlScreens(FrappeTest):
                 dict(part, name="P1-A", revision="A", state="Obsolete"),
                 dict(part, name="P1-B", revision="B", state="Released")],
             "PLM Supplier Share": [
-                {"name": "s1", "user": "s@example.com", "item_revision": "P1-A", "acknowledged": 1}]})
+                {"name": "s1", "user": "s@example.com", "item_revision": "P1-A", "acknowledged": 1}],
+            "Has Role": [{"role": "PLM Supplier", "parenttype": "User", "parent": "s@example.com"}],
+            "User": [{"name": "s@example.com", "enabled": 1}]})
         self.inserted = []
         self.frappe.new_doc = lambda doctype: NewShare(self.inserted)
         self.api = self.load("api.doccontrol")
@@ -84,6 +86,14 @@ class TestDocControlScreens(FrappeTest):
     def test_lists_suppliers_left_on_a_replaced_revision(self):
         rows = self.api.get_outdated_shares()
         self.assertEqual([(r["user"], r["current_revision"]) for r in rows], [("s@example.com", "P1-B")])
+
+    def test_leaves_out_suppliers_who_are_disabled_or_lost_the_role(self):
+        self.frappe.tables["User"][0]["enabled"] = 0
+        self.assertEqual(self.api.get_outdated_shares(), [])
+        self.frappe.tables["User"][0]["enabled"] = 1
+        self.frappe.tables["Has Role"] = []
+        self.assertEqual(self.api.get_outdated_shares(), [])
+        self.assertEqual(len(self.api.get_shares()), 1)
 
     def test_lists_every_share_with_its_part_and_confirmation(self):
         row, = self.api.get_shares()
