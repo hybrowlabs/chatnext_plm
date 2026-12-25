@@ -88,7 +88,7 @@ def _release_part(doc):
 
 
 #: Signs in for the README pictures, so they show what a read-only user sees.
-SCREENSHOT_USER = "gate-viewer@example.com"
+SCREENSHOT_USER = "gate-screenshots@example.com"
 SCREENSHOT_MODEL = "Demo box"
 
 

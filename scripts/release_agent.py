@@ -48,7 +48,7 @@ def ask(env, content, send):
     headers = {"Content-Type": "application/json"}
     if env.get("MODEL_API_KEY"):
         headers["Authorization"] = "Bearer " + env["MODEL_API_KEY"]
-    body = {"model": env["MODEL_API_NAME"], "max_tokens": 2000,
+    body = {"model": env["MODEL_API_NAME"], "max_tokens": 2000, "stream": False,
             "messages": [{"role": "user", "content": content}]}
     request = urllib.request.Request(endpoint(env), data=json.dumps(body).encode(),
                                      headers=headers, method="POST")
