@@ -97,6 +97,12 @@ def _track(width, cells):
     return "minmax(%drem, %s)" % (floor, width)
 
 
+def _stretch_track(width):
+    """The track of the column that takes the free room: 8rem at least, or its own width if less."""
+    fixed = re.fullmatch(r"(\d+)rem", width)
+    return "minmax(%drem, 1fr)" % (min(int(fixed[1]), 8) if fixed else 8)
+
+
 def _row_opens(spec):
     """A table whose one link is the row's name opens from anywhere on the row instead."""
     columns = spec["columns"]
@@ -212,8 +218,9 @@ def _document_table():
         "No document to show")
 
 
-def _card(title, source, value):
-    return dict(title=title, source=source, value=value)
+def _card(title, source, value, missing="0"):
+    """``missing`` is the JS expression to show when the loaded data has no value."""
+    return dict(title=title, source=source, value=value, missing=missing)
 
 
 def _confirm(title, message, label, run):
@@ -346,6 +353,14 @@ RELEASE_DOCUMENT = _confirm(
     ".then(() => window.location.assign('/%s/doccontrol'))" % (API, APP))
 NO_FILE_WARNING = (" + (%s ? '' : ' The supplier gets no file yet: this revision has no released "
                    "document that suppliers may see.')")
+LINK_DOCUMENT = (
+    "if (!item_revision.value) { toast.error('Choose a part') } else { %s }" % _confirm(
+        "'Link document'", "'Link ' + subject.data.title + ' to ' + item_revision.value + '?'",
+        "'Link'",
+        "call('%sdoccontrol.link_document', "
+        "{document: route.params.name, item_revision: item_revision.value})"
+        ".then(() => { toast.success('Linked'); item_revision.value = ''; subject.reload() })"
+        % API))
 SHARE_CURRENT = _confirm(
     "'Share revision'",
     "'Share ' + dataItem.part_number + ' rev ' + dataItem.current + ' with ' + dataItem.supplier + "
@@ -454,7 +469,7 @@ def _doccontrol_tables():
     unlinked = _table(
         "unlinked", "Not linked to a part", "unlinked.data",
         [("Document", "16rem", [_cell("link", "{{ dataItem.title }}",
-                                      _go("plm-document", "name"))]),
+                                      OPEN_DOCUMENT_RELEASE)]),
          ("Type", "8rem", [_cell("text", "{{ dataItem.doc_type }}")]),
          ("State", "8rem", [_cell("badge", "{{ dataItem.state }}", STATE_THEME)])],
         "Every current document is linked to a part")
@@ -540,7 +555,8 @@ SPECS = {
         resources={"planner": ("planner.get_planner_home", None)},
         actions=[],
         cards=[_card("Need a decision", "planner", "planner.data?.needs_decision"),
-               _card("Orders on a replaced BOM", "planner", "planner.data?.on_old_bom"),
+               _card("Orders on a replaced BOM", "planner", "planner.data?.on_old_bom",
+                     missing="'–'"),  # this planner may not read Work Orders
                _card("Due in seven days", "planner", "planner.data?.due_this_week")],
         lists=_planner_tables()),
     "quality": dict(
@@ -1330,7 +1346,7 @@ class _Page:
                        label="Part number (leave empty to number it for you)", size="lg"),
             self.field("Select", "stock_uom", label="Unit",
                        options="{{ options.data?.units || [] }}"),
-            self.field("Select", "item_group", label="Item group (optional)",
+            self.field("Select", "item_group", label="Item group (needed before review)",
                        options="{{ options.data?.item_groups || [] }}"),
             self.field("Textarea", "description", label="Description (optional)"),
         ], gap="16px", extra={"visibilityCondition": "options.data"})
@@ -1862,13 +1878,20 @@ class _Page:
         failed = self.load_error(
             "subject", "Could not load this document. It may not exist, or you may not see it.")
         head = self.box([
-            fact("{{ subject.data?.title }}, version {{ subject.data?.version }}",
+            fact("{{ subject.data?.title }}{{ subject.data?.version "
+                 "? ', version ' + subject.data.version : '' }}",
                  "subject.data", "text-lg", INK),
             self.block("Badge", {"label": "{{ subject.data?.state }}", "variant": "subtle",
                                  "theme": _state_theme("subject.data?.state")}),
         ], direction="row", alignItems="center", flexWrap="wrap",
             extra={"visibilityCondition": "subject.data"})
         part = fact("{{ subject.data?.part }}", "subject.data?.part")
+        link = self.box([
+            self.part_picker("Link to a draft part", "No draft part matches"),
+            self.box([self.button("Link", "outline", LINK_DOCUMENT)], direction="row"),
+        ], maxWidth="576px", extra={"visibilityCondition": (
+            "subject.data && !subject.data.part && subject.data.state !== 'Obsolete'")})
+        no_file = fact("No file is checked in yet.", "subject.data && !subject.data.file")
         file = self.box([
             fact("{{ subject.data?.file_name }}", "subject.data", "text-base", INK),
             fact("{{ Math.ceil((subject.data?.size_bytes || 0) / 1024) }} KB, checked in by "
@@ -1882,19 +1905,24 @@ class _Page:
                            "file: subject.data.file}] : []")
         seen = fact("Visible to suppliers: {{ subject.data?.external_visible ? 'Yes' : 'No' }}",
                     "subject.data")
-        return [failed, head, part, file, model, seen]
+        return [failed, head, part, link, no_file, file, model, seen]
 
-    def share_body(self):
+    def part_picker(self, label, nothing):
+        """Chooses ``item_revision`` from ``parts``, which the server searches by ``search``."""
         # The server searches, so the picker must not filter its answer again.
-        part = self.field("Combobox", "item_revision", label="Released part", trigger="button",
+        part = self.field("Combobox", "item_revision", label=label, trigger="button",
                           placeholder="Search by part number or title", filterable=False,
                           query="{{ search }}", options="{{ parts.data || [] }}",
-                          emptyText="No released part matches")
+                          emptyText=nothing)
         # Choosing a part puts its label in the search box, where it would find nothing else.
         part["componentEvents"] = {"update:query": {
             "action": "Run Script", "event": "update:query",
             "script": "search.value = parts.data?.some((p) => p.label === eventArgs[0]) "
                       "? '' : eventArgs[0]"}}
+        return part
+
+    def share_body(self):
+        part = self.part_picker("Released part", "No released part matches")
         form = self.box([
             part,
             self.field("Select", "supplier", label="Supplier user",
@@ -2031,7 +2059,8 @@ class _Page:
             "ListRows", {"items": "{{ %s || [] }}" % spec["items"], "rowKey": spec["key"]},
             componentSlots={"default": {"slotName": "default", "slotContent": [_as_item(row)]}})
         tracks = [_track(width, cells) for _, width, cells in spec["columns"]]
-        tracks[spec.get("stretch", 0)] = "minmax(8rem, 1fr)"
+        stretch = spec.get("stretch", 0)
+        tracks[stretch] = _stretch_track(spec["columns"][stretch][1])
         return self.block("List", {"columns": tracks, "rowHeight": 40}, {"width": "100%"},
                           [header, rows], visibilityCondition="%s?.length" % spec["items"])
 
@@ -2148,7 +2177,7 @@ class _Page:
     def count_strip(self, cards):
         cells = []
         for i, card in enumerate(cards):
-            value = self.text("{{ %s ?? 0 }}" % card["value"], "text-xl",
+            value = self.text("{{ %s ?? %s }}" % (card["value"], card["missing"]), "text-xl",
                               styles={"fontWeight": "600"},
                               visibilityCondition="%s.fetched" % card["source"])
             cells.append(self.box(
@@ -2328,14 +2357,17 @@ def _request_record():
 def _document_release_record():
     page = _Page()
     release = page.button("Release", "solid", RELEASE_DOCUMENT,
-                          visibilityCondition="subject.data?.state === 'Draft'")
-    blocks = page.shell("doccontrol", "Release document",
+                          visibilityCondition="subject.data?.state === 'Draft' "
+                                              "&& subject.data?.version > 0")
+    blocks = page.shell("doccontrol", "Document",
                         page.document_release_body(), [release],
-                        title=page.crumbs(("'Documents'", "'/doccontrol'"), ("'Release document'", "route.path")))
+                        title=page.crumbs(("'Documents'", "'/doccontrol'"), ("'Document'", "route.path")))
     return _record(
         "Document release", "plm-document-release", "/document-release/:name", blocks,
-        {"subject": ("doccontrol.get_release_document", {"document": "{{ route.params.name }}"})},
-        [])
+        {"subject": ("doccontrol.get_release_document", {"document": "{{ route.params.name }}"}),
+         "parts": ("doccontrol.search_draft_parts",
+                   {"text": "{{ search }}", "chosen": "{{ item_revision }}"})},
+        [(name, "String", "") for name in ("item_revision", "search")])
 
 
 def _share_record():

@@ -1,8 +1,6 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 
-import datetime
-
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -149,7 +147,7 @@ class PLMBOM(Document):
 			frappe.throw(_("The ECO of a BOM is set by its release"))
 		if old != "Draft" and (
 			float(before.quantity or 0) != float(self.quantity or 0)
-			or _values(before, HEADER_FIELDS) != _values(self, HEADER_FIELDS)
+			or revision_logic.changed_fields(before, self, HEADER_FIELDS)
 			or self._lines_changed(before)
 		):
 			frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
@@ -165,7 +163,8 @@ class PLMBOM(Document):
 	def _lines_changed(self, before):
 		# The line id is assigned by the server, so it is not an edit.
 		keys = [k for k in bom_logic.LINE_FIELDS if k != "bom_line_id"]
-		return [_values(l, keys) for l in before.lines] != [_values(l, keys) for l in self.lines]
+		return [revision_logic.field_values(l, keys) for l in before.lines] != [
+			revision_logic.field_values(l, keys) for l in self.lines]
 
 	def _check_revision_current(self):
 		"""Its sync would replace the Item's default BOM with a superseded structure."""
@@ -185,15 +184,6 @@ class PLMBOM(Document):
 			frappe.throw(_("Components must be Released first: {0}").format(", ".join(bad)))
 
 
-def _values(record, fields):
-	"""Field values to compare; a stored date equals the same date sent as text."""
-	out = []
-	for field in fields:
-		value = record.get(field) or None
-		out.append(str(value) if isinstance(value, (datetime.date, datetime.datetime)) else value)
-	return out
-
-
 def assign_line_ids(lines, before):
 	"""Give every line an id that stays with it, also into copies for later revisions.
 
@@ -210,7 +200,7 @@ def assign_line_ids(lines, before):
 		taken.add(line.bom_line_id)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def copy_previous(item_revision):
 	"""Give a Draft revision Draft copies of the previous revision's BOMs; return one's name.
 

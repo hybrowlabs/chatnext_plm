@@ -44,6 +44,12 @@ class TestPlannerPages(unittest.TestCase):
         self.assertEqual(empty["visibilityCondition"],
                          "orders.data?.can_read_work_orders && !orders.data?.rows?.length")
 
+    def test_the_home_shows_no_count_of_orders_the_planner_may_not_read(self):
+        values = [(b.get("componentProps") or {}).get("text")
+                  for b in blocks(page_of("plm-planner-home"))]
+        self.assertIn("{{ planner.data?.on_old_bom ?? '–' }}", values)
+        self.assertIn("{{ planner.data?.needs_decision ?? 0 }}", values)
+
     def test_the_home_opens_both(self):
         found = " ".join(scripts(page_of("plm-planner-home")))
         self.assertIn("/plm/impact/", found)
