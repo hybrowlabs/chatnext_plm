@@ -143,14 +143,19 @@ class TestEarlierVersions(FrappeTest):
             owner=user).validate_private_file_access()
 
     def test_reader_cannot_register_an_earlier_file_as_their_own(self):
+        spellings = (self.OLD, "https://site" + self.OLD, "https://site/" + self.OLD, "//" + self.OLD,
+                     "https://site/private/files/./drawing-v1.pdf")
         for name in (None, "F9"):
-            with self.subTest(name), self.assertRaises(self.frappe.PermissionError):
-                self.register("viewer@example.com", self.OLD, name)
+            for url in spellings:
+                with self.subTest(name=name, url=url), self.assertRaises(self.frappe.PermissionError):
+                    self.register("viewer@example.com", url, name)
 
     def test_files_the_user_may_open_can_be_registered(self):
         self.register("viewer@example.com", URL)
         self.register("engineer@example.com", self.OLD)
         self.register("viewer@example.com", "/private/files/new.pdf")
+        self.register("viewer@example.com", "https://site" + URL)
+        self.register("viewer@example.com", "https://elsewhere.example.com" + self.OLD)
         self.register("viewer@example.com", None)
 
     def test_zip_leaves_out_what_the_user_may_not_open(self):
