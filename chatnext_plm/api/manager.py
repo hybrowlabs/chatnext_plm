@@ -54,6 +54,7 @@ def get_stuck_ecos(min_days=AGING_DAYS):
 def reassign_approver(eco, approval_row, user):
     """Point a Pending approval row at another user."""
     require_roles(*ROLES)
+    require_names(eco, approval_row, *filter(None, [user]))
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("write")
     for row in doc.get("approvals"):
