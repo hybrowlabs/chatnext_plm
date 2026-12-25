@@ -435,7 +435,8 @@ the record gets a mail.
 1. Find the record on **Sync** (`/plm/sync`) or on **Admin** (`/plm/admin`). It shows the reason. **PLM Sync Log**
    in the desk has every attempt.
 2. Correct the cause. If a part was released without an Item Group, a PLM Manager can still fill it in on the
-   desk form of the revision.
+   desk form of the revision. If a BOM line uses a unit that ERPNext cannot convert to the part's stock unit, add
+   the conversion to the ERPNext Item, in its UOMs table.
 3. Press **Retry**. The desk form of the record has **Retry Sync** for PLM Managers and PLM Administrators.
 
 A daily check compares PLM with ERPNext. It finds these differences:
