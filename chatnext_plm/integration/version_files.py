@@ -10,6 +10,7 @@ does not apply to it.
 
 import hashlib
 import os
+import posixpath
 
 import frappe
 from frappe import _
@@ -59,10 +60,14 @@ class VersionFile:
     def validate_private_file_access(self):
         """A new File on a stored file's address would make the reader an owner of that file."""
         super().validate_private_file_access()
-        filters = {"file_url": self.get("file_url"), "is_private": 1}
+        if not self.get("file_url"):
+            return
+        # Frappe stores a full address of this site without the site.
+        address = posixpath.normpath(self.get("file_url").removeprefix(frappe.utils.get_url()))
+        filters = {"file_url": address, "is_private": 1}
         if not self.is_new():
             filters["name"] = ["!=", self.get("name")]
-        names = frappe.get_all("File", filters=filters, pluck="name") if self.get("file_url") else []
+        names = frappe.get_all("File", filters=filters, pluck="name")
         if names and not any(frappe.get_doc("File", name).is_downloadable() for name in names):
             frappe.throw(_("You do not have permission to access this file"), frappe.PermissionError)
 
