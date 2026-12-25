@@ -132,7 +132,7 @@ class TestStudioApp(unittest.TestCase):
                                       "plm-shares", "plm-decided",
                                       "plm-impact", "plm-work-orders", "plm-upcoming", "plm-review",
                                       "plm-new-change", "plm-change", "plm-changes", "plm-sync-log", "plm-documents",
-                                      "plm-notifications",
+                                      "plm-notifications", "plm-first-change",
                                       "plm-parts", "plm-new-part", "plm-compare",
                                       "plm-bom-editor", "plm-document-check-in",
                                       "plm-edit-part", "plm-add-document",

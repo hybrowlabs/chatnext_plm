@@ -157,6 +157,7 @@ def get_eco_review(eco):
         "impact": impact_logic.impact_table(doc.get("impact_json")),
         "approvals": asked,
         "can_decide": can_decide,
+        "practice": doc.state == "In Approval" and practice.allows(doc.name),
     }
 
 

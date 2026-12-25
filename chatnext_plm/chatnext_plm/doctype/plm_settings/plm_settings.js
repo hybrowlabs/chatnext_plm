@@ -107,6 +107,11 @@ frappe.ui.form.on("PLM Settings", {
 	refresh(frm) {
 		if (frappe.user.has_role(SAMPLE_ROLES)) {
 			frm.add_custom_button(__("Load"), load_samples, __("Sample Data"));
+			frm.add_custom_button(
+				__("Try a First Change"),
+				() => window.location.assign("/plm/first-change"),
+				__("Sample Data")
+			);
 			frm.add_custom_button(__("Remove"), remove_samples, __("Sample Data"));
 		}
 		if (!frappe.user.has_role(ADOPT_ROLES)) return;

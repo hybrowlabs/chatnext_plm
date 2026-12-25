@@ -56,7 +56,9 @@ def only_samples(eco):
         return False
     # The release retires the older revisions and BOMs, and the sync changes the one Item of a part.
     parts = set(frappe.get_all(REVISION, filters={"name": _in(named)}, pluck="part_number"))
-    revisions = set(frappe.get_all(REVISION, filters={"part_number": _in(parts)}, pluck="name"))
+    # A Cancelled revision stays as it is, so it only counts when the change names it.
+    revisions = named | set(frappe.get_all(REVISION, pluck="name", filters={
+        "part_number": _in(parts), "state": ["!=", "Cancelled"]}))
     boms |= set(frappe.get_all(BOM, filters={"item_revision": _in(revisions)}, pluck="name"))
     return (_all_marked(REVISION, revisions) and _all_marked(BOM, boms)
             and _all_marked("PLM Document", _documents(revisions))

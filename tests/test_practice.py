@@ -108,6 +108,14 @@ class TestDecision(PracticeTest):
                 self.assertFalse(self.practice.allows("ECO-1"))
                 self.refused()
 
+    def test_a_cancelled_revision_does_not_stop_practice(self):
+        # Somebody who started without practice mode cancels that revision and starts again.
+        revisions = self.frappe.tables[REVISION]
+        revisions.append({"name": "S-1-X", "part_number": "S-1", "state": "Cancelled", "is_sample": 0})
+        self.assertTrue(self.practice.allows("ECO-1"))
+        self.frappe.tables["PLM ECO Item"].append(self.row(None, "S-1-X"))
+        self.assertFalse(self.practice.allows("ECO-1"))
+
     def test_the_erpnext_bom_of_a_sample_is_no_company_bom(self):
         self.frappe.tables["BOM Item"] = [
             {"parent": "BOM-S-1-001", "parenttype": "BOM", "item_code": "S-1", "docstatus": 1}]

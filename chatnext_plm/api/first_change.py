@@ -1,0 +1,90 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+
+"""The guided first change on a sample part. It only shows the way: every step is done on its normal page."""
+
+import frappe
+
+from chatnext_plm.api.guard import require_roles, require_setup_role, session_roles, session_user
+from chatnext_plm.chatnext_plm import notifications, practice
+from chatnext_plm.demo.synthetic import CHANGE_TYPE, MARK
+from chatnext_plm.logic import eco_logic, first_change
+
+#: A Released sample part without a BOM, so the change needs nothing else.
+PART = "SAMPLE-0002"
+SHOWN = 3
+
+
+@frappe.whitelist()
+def get_guide():
+    """The steps, whose turn it is, and whether practice mode is on."""
+    require_roles("PLM Engineer", "PLM Approver", "System Manager")
+    held = session_roles()
+    out = {"practice": practice.enabled(), "can_set_up": bool({"PLM Administrator", "System Manager"} & set(held)),
+           "loaded": False, "steps": []}
+    revision = _newest_revision()
+    if not revision:
+        return out
+    change = _open_change(revision.name)
+    approver_roles = frappe.get_all("PLM ECO Type Role", pluck="role", order_by="idx", filters={
+        "parent": change["eco_type"] if change else CHANGE_TYPE, "parenttype": "PLM ECO Type"})
+    authors = [change["owner"], change["requested_by"]] if change else []
+    people = _people(approver_roles, [] if not change or practice.allows(change["name"]) else authors)
+    decides = bool(change) and practice.may_decide(session_user(), change["name"], *authors)
+    return dict(out, loaded=True, needs_other=_needs_other(revision, change, authors),
+                **first_change.guide(revision, change, approver_roles, people, held, decides))
+
+
+def _needs_other(revision, change, authors):
+    """Practice mode is on, but the caller started without it and cannot approve this change."""
+    if not practice.enabled() or not revision.previous_revision or revision.state != "Draft":
+        return False
+    if change:
+        return session_user() in authors and not practice.allows(change["name"])
+    return not frappe.db.get_value("PLM Item Revision", revision.name, MARK)
+
+
+def _newest_revision():
+    """A revision made with practice mode off has no sample mark, but it is still the one to show."""
+    if not frappe.db.exists("PLM Item Revision", {"part_number": PART, MARK: 1}):
+        return None
+    rows = frappe.get_all(
+        "PLM Item Revision", filters={"part_number": PART, "state": ["!=", "Cancelled"]},
+        fields=["name", "part_number", "state", "previous_revision", "sync_status", "erpnext_item"],
+        order_by="creation desc", limit=1)
+    return rows[0] if rows else None
+
+
+def _open_change(revision):
+    ecos = frappe.get_all("PLM ECO Item", pluck="parent", filters={
+        "item_revision_to": revision, "parenttype": "PLM ECO"})
+    rows = frappe.get_all(
+        "PLM ECO", filters={"name": ["in", ecos or [""]], "state": ["!=", "Cancelled"]},
+        fields=["name", "state", "eco_type", "owner", "requested_by"], order_by="creation desc", limit=1)
+    return rows[0] if rows else None
+
+
+def _people(approver_roles, authors):
+    """{role: names of a few people who can do its steps}. An approver also needs a role that decides."""
+    holders = notifications.users_by_role(
+        [first_change.ENGINEER, first_change.MANAGER, *approver_roles, *eco_logic.DECIDER_ROLES])
+    deciders = {user for role in eco_logic.DECIDER_ROLES for user in holders[role]} - set(authors)
+    # The manager releases, and may be the author of the change.
+    users = {role: sorted(holders[role]) for role in (first_change.ENGINEER, first_change.MANAGER)}
+    for role in approver_roles:
+        users.setdefault(role, sorted(deciders & set(holders[role])))
+    names = {row["name"]: row["full_name"] or row["name"] for row in frappe.get_all(
+        "User", filters={"name": ["in", sorted({u for found in users.values() for u in found}) or [""]]},
+        fields=["name", "full_name"])}
+    return {role: [names[user] for user in found[:SHOWN]] for role, found in users.items()}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_practice_mode(on: bool):
+    """Let the author of a change of sample records decide on it, or stop that."""
+    require_setup_role()
+    settings = frappe.get_single("PLM Settings")
+    settings.practice_mode = int(on)
+    settings.flags.ignore_permissions = True  # a System Manager may set up PLM without its roles
+    settings.save()
+    return {"practice": practice.enabled()}
