@@ -186,7 +186,7 @@ def get_decisions():
             for r in rows if r["parent"] in ecos][:100]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def decide(eco, decision, comment=None):
     """Record the caller's decision on their own pending approval row."""
     require_roles(*ROLES)

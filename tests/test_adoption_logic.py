@@ -115,6 +115,6 @@ class TestAdoptApiSource(unittest.TestCase):
                             "chatnext_plm", "integration", "adopt.py")
         with open(path) as fh:
             src = fh.read()
-        self.assertIn("@frappe.whitelist()\ndef adopt_existing(dry_run=1", src)
+        self.assertIn('@frappe.whitelist(methods=["POST"])\ndef adopt_existing(dry_run=1', src)
         self.assertIn("PermissionError", src)
         self.assertIn("MANAGER", src)
