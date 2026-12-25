@@ -421,7 +421,7 @@
          "componentId": "Breadcrumbs-1",
          "componentName": "Breadcrumbs",
          "componentProps": {
-          "items": "{{ [{ label: 'Admin', route: '/admin' }, { label: ({ site: 'Check the site', profile: 'Choose a setup', data: 'Bring in data', people: 'Invite people', finish: 'Finish' })[(at || route.query.step || setup.data?.step)] || 'Setup', route: '/setup' }] }}"
+          "items": "{{ [{ label: 'Admin', route: '/admin' }, { label: ({ site: 'Check the site', profile: 'Choose a setup', data: 'Bring in data', people: 'Invite people', finish: 'Finish' })[(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step)] || 'Setup', route: '/setup' }] }}"
          }
         },
         {
@@ -451,14 +451,14 @@
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'site'"
+           "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'site'"
           },
           {
            "componentEvents": {
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "if ((at || route.query.step || setup.data?.step) === 'profile') { at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } else { at.value = 'finish'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+             "script": "if ((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile') { at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } else { at.value = 'finish'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
             }
            },
            "componentId": "Button-3",
@@ -468,14 +468,14 @@
             "size": "md",
             "variant": "subtle"
            },
-           "visibilityCondition": "['profile', 'people'].includes((at || route.query.step || setup.data?.step))"
+           "visibilityCondition": "['profile', 'people'].includes((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step))"
           },
           {
            "componentEvents": {
             "click": {
              "action": "Run Script",
              "event": "click",
-             "script": "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; const numbers = typed.value ? series.value.trim() : null; if (numbers === '') { toast.error('Enter a part number series') } else if (!key && !numbers) { toast.error('Choose a setup, or skip this step') } else if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.profiles.apply_profile', {profile: key || null, part_number_series: numbers}).then((r) => { saving.value = ''; toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + (chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
+             "script": "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; const numbers = typed.value ? series.value.trim() : null; if (numbers === '') { toast.error('Enter a part number series') } else if (!key && !numbers) { toast.error('Choose a setup, or skip this step') } else if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.profiles.apply_profile', {profile: key || null, part_number_series: numbers}).then((r) => { saving.value = ''; toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + (chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); invite.reload(); at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
             }
            },
            "componentId": "Button-4",
@@ -485,7 +485,7 @@
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'profile'"
+           "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile'"
           },
           {
            "componentEvents": {
@@ -502,7 +502,7 @@
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'data'"
+           "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'data'"
           },
           {
            "componentEvents": {
@@ -519,7 +519,7 @@
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'people' && invite.data?.may_invite"
+           "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'people' && invite.data?.may_invite"
           },
           {
            "componentEvents": {
@@ -536,7 +536,7 @@
             "size": "md",
             "variant": "solid"
            },
-           "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'finish'"
+           "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'finish'"
           }
          ],
          "componentId": "div-151",
@@ -598,7 +598,7 @@
                     "click": {
                      "action": "Run Script",
                      "event": "click",
-                     "script": "if ((at || route.query.step || setup.data?.step) === 'profile') { at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } else { at.value = 'finish'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+                     "script": "if ((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile') { at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) } else { at.value = 'finish'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
                     }
                    },
                    "componentId": "Button-152",
@@ -608,7 +608,7 @@
                     "size": "md",
                     "variant": "subtle"
                    },
-                   "visibilityCondition": "['profile', 'people'].includes((at || route.query.step || setup.data?.step))"
+                   "visibilityCondition": "['profile', 'people'].includes((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step))"
                   }
                  ],
                  "componentId": "div-154",
@@ -641,7 +641,7 @@
             "display": "flex"
            },
            "originalElement": "div",
-           "visibilityCondition": "(['profile', 'people'].includes((at || route.query.step || setup.data?.step)))"
+           "visibilityCondition": "(['profile', 'people'].includes((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step)))"
           },
           {
            "baseStyles": {
@@ -880,7 +880,7 @@
            "children": [
             {
              "baseStyles": {
-              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'site' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'site' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -893,15 +893,15 @@
              "componentId": "Button-13",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || route.query.step || setup.data?.step) === 'site') ? 'lucide-check' : '' }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'site') ? 'lucide-check' : '' }}",
               "label": "1 Check the site",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || route.query.step || setup.data?.step) === 'site') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'site') ? 'subtle' : 'outline' }}"
              }
             },
             {
              "baseStyles": {
-              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'profile' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -914,15 +914,15 @@
              "componentId": "Button-14",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || route.query.step || setup.data?.step) === 'profile') ? 'lucide-check' : '' }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile') ? 'lucide-check' : '' }}",
               "label": "2 Choose a setup",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || route.query.step || setup.data?.step) === 'profile') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile') ? 'subtle' : 'outline' }}"
              }
             },
             {
              "baseStyles": {
-              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'data' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'data' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -935,15 +935,15 @@
              "componentId": "Button-15",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'data')?.done && !((at || route.query.step || setup.data?.step) === 'data') ? 'lucide-check' : '' }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'data')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'data') ? 'lucide-check' : '' }}",
               "label": "3 Bring in data",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'data')?.done && !((at || route.query.step || setup.data?.step) === 'data') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'data')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'data') ? 'subtle' : 'outline' }}"
              }
             },
             {
              "baseStyles": {
-              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'people' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'people' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -956,15 +956,15 @@
              "componentId": "Button-16",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'people')?.done && !((at || route.query.step || setup.data?.step) === 'people') ? 'lucide-check' : '' }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'people')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'people') ? 'lucide-check' : '' }}",
               "label": "4 Invite people",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'people')?.done && !((at || route.query.step || setup.data?.step) === 'people') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'people')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'people') ? 'subtle' : 'outline' }}"
              }
             },
             {
              "baseStyles": {
-              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'finish' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'finish' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -977,10 +977,10 @@
              "componentId": "Button-17",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || route.query.step || setup.data?.step) === 'finish') ? 'lucide-check' : '' }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'finish') ? 'lucide-check' : '' }}",
               "label": "5 Finish",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || route.query.step || setup.data?.step) === 'finish') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'finish') ? 'subtle' : 'outline' }}"
              }
             }
            ],
@@ -1002,7 +1002,7 @@
            "children": [
             {
              "baseStyles": {
-              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'site' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'site' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -1015,10 +1015,10 @@
              "componentId": "Button-19",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || route.query.step || setup.data?.step) === 'site') ? 'lucide-check' : '' }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'site') ? 'lucide-check' : '' }}",
               "label": "1 Check the site",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || route.query.step || setup.data?.step) === 'site') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'site')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'site') ? 'subtle' : 'outline' }}"
              },
              "componentSlots": {
               "default": {
@@ -1031,7 +1031,7 @@
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-base",
-                  "text": "{{ '1' + ((at || route.query.step || setup.data?.step) === 'site' ? ' Check the site' : '') }}"
+                  "text": "{{ '1' + ((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'site' ? ' Check the site' : '') }}"
                  }
                 }
                ],
@@ -1041,7 +1041,7 @@
             },
             {
              "baseStyles": {
-              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'profile' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -1054,10 +1054,10 @@
              "componentId": "Button-21",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || route.query.step || setup.data?.step) === 'profile') ? 'lucide-check' : '' }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile') ? 'lucide-check' : '' }}",
               "label": "2 Choose a setup",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || route.query.step || setup.data?.step) === 'profile') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'profile')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile') ? 'subtle' : 'outline' }}"
              },
              "componentSlots": {
               "default": {
@@ -1070,7 +1070,7 @@
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-base",
-                  "text": "{{ '2' + ((at || route.query.step || setup.data?.step) === 'profile' ? ' Choose a setup' : '') }}"
+                  "text": "{{ '2' + ((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile' ? ' Choose a setup' : '') }}"
                  }
                 }
                ],
@@ -1080,7 +1080,7 @@
             },
             {
              "baseStyles": {
-              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'data' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'data' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -1093,10 +1093,10 @@
              "componentId": "Button-23",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'data')?.done && !((at || route.query.step || setup.data?.step) === 'data') ? 'lucide-check' : '' }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'data')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'data') ? 'lucide-check' : '' }}",
               "label": "3 Bring in data",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'data')?.done && !((at || route.query.step || setup.data?.step) === 'data') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'data')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'data') ? 'subtle' : 'outline' }}"
              },
              "componentSlots": {
               "default": {
@@ -1109,7 +1109,7 @@
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-base",
-                  "text": "{{ '3' + ((at || route.query.step || setup.data?.step) === 'data' ? ' Bring in data' : '') }}"
+                  "text": "{{ '3' + ((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'data' ? ' Bring in data' : '') }}"
                  }
                 }
                ],
@@ -1119,7 +1119,7 @@
             },
             {
              "baseStyles": {
-              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'people' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'people' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -1132,10 +1132,10 @@
              "componentId": "Button-25",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'people')?.done && !((at || route.query.step || setup.data?.step) === 'people') ? 'lucide-check' : '' }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'people')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'people') ? 'lucide-check' : '' }}",
               "label": "4 Invite people",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'people')?.done && !((at || route.query.step || setup.data?.step) === 'people') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'people')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'people') ? 'subtle' : 'outline' }}"
              },
              "componentSlots": {
               "default": {
@@ -1148,7 +1148,7 @@
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-base",
-                  "text": "{{ '4' + ((at || route.query.step || setup.data?.step) === 'people' ? ' Invite people' : '') }}"
+                  "text": "{{ '4' + ((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'people' ? ' Invite people' : '') }}"
                  }
                 }
                ],
@@ -1158,7 +1158,7 @@
             },
             {
              "baseStyles": {
-              "borderColor": "{{ (at || route.query.step || setup.data?.step) === 'finish' ? 'var(--ink-gray-9)' : '' }}",
+              "borderColor": "{{ (at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'finish' ? 'var(--ink-gray-9)' : '' }}",
               "borderRadius": "999px"
              },
              "componentEvents": {
@@ -1171,10 +1171,10 @@
              "componentId": "Button-27",
              "componentName": "Button",
              "componentProps": {
-              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || route.query.step || setup.data?.step) === 'finish') ? 'lucide-check' : '' }}",
+              "iconLeft": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'finish') ? 'lucide-check' : '' }}",
               "label": "5 Finish",
               "size": "sm",
-              "variant": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || route.query.step || setup.data?.step) === 'finish') ? 'subtle' : 'outline' }}"
+              "variant": "{{ setup.data?.steps.find((s) => s.key === 'finish')?.done && !((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'finish') ? 'subtle' : 'outline' }}"
              },
              "componentSlots": {
               "default": {
@@ -1187,7 +1187,7 @@
                  "componentName": "TextBlock",
                  "componentProps": {
                   "fontSize": "text-base",
-                  "text": "{{ '5' + ((at || route.query.step || setup.data?.step) === 'finish' ? ' Finish' : '') }}"
+                  "text": "{{ '5' + ((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'finish' ? ' Finish' : '') }}"
                  }
                 }
                ],
@@ -1472,7 +1472,7 @@
          "componentId": "div-51",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'site'"
+         "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'site'"
         },
         {
          "baseStyles": {
@@ -1707,7 +1707,7 @@
          "componentId": "div-68",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'profile'"
+         "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile'"
         },
         {
          "baseStyles": {
@@ -2138,7 +2138,7 @@
          "componentId": "div-97",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'data'"
+         "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'data'"
         },
         {
          "baseStyles": {
@@ -2598,7 +2598,7 @@
          "componentId": "div-131",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'people'"
+         "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'people'"
         },
         {
          "baseStyles": {
@@ -2830,7 +2830,7 @@
          "componentId": "div-150",
          "componentName": "div",
          "originalElement": "div",
-         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'finish'"
+         "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'finish'"
         }
        ],
        "componentId": "div-165",
@@ -2878,7 +2878,7 @@
           "size": "md",
           "variant": "solid"
          },
-         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'site'"
+         "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'site'"
         },
         {
          "baseStyles": {
@@ -2889,7 +2889,7 @@
           "click": {
            "action": "Run Script",
            "event": "click",
-           "script": "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; const numbers = typed.value ? series.value.trim() : null; if (numbers === '') { toast.error('Enter a part number series') } else if (!key && !numbers) { toast.error('Choose a setup, or skip this step') } else if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.profiles.apply_profile', {profile: key || null, part_number_series: numbers}).then((r) => { saving.value = ''; toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + (chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
+           "script": "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; const numbers = typed.value ? series.value.trim() : null; if (numbers === '') { toast.error('Enter a part number series') } else if (!key && !numbers) { toast.error('Choose a setup, or skip this step') } else if (!saving.value) { saving.value = '1'; call('chatnext_plm.api.profiles.apply_profile', {profile: key || null, part_number_series: numbers}).then((r) => { saving.value = ''; toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + (chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); invite.reload(); at.value = 'data'; window.history.replaceState(window.history.state, '', window.location.pathname + '?step=' + at.value); call('chatnext_plm.api.setup.save_step', {step: at.value}).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
           }
          },
          "componentId": "Button-167",
@@ -2899,7 +2899,7 @@
           "size": "md",
           "variant": "solid"
          },
-         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'profile'"
+         "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile'"
         },
         {
          "baseStyles": {
@@ -2920,7 +2920,7 @@
           "size": "md",
           "variant": "solid"
          },
-         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'data'"
+         "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'data'"
         },
         {
          "baseStyles": {
@@ -2941,7 +2941,7 @@
           "size": "md",
           "variant": "solid"
          },
-         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'people' && invite.data?.may_invite"
+         "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'people' && invite.data?.may_invite"
         },
         {
          "baseStyles": {
@@ -2962,7 +2962,7 @@
           "size": "md",
           "variant": "solid"
          },
-         "visibilityCondition": "(at || route.query.step || setup.data?.step) === 'finish'"
+         "visibilityCondition": "(at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'finish'"
         }
        ],
        "componentId": "div-171",
@@ -2971,7 +2971,7 @@
         "display": "flex"
        },
        "originalElement": "div",
-       "visibilityCondition": "((at || route.query.step || setup.data?.step) === 'site') || ((at || route.query.step || setup.data?.step) === 'profile') || ((at || route.query.step || setup.data?.step) === 'data') || ((at || route.query.step || setup.data?.step) === 'people' && invite.data?.may_invite) || ((at || route.query.step || setup.data?.step) === 'finish')"
+       "visibilityCondition": "((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'site') || ((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'profile') || ((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'data') || ((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'people' && invite.data?.may_invite) || ((at || ['site', 'profile', 'data', 'people', 'finish'].find((s) => s === route.query.step) || setup.data?.step) === 'finish')"
       }
      ],
      "componentId": "div-196",
@@ -3008,7 +3008,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-25 15:30:13.607338",
+ "modified": "2026-12-25 16:09:55.737788",
  "name": "setup",
  "page_name": "plm-setup",
  "page_title": "Setup",

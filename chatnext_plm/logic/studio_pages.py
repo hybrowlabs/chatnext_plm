@@ -884,7 +884,9 @@ def _part_crumb(label):
 
 
 # The setup page: the step someone opened here, else the one the server remembers.
-AT_STEP = "(at || route.query.step || setup.data?.step)"
+# An address can name a step that does not exist; then the saved one shows.
+AT_STEP = "(at || %s.find((s) => s === route.query.step) || setup.data?.step)" % (
+    "[%s]" % ", ".join("'%s'" % key for key, _ in setup_steps.STEPS))
 # A profile picked here, else the one the site already follows.
 CHOSEN = "(chosen || setup.data?.profiles.find((p) => p.applied)?.key)"
 
@@ -909,7 +911,9 @@ APPLY_PROFILE = (
     ".then((r) => { saving.value = ''; "
     "toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + "
     "(chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); "
-    "chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); %s })"
+    "chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); "
+    # Its warnings depend on the change types.
+    "invite.reload(); %s })"
     ".catch((e) => { saving.value = ''; %s }) }"
     % (API, _to_step(setup_steps.DATA), FAILED))
 # Setup actions that take a while: saving names the one that is running, and a second click does nothing.
