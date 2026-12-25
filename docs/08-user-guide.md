@@ -63,13 +63,23 @@ changes a type you already have. You can also create or edit a **PLM ECO Type** 
 A PLM Manager or a PLM Administrator can do this.
 
 1. Open **PLM Settings** and press **Adopt ERPNext Items**.
-2. Choose an **Item Group**, or leave it empty for all Items.
-3. Press **Preview**. It lists what the app will create and what it skips.
-4. Confirm.
-5. Do this again until the preview shows nothing new. One run takes up to 500 new Items.
+2. Choose one or more **Item Groups**, or leave the field empty for all Items. **Include the groups below them** is
+   on at first.
+3. Press **Preview**. It shows how many parts and BOMs the app will create, and how many records it skips for each
+   reason. **Download Skipped (CSV)** lists every skipped record and what to correct.
+4. Press **Adopt**. One run in the background adopts everything you selected.
+5. The page of the run shows its progress. You can leave it, and find it again under **Adoption Runs** in the side bar
+   of the desk. When the run is finished, its **Skipped Records (CSV)** lists what it could not adopt.
+
+Only one run works at a time. If a run stops before the end, it keeps what it has adopted: open it and press
+**Start Again** to do the rest.
 
 PLM keeps one BOM for each adopted part: the default ERPNext BOM, or else an active one. The preview lists
-the other BOMs as skipped. It also skips variants, and part numbers that PLM already has.
+the other BOMs as skipped. It also skips part numbers that PLM already has.
+
+Template Items come in before their variants, and the variants keep their attribute values. The run skips a variant,
+and names its template, when the template is not in PLM and not in the selected groups, or is disabled. It also skips
+a variant without a value for each attribute, and templates whose variants differ by manufacturer.
 
 The run also skips a record that breaks a PLM rule, for example a BOM that contains its own part, and shows the
 reason. Correct the record in ERPNext. It stays in the preview until then.

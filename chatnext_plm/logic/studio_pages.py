@@ -2856,6 +2856,7 @@ def files():
         "doctype": "Studio App", "name": APP, "app_name": APP, "app_title": "Chatnext PLM",
         "route": APP, "app_home": persona.BY_KEY["viewer"].home_page, "is_standard": 1,
         "frappe_app": "chatnext_plm", "show_on_desktop": 1,
+        "favicon": "/assets/chatnext_plm/images/chatnext-plm-logo.svg",
     }
     records = {"studio/%s/%s.json" % (APP, APP): app}
     for page in [_page_record(who) for who in persona.PERSONAS] + [
