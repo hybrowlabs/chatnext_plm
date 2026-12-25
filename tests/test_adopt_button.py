@@ -26,7 +26,7 @@ global.frappe = {
   msgprint: ({ message }) => out.messages.push(message),
 };
 require(script);
-handlers.refresh({ add_custom_button: (label, fn) => { out.buttons.push(label); action = fn; } });
+handlers.refresh({ add_custom_button: (label, fn, menu) => { if (!menu) { out.buttons.push(label); action = fn; } } });
 if (action) action();
 console.log(JSON.stringify(out));
 """
