@@ -54,7 +54,7 @@ def run_one(doctype, name):
 	# sees what the first one made, so it does not create a second ERPNext record.
 	frappe.db.commit()  # gate: ok - background job: keep each record's result
 	attempts = frappe.db.get_value(doctype, name, "sync_attempts", for_update=True) or 0
-	error = None
+	error = target = None
 	# A handler that raises part-way must not leave ERPNext half changed: the job still
 	# commits the status and log below, so undo the handler's own writes first.
 	frappe.db.savepoint(SAVEPOINT)
@@ -64,7 +64,9 @@ def run_one(doctype, name):
 			# Handlers report blocked plans by return value rather than raising.
 			error = "; ".join(res.get("errors") or ["Sync blocked"])
 		else:
-			extensions.after_sync(doctype, name, frappe.db.get_value(doctype, name, TARGET_FIELDS[doctype]))
+			made = frappe.db.get_value(doctype, name, TARGET_FIELDS[doctype])
+			extensions.after_sync(doctype, name, made)
+			target = made
 	except Exception as exc:
 		error = exc or "Sync failed"
 		frappe.db.rollback(save_point=SAVEPOINT)  # gate: ok - rolls back to the savepoint only
@@ -76,7 +78,7 @@ def run_one(doctype, name):
 		{k: v for k, v in result.items() if k != "log"},
 		update_modified=False,
 	)
-	write_log(doctype, name, result)
+	write_log(doctype, name, result, target)
 	if sync_queue.exhausted(result["sync_status"], result["sync_attempts"]):
 		_notify_gave_up(doctype, name, result["sync_error"])
 	return result["sync_status"]
