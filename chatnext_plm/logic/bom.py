@@ -56,22 +56,6 @@ def find_cycle(structure, root=None):
     return None
 
 
-def would_create_cycle(structure, parent, component):
-    """True if adding parent -> component closes a loop."""
-    if parent == component:
-        return True
-    seen, todo = set(), [component]
-    while todo:
-        node = todo.pop()
-        if node == parent:
-            return True
-        if node in seen:
-            continue
-        seen.add(node)
-        todo.extend(l["component"] for l in structure.get(node, ()))
-    return False
-
-
 def per_unit(lines, quantity):
     """Lines of a BOM that makes ``quantity`` units, restated for one unit (0 or unset is 1)."""
     made = float(quantity or 1)
@@ -125,17 +109,6 @@ def explode(structure, root, qty=1.0, max_depth=MAX_DEPTH, levels=None):
 
     walk(root, float(qty), 1, [root])
     return rows
-
-
-def flatten(rows, skip_phantom_rows=True):
-    """Sum leaf quantities of an explosion (components with no children)."""
-    parents = {r["parent"] for r in rows}
-    totals = {}
-    for r in rows:
-        if r["component"] in parents:
-            continue
-        totals[r["component"]] = totals.get(r["component"], 0.0) + r["qty"]
-    return totals
 
 
 def _users(structure):

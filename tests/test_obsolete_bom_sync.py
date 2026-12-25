@@ -61,6 +61,12 @@ class TestObsoleteBomSync(FrappeTest):
         self.assertEqual(self.service.sync_bom("B1")["action"], "noop")
         self.assertEqual(self.row(BOM)["sync_status"], "Synced")
 
+    def test_a_cancelled_erpnext_bom_is_not_written_to(self):
+        self.row("BOM")["docstatus"] = 2
+        self.assertEqual(self.service.sync_bom("B1")["action"], "noop")
+        self.assertEqual(self.row("BOM")["is_active"], 1)
+        self.assertEqual(self.row(BOM)["sync_status"], "Synced")
+
     def test_making_a_synced_bom_obsolete_queues_it(self):
         triggers = self.load("integration.triggers")
         triggers.on_state_change(Saved(BOM, "Released", name="B1", state="Obsolete", erpnext_bom="ERP-1"))
