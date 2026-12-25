@@ -31,6 +31,7 @@ class TestPages(unittest.TestCase):
             source = handle.read()
         self.assertIn("chatnext_plm.api.engineer.save_part", source)
         self.assertIn("if (form.description !== loaded) values.description", source)
+        self.assertIn("{ values, name: props.part, modified }", source)
 
     def test_the_form_sets_the_class_and_its_attributes(self):
         with open(os.path.join(APP_DIR, "components", "EditPartForm.vue")) as handle:
