@@ -1,0 +1,149 @@
+{
+ "doctype": "DocType",
+ "name": "PLM Adoption Run",
+ "module": "Chatnext PLM",
+ "creation": "2026-12-25 00:00:00",
+ "modified": "2026-12-25 00:00:00",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "docstatus": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "status",
+  "progress",
+  "item_groups",
+  "include_subgroups",
+  "message",
+  "column_result",
+  "parts_adopted",
+  "parts_total",
+  "boms_adopted",
+  "boms_total",
+  "skipped",
+  "skipped_file",
+  "started_on",
+  "finished_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "read_only": 1,
+   "options": "Queued\nRunning\nCompleted\nStopped",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "progress",
+   "fieldtype": "Percent",
+   "label": "Progress",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "item_groups",
+   "fieldtype": "Small Text",
+   "label": "Item Groups",
+   "read_only": 1,
+   "description": "Empty means all Items."
+  },
+  {
+   "fieldname": "include_subgroups",
+   "fieldtype": "Check",
+   "label": "Include Groups Below",
+   "read_only": 1
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Why It Stopped",
+   "read_only": 1,
+   "depends_on": "message"
+  },
+  {
+   "fieldname": "column_result",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "parts_adopted",
+   "fieldtype": "Int",
+   "label": "Parts Adopted",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "parts_total",
+   "fieldtype": "Int",
+   "label": "Parts to Adopt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "boms_adopted",
+   "fieldtype": "Int",
+   "label": "BOMs Adopted",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "boms_total",
+   "fieldtype": "Int",
+   "label": "BOMs to Adopt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "skipped",
+   "fieldtype": "Int",
+   "label": "Skipped",
+   "read_only": 1
+  },
+  {
+   "fieldname": "skipped_file",
+   "fieldtype": "Attach",
+   "label": "Skipped Records (CSV)",
+   "read_only": 1,
+   "depends_on": "skipped_file"
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Datetime",
+   "label": "Started On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "finished_on",
+   "fieldtype": "Datetime",
+   "label": "Finished On",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "PLM Administrator",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "PLM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "custom": 0,
+ "autoname": "format:ADOPT-{#####}",
+ "in_create": 1
+}

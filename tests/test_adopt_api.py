@@ -59,7 +59,8 @@ def fake_frappe(tables):
     frappe.get_all, frappe.get_doc = get_all, get_doc
     frappe.utils = types.SimpleNamespace(now_datetime=lambda: "2026-01-01 00:00:00",
                                          strip_html=lambda text: text)
-    def set_value(doctype, name, values, **kw):
+    def set_value(doctype, name, values, value=None, **kw):
+        values = values if isinstance(values, dict) else {values: value}
         frappe.updates.append((doctype, name, values))
         for row in tables.get(doctype, []):
             if row.get("name") == name:
@@ -68,11 +69,17 @@ def fake_frappe(tables):
     def savepoint(name):
         frappe.saved = copy.deepcopy(tables), len(frappe.updates)
 
-    def rollback(save_point):
+    def rollback(save_point=None):
+        if not save_point:
+            return  # the tests say themselves what was committed
         tables.clear()
         tables.update(frappe.saved[0])
         del frappe.updates[frappe.saved[1]:]
 
+    background = types.ModuleType("frappe.utils.background_jobs")
+    frappe.jobs = set()  # ids of the jobs that are queued or running
+    background.is_job_enqueued = lambda job_id: job_id in frappe.jobs
+    frappe.background = background
     frappe.db = types.SimpleNamespace(
         get_value=get_value, set_value=set_value, savepoint=savepoint, rollback=rollback,
         DataError=type("DataError", (Exception,), {}))
@@ -92,7 +99,8 @@ def erp_tables():
 
 class TestAdoptApi(unittest.TestCase):
     def run_adopt(self, frappe, **kw):
-        with mock.patch.dict(sys.modules, {"frappe": frappe}):
+        with mock.patch.dict(sys.modules, {
+                "frappe": frappe, "frappe.utils.background_jobs": frappe.background}):
             for name in ("chatnext_plm.integration.adopt", "chatnext_plm.integration.guards"):
                 sys.modules.pop(name, None)
             return importlib.import_module("chatnext_plm.integration.adopt").adopt_existing(**kw)
@@ -135,7 +143,7 @@ class TestAdoptApi(unittest.TestCase):
         result = self.run_adopt(frappe, dry_run=0)
         self.assertEqual((result["revisions"], result["boms"], result["skipped"]), (2, 1, 1))
         self.assertEqual(result["skipped_rows"],
-                         [{"doctype": "BOM", "name": "ERP-BOM-1", "reason": reason}])
+                         [{"doctype": "BOM", "name": "ERP-BOM-1", "cause": "refused", "reason": reason}])
         self.assertEqual([b.get("plm_bom") for b in tables["BOM"]], [None, "BOM-OLD-A-MBOM"])
         self.assertEqual(frappe.local.message_log, ["earlier"])
 
@@ -164,7 +172,7 @@ class TestAdoptApi(unittest.TestCase):
         frappe.db.set_value = set_value
         result = self.run_adopt(frappe, dry_run=0)
         self.assertEqual(result["revisions"], 1)
-        self.assertIn({"doctype": "Item", "name": "FG", "reason": "Data too long"}, result["skipped_rows"])
+        self.assertIn({"doctype": "Item", "name": "FG", "cause": "refused", "reason": "Data too long"}, result["skipped_rows"])
         self.assertEqual([r["name"] for r in tables["PLM Item Revision"]], ["OLD-A"])
         self.assertNotIn("FG-A", [name for _doctype, name, _values in frappe.updates])
 
@@ -181,6 +189,19 @@ class TestAdoptApi(unittest.TestCase):
         frappe = fake_frappe(tables)
         self.run_adopt(frappe)
         self.assertEqual(frappe.queries.count("BOM Item"), 1)
+
+    def test_it_does_not_write_beside_a_background_run(self):
+        frappe = fake_frappe(erp_tables())
+        frappe.jobs.add("plm_adopt_catalogue")
+
+        def throw(message, exc=None):
+            raise frappe.ValidationError(message)
+
+        frappe.throw = throw
+        with self.assertRaisesRegex(frappe.ValidationError, "still running"):
+            self.run_adopt(frappe, dry_run=0)
+        self.assertEqual(frappe.inserted, [])
+        self.assertEqual(self.run_adopt(frappe)["revisions"], 2)  # a preview may
 
     def test_non_managers_are_refused(self):
         frappe = fake_frappe(erp_tables())
