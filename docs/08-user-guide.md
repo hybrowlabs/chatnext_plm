@@ -183,7 +183,8 @@ Without a change order, submit both on the part page:
 2. Change the details, the BOM and the documents.
 3. Press **Raise change** (`/plm/new-change/<name>`).
 4. Enter a **Title**, a **Change type** and a **Reason**. Add an effective date if the change must wait. A type that nobody
-   else can approve yet says so. The change then waits until somebody has the role.
+   else can approve yet says so. The change then waits until another user has the named role and one of the roles PLM
+   Approver, PLM Quality Manager or PLM Manager.
 5. Press **Submit for approval**, or **Save as draft** to finish it later.
 
 The change order replaces the old revision with the new one, and the old BOM with the new BOM. To add more
