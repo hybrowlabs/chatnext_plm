@@ -7,6 +7,8 @@ from datetime import date
 from chatnext_plm.logic import persona
 
 SUPERVISORS = persona.SUPERVISORS
+# Setting up the site is not for PLM Managers, whom require_roles lets pass.
+SETUP_ROLES = ("PLM Administrator", "System Manager")
 
 
 def session_roles():
@@ -32,11 +34,14 @@ def require_roles(*allowed, roles=None):
     raise PermissionError("Not permitted")
 
 
+def may_set_up():
+    return persona.has_any_role(session_roles(), SETUP_ROLES)
+
+
 def require_setup_role():
-    """Setting up the site is not for PLM Managers, whom require_roles lets pass."""
     import frappe
 
-    frappe.only_for(("PLM Administrator", "System Manager"))
+    frappe.only_for(SETUP_ROLES)
 
 
 def require_names(*values):
