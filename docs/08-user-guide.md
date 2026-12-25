@@ -359,6 +359,7 @@ role too.
 - A PLM Manager or a PLM Administrator can give an approval to another person, who must be enabled and hold the
   right roles. After that, only this person can decide it.
 - An approver gets an assignment and reminders. The days count from the day the app asked that stage.
+  If nobody can decide the approval any more, the PLM Managers get the reminder.
 - A rejection needs a reason. The person who requested the change gets a mail with the decision.
 
 ### Release
