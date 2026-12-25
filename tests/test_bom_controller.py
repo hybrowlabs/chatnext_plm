@@ -175,10 +175,12 @@ class TestBomWrites(FrappeTest):
         for old, new in (("Obsolete", "Released"), ("Cancelled", "Released"), ("In Review", "Cancelled")):
             self._refused(self._bom(old, state=new))
 
-    def test_a_plant_that_was_empty_or_not_set_is_the_same(self):
-        doc = self._bom("Draft", plant="")
-        doc.get_doc_before_save().plant = None
-        doc.validate()
+    def test_a_plant_or_eco_that_was_empty_or_not_set_is_the_same(self):
+        for field in ("plant", "eco"):
+            for old, new in (("", None), (None, "")):
+                doc = self._bom("Draft", **{field: new})
+                setattr(doc.get_doc_before_save(), field, old)
+                doc.validate()
         doc = self._bom("Draft", plant=None)
         doc.get_doc_before_save().plant = "Pune"
         self._refused_with("plant of a BOM cannot", doc)
@@ -189,9 +191,18 @@ class TestBomWrites(FrappeTest):
     def test_an_old_bom_with_a_bad_quantity_can_still_be_retired(self):
         self.frappe.roles = ["PLM Manager"]
         doc = self._bom("Released", state="Obsolete")
-        doc.quantity = doc.get_doc_before_save().quantity = -1
         doc.lines[0]["scrap_percent"] = doc.get_doc_before_save().lines[0]["scrap_percent"] = -5
-        doc.validate()
+        for before, after in ((-1, -1), (None, 0), (0, None)):
+            doc.get_doc_before_save().quantity, doc.quantity = before, after
+            doc.validate()
+
+    def test_a_second_bom_of_the_same_type_and_plant_is_refused_by_name(self):
+        for plant, shown in ((None, "all plants"), ("Pune", "Pune")):
+            self.frappe.tables["PLM BOM"] = [
+                {"name": "BOM-1", "item_revision": "PN-1-A", "bom_type": "Manufacturing", "plant": plant}]
+            doc = self._bom("Draft", plant=plant)
+            doc._before = None
+            self._refused_with("Manufacturing BOM for %s: BOM-1" % shown, doc)
 
     def test_engineer_submits_but_cannot_release_return_or_obsolete(self):
         self._bom("Draft", state="In Review").validate()
