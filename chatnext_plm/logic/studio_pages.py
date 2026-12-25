@@ -2030,9 +2030,8 @@ class _Page:
                               **extra)
         if kind == "link":
             # A long name is cut short instead of running over the next column; an action is not.
-            styles = {"baseStyles": {"maxWidth": "100%"}}
-            return self.button(value, "ghost", argument, size="sm",
-                               **(styles if "{{" in value else {}), **extra)
+            styles = {"baseStyles": {"maxWidth": "100%"}} if "{{" in value else {}
+            return self.button(value, "ghost", argument, size="sm", **styles, **extra)
         styles = {"paddingLeft": argument} if argument else {}
         if kind == "strong":
             return self.text(value, "text-sm", INK, styles={"fontWeight": "500", **styles}, **extra)
