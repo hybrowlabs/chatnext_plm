@@ -46,8 +46,8 @@ def release(page, base):
     page.goto(base + "/plm/manager")
     page.get_by_text(CHANGE).first.wait_for(timeout=MINUTE)
     page.get_by_role("button", name="Check and release", exact=True).click()
-    page.once("dialog", lambda dialog: dialog.accept())
-    click(page, "Release now", "apply_workflow")
+    page.get_by_role("button", name="Release now", exact=True).click(timeout=MINUTE)
+    click(page, "Release", "apply_workflow")  # in the dialog that asks to confirm
 
 
 def supplier_view(page, base):
