@@ -180,7 +180,8 @@ class TestHooks(FrappeTest):
         self.frappe.log_error = lambda **kwargs: None
         self.frappe.tables["PLM Item Revision"] = [{"name": "P-A", "erpnext_item": "P"}]
         jobs = self.load("sync_jobs")
-        jobs.write_log = lambda *a, **k: None
+        targets = []
+        jobs.write_log = lambda doctype, name, result, target=None: targets.append(target)
         jobs._handlers = lambda: {"PLM Item Revision": "tests.stub_addin.handlers.webhook"}
         self.assertEqual(jobs.run_one("PLM Item Revision", "P-A"), "Synced")
         self.assertEqual(calls("sync_extension"), [("PLM Item Revision", "P-A", "P")])
@@ -191,6 +192,8 @@ class TestHooks(FrappeTest):
         jobs.extensions.after_sync = fail
         self.assertEqual(jobs.run_one("PLM Item Revision", "P-A"), "Failed")
         self.assertEqual(steps, ["savepoint", "savepoint", "rollback"])
+        # The log names the ERPNext record of a sync that worked, and none for one that did not.
+        self.assertEqual(targets, ["P", None])
 
 
 class TestEcoRelease(ECOControllerCase):

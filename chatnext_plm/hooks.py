@@ -9,8 +9,8 @@ app_email = "plm@example.com"
 app_license = "AGPLv3"
 required_apps = ["erpnext"]
 
-# Download log rows outlive the document they name, and do not block deleting a draft.
-ignore_links_on_delete = ["PLM Document Download Log"]
+# Log rows outlive the records they name, and do not block deleting them.
+ignore_links_on_delete = ["PLM Document Download Log", "PLM Sync Log"]
 
 # No "route": the desk then opens the first page of the app that the user may see.
 add_to_apps_screen = [
