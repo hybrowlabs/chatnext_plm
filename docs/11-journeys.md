@@ -23,7 +23,7 @@ Proposed screens for this journey: [12-custom-ui-mockups.md](12-custom-ui-mockup
 | Raise the change order and submit it | Design engineer | **Raise Change Order**, ECO form | approvers are told (assignment), reminded daily when late |
 | Approve or reject | ECO approver, quality manager | `/plm/approver`, `/plm/quality` | the requester is told, with the reason on rejection |
 | Decide what happens to stock | Production planner | `/plm/planner` | looks |
-| Release | PLM manager, or automatic for ECO types set so | ECO form | the manager is told when an approved order waits for release or an automatic release fails, and each day from its effective date until it is released; the requester is told of the release |
+| Release | PLM manager, or automatic for ECO types set so | ECO form | the manager is told when an approved order waits for release or an automatic release fails; the requester is told of the release |
 | Deal with Work Orders still on the old BOM | Production planner | *PLM Superseded BOM Work Orders* report | the planner is told when a release leaves open Work Orders on a replaced BOM |
 
 ## Getting it to the supplier
