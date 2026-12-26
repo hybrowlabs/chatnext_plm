@@ -25,6 +25,7 @@ All are in `chatnext_plm.cad.api.connector`. [openapi.json](openapi.json) lists 
 | `get_status` | gives version, state and lock of each local file, and whether a drawing is older than its model. With the last `stamp` it sends no rows when nothing changed. |
 | `register_files` | gives new files a part number, a PLM Document and a check-out. All files, or none. |
 | `check_out`, `undo_check_out` | work on each file alone, so one refusal does not stop the others. |
+| `revise` | starts the next revision of a Released file, checked out to the caller. |
 | `request_checkin` | asks the person who has a file to check it in, once per person and check-out. |
 | `plan_checkin` | says what a check-in would do with each file, what stands in its way, and which properties the file must get. Writes nothing. |
 | `commit_checkin` | queues one check-in of files that are already uploaded as private files. |
@@ -67,6 +68,34 @@ the default is Engineering.
 - **Empty model:** PLM refuses a BOM without lines. The old lines then stay, and the check-in warns that they are out of date.
 
 A part cannot be released while one of its SolidWorks files, or a drawing linked to it, is checked out.
+
+## Revise
+
+`revise` works on a file whose PLM Document is Released. In one step it makes the next revision of its part and of its document,
+points the PLM CAD File at them, and checks the document out to the caller.
+
+- **Version 1** of the new document is the Released file, with its links. So an assembly that uses the file still opens, and the
+  next check-in is based on version 1.
+- **Links:** Draft parts that link to the old document link to the new one. Released parts keep the links they were released with.
+  A drawing has no part of its own, so only its document is revised.
+- **Safe to repeat:** a second request, or a revision that somebody began in the browser, continues that Draft.
+- **Refused:** a file that is not Released, and a part that has a revision In Review.
+
+## STEP and PDF copies
+
+A browser cannot show a SolidWorks file. In `derived`, a check-in can bring a STEP copy of a part or assembly and a PDF copy of a
+drawing. Each copy has a PLM Document of its own, which the part links to. The comment of each version says which version of the
+SolidWorks file it shows.
+
+- A Released copy is revised first, as any document is.
+- If somebody has checked out the document of the copy, the check-in stores the rest and warns.
+- If a check-in brings no new copy, and PLM has one of an earlier version, it warns.
+
+## Unused uploads
+
+The add-in uploads files before it sends the check-in, and starts each upload name with `chatnext-plm-cad-`. A daily job deletes
+private files with that start when they are older than 24 hours, attached to nothing, and used by no version and no waiting
+check-in. It touches no other file.
 
 ## Open from PLM
 

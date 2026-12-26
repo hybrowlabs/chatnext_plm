@@ -3247,6 +3247,45 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.cad.api.connector.revise": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.revise",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "cad_file": {},
+         "computer": {},
+         "folder": {}
+        },
+        "required": [
+         "cad_file",
+         "computer",
+         "folder"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Start the next revision of a Released file, checked out to the caller.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.cad.api.connector.search": {
    "post": {
     "operationId": "chatnext_plm.cad.api.connector.search",

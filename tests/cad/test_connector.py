@@ -43,7 +43,7 @@ def test_only_reads_accept_get(world):
     reads = {"get_session": ["GET"], "get_status": ["GET", "POST"], "get_checkin": ["GET"],
              "search": ["GET"], "get_structure": ["GET"], "download": ["GET"]}
     writes = dict.fromkeys(("register_files", "check_out", "undo_check_out", "request_checkin", "plan_checkin",
-                            "commit_checkin", "create_manufacturing_bom"), ["POST"])
+                            "commit_checkin", "create_manufacturing_bom", "revise"), ["POST"])
     assert site.http == {**reads, **writes}
 
 
@@ -52,7 +52,8 @@ def test_only_reads_accept_get(world):
     lambda api: api.register_files([], "PC", "C:"), lambda api: api.check_out([], "PC", "C:"),
     lambda api: api.undo_check_out([]), lambda api: api.request_checkin("CAD-1"),
     lambda api: api.plan_checkin({"files": []}), lambda api: api.commit_checkin("1", {}),
-    lambda api: api.get_checkin("1"), lambda api: api.create_manufacturing_bom("1"), lambda api: api.search("plate"),
+    lambda api: api.get_checkin("1"), lambda api: api.create_manufacturing_bom("1"),
+    lambda api: api.revise("CAD-1", "PC", "C:"), lambda api: api.search("plate"),
     lambda api: api.get_structure("CAD-1"), lambda api: api.download("CAD-1", "DOC-1", 1),
 ])
 def test_every_method_needs_the_role(world, call):

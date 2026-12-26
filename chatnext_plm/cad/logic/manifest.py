@@ -5,14 +5,14 @@
 import re
 from graphlib import CycleError, TopologicalSorter
 
+from chatnext_plm.cad.logic import copies
+from chatnext_plm.cad.logic.copies import HASH, UPLOADED
 from chatnext_plm.cad.logic.problem import Problem, _
 
 SCHEMA = 1
 KINDS = ("Component", "Drawing Model", "External")
 LONGEST = 140  # the length of a Data field
-HASH = re.compile(r"[0-9a-f]{64}")
 UUID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
-UPLOADED = re.compile(r"/private/files/[^/]+")
 
 
 def clean(sent):
@@ -99,6 +99,9 @@ def _entry(values):
         return None, Problem(_("{0} sends its properties in a wrong way."), shown)
     if not _all_dicts(children) or not all(_is_link(child) for child in children):
         return None, Problem(_("{0} lists a component in a wrong way."), shown)
+    derived, problem = copies.clean(shown, values.get("derived") or [])
+    if problem:
+        return None, problem
     return {
         "cad_file": cad_file, "file_name": shown, "base_version": values["base_version"],
         "file_url": values["file_url"], "sha256": sha256,
@@ -106,6 +109,7 @@ def _entry(values):
         "update_bom": bool(values.get("update_bom")),
         "item_revision": values.get("item_revision") or None,
         "properties": {name: "" if value is None else str(value) for name, value in properties.items()},
+        "derived": derived,
         "children": [_link(child) for child in children],
     }, None
 

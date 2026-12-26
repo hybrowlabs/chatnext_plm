@@ -35,7 +35,7 @@ def register(sent, where):
         if entry["models"]:
             warnings += _link_drawing(cad, entry["models"])
         done[entry["file_name"]] = cad
-    return {"files": [_answer(done[entry["file_name"]]) for entry in entries],
+    return {"files": [answer(done[entry["file_name"]]) for entry in entries],
             "warnings": [frappe._(warning.text).format(*warning.values) for warning in warnings]}
 
 
@@ -147,7 +147,8 @@ def _link_drawing(drawing, models):
     return warnings
 
 
-def _answer(cad):
+def answer(cad):
+    """What the add-in must know about a file it now holds."""
     revisions = [row.item_revision for row in cad.configurations or [] if row.item_revision]
     parts = {part.name: part for part in frappe.get_all(
         REVISION, filters={"name": ["in", revisions or [""]]}, fields=["name", "part_number", "revision"])}
@@ -157,6 +158,6 @@ def _answer(cad):
         "configurations": [{
             "configuration": row.configuration, "is_default": bool(row.is_default), "item": row.item,
             "item_revision": row.item_revision,
-            "part_number": parts[row.item_revision].part_number if row.item_revision else None,
-            "revision": parts[row.item_revision].revision if row.item_revision else None,
+            "part_number": parts.get(row.item_revision, {}).get("part_number"),
+            "revision": parts.get(row.item_revision, {}).get("revision"),
         } for row in cad.configurations or []]}

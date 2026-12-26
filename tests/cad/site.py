@@ -63,6 +63,7 @@ class Site(StandIn):
         self.http = {}
         utils = types.ModuleType("frappe.utils")
         utils.now_datetime = lambda: "2026-12-26 10:00:00"
+        utils.add_to_date = lambda date, hours: f"2026-12-{26 + hours // 24} 10:00:00"
         guard = types.ModuleType("chatnext_plm.api.guard")
         guard.json_list = self._json_list
         guard.json_object = lambda value: json.loads(value) if isinstance(value, str) else value
@@ -72,8 +73,11 @@ class Site(StandIn):
         classes.schema_of = lambda name: self.schemas.get(name, [])
         boms = types.ModuleType("chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom")
         boms.copy_to = self._copy_bom
+        revisions = types.ModuleType("chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision")
+        revisions.new_revision = self._new_revision
         frappe.utils = utils
-        self.module.update({"frappe.utils": utils, boms.__name__: boms, "chatnext_plm.api.guard": guard, classes.__name__: classes})
+        self.module.update({"frappe.utils": utils, boms.__name__: boms, revisions.__name__: revisions,
+                            "chatnext_plm.api.guard": guard, classes.__name__: classes})
         self.roles = {ME: ["PLM Engineer"], ASHA: ["PLM Engineer"]}
         for user, name in ((ME, "Mia Engineer"), (ASHA, "Asha Rao")):
             self.add("User", name=user, full_name=name, enabled=1)
@@ -133,6 +137,15 @@ class Site(StandIn):
             self.locked.append((doctype, name))
         return Record(self, copy.deepcopy(self.table(doctype)[name]))
 
+    def _new_revision(self, source):
+        """The next Draft of a part, with its links to Released documents."""
+        old = self.table("PLM Item Revision")[source]
+        if old.state != "Released":
+            self._throw("A new revision can only be created from a Released revision.")
+        new = Record(self, {**old, "name": None}).insert()
+        new.part_number, new.revision, new.previous_revision = old.part_number, chr(ord(old.revision) + 1), source
+        return new.save().name
+
     def _copy_bom(self, revision, name, bom_type):
         copied = Record(self, {**self.table("PLM BOM")[name], "bom_type": bom_type, "name": None})
         copied.item_revision = revision.name
@@ -140,7 +153,8 @@ class Site(StandIn):
 
     def _get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None, limit=None,
                  or_filters=None):
-        found = [row for row in self.table(doctype).values() if _matches(row, filters or {})
+        rows = list(self.table(doctype).values())
+        found = [row for row in (reversed(rows) if "desc" in (order_by or "") else rows) if _matches(row, filters or {})
                  and (not or_filters or any(_fits(row.get(field), *rest) for field, *rest in or_filters))]
         return [row[pluck] for row in found] if pluck else [Row(row) for row in found]
 
@@ -255,6 +269,7 @@ class Record(Row):
         content = self.site._get_value("File", {"file_url": file_url}, "content")
         self._lifecycle(content is None, "Attach a file that you uploaded or can open.")
         self.version = (self.version or 0) + 1
+        self.file = file_url
         self.setdefault("versions", []).append(ChildRow(
             version=self.version, file=file_url, comment=comment, checked_in_by=user,
             checked_in_on=f"2026-12-26 11:00:{len(self.site.table('PLM Document Version')):02}", file_size_bytes=len(content),
@@ -263,6 +278,15 @@ class Record(Row):
         self._store()
         self.site.add("PLM Document Version", parent=self.name, **self.versions[-1])
         return self.version
+
+    def release(self):
+        self.state = "Released"
+        self._store()
+
+    def revise(self):
+        self._lifecycle(self.state != "Released", "Only Released documents can be revised.")
+        return Record(self.site, {"doctype": self.doctype, "title": self.title, "doc_type": self.doc_type,
+                                  "supersedes": self.name}).insert().name
 
     def _lifecycle(self, wrong, message):
         if wrong:
@@ -275,6 +299,10 @@ class Record(Row):
         self.site.table(self.doctype)[self.name] = Row(copy.deepcopy(dict(self)))
         if self.doctype == "PLM Document" and self.site.on_document_update:
             self.site.on_document_update(self)  # as the hook of this app does
+        self.site._delete("PLM Document Link", {"parent": self.name, "parenttype": self.doctype})
+        for row in self.documents or []:
+            self.site.add("PLM Document Link", parent=self.name, parenttype=self.doctype,
+                          name=f"{self.name}|{row.document}", **row)
         for row in self.configurations or []:
             self.site.add("PLM CAD Configuration", parent=self.name, parenttype=self.doctype,
                           name=f"{self.name}|{row.configuration}", **row)
@@ -292,8 +320,9 @@ def _fits(found, operator, value):
     if operator == "like":
         return value.strip("%").lower() in (found or "").lower()
     if operator == "is":
-        return bool(found)
-    return found >= value if operator == ">=" else found == value
+        return bool(found) == (value == "set")
+    compare = {"=": found == value, "!=": found != value}
+    return compare[operator] if operator in compare else found >= value if operator == ">=" else found < value
 
 
 def open_site(monkeypatch, *names):
@@ -305,6 +334,7 @@ def open_site(monkeypatch, *names):
         "refusal", "integration.checkout", "integration.registration", "integration.status",
         "integration.checkin_request", "integration.part_properties", "integration.links",
         "integration.bom", "integration.release", "integration.history", "integration.structure", "integration.search",
+        "integration.part_links", "integration.revise", "integration.copies", "integration.uploads",
         "integration.checkin", "integration.checkin_queue", "integration.plan", "api.connector", "sign_in")]
     site, *modules = load(monkeypatch, *own)
     by_name = dict(zip(own, modules, strict=True))

@@ -75,6 +75,7 @@ database. On a new test site, never one with data:
     bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_connector
     bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_checkin
     bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_open
+    bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_revise
 
 ## Needs a real bench (not covered here)
 

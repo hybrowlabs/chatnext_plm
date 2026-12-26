@@ -16,6 +16,7 @@ from chatnext_plm.cad.integration import (
     part_properties,
     plan,
     registration,
+    revise as next_revision,
     search as file_search,
     structure,
 )
@@ -87,6 +88,14 @@ def check_out(files, computer, folder):
 @for_the_add_in
 def undo_check_out(files):
     return checkout.each(json_list(files, str), checkout.undo)
+
+
+@frappe.whitelist(methods=["POST"])
+@for_the_add_in
+def revise(cad_file, computer, folder):
+    """Start the next revision of a Released file, checked out to the caller."""
+    require_names(cad_file)
+    return next_revision.start(checkout.readable_file(cad_file), checkout.place(computer, folder))
 
 
 @frappe.whitelist(methods=["POST"])

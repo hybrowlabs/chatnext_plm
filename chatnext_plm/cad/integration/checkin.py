@@ -4,7 +4,8 @@
 
 import frappe
 
-from chatnext_plm.cad.integration import bom, checkout, links, part_properties
+from chatnext_plm.cad.integration import bom, checkout, copies, links, part_properties
+from chatnext_plm.cad.logic import copies as copy_rules
 from chatnext_plm.cad.logic import file_names, locks, manifest
 from chatnext_plm.cad.logic.problem import Problem, _
 from chatnext_plm.cad.refusal import refuse
@@ -26,6 +27,7 @@ def commit(data):
         cad = cads[entry["cad_file"]]
         versions[cad.name] = _store(cad, documents[cad.document], entry, data["comment"])
         warnings += part_properties.copy(cad, entry)
+        warnings += copies.store(cad, entry.get("derived", []), versions[cad.name])
         boms[cad.name], found = bom.update(cad, entry, cads)
         warnings += found
     # Links come last, because a part can refer back to the assembly that contains it.
@@ -49,13 +51,18 @@ def _file_problems(entries, cads, limit):
             continue
         if file_names.cad_type(entry["file_url"]) != cad.cad_type:
             found.append(Problem(_("The upload for {0} is another kind of file."), cad.file_name))
-        size = frappe.db.get_value("File", {"file_url": entry["file_url"]}, "file_size") or 0
-        if size > limit * MB:
+        found += copy_rules.problems(cad.file_name, cad.cad_type, entry.get("derived", []))
+        urls = [entry["file_url"], *(copy["file_url"] for copy in entry.get("derived", []))]
+        if any(_size(url) > limit * MB for url in urls):
             found.append(Problem(_("{0} is larger than {1} MB."), cad.file_name, limit))
         parts = [row.item_revision for row in cad.configurations or []]
         if entry["item_revision"] and entry["item_revision"] not in parts:
             found.append(Problem(_("{0} is not a part of {1}."), entry["item_revision"], cad.file_name))
     return found
+
+
+def _size(file_url):
+    return frappe.db.get_value("File", {"file_url": file_url}, "file_size") or 0
 
 
 def _locked(names):

@@ -150,6 +150,7 @@ scheduler_events = {
         "chatnext_plm.sync_jobs.daily_drift_check",
         "chatnext_plm.sync_jobs.retire_idle_boms",
         "chatnext_plm.sync_jobs.disable_idle_items",
+        "chatnext_plm.cad.integration.uploads.delete_unused",
     ],
 }
 # {doctype: dotted path}; each handler(name) performs the ERPNext sync, raises on failure.
