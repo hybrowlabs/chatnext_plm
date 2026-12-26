@@ -40,6 +40,14 @@ def undecidable_subject(eco_name, title):
     return "Nobody can decide the approval: %s - %s" % (eco_name, title)
 
 
+def request_waits_subject(name, title):
+    return "Reminder: change request waits for a decision: %s - %s" % (name, title)
+
+
+def undecidable_request_subject(name, title):
+    return "Nobody can decide the change request: %s - %s" % (name, title)
+
+
 def decision_subject(eco_name, state):
     return "%s is now %s" % (eco_name, state)
 

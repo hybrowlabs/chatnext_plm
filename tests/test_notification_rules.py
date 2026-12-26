@@ -300,6 +300,41 @@ class TestDailyJobs(NotificationCase):
         self.frappe.tables["PLM ECO Approval"][0]["decided_on"] = NOW - 8 * DAY
         self.assertEqual(self.waiting(10), 1)
 
+    def request(self, days, state="Submitted", owner=ME):
+        self.frappe.tables["PLM ECR"] = [
+            {"name": "R-1", "title": "Loose <b>lid", "state": state, "owner": owner, "modified": NOW - days * DAY}]
+        self.api.remind_waiting_requests()
+
+    def test_change_requests_are_reminded_after_three_days_or_as_set(self):
+        self.give("PLM Quality Manager", SECOND, MANAGER, GONE)
+        self.request(4)
+        mail = self.mail[0]
+        self.assertEqual(mail["subject"], "Reminder: change request waits for a decision: R-1 - Loose <b>lid")
+        self.assertIn("Loose &lt;b&gt;lid", mail["message"])
+        self.assertEqual((mail["reference_doctype"], mail["reference_name"]), ("PLM ECR", "R-1"))
+        self.assertEqual(self.told(), [[MANAGER, SECOND]])  # one mail each, whatever roles they have
+        for limit, age, mails in ((3, 2, 0), (5, 6, 1), (5, 4, 0), (0, 90, 0)):
+            with self.subTest(limit=limit, age=age):
+                self.remind_after(limit)
+                self.request(age)
+                self.assertEqual(len(self.told()), mails)
+
+    def test_only_a_submitted_request_is_reminded(self):
+        for state in ("Draft", "Approved", "Rejected", "Cancelled"):
+            self.request(9, state=state)
+        self.assertEqual(self.told(), [])
+
+    def test_an_author_is_not_asked_to_decide_their_own_request(self):
+        self.give("PLM Quality Manager", SECOND)
+        self.request(4, owner=MANAGER)
+        self.assertEqual(self.told(), [[SECOND]])
+
+    def test_the_managers_hear_of_a_request_that_nobody_can_decide(self):
+        self.request(4, owner=MANAGER)
+        self.assertEqual(self.mail[0]["subject"], "Nobody can decide the change request: R-1 - Loose <b>lid")
+        self.assertIn("Its author cannot decide it.", self.mail[0]["message"])
+        self.assertEqual(self.told(), [[MANAGER]])
+
     def held(self, days):
         self.frappe.tables["PLM Document"] = [
             {"name": "D1", "title": "t", "checked_out_by": SECOND, "checked_out_on": NOW - days * DAY},
@@ -331,3 +366,8 @@ class TestDailyJobs(NotificationCase):
         self.frappe.tables["Has Role"] = []
         self.api.remind_documents_to_release()
         self.assertEqual(self.told(), [])
+
+    def test_the_reminders_run_every_day(self):
+        daily = self.load("hooks").scheduler_events["daily"]
+        for job in ("remind_aging_approvals", "remind_waiting_requests", "remind_stale_checkouts"):
+            self.assertIn("chatnext_plm.chatnext_plm.notifications." + job, daily)
