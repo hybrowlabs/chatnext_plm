@@ -515,6 +515,9 @@ decides it. If only its author could decide it, the PLM Managers get a mail that
   revision.
 - When a new revision of a shared part is released, the PLM Document Controllers get a mail. The supplier does not see
   the part until you share the new revision.
+- When a shared part becomes obsolete without a new revision, the PLM Document Controllers get a mail that names its
+  suppliers. If nobody has that role, the PLM Managers get it. The suppliers get no mail from the app and no longer see
+  the part, so tell them if they must stop using its files.
 
 ## Reports
 

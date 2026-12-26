@@ -445,6 +445,24 @@ def tell_reshare(revision):
 	)
 
 
+def _tell_retired_part(doc):
+	"""Ask Document Controllers to tell the suppliers who were given a part that has no Released revision any more."""
+	names = frappe.get_all("PLM Item Revision", filters={"part_number": doc.part_number}, pluck="name")
+	given = set(frappe.get_all("PLM Supplier Share", filters={"item_revision": ["in", names]}, pluck="user"))
+	suppliers = sorted(_person(user) for user in given & active_suppliers())
+	if not suppliers:
+		return
+	holders = users_by_role(["PLM Document Controller", "PLM Manager"])
+	_send(
+		recipients=holders["PLM Document Controller"] or holders["PLM Manager"],
+		subject=notify.retired_part_subject(doc.name, len(suppliers)),
+		message="They no longer see it in the app, but may still have its files. Please tell them:<br>%s<br>%s" % (
+			"<br>".join(map(escape, suppliers)), linked("", doc.doctype, doc.name)),
+		reference_doctype=doc.doctype,
+		reference_name=doc.name,
+	)
+
+
 def on_bom_update(doc, method=None):
 	"""doc_events hook: a BOM released from its form. An ECO release tells its requester instead."""
 	before = doc.get_doc_before_save()
@@ -463,8 +481,13 @@ def production_settings_left_out(bom, message):
 
 
 def on_revision_update(doc, method=None):
-	"""doc_events hook: a revision released from its form."""
+	"""doc_events hook: a revision released or made obsolete from its form.
+
+	A release writes the state of the replaced revision without saving it, so that does not come here.
+	"""
 	before = doc.get_doc_before_save()
+	if doc.state == "Obsolete" and before and before.state == "Released":
+		_tell_retired_part(doc)
 	if doc.state == "Released" and not (before and before.state == "Released"):
 		tell_reshare(doc.name)
 		# A record inserted as Released was adopted or imported, not released just now.
