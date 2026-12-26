@@ -57,6 +57,37 @@ function reassign_approver(frm, pending) {
 	);
 }
 
+// Works in every state and with read access, because the workflow locks the form after Draft.
+function finish_task(frm, tasks) {
+	// Reloading afterwards would discard edits that were not saved yet.
+	if (frm.is_dirty()) {
+		frappe.msgprint(__("Save the ECO before finishing a task."));
+		return;
+	}
+	frappe.prompt(
+		[
+			{
+				fieldname: "task",
+				fieldtype: "Select",
+				label: __("Task"),
+				reqd: 1,
+				default: tasks[0].name,
+				options: tasks.map((row) => ({ value: row.name, label: row.subject })),
+			},
+		],
+		({ task }) =>
+			frappe
+				.call({
+					method: "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.finish_task",
+					args: { name: frm.doc.name, task },
+					freeze: true,
+				})
+				.then(() => frm.reload_doc()),
+		__("Finish Task"),
+		__("Set to Done")
+	);
+}
+
 // The states release accepts; the server also checks that both belong to one part.
 const ITEM_PICKERS = {
 	item_revision_from: ["Released", "Obsolete"],
@@ -98,12 +129,15 @@ frappe.ui.form.on("PLM ECO", {
 		if (frm.selected_workflow_action === "Reject") return reject_with_reason(frm);
 	},
 	refresh(frm) {
+		const manager = frappe.user.has_role(["PLM Manager", "PLM Administrator", "System Manager"]);
+		const tasks = (frm.doc.tasks || []).filter(
+			(row) => row.status === "Open" && (manager || row.assigned_to === frappe.session.user)
+		);
+		if (!frm.is_new() && tasks.length) {
+			frm.add_custom_button(__("Finish Task"), () => finish_task(frm, tasks));
+		}
 		const pending = (frm.doc.approvals || []).filter((row) => (row.decision || "Pending") === "Pending");
-		if (
-			frm.doc.state === "In Approval" &&
-			pending.length &&
-			frappe.user.has_role(["PLM Manager", "PLM Administrator", "System Manager"])
-		) {
+		if (frm.doc.state === "In Approval" && pending.length && manager) {
 			frm.add_custom_button(__("Reassign Approver"), () => reassign_approver(frm, pending));
 		}
 		const closed = ["Released", "Cancelled"].includes(frm.doc.state);

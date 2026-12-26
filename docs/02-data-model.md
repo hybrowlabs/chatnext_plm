@@ -133,7 +133,7 @@ Naming: `ECO-.YYYY.-.#####`.
 | change_class | Select | Minor / Major / Emergency, optional. |
 | effectivity_mode | Select | Date / Serial / Lot, optional: which units the change applies to. |
 | effective_from, effective_to, serial_from, serial_to, lot_from, lot_to | Date or Data | Only the range of the chosen mode, and its start is required. Class and effectivity are fixed once the ECO leaves Draft. They are recorded, not yet applied by release or sync. |
-| tasks | Table → PLM ECO Task | subject, assigned_to, due_date, status (Open / Done / Cancelled), notes. Open tasks do not block release. |
+| tasks | Table → PLM ECO Task | subject, assigned_to, due_date, status (Open / Done / Cancelled), notes. Open tasks do not block release. The person is told when they get a task, and `remind_due_tasks` reminds them daily from the due date. `finish_task` lets the holder or a manager set it to Done in any state. |
 | impact_json | JSON (read-only, permission level 1) | The impact as data, stored with impact_summary. |
 | submitted_on | Datetime | Set by the server when the ECO enters In Approval; approval ageing is measured from it. |
 | released_on | Datetime | |

@@ -20,9 +20,12 @@ Proposed screens for this journey: [12-custom-ui-mockups.md](12-custom-ui-mockup
 | Step | Who | Where | How the next person finds out |
 |---|---|---|---|
 | New revision, edit, copy and edit the BOM | Design engineer | Revision form | — |
+| Raise a change request, if your process starts with one | Design engineer | Change request form | PLM Managers and PLM Quality Managers are told, and reminded daily when it waits too long |
+| Approve or reject the request | PLM manager, quality manager | Change request form | whoever raised it is told |
 | Raise the change order and submit it | Design engineer | **Raise Change Order**, ECO form | approvers are told (assignment), reminded daily when late |
 | Approve or reject | ECO approver, quality manager | `/plm/approver`, `/plm/quality` | the requester is told, with the reason on rejection |
-| Decide what happens to stock | Production planner | `/plm/planner` | looks |
+| Decide what happens to stock | Production planner | `/plm/planner` | the PLM manager asks from the release page, which assigns every planner. Before that, planners look |
+| Do the tasks on the change order | Whoever the task names | ECO form | they are told when they get the task, and reminded daily from its due date |
 | Release | PLM manager, or automatic for ECO types set so | ECO form | the manager is told when an approved order waits for release or an automatic release fails; the requester is told of the release |
 | Deal with Work Orders and Production Plans still on the old BOM | Production planner | *PLM Superseded BOM Work Orders* and *PLM Superseded BOM Production Plans* reports | the planner is told when a release leaves open ones on a replaced BOM |
 

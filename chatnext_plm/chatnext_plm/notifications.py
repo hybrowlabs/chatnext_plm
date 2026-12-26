@@ -7,6 +7,7 @@ from datetime import timedelta
 from html import escape
 
 import frappe
+from frappe import _
 from frappe.utils import now_datetime
 
 from chatnext_plm.chatnext_plm.approvals import change_awaiting_release
@@ -240,6 +241,7 @@ def on_eco_update(doc, method=None):
 	requester on a final decision."""
 	before = doc.get_doc_before_save()
 	_sync_assignments(doc, before)
+	_tell_task_holders(doc, before)
 	if before and before.state == "Approved" and (
 			doc.state != "Approved" or not eco_logic.stock_undecided(doc.get("affected_items"))):
 		close_stock_question(doc.name)
@@ -259,6 +261,34 @@ def on_eco_update(doc, method=None):
 			reference_name=doc.name,
 			now=False,
 		)
+
+
+def _can_open_changes(user):
+	return bool(frappe.db.get_value("User", user, "enabled") and frappe.has_permission("PLM ECO", "read", user=user))
+
+
+def _tell_task_holders(doc, before):
+	"""Tell people about the open tasks this save gives them.
+
+	Not a ToDo: Frappe keeps one for each person and record, so a task could hide an approval request.
+	"""
+	unreachable = []
+	for user, subjects in notify.new_tasks(doc, before).items():
+		if user in (frappe.session.user, "Administrator"):
+			continue
+		if not _can_open_changes(user):
+			unreachable.append(_person(user))
+			continue
+		_send(
+			recipients=[user],
+			subject=notify.tasks_subject(doc.name, doc.title, len(subjects)),
+			message="<br>".join([*map(escape, subjects), linked("", doc.doctype, doc.name)]),
+			reference_doctype=doc.doctype,
+			reference_name=doc.name,
+		)
+	if unreachable:
+		frappe.msgprint(_("Not told about their task, because they cannot open change orders: {0}").format(
+			escape(", ".join(unreachable))), alert=True)
 
 
 def on_review_update(doc, method=None):
@@ -618,6 +648,42 @@ def remind_due_releases(ecos):
 			message="<br>".join(
 				linked("%s - %s, effective %s" % (e["name"], e["title"], frappe.utils.formatdate(e["effective_date"])),
 					"PLM ECO", e["name"]) for e in ecos),
+		)
+
+
+def remind_due_tasks():
+	"""Daily scheduler job: one mail to each person about their open tasks that are due or late.
+
+	The PLM Managers get those of a person who can no longer act on them.
+	"""
+	tasks = frappe.get_all("PLM ECO Task", filters={
+		"parenttype": "PLM ECO", "status": "Open", "assigned_to": ["is", "set"],
+		"due_date": ["<=", frappe.utils.nowdate()]},
+		fields=["parent", "subject", "assigned_to", "due_date"], order_by="due_date")
+	ecos = {e["name"]: e for e in frappe.get_all(
+		"PLM ECO", filters={"name": ["in", [t["parent"] for t in tasks] or [""]],
+			"state": ["not in", list(notify.STATES_WITHOUT_TASKS)]}, fields=["name", "title"])}
+	lines = {}
+	for task in tasks:
+		# Frappe's "<=" also finds the tasks without a date.
+		if not task["due_date"] or task["parent"] not in ecos:
+			continue
+		user = task["assigned_to"]
+		text = "%s: %s, due %s" % (ecos[task["parent"]]["title"], task["subject"],
+			frappe.utils.formatdate(task["due_date"]))
+		recipients = user_or_managers(user)
+		if recipients == [user] and not _can_open_changes(user):
+			recipients = users_by_role(["PLM Manager"])["PLM Manager"]
+		if recipients != [user]:
+			text += ", assigned to %s" % _person(user)
+		for recipient in recipients:
+			lines.setdefault(recipient, []).append(linked(text, "PLM ECO", task["parent"]))
+	for recipient, texts in lines.items():
+		_send(
+			about="PLM ECO",
+			recipients=[recipient],
+			subject=notify.due_tasks_subject(len(texts)),
+			message="<br>".join(texts),
 		)
 
 
