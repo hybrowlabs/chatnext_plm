@@ -127,6 +127,7 @@ def test_the_settings_have_the_defaults_of_the_specification():
     defaults = {name: field.get("default") for name, field in fields("PLM CAD Settings").items()
                 if "Break" not in field["fieldtype"]}
     assert defaults == {
+        "enabled": "0",
         "default_item_group": None, "default_unit": None, "max_file_mb": "200", "bom_type": "Engineering",
         "step_copy": "1", "pdf_copy": "1", "library_folders": None, "lowest_addin_version": "1.0.0",
         "property_map": None}
