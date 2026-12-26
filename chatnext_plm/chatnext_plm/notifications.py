@@ -418,6 +418,39 @@ def on_share_update(doc, method=None):
 	)
 
 
+def _offered(document):
+	"""Whether suppliers who have a part with this document can download it."""
+	return bool(document and document.state == "Released" and document.external_visible
+		and (document.file or "").startswith(("/files/", "/private/files/")))
+
+
+def on_document_update(doc, method=None):
+	"""doc_events hook: tell suppliers that a part they already have got a file.
+
+	One message for each supplier: the parts differ, and nobody learns who else has them.
+	"""
+	if not _offered(doc) or _offered(doc.get_doc_before_save()):
+		return
+	linked_to = frappe.get_all("PLM Document Link", filters={
+			"document": doc.name, "parenttype": "PLM Item Revision"}, pluck="parent")
+	parts = {r.name: r for r in frappe.get_all("PLM Item Revision", filters={
+			"name": ["in", linked_to or [""]], "state": "Released"}, fields=["name", "part_number", "revision"])}
+	shares = frappe.get_all("PLM Supplier Share", filters={"item_revision": ["in", list(parts) or [""]]},
+			fields=["name", "user", "item_revision"], order_by="item_revision")
+	for user in sorted({s.user for s in shares} & (active_suppliers() if shares else set())):
+		mine = [s for s in shares if s.user == user]
+		names = ["%s revision %s" % (parts[s.item_revision].part_number, parts[s.item_revision].revision) for s in mine]
+		subject = notify.file_ready_subject(doc.title or doc.name, names)
+		_send(
+			recipients=[user],
+			subject=subject,
+			message='%s<br>%s<br><a href="%s">Open your shared parts</a>' % (
+				escape(subject), "<br>".join(map(escape, names)), escape(frappe.utils.get_url("/plm/supplier"))),
+			reference_doctype="PLM Supplier Share",
+			reference_name=mine[0].name,
+		)
+
+
 def tell_planners(eco):
 	"""chatnext_plm_on_eco_release hook: name the open Work Orders and Production Plans on a replaced BOM."""
 	# Imported here: bom_data loads the extension hooks, which load this module.
