@@ -43,6 +43,27 @@ class TestDriftJob(FrappeTest):
         self.jobs.daily_drift_check()
         self.assertIn("description", self.logs[0]["message"])
 
+    def test_the_description_that_erpnext_cleaned_is_not_drift(self):
+        rev, item = self.frappe.tables[REVISION][0], self.frappe.tables["Item"][0]
+        rev["description"], item["description"] = "Nut & washer", "Nut &amp; washer"
+        self.clean_descriptions()
+        self.jobs.daily_drift_check()
+        self.assertEqual((self.status(), self.logs), ("Synced", []))
+        # An Item saved before the setting was on still holds the text as it is in PLM.
+        item["description"] = "Nut & washer"
+        self.jobs.daily_drift_check()
+        self.assertEqual((self.status(), self.logs), ("Synced", []))
+        item["description"] = "Nut &amp; bolt"
+        self.jobs.daily_drift_check()
+        self.assertIn("description", self.logs[0]["message"])
+
+    def test_without_the_setting_the_description_is_compared_as_it_is(self):
+        self.frappe.tables[REVISION][0]["description"] = "Nut & washer"
+        self.frappe.tables["Item"][0]["description"] = "Nut &amp; washer"
+        self.clean_descriptions(0)
+        self.jobs.daily_drift_check()
+        self.assertEqual(self.status(), "Failed")
+
     def test_an_edited_item_is_flagged(self):
         self.frappe.tables["Item"][0]["item_group"] = "Scrap"
         self.jobs.daily_drift_check()
