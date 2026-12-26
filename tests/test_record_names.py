@@ -13,13 +13,14 @@ from tests.fake_frappe import FrappeTest
 from tests.test_http_methods import READING, ROOT, whitelisted
 
 #: Arguments that name a record, in any method that writes.
-NAMES = {"approval_row", "document", "eco", "item_group", "item_revision", "name", "row", "share",
+NAMES = {"approval_row", "cad_file", "document", "eco", "item_group", "item_revision", "name", "row", "share",
          "source", "task", "user"}
 #: Arguments that name none. A new argument must be added to one of the two.
-OTHERS = {"action", "comment", "decision", "decisions", "dismiss", "disposition", "doc_type", "doctype",
-          "dry_run", "eco_type", "effective_date", "file_url", "include_subgroups", "item_groups", "limit",
-          "lines", "modified", "notes", "on", "part_number_series", "people", "profile", "quantity",
-          "reason", "step", "submit", "title", "usage", "values"}
+OTHERS = {"action", "comment", "computer", "decision", "decisions", "dismiss", "disposition", "doc_type",
+          "doctype", "dry_run", "eco_type", "effective_date", "file_url", "files", "folder",
+          "include_subgroups", "item_groups", "limit", "lines", "manifest_json", "message", "modified",
+          "notes", "on", "part_number_series", "people", "profile", "quantity", "reason", "request_id", "step",
+          "submit", "title", "usage", "values"}
 VALID = {"action": "Submit", "decision": "Approved", "decisions": [{"row": "X"}],
          "doctype": "PLM Item Revision", "lines": [], "values": {}}
 FILTER = {"name": ["!=", ""]}
@@ -41,6 +42,7 @@ class TestRecordNames(FrappeTest):
     def setUp(self):
         super().setUp()
         self.frappe.roles = ["System Manager", "PLM Administrator", "PLM Manager"]
+        self.frappe.local = types.SimpleNamespace(response={})
         self.frappe.get_doc = self.frappe.new_doc = self.touched
         self.frappe.db.get_value = self.frappe.db.set_value = self.touched
         self.frappe.get_all = self.frappe.get_list = self.touched
