@@ -85,8 +85,15 @@ class TestBuyers(NotificationCase):
 
     def test_a_part_without_an_item_tells_nobody(self):
         self.order("PO-1", item_code=None)
-        self.frappe.tables["PLM Item Revision"][0]["erpnext_item"] = None
+        for row in self.frappe.tables["PLM Item Revision"]:
+            row["erpnext_item"] = None
         self.assertEqual(self.eco(("P-A", "P-B")), [])
+
+    def test_a_revision_that_is_not_synced_yet_uses_the_item_of_its_part(self):
+        self.order("PO-1")
+        self.frappe.tables["PLM Item Revision"][1]["erpnext_item"] = None
+        self.assertEqual([m["subject"] for m in self.form("Obsolete", "Released", name="P-B")],
+                         ["P revision B is obsolete: 1 open order"])
 
     def test_a_release_or_retirement_from_the_form_tells_once(self):
         self.order("PO-1")

@@ -38,10 +38,12 @@ def tell_buyers(changes):
 	"""One mail for each buyer about their open orders. changes: [(old revision, new one or None)]."""
 	parts = {}
 	for old, new in changes:
-		part = frappe.db.get_value("PLM Item Revision", old, ["erpnext_item", "part_number", "revision"], as_dict=True)
-		if part and part.erpnext_item:
-			letter = new and frappe.db.get_value("PLM Item Revision", new, "revision")
-			parts[part.erpnext_item] = notify.part_change(part.part_number, part.revision, letter)
+		part = frappe.db.get_value("PLM Item Revision", old, ["part_number", "revision"], as_dict=True)
+		letter = new and frappe.db.get_value("PLM Item Revision", new, "revision")
+		# Any revision can name the Item: one released a moment ago has not been synced yet.
+		for item in frappe.get_all("PLM Item Revision", filters={
+				"part_number": part.part_number, "erpnext_item": ["is", "set"]}, pluck="erpnext_item"):
+			parts[item] = notify.part_change(part.part_number, part.revision, letter)
 	mails = {}
 	for order in _open_orders(sorted(parts)):
 		for user in _buyers(order):
