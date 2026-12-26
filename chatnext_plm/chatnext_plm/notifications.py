@@ -397,6 +397,8 @@ def on_ecr_update(doc, method=None):
 		recipients = [author] if told else []
 		subject = notify.decision_subject(doc.name, doc.state)
 	else:
+		if before.state == "Submitted":
+			_tell_owner_of_return(doc, before)
 		return
 	if not recipients:
 		return
@@ -580,11 +582,12 @@ def _tell_retired_part(doc):
 def on_bom_update(doc, method=None):
 	"""doc_events hook: a BOM released from its form. An ECO release tells its requester instead."""
 	before = doc.get_doc_before_save()
+	_tell_owner_of_return(doc, before)
 	if doc.state == "Obsolete" and before and before.state == "Released":
 		_tell_planners(doc, [doc.name], [])
 	if doc.state == "Released" and before and before.state != "Released":
 		if not frappe.flags.get("plm_eco_release"):
-			_tell_owner_of_release(doc)
+			_tell_owner(doc, "has been released")
 
 
 def production_settings_left_out(bom, message):
@@ -602,6 +605,7 @@ def on_revision_update(doc, method=None):
 	A release writes the state of the replaced revision without saving it, so that does not come here.
 	"""
 	before = doc.get_doc_before_save()
+	_tell_owner_of_return(doc, before)
 	if doc.state == "Obsolete" and before and before.state == "Released":
 		_tell_retired_part(doc)
 		_tell_planners_of_retired_part(doc)
@@ -609,17 +613,28 @@ def on_revision_update(doc, method=None):
 		tell_reshare(doc.name)
 		# A record inserted as Released was adopted or imported, not released just now.
 		if before:
-			_tell_owner_of_release(doc)
+			_tell_owner(doc, "has been released")
 			if doc.get("previous_revision"):
 				_tell_planners(doc, [], [doc.previous_revision])
 
 
-def _tell_owner_of_release(doc):
+def _tell_owner_of_return(doc, before):
+	"""Without this, the owner waits for a review that has ended."""
+	if not before or before.state == doc.state:
+		return
+	if doc.state == "Draft":
+		_tell_owner(doc, "was returned to Draft")
+	elif doc.state == "Cancelled":
+		_tell_owner(doc, "was cancelled")
+
+
+def _tell_owner(doc, what):
+	"""Tell the person who made the record what somebody else did with it."""
 	by = frappe.session.user
 	owner = doc.get("owner")
 	if owner in (None, by, "Administrator") or not frappe.db.get_value("User", owner, "enabled"):
 		return
-	subject = "%s has been released by %s" % (doc.name, _person(by))
+	subject = "%s %s by %s" % (doc.name, what, _person(by))
 	_send(recipients=[owner], subject=subject, message=linked(subject, doc.doctype, doc.name),
 		reference_doctype=doc.doctype, reference_name=doc.name)
 

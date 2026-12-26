@@ -279,9 +279,32 @@ class TestReview(NotificationCase):
         self.assertEqual(self.request("Submitted"), [[MANAGER]])
         for state in ("Approved", "Rejected", "Cancelled"):
             self.assertEqual(self.request(state), [[SECOND]])
-        for state, owner in (("Converted", SECOND), ("Draft", SECOND), ("Approved", GONE), ("Approved", ME),
+        for state, owner in (("Converted", SECOND), ("Draft", GONE), ("Draft", ME), ("Approved", GONE), ("Approved", ME),
                              ("Cancelled", GONE), ("Cancelled", ME)):
             self.assertEqual(self.request(state, owner), [], (state, owner))
+
+    def test_the_author_hears_that_a_request_came_back(self):
+        self.api.on_ecr_update(record("PLM ECR", "Draft", "Submitted", name="ECR-1", owner=SECOND))
+        self.assertEqual(self.mail[0]["subject"], "ECR-1 was returned to Draft by " + ME)
+        self.assertEqual(self.told(), [[SECOND]])
+        # The author heard of the rejection when it was made.
+        self.api.on_ecr_update(record("PLM ECR", "Draft", "Rejected", owner=SECOND))
+        self.assertEqual(self.told(), [])
+
+    def test_the_owner_hears_that_a_part_or_bom_came_back(self):
+        for doctype, hook in (("PLM Item Revision", self.api.on_revision_update), ("PLM BOM", self.api.on_bom_update)):
+            for state, before, said in (("Draft", "In Review", "X-1 was returned to Draft by "),
+                                        ("Cancelled", "In Review", "X-1 was cancelled by "),
+                                        ("Cancelled", "Draft", "X-1 was cancelled by ")):
+                with self.subTest(doctype, state=state, before=before):
+                    hook(record(doctype, state, before, owner=SECOND))
+                    self.assertEqual([m["subject"] for m in self.mail], [said + ME])
+                    self.assertEqual(self.told(), [[SECOND]])
+                    for owner in (ME, GONE, "Administrator"):
+                        hook(record(doctype, state, before, owner=owner))
+                    hook(record(doctype, state, state, owner=SECOND))
+                    hook(record(doctype, state, None, owner=SECOND))
+                    self.assertEqual(self.told(), [])
 
     def released(self, hook, before, owner=SECOND):
         getattr(self.api, hook)(record("PLM BOM", "Released", before, owner=owner))
