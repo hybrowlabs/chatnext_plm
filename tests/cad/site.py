@@ -41,12 +41,15 @@ class Site(StandIn):
         frappe.get_doc, frappe.get_all = self._get_doc, self._get_all
         frappe.get_list = lambda doctype, **kwargs: [
             row for row in self._get_all(doctype, **kwargs) if row.name not in self.hidden]
-        frappe.clear_last_message = self.messages.pop
+        frappe.clear_last_message = lambda: self.messages and self.messages.pop()
         frappe.whitelist = self._whitelist
+        frappe.flags = Row()
         frappe.local = types.SimpleNamespace(response={})
         frappe.delete_doc = lambda doctype, name, **kwargs: self.table(doctype).pop(name, None)
         frappe.db = types.SimpleNamespace(
-            get_value=self._get_value, exists=lambda doctype, name: name in self.table(doctype),
+            get_value=self._get_value,
+            get_single_value=lambda doctype, field: self.singles.get(doctype, Row()).get(field),
+            exists=lambda doctype, name: name in self.table(doctype),
             set_value=self._set_value, delete=self._delete, savepoint=self._savepoint,
             rollback=self._rollback)
         frappe.QueryDeadlockError = type("QueryDeadlockError", (Exception,), {})
@@ -57,7 +60,8 @@ class Site(StandIn):
         frappe.enqueue = lambda method, **kwargs: self.jobs.append({"method": method, **kwargs})
         self.jobs, self.errors, self.locked = [], [], []
         self.schemas = {}  # part class -> its attributes
-        self.hidden = set()
+        self.hidden, self.read_only = set(), set()
+        self.awaiting = {}  # part -> the change that will release it
         self.http = {}
         utils = types.ModuleType("frappe.utils")
         utils.now_datetime = lambda: "2026-12-26 10:00:00"
@@ -68,7 +72,10 @@ class Site(StandIn):
         guard.require_roles = self._require_roles
         classes = types.ModuleType("chatnext_plm.chatnext_plm.part_classes")
         classes.schema_of = lambda name: self.schemas.get(name, [])
-        self.module.update({"frappe.utils": utils, "chatnext_plm.api.guard": guard, classes.__name__: classes})
+        approvals = types.ModuleType("chatnext_plm.chatnext_plm.approvals")
+        approvals.change_awaiting_release = lambda target, name: self.awaiting.get(name)
+        self.module.update({"frappe.utils": utils, "chatnext_plm.api.guard": guard, classes.__name__: classes,
+                            approvals.__name__: approvals})
         self.roles = {ME: ["PLM Engineer"], ASHA: ["PLM Engineer"]}
         for user, name in ((ME, "Mia Engineer"), (ASHA, "Asha Rao")):
             self.add("User", name=user, full_name=name, enabled=1)
@@ -118,7 +125,8 @@ class Site(StandIn):
     def _has_permission(self, doctype, ptype="read", doc=None, user=None):
         if doctype == "PLM CAD Check-in":
             return doc.owner == (user or self.frappe.session.user)
-        return doc.document not in self.hidden
+        names = {doc.name, doc.document}
+        return not names & self.hidden and (ptype == "read" or not names & self.read_only)
 
     def _get_doc(self, doctype, name=None, for_update=False):
         if isinstance(doctype, dict):
@@ -200,6 +208,10 @@ class Record(Row):
         return self._store()
 
     def check_out(self):
+        if self.name in self.site.read_only:
+            # As Document.check_permission does: the exception has no text.
+            self.site.frappe.flags.error_message = f"You need the 'write' permission on <b>{self.name}</b>"
+            raise self.site.frappe.PermissionError
         self._lifecycle(self.checked_out_by, "Already checked out")
         self.checked_out_by, self.checked_out_on = self.site.frappe.session.user, "2026-12-26 10:00:00"
         self._store()

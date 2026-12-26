@@ -200,6 +200,52 @@ class TestConnector(IntegrationTestCase):
         (result,) = connector.check_out([second["cad_file"]], **HERE)
         self.assertEqual(result["message"], f"There is no CAD file {second['cad_file']}.")
 
+    def test_a_check_out_without_the_write_permission_says_why(self):
+        first, second = self.add(part(self.name("A.sldprt")), part(self.name("B.sldprt")))
+        connector.undo_check_out([first["cad_file"], second["cad_file"]])
+        frappe.set_user("Administrator")
+        limited = user_with("PLM Engineer", "reader")
+        frappe.get_doc({"doctype": "User Permission", "user": limited, "allow": DOCUMENT,
+                        "for_value": first["document"]}).insert()
+        frappe.share.add(DOCUMENT, second["document"], limited, read=1)
+        frappe.set_user(limited)
+        (result,) = connector.check_out([second["cad_file"]], **HERE)
+        self.assertFalse(result["ok"])
+        self.assertIn(second["document"], result["message"])
+        self.assertNotIn("<", result["message"])
+
+    def warning_of_a_drawing(self, model, user):
+        frappe.set_user(user)
+        answer = connector.register_files(
+            [{"file_name": self.name("A.slddrw"), "models": [model["file_name"]]}], **HERE)
+        self.assertTrue(answer["files"][0]["document"])
+        (warning,) = answer["warnings"]
+        return warning
+
+    def test_a_drawing_of_a_hidden_model_does_not_name_the_part(self):
+        model, other = self.add(part(self.name("A.sldprt")), part(self.name("B.sldprt")))
+        frappe.set_user("Administrator")
+        limited = user_with("PLM Engineer", "few")
+        frappe.get_doc({"doctype": "User Permission", "user": limited, "allow": DOCUMENT,
+                        "for_value": other["document"], "apply_to_all_doctypes": 0,
+                        "applicable_for": DOCUMENT}).insert()
+        warning = self.warning_of_a_drawing(model, limited)
+        self.assertIn(model["file_name"], warning)
+        self.assertNotIn(model["configurations"][0]["item_revision"], warning)
+
+    def test_a_drawing_of_a_part_on_a_submitted_change_is_added_without_the_link(self):
+        (model,) = self.add(part(self.name("A.sldprt")))
+        revision = model["configurations"][0]["item_revision"]
+        frappe.set_user("Administrator")
+        kind = frappe.get_doc({"doctype": "PLM ECO Type", "type_name": self.prefix,
+                               "approver_roles": [{"role": "PLM Approver"}]}).insert().name
+        change = frappe.get_doc({
+            "doctype": "PLM ECO", "title": self.prefix, "eco_type": kind, "reason": "Test",
+            "affected_items": [{"item_revision_to": revision, "change_description": "New"}]}).insert()
+        frappe.db.set_value("PLM ECO", change.name, "state", "Submitted")
+        self.assertIn(change.name, self.warning_of_a_drawing(model, self.mia))
+        self.assertEqual(len(frappe.get_doc(REVISION, revision).documents), 1)
+
     def test_the_holder_is_notified_once(self):
         (answer,) = self.add(part(self.name("A.sldprt")))
         frappe.set_user(self.asha)
@@ -328,6 +374,12 @@ class TestSignIn(IntegrationTestCase):
         frappe.set_user("Administrator")
         self.switch(0)
         self.assertIn(self.call("get", API + "get_session", **asked).status_code, (401, 403))
+        # A normal browser session has no token that could go.
+        self.client.set_cookie(key="sid", value=self.session_of(self.engineer))
+        in_browser = self.call("get", API + "get_status", query_string={"files": "[]"})
+        self.client.delete_cookie(key="sid")
+        self.assertEqual(in_browser.status_code, 417, in_browser.json)
+        self.assertIn("switched off", in_browser.json["refusal"])
         self.assertEqual(self.authorize(self.engineer, verifier).status_code, 400)
 
     def test_a_code_is_worth_nothing_without_its_verifier(self):

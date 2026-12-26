@@ -5,9 +5,9 @@
 import frappe
 
 from chatnext_plm.cad.integration import checkin
-from chatnext_plm.cad.logic import manifest, plain_text
+from chatnext_plm.cad.logic import manifest
 from chatnext_plm.cad.logic.problem import Problem, _
-from chatnext_plm.cad.refusal import refuse
+from chatnext_plm.cad.refusal import reason, refuse
 
 CHECKIN = "PLM CAD Check-in"
 SAVEPOINT = "plm_cad_checkin"
@@ -48,13 +48,14 @@ def run(checkin_name):
     if job.status != "Queued":
         return  # the queue may deliver a job twice
     frappe.db.savepoint(SAVEPOINT)
+    frappe.flags.error_message = None  # only this check-in may set it
     try:
         result = checkin.commit(frappe.parse_json(job.manifest))
         values = {"status": "Done", "result": frappe.as_json(result), "error": None}
     except (frappe.QueryDeadlockError, frappe.QueryTimeoutError):
         raise  # the database dropped the savepoint as well, and Frappe runs the job again
     except (frappe.ValidationError, frappe.PermissionError) as e:
-        values = _failed(plain_text.of(str(e)))
+        values = _failed(reason(e))
     except Exception:
         values = _failed(frappe._("The check-in failed because of an error on the server. Nothing was saved. "
                                   "Try again, or ask your administrator."))
@@ -62,9 +63,9 @@ def run(checkin_name):
     frappe.db.set_value(CHECKIN, checkin_name, values)
 
 
-def _failed(reason):
+def _failed(text):
     frappe.db.rollback(save_point=SAVEPOINT)  # gate: ok - the job itself is kept
-    return {"status": "Failed", "error": reason or frappe._("Cannot check in")}
+    return {"status": "Failed", "error": text}
 
 
 def _insert(request_id, data):
