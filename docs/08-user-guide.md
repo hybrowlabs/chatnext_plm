@@ -533,6 +533,12 @@ A retry cannot change a submitted ERPNext BOM. It compares the two again, and a 
 **Failed**. Correct the marks in ERPNext and retry. For other differences, cancel the ERPNext BOM and retry, which
 creates it again.
 
+ERPNext also refuses the cancel while an active Subcontracting BOM names the BOM. In that case:
+
+1. Turn off Is Active on the Subcontracting BOM.
+2. Cancel the ERPNext BOM and retry the sync.
+3. Choose the new BOM in the Subcontracting BOM and turn Is Active on again.
+
 If someone turns off the sync in **PLM Settings**, the app does not send what you release during that time. When the
 sync is on again, open each of these records in the desk and press **Sync to ERPNext**. The hourly retry also pauses.
 When the sync is on again, it continues with the records that are Queued or Failed, and writes the PLM values over
