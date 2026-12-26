@@ -714,9 +714,16 @@ APPLY_PART_ACTION = (
 APPLY_BOM_ACTION = (
     "call('%sengineer.apply_bom_action', {name: bom.data.name, action: '%%s'})"
     ".then(() => bom.reload())" % API)
+# The assemblies that the desk form names too, see plm_item_revision.js.
 PART_ACTION = (
-    "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { %s } else { %s.catch((e) => %s) }"
-    % (_confirm("dataItem.action + ' this revision?'", "'This cannot be undone.'",
+    "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { "
+    "const users = dataItem.action !== 'Obsolete' ? [] : (part.data?.where_used || [])"
+    ".filter((row) => row.level === 1 && row.state === 'Released').map((row) => row.parent); "
+    "%s } else { %s.catch((e) => %s) }"
+    % (_confirm("dataItem.action + ' this revision?'",
+                "'This cannot be undone.' + (users.length ? ' These released assemblies still use it: ' "
+                "+ users.slice(0, 5).join(', ') + (users.length > 5 ? ' and ' + (users.length - 5) + ' more' : '') "
+                "+ '. Release new BOMs without it for them.' : '')",
                 "dataItem.action", APPLY_PART_ACTION), APPLY_PART_ACTION, FAILED))
 RELEASE_BOM = _confirm("'Release this BOM?'", "'Its lines cannot be edited after this.'", "'Release'",
                        APPLY_BOM_ACTION % "Release")
