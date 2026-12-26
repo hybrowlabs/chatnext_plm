@@ -132,6 +132,21 @@ class TestImpactTable(TestImpactLoader):
                           {"qty": "30", "note": "1 open"}))
         self.assertIn("  - C: 30 in 1 order", self.eco.impact_summary)
 
+    def test_an_order_that_waits_for_its_advance_payment_is_still_open(self):
+        def orders():
+            rows = self.impact.refresh_impact("ECO-1")["rows"]
+            return {r["item"]: (r["purchase"], r["sales"]) for r in rows}
+
+        usual = orders()
+        self.assertEqual(usual, {"P": ((0, 0.0), (1, 3.0)), "C": ((1, 30.0), (0, 0.0))})
+        for doctype in ("Purchase Order", "Sales Order"):
+            self.frappe.tables[doctype][0]["status"] = "To Pay"
+        self.assertEqual(orders(), usual)
+        # The status stays while the payment is open, also when everything has arrived.
+        self.frappe.tables["Purchase Order Item"][0]["received_qty"] = 5
+        self.frappe.tables["Sales Order Item"][0]["delivered_qty"] = 4
+        self.assertEqual(orders(), dict.fromkeys("PC", ((0, 0.0), (0, 0.0))))
+
     def test_draft_order_lines_and_lines_of_other_items_are_not_on_the_way(self):
         alone = self.impact.refresh_impact("ECO-1")
         for doctype in ("Purchase Order Item", "Sales Order Item"):

@@ -13,9 +13,10 @@ from chatnext_plm.logic.numbers import quantity
 from chatnext_plm.logic.open_work import SUBMITTED_OPEN_STATUSES
 
 OPEN_WORK_ORDER_STATES = SUBMITTED_OPEN_STATUSES
-#: Submitted orders with something still to receive or to deliver.
-OPEN_PURCHASE_ORDER_STATES = ("To Receive and Bill", "To Receive", "On Hold")
-OPEN_SALES_ORDER_STATES = ("To Deliver and Bill", "To Deliver", "On Hold")
+#: Submitted orders with something still to receive or to deliver. ERPNext shows "To Pay" instead
+#: while a requested advance payment is open, whatever has arrived; the lines tell what is left.
+OPEN_PURCHASE_ORDER_STATES = ("To Receive and Bill", "To Receive", "To Pay", "On Hold")
+OPEN_SALES_ORDER_STATES = ("To Deliver and Bill", "To Deliver", "To Pay", "On Hold")
 
 
 def affected_item_codes(eco_items, resolve_item=None):
