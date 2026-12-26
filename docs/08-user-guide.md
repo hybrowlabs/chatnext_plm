@@ -522,6 +522,13 @@ When a sub-assembly gets a new BOM, the ERPNext BOMs above it move to the new on
 new revision. Work Orders that are already open keep their materials. The check also finds ERPNext BOMs that still use
 a replaced BOM. Retry the sync of the sub-assembly's BOM to move them.
 
+PLM does not hold operations, routing, quality inspection or secondary items. A new revision takes them over from the
+ERPNext BOM it replaces. If ERPNext refuses some of them, the owner of the BOM gets a message with the reason.
+
+To add or change operations, open the ERPNext BOM and choose Actions, then New Version. Add the operations, leave
+Is Default on and submit. PLM then uses the new version, and the BOMs above it move to it. Do not change the lines or
+the quantity there. PLM marks a BOM that differs as **Failed**.
+
 A retry cannot change a submitted ERPNext BOM. It compares the two again, and a BOM with a difference stays
 **Failed**. Correct the marks in ERPNext and retry. For other differences, cancel the ERPNext BOM and retry, which
 creates it again.
