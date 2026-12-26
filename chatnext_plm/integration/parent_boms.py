@@ -50,6 +50,16 @@ def _made_for(item, wanted, filters):
     return [bom.name for bom in boms if _key(bom.plm_bom) == wanted]
 
 
+def names_on(erp_bom):
+    """What names this ERPNext BOM and is active: ERPNext does not let such a BOM be deactivated."""
+    parents = {name for doctype in ("BOM Item", "BOM Operation") for name in frappe.get_all(
+        doctype, filters={"bom_no": erp_bom, "docstatus": 1, "parenttype": "BOM"}, pluck="parent")}
+    boms = frappe.get_all("BOM", filters={"name": ["in", sorted(parents)], "docstatus": 1, "is_active": 1},
+                          pluck="name") if parents else []
+    return sorted(boms), sorted(frappe.get_all(
+        "Subcontracting BOM", filters={"finished_good_bom": erp_bom, "is_active": 1}, pluck="name"))
+
+
 def _key(plm_bom):
     return key(frappe.db.get_value("PLM BOM", plm_bom, ["bom_type", "plant"], as_dict=True) or {})
 
