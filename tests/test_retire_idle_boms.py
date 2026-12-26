@@ -60,6 +60,19 @@ class TestRetireIdleBoms(FrappeTest):
             self.subcontract["status"] = status
             self.assertEqual(self.run_job(), [(BOM, "B-A")], status)
 
+    def test_it_waits_for_a_bom_that_uses_one_without_a_replacement(self):
+        self.order["status"] = "Completed"
+        top = {"name": "ERP-TOP", "item": "TOP", "docstatus": 1, "is_active": 1, "is_default": 1}
+        self.frappe.tables["BOM"].append(top)
+        self.frappe.tables["BOM Item"] = [
+            {"parent": "ERP-TOP", "parenttype": "BOM", "bom_no": "ERP-1", "docstatus": 1}]
+        self.assertEqual(self.run_job(), [(BOM, "B-A")])  # ERP-2 replaces it
+        self.frappe.tables["BOM"].remove(self.new)
+        self.frappe.tables[BOM].remove(self.new_plm)
+        self.assertEqual(self.run_job(), [])
+        top["is_active"] = 0
+        self.assertEqual(self.run_job(), [(BOM, "B-A")])
+
     def test_a_draft_order_does_not_count(self):
         self.order.update(docstatus=0, status="Draft")
         self.assertEqual(self.run_job(), [(BOM, "B-A")])
