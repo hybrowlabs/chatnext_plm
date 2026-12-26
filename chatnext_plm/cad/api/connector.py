@@ -12,9 +12,12 @@ from chatnext_plm.cad.integration import (
     checkin_queue,
     checkin_request,
     checkout,
+    history,
     part_properties,
     plan,
     registration,
+    search as file_search,
+    structure,
 )
 from chatnext_plm.cad.integration import status as file_status
 from chatnext_plm.cad.logic import addin, plain_text, status
@@ -123,6 +126,45 @@ def create_manufacturing_bom(item_revision):
     """ERPNext builds from a Manufacturing BOM only, so an Engineering BOM needs a copy."""
     require_names(item_revision)
     return {"name": bom.create_manufacturing(item_revision)}
+
+
+@frappe.whitelist(methods=["GET"])
+@for_the_add_in
+def search(text, page=1):
+    """SolidWorks files whose name, title or part number contains the text."""
+    return file_search.answer(text, _whole(page))
+
+
+@frappe.whitelist(methods=["GET"])
+@for_the_add_in
+def get_structure(cad_file, mode="latest", document=None, version=None):
+    """Every file that this one needs: the latest versions, or those stored with one version (as_saved)."""
+    require_names(cad_file)
+    return structure.answer(checkout.readable_file(cad_file), mode, *_version(document, version))
+
+
+@frappe.whitelist(methods=["GET"])
+@for_the_add_in
+def download(cad_file, document, version):
+    """The original bytes of one version. The download is logged."""
+    require_names(cad_file, document)
+    return history.send(checkout.readable_file(cad_file), *_version(document, version))
+
+
+def _version(document, version):
+    if document:
+        require_names(document)
+    return document or None, _whole(version) if version else None
+
+
+def _whole(number):
+    try:
+        number = int(number)
+    except (TypeError, ValueError):
+        number = 0
+    if number < 1:
+        frappe.throw(frappe._("Send a whole number, 1 or higher."))
+    return number
 
 
 def _files(sent):

@@ -43,7 +43,9 @@ class Site(StandIn):
             row for row in self._get_all(doctype, **kwargs) if row.name not in self.hidden]
         frappe.clear_last_message = self.messages.pop
         frappe.whitelist = self._whitelist
-        frappe.local = types.SimpleNamespace(response={})
+        frappe.local = types.SimpleNamespace(response={}, flags=Row(), request_ip="192.0.2.1")
+        frappe.get_hooks = lambda name: list(self.hooks.get(name, []))
+        frappe.get_attr = lambda path: path  # a hook is the function itself here
         frappe.new_doc = lambda doctype: Record(self, {"doctype": doctype, "lines": []})
         frappe.delete_doc = lambda doctype, name, **kwargs: self.table(doctype).pop(name, None)
         frappe.db = types.SimpleNamespace(
@@ -58,7 +60,7 @@ class Site(StandIn):
         frappe.enqueue = lambda method, **kwargs: self.jobs.append({"method": method, **kwargs})
         self.jobs, self.errors, self.locked = [], [], []
         self.schemas = {}  # part class -> its attributes
-        self.hidden = set()
+        self.hidden, self.hooks = set(), {}
         self.http = {}
         utils = types.ModuleType("frappe.utils")
         utils.now_datetime = lambda: "2026-12-26 10:00:00"
@@ -112,9 +114,10 @@ class Site(StandIn):
             self._throw("Expected a JSON list")
         return value
 
-    def _whitelist(self, methods):
+    def _whitelist(self, methods=None):
         def keep(method):
-            self.http[method.__name__] = methods
+            if method.__module__ == "chatnext_plm.cad.api.connector":
+                self.http[method.__name__] = methods
             return method
         return keep
 
@@ -135,8 +138,12 @@ class Site(StandIn):
         copied.item_revision = revision.name
         return copied.save().name
 
-    def _get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None, limit=None):
-        found = [row for row in self.table(doctype).values() if _matches(row, filters or {})]
+    def _get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None, limit=None,
+                 or_filters=None, limit_start=0):
+        found = [row for row in self.table(doctype).values() if _matches(row, filters or {})
+                 and (not or_filters or any(_fits(row.get(field), *rest) for field, *rest in or_filters))]
+        if limit:
+            found = found[limit_start:limit_start + limit]
         return [row[pluck] for row in found] if pluck else [Row(row) for row in found]
 
     def _get_value(self, doctype, key, fields, as_dict=False, for_update=False):
@@ -152,7 +159,7 @@ class Site(StandIn):
     def upload(self, content, name="upload.sldprt", size=None):
         """A private file as the add-in uploads it. Return its address and its hash."""
         url = f"/private/files/{len(self.table('File'))}-{name}"
-        self.add("File", file_url=url, file_size=size or len(content), content=content)
+        self.add("File", file_url=url, file_size=size or len(content), content=content, owner=self.frappe.session.user)
         return {"file_url": url, "sha256": hashlib.sha256(content.encode()).hexdigest()}
 
     def _delete(self, doctype, filters):
@@ -217,6 +224,14 @@ class Record(Row):
             self.name, self.state = bom_types.bom_name(self.item_revision, self.bom_type), "Draft"
         return self._store()
 
+    def get_content(self, encodings=None):
+        return self.content.encode()
+
+    def get_full_path(self):
+        path = self.site.folder / self.name
+        path.write_bytes(self.content.encode())
+        return str(path)
+
     def check_out(self):
         self._lifecycle(self.checked_out_by, "Already checked out")
         self.checked_out_by, self.checked_out_on = self.site.frappe.session.user, "2026-12-26 10:00:00"
@@ -237,7 +252,8 @@ class Record(Row):
         self._lifecycle(content is None, "Attach a file that you uploaded or can open.")
         self.version = (self.version or 0) + 1
         self.setdefault("versions", []).append(ChildRow(
-            version=self.version, file=file_url, comment=comment,
+            version=self.version, file=file_url, comment=comment, checked_in_by=user,
+            checked_in_on=f"2026-12-26 11:00:{len(self.site.table('PLM Document Version')):02}", file_size_bytes=len(content),
             sha256=hashlib.sha256(content.encode()).hexdigest()))
         self.checked_out_by = self.checked_out_on = None
         self._store()
@@ -269,6 +285,8 @@ def _matches(row, filters):
 def _fits(found, operator, value):
     if operator == "in":
         return found in value
+    if operator == "like":
+        return value.strip("%").lower() in (found or "").lower()
     if operator == "is":
         return bool(found)
     return found >= value if operator == ">=" else found == value
@@ -278,10 +296,11 @@ def open_site(monkeypatch, *names):
     """Import modules of this app against a new site, together with everything they import."""
     monkeypatch.setattr("tests.cad.stand_in.StandIn", Site)
     app = "chatnext_plm.cad"
-    own = [f"{app}.{name}" for name in (
+    own = ["chatnext_plm.extensions", "chatnext_plm.integration.download_log", "chatnext_plm.integration.cad_files"]
+    own += [f"{app}.{name}" for name in (
         "refusal", "integration.checkout", "integration.registration", "integration.status",
         "integration.checkin_request", "integration.part_properties", "integration.links",
-        "integration.bom", "integration.release",
+        "integration.bom", "integration.release", "integration.history", "integration.structure", "integration.search",
         "integration.checkin", "integration.checkin_queue", "integration.plan", "api.connector", "sign_in")]
     site, *modules = load(monkeypatch, *own)
     by_name = dict(zip(own, modules, strict=True))
