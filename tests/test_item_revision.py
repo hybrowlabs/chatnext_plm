@@ -258,6 +258,14 @@ class TestController(_ControllerCase):
         with self.assertRaises(self.fr.Throw):
             self.mod.new_revision("PN-7-A")
 
+    def test_new_revision_says_why_an_imported_label_has_no_next_one(self):
+        src = _Doc(part_number="PN-7", state="Released", revision="1", name="PN-7-1",
+                   revision_scheme="alpha", check_permission=lambda p: None)
+        self.fr.get_doc = lambda dt, n: src
+        self.fr.get_all = lambda dt, filters=None, pluck=None, **k: ["Released"] if pluck == "state" else ["1"]
+        with self.assertRaisesRegex(self.fr.Throw, "Revision 1 does not fit"):
+            self.mod.new_revision("PN-7-1")
+
     def part_with_documents(self, documents):
         """get_all for a Released part; documents are (name, supersedes, state)."""
         def get_all(dt, filters=None, pluck=None, **k):
