@@ -274,7 +274,7 @@ def sync_bom(name):
         scrap_sync_mode=frappe.db.get_single_value("PLM Settings", "scrap_sync_mode") or plan.REFERENCE_ONLY,
         whole_number=takes_whole_numbers, conversion=unit_conversion,
         previous_bom=previous,
-        previous_has_open_orders=bool(previous and open_orders_on(previous)))
+        previous_has_open_work_orders=bool(previous and open_orders_on(previous)))
     if result["action"] == "blocked":
         _set_status(BOM, name, "Failed", "; ".join(result["errors"]))
         return result
