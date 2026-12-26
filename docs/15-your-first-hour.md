@@ -17,11 +17,12 @@ You need:
    **Check** can wait. Press **Next: choose a setup**.
 3. On **Choose a setup**, find **Small team** and press **Choose**. Then press **Save and continue**.
 4. On **Bring in data**, press **See what is added**. The question shows how many parts and BOMs come from your
-   Items. Press **Create them**. Press **Refresh** until you see **Latest run, parts added**.
+   Items. Press **Create parts**. Press **Refresh** until you see **Latest run, parts added**.
 5. On the same page, press **Load samples** and confirm. Then press **Next: invite people**.
 6. On **Invite people**, enter the name and email address of the engineer. For **What they do**, choose
    **PLM Engineer**, then press **Add a person**. Do the same for the manager, with **PLM Manager**.
-7. Press **Invite and continue**. If the site has no outgoing email, open each user in the desk and set a password.
+7. Press **Invite and continue**. If the site has no outgoing email, the button says **Create users and continue**.
+   Then press **Open the user list**, open each user and set a password.
 8. Press **Finish setup**.
 
 ## 2. Raise a change (engineer, about 10 minutes)
