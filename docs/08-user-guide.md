@@ -409,6 +409,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 - An Item that stays enabled for this reason is not re-ordered. The app sets its reorder levels to 0 once, and a comment
   on the Item names the old levels. If you release a draft revision of the part later, set the levels again
   in ERPNext.
+- A Purchase Order or a Material Request to buy an obsolete part shows a warning with the part number. The warning does
+  not stop you, because you may need a last order.
 
 ### Change orders
 
