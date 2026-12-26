@@ -45,3 +45,11 @@ def refuse_edit(target, name):
 			"Ask a PLM Manager to cancel the change, then raise a new one.").format(name, change["name"]))
 	frappe.throw(_("{0} cannot be edited while change {1} waits for approval. "
 		"Ask an approver to reject the change, then reopen it.").format(name, change["name"]))
+
+
+def refuse_alone(target, name, state):
+	"""A release or cancellation of its own would pass the approvers by and leave the change stuck."""
+	change = state in ("Released", "Cancelled") and change_awaiting_release(target, name)
+	if change:
+		frappe.throw(_("{0} is on change {1}, which is {2}, and is released with it. "
+			"Reject or cancel the change first.").format(name, change["name"], _(change["state"])))

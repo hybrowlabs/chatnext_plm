@@ -114,6 +114,7 @@ class PLMBOM(Document):
 			frappe.flags.get("plm_eco_release") and self.state == "Released" and old in ("Draft", "In Review")
 		)
 		if not eco_release:
+			approvals.refuse_alone("bom_to", self.name, self.state)
 			try:
 				revision_logic.check_transition(old, self.state)
 			except ValueError as e:

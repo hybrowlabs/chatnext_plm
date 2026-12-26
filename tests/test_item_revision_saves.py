@@ -211,6 +211,22 @@ class TestSave(RevisionCase):
             change["state"] = state
             self.assertEqual(self.change("P-A", material_spec=state).material_spec, state)
 
+    def test_a_part_on_a_submitted_change_is_not_released_or_cancelled_alone(self):
+        self.frappe.roles = ["PLM Manager"]
+        self.frappe.tables["PLM ECO Item"] = [
+            {"parent": "E1", "parenttype": "PLM ECO", "item_revision_to": "P-A"}]
+        for state, refused in (("In Approval", True), ("Approved", True), ("Draft", False), ("Rejected", False)):
+            self.frappe.tables["PLM ECO"] = [{"name": "E1", "state": state}]
+            for target in ("Released", "Cancelled"):
+                self.table.clear()
+                self.store("P-A", "In Review")
+                with self.subTest(state=state, target=target):
+                    if refused:
+                        with self.refused("change E1, which is %s" % state):
+                            self.change("P-A", state=target)
+                    else:
+                        self.assertEqual(self.change("P-A", state=target)["state"], target)
+
     def test_an_empty_usage_equals_a_missing_one(self):
         self.store("P-A", documents=[Row(document="D1", usage=None), Row(document="D1", usage="Model")])
         self.change("P-A", documents=[Row(document="D1", usage="Model"), Row(document="D1", usage="")])

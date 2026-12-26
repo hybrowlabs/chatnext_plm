@@ -189,7 +189,10 @@ def _part_steps(doc):
 
 def _part_actions(doc):
     """Workflow actions on this revision that the caller may take."""
-    return list(dict.fromkeys(action for action, allowed in _part_steps(doc) if allowed))
+    actions = dict.fromkeys(action for action, allowed in _part_steps(doc) if allowed)
+    if approvals.change_awaiting_release("item_revision_to", doc.name):
+        return [action for action in actions if action not in ("Release", "Cancel")]
+    return list(actions)
 
 
 def _own_release(doc):

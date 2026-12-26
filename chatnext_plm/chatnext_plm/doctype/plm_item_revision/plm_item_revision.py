@@ -156,6 +156,8 @@ class PLMItemRevision(Document):
         # Asked for while the engineer can still add it, not only at the release.
         if (before.state, self.state) == ("Draft", "In Review") and release_guard(self):
             frappe.throw(release_guard(self))
+        if before.state != self.state:
+            approvals.refuse_alone("item_revision_to", self.name, self.state)
         changed = rev.changed_fields(before, self, [
             f.fieldname for f in self.meta.fields
             if f.fieldtype not in ("Table", "Section Break", "Column Break")

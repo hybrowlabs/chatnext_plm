@@ -87,6 +87,15 @@ class TestBomWrites(FrappeTest):
                     doc = self._bom("Draft", **edit)
                     self._refused_with("BOM-PN-1-A cannot be edited.* change E1", doc) if refused else doc.validate()
 
+    def test_a_bom_on_a_submitted_change_is_released_with_it_only(self):
+        self.frappe.roles = ["PLM Manager"]
+        self.frappe.tables["PLM ECO Item"] = [{"parent": "E1", "parenttype": "PLM ECO", "bom_to": "BOM-PN-1-A"}]
+        self.frappe.tables["PLM ECO"] = [{"name": "E1", "state": "Approved"}]
+        for state in ("Released", "Cancelled"):
+            self._refused_with("change E1, which is Approved", self._bom("In Review", state=state))
+        self.frappe.flags.plm_eco_release = True
+        self._bom("In Review", state="Released").validate()
+
     def test_negative_scrap_is_refused(self):
         self._refused(self._bom("Draft", lines=[_line(scrap_percent=-100)]))
         self.frappe.roles = ["PLM Manager"]
