@@ -82,7 +82,8 @@ class TestDocumentForm(unittest.TestCase):
 
     def test_actions_on_a_saved_document(self):
         self.assertEqual(self.press_all(FREE, False), {
-            "Check Out": ["check_out", "reload"], "Release": ["confirm", "release", "reload"]})
+            "Check Out": ["check_out", "reload"], "Release": ["confirm", "release", "reload"],
+            "Make Obsolete": ["confirm", "make_obsolete", "reload"]})
         self.assertEqual(self.press_all(HELD, False), {
             "Check In": ["prompt", "check_in", "reload"], "Cancel Check Out": ["undo_check_out", "reload"]})
         self.assertEqual(self.press_all(RELEASED, False), {

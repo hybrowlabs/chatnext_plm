@@ -11,7 +11,7 @@ the database.
 
 DOCUMENT_STATES = ("Draft", "Released", "Obsolete")
 DOCUMENT_TRANSITIONS = {
-    "Draft": {"Released"},
+    "Draft": {"Released", "Obsolete"},  # Obsolete: a draft that nobody needs any more
     "Released": {"Obsolete"},
     "Obsolete": set(),
 }
@@ -99,3 +99,11 @@ def validate_release(state, checked_out_by, versions):
         raise DocumentControlError("Check in the document before releasing it.")
     if not versions:
         raise DocumentControlError("A document needs at least one checked-in version.")
+
+
+def validate_obsolete(state, checked_out_by):
+    """A Released document, or a draft that nobody has checked out, can be retired."""
+    if not can_transition(state, "Obsolete"):
+        raise DocumentControlError("This document is already Obsolete.")
+    if checked_out_by:
+        raise DocumentControlError("Check in the document or cancel its check-out first.")

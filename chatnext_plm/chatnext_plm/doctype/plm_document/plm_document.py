@@ -183,8 +183,10 @@ class PLMDocument(Document):
         self.check_permission("write")
         if not (RELEASE_ROLES & set(frappe.get_roles())):
             frappe.throw(_("Only a PLM Document Controller or PLM Manager can obsolete documents."), frappe.PermissionError)
-        if not dc.can_transition(self.state, "Obsolete"):
-            frappe.throw(_("Only Released documents can be made Obsolete."))
+        try:
+            dc.validate_obsolete(self.state, self.checked_out_by)
+        except dc.DocumentControlError as e:
+            frappe.throw(_(str(e)))
         self.state = "Obsolete"
         self._save_internal()
         item_files.queue_for_document(self.name)
