@@ -66,13 +66,13 @@ frappe.ui.form.on("PLM Item Revision", {
 				}).then((r) => {
 					const { fields = [], documents = {} } = r.message || {};
 					const changes = [
-						...fields.map((c) => [c.field, c.old, c.new]),
+						...fields.map((c) => [__(c.label), c.old, c.new]),
 						...(documents.added || []).map((d) => [d, "", __("Added")]),
 						...(documents.removed || []).map((d) => [d, __("Removed"), ""]),
 						...(documents.changed || []).map((c) => [c.document, c.old, c.new]),
 					];
 					const rows = changes.map(
-						(cells) => `<tr>${cells.map((v) => `<td>${frappe.utils.escape_html(v || "")}</td>`).join("")}</tr>`
+						(cells) => `<tr>${cells.map((v) => `<td>${frappe.utils.escape_html(String(v ?? ""))}</td>`).join("")}</tr>`
 					);
 					frappe.msgprint({
 						title: __("Changes since {0}", [frm.doc.previous_revision]),
