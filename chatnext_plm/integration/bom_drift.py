@@ -22,38 +22,50 @@ def find():
     The caller may commit after each one, which ends the snapshot of the database that a
     transaction reads. So each BOM is read together with all that it is compared with.
     """
-    precision = int(frappe.db.get_single_value("System Settings", "float_precision") or 3)
-    tolerance = 0.5 * 10 ** -precision + 1e-9
-    # Many BOMs use the same parts and units: look each one up once per run.
-    resolve, whole_number = cache(resolve_component), cache(takes_whole_numbers)
-    conversion = cache(unit_conversion)
+    lookups = Lookups()
     for name in frappe.get_all(
             BOM, filters={"state": "Released", "sync_status": "Synced", "erpnext_bom": ["is", "set"]},
             pluck="name"):
         row = frappe.db.get_value(BOM, name, ["state", "sync_status", "erpnext_bom"], as_dict=True)
         if not row or row.state != "Released" or row.sync_status != "Synced" or not row.erpnext_bom:
             continue  # it moved on since the run began
-        actual = _erp_bom(row.erpnext_bom)
-        if not actual:
-            yield name, "Linked BOM no longer exists"
-            continue
-        bom = frappe.get_doc(BOM, name)
-        rev = frappe.get_doc(REVISION, bom.item_revision)
-        expected = _expected(bom, rev, resolve, whole_number)
-        if not expected:
-            continue
-        # An adopted part may keep another default.
-        flags = ("is_active",) if rev.get("adopted") else drift.BOM_FLAGS
-        diffs = drift.diff_bom(expected, actual, drift.BOM_FIELDS + flags, tolerance)
-        if any(d["field"] in flags for d in diffs) and not _is_latest(row.erpnext_bom):
-            # A later BOM took over the flags.
-            diffs = [d for d in diffs if d["field"] not in flags]
-        # A BOM older than its PLM BOM was adopted, so its factor was somebody's choice.
-        if str(actual["creation"]) >= str(bom.creation):
-            diffs += drift.diff_conversions(actual["items"], conversion)
-        diffs += drift.replaced_still_used(parent_boms.replaced_in_use(row.erpnext_bom))
-        if diffs:
-            yield name, drift.summarize(diffs)
+        found = difference(name, row.erpnext_bom, lookups)
+        if found:
+            yield name, found
+
+
+class Lookups:
+    """Many BOMs use the same parts and units: look each one up once per run."""
+
+    def __init__(self):
+        precision = int(frappe.db.get_single_value("System Settings", "float_precision") or 3)
+        self.tolerance = 0.5 * 10 ** -precision + 1e-9
+        self.resolve, self.whole_number = cache(resolve_component), cache(takes_whole_numbers)
+        self.conversion = cache(unit_conversion)
+
+
+def difference(name, erp_name, lookups=None):
+    """How the ERPNext BOM differs from what the sync would write for a PLM BOM, or ""."""
+    lookups = lookups or Lookups()
+    actual = _erp_bom(erp_name)
+    if not actual:
+        return "Linked BOM no longer exists or is not submitted"
+    bom = frappe.get_doc(BOM, name)
+    rev = frappe.get_doc(REVISION, bom.item_revision)
+    expected = _expected(bom, rev, lookups.resolve, lookups.whole_number)
+    if not expected:
+        return ""
+    # An adopted part may keep another default.
+    flags = ("is_active",) if rev.get("adopted") else drift.BOM_FLAGS
+    diffs = drift.diff_bom(expected, actual, drift.BOM_FIELDS + flags, lookups.tolerance)
+    if any(d["field"] in flags for d in diffs) and not _is_latest(erp_name):
+        # A later BOM took over the flags.
+        diffs = [d for d in diffs if d["field"] not in flags]
+    # A BOM older than its PLM BOM was adopted, so its factor was somebody's choice.
+    if str(actual["creation"]) >= str(bom.creation):
+        diffs += drift.diff_conversions(actual["items"], lookups.conversion)
+    diffs += drift.replaced_still_used(parent_boms.replaced_in_use(erp_name))
+    return drift.summarize(diffs)
 
 
 def _erp_bom(name):
