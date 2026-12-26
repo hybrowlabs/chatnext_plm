@@ -90,6 +90,27 @@ class TestReleaseTriggers(FrappeTest):
         self.triggers.on_eco_release(Row(affected_items=[Row(as_dict=lambda row=row: row) for row in rows]))
         self.assertEqual(self.queued(), [{"items": [], "boms": ["B-OLD"], "obsolete": []}])
 
+    def test_an_eco_queues_the_bom_it_releases(self):
+        self.frappe.tables[BOM] += [{"name": "B-NEW", "state": "Released"}, {"name": "B-OLD", "state": "Obsolete"}]
+        row = {"item_revision_from": "P-0", "item_revision_to": "P-A", "bom_from": "B-OLD", "bom_to": "B-NEW"}
+        self.triggers.on_eco_release(Row(affected_items=[Row(as_dict=lambda: row)]))
+        self.assertEqual(self.queued(), [{"items": ["P-A"], "boms": ["B-NEW"], "obsolete": ["P-0"]}])
+
+    def test_a_retired_revision_is_queued_by_itself(self):
+        self.triggers.on_state_change(Saved(REVISION, "Released", name="P-A", state="Obsolete"))
+        self.assertEqual(self.queued(), [{"items": [], "boms": [], "obsolete": ["P-A"]}])
+
+    def test_releasing_a_bom_leaves_a_parent_that_has_its_item_alone(self):
+        self.frappe.tables[REVISION][0].update(erpnext_item="P", sync_status="Synced")
+        self.triggers.on_state_change(Saved(BOM, "In Review", name="B-TOP", item_revision="P-A", state="Released"))
+        self.assertEqual(self.queued(), [{"items": [], "boms": ["B-TOP"], "obsolete": []}])
+        self.assertEqual(self.status(REVISION, "P-A"), "Synced")
+
+    def test_adopting_existing_records_queues_nothing(self):
+        self.frappe.flags["plm_adopting"] = True
+        self.triggers.on_state_change(Saved(REVISION, "In Review", name="P-A", state="Released"))
+        self.assertEqual(self.frappe.enqueued, [])
+
     def test_the_switch_in_settings_stops_queueing(self):
         self.setting = 0
         self.triggers.queue_release_sync(items=["P-A"])
