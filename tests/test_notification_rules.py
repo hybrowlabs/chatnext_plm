@@ -335,6 +335,47 @@ class TestDailyJobs(NotificationCase):
         self.assertIn("Its author cannot decide it.", self.mail[0]["message"])
         self.assertEqual(self.told(), [[MANAGER]])
 
+    def review(self, days=4, owner=ME, bom_owner=ME, state="In Review"):
+        """Run the job for a part and its BOM; answers with who was told how many records."""
+        asked = {"state": state, "modified": NOW - days * DAY}
+        self.frappe.tables["PLM Item Revision"] = [dict(asked, name="P-1", title="Lid <b>", owner=owner)]
+        self.frappe.tables["PLM BOM"] = [dict(asked, name="B-1", item_revision="P-1", owner=bom_owner)]
+        self.api.remind_waiting_reviews()
+        self.sent = {m["recipients"][0]: m for m in self.mail}
+        self.assertEqual(len(self.told()), len(self.sent))
+        return {user: m["message"].count("<a ") for user, m in self.sent.items()}
+
+    def test_parts_and_boms_in_review_are_reminded_in_one_mail(self):
+        self.give("PLM Manager", GONE)
+        self.assertEqual(self.review(), {MANAGER: 2})
+        mail = self.sent[MANAGER]
+        self.assertEqual(mail["subject"], "Reminder: 2 parts or BOMs in review")
+        self.assertIn("P-1 - Lid &lt;b&gt;<br>", mail["message"])
+        self.assertNotIn("You created", mail["message"])
+        for limit, age, found in ((3, 2, {}), (5, 6, {MANAGER: 2}), (5, 4, {}), (0, 90, {})):
+            with self.subTest(limit=limit, age=age):
+                self.remind_after(limit)
+                self.assertEqual(self.review(age), found)
+        for state in ("Draft", "Released", "Obsolete", "Cancelled"):
+            self.assertEqual(self.review(9, state=state), {}, state)
+
+    def test_a_record_that_a_change_will_release_is_not_reminded(self):
+        self.frappe.tables["PLM ECO Item"] = [
+            {"parent": "X-1", "parenttype": "PLM ECO", "item_revision_to": "P-1", "bom_to": "B-1"}]
+        for state, found in (("In Approval", {}), ("Approved", {}),
+                             ("Draft", {MANAGER: 2}), ("Cancelled", {MANAGER: 2})):
+            self.frappe.tables["PLM ECO"] = [{"name": "X-1", "state": state}]
+            self.assertEqual(self.review(), found, state)
+
+    def test_a_manager_is_not_asked_to_release_their_own_part(self):
+        self.give("PLM Manager", SECOND)
+        self.assertEqual(self.review(owner=MANAGER, bom_owner=MANAGER), {MANAGER: 1, SECOND: 2})
+        self.assertNotIn("P-1 - Lid", self.sent[MANAGER]["message"])
+
+    def test_the_only_manager_hears_that_their_own_part_needs_another_one(self):
+        self.assertEqual(self.review(owner=MANAGER, bom_owner=MANAGER), {MANAGER: 2})
+        self.assertEqual(self.sent[MANAGER]["message"].count("Give another person the PLM Manager role"), 1)
+
     def held(self, days):
         self.frappe.tables["PLM Document"] = [
             {"name": "D1", "title": "t", "checked_out_by": SECOND, "checked_out_on": NOW - days * DAY},
@@ -369,5 +410,6 @@ class TestDailyJobs(NotificationCase):
 
     def test_the_reminders_run_every_day(self):
         daily = self.load("hooks").scheduler_events["daily"]
-        for job in ("remind_aging_approvals", "remind_waiting_requests", "remind_stale_checkouts"):
+        for job in ("remind_aging_approvals", "remind_waiting_requests", "remind_waiting_reviews",
+                    "remind_stale_checkouts"):
             self.assertIn("chatnext_plm.chatnext_plm.notifications." + job, daily)
