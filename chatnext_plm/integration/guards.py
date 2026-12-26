@@ -91,6 +91,43 @@ def _plm_takes_default(plm_bom):
     return takes_default(bom or {})
 
 
+def bom_forget_other_item(doc, method=None):
+    """A copy made in ERPNext keeps its PLM BOM, unless it is for another Item, like a variant."""
+    plm_bom = doc.get("plm_bom")
+    if plm_bom and doc.is_new() and doc.get("item") != _item_of(plm_bom):
+        doc.plm_bom = doc.plm_revision_label = None
+
+
+def _item_of(plm_bom):
+    revision = frappe.db.get_value("PLM BOM", plm_bom, "item_revision")
+    return revision and frappe.db.get_value("PLM Item Revision", revision, "erpnext_item")
+
+
+def bom_take_over(doc, method=None):
+    """A submitted copy of the ERPNext BOM of a Released PLM BOM becomes its BOM.
+
+    Operations can only be added that way, because ERPNext locks a submitted BOM. A copy that is
+    not the default is an alternative, so it does not take over from a BOM that is still there.
+    The sync then compares it with PLM and, if they are the same, moves the BOMs above to it.
+    """
+    name = doc.get("plm_bom")
+    if not name or frappe.flags.get(SYNC_FLAG):
+        return
+    bom = frappe.db.get_value("PLM BOM", name, ["state", "erpnext_bom"], as_dict=True)
+    if not bom or bom.state != "Released" or not bom.erpnext_bom or bom.erpnext_bom == doc.name:
+        return
+    if (frappe.db.get_value("BOM", bom.erpnext_bom, "docstatus") == 1
+            and not frappe.db.get_value("BOM", doc.name, "is_default")):
+        return
+    from chatnext_plm.integration import service
+    from chatnext_plm.integration.triggers import queue_release_sync
+
+    if not service._open_work_orders(bom_no=bom.erpnext_bom):
+        frappe.db.set_value("BOM", bom.erpnext_bom, "is_active", 0)
+    frappe.db.set_value("PLM BOM", name, "erpnext_bom", doc.name, update_modified=False)
+    queue_release_sync(boms=[name])
+
+
 def bom_refuse_default(doc, method=None):
     """Before ERPNext moves the default: only Manufacturing for all plants may take it."""
     plm_bom = doc.get("plm_bom")
@@ -115,6 +152,8 @@ def bom_on_cancel(doc, method=None):
     effect = plan.bom_cancel_effect(doc.get("plm_bom"))
     if not effect or frappe.flags.get(SYNC_FLAG):
         return
+    if frappe.db.get_value("PLM BOM", effect["plm_bom"], "erpnext_bom") != doc.name:
+        return  # another version is in use
     # Attempts are marked used up so the hourly job leaves this to a manual retry.
     frappe.db.set_value("PLM BOM", effect["plm_bom"],
                         {"sync_status": effect["sync_status"], "sync_error": effect["sync_error"],
