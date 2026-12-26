@@ -465,17 +465,24 @@ def on_document_update(doc, method=None):
 
 
 def tell_planners(eco):
-	"""chatnext_plm_on_eco_release hook: name the open Work Orders and Production Plans on a replaced BOM."""
+	"""chatnext_plm_on_eco_release hook."""
+	rows = eco.affected_items
+	_tell_planners(eco, [r.bom_from for r in rows if r.bom_from and r.bom_from != r.bom_to],
+		[r.item_revision_from for r in rows if r.item_revision_from])
+
+
+def _tell_planners(doc, boms, revisions):
+	"""Name the open Work Orders and Production Plans on the BOMs that doc replaced.
+
+	boms: PLM BOMs; revisions: replaced revisions, whose BOMs all count.
+	"""
 	# Imported here: bom_data loads the extension hooks, which load this module.
 	from chatnext_plm.chatnext_plm import bom_data
 
-	rows = eco.affected_items
-	old = [r.bom_from for r in rows if r.bom_from and r.bom_from != r.bom_to]
-	# A replaced revision can have more BOMs than the one the row names, for example a plant's.
-	revisions = [r.item_revision_from for r in rows if r.item_revision_from]
+	# A replaced revision can have more BOMs than the one a change order names, for example a plant's.
 	if revisions:
-		old += frappe.get_all("PLM BOM", filters={"item_revision": ["in", revisions]}, pluck="name")
-	old = sorted(bom_data.superseded(old))
+		boms = boms + frappe.get_all("PLM BOM", filters={"item_revision": ["in", revisions]}, pluck="name")
+	old = sorted(bom_data.superseded(boms))
 	erp = old and frappe.get_all("BOM", filters={"plm_bom": ["in", old]}, pluck="name")
 	orders = erp and frappe.get_all("Work Order", filters={
 			"bom_no": ["in", erp], "status": ["in", list(OPEN_WORK_ORDER_STATUSES)]}, pluck="name")
@@ -486,7 +493,7 @@ def tell_planners(eco):
 	if not planners:
 		return
 	subject = "%s: %s use a superseded BOM" % (
-		eco.name, " and ".join("%d %s" % (len(names), what) for names, what, _report in found))
+		doc.name, " and ".join("%d %s" % (len(names), what) for names, what, _report in found))
 	_send(
 		recipients=planners,
 		subject=subject,
@@ -494,8 +501,8 @@ def tell_planners(eco):
 			'%s<br><a href="%s">Open the report %s</a>' % (
 				escape(", ".join(sorted(names))), escape(frappe.utils.get_url_to_report(report)), escape(report))
 			for names, _what, report in found]),
-		reference_doctype="PLM ECO",
-		reference_name=eco.name,
+		reference_doctype=doc.doctype,
+		reference_name=doc.name,
 		now=False,
 	)
 
@@ -557,6 +564,8 @@ def _tell_retired_part(doc):
 def on_bom_update(doc, method=None):
 	"""doc_events hook: a BOM released from its form. An ECO release tells its requester instead."""
 	before = doc.get_doc_before_save()
+	if doc.state == "Obsolete" and before and before.state == "Released":
+		_tell_planners(doc, [doc.name], [])
 	if doc.state == "Released" and before and before.state != "Released":
 		if not frappe.flags.get("plm_eco_release"):
 			_tell_owner_of_release(doc)
@@ -584,6 +593,8 @@ def on_revision_update(doc, method=None):
 		# A record inserted as Released was adopted or imported, not released just now.
 		if before:
 			_tell_owner_of_release(doc)
+			if doc.get("previous_revision"):
+				_tell_planners(doc, [], [doc.previous_revision])
 
 
 def _tell_owner_of_release(doc):

@@ -496,7 +496,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 - Each day, the PLM Managers get a mail with the other approved changes whose **Effective Date** has arrived. To stop
   it, release or cancel the change, or move the date.
 - A release applies the new revisions and BOMs, makes the old ones Obsolete and sends the result to ERPNext.
-- If open Work Orders or Production Plans still use a replaced BOM, the planners get a mail with their names.
+- If open Work Orders or Production Plans still use a replaced BOM, the planners get a mail with their names. The same
+  happens when you replace a part from its form, or make a released BOM obsolete.
 - If open Purchase Orders or Subcontracting Orders are for a replaced part, the person who made each order gets a mail
   with the orders and the quantity still to receive. The same happens when you replace a part from its form or make it
   obsolete. If that person cannot open the order, the ERPNext Purchase Managers get the mail. The app does not change
