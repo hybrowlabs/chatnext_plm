@@ -164,6 +164,33 @@ class TestAdoptionRun(unittest.TestCase):
         run = self.run_job(item_groups='["Bought", "Made"]')
         self.assertEqual((run["item_groups"], run["parts_adopted"]), ("Bought\nMade", 6))
 
+    def test_the_job_adopts_only_the_selected_groups(self):
+        run = self.run_job(item_groups=["Made"])
+        self.assertEqual((run["parts_total"], self.adopted()), (1, ["FG-A"]))
+
+    def test_the_run_is_shown_as_running_before_the_first_batch(self):
+        run = self.run_job()
+        self.assertEqual(run["saves"][0], {"status": "Running", "started_on": "2026-01-01 00:00:00"})
+
+    def test_a_failure_undoes_the_batch_and_is_logged(self):
+        steps = []
+        self.frappe.db.rollback = lambda save_point=None: steps.append("rollback")
+        self.frappe.log_error = lambda **kw: steps.append(kw["reference_name"])
+        self.api.adopt.make_plan = lambda groups: 1 / 0
+        with self.assertRaises(ZeroDivisionError):
+            self.run_job()
+        self.assertEqual(steps, ["rollback", "ADOPT-1"])
+        self.assertEqual(self.tables[RUN][0]["status"], "Stopped")
+
+    def test_a_new_run_leaves_finished_runs_as_they_were(self):
+        self.run_job()
+        self.run_job()
+        self.assertEqual([run["status"] for run in self.tables[RUN]], ["Completed", "Completed"])
+
+    def test_a_run_that_skipped_nothing_has_no_file(self):
+        self.assertIsNone(self.run_job()["skipped_file"])
+        self.assertEqual(self.files, [])
+
     def test_the_preview_counts_each_reason_and_writes_nothing(self):
         self.tables["Item"][0]["has_variants"] = 1
         self.tables["Item"][1]["item_group"] = None
