@@ -33,15 +33,17 @@ BOM_ACTIONS = {"Submit for Review": "In Review", "Return to Draft": "Draft", "Re
 
 def next_revision(current=None, scheme="alpha"):
     """Next revision label. alpha: A..Z, AA..AZ, BA...; numeric: 1, 2, ..."""
-    if scheme == "numeric":
-        return "1" if not current else str(int(current) + 1)
-    if scheme != "alpha":
+    if scheme not in ("alpha", "numeric"):
         raise ValueError("unknown revision scheme: %s" % scheme)
     if not current:
-        return "A"
+        return "1" if scheme == "numeric" else "A"
+    # An import can store any label.
+    if not (current.isdecimal() if scheme == "numeric" else current.isalpha()):
+        raise ValueError("Revision %s does not fit the revision scheme %s of this part, "
+                         "so there is no next revision" % (current, scheme))
+    if scheme == "numeric":
+        return str(int(current) + 1)
     cur = current.upper()
-    if not cur.isalpha():
-        raise ValueError("not an alpha revision: %s" % current)
     chars = list(cur)
     i = len(chars) - 1
     while i >= 0:
