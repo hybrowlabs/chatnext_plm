@@ -18,9 +18,9 @@ NAMES = {"approval_row", "cad_file", "document", "eco", "item_group", "item_revi
 #: Arguments that name none. A new argument must be added to one of the two.
 OTHERS = {"action", "comment", "computer", "decision", "decisions", "dismiss", "disposition", "doc_type",
           "doctype", "dry_run", "eco_type", "effective_date", "file_url", "files", "folder",
-          "include_subgroups", "item_groups", "limit", "lines", "message", "modified", "notes", "on",
-          "part_number_series", "people", "profile", "quantity", "reason", "step", "submit", "title",
-          "usage", "values"}
+          "include_subgroups", "item_groups", "limit", "lines", "manifest_json", "message", "modified",
+          "notes", "on", "part_number_series", "people", "profile", "quantity", "reason", "request_id", "step",
+          "submit", "title", "usage", "values"}
 VALID = {"action": "Submit", "decision": "Approved", "decisions": [{"row": "X"}],
          "doctype": "PLM Item Revision", "lines": [], "values": {}}
 FILTER = {"name": ["!=", ""]}
