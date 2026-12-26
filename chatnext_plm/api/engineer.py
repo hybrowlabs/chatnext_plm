@@ -166,9 +166,11 @@ def get_part(name):
                                     "eco", "released_on", "revision_scheme", *PART_FIELDS)}
     part["modified"] = str(doc.modified)
     part["description_text"] = persona.plain_text(part["description"])
-    can_raise = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
+    drafting = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
+    # Its pages also offer to edit the part, its BOM and its documents on this.
+    can_raise = drafting and not approvals.change_awaiting_release("item_revision_to", doc.name)
     return {"part": part, "can_raise_change": can_raise,
-            "next_step": _next_step(doc) if can_raise else None,
+            "next_step": _next_step(doc) if drafting else None,
             "is_engineer": bool(set(ROLES) & set(frappe.get_roles())), "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
             "history": with_release_dates(revision_diff.order_history(history)),
             "actions": _part_actions(doc), "own_release": _own_release(doc),
@@ -187,7 +189,10 @@ def _part_steps(doc):
 
 def _part_actions(doc):
     """Workflow actions on this revision that the caller may take."""
-    return list(dict.fromkeys(action for action, allowed in _part_steps(doc) if allowed))
+    actions = dict.fromkeys(action for action, allowed in _part_steps(doc) if allowed)
+    if approvals.change_awaiting_release("item_revision_to", doc.name):
+        return [action for action in actions if action not in ("Release", "Cancel")]
+    return list(actions)
 
 
 def _own_release(doc):
