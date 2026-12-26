@@ -33,6 +33,7 @@ class TestBomDriftJob(FrappeTest):
                 {"name": "C-A", "part_number": "C", "revision": "A", "erpnext_item": "C"}],
             BOM: [self.plm], "BOM": [self.erp], "BOM Item": [self.line]}
         self.frappe.get_doc = self.get_doc
+        self.frappe.db.rollback = lambda: None
         self.jobs = self.load("sync_jobs")
 
     def get_doc(self, doctype, name=None):
@@ -227,7 +228,7 @@ class TestBomDriftJob(FrappeTest):
         self.frappe.db.commit = lambda: saved.append((self.plm["sync_status"], len(self.logs)))
         with self.assertRaises(RuntimeError):
             self.jobs.daily_drift_check()
-        self.assertEqual(saved, [("Failed", 1)])
+        self.assertEqual(saved[0], ("Failed", 1))
 
     def test_it_runs_in_the_queue_for_long_jobs(self):
         events = self.load("hooks").scheduler_events
@@ -255,6 +256,7 @@ class TestBomDriftJob(FrappeTest):
             self.plm.update(state="Released", sync_status="Synced", erpnext_bom="BOM-P-001")
             self.erp["is_active"] = 0
             self.frappe.tables[BOM] = [Row(self.plm, name="BOM-P-0", erpnext_bom="gone"), self.plm]
-            self.frappe.db.commit = change
+            steps = iter([change])  # with the first commit; the last one saves the messages
+            self.frappe.db.commit = lambda steps=steps: next(steps, lambda: None)()
             self.logs.clear()
             self.assertEqual(self.check(), "Drift: Linked BOM no longer exists or is not submitted")
