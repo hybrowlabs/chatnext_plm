@@ -311,6 +311,37 @@ class TestShares(NotificationCase):
         self.api.tell_reshare("P-B")
         self.assertEqual(self.told(), [])
 
+    def retire(self, before="Released", state="Obsolete"):
+        self.frappe.utils.get_url_to_report = None  # the report leaves out parts without a Released revision
+        self.api.on_revision_update(record("PLM Item Revision", state, before=before, name="Q-A", part_number="Q"))
+        self.messages = list(self.mail)
+        return self.told()
+
+    def test_the_controllers_hear_which_suppliers_were_given_a_retired_part(self):
+        self.give("PLM Supplier", SECOND, GONE)
+        self.give("PLM Manager", MANAGER)
+        self.frappe.tables["User"][2]["full_name"] = "Mia <b>"
+        self.frappe.tables["PLM Supplier Share"] = [
+            {"user": u, "item_revision": r} for u, r in ((SECOND, "Q-A"), (SECOND, "Q-0"), (GONE, "Q-A"), (ME, "Q-A"))]
+        self.frappe.tables["PLM Item Revision"].append({"name": "Q-0", "part_number": "Q", "state": "Obsolete"})
+        self.assertEqual(self.retire(), [[MANAGER]])  # nobody is a document controller
+        self.give("PLM Document Controller", ME)
+        self.assertEqual(self.retire(), [[ME]])
+        self.assertEqual(self.messages[0]["subject"], "Q-A is obsolete and was shared with 1 supplier")
+        self.assertIn("<br>Mia &lt;b&gt;<br>", self.messages[0]["message"])
+        self.frappe.tables["PLM Supplier Share"] = [{"user": SECOND, "item_revision": "Q-0"}]
+        self.assertEqual(self.retire(), [[ME]])  # the earlier revision counts
+
+    def test_no_mail_about_other_changes_or_parts_that_no_supplier_has(self):
+        self.give("PLM Supplier", SECOND)
+        self.give("PLM Document Controller", MANAGER)
+        share = {"user": SECOND, "item_revision": "Q-A"}
+        self.frappe.tables["PLM Supplier Share"] = [share]
+        self.assertEqual(self.retire(before="Obsolete"), [])
+        self.assertEqual(self.retire(state="Released"), [])
+        share["item_revision"] = "P-A"
+        self.assertEqual(self.retire(), [])
+
 
 class TestPlanners(NotificationCase):
     def setUp(self):
