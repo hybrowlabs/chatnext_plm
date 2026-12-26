@@ -40,7 +40,8 @@ def fields(doctype):
 
 def rights(doctype):
     rows = DOCTYPES[doctype]["permissions"]
-    return {row["role"]: {right for right in RIGHTS if row.get(right)} for row in rows}
+    return {row["role"]: {right for right in RIGHTS if row.get(right)}
+            for row in rows if not row.get("permlevel")}
 
 
 def test_the_seven_record_types_exist():
@@ -101,6 +102,14 @@ def test_the_engineer_and_the_reader_roles_read(doctype):
     assert all("read" in held for held in rights(doctype).values())
 
 
+def test_the_place_of_a_checkout_is_only_for_people_who_check_out_or_manage():
+    private = {name for name, field in fields("PLM CAD Checkout").items() if field.get("permlevel")}
+    assert private == {"computer", "folder"}
+    allowed = {row["role"]: row for row in DOCTYPES["PLM CAD Checkout"]["permissions"] if row.get("permlevel")}
+    assert set(allowed) == {"PLM Engineer", "PLM Manager", "PLM Administrator", "System Manager"}
+    assert not any(row.get("write") for row in allowed.values())
+
+
 def test_only_people_who_check_in_or_manage_read_check_ins():
     assert set(rights("PLM CAD Check-in")) == {"PLM Engineer", "PLM Manager", "PLM Administrator",
                                                "System Manager"}
@@ -127,6 +136,7 @@ def test_the_settings_have_the_defaults_of_the_specification():
     defaults = {name: field.get("default") for name, field in fields("PLM CAD Settings").items()
                 if "Break" not in field["fieldtype"]}
     assert defaults == {
+        "enabled": "0",
         "default_item_group": None, "default_unit": None, "max_file_mb": "200", "bom_type": "Engineering",
         "step_copy": "1", "pdf_copy": "1", "library_folders": None, "lowest_addin_version": "1.0.0",
         "property_map": None}

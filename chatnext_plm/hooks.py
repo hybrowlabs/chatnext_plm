@@ -67,7 +67,7 @@ doctype_js = {
 }
 
 after_install = ["chatnext_plm.install.after_install", "chatnext_plm.cad.install.fill_settings"]
-before_uninstall = "chatnext_plm.install.before_uninstall"
+before_uninstall = ["chatnext_plm.install.before_uninstall", "chatnext_plm.cad.sign_in.stop"]
 
 # doc_events, scheduler_events, role_home_page and permission hooks are added
 # by the feature modules that need them; keep this file declarative.
@@ -114,6 +114,7 @@ doc_events = {
     "PLM Document": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.extensions.on_update",
         "chatnext_plm.chatnext_plm.notifications.on_document_update",
+        "chatnext_plm.cad.integration.checkout.forget_ended",
     ]},
     "PLM ECR": {"before_validate": "chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
                 "on_update": "chatnext_plm.chatnext_plm.notifications.on_ecr_update"},
