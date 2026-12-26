@@ -54,7 +54,8 @@ A check-in is one PLM CAD Check-in record and one background job.
   (SHA-256). A component that is not in PLM stops the check-in; it is never left out silently.
 - **Links** are kept for each version: which version of an assembly or drawing uses which version of another file.
 - **Properties** follow the map in PLM CAD Settings. PLM owns the part number and the revision, so a different value in the
-  file gives a warning. A property that is empty leaves PLM as it is. A released part is never changed.
+  file gives a warning. A property that is empty leaves PLM as it is. A released part is never
+  changed. Neither is a part on a submitted change, or one the user may only read: the check-in goes on, with a warning.
 
 ## The BOM of an assembly
 
@@ -66,7 +67,7 @@ the default is Engineering.
 - **Lines added by hand** are never changed or removed. This includes a copy of a SolidWorks line. If the same component is
   on the BOM both ways, the check-in warns.
 - **No line:** a component marked "Exclude from bill of materials".
-- **Not Draft:** the BOM stays as it is and the check-in warns.
+- **Not Draft, on a submitted change, or not yours to change:** the BOM stays as it is and the check-in warns.
 - **Empty model:** PLM refuses a BOM without lines. The old lines then stay, and the check-in warns that they are out of date.
 
 A part cannot be released while one of its SolidWorks files, or a drawing linked to it, is checked out.

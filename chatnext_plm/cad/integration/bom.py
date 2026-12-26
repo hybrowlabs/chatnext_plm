@@ -4,6 +4,7 @@
 
 import frappe
 
+from chatnext_plm.cad.integration import part_access
 from chatnext_plm.cad.integration.part_properties import part_of
 from chatnext_plm.cad.logic import bom as rules
 from chatnext_plm.cad.logic.problem import Problem, _
@@ -22,10 +23,14 @@ def update(cad, entry, cads):
     uses = [_use(child, cads[child["cad_file"]]) for child in entry["children"]
             if child["kind"] == "Component" and not child["excluded"]]
     bom = _bom_of(part)
+    kind, detail = _barrier(part, bom)
+    if kind == part_access.HIDDEN:
+        return None, [translated(Problem(
+            _("The BOM of {0} is not updated or compared, because you may not see it."), cad.file_name))]
     kept, added, warnings = rules.merge(bom.lines, uses, bom.quantity or 1)
     if not rules.differs(bom.lines, kept, added):
         return (None if bom.is_new() else bom.name), [translated(warning) for warning in warnings]
-    problem = _problem(cad, bom, kept or added)
+    problem = _problem(cad, bom, kind, detail, kept or added)
     if problem:
         return (None if bom.is_new() else bom.name), [translated(problem)]
     for position, values in kept.items():
@@ -61,10 +66,24 @@ def _bom_of(part):
     return bom
 
 
-def _problem(cad, bom, lines):
-    if not bom.is_new() and bom.state != "Draft":
+def _barrier(part, bom):
+    """As `part_access.barrier`. A BOM that is still to be made has only its part and the right to make it."""
+    if not frappe.has_permission(REVISION, "read", frappe.get_doc(REVISION, part)):
+        return part_access.HIDDEN, None
+    if not bom.is_new():
+        return part_access.barrier(bom) or (None, None)
+    return (None, None) if frappe.has_permission(BOM, "create", bom) else (part_access.READ_ONLY, None)
+
+
+def _problem(cad, bom, kind, detail, lines):
+    if kind == part_access.STATE:
         return Problem(_("{0} is not updated, because it is {1}. It differs from {2}."),
-                       bom.name, bom.state, cad.file_name)
+                       bom.name, detail, cad.file_name)
+    if kind == part_access.READ_ONLY:
+        return Problem(_("The BOM of {0} is not updated, because you may not change it."), cad.file_name)
+    if kind == part_access.CHANGE:
+        return Problem(_("{0} is not updated, because change {1} waits to release it as it is. "
+                         "It differs from {2}."), bom.name, detail, cad.file_name)
     if not lines:
         # Deleting the BOM could lose what a person typed into its lines, and PLM refuses an empty one.
         return Problem(_("{0} has no components for the BOM any more. {1} still has its old lines. Change or "

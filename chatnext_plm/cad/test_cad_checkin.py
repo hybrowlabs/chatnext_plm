@@ -12,7 +12,7 @@ from frappe.tests import IntegrationTestCase
 from chatnext_plm import extensions
 from chatnext_plm.cad.api import connector
 from chatnext_plm.cad.integration import checkin_queue, links, release
-from chatnext_plm.cad.test_cad_connector import HERE, allow_new_parts, part
+from chatnext_plm.cad.test_cad_connector import HERE, allow_new_parts, part, submitted_change
 from chatnext_plm.cad.test_cad_permissions import user_with
 
 DOCUMENT, REVISION, REFERENCE = "PLM Document", "PLM Item Revision", "PLM CAD Reference"
@@ -202,6 +202,46 @@ class TestCheckin(IntegrationTestCase):
         (warning,) = done["warnings"]
         self.assertIn("WRONG", warning)
         self.assertIn(revision.part_number, warning)
+
+    def test_the_same_weight_is_not_a_change_the_next_time(self):
+        (plate,) = self.add("A.sldprt")
+        part_revision = plate["configurations"][0]
+        same = {"Weight": "12.345 lb", "PartNo": part_revision["part_number"],
+                "Revision": part_revision["revision"]}
+        self.send(entry(plate, properties=same, keep_checked_out=True))
+        modified = frappe.db.get_value(REVISION, part_revision["item_revision"], "modified")
+        done = self.send(entry(plate, b"two", base_version=1, properties=same))
+        self.assertEqual((done["status"], done["warnings"]), ("Done", []))
+        self.assertEqual(frappe.db.get_value(REVISION, part_revision["item_revision"], "modified"), modified)
+
+    def test_a_hidden_part_is_not_described_in_a_warning(self):
+        plate, other = self.add("A.sldprt", "B.sldprt")
+        part_revision = plate["configurations"][0]
+        frappe.set_user("Administrator")
+        # Mia keeps the file but loses the part, as when someone limits her parts later.
+        limit = frappe.get_doc({
+            "doctype": "User Permission", "user": self.mia, "allow": REVISION,
+            "for_value": other["configurations"][0]["item_revision"], "apply_to_all_doctypes": 0,
+            "applicable_for": REVISION}).insert()
+        self.addCleanup(lambda: frappe.delete_doc("User Permission", limit.name, ignore_permissions=True))
+        frappe.set_user(self.mia)
+        done = self.send(entry(plate, properties={"Description": "New", "PartNo": "x"}))
+        self.assertEqual(done["status"], "Done")
+        (warning,) = done["warnings"]
+        self.assertNotIn(part_revision["part_number"], warning)
+        self.assertNotIn(part_revision["item_revision"], warning)
+
+    def test_a_part_on_a_submitted_change_does_not_stop_the_check_in(self):
+        (plate,) = self.add("A.sldprt")
+        part_revision = plate["configurations"][0]
+        change = submitted_change(part_revision["item_revision"], self.prefix)
+        frappe.set_user(self.mia)
+        done = self.send(entry(plate, properties={
+            "Description": "New", "PartNo": part_revision["part_number"], "Revision": part_revision["revision"]}))
+        self.assertEqual((done["status"], self.version(plate)), ("Done", 1))
+        (warning,) = done["warnings"]
+        self.assertIn(change, warning)
+        self.assertNotEqual(frappe.db.get_value(REVISION, part_revision["item_revision"], "title"), "New")
 
     def test_a_plan_writes_nothing_and_says_what_happens(self):
         (plate,) = self.add("A.sldprt")

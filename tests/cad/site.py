@@ -160,6 +160,8 @@ class Site(StandIn):
 
     def _get_value(self, doctype, key, fields, as_dict=False, for_update=False):
         filters = key if isinstance(key, dict) else {"name": key}
+        if for_update:
+            self.locked.append((doctype, key))
         row = next((row for row in self.table(doctype).values() if _matches(row, filters)), None)
         if row is None or as_dict:
             return row and Row(row)
@@ -314,7 +316,7 @@ def open_site(monkeypatch, *names):
     app = "chatnext_plm.cad"
     own = ["chatnext_plm.extensions", "chatnext_plm.integration.download_log", "chatnext_plm.integration.cad_files"]
     own += [f"{app}.{name}" for name in (
-        "refusal", "integration.checkout", "integration.registration", "integration.status",
+        "refusal", "integration.checkout", "integration.part_access", "integration.registration", "integration.status",
         "integration.checkin_request", "integration.part_properties", "integration.links",
         "integration.bom", "integration.release", "integration.history", "integration.structure", "integration.search",
         "integration.checkin", "integration.checkin_queue", "integration.plan", "api.connector", "sign_in")]

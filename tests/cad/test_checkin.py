@@ -280,6 +280,54 @@ def test_a_released_part_is_not_changed_by_its_file(world):
     assert "Released" in warning and world.revision(world.plate).title == "Plate"
 
 
+CHANGED = {"Description": "New", "PartNo": "PN-1", "Revision": "A"}
+
+
+def test_a_hidden_part_is_not_described_in_a_warning(world):
+    revision = world.revision(world.plate)
+    revision.state = "Released"
+    world.site.hidden.add(revision.name)
+    answer = world.store(world.file(world.plate, properties={"PartNo": "x", "Description": "New"}))
+    (warning,) = answer["warnings"]
+    assert answer["status"] == "Done" and "Plate.sldprt" in warning and "may not see" in warning
+    assert not [text for text in ("PN-1", revision.name, "Released") if text in warning]
+
+
+def test_a_part_on_a_submitted_change_does_not_stop_the_check_in(world):
+    world.site.awaiting[world.revision(world.plate).name] = {"name": "ECO-7", "state": "Submitted"}
+    answer = world.store(world.file(world.plate, properties=CHANGED), world.file(world.frame))
+    (warning,) = answer["warnings"]
+    assert "ECO-7" in warning and world.revision(world.plate).title == "Plate"
+    assert world.versions() == [1, 1, 0]
+
+
+def test_a_part_that_the_user_only_reads_does_not_stop_the_check_in(world):
+    world.site.read_only.add(world.revision(world.plate).name)
+    answer = world.store(world.file(world.plate, properties=CHANGED))
+    (warning,) = answer["warnings"]
+    assert "may not change" in warning and world.revision(world.plate).title == "Plate"
+    assert world.versions() == [1, 0, 0]
+
+
+def test_the_same_weight_is_not_a_change_the_next_time(world):
+    same = {"Weight": "12.345 lb", "PartNo": "PN-1", "Revision": "A"}
+    world.store(world.file(world.plate, properties=same))
+    assert world.revision(world.plate).mass_kg == 5.599597808  # as a Float column stores it
+    world.revision(world.plate).state = "Released"
+    world.api.check_out([world.plate["cad_file"]], **HERE)
+    answer = world.store(world.file(world.plate, "two", 1, properties=same), request_id=OTHER_ID)
+    assert (answer["status"], answer["warnings"]) == ("Done", [])
+
+
+def test_a_repeated_request_does_not_wait_for_the_running_job(world):
+    """The job holds the lock on its record until everything is stored."""
+    file = world.file(world.plate)
+    world.send(file)
+    world.site.locked.clear()
+    world.send(file)
+    assert CHECKIN not in [doctype for doctype, _key in world.site.locked]
+
+
 def test_class_attributes_get_the_type_of_their_class(world):
     names = {"Pitch": "Float", "Holes": "Int", "Coated": "Check", "Grade": "Select", "Note": "Data"}
     world.settings.property_map = [ChildOfSettings(
