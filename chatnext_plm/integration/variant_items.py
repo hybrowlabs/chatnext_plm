@@ -30,6 +30,21 @@ def on_update(doc, method=None):
         frappe.flags[TEMPLATE_FLAG] = None
 
 
+def copy_template(item, values):
+    """Give a new variant Item what ERPNext's own "Create Variant" takes from the template.
+
+    Which fields those are is set in Item Variant Settings. ``values``, the plan of the sync, wins.
+    """
+    from erpnext.controllers.item_variant import copy_attributes_to_variant
+
+    template = frappe.get_doc("Item", values["variant_of"])
+    copy_attributes_to_variant(template, item)
+    if template.stock_uom != values["stock_uom"]:
+        # These units, and their factors, belong to the stock unit of the template.
+        item.update({"uoms": [], "sales_uom": None, "purchase_uom": None})
+    item.update(values)
+
+
 def _is_copy(doc):
     """True while ERPNext saves a variant because its template was saved."""
     if not doc.get("variant_of") or doc.is_new():
