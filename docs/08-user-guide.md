@@ -409,6 +409,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   open Work Orders, or open purchase, sales or subcontracting orders, it stays enabled and the part shows **Failed**
   with the reason. The app checks every day and disables the Item when they are gone. Receive, deliver or close the
   orders in ERPNext to finish it.
+- The Item also stays enabled while active BOMs of other parts use it, and the reason lists them. Release a new BOM
+  without the part for each of those assemblies. The app then disables the Item when it deactivates the old BOMs.
 - An Item that stays enabled for this reason is not re-ordered. The app sets its reorder levels to 0 once, and a comment
   on the Item names the old levels. If you release a draft revision of the part later, set the levels again
   in ERPNext.

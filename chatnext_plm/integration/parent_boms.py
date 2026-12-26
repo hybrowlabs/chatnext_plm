@@ -60,6 +60,17 @@ def names_on(erp_bom):
         "Subcontracting BOM", filters={"finished_good_bom": erp_bom, "is_active": 1}, pluck="name"))
 
 
+def with_component(item_code):
+    """The active BOMs that list this Item. The BOM of a disabled Item does not count: nobody can make it."""
+    parents = frappe.get_all("BOM Item", filters={
+        "item_code": item_code, "docstatus": 1, "parenttype": "BOM"}, pluck="parent")
+    boms = frappe.get_all("BOM", filters={"name": ["in", sorted(set(parents))], "docstatus": 1, "is_active": 1},
+                          fields=["name", "item"]) if parents else []
+    made = frappe.get_all("Item", filters={"name": ["in", sorted({bom.item for bom in boms})], "disabled": 0},
+                          pluck="name") if boms else []
+    return sorted(bom.name for bom in boms if bom.item in made)
+
+
 def _key(plm_bom):
     return key(frappe.db.get_value("PLM BOM", plm_bom, ["bom_type", "plant"], as_dict=True) or {})
 
