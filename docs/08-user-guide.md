@@ -523,6 +523,9 @@ When a sub-assembly gets a new BOM, the ERPNext BOMs above it move to the new on
 new revision. Work Orders that are already open keep their materials. The check also finds ERPNext BOMs that still use
 a replaced BOM. Retry the sync of the sub-assembly's BOM to move them.
 
+The ERPNext Subcontracting BOM of a part also moves to the new BOM. Subcontracting Orders that already exist keep
+their BOM.
+
 PLM does not hold operations, routing, quality inspection or secondary items. A new revision takes them over from the
 ERPNext BOM it replaces. If ERPNext refuses some of them, the owner of the BOM gets a message with the reason.
 
@@ -533,6 +536,12 @@ the quantity there. PLM marks a BOM that differs as **Failed**.
 A retry cannot change a submitted ERPNext BOM. It compares the two again, and a BOM with a difference stays
 **Failed**. Correct the marks in ERPNext and retry. For other differences, cancel the ERPNext BOM and retry, which
 creates it again.
+
+ERPNext also refuses the cancel while an active Subcontracting BOM names the BOM. In that case:
+
+1. Turn off Is Active on the Subcontracting BOM.
+2. Cancel the ERPNext BOM and retry the sync.
+3. Choose the new BOM in the Subcontracting BOM and turn Is Active on again.
 
 If someone turns off the sync in **PLM Settings**, the app does not send what you release during that time. When the
 sync is on again, open each of these records in the desk and press **Sync to ERPNext**. The hourly retry also pauses.
