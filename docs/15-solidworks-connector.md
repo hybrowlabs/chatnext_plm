@@ -89,6 +89,10 @@ points the PLM CAD File at them, and checks the document out to the caller.
 - **Safe to repeat:** a second request, or a revision that somebody began in the browser, continues that Draft.
 - **Refused:** a file that is not Released, and a part that has a revision In Review.
 
+A document or a part can also be revised in the browser. SolidWorks keeps getting the old revision until the new one is Released.
+Then the PLM CAD File points at the new document, and its configurations at the new part, in whichever order the two are released.
+If the last version of the new document is not a SolidWorks file of the same type, for example a PDF, the file keeps its old document.
+
 ## STEP and PDF copies
 
 A browser cannot show a SolidWorks file. In `derived`, a check-in can bring a STEP copy of a part or assembly and a PDF copy of a

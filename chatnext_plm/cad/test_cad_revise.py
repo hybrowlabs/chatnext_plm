@@ -9,11 +9,13 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, now_datetime
 
+from chatnext_plm import extensions
 from chatnext_plm.cad.api import connector
 from chatnext_plm.cad.integration import checkin_queue, uploads
 from chatnext_plm.cad.test_cad_checkin import entry, manifest, use
 from chatnext_plm.cad.test_cad_connector import HERE, allow_new_parts, part
 from chatnext_plm.cad.test_cad_permissions import user_with
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
 
 DOCUMENT, REVISION, FILE, REFERENCE = "PLM Document", "PLM Item Revision", "PLM CAD File", "PLM CAD Reference"
 
@@ -59,6 +61,9 @@ class TestRevise(IntegrationTestCase):
 
     def documents(self, item_revision):
         return [row.document for row in frappe.get_doc(REVISION, item_revision).documents]
+
+    def current_document(self):
+        return connector.get_status([{"file_name": self.plate["file_name"]}])["files"][0]["document"]
 
     def test_a_released_part_gets_its_next_revision(self):
         self.send(entry(self.frame, children=[use(self.plate)]), entry(self.plate, b"plate"))
@@ -133,6 +138,26 @@ class TestRevise(IntegrationTestCase):
         uploads.delete_unused()
         left = [bool(frappe.db.exists("File", {"file_url": file["file_url"]})) for file in (used, old, new, other)]
         self.assertEqual(left, [True, False, True, True])
+
+    def test_a_revision_released_in_the_browser_reaches_solidworks(self):
+        self.send(entry(self.frame, children=[use(self.plate)]), entry(self.plate, b"plate"))
+        self.release(self.frame, self.plate)
+        frappe.set_user("Administrator")
+        old_part = self.plate["configurations"][0]["item_revision"]
+        document = frappe.get_doc(DOCUMENT, frappe.get_doc(DOCUMENT, self.plate["document"]).revise())
+        document.check_out()
+        content = f"{self.prefix} browser".encode()
+        document.check_in(private_file(self.plate["file_name"], content)["file_url"])
+        part_name = new_revision(old_part)
+        self.assertEqual(self.current_document(), self.plate["document"])
+        document.release()
+        self.assertEqual(self.current_document(), document.name)
+        latest = connector.get_structure(self.frame["cad_file"])["files"]
+        self.assertIn((document.name, 1), [(row["document"], row["version"]) for row in latest])
+        # As an ECO does it: the state is written, and then announced.
+        frappe.db.set_value(REVISION, part_name, "state", "Released")
+        extensions.state_written(REVISION, part_name, "Draft", "Released")
+        self.assertEqual(frappe.get_doc(FILE, self.plate["cad_file"]).configurations[0].item_revision, part_name)
 
     def test_a_viewer_cannot_revise(self):
         frappe.set_user("Administrator")

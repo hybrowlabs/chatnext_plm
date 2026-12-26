@@ -32,7 +32,7 @@ class Site(StandIn):
         self.tables = {}
         self.savepoints = {}
         self.messages = []
-        self.on_document_update = None
+        self.on_document_update = self.on_state_change = None
         self.on_insert = {}  # doctype -> function that runs before a record is stored
         super().__init__()
         frappe = self.frappe = self.module["frappe"]
@@ -296,8 +296,9 @@ class Record(Row):
         return self.version
 
     def release(self):
-        self.state = "Released"
+        old, self.state = self.state, "Released"
         self._store()
+        self.site.on_state_change(self.doctype, self.name, old, self.state)
 
     def revise(self):
         self._lifecycle(self.state != "Released", "Only Released documents can be revised.")
@@ -333,6 +334,8 @@ def _matches(row, filters):
 def _fits(found, operator, value):
     if operator == "in":
         return found in value
+    if operator == "not in":
+        return found not in value
     if operator == "like":
         return value.strip("%").lower() in (found or "").lower()
     if operator == "is":
@@ -351,10 +354,11 @@ def open_site(monkeypatch, *names):
         "integration.checkin_request", "integration.part_properties", "integration.links",
         "integration.bom", "integration.release", "integration.history", "integration.structure", "integration.search",
         "integration.part_links", "integration.revise", "integration.copies", "integration.uploads",
-        "integration.checkin", "integration.checkin_queue", "integration.plan", "api.connector", "sign_in")]
+        "integration.follow", "integration.checkin", "integration.checkin_queue", "integration.plan", "api.connector", "sign_in")]
     site, *modules = load(monkeypatch, *own)
     by_name = dict(zip(own, modules, strict=True))
     site.on_document_update = by_name[f"{app}.integration.checkout"].forget_ended
+    site.on_state_change = by_name[f"{app}.integration.follow"].state_changed
     return (site, *(by_name[f"{app}.{name}"] for name in names))
 
 

@@ -221,6 +221,8 @@ plm_release_guards = [
     "chatnext_plm.cad.integration.release.guard",
 ]
 
+plm_lifecycle_events = ["chatnext_plm.cad.integration.follow.state_changed"]
+
 # Called with the ECO document after its affected items were released.
 chatnext_plm_on_eco_release = [
     "chatnext_plm.integration.triggers.on_eco_release",

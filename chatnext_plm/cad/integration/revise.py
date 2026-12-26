@@ -4,7 +4,7 @@
 
 import frappe
 
-from chatnext_plm.cad.integration import checkout, part_links, registration
+from chatnext_plm.cad.integration import checkout, history, part_links, registration
 from chatnext_plm.cad.logic import file_names
 from chatnext_plm.cad.logic.problem import Problem, _
 from chatnext_plm.cad.refusal import refuse, translated
@@ -28,7 +28,7 @@ def start(cad, where):
     problems = []
     if document.name != old:
         problems += _move(cad, document)
-        problems += part_links.replace({old, document.supersedes}, document.name)
+        problems += part_links.replace(history.documents(cad)[1:], document.name)
     checkout.take(cad, where)
     if not document.version:
         _keep_last_version(cad, document)
