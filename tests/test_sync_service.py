@@ -190,6 +190,15 @@ class TestSyncService(FrappeTest):
                          [("RM", 2.0, 5.0)])
         self.assertEqual(self.store[BOM][0]["erpnext_bom"], bom["name"])
 
+    def test_an_item_with_the_name_of_a_revision_stays_that_item(self):
+        self.store[REVISION][0]["erpnext_item"] = "FG"
+        self.store["Item"] += [{"name": "RM"}, {"name": "RM-A"}]
+        self.store[BOM][0]["lines"] = [{"component": "RM-A", "component_type": "Item", "qty": 2},
+                                       {"component": "RM-A", "component_type": REVISION, "qty": 3}]
+        self.assertEqual(self.service.sync_bom("B1")["action"], "create")
+        self.assertEqual([(i["item_code"], i["qty"]) for i in self.store["BOM"][0]["items"]],
+                         [("RM-A", 2.0), ("RM", 3.0)])
+
     def stock_component(self, general=None, **item):
         """RM as an Item stocked in Kg, and ERPNext's general conversion to it."""
         self.store["Item"].append(dict({"name": "RM", "stock_uom": "Kg", "is_stock_item": 1}, **item))

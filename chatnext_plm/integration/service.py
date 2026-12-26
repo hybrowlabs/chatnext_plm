@@ -137,9 +137,12 @@ def obsolete_item_revision(name):
     return result
 
 
-def resolve_component(component):
-    """The Item code a BOM line component stands for, or None."""
-    if frappe.db.exists(REVISION, component):
+def resolve_component(component, component_type=None):
+    """The Item code a BOM line component stands for, or None.
+
+    An Item may have the name of a part revision, so the type of the line decides.
+    """
+    if component_type != "Item" and frappe.db.exists(REVISION, component):
         return frappe.db.get_value(REVISION, component, "erpnext_item")
     return component if frappe.db.exists("Item", component) else None
 
