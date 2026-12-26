@@ -33,6 +33,7 @@ The older `chatnext_plm_on_eco_release` and `plm_sync_handlers` hooks still work
 
 - A new `plm_item_file_filters` handler acts on an Item the next time the app updates its files. To apply it to all
   Items at once, call `chatnext_plm.integration.item_files.refresh(item)` for each Item in a patch of the add-in.
+  After the add-in is uninstalled, nothing refuses its files. The next update attaches them to the Item again.
 - `plm_abac_checks` decides single records. To narrow lists as well, the add-in also sets
   Frappe's own `permission_query_conditions` for the DocType; Frappe combines it with this app's.
   Code that reads with `frappe.get_all` applies neither.
