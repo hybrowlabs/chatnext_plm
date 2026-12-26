@@ -107,6 +107,29 @@ function add_action(frm, label, run, group) {
 	frm.add_custom_button(label, run_if_saved, group);
 }
 
+// What the confirmation says about the parts in use that link the document.
+function parts_using(document) {
+	return frappe.db
+		.get_list("PLM Item Revision", {
+			filters: [
+				["PLM Document Link", "document", "=", document],
+				["PLM Item Revision", "state", "in", ["Draft", "In Review", "Released"]],
+			],
+			fields: ["name", "state"],
+			limit: 0,
+		})
+		.then((rows) => {
+			const parts = [...new Set(rows.map((row) => `${row.name} (${__(row.state)})`))].sort().map(frappe.utils.escape_html);
+			if (!parts.length) return "";
+			const more = parts.length > 5 ? __(" and {0} more", [parts.length - 5]) : "";
+			let text = "<br><br>" + __("These parts still use it: {0}.", [parts.slice(0, 5).join(", ") + more]);
+			if (rows.some((row) => row.state === "Released")) {
+				text += " " + __("The files of the released parts are removed from ERPNext, and suppliers no longer see them.");
+			}
+			return text;
+		});
+}
+
 frappe.ui.form.on("PLM Document", {
 	refresh(frm) {
 		if (frm.is_new()) return;
@@ -159,9 +182,10 @@ frappe.ui.form.on("PLM Document", {
 		}
 		if (frm.doc.state === "Released" && canRelease) {
 			add_action(frm, __("Make Obsolete"), () =>
-					frappe.confirm(__("Make this document obsolete? This cannot be undone from the form."), () =>
+				parts_using(frm.doc.name).then((used) =>
+					frappe.confirm(__("Make this document obsolete? This cannot be undone from the form.") + used, () =>
 						frm.call("make_obsolete").then(() => frm.reload_doc())
-					), __("Actions"));
+					)), __("Actions"));
 		}
 	},
 });
