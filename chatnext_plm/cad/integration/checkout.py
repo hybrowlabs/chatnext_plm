@@ -8,9 +8,9 @@ Chatnext PLM owns the lock itself. This app only remembers where the file is.
 import frappe
 from frappe.utils import now_datetime
 
-from chatnext_plm.cad.logic import locks, plain_text
+from chatnext_plm.cad.logic import locks
 from chatnext_plm.cad.logic.problem import Problem, _
-from chatnext_plm.cad.refusal import refuse
+from chatnext_plm.cad.refusal import reason, refuse
 
 DOCUMENT, FILE, LOCK = "PLM Document", "PLM CAD File", "PLM CAD Checkout"
 SAVEPOINT = "plm_cad_lock"
@@ -93,9 +93,10 @@ def _locked_document(cad):
 
 def _one(name, action):
     frappe.db.savepoint(SAVEPOINT)
+    frappe.flags.error_message = None  # it may hold the reason of the file before
     try:
         return {"cad_file": name, "ok": True, "message": None, **action(readable_file(name))}
     except (frappe.ValidationError, frappe.PermissionError) as e:
         frappe.db.rollback(save_point=SAVEPOINT)  # gate: ok - only this file, not the request
         frappe.clear_last_message()  # the answer carries it, per file
-        return {"cad_file": name, "ok": False, "message": plain_text.of(str(e))}
+        return {"cad_file": name, "ok": False, "message": reason(e)}
