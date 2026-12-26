@@ -436,6 +436,9 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 - **Obsolete** on a part, in the app or on the desk form, asks first, because it cannot be undone. The question
   lists the released assemblies that use the part directly, up to five by name. Assemblies whose BOMs you may not
   read are not listed.
+- If you make a part obsolete and do not replace it, the owner of each draft, submitted or released BOM that uses the part
+  gets a mail with those BOMs. If the owner cannot open the BOM, the PLM Managers get the mail. You get no mail about
+  your own action.
 - If you make a part obsolete and do not replace it, the app disables its Item in ERPNext. While the Item has stock,
   open Work Orders, or open purchase, sales or subcontracting orders, it stays enabled and the part shows **Failed**
   with the reason. The app checks every day and disables the Item when they are gone. Receive, deliver or close the
