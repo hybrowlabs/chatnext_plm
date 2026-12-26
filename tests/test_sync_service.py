@@ -208,6 +208,92 @@ class TestSyncService(FrappeTest):
                 # Without a company the keys stay away, so that Frappe fills in the default.
                 self.assertEqual("company" in made, bool(wanted[0]))
 
+    def two_companies(self, part_company=None, components=(), rate=0.5):
+        """Gate (USD) is the default company, North uses EUR; components are (Item, currency of its BOM)."""
+        self.store["Company"] = [{"name": "Gate", "default_currency": "USD"},
+                                 {"name": "North", "default_currency": "EUR"}]
+        self.frappe.defaults = types.SimpleNamespace(get_user_default=lambda key: "Gate")
+        utils, self.rates = types.ModuleType("erpnext.setup.utils"), []
+        utils.get_exchange_rate = lambda *pair, args: self.rates.append((*pair, args)) or rate
+        patcher = mock.patch.dict(sys.modules, {
+            "erpnext": types.ModuleType("erpnext"), "erpnext.setup": types.ModuleType("erpnext.setup"),
+            "erpnext.setup.utils": utils})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.service.sync_item_revision("FG-A")
+        self.store[REVISION][0]["company"] = part_company
+        self.store[BOM][0]["lines"] = [{"component": item, "component_type": "Item", "qty": 1}
+                                       for item, _ in components] or self.store[BOM][0]["lines"]
+        for item, currency in components:
+            self.store["Item"].append({"name": item, "default_bom": currency and "BOM-" + item})
+            self.store["BOM"].append({"name": "BOM-" + item, "item": item, "currency": currency, "docstatus": 1})
+
+    def money(self):
+        self.assertEqual(self.service.sync_bom("B1")["action"], "create")
+        made = self.store["BOM"][-1]
+        return made.get("company"), made.get("currency"), made.get("conversion_rate")
+
+    def test_a_bom_takes_the_currency_of_the_boms_of_its_components(self):
+        for company, currency, wanted in (("North", "USD", ("North", "USD", 0.5)), (None, "EUR", (None, "EUR", 0.5)),
+                                          ("North", "EUR", ("North", "EUR", None)), (None, "USD", (None, "USD", None))):
+            with self.subTest(company=company, currency=currency):
+                self.setUp()
+                self.two_companies(company, [("SUB", currency), ("BOLT", None)])
+                self.assertEqual(self.money(), wanted)
+        self.setUp()
+        self.two_companies("North", [("SUB", "USD")])
+        self.money()
+        self.assertEqual(self.rates, [("USD", "EUR", "for_buying")])
+
+    def assert_refused(self, *words):
+        """Nothing is made, the old default stays, and the status names the reason."""
+        before = [dict(bom) for bom in self.store["BOM"]]
+        self.assertEqual(self.service.sync_bom("B1")["action"], "blocked")
+        self.assertEqual(self.store["BOM"], before)
+        status = self.status(BOM, "B1")
+        self.assertEqual(status.sync_status, "Failed")
+        for word in words:
+            self.assertIn(word, status.sync_error)
+
+    def test_components_in_different_currencies_stop_the_sync(self):
+        self.two_companies("North", [("SUB", "USD"), ("SUB-2", "EUR")])
+        self.assert_refused("different currencies: SUB (USD), SUB-2 (EUR).", "then retry")
+
+    def test_a_missing_exchange_rate_stops_the_sync(self):
+        self.two_companies("North", [("SUB", "USD")], rate=0.0)
+        self.assert_refused("no exchange rate from USD to EUR")
+
+    def used_bom(self, **line):
+        self.store[BOM].append({"name": "B0", "item_revision": "FG-0", "state": "Obsolete"})
+        self.store["BOM"].append({"name": "OLD", "item": "FG", "is_default": 1, "is_active": 1, "docstatus": 1,
+                                  "plm_bom": "B0", "company": "Gate", "currency": "USD"})
+        self.store["BOM Item"] = [dict({"parent": "TOP", "parenttype": "BOM", "bom_no": "OLD", "docstatus": 1}, **line)]
+        self.store["BOM Update Log"] = []
+        self.frappe.db.savepoint = lambda name: None
+
+    def test_the_next_bom_keeps_the_company_of_one_that_other_boms_use(self):
+        self.two_companies("North")
+        self.used_bom()
+        self.assertEqual(self.money(), ("Gate", "USD", None))
+        self.assertEqual(len(self.replacements()), 1)
+
+    def test_a_bom_that_no_other_uses_makes_way_for_the_company_of_the_part(self):
+        self.two_companies("North")
+        self.used_bom(docstatus=2)
+        self.assertEqual(self.money(), ("North", "EUR", None))
+
+    def test_a_used_bom_and_components_in_different_currencies_stop_the_sync(self):
+        self.two_companies("North", [("SUB", "EUR")])
+        self.used_bom()
+        self.assert_refused("use OLD in USD", "SUB (EUR)")
+
+    def test_a_plant_bom_ignores_the_used_bom_for_all_plants(self):
+        self.two_companies()
+        self.used_bom()
+        self.store["Warehouse"] = [{"name": "Line 2", "company": "North"}]
+        self.store[BOM][0]["plant"] = "Line 2"
+        self.assertEqual(self.money(), ("North", "EUR", None))
+
     def test_an_item_with_the_name_of_a_revision_stays_that_item(self):
         self.store[REVISION][0]["erpnext_item"] = "FG"
         self.store["Item"] += [{"name": "RM"}, {"name": "RM-A"}]

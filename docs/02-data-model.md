@@ -41,7 +41,7 @@ Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
 | source_type | Select | Make, Buy, Subcontract, Customer Supplied. |
 | mass_kg | Float | |
 | material_spec, finish | Data | |
-| company | → Company | Its ERPNext BOM is made in this company. Blank means ERPNext's default company. |
+| company | → Company | Its ERPNext BOM is made in this company. Blank means ERPNext's default company. A part whose ERPNext BOM is used in other BOMs stays in the company of that BOM (docs/03 section 4). |
 | metadata_json | JSON | Any JSON object, for integrations. |
 
 Like the other fields, these are fixed once a revision is Released. The one exception: a PLM Manager or Administrator can change lifecycle_phase of a Released revision.
@@ -78,7 +78,7 @@ Naming: `BOM-{item_revision}-{type code}`, with `-{plant}` added when a plant is
 |---|---|---|
 | item_revision | → PLM Item Revision, reqd | The parent assembly. |
 | bom_type | Select | Manufacturing / Engineering / Service / Software / Process. |
-| plant | → Warehouse | Optional. Blank means all plants. The ERPNext BOM is made in the company of the plant. |
+| plant | → Warehouse | Optional. Blank means all plants. The ERPNext BOM is made in the company of the plant, whatever the company of the part. |
 | quantity | Float | Default 1. |
 | state | Select | Lifecycle states. |
 | lines | Table → PLM BOM Line | |
