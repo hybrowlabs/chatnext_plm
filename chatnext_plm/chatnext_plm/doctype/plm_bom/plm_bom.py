@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from chatnext_plm.api.guard import require_names
-from chatnext_plm.chatnext_plm import bom_data
+from chatnext_plm.chatnext_plm import approvals, bom_data
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import effectivity
@@ -114,6 +114,7 @@ class PLMBOM(Document):
 			frappe.flags.get("plm_eco_release") and self.state == "Released" and old in ("Draft", "In Review")
 		)
 		if not eco_release:
+			approvals.refuse_alone("bom_to", self.name, self.state)
 			try:
 				revision_logic.check_transition(old, self.state)
 			except ValueError as e:
@@ -146,12 +147,14 @@ class PLMBOM(Document):
 		eco_release = frappe.flags.get("plm_eco_release")
 		if not eco_release and (before.eco or None) != (self.eco or None):
 			frappe.throw(_("The ECO of a BOM is set by its release"))
-		if old != "Draft" and (
+		if (
 			float(before.quantity or 0) != float(self.quantity or 0)
 			or revision_logic.changed_fields(before, self, HEADER_FIELDS)
 			or self._lines_changed(before)
 		):
-			frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
+			if old != "Draft":
+				frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
+			approvals.refuse_edit("bom_to", self.name)
 
 	def on_trash(self):
 		# A Cancelled BOM was never released, and it holds the revision's only BOM name.
