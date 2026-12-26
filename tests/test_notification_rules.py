@@ -152,6 +152,89 @@ class TestChange(NotificationCase):
         self.assertEqual(self.told(), [])
 
 
+class TestTasks(NotificationCase):
+    def setUp(self):
+        super().setUp()
+        self.give("PLM Manager", MANAGER)
+        self.frappe.utils.formatdate = str
+        self.said = []
+        self.frappe.msgprint = lambda message, **kwargs: self.said.append(message)
+
+    def save(self, *tasks, had=None, state="Draft"):
+        """Save a change with these (user, subject, status) tasks; ``had`` are those saved before."""
+        rows = [[Row(assigned_to=u, subject=s, status=status) for u, s, status in group] for group in (tasks, had or ())]
+        doc = record("PLM ECO", state, before=None if had is None else state, title="Lid <b>", tasks=rows[0])
+        if had is not None:
+            doc.get_doc_before_save()["tasks"] = rows[1]
+        self.api._tell_task_holders(doc, doc.get_doc_before_save())
+        return self.told()
+
+    def test_a_person_is_told_of_the_tasks_they_get_in_one_message(self):
+        messages = []
+        self.frappe.sendmail = lambda **message: (messages.append(message), self.mail.append(message))
+        self.assertEqual(self.save((SECOND, "Draw <i>", "Open"), (SECOND, "Test", "Open")), [[SECOND]])
+        self.assertEqual(messages[0]["subject"], "2 tasks for you: X-1 - Lid <b>")
+        self.assertIn("Draw &lt;i&gt;<br>Test<br>", messages[0]["message"])
+
+    def test_only_a_new_open_task_of_somebody_else_is_told(self):
+        draw = (SECOND, "Draw", "Open")
+        for tasks, had, told in (
+                ([draw], [draw], []),
+                ([draw, (SECOND, "Test", "Open")], [draw], [[SECOND]]),
+                ([draw], [(MANAGER, "Draw", "Open")], [[SECOND]]),
+                ([draw], [(SECOND, "Draw", "Done")], [[SECOND]]),
+                ([(SECOND, "Draw", "Done")], [draw], []),
+                ([(ME, "Draw", "Open"), ("Administrator", "Draw", "Open"), (None, "Draw", "Open")], [], [])):
+            with self.subTest(tasks=tasks, had=had):
+                self.assertEqual(self.save(*tasks, had=had), told)
+        self.assertEqual(self.said, [])
+
+    def test_a_stopped_change_gives_nobody_a_task(self):
+        for state in ("Rejected", "Cancelled"):
+            self.assertEqual(self.save((SECOND, "Draw", "Open"), state=state), [])
+
+    def test_the_author_hears_who_cannot_be_told(self):
+        self.frappe.denied = {("PLM ECO", "read", SECOND)}
+        self.assertEqual(self.save((SECOND, "Draw", "Open"), (GONE, "Test", "Open")), [])
+        self.assertEqual(len(self.said), 1)
+        self.assertIn("%s, %s" % (SECOND, GONE), self.said[0])
+
+    def test_a_save_of_a_change_tells_the_task_holder(self):
+        self.api.on_eco_update(record("PLM ECO", "Draft", before="Draft", title="t", tasks=[
+            Row(assigned_to=SECOND, subject="Draw", status="Open")]))
+        # The record as saved before has the same tasks, so nothing is new.
+        self.assertEqual(self.told(), [])
+        self.api.on_eco_update(record("PLM ECO", "Draft", title="t", tasks=[
+            Row(assigned_to=SECOND, subject="Draw", status="Open")]))
+        self.assertEqual(self.told(), [[SECOND]])
+
+    def due(self, *tasks, state="Released"):
+        """Run the daily job for (user, days until due, status) tasks; {person: number of lines}."""
+        self.frappe.tables["PLM ECO"] = [{"name": "X-1", "title": "Lid", "state": state}]
+        self.frappe.tables["PLM ECO Task"] = [
+            {"parent": "X-1", "parenttype": "PLM ECO", "subject": "Draw", "status": status, "assigned_to": user,
+             "due_date": str(NOW + days * DAY)[:10]} for user, days, status in tasks]
+        self.api.remind_due_tasks()
+        self.texts = [m["message"] for m in self.mail]
+        lines = {m["recipients"][0]: m["message"].count("X-1</a>") for m in self.mail}
+        self.told()
+        return lines
+
+    def test_open_tasks_are_reminded_from_the_due_date_in_one_mail(self):
+        self.assertEqual(self.due((SECOND, 0, "Open"), (SECOND, -9, "Open"), (SECOND, 1, "Open"), (SECOND, -1, "Done"),
+                                  (ME, -1, "Cancelled")), {SECOND: 2})
+        self.assertEqual(self.due((SECOND, 1, "Open")), {})
+
+    def test_a_stopped_change_reminds_nobody(self):
+        for state in ("Rejected", "Cancelled"):
+            self.assertEqual(self.due((SECOND, -1, "Open"), state=state), {})
+
+    def test_the_managers_get_the_tasks_of_people_who_cannot_act(self):
+        self.frappe.denied = {("PLM ECO", "read", SECOND)}
+        self.assertEqual(self.due((GONE, -1, "Open"), (SECOND, -1, "Open")), {MANAGER: 2})
+        self.assertIn("assigned to %s" % GONE, self.texts[0])
+
+
 class TestReview(NotificationCase):
     def test_a_submitted_part_tells_the_other_managers_once(self):
         def submit(before):
@@ -369,5 +452,5 @@ class TestDailyJobs(NotificationCase):
 
     def test_the_reminders_run_every_day(self):
         daily = self.load("hooks").scheduler_events["daily"]
-        for job in ("remind_aging_approvals", "remind_waiting_requests", "remind_stale_checkouts"):
+        for job in ("remind_aging_approvals", "remind_waiting_requests", "remind_due_tasks", "remind_stale_checkouts"):
             self.assertIn("chatnext_plm.chatnext_plm.notifications." + job, daily)

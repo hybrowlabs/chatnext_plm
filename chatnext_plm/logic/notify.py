@@ -109,6 +109,35 @@ def waiting_for_release_subject(count):
     return "Waiting for release: %d document%s checked in yesterday" % (count, "" if count == 1 else "s")
 
 
+#: The work of these changes has stopped, so nobody is asked to do its tasks.
+STATES_WITHOUT_TASKS = ("Rejected", "Cancelled")
+
+
+def _open_tasks(eco):
+    """[(user, subject)] of the open tasks somebody holds."""
+    if not eco or eco.get("state") in STATES_WITHOUT_TASKS:
+        return []
+    return [(t.get("assigned_to"), t.get("subject") or "") for t in eco.get("tasks") or []
+            if t.get("assigned_to") and t.get("status") == "Open"]
+
+
+def new_tasks(eco, before):
+    """{user: [subject]} of the open tasks that ``before`` did not give them."""
+    had, out = _open_tasks(before), {}
+    for user, subject in _open_tasks(eco):
+        if (user, subject) not in had:
+            out.setdefault(user, []).append(subject)
+    return out
+
+
+def tasks_subject(eco_name, title, count):
+    return "%s for you: %s - %s" % ("Task" if count == 1 else "%d tasks" % count, eco_name, title)
+
+
+def due_tasks_subject(count):
+    return "Reminder: %d change order task%s due" % (count, " is" if count == 1 else "s are")
+
+
 def due_releases_subject(count):
     return "Waiting for release: %d approved change%s reached %s effective date" % (
         (count, "", "its") if count == 1 else (count, "s", "their"))

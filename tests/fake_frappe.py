@@ -39,8 +39,12 @@ def _matches(row, field, wanted):
         return (value or 0) < arg
     if op == ">=":
         return value is not None and str(value) >= str(arg)
+    if op == "<=":
+        return value is not None and str(value) <= str(arg)
     if op == "in":
         return value in arg
+    if op == "not in":
+        return value not in arg
     if op == "like":
         return arg.strip("%").lower() in (value or "").lower()
     if op == "is":

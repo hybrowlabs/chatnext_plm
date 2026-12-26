@@ -421,6 +421,10 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   approvers. They do not change what the app releases or sends to ERPNext. A range cannot end before it starts. Numbers count as
   numbers, so SN9 comes before SN10.
 
+- A person gets a message when you give them a task. From the **Due Date** they get a daily mail until the task is
+  Done or Cancelled, also after the release. If they cannot open change orders, or their account is disabled, the PLM
+  Managers get that mail. A task of a rejected or cancelled change sends no mail. An open task does not stop the release.
+
 ### Approvals
 
 - Only a decision records an approval. Nobody can type it in.
