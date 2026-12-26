@@ -30,15 +30,19 @@ def add(request_id, sent):
         frappe.enqueue("chatnext_plm.cad.integration.checkin_queue.run", queue="long",
                        enqueue_after_commit=True, job_id=f"plm_cad_checkin_{job.name}", deduplicate=True,
                        checkin_name=job.name)
-    return answer(job.name)
+    return _summary(job)
 
 
 def answer(name):
     job = frappe.get_doc(CHECKIN, name) if frappe.db.exists(CHECKIN, name) else None
     if not job or not frappe.has_permission(CHECKIN, "read", job):
         refuse([Problem(_("There is no check-in {0}."), name)], frappe._("Not found"))
-    result = frappe.parse_json(job.result or "{}")
-    return {"name": job.name, "status": job.status, "error": job.error or None,
+    return _summary(job)
+
+
+def _summary(job):
+    result = frappe.parse_json(job.get("result") or "{}")
+    return {"name": job.name, "status": job.status, "error": job.get("error") or None,
             "versions": result.get("versions", {}), "warnings": result.get("warnings", [])}
 
 
@@ -77,10 +81,11 @@ def _insert(request_id, data):
     except frappe.UniqueValidationError:
         frappe.db.rollback(save_point=SAVEPOINT)  # gate: ok - only this insert
         frappe.clear_last_message()
-        return _known(request_id)
+        # Only a locking read sees a row that another request stored after this one began.
+        return _known(request_id, for_update=True)
 
 
-def _known(request_id):
-    # The lock also reads a row that another request stored after this one began.
-    return frappe.db.get_value(CHECKIN, {"request_id": request_id}, ["name", "owner", "status"],
-                               as_dict=True, for_update=True)
+def _known(request_id, for_update=False):
+    """Without the lock, because a running job holds it until everything is stored."""
+    return frappe.db.get_value(CHECKIN, {"request_id": request_id}, ["name", "owner", "status", "result", "error"],
+                               as_dict=True, for_update=for_update)

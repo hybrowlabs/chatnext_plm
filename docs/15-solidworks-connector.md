@@ -50,4 +50,5 @@ A check-in is one PLM CAD Check-in record and one background job.
   (SHA-256). A component that is not in PLM stops the check-in; it is never left out silently.
 - **Links** are kept for each version: which version of an assembly or drawing uses which version of another file.
 - **Properties** follow the map in PLM CAD Settings. PLM owns the part number and the revision, so a different value in the
-  file gives a warning. A property that is empty leaves PLM as it is. A released part is never changed.
+  file gives a warning. A property that is empty leaves PLM as it is. A released part is never
+  changed. Neither is a part on a submitted change, or one the user may only read: the check-in goes on, with a warning.

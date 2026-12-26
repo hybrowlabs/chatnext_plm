@@ -4,8 +4,7 @@
 
 import frappe
 
-from chatnext_plm.chatnext_plm.approvals import change_awaiting_release
-from chatnext_plm.cad.integration import checkout
+from chatnext_plm.cad.integration import checkout, part_access
 from chatnext_plm.cad.logic import file_names, registration
 from chatnext_plm.cad.logic.problem import Problem, _
 from chatnext_plm.cad.refusal import refuse
@@ -150,19 +149,19 @@ def _link_drawing(drawing, models):
 
 def _not_linked(drawing, model, revision):
     """Why the part cannot take the drawing, or None. A part the user may not see is not named."""
-    if not (frappe.has_permission(FILE, "read", model) and frappe.has_permission(REVISION, "read", revision)):
+    kind, detail = part_access.barrier(revision) or (None, None)
+    if kind == part_access.HIDDEN or not frappe.has_permission(FILE, "read", model):
         return Problem(_("{0} is not linked to the part of {1}, because you may not see that part."),
                        drawing, model.file_name)
-    if revision.state != "Draft":
+    if kind == part_access.STATE:
         return Problem(_("{0} is not linked to part {1}, because that is {2}."),
-                       drawing, revision.name, revision.state)
-    if not frappe.has_permission(REVISION, "write", revision):
+                       drawing, revision.name, detail)
+    if kind == part_access.READ_ONLY:
         return Problem(_("{0} is not linked to part {1}, because you may not change that part."),
                        drawing, revision.name)
-    change = change_awaiting_release("item_revision_to", revision.name)
-    if change:
+    if kind == part_access.CHANGE:
         return Problem(_("{0} is not linked to part {1}, because change {2} waits to release it as it is."),
-                       drawing, revision.name, change["name"])
+                       drawing, revision.name, detail)
     return None
 
 

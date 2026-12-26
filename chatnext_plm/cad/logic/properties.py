@@ -2,7 +2,6 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """Copies mapped properties between a SolidWorks file and its part."""
 
-import math
 import re
 
 from chatnext_plm.cad.logic.problem import Problem, _
@@ -10,6 +9,7 @@ from chatnext_plm.cad.logic.settings import EVERY_TYPE, TO_CAD, TO_PLM
 
 LONGEST = 140  # the length of a Data field
 ATTRIBUTES = "class_attributes."
+DECIMALS, HEAVIEST = 9, 1e12  # what a Float column can store
 # A comma is not accepted: "12,4" and "1,250" mean different things in different countries.
 WEIGHT = re.compile(r"(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*([a-z]*)", re.IGNORECASE)
 # The add-in sends kilograms. A typed property may name another unit.
@@ -96,8 +96,9 @@ def _attribute(row, text):
 def _kilograms(text):
     found = WEIGHT.fullmatch(text)
     factor = KILOGRAMS.get(found[2].lower()) if found else None
-    weight = float(found[1]) * factor if factor else math.inf
-    return weight if math.isfinite(weight) else None
+    # Rounded as it is stored, or the same weight would count as a change next time.
+    weight = round(float(found[1]) * factor, DECIMALS) if factor else HEAVIEST
+    return weight if weight < HEAVIEST else None
 
 
 def _by_name(sent):
