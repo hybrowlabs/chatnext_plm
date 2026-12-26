@@ -43,4 +43,4 @@ A read-only stakeholder searches released parts on `/plm/viewer`. The administra
 
 Work waits until someone happens to look at these:
 
-1. **A failing sync.** The owner is told only when the retries are used up; for a record of Administrator or of a disabled account the PLM Managers are told.
+1. **A failing sync.** The owner is told only when the retries are used up, in one message if several records fail in one run; for a record of Administrator or of a disabled account the PLM Managers are told.

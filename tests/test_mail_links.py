@@ -33,7 +33,7 @@ class TestMailLinks(FrappeTest):
 
     def test_sync_gave_up(self):
         self.frappe.tables["PLM BOM"] = [{"name": "B1", "owner": "eng@example.com"}]
-        self.load("sync_jobs")._notify_gave_up("PLM BOM", "B1", "boom")
+        self.load("sync_jobs")._notify_gave_up([("PLM BOM", "B1", "boom")])
         self.assertIn('href="https://site/B1"', self.mail[0]["message"])
 
     def test_cancelled_erpnext_bom(self):
