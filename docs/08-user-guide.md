@@ -496,6 +496,7 @@ decides it. If only its author could decide it, the PLM Managers get a mail that
   released. If nobody has that role, the PLM Managers get it.
 - **Revise** opens a Draft with the same title and a new document number. The old document stays Released until you
   choose **Make Obsolete**. Existing revisions of parts keep the old document.
+- On the desk form, **Make Obsolete** first names the parts that still use the document. You can continue.
 - The app attaches the released documents of a released part to its ERPNext Item, and removes them when they
   become Obsolete. Everyone who can read the Item can open them. The app does not touch files that you attach yourself.
 
