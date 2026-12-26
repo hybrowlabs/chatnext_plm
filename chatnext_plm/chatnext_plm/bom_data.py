@@ -27,7 +27,8 @@ def structure_below(roots, states, extra=None, every_type=False):
 		seen |= level
 		structure.update(_own_lines(level - set(structure), states, every_type))
 		# A new line may still lack its component: Frappe checks mandatory fields after validate.
-		level = {l["component"] for revision in level for l in structure.get(revision, ()) if l["component"]} - seen
+		level = {l["component"] for revision in level for l in structure.get(revision, ())
+			if l["component"] and not bom_logic.is_item(l)} - seen
 	return structure
 
 
@@ -57,17 +58,25 @@ def _own_lines(revisions, states, every_type):
 	return found
 
 
-def structure_above(target, states):
+def item_node(item):
+	"""How ``structure_above`` names an ERPNext Item, to tell it from a revision of the same name."""
+	return ("Item", item)
+
+
+def structure_above(target, states, item=False):
 	"""Return {item_revision: [{component, component_type}]} for every BOM in ``states`` that
 	contains ``target``, directly or not. Lines that do not lead to it are left out.
+
+	``target`` is a revision, or with ``item`` an ERPNext Item, which is then ``item_node(target)``
+	in the result.
 	"""
-	structure, seen, level = {}, set(), {target}
+	structure, seen, level = {}, set() if item else {target}, {target}
 	while level:
-		seen |= level
 		lines = frappe.get_all(
 			"PLM BOM Line",
 			filters={"parenttype": "PLM BOM", "component": ["in", sorted(level)]},
 			fields=["parent", "component", "component_type"])
+		lines = [l for l in lines if bom_logic.is_item(l) == item]
 		names = sorted({l.parent for l in lines})
 		revisions = {b.name: b.item_revision for b in names and frappe.get_all(
 			"PLM BOM", filters={"name": ["in", names], "state": ["in", list(states)]},
@@ -75,8 +84,11 @@ def structure_above(target, states):
 		for l in lines:
 			if l.parent in revisions:
 				structure.setdefault(revisions[l.parent], []).append(
-					{"component": l.component, "component_type": l.component_type})
+					{"component": item_node(l.component) if item else l.component,
+						"component_type": l.component_type})
 		level = set(revisions.values()) - seen
+		seen |= level
+		item = False  # above the first level there are only revisions
 	return structure
 
 
@@ -163,7 +175,8 @@ def lines_by_bom(names):
 
 
 def component_titles(lines):
-	"""Name of each component on BOM lines the caller may read."""
+	"""{component: name} for BOM lines the caller may read. An Item is found by its label
+	too, because a revision may have the same name."""
 	revisions = [l.get("component") for l in lines if l.get("component_type") != "Item"]
 	items = [l.get("component") for l in lines if l.get("component_type") == "Item"]
 	titles = {r["name"]: r["title"] for r in frappe.get_list(
@@ -171,8 +184,11 @@ def component_titles(lines):
 		fields=["name", "title"])}
 	# get_all: PLM roles have no Item permission. Only the name is read, and only for
 	# codes on a BOM this user may read, which already shows the code.
-	titles.update({r["name"]: r["item_name"] for r in frappe.get_all(
-		"Item", filters={"name": ["in", items or [""]]}, fields=["name", "item_name"])})
+	for r in frappe.get_all(
+		"Item", filters={"name": ["in", items or [""]]}, fields=["name", "item_name"]):
+		names = [r["name"]] if r["name"] not in revisions else []
+		for name in [*names, bom_logic.label({"component": r["name"], "component_type": "Item"})]:
+			titles[name] = r["item_name"]
 	return titles
 
 
@@ -194,3 +210,15 @@ def superseded(names):
 	revisions = frappe.get_all("PLM Item Revision", filters={"part_number": ["in", parts]},
 		fields=["name", "part_number", "state"])
 	return open_work.superseded_boms(boms, revisions)
+
+
+def plan_lines(plans, **filters):
+	"""The lines of these Production Plans that still make something from a BOM."""
+	if not plans:
+		return []
+	filters = dict(filters, parent=["in", plans], parenttype="Production Plan")
+	return open_work.lines_to_order(
+		frappe.get_all("Production Plan Item", filters=filters,
+			fields=["parent", "item_code", "bom_no", "planned_qty", "ordered_qty"]),
+		frappe.get_all("Production Plan Sub Assembly Item", filters=filters,
+			fields=["parent", "production_item", "bom_no", "qty", "ordered_qty", "type_of_manufacturing"]))

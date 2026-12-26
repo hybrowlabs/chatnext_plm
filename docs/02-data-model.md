@@ -5,7 +5,7 @@ Proposed Frappe DocTypes. Names use the `PLM ` prefix. Field types use Frappe te
 ## Lifecycle states (shared)
 
 Item Revision / BOM: `Draft → In Review → Released → Obsolete` (and `Draft`/`In Review` → `Cancelled`).
-Released records are read-only; edits happen by creating a new revision through an ECO.
+Released records are read-only; edits happen by creating a new revision through an ECO. A Draft revision, and the BOM on the same row, are read-only too while the ECO that releases them is In Approval or Approved (`approvals.refuse_edit`). Only an empty Item Group may still be filled in.
 
 ## PLM Item Revision
 
@@ -42,7 +42,7 @@ Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
 | source_type | Select | Make, Buy, Subcontract, Customer Supplied. |
 | mass_kg | Float | |
 | material_spec, finish | Data | |
-| company | → Company | |
+| company | → Company | Its ERPNext BOM is made in this company. Blank means ERPNext's default company. A part whose ERPNext BOM is used in other BOMs stays in the company of that BOM (docs/03 section 4). |
 | metadata_json | JSON | Any JSON object, for integrations. |
 
 Like the other fields, these are fixed once a revision is Released. The one exception: a PLM Manager or Administrator can change lifecycle_phase of a Released revision.
@@ -79,7 +79,7 @@ Naming: `BOM-{item_revision}-{type code}`, with `-{plant}` added when a plant is
 |---|---|---|
 | item_revision | → PLM Item Revision, reqd | The parent assembly. |
 | bom_type | Select | Manufacturing / Engineering / Service / Software / Process. |
-| plant | → Warehouse | Optional. Blank means all plants. |
+| plant | → Warehouse | Optional. Blank means all plants. The ERPNext BOM is made in the company of the plant, whatever the company of the part. |
 | quantity | Float | Default 1. |
 | state | Select | Lifecycle states. |
 | lines | Table → PLM BOM Line | |
@@ -95,7 +95,7 @@ Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with com
 
 `logic/effectivity.py` answers which lines apply on a date, serial number, lot number or set of configuration values. A condition compares names and values with `and`, `or` and `not`; it cannot call anything. Explode, comparison and ERPNext sync do not filter by effectivity yet. Fields can be edited while the BOM is Draft only.
 
-Rules: no cycles in the structure; a component must be Released before its parent BOM can be released.
+Rules: no cycles in the structure; a component must be Released before its parent BOM can be released. Only a line whose component is a PLM Item Revision leads to another BOM; an ERPNext Item ends there, even if a revision has the same name. Where one BOM has both, a comparison lists the Item as `1000-A (Item)`.
 
 ## PLM ECR
 
@@ -134,7 +134,7 @@ Naming: `ECO-.YYYY.-.#####`.
 | change_class | Select | Minor / Major / Emergency, optional. |
 | effectivity_mode | Select | Date / Serial / Lot, optional: which units the change applies to. |
 | effective_from, effective_to, serial_from, serial_to, lot_from, lot_to | Date or Data | Only the range of the chosen mode, and its start is required. Class and effectivity are fixed once the ECO leaves Draft. They are recorded, not yet applied by release or sync. |
-| tasks | Table → PLM ECO Task | subject, assigned_to, due_date, status (Open / Done / Cancelled), notes. Open tasks do not block release. |
+| tasks | Table → PLM ECO Task | subject, assigned_to, due_date, status (Open / Done / Cancelled), notes. Open tasks do not block release. The person is told when they get a task, and `remind_due_tasks` reminds them daily from the due date. `finish_task` lets the holder or a manager set it to Done in any state. |
 | impact_json | JSON (read-only, permission level 1) | The impact as data, stored with impact_summary. |
 | submitted_on | Datetime | Set by the server when the ECO enters In Approval; approval ageing is measured from it. |
 | released_on | Datetime | |
@@ -144,7 +144,7 @@ Child `PLM ECO Item`: item_revision_from (→ PLM Item Revision), item_revision_
 
 Child `PLM ECO Approval`: approver_role (→ Role), stage (Int; only the lowest pending stage can be decided, asked and reminded), user (→ User), decision (Select: Pending / Approved / Rejected), comment (Small Text), decided_on (Datetime).
 
-`PLM ECO Type` (master, named by `type_name`): approver_roles (child table `PLM ECO Type Role`, a Role link and a stage number per row), requires_impact_analysis (Check), auto_release (Check): when the last approval lands, a background job releases the ECO with the normal checks. If it is blocked, or effective_date is in the future, the ECO stays Approved with a comment saying why. A daily job releases it once effective_date arrives; a release that failed is not retried. An install adds no types; the setup profiles in `logic/setup_profiles.py` do, through `chatnext_plm.api.profiles.apply_profile`.
+`PLM ECO Type` (master, named by `type_name`): approver_roles (child table `PLM ECO Type Role`, a Role link and a stage number per row), requires_impact_analysis (Check), auto_release (Check): when the last approval lands, a background job releases the ECO with the normal checks. If it is blocked, or effective_date is in the future, the ECO stays Approved with a comment saying why. A daily job releases it once effective_date arrives; a release that failed is not retried. The same job mails the PLM Managers the approved changes whose effective_date has arrived and that wait for a person. A release locks the revisions and BOMs it depends on, so one that is cancelled at the same moment stops it. An install adds no types; the setup profiles in `logic/setup_profiles.py` do, through `chatnext_plm.api.profiles.apply_profile`.
 
 ## PLM Sync Log
 
@@ -160,9 +160,13 @@ One row per file served by `api.cad` or the supplier download: document, version
 
 ## PLM Supplier Share
 
-One record per (supplier user, Item Revision) share: user (→ User), item_revision (→ PLM Item Revision), shared_on, notes, acknowledged, acknowledged_on. Suppliers read only their own rows (`permission_query_conditions`) and only see Released revisions through `chatnext_plm.api.supplier`. See docs/07.
+One record per (supplier user, Item Revision) share: user (→ User), item_revision (→ PLM Item Revision), shared_on, notes, acknowledged, acknowledged_on. The PLM Supplier role cannot read this DocType, because notes, comments and history on it are internal. Suppliers see Released revisions through `chatnext_plm.api.supplier`, which checks the share. See docs/07.
 
-A supplier reads only their own share rows, in lists and single records. Only the supplier can acknowledge; changing the user or revision of a share clears the acknowledgement and re-dates it. After Draft a PLM Document is read-only; only release roles may still change `external_visible`.
+Only a Released revision can be shared. The record itself checks this when a share is made or its user or revision changes. An older share stays editable after its revision is Obsolete.
+
+A unique key on user and revision stops a second share. When an administrator merges two users who both have a share of the same revision, the acknowledged share stays, else the oldest.
+
+If a site gives the role read permission again, a list condition and a record rule still limit a supplier to their own rows. Only the supplier can acknowledge; changing the user or revision of a share clears the acknowledgement and re-dates it. After Draft a PLM Document is read-only; only release roles may still change `external_visible`.
 
 ## Reports, dashboards, workspaces
 
@@ -203,8 +207,10 @@ Role names: `PLM Engineer`, `PLM Approver`, `PLM Manager`, `PLM Sync`, `PLM View
 |---|---|---|---|
 | part_number_series | Data | PN-.##### | naming series for new part numbers; field placeholders in braces are refused and existing numbers stay |
 | stale_checkout_days | Int | 7 | daily `remind_stale_checkouts`; 0 disables. Also the threshold of the Stale Checkouts card (7 when 0) |
-| approval_reminder_days | Int | 3 | daily `remind_aging_approvals`; 0 disables |
+| approval_reminder_days | Int | 3 | daily `remind_aging_approvals` (change orders), `remind_waiting_requests` (submitted change requests, and approved ones without a change order), `remind_stock_questions` (stock decisions asked of the planners) and `remind_waiting_reviews` (parts and BOMs in review that no submitted or approved change order releases); 0 disables |
 | notify_manager_on_stale | Check | 0 | copies PLM Managers on stale check-out reminders |
-| enable_release_sync | Check | 1 | when off, release does not queue an ERPNext sync |
+| enable_release_sync | Check | 1 | when off, release does not queue an ERPNext sync and the hourly retry pauses; a manual retry still runs |
 | scrap_sync_mode | Select | Reference Only | Adjust Qty adds each line's scrap % to the ERPNext BOM quantity, for BOMs synced from then on |
 | cad_max_file_mb | Int | 25 | largest CAD file for preview and download, at most 50; 0 or empty means 25 |
+| setup_closed | Check | 0 | hides the guided setup from the administrator's page; set by Finish or Dismiss, and by a patch on sites that already use PLM |
+| setup_step | Data | | the step that `/plm/setup` opens; hidden, written by the page |

@@ -17,7 +17,7 @@ DOCTYPES = APP / "chatnext_plm" / "doctype"
 
 def plan(lines, **kwargs):
     result = sync.plan_bom_sync({"state": "Released", "name": "B", "lines": lines},
-                                lambda c: c, "P", **kwargs)
+                                lambda name, kind: name, "P", **kwargs)
     return result["payload"]["items"]
 
 
@@ -36,6 +36,14 @@ class TestPayload(FrappeTest):
         fields = {f["fieldname"]: f for f in custom_fields.custom_fields() if f["dt"] == "BOM Item"}
         self.assertTrue(set(k for k in row if k.startswith("plm_")) <= set(fields))
         self.assertTrue(all(f["read_only"] for f in fields.values()))
+
+    def test_erpnext_uses_the_components_of_a_phantom_that_has_a_bom(self):
+        rows = plan([line("KIT", is_phantom=1), line("NO-BOM", is_phantom=1), line("SUB")],
+                    has_bom=lambda code: code != "NO-BOM")
+        self.assertEqual([(r["plm_is_phantom"], r.get("is_phantom_item")) for r in rows],
+                         [(1, 1), (1, None), (0, None)])
+        # A line that ERPNext may not explode gets no BOM, which a phantom needs.
+        self.assertEqual(rows[0]["do_not_explode"], 0)
 
     def test_sequence_drives_idx_and_unnumbered_lines_follow(self):
         rows = plan([line("last"), line("second", sequence=20), line("first", sequence=10),

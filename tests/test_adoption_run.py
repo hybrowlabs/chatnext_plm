@@ -149,12 +149,47 @@ class TestAdoptionRun(unittest.TestCase):
         self.assertEqual((self.files[0]["is_private"], self.files[0]["attached_to_name"]), (1, run["name"]))
         self.assertEqual(self.files[0]["content"][1][:3], ["Item", "I-003", "Too long"])
 
+    def test_a_wrongly_shaped_selection_is_refused_before_anything_starts(self):
+        for method in (self.api.preview, self.api.download_skipped, self.api.start):
+            for wrong in ({"item_groups": "Bought"}, {"item_groups": '""'}, {"item_groups": '{"Bought": 1}'},
+                          {"item_groups": "[1]"}, {"include_subgroups": "all"}):
+                with self.subTest(method.__name__, **wrong), self.assertRaisesRegex(Exception, "Expected a "):
+                    method(**wrong)
+        self.assertEqual((self.tables[RUN], self.enqueued, self.csv), ([], [], []))
+
     def test_groups_can_include_those_below_them(self):
         self.assertEqual(self.api.preview('["All"]')["revisions"], 0)
         self.assertEqual(self.api.preview('["All"]', 1)["revisions"], 6)
         self.assertEqual(self.api.preview(["Bought"])["revisions"], 5)
         run = self.run_job(item_groups='["Bought", "Made"]')
         self.assertEqual((run["item_groups"], run["parts_adopted"]), ("Bought\nMade", 6))
+
+    def test_the_job_adopts_only_the_selected_groups(self):
+        run = self.run_job(item_groups=["Made"])
+        self.assertEqual((run["parts_total"], self.adopted()), (1, ["FG-A"]))
+
+    def test_the_run_is_shown_as_running_before_the_first_batch(self):
+        run = self.run_job()
+        self.assertEqual(run["saves"][0], {"status": "Running", "started_on": "2026-01-01 00:00:00"})
+
+    def test_a_failure_undoes_the_batch_and_is_logged(self):
+        steps = []
+        self.frappe.db.rollback = lambda save_point=None: steps.append("rollback")
+        self.frappe.log_error = lambda **kw: steps.append(kw["reference_name"])
+        self.api.adopt.make_plan = lambda groups: 1 / 0
+        with self.assertRaises(ZeroDivisionError):
+            self.run_job()
+        self.assertEqual(steps, ["rollback", "ADOPT-1"])
+        self.assertEqual(self.tables[RUN][0]["status"], "Stopped")
+
+    def test_a_new_run_leaves_finished_runs_as_they_were(self):
+        self.run_job()
+        self.run_job()
+        self.assertEqual([run["status"] for run in self.tables[RUN]], ["Completed", "Completed"])
+
+    def test_a_run_that_skipped_nothing_has_no_file(self):
+        self.assertIsNone(self.run_job()["skipped_file"])
+        self.assertEqual(self.files, [])
 
     def test_the_preview_counts_each_reason_and_writes_nothing(self):
         self.tables["Item"][0]["has_variants"] = 1
