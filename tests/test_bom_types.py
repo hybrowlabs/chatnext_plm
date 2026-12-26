@@ -112,7 +112,7 @@ class TestHooks(unittest.TestCase):
         from chatnext_plm import hooks
 
         for event in ("before_validate", "before_update_after_submit"):
-            self.assertEqual(hooks.doc_events["BOM"][event], "chatnext_plm.integration.guards.bom_refuse_default")
+            self.assertIn("chatnext_plm.integration.guards.bom_refuse_default", hooks.doc_events["BOM"][event])
 
 
 class TestPatch(FrappeTest):

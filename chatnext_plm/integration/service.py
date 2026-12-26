@@ -11,7 +11,7 @@ decisions are unit-tested in tests/test_sync_logic.py.
 import frappe
 from frappe import _
 
-from chatnext_plm.integration import item_files, item_text, parent_boms
+from chatnext_plm.integration import item_files, item_text, parent_boms, production_setup
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.integration.variant_items import TEMPLATE_FLAG, copy_template
 from chatnext_plm.logic import revision_record, variants
@@ -262,7 +262,7 @@ def sync_bom(name):
         _set_status(BOM, name, "Failed", "; ".join(result["errors"]))
         return result
     if result["action"] == "noop":
-        return _check_bom(name, bom.erpnext_bom, _finish_bom(name, bom.erpnext_bom, result))
+        return _check_bom(name, bom.erpnext_bom, result) or _finish_bom(name, bom.erpnext_bom, result)
 
     company, error = _company_values(bom, rev, rev.get("erpnext_item"),
                                      [line["item_code"] for line in result["payload"]["items"]])
@@ -276,14 +276,23 @@ def sync_bom(name):
             # Switch the default off first so ERPNext's single-default rule holds.
             frappe.db.set_value("BOM", result["previous"]["name"],
                                 {k: v for k, v in result["previous"].items() if k != "name"})
-        payload = dict(result["payload"], doctype="BOM", **company)
-        doc = frappe.get_doc(payload)
-        doc.insert(ignore_permissions=True)
-        doc.submit()
+        setup = production_setup.source(rev.get("erpnext_item"), bom)
+        doc, left_out = production_setup.make(dict(result["payload"], **company), setup)
     finally:
         frappe.flags[SYNC_FLAG] = False
     frappe.db.set_value(BOM, name, "erpnext_bom", doc.name, update_modified=False)
+    if left_out:
+        _tell_left_out(bom, doc.name, setup, left_out)
     return _finish_bom(name, doc.name, result)
+
+
+def _tell_left_out(bom, erp_bom, setup, left_out):
+    from chatnext_plm.chatnext_plm import notifications
+
+    what, reason = left_out
+    notifications.production_settings_left_out(bom, _(
+        "{0} was made without the {1} of {2}. Reason: {3} To add them, submit a new version of {0} in ERPNext."
+    ).format(erp_bom, what, setup, reason.rstrip(".") + "."))
 
 
 def _finish_bom(name, erp_bom, result):
@@ -297,12 +306,15 @@ def _finish_bom(name, erp_bom, result):
 
 
 def _check_bom(name, erp_bom, result):
-    """Keep a BOM Failed while the submitted ERPNext BOM differs: a retry cannot rewrite it."""
+    """The result if the submitted ERPNext BOM differs, which a retry cannot rewrite, else None.
+
+    It runs before the BOMs above move: ERPNext does not cancel a BOM that others use.
+    """
     from chatnext_plm.integration import bom_drift
 
-    found = result["action"] == "noop" and bom_drift.difference(name, erp_bom)
+    found = bom_drift.difference(name, erp_bom)
     if not found:
-        return result
+        return None
     errors = [_("{0} differs from PLM: {1}. Correct it in ERPNext, or cancel it there, then retry.").format(
         erp_bom, found[:800])]  # the status keeps 1000 characters
     _set_status(BOM, name, "Failed", errors[0])
