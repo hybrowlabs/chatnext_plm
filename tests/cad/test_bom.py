@@ -119,6 +119,32 @@ def test_a_manufacturing_bom_is_made_once(world):
     assert lines(world, made["name"]) == lines(world, f"BOM-{part}-EBOM")
 
 
+def old_bom(world, **values):
+    """A BOM from before types were in the name."""
+    part = world.revision(world.frame).name
+    return world.site.add(BOM, **{"name": f"BOM-{part}", "item_revision": part, "bom_type": None, "plant": None,
+                                  "quantity": 1, "state": "Draft", "lines": [], **values}).name
+
+
+def test_a_manufacturing_bom_with_the_old_name_is_the_one(world):
+    first(world)
+    name = old_bom(world)
+    assert world.api.create_manufacturing_bom(world.revision(world.frame).name) == {"name": name}
+
+
+def test_a_check_in_updates_a_bom_with_the_old_name(world):
+    world.settings.bom_type = "Manufacturing"
+    name = old_bom(world)
+    assert first(world)["boms"] == {world.frame["cad_file"]: name}
+    assert lines(world, name) == [(world.revision(world.plate).name, 2)] and len(world.site.table(BOM)) == 1
+
+
+def test_a_bom_of_one_plant_is_not_the_one_of_the_assembly(world):
+    world.settings.bom_type = "Manufacturing"
+    old_bom(world, plant="Pune", name="BOM-PLANT")
+    assert first(world)["boms"] == {world.frame["cad_file"]: f"BOM-{world.revision(world.frame).name}-MBOM"}
+
+
 def test_a_part_waits_until_its_files_are_checked_in(world):
     from chatnext_plm.cad.integration import release
 

@@ -70,6 +70,12 @@ def test_a_bom_for_ten_pieces_needs_ten_times_the_parts():
     assert line["qty"] == 20
 
 
+def test_a_quantity_with_decimals_does_not_count_as_changed():
+    lines = [from_cad(qty=2.1)]
+    kept, added, _warnings = bom.merge(lines, [use(), use(qty=2)], 0.7)
+    assert not bom.differs(lines, kept, added)
+
+
 @pytest.mark.parametrize("uses, changed", [([use()], False), ([use(qty=2)], True), ([], True),
                                            ([use(), use("CAD-2")], True)])
 def test_only_a_real_change_is_saved(uses, changed):

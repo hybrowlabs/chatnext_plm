@@ -224,6 +224,9 @@ class Record(Row):
     def save(self, ignore_permissions=False):
         if self.doctype == "PLM BOM" and self.is_new():
             from chatnext_plm.logic import bom_types
+            if any(row.item_revision == self.item_revision and bom_types.key(row) == bom_types.key(self)
+                   for row in self.site.table("PLM BOM").values()):
+                self.site._throw(f"{self.item_revision} already has a {self.bom_type} BOM")
             self.name, self.state = bom_types.bom_name(self.item_revision, self.bom_type), "Draft"
         return self._store()
 

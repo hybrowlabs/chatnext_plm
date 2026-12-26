@@ -7,6 +7,7 @@ import json
 from chatnext_plm.cad.logic.problem import Problem, _
 
 SOURCE = "solidworks"
+DECIMALS = 9  # as the database keeps them; 3 * 0.7 is not exactly 2.1
 
 
 def merge(lines, uses, quantity=1):
@@ -49,7 +50,7 @@ def _wanted(uses, quantity):
         key = f"{use['cad_file']}|{use['configuration']}"
         line = wanted.setdefault(
             key, {"component_type": use["component_type"], "component": use["component"], "qty": 0})
-        line["qty"] += use["qty"] * quantity
+        line["qty"] = round(line["qty"] + use["qty"] * quantity, DECIMALS)
     return wanted
 
 

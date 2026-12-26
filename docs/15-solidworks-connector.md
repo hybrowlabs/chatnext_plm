@@ -66,5 +66,7 @@ the default is Engineering.
 - **No line:** a component marked "Exclude from bill of materials".
 - **Not Draft, on a submitted change, or not yours to change:** the BOM stays as it is and the check-in warns.
 - **Empty model:** PLM refuses a BOM without lines. The old lines then stay, and the check-in warns that they are out of date.
+- **Lines that PLM refuses:** if the new lines would put an assembly inside itself, for example, nothing of the check-in is
+  stored, and the error says why.
 
 A part cannot be released while one of its SolidWorks files, or a drawing linked to it, is checked out.
