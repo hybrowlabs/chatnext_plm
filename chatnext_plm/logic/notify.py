@@ -32,6 +32,10 @@ def stock_question(eco_name):
     return STOCK_PREFIX + eco_name
 
 
+def stock_questions_subject(count):
+    return "Reminder: %d change%s for a stock decision" % (count, " waits" if count == 1 else "s wait")
+
+
 def approval_subject(eco_name, title):
     return "%s%s - %s" % (APPROVAL_PREFIX, eco_name, title)
 

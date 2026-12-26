@@ -38,7 +38,6 @@ class NotificationCase(FrappeTest):
         self.frappe.sendmail = lambda **message: self.mail.append(message)
         self.frappe.log_error = lambda title: self.errors.append(title)
         self.frappe.utils.get_url_to_report = lambda name: "https://site/report"
-        self.frappe.utils.get_url = lambda path="": "https://site" + path
         self.frappe.tables.update({
             "User": [{"name": u, "enabled": int(u != GONE)} for u in (ME, MANAGER, SECOND, GONE)],
             "Has Role": [], "ToDo": [], "PLM ECO Type": [], "PLM Item Revision": [], "PLM BOM": [],
