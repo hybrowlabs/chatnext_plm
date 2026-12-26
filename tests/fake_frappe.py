@@ -123,7 +123,7 @@ class FakeFrappe(types.ModuleType):
             count=lambda doctype, filters=None: len(self._select(doctype, filters)))
         self.utils = types.ModuleType("frappe.utils")
         self.utils.now_datetime = lambda: NOW
-        self.utils.get_url = lambda: "https://site"
+        self.utils.get_url = lambda path="": "https://site" + path
         self.utils.get_url_to_form = lambda doctype, name: "https://site/%s" % name
         self.utils.getdate = lambda value=None: str(value or NOW)[:10]
         self.utils.escape_html = html.escape

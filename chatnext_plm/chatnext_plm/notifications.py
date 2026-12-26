@@ -167,15 +167,21 @@ def _close(eco, todos):
 		)
 
 
+def _planners(eco):
+	"""The planners who can decide on the stock of this change."""
+	return [u for u in users_by_role(["PLM Planner"])["PLM Planner"]
+		if frappe.has_permission("PLM ECO", "read", doc=eco, user=u)]
+
+
 def planners_asked(eco):
-	"""Whether a stock decision on this change has been asked for and not yet made."""
-	return bool(_open_todos(eco, notify.STOCK_PREFIX))
+	"""Whether somebody who can still answer has been asked for a stock decision not yet made."""
+	asked = {t.allocated_to for t in _open_todos(eco, notify.STOCK_PREFIX)}
+	return bool(asked) and not asked.isdisjoint(_planners(eco))
 
 
 def ask_planners(eco):
 	"""Assign a change to every planner who may read it; returns how many there are."""
-	planners = [u for u in users_by_role(["PLM Planner"])["PLM Planner"]
-		if frappe.has_permission("PLM ECO", "read", doc=eco, user=u)]
+	planners = _planners(eco)
 	if planners:
 		from frappe.desk.form import assign_to
 
@@ -541,6 +547,38 @@ def remind_waiting_requests():
 			text = subject + ". Its author cannot decide it. Give another person the PLM Manager role."
 		_send(recipients=users, subject=subject, message=linked(text, "PLM ECR", request["name"]),
 			reference_doctype="PLM ECR", reference_name=request["name"])
+
+
+def remind_stock_questions():
+	"""Daily scheduler job: one mail to each planner about the stock decisions asked for too long ago.
+	The PLM Managers get those that no planner can answer."""
+	days = _reminder_days()
+	if days <= 0:
+		return
+	asked = set(frappe.get_all("ToDo", filters={
+		"reference_type": "PLM ECO", "status": "Open", "description": ["like", notify.STOCK_PREFIX + "%"],
+		"creation": ["<", now_datetime() - timedelta(days=days)]}, pluck="reference_name"))
+	if not asked:
+		return
+	managers, lines = users_by_role(["PLM Manager"])["PLM Manager"], {}
+	for eco in frappe.get_all("PLM ECO", filters={"name": ["in", sorted(asked)], "state": "Approved"},
+			fields=["name", "title"], order_by="name"):
+		planners = _planners(eco["name"])
+		text = "%s - %s" % (eco["name"], eco["title"])
+		if not planners:
+			text += ". No planner can answer. Give a person the PLM Planner role and ask again."
+		# The desk form of an approved change is locked for a planner, so link to the page for the task.
+		page = frappe.utils.get_url("/plm/%s/%s" % ("impact" if planners else "release", eco["name"]))
+		line = '<a href="%s">%s</a>' % (escape(page), escape(text))
+		for user in planners or managers:
+			lines.setdefault(user, []).append(line)
+	for user, waiting in lines.items():
+		_send(
+			about="PLM ECO",
+			recipients=[user],
+			subject=notify.stock_questions_subject(len(waiting)),
+			message="<br>".join(waiting),
+		)
 
 
 def _waiting_reviews(days):

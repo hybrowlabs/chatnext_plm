@@ -206,7 +206,7 @@ Role names: `PLM Engineer`, `PLM Approver`, `PLM Manager`, `PLM Sync`, `PLM View
 |---|---|---|---|
 | part_number_series | Data | PN-.##### | naming series for new part numbers; field placeholders in braces are refused and existing numbers stay |
 | stale_checkout_days | Int | 7 | daily `remind_stale_checkouts`; 0 disables. Also the threshold of the Stale Checkouts card (7 when 0) |
-| approval_reminder_days | Int | 3 | daily `remind_aging_approvals` (change orders), `remind_waiting_requests` (submitted change requests) and `remind_waiting_reviews` (parts and BOMs in review that no submitted or approved change order releases); 0 disables |
+| approval_reminder_days | Int | 3 | daily `remind_aging_approvals` (change orders), `remind_waiting_requests` (submitted change requests), `remind_stock_questions` (stock decisions asked of the planners) and `remind_waiting_reviews` (parts and BOMs in review that no submitted or approved change order releases); 0 disables |
 | notify_manager_on_stale | Check | 0 | copies PLM Managers on stale check-out reminders |
 | enable_release_sync | Check | 1 | when off, release does not queue an ERPNext sync and the hourly retry pauses; a manual retry still runs |
 | scrap_sync_mode | Select | Reference Only | Adjust Qty adds each line's scrap % to the ERPNext BOM quantity, for BOMs synced from then on |
