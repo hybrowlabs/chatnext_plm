@@ -504,7 +504,8 @@ the record gets a mail.
 
 A daily check compares PLM with ERPNext. It finds these differences:
 
-- for an Item: the name, description, group, unit, disabled mark, revision and state.
+- for an Item: the name, description, group, unit, disabled mark, revision and state. If the part has a mass, also the
+  weight.
 - for a BOM: the quantity, unit, active mark, default mark, revision and lines.
 
 The hourly retry corrects an Item. If it cannot, the owner of the record gets a mail. For a BOM, the owner gets a

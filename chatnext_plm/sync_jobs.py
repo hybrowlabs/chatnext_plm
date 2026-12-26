@@ -231,21 +231,22 @@ def _check_items():
 		rev = frappe.db.get_value(
 			"PLM Item Revision", name,
 			["name", "part_number", "revision", "title", "state", "sync_status", "erpnext_item",
-			 "description", "item_group", "stock_uom"], as_dict=True)
+			 "description", "item_group", "stock_uom", "mass_kg"], as_dict=True)
 		if not rev or rev.state != "Released" or rev.sync_status != "Synced":
-			continue
-		actual = frappe.db.get_value("Item", rev.erpnext_item, list(drift.ITEM_FIELD_MAP.values()), as_dict=True)
-		if not actual:
-			_flag(rev.name, "PLM Item Revision", "Linked Item no longer exists")
 			continue
 		# Compare with what the sync writes, including its fallbacks for empty fields.
 		expected = sync.item_values_from_revision(rev)
+		fields = {f: f for f in (*drift.ITEM_FIELDS, *sync.WEIGHT_FIELDS) if f in expected}
+		actual = frappe.db.get_value("Item", rev.erpnext_item, list(fields), as_dict=True)
+		if not actual:
+			_flag(rev.name, "PLM Item Revision", "Linked Item no longer exists")
+			continue
 		if not rev.description and not actual.description:
 			# An adopted Item never got the title that the sync writes here.
 			expected["description"] = None
 		for side in (expected, actual):
 			side["description"] = item_text.as_stored(side["description"], expected["item_name"])
-		diffs = drift.diff_fields(expected, actual, drift.ITEM_FIELD_MAP)
+		diffs = drift.diff_fields(expected, actual, fields)
 		if diffs:
 			_flag(rev.name, "PLM Item Revision", drift.summarize(diffs))
 
