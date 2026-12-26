@@ -34,6 +34,7 @@ Proposed screens for this journey: [12-custom-ui-mockups.md](12-custom-ui-mockup
 | Share the released revision | Document controller or PLM manager | **Share with Supplier** | the supplier is told |
 | Download and confirm | Supplier | `/plm/supplier` | whoever shared it is told; the document controller's home lists the shares still unconfirmed |
 | Re-share after a new revision | Document controller or PLM manager | *PLM Outdated Supplier Shares* report | document controllers are told when the revision is released; the supplier is told on sharing |
+| Tell the suppliers of a part that became obsolete without a new revision | Document controller | Outside the app | document controllers are told when the part becomes obsolete, with the names of the suppliers |
 
 ## Looking things up
 
