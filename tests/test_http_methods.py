@@ -36,6 +36,7 @@ READS = {
     "api.setup": "get_next_part_number get_open_setup get_setup",
     "api.supplier": "download get_preview get_shared_parts supplier_users",
     "api.viewer": "search_parts",
+    "cad.api.connector": "get_checkin get_session get_status",
     "chatnext_plm.doctype.plm_bom.plm_bom": "explode",
     "chatnext_plm.doctype.plm_item_revision.plm_item_revision": "compare_revisions get_revision_history",
     "chatnext_plm.report.plm_bom_compare.plm_bom_compare": "compare_boms",
@@ -43,6 +44,8 @@ READS = {
     "integration.adoption_run": "download_skipped preview",
     "integration.version_files": "zip_files",
 }
+# A long list of files does not fit into an address, so a read may accept POST as well.
+READ = ["frappe.whitelist()", "frappe.whitelist(methods=['GET'])", "frappe.whitelist(methods=['GET', 'POST'])"]
 READING = {"chatnext_plm.%s.%s" % (module, name) for module, names in READS.items() for name in names.split()}
 
 
@@ -66,9 +69,8 @@ class TestHttpMethods(unittest.TestCase):
         self.assertEqual(READING - set(found), set(), "listed in READS but not whitelisted")
         for name, decorator in found.items():
             with self.subTest(method=name):
-                self.assertEqual(
-                    decorator,
-                    "frappe.whitelist()" if name in READING else "frappe.whitelist(methods=['POST'])",
+                self.assertIn(
+                    decorator, READ if name in READING else ["frappe.whitelist(methods=['POST'])"],
                     "a method that only reads belongs in READS; one that changes data accepts only POST")
 
     def test_pages_load_their_data_with_reading_methods(self):
