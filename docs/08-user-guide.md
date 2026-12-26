@@ -502,6 +502,9 @@ A daily check compares PLM with ERPNext. It finds these differences:
 - for an Item: the name, description, group, unit, disabled mark, revision and state.
 - for a BOM: the quantity, unit, active mark, default mark, revision and lines.
 
+The hourly retry corrects an Item. If it cannot, the owner of the record gets a mail. For a BOM, the owner gets a
+mail at once.
+
 It also finds BOM lines whose unit had no conversion when the BOM was made, so that ERPNext counts the wrong stock
 quantity. To correct one, add the conversion to the ERPNext Item, cancel the ERPNext BOM and retry. ERPNext refuses the
 cancel if a submitted Work Order or another BOM uses it. In that case create the part's next revision, press
@@ -511,8 +514,9 @@ When a sub-assembly gets a new BOM, the ERPNext BOMs above it move to the new on
 new revision. Work Orders that are already open keep their materials. The check also finds ERPNext BOMs that still use
 a replaced BOM. Retry the sync of the sub-assembly's BOM to move them.
 
-A retry cannot change a submitted ERPNext BOM. A BOM with a difference stays **Failed** until you correct
-the marks in ERPNext. You can also cancel the ERPNext BOM and retry, which creates it again.
+A retry cannot change a submitted ERPNext BOM. It compares the two again, and a BOM with a difference stays
+**Failed**. Correct the marks in ERPNext and retry. For other differences, cancel the ERPNext BOM and retry, which
+creates it again.
 
 If someone turns off the sync in **PLM Settings**, the app does not send what you release during that time. When the
 sync is on again, open each of these records in the desk and press **Sync to ERPNext**. The hourly retry also pauses.

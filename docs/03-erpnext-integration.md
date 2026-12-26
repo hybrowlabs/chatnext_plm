@@ -81,7 +81,7 @@ All are declared in `chatnext_plm/hooks.py`.
 | `chatnext_plm_on_eco_release` hook | Queue the sync for everything an ECO releases. Other apps may add their own handlers. |
 | `plm_sync_handlers` hook | The function that syncs each PLM DocType. |
 | `frappe.enqueue` (`enqueue_after_commit`) | Run the sync after commit, so a failed sync never rolls back a release. |
-| `scheduler_events` | Hourly: retry `Failed`/`Queued` syncs with back-off, up to 5 attempts. The retry pauses while the sync is off in PLM Settings. A release or retirement starts the count again. Daily: compare the linked Items and BOMs with the PLM source and flag drift, and flag a BOM line that ERPNext counted one for one for want of a unit conversion, and a replaced BOM that other BOMs still use. A drifted BOM is not retried automatically, because a submitted BOM cannot be rewritten. |
+| `scheduler_events` | Hourly: retry `Failed`/`Queued` syncs with back-off, up to 5 attempts. The retry pauses while the sync is off in PLM Settings. A release or retirement starts the count again. Daily: compare the linked Items and BOMs with the PLM source and flag drift, and flag a BOM line that ERPNext counted one for one for want of a unit conversion, and a replaced BOM that other BOMs still use. A drifted BOM is not retried automatically, because a submitted BOM cannot be rewritten. A manual retry compares it again and leaves it Failed while it differs. It also starts the count again, so the hourly job compares the BOM up to four more times and marks it Synced once ERPNext is corrected. Whether other BOMs still use a replaced BOM is left to the daily check, because ERPNext moves them in a queued job after the retry. |
 | `fixtures` | Ship the roles, the `plm_*` Custom Fields and the workflows. |
 | `after_install` / `before_uninstall` | Create the custom fields; on uninstall, remove only those and leave ERPNext records intact. Installing again clears the PLM links that point to records of the earlier installation, so those Items and BOMs can be edited, and adopted again. |
 
@@ -99,7 +99,8 @@ The release job runs as `Administrator`, not as the person who released, so thei
 - Each sync attempt writes a `PLM Sync Log` row (see docs/02).
 - When the automatic retries are used up, the record's owner is mailed, or the PLM Managers
   when the owner is Administrator or has a disabled account. The hourly retry sends each person one
-  message about all their records that ran out of retries in that run.
+  message about all their records that ran out of retries in that run. The daily check does the same for
+  the BOMs that differ in ERPNext. It sends nothing for an Item, because the hourly retry corrects it or reports why it cannot.
 
 ## 9. Out of scope for v1
 

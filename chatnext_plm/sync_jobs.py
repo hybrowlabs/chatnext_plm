@@ -87,14 +87,18 @@ def run_one(doctype, name, spent=None):
 	if sync_queue.exhausted(result["sync_status"], result["sync_attempts"]):
 		record = (doctype, name, result["sync_error"])
 		if spent is None:
-			_notify_gave_up([record])
+			_notify([record])
 		else:
 			spent.append(record)
 	return result["sync_status"]
 
 
-def _notify_gave_up(records):
-	"""No more automatic retries: somebody has to fix the cause and retry by hand.
+GAVE_UP = "ERPNext sync failed%s, automatic retries stopped"
+DIFFERS = "ERPNext BOM differs from PLM%s"
+
+
+def _notify(records, what=GAVE_UP):
+	"""No automatic retry will help: somebody has to fix the cause and retry by hand.
 
 	records are (DocType, name, error). Each person gets one message about all of theirs.
 	"""
@@ -108,7 +112,7 @@ def _notify_gave_up(records):
 	for found, users in readers.items():
 		doctype, name, error = found[0]
 		if len(found) == 1:
-			subject = "%s: ERPNext sync failed, automatic retries stopped" % name
+			subject = "%s: %s" % (name, what % "")
 			notifications._send(
 				recipients=users, subject=subject,
 				message=notifications.linked("%s. %s" % (subject, error), doctype, name),
@@ -116,7 +120,7 @@ def _notify_gave_up(records):
 		else:
 			notifications._send(
 				about="PLM Sync Log", recipients=users,
-				subject="ERPNext sync failed for %d records, automatic retries stopped" % len(found),
+				subject=what % (" for %d records" % len(found)),
 				message="<br>".join(notifications.linked(why, kind, record) for kind, record, why in found))
 
 
@@ -147,7 +151,7 @@ def retry_due_syncs():
 		raise
 	finally:
 		# Also when the run is cut short: these records are not tried again, so nobody else tells.
-		_notify_gave_up(spent)
+		_notify(spent)
 		frappe.db.commit()  # gate: ok - background job: keep the messages if the run failed
 
 
@@ -201,9 +205,19 @@ def _successor_missing(item_revision):
 def daily_drift_check():
 	"""Daily: compare linked Items and BOMs with PLM; flag drift on the PLM object."""
 	_check_items()
-	for name, message in bom_drift.find():
-		# A submitted BOM cannot be rewritten by a retry, so a person has to act.
-		_flag(name, "PLM BOM", message, sync_attempts=sync_queue.MAX_ATTEMPTS)
+	found = []
+	try:
+		for name, message in bom_drift.find():
+			# A submitted BOM cannot be rewritten by a retry, so a person has to act.
+			_flag(name, "PLM BOM", message, sync_attempts=sync_queue.MAX_ATTEMPTS)
+			found.append(("PLM BOM", name, message))
+	except Exception:
+		frappe.db.rollback()  # gate: ok - background job: _flag committed what was found
+		raise
+	finally:
+		# Also when the run is cut short: the next check skips a BOM that is Failed already.
+		_notify(found, DIFFERS)
+		frappe.db.commit()  # gate: ok - background job: keep the messages if the run failed
 
 
 def _check_items():

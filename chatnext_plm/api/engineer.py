@@ -251,19 +251,19 @@ def get_bom(item_revision):
     lines = [{f: row.get(f) for f in bom_logic.LINE_FIELDS} for row in (bom.lines if bom else [])]
     titles = bom_data.component_titles(lines)
     for line in lines:
-        line["title"] = titles.get(line["component"])
+        line["title"] = titles.get(bom_logic.label(line))
     previous = _bom_of(revision.get("previous_revision"), bom)
     changes, compared, removed, previous_revision = [], {}, [], None
     if name and previous:
         old_lines, new_lines = bom_data.lines_of(previous), bom_data.lines_of(name)
         changes = bom_logic.describe_diff(bom_logic.diff_lines(old_lines, new_lines))
         compared = bom_logic.compared(old_lines, new_lines)
-        gone = [row for row in _read("PLM BOM", previous).lines if compared[row.component] == "Removed"]
+        gone = [row for row in _read("PLM BOM", previous).lines if bom_logic.compared_line(compared, row) == "Removed"]
         names = bom_data.component_titles(gone)
-        removed = list(dict.fromkeys(names.get(row.component) or row.component for row in gone))
+        removed = list(dict.fromkeys(names.get(bom_logic.label(row)) or row.component for row in gone))
         previous_revision = frappe.db.get_value("PLM Item Revision", revision.previous_revision, "revision")
     for line in lines:
-        line["compared"] = compared.get(line["component"])
+        line["compared"] = bom_logic.compared_line(compared, line)
     left_behind = bool(bom) and revision_logic.left_behind(
         revision.state, bom.state, _open_change(item_revision))
     actions = _bom_actions(bom) if left_behind else []
@@ -311,7 +311,7 @@ def get_bom_levels(item_revision=""):
     rows, note = bom_data.explode(_read("PLM BOM", name), MAX_LEVEL_ROWS) if name else ([], "")
     titles = bom_data.component_titles(rows)
     return {"note": note, "rows": [
-        dict(row, key=str(i), title=titles.get(row["component"]), qty=round(row["qty"], 6))
+        dict(row, key=str(i), title=titles.get(bom_logic.label(row)), qty=round(row["qty"], 6))
         for i, row in enumerate(rows)]}
 
 
