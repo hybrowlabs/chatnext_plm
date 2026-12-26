@@ -9,7 +9,7 @@ import frappe
 from frappe.utils import now_datetime
 
 from chatnext_plm.logic import eco_logic, notify
-from chatnext_plm.logic.open_work import OPEN_WORK_ORDER_STATUSES
+from chatnext_plm.logic.open_work import OPEN_PLAN_STATUSES, OPEN_WORK_ORDER_STATUSES
 
 
 def _send(about=None, **message):
@@ -330,7 +330,7 @@ def on_share_update(doc, method=None):
 
 
 def tell_planners(eco):
-	"""chatnext_plm_on_eco_release hook: name the open Work Orders still on a replaced BOM."""
+	"""chatnext_plm_on_eco_release hook: name the open Work Orders and Production Plans on a replaced BOM."""
 	# Imported here: bom_data loads the extension hooks, which load this module.
 	from chatnext_plm.chatnext_plm import bom_data
 
@@ -344,20 +344,35 @@ def tell_planners(eco):
 	erp = old and frappe.get_all("BOM", filters={"plm_bom": ["in", old]}, pluck="name")
 	orders = erp and frappe.get_all("Work Order", filters={
 			"bom_no": ["in", erp], "status": ["in", list(OPEN_WORK_ORDER_STATUSES)]}, pluck="name")
-	planners = orders and users_by_role(["PLM Planner"])["PLM Planner"]
+	found = [(orders, "open Work Orders", "PLM Superseded BOM Work Orders"),
+	         (_open_plans(erp), "open Production Plans", "PLM Superseded BOM Production Plans")]
+	found = [group for group in found if group[0]]
+	planners = found and users_by_role(["PLM Planner"])["PLM Planner"]
 	if not planners:
 		return
-	subject = "%s: %d open Work Orders use a superseded BOM" % (eco.name, len(orders))
+	subject = "%s: %s use a superseded BOM" % (
+		eco.name, " and ".join("%d %s" % (len(names), what) for names, what, _report in found))
 	_send(
 		recipients=planners,
 		subject=subject,
-		message='%s<br>%s<br><a href="%s">Open the report</a>' % (
-			escape(subject), escape(", ".join(sorted(orders))),
-			escape(frappe.utils.get_url_to_report("PLM Superseded BOM Work Orders"))),
+		message="<br>".join([escape(subject)] + [
+			'%s<br><a href="%s">Open the report %s</a>' % (
+				escape(", ".join(sorted(names))), escape(frappe.utils.get_url_to_report(report)), escape(report))
+			for names, _what, report in found]),
 		reference_doctype="PLM ECO",
 		reference_name=eco.name,
 		now=False,
 	)
+
+
+def _open_plans(erp_boms):
+	"""Production Plans that still have quantity to order from one of these ERPNext BOMs."""
+	from chatnext_plm.chatnext_plm import bom_data
+
+	if not erp_boms:
+		return []
+	plans = frappe.get_all("Production Plan", filters={"status": ["in", list(OPEN_PLAN_STATUSES)]}, pluck="name")
+	return sorted({line["production_plan"] for line in bom_data.plan_lines(plans, bom_no=["in", erp_boms])})
 
 
 def tell_reshare(revision):
