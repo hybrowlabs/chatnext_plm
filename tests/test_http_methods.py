@@ -35,6 +35,7 @@ READS = {
     "api.samples": "get_sample_status preview_removal",
     "api.quality": "card_open_quality_ecos get_summary",
     "api.readiness": "get_readiness",
+    "api.setup": "get_next_part_number get_open_setup get_setup",
     "api.supplier": "download get_preview get_shared_parts supplier_users",
     "api.viewer": "search_parts",
     "chatnext_plm.doctype.plm_bom.plm_bom": "explode",

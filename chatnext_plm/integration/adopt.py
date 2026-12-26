@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils.background_jobs import is_job_enqueued
 
+from chatnext_plm.api.guard import require_names, whole_number
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.logic import adoption
 from chatnext_plm.logic.revision_record import variant_view
@@ -56,6 +57,10 @@ def _adopt_bom(rec):
     label = frappe.db.get_value("PLM Item Revision", rec["item_revision"], "revision")
     frappe.db.set_value("BOM", rec["erpnext_bom"], {"plm_bom": doc.name, "plm_revision_label": label},
                         update_modified=False)
+    if any(line.get("is_phantom") for line in rec["lines"]):
+        # The daily check compares this mark with the PLM line.
+        frappe.db.set_value("BOM Item", {"parent": rec["erpnext_bom"], "parenttype": "BOM", "is_phantom_item": 1},
+                            "plm_is_phantom", 1, update_modified=False)
 
 
 def adopt_records(records, create, doctype, source):
@@ -113,7 +118,7 @@ def make_plan(item_groups=(), limit=None):
                                   "docstatus", "plm_bom"]) if codes else []
     lines = {}
     for line in frappe.get_all(
-            "BOM Item", order_by="idx", fields=["parent", "item_code", "qty", "uom"],
+            "BOM Item", order_by="idx", fields=["parent", "item_code", "qty", "uom", "is_phantom_item"],
             filters={"parent": ["in", [b["name"] for b in boms if not b.get("plm_bom")] or [""]],
                      "parenttype": "BOM"}):
         lines.setdefault(line["parent"], []).append(line)
@@ -155,8 +160,10 @@ def adopt_existing(dry_run=1, item_group=None, limit=500):
     ``adoption_run.start`` adopts a whole catalogue in the background.
     """
     check_allowed()
-    dry_run = int(dry_run)
-    plan = make_plan([item_group] if item_group else (), limit=min(int(limit), 2000))
+    dry_run, limit = whole_number(dry_run), min(whole_number(limit), 2000)
+    if item_group:
+        require_names(item_group)
+    plan = make_plan([item_group] if item_group else (), limit=limit)
     if dry_run:
         return dict(adoption.summarize(plan), dry_run=dry_run, skipped_rows=plan["skipped"])
 

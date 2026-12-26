@@ -1,10 +1,11 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
-"""The daily job that deactivates replaced ERPNext BOMs once their Work Orders are finished."""
+"""The daily job that deactivates replaced ERPNext BOMs once their orders are finished."""
 
 import sys
 
 from chatnext_plm import hooks
+from chatnext_plm.logic.open_work import OPEN_SUBCONTRACTING_STATUSES
 from tests.fake_frappe import FrappeTest
 
 REVISION, BOM = "PLM Item Revision", "PLM BOM"
@@ -22,12 +23,15 @@ class TestRetireIdleBoms(FrappeTest):
         self.new_plm = {"name": "B-B", "item_revision": "P-B", "state": "Released",
                         "erpnext_bom": "ERP-2", "sync_status": "Synced"}
         self.order = {"name": "WO-1", "docstatus": 1, "bom_no": "ERP-1", "status": "In Process"}
+        self.subcontract = {"name": "SC-1", "docstatus": 1, "status": "Completed"}
         self.frappe.tables = {
             REVISION: [{"name": "P-A", "part_number": "P", "state": "Obsolete"},
                        {"name": "P-B", "part_number": "P", "state": "Released"}],
             BOM: [self.old_plm, self.new_plm],
             "BOM": [self.old, self.new],
             "Work Order": [self.order],
+            "Subcontracting Order": [self.subcontract],
+            "Subcontracting Order Item": [{"parent": "SC-1", "bom": "ERP-1", "docstatus": 1}],
         }
         for name in ("chatnext_plm.sync_jobs", "chatnext_plm.integration.service"):
             sys.modules.pop(name, None)
@@ -45,6 +49,28 @@ class TestRetireIdleBoms(FrappeTest):
             self.order["status"] = status
             self.assertEqual(self.run_job(), [])
         self.order["status"] = "Completed"
+        self.assertEqual(self.run_job(), [(BOM, "B-A")])
+
+    def test_it_waits_for_the_last_open_subcontracting_order(self):
+        self.order["status"] = "Completed"
+        for status in OPEN_SUBCONTRACTING_STATUSES:
+            self.subcontract["status"] = status
+            self.assertEqual(self.run_job(), [], status)
+        for status in ("Completed", "Closed"):
+            self.subcontract["status"] = status
+            self.assertEqual(self.run_job(), [(BOM, "B-A")], status)
+
+    def test_it_waits_for_a_bom_that_uses_one_without_a_replacement(self):
+        self.order["status"] = "Completed"
+        top = {"name": "ERP-TOP", "item": "TOP", "docstatus": 1, "is_active": 1, "is_default": 1}
+        self.frappe.tables["BOM"].append(top)
+        self.frappe.tables["BOM Item"] = [
+            {"parent": "ERP-TOP", "parenttype": "BOM", "bom_no": "ERP-1", "docstatus": 1}]
+        self.assertEqual(self.run_job(), [(BOM, "B-A")])  # ERP-2 replaces it
+        self.frappe.tables["BOM"].remove(self.new)
+        self.frappe.tables[BOM].remove(self.new_plm)
+        self.assertEqual(self.run_job(), [])
+        top["is_active"] = 0
         self.assertEqual(self.run_job(), [(BOM, "B-A")])
 
     def test_a_draft_order_does_not_count(self):

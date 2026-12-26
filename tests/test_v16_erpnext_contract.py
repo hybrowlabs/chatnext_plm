@@ -29,7 +29,7 @@ class TestBomScrap(unittest.TestCase):
         # BOM Item has no scrap field of its own, so unknown keys are dropped on insert.
         plan = sync.plan_bom_sync(
             {"state": "Released", "name": "B", "lines": [{"component": "C", "qty": 1, "scrap_percent": 5}]},
-            lambda c: c, "P")
+            lambda name, kind: name, "P")
         row = plan["payload"]["items"][0]
         self.assertNotIn("scrap", row)
         self.assertEqual(row["plm_scrap_percent"], 5.0)

@@ -320,6 +320,37 @@ class TestPlannerApi(FrappeTest):
             ("E1", "Stock disposition of P changed from not set to Scrap"),
             ("E1", "Stock disposition of P changed from Scrap to Rework")])
 
+    def test_several_lines_are_saved_together(self):
+        other = dict(self.line, name="L2")
+        self.frappe.tables["PLM ECO Item"].append(other)
+        self.api.save_dispositions("E1", [{"row": "L1", "disposition": "Scrap"},
+                                          {"row": "L2", "disposition": "Rework"}])
+        self.assertEqual([self.line["disposition_of_stock"], other["disposition_of_stock"]],
+                         ["Scrap", "Rework"])
+        self.assertEqual(len(self.frappe.comments), 2)
+
+    def test_nothing_is_saved_when_one_line_is_wrong(self):
+        good = {"row": "L1", "disposition": "Scrap"}
+        for bad in ({"row": "other", "disposition": "Scrap"}, {"row": "L1x", "disposition": "Burn"},
+                    {"row": ["like", "%"], "disposition": "Scrap"}, {"disposition": "Scrap"}, "L1"):
+            with self.subTest(bad), self.assertRaises((self.frappe.ValidationError, ValueError)):
+                self.api.save_dispositions("E1", [good, bad])
+        for nothing in ([], {}, "L1", None):
+            with self.subTest(nothing), self.assertRaises(self.frappe.ValidationError):
+                self.api.save_dispositions("E1", nothing)
+        self.assertIsNone(self.line["disposition_of_stock"])
+
+    def test_several_lines_need_an_open_change_and_a_planner(self):
+        decisions = [{"row": "L1", "disposition": "Scrap"}]
+        self.frappe.tables["PLM ECO"][0]["state"] = "Released"
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.save_dispositions("E1", decisions)
+        self.frappe.tables["PLM ECO"][0]["state"] = "Approved"
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.save_dispositions("E1", decisions)
+        self.assertIsNone(self.line["disposition_of_stock"])
+
     def test_a_decision_makes_forms_opened_before_it_stale(self):
         eco = self.frappe.tables["PLM ECO"][0]
         eco["modified"] = "earlier"
@@ -381,7 +412,7 @@ class TestSupplierApi(FrappeTest):
     def test_acknowledges_own_share_once(self):
         self.api.acknowledge("S1")
         self.assertEqual(self.share["acknowledged"], 1)
-        for share in ("S1", "S2"):
+        for share in ("S1", "S2", "gone"):
             with self.assertRaises(self.frappe.PermissionError):
                 self.api.acknowledge(share)
 
