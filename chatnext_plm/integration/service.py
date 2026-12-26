@@ -11,7 +11,7 @@ decisions are unit-tested in tests/test_sync_logic.py.
 import frappe
 from frappe import _
 
-from chatnext_plm.integration import item_files, parent_boms, subcontracting_boms
+from chatnext_plm.integration import item_files, parent_boms, production_setup, subcontracting_boms
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.logic import revision_record, variants
 from chatnext_plm.logic.bom_types import key, takes_default
@@ -259,14 +259,23 @@ def sync_bom(name):
             # Switch the default off first so ERPNext's single-default rule holds.
             frappe.db.set_value("BOM", result["previous"]["name"],
                                 {k: v for k, v in result["previous"].items() if k != "name"})
-        payload = dict(result["payload"], doctype="BOM", **company)
-        doc = frappe.get_doc(payload)
-        doc.insert(ignore_permissions=True)
-        doc.submit()
+        setup = production_setup.source(rev.get("erpnext_item"), bom)
+        doc, left_out = production_setup.make(dict(result["payload"], **company), setup)
     finally:
         frappe.flags[SYNC_FLAG] = False
     frappe.db.set_value(BOM, name, "erpnext_bom", doc.name, update_modified=False)
+    if left_out:
+        _tell_left_out(bom, doc.name, setup, left_out)
     return _finish_bom(name, doc.name, result)
+
+
+def _tell_left_out(bom, erp_bom, setup, left_out):
+    from chatnext_plm.chatnext_plm import notifications
+
+    what, reason = left_out
+    notifications.production_settings_left_out(bom, _(
+        "{0} was made without the {1} of {2}. Reason: {3} To add them, submit a new version of {0} in ERPNext."
+    ).format(erp_bom, what, setup, reason.rstrip(".") + "."))
 
 
 def _finish_bom(name, erp_bom, result):
