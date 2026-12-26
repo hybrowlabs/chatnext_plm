@@ -14,10 +14,11 @@ from frappe import _
 from chatnext_plm.integration import item_files, item_text, parent_boms, production_setup, subcontracting_boms
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.integration.variant_items import TEMPLATE_FLAG, copy_template
+from chatnext_plm.integration.reorder import stop as stop_reordering
 from chatnext_plm.logic import revision_record, variants
 from chatnext_plm.logic.bom_types import key, takes_default
 from chatnext_plm.logic import sync as plan
-from chatnext_plm.logic.open_work import NEEDS_BOM_STATUSES
+from chatnext_plm.logic.open_work import NEEDS_BOM_STATUSES, OPEN_SUBCONTRACTING_STATUSES
 
 REVISION = "PLM Item Revision"
 BOM = "PLM BOM"
@@ -45,6 +46,47 @@ def _open_work_orders(item_code=None, bom_no=None):
     if bom_no:
         filters["bom_no"] = bom_no
     return frappe.db.count("Work Order", filters)
+
+
+def open_orders_on(bom_no):
+    """Why this ERPNext BOM has to stay active, or an empty list."""
+    found = [(_open_work_orders(bom_no=bom_no), _("{0} open Work Order(s) use this BOM"))]
+    orders = frappe.get_all("Subcontracting Order Item", filters={"bom": bom_no, "docstatus": 1}, pluck="parent")
+    if orders:
+        found.append((frappe.db.count("Subcontracting Order", {
+            "name": ["in", orders], "docstatus": 1, "status": ["in", list(OPEN_SUBCONTRACTING_STATUSES)]}),
+            _("{0} open Subcontracting Order(s) use this BOM")))
+    return [message.format(count) for count, message in found if count]
+
+
+def reasons_to_stay_active(bom, item):
+    """Why the ERPNext BOM of this Obsolete PLM BOM has to stay active, or an empty list.
+
+    BOMs that name it count only if nothing replaces it. Otherwise ERPNext moves them to the new one.
+    """
+    reasons = open_orders_on(bom.erpnext_bom)
+    if _replaced_erp_bom(item, bom):
+        return reasons
+    boms, subcontracting = parent_boms.names_on(bom.erpnext_bom)
+    if boms:
+        reasons.append(_("These BOMs use it: {0}. Release a new BOM for those parts, or cancel them in "
+                         "ERPNext").format(_listed(boms)))
+    if subcontracting:
+        reasons.append(_("These Subcontracting BOMs use it: {0}. Turn off Is Active on them").format(
+            _listed(subcontracting)))
+    return reasons
+
+
+def _listed(names, most=5):
+    more = len(names) - most
+    return ", ".join(names[:most]) + (_(" and {0} more").format(more) if more > 0 else "")
+
+
+def drop_default(erp_bom, item):
+    """New BOMs must not take this one. ERPNext keeps its own copy of the default on the Item."""
+    frappe.db.set_value("BOM", erp_bom, "is_default", 0)
+    if frappe.db.get_value("Item", item, "default_bom") == erp_bom:
+        frappe.db.set_value("Item", item, "default_bom", None)
 
 
 def _plan_item(rev, item):
@@ -131,18 +173,27 @@ def obsolete_item_revision(name):
     item_files.refresh(item.name)
     result = _plan_obsolete(rev, item)
     if result["action"] == "blocked":
+        if item.get("plm_lifecycle_state") != rev.state:  # once: a person may set levels again
+            comment = stop_reordering(item)
+            _save(item, {"plm_lifecycle_state": rev.state})
+            if comment:
+                item.add_comment("Comment", comment)
         error = _("{0}. The daily job disables the Item once this clears").format("; ".join(result["blockers"]))
         _set_status(REVISION, name, "Failed", error)
         return dict(result, errors=[error])
     if result["action"] == "update":
-        frappe.flags[SYNC_FLAG] = True
-        try:
-            item.update(result["values"])
-            item.save(ignore_permissions=True)
-        finally:
-            frappe.flags[SYNC_FLAG], frappe.flags[TEMPLATE_FLAG] = False, None
+        _save(item, result["values"])
     _set_status(REVISION, name, "Synced")
     return result
+
+
+def _save(item, values):
+    frappe.flags[SYNC_FLAG] = True
+    try:
+        item.update(values)
+        item.save(ignore_permissions=True)
+    finally:
+        frappe.flags[SYNC_FLAG], frappe.flags[TEMPLATE_FLAG] = False, None
 
 
 def _plan_obsolete(rev, item):
@@ -154,10 +205,10 @@ def _plan_obsolete(rev, item):
 
 
 def can_obsolete(name):
-    """Whether nothing keeps the Item of this Obsolete revision enabled any more."""
+    """Whether the Item of this Obsolete revision can be disabled now, or was never marked as obsolete."""
     rev = frappe.db.get_value(REVISION, name, ["name", "part_number", "erpnext_item"], as_dict=True)
-    item = rev.erpnext_item and frappe.db.get_value("Item", rev.erpnext_item, ["name", "disabled"], as_dict=True)
-    return bool(item) and _plan_obsolete(rev, item)["action"] != "blocked"
+    item = rev.erpnext_item and frappe.db.get_value("Item", rev.erpnext_item, ["name", "disabled", "plm_lifecycle_state"], as_dict=True)
+    return bool(item) and (item.plm_lifecycle_state != "Obsolete" or _plan_obsolete(rev, item)["action"] != "blocked")
 
 
 def resolve_component(component, component_type=None):
@@ -268,7 +319,7 @@ def sync_bom(name):
         scrap_sync_mode=frappe.db.get_single_value("PLM Settings", "scrap_sync_mode") or plan.REFERENCE_ONLY,
         whole_number=takes_whole_numbers, conversion=unit_conversion, has_bom=has_default_bom,
         previous_bom=previous,
-        previous_has_open_work_orders=bool(previous and _open_work_orders(bom_no=previous)))
+        previous_has_open_work_orders=bool(previous and open_orders_on(previous)))
     if result["action"] == "blocked":
         _set_status(BOM, name, "Failed", "; ".join(result["errors"]))
         return result
@@ -355,24 +406,20 @@ def _replaced_erp_bom(item, bom):
 def obsolete_bom(bom):
     """Retire the ERPNext BOM of an Obsolete PLM BOM.
 
-    It stops being the default at once and is deactivated when no open Work
-    Order uses it any more; until then the sync is Failed and retried.
+    It stops being the default at once and is deactivated when no open order and no
+    active BOM uses it any more; until then the sync is Failed and retried.
     """
     erp = bom.get("erpnext_bom") and frappe.db.get_value(
         "BOM", bom.erpnext_bom, ["name", "item", "docstatus"], as_dict=True)
     if not erp or erp.docstatus != 1:
         _set_status(BOM, bom.name, "Synced")
         return {"action": "noop", "errors": []}
-    open_orders = _open_work_orders(bom_no=erp.name)
-    values = {"is_default": 0} if open_orders else {"is_default": 0, "is_active": 0}
-    frappe.db.set_value("BOM", erp.name, values)
-    # ERPNext keeps its own copy of the default on the Item.
-    if frappe.db.get_value("Item", erp.item, "default_bom") == erp.name:
-        frappe.db.set_value("Item", erp.item, "default_bom", None)
-    if open_orders:
-        errors = [_("{0} open Work Order(s) use this BOM").format(open_orders)]
+    drop_default(erp.name, erp.item)
+    errors = reasons_to_stay_active(bom, erp.item)
+    if errors:
         _set_status(BOM, bom.name, "Failed", "; ".join(errors))
         return {"action": "blocked", "errors": errors}
+    frappe.db.set_value("BOM", erp.name, "is_active", 0)
     _set_status(BOM, bom.name, "Synced")
     return {"action": "update", "errors": []}
 

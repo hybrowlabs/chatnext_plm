@@ -396,11 +396,21 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   5,000 rows, and says at which level it stops.
 - When a new revision and its BOM are released, the BOM of the replaced revision becomes Obsolete.
 - An obsolete BOM is no longer the default in ERPNext. The app deactivates it there when no open Work Order
-  uses it, and checks this every day. A stopped order counts as open, because it can be resumed.
+  or Subcontracting Order uses it, and checks this every day. A stopped Work Order counts as open, because it can be
+  resumed.
+- If you retire the BOM of a sub-assembly and do not replace it, for example because you now buy the part, its ERPNext
+  BOM stays active while other BOMs or Subcontracting BOMs use it. The PLM BOM shows **Failed** and lists them.
+  Release a new BOM for each of those assemblies, in the same change if you can. The new BOMs take the part as
+  a bought one.
 - If you make a part obsolete and do not replace it, the app disables its Item in ERPNext. While the Item has stock,
   open Work Orders, or open purchase, sales or subcontracting orders, it stays enabled and the part shows **Failed**
   with the reason. The app checks every day and disables the Item when they are gone. Receive, deliver or close the
   orders in ERPNext to finish it.
+- An Item that stays enabled for this reason is not re-ordered. The app sets its reorder levels to 0 once, and a comment
+  on the Item names the old levels. If you release a draft revision of the part later, set the levels again
+  in ERPNext.
+- A Purchase Order or a Material Request to buy an obsolete part shows a warning with the part number. The warning does
+  not stop you, because you may need a last order.
 
 ### Change orders
 

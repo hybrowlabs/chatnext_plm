@@ -63,3 +63,5 @@ def _keep_plm_values(doc):
         fields += plan.WEIGHT_FIELDS  # a part without a mass says nothing about the weight
     for field in fields:
         doc.set(field, before.get(field))
+    if before.get("plm_lifecycle_state") == "Obsolete":
+        doc.set("reorder_levels", before.get("reorder_levels"))  # integration/reorder.py stopped them
