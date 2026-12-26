@@ -4,7 +4,6 @@
 """Make an ERPNext BOM with the production settings of the one it replaces."""
 
 import frappe
-from frappe import _
 
 from chatnext_plm.logic import production_setup
 from chatnext_plm.logic.bom_types import key
