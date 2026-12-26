@@ -75,8 +75,8 @@ def _listing(source, title, items, key, heading, meta, empty, open_doctype=None,
 def _table(source, title, items, columns, empty, opens=None):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
-    A cell is (kind, value, argument, visibility): text (argument: its indent), strong (what
-    to read first), link (argument: script) or badge (argument: theme). opens is the script a
+    A cell is (kind, value, argument, visibility): text (argument: its indent), strong (the
+    same, but what to read first; the first cell of a row always is), link (argument: script) or badge (argument: theme). opens is the script a
     click on the row runs; such a row holds no link cell of its own.
     A caller may add picked, the condition under which a row is drawn as selected.
     """
@@ -1833,9 +1833,7 @@ class _Page:
             visibilityCondition="preview.data?.blockers?.length && "
                                 "preview.data?.state !== 'Released'")
         def state(field):
-            return _cell("badge", "{{ dataItem.%s || '—' }}" % field,
-                         "{{ dataItem.%s === 'Released' ? 'green' : dataItem.%s === 'Obsolete' ? "
-                         "'red' : 'gray' }}" % (field, field))
+            return _cell("badge", "{{ dataItem.%s || '—' }}" % field, _state_theme("dataItem.%s" % field))
 
         def records(title, columns, empty, when):
             listed = self.listing(_table("preview", title, "preview.data?.changes",
@@ -2034,10 +2032,10 @@ class _Page:
             # A long name is cut short instead of running over the next column; an action is not.
             styles = {"baseStyles": {"maxWidth": "100%"}} if "{{" in value else {}
             return self.button(value, "ghost", argument, size="sm", **styles, **extra)
+        styles = {"paddingLeft": argument} if argument else {}
         if kind == "strong":
-            return self.text(value, "text-sm", INK, styles={"fontWeight": "500"}, **extra)
-        indent = {"styles": {"paddingLeft": argument}} if argument else {}
-        return self.text(value, "text-sm", MUTED, **indent, **extra)
+            return self.text(value, "text-sm", INK, styles={"fontWeight": "500", **styles}, **extra)
+        return self.text(value, "text-sm", MUTED, **({"styles": styles} if styles else {}), **extra)
 
     def table(self, spec):
         """Studio's List. On phones each row is a card, its cells wrapped under the first."""
@@ -2078,11 +2076,15 @@ class _Page:
                           [header, rows], visibilityCondition="%s?.length" % spec["items"])
 
     def list_cell(self, index, label, width, cells, named=False):
+        if not index and cells[0][0] == "text":  # the row's name; any line under it stays muted
+            cells = [("strong", *cells[0][1:]), *cells[1:]]
         parts = [self.cell(*cell) for cell in cells]
         if not index:
             for part in parts:
                 if part["componentName"] == "Button":  # its padding would indent the name
                     part.setdefault("baseStyles", {})["marginLeft"] = "-8px"
+                    if "{{" in part["componentProps"]["label"]:  # looks like a name that is text (#542)
+                        part["baseStyles"].update(fontSize="13px", fontWeight="500")
             parts = self.box(parts, gap="2px", alignItems="flex-start", minWidth="0px")
             return self.block("ListCell", children=[parts],
                               mobileStyles={"flex": "0 0 100%", "width": "100%"})
@@ -2616,7 +2618,7 @@ def _sync_log_record():
         "log", "Latest attempts", "log.data",
         [("Record", "14rem", [
             _cell("link", "{{ dataItem.source }}", _page_url(PART, "dataItem.source"), part),
-            _cell("text", "{{ dataItem.source }}", condition="!(%s)" % part)]),
+            _cell("strong", "{{ dataItem.source }}", condition="!(%s)" % part)]),
          ("Result", "6rem", [_cell("badge", "{{ dataItem.result }}",
                                    "{{ dataItem.result === 'Failed' ? 'red' : 'green' }}")]),
          ("When", "9rem", [_cell("text", "{{ dataItem.when }}")]),
