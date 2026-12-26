@@ -6,7 +6,7 @@ import uuid
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.tests.test_api import get_test_client
+from frappe.tests.test_api import get_test_client, make_request
 
 from chatnext_plm.cad.api import connector
 from chatnext_plm.cad.integration import checkin_queue
@@ -78,6 +78,8 @@ class TestOpen(IntegrationTestCase):
                 call()
 
     def test_a_guest_gets_nothing_over_http(self):
-        response = get_test_client().get(API + "download", query_string={
-            "cad_file": self.plate["cad_file"], "document": self.plate["document"], "version": 2})
-        self.assertIn(response.status_code, (401, 403))
+        asked = {"cad_file": self.plate["cad_file"], "document": self.plate["document"], "version": 2}
+        # A request ends by clearing frappe.local, so it runs in a thread of its own.
+        response = make_request(get_test_client().get, (API + "download",), {"query_string": asked},
+                                site=frappe.local.site)
+        self.assertEqual(response.status_code, 403)
