@@ -59,6 +59,43 @@ class TestReports(FrappeTest):
         with self.assertRaises(self.frappe.PermissionError):
             report.compare_boms("B1", "B2")
 
+    def test_bom_compare_needs_two_boms(self):
+        self._boms()
+        for chosen in (None, {"bom_a": "B1"}, {"bom_b": "B2"}):
+            with self.assertRaisesRegex(self.frappe.ValidationError, "two BOMs"):
+                self.report("plm_bom_compare").execute(chosen)
+
+    def test_each_report_needs_read_access_to_what_it_shows(self):
+        self._boms()
+        for name, doctype, filters in (
+                ("plm_open_ecos", "PLM ECO", None),
+                ("plm_superseded_bom_work_orders", "Work Order", None),
+                ("plm_superseded_bom_work_orders", "PLM BOM", None),
+                ("plm_superseded_components", "PLM BOM", None),
+                ("plm_where_used", "PLM BOM", {"component": "PART"})):
+            with self.subTest(report=name, doctype=doctype):
+                self.frappe.denied = set()
+                self.report(name).execute(filters)
+                self.frappe.denied = {(doctype, "read")}
+                with self.assertRaises(self.frappe.PermissionError):
+                    self.report(name).execute(filters)
+
+    def test_where_used_can_be_limited_to_released_boms(self):
+        self._boms()
+        self.frappe.tables["PLM BOM"][0]["state"] = "Draft"
+        for released_only, parents in ((0, ["SUB", "TOP"]), (1, ["SUB"])):
+            _, data, _ = self.report("plm_where_used").execute(
+                {"component": "PART", "multi_level": 1, "released_only": released_only})
+            self.assertEqual([r["parent"] for r in data], parents)
+
+    def test_eco_history_shows_the_approvals_of_each_listed_eco(self):
+        self.frappe.tables["PLM ECO"] = [{"name": "E1", "state": "Released"}, {"name": "E2", "state": "Draft"}]
+        self.frappe.tables["PLM ECO Approval"] = [
+            {"parent": eco, "parenttype": "PLM ECO", "approver_role": "PLM Approver", "user": user, "decision": "Approved"}
+            for eco, user in (("E1", "one@example.com"), ("E2", "two@example.com"))]
+        _, data = self.report("plm_eco_history").execute({"state": "Released"})
+        self.assertEqual([(r["eco"], r["user"]) for r in data], [("E1", "one@example.com")])
+
     def test_open_ecos(self):
         self.frappe.tables["PLM ECO"] = [
             {"name": "E1", "state": "Draft", "modified": NOW},
