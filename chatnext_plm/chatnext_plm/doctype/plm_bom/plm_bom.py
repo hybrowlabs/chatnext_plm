@@ -253,6 +253,7 @@ def _copy_to(revision, bom_name):
 @frappe.whitelist()
 def explode(name, qty=1):
 	"""Multi-level explosion of a PLM BOM (permission checked)."""
+	require_names(name)
 	doc = frappe.get_doc("PLM BOM", name)
 	doc.check_permission("read")
 	rows, note = bom_data.explode(doc, MAX_EXPLODE_ROWS, qty)
