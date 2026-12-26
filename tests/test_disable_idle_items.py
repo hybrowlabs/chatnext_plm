@@ -17,7 +17,7 @@ class TestDisableIdleItems(FrappeTest):
         super().setUp()
         self.part = {"name": "P-A", "part_number": "P", "state": "Obsolete", "erpnext_item": "P",
                      "sync_status": "Failed", "sync_attempts": MAX_ATTEMPTS}
-        self.item = {"name": "P", "disabled": 0}
+        self.item = {"name": "P", "disabled": 0, "plm_lifecycle_state": "Obsolete"}
         self.order = {"name": "WO-1", "production_item": "P", "docstatus": 1, "status": "Completed"}
         self.frappe.tables = {REVISION: [self.part], "Item": [self.item], "Work Order": [self.order],
                               "PLM Document Link": [], "File": []}
@@ -55,6 +55,12 @@ class TestDisableIdleItems(FrappeTest):
         self.assertEqual(self.service.obsolete_item_revision("P-A")["action"], "blocked")
         self.assertTrue(self.part["sync_error"].startswith("10 unit(s) on order from suppliers."))
         self.assertEqual(self.item["disabled"], 0)
+
+    def test_a_part_from_before_the_upgrade_is_run_once_to_stop_its_reordering(self):
+        self.stock, self.item["plm_lifecycle_state"] = 5, "Released"
+        self.assertEqual(len(self.ran()), 1)
+        self.item["plm_lifecycle_state"] = "Obsolete"  # what the run leaves
+        self.assertEqual(self.ran(), [])
 
     def test_the_query_reads_every_open_quantity(self):
         asked = []
