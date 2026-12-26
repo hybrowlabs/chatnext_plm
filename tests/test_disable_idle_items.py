@@ -1,10 +1,11 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
-"""The daily job that disables the Items of Obsolete parts once stock and Work Orders are gone (#893)."""
+"""The daily job that disables the Items of Obsolete parts once stock and open orders are gone (#893, #903)."""
 
 import sys
 
 from chatnext_plm import hooks
+from chatnext_plm.logic.sync import OPEN_ORDER_QTY
 from chatnext_plm.logic.sync_queue import MAX_ATTEMPTS
 from tests.fake_frappe import FrappeTest
 
@@ -20,8 +21,8 @@ class TestDisableIdleItems(FrappeTest):
         self.order = {"name": "WO-1", "production_item": "P", "docstatus": 1, "status": "Completed"}
         self.frappe.tables = {REVISION: [self.part], "Item": [self.item], "Work Order": [self.order],
                               "PLM Document Link": [], "File": []}
-        self.stock = 0
-        self.frappe.db.sql = lambda *args: [[self.stock]]
+        self.stock, self.open = 0, {}
+        self.frappe.db.sql = lambda *args, **kwargs: [{"actual_qty": self.stock, **self.open}]
         for name in ("chatnext_plm.sync_jobs", "chatnext_plm.integration.service"):
             sys.modules.pop(name, None)
         self.jobs, self.service = self.load("sync_jobs"), self.load("integration.service")
@@ -40,6 +41,27 @@ class TestDisableIdleItems(FrappeTest):
         self.order["status"] = "Completed"
         # The empty list keeps run_one from sending the message about ended retries every day.
         self.assertEqual(self.ran(), [(REVISION, "P-A", [])])
+
+    def test_it_waits_until_the_open_orders_are_gone(self):
+        for field in OPEN_ORDER_QTY:
+            with self.subTest(field):
+                self.open = {field: 2}
+                self.assertEqual(self.ran(), [])
+                self.open = {field: 0}
+                self.assertEqual(len(self.ran()), 1)
+
+    def test_an_open_purchase_order_keeps_the_item_enabled_and_is_named(self):
+        self.open = {"ordered_qty": 10}
+        self.assertEqual(self.service.obsolete_item_revision("P-A")["action"], "blocked")
+        self.assertTrue(self.part["sync_error"].startswith("10 unit(s) on order from suppliers."))
+        self.assertEqual(self.item["disabled"], 0)
+
+    def test_the_query_reads_every_open_quantity(self):
+        asked = []
+        self.frappe.db.sql = lambda query, *args, **kwargs: asked.append(query) or [{"actual_qty": 0}]
+        self.service.can_obsolete("P-A")
+        for field in OPEN_ORDER_QTY:
+            self.assertIn("sum(%s) as %s" % (field, field), asked[0])
 
     def test_only_a_failed_obsolete_part_without_retries_left_is_tried(self):
         for change in ({"state": "Released"}, {"sync_status": "Synced"}, {"sync_attempts": MAX_ATTEMPTS - 1},

@@ -33,7 +33,7 @@ class TestObsoleteSync(unittest.TestCase):
         frappe.db = types.SimpleNamespace(
             exists=lambda *a, **k: None,
             count=lambda *a, **k: self.open_work_orders,
-            sql=lambda *a, **k: [[0]],
+            sql=lambda *a, **k: [{"actual_qty": 0}],
             set_value=lambda dt, name, values, **k: self.status.update(values))
         self.frappe = frappe
         patcher = mock.patch.dict(sys.modules, {"frappe": frappe})
