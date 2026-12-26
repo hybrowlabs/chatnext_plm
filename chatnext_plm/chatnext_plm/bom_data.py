@@ -175,7 +175,8 @@ def lines_by_bom(names):
 
 
 def component_titles(lines):
-	"""Name of each component on BOM lines the caller may read."""
+	"""{component: name} for BOM lines the caller may read. An Item is found by its label
+	too, because a revision may have the same name."""
 	revisions = [l.get("component") for l in lines if l.get("component_type") != "Item"]
 	items = [l.get("component") for l in lines if l.get("component_type") == "Item"]
 	titles = {r["name"]: r["title"] for r in frappe.get_list(
@@ -183,8 +184,11 @@ def component_titles(lines):
 		fields=["name", "title"])}
 	# get_all: PLM roles have no Item permission. Only the name is read, and only for
 	# codes on a BOM this user may read, which already shows the code.
-	titles.update({r["name"]: r["item_name"] for r in frappe.get_all(
-		"Item", filters={"name": ["in", items or [""]]}, fields=["name", "item_name"])})
+	for r in frappe.get_all(
+		"Item", filters={"name": ["in", items or [""]]}, fields=["name", "item_name"]):
+		names = [r["name"]] if r["name"] not in revisions else []
+		for name in [*names, bom_logic.label({"component": r["name"], "component_type": "Item"})]:
+			titles[name] = r["item_name"]
 	return titles
 
 
