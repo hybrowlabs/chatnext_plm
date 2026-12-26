@@ -39,8 +39,7 @@ class Site(StandIn):
         frappe.ValidationError, frappe.UniqueValidationError = ValidationError, UniqueValidationError
         frappe.session.user = ME
         frappe.get_doc, frappe.get_all = self._get_doc, self._get_all
-        frappe.get_list = lambda doctype, **kwargs: [
-            row for row in self._get_all(doctype, **kwargs) if row.name not in self.hidden]
+        frappe.get_list = self._get_list
         frappe.clear_last_message = self.messages.pop
         frappe.whitelist = self._whitelist
         frappe.local = types.SimpleNamespace(response={}, flags=Row(), request_ip="192.0.2.1")
@@ -73,6 +72,7 @@ class Site(StandIn):
         classes.schema_of = lambda name: self.schemas.get(name, [])
         boms = types.ModuleType("chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom")
         boms.copy_to = self._copy_bom
+        frappe.utils = utils
         self.module.update({"frappe.utils": utils, boms.__name__: boms, "chatnext_plm.api.guard": guard, classes.__name__: classes})
         self.roles = {ME: ["PLM Engineer"], ASHA: ["PLM Engineer"]}
         for user, name in ((ME, "Mia Engineer"), (ASHA, "Asha Rao")):
@@ -139,12 +139,16 @@ class Site(StandIn):
         return copied.save().name
 
     def _get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None, limit=None,
-                 or_filters=None, limit_start=0):
+                 or_filters=None):
         found = [row for row in self.table(doctype).values() if _matches(row, filters or {})
                  and (not or_filters or any(_fits(row.get(field), *rest) for field, *rest in or_filters))]
-        if limit:
-            found = found[limit_start:limit_start + limit]
         return [row[pluck] for row in found] if pluck else [Row(row) for row in found]
+
+    def _get_list(self, doctype, pluck=None, limit=None, limit_start=0, **kwargs):
+        """Only what the user may read. Pages are cut after that, as in the database."""
+        found = [row for row in self._get_all(doctype, **kwargs) if row.name not in self.hidden]
+        found = found[limit_start:limit_start + limit] if limit else found
+        return [row[pluck] for row in found] if pluck else found
 
     def _get_value(self, doctype, key, fields, as_dict=False, for_update=False):
         filters = key if isinstance(key, dict) else {"name": key}
