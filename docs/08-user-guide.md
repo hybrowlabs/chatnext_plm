@@ -38,13 +38,22 @@ on a half-installed site it deletes the DocTypes of the app. A new install resto
 
 ### The guided setup
 
-The page `/plm/setup` has three steps. Only a PLM Administrator or a System Manager can use it.
+The page `/plm/setup` has five steps. Only a PLM Administrator or a System Manager can use it.
 
 1. **Check the site** lists what stops PLM from working, first what you must fix. Correct it, then press
    **Check again**.
 2. **Choose a setup** creates the [change types](#choose-the-change-types) and sets the part number series. It
-   shows the number that the next part gets.
-3. **Finish** shows what is done and what is not.
+   shows the number that the next part gets. You can change only the series and leave the change types as they are.
+3. **Bring in data** offers three ways to start. **See what is added** counts the parts and BOMs that the ERPNext
+   Items would become, and creates them in the background after you confirm. To choose Item Groups, use
+   **Adopt ERPNext Items** in **PLM Settings** instead. **Load samples** adds the [sample data](#sample-data), and
+   **Remove samples** deletes it again. **Start empty** changes nothing.
+4. **Invite people** adds the users of PLM and gives each one a role. Enter a name, an email address and a role,
+   press **Add a person** for the next one, then press **Invite and continue**. A warning shows which role the team
+   still lacks. Someone who already is a user only gets the role. A person who cannot be added stays in the list with
+   the reason. Only a System Manager can do this step. Without an outgoing email account the users are created, but
+   they get no invitation.
+5. **Finish** shows what is done and what is not.
 
 You can skip a step and open it again from the numbered row. The page remembers the step for all administrators.
 
@@ -52,7 +61,7 @@ The administrator's page shows the setup until somebody presses **Finish setup**
 menu. To show it again, clear **Setup Finished or Dismissed** in **PLM Settings**.
 
 **Getting started** on the same page lists what a new site does first, up to the first release in ERPNext. PLM marks
-an item as done when the records exist. The list goes away when everything is done. **Dismiss setup** hides it too;
+an item as done when the records exist; sample data does not count. The list goes away when everything is done. **Dismiss setup** hides it too;
 clear **Getting Started List Dismissed** in **PLM Settings** to bring it back.
 
 A site that already has parts,
@@ -106,6 +115,28 @@ a variant without a value for each attribute, and templates whose variants diffe
 
 The run also skips a record that breaks a PLM rule, for example a BOM that contains its own part, and shows the
 reason. Correct the record in ERPNext. It stays in the preview until then.
+
+### Sample data
+
+A PLM Administrator or a System Manager can fill a site with sample records, to try PLM on. Every
+sample number starts with `SAMPLE-`, so your own number series stay as they are. The pages of a sample part,
+BOM, document and change show the badge **Sample**.
+
+1. Open **PLM Settings** and choose **Load** in the **Sample Data** menu. The question also tells you if the site
+   already has parts of your own.
+2. Confirm. The Released samples also go to ERPNext, as Items and BOMs. Loading again adds only what
+   is missing.
+3. To delete them, choose **Remove** in the **Sample Data** menu. It first lists what goes and what stays.
+4. Confirm. This cannot be undone.
+
+The removal deletes only records with the **Sample Data** mark, and the ERPNext Items and BOMs that
+PLM made from them. Nobody can set or clear that mark by hand. A sample stays if a record of
+your own uses it, for example a BOM, a price, stock or an order, or if someone attached a file to it.
+It also stays if you put a record of your own in it, for example your part in a sample change or BOM, and so
+do the samples in it. The list gives the reason. Remove the cause first, then run the removal again.
+
+PLM sends no daily reminders about sample records. Demo records from version 1.0 (numbers that start
+with `PN-`) have no mark, so the removal leaves them alone.
 
 ## Find your way
 

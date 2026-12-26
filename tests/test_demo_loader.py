@@ -24,6 +24,7 @@ class Site:
         roles = json.loads((DOCTYPES.parent.parent / "fixtures" / "role.json").read_text())
         self.rows.update({("Role", r["name"]): {} for r in roles})
         self.db = self
+        self.flags = {}
         self.utils = SimpleNamespace(now_datetime=lambda: "2026-01-20 00:00:00")
 
     def exists(self, doctype, name):
@@ -42,7 +43,7 @@ class Site:
         class Doc:
             flags = types.SimpleNamespace()
 
-            def insert(self, **kw):
+            def insert(self, set_name=None, **kw):
                 row = dict(record)
                 doctype = row["doctype"]
                 site.check(doctype, row)
@@ -51,10 +52,10 @@ class Site:
                 row.pop("previous_revision", None)  # the controller clears it on insert
                 self.doctype = doctype
                 self.file_url = "/private/files/" + row.get("file_name", "")
-                self.name = row["type_name"] if doctype == "PLM ECO Type" else \
+                self.name = set_name or (row["type_name"] if doctype == "PLM ECO Type" else \
                     "%s-%s" % (row["part_number"], row["revision"]) if doctype == "PLM Item Revision" else \
                     "BOM-" + row["item_revision"] if doctype == "PLM BOM" else \
-                    "%s %d" % (doctype, len(site.rows))
+                    "%s %d" % (doctype, len(site.rows)))
                 site.rows[(doctype, self.name)] = row
                 return self
 
@@ -94,6 +95,29 @@ class TestLoaderOnSite(unittest.TestCase):
         for expected in (("PLM Item Revision", "Released"), ("PLM Item Revision", "Obsolete"),
                          ("PLM BOM", "Released"), ("PLM Document", "Released"), ("PLM ECO", "Draft")):
             self.assertIn(expected, states)
+
+    def test_every_record_is_marked_and_numbered_as_a_sample(self):
+        site = Site()
+        before = set(site.rows)
+        synthetic.load(site)
+        synthetic.attach_models(site)
+        for (doctype, name), row in site.rows.items():
+            if (doctype, name) in before or doctype == "PLM Document Link":
+                continue
+            with self.subTest(record=(doctype, name)):
+                if doctype == "File":
+                    self.assertEqual(row["attached_to_field"], synthetic.FILE_MARK)
+                    continue
+                self.assertEqual(row["is_sample"], 1)
+                self.assertIn("SAMPLE-" if doctype != "PLM ECO Type" else "Sample", name)
+
+    def test_a_site_without_the_products_group_uses_another(self):
+        site = Site()
+        del site.rows[("Item Group", "Products")]
+        site.rows[("Item Group", "All")] = {"is_group": 1}
+        site.rows[("Item Group", "Goods")] = {"is_group": 0}
+        synthetic.load(site)
+        self.assertEqual(site.rows[("PLM Item Revision", "SAMPLE-0001-A")]["item_group"], "Goods")
 
     def test_released_revisions_have_a_release_date(self):
         # The loader writes the state directly, so the release hook never stamps the date.
