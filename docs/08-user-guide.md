@@ -459,7 +459,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   reopen it. If it is already approved, a PLM Manager cancels it and you raise a new one. An empty **Item Group** can still
   be filled in on the desk form, because the release needs it.
 - Until then, nobody can release or cancel that revision or BOM on its own. It is released with the change.
-- After you submit, only a PLM Manager or a PLM Administrator can change the **Effective Date**.
+- After you submit, only a PLM Manager or a PLM Administrator can change the **Effective Date**. Once the change is
+  released or cancelled, nobody can.
 - You can delete a change order only while it is a Draft.
 - The app records the impact when you submit, and does not refresh it after that. While the change is a Draft,
   **Refresh Impact** on the desk form reads it again. Some change types need it before release.
