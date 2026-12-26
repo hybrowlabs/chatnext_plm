@@ -8,6 +8,7 @@ from html import escape
 import frappe
 from frappe.utils import now_datetime
 
+from chatnext_plm.chatnext_plm import practice
 from chatnext_plm.logic import eco_logic, notify
 from chatnext_plm.logic.open_work import OPEN_WORK_ORDER_STATUSES
 
@@ -125,7 +126,7 @@ def _who_can_decide(doc):
 	holders = users_by_role([*(r.get("approver_role") for r in rows), *eco_logic.DECIDER_ROLES])
 	deciders = {u for role in eco_logic.DECIDER_ROLES for u in holders.get(role, [])}
 	return [u for u in notify.pending_approvers(rows, holders)
-		if u in deciders and not eco_logic.is_own_eco(u, doc.get("owner"), doc.get("requested_by"))]
+		if u in deciders and practice.may_decide(u, doc.name, doc.get("owner"), doc.get("requested_by"))]
 
 
 def _approvers(doc):
