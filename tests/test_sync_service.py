@@ -258,6 +258,16 @@ class TestSyncService(FrappeTest):
                          [("RM", 2.0, 5.0)])
         self.assertEqual(self.store[BOM][0]["erpnext_bom"], bom["name"])
 
+    def test_a_phantom_line_is_a_phantom_in_erpnext_if_its_item_has_a_bom(self):
+        self.service.sync_item_revision("FG-A")
+        self.store["Item"].append({"name": "RM"})
+        self.store[BOM][0]["lines"][0]["is_phantom"] = 1
+        for default_bom, phantom in ((None, None), ("BOM-RM", 1)):
+            self.store["Item"][-1]["default_bom"] = default_bom
+            self.store["BOM"].clear()
+            self.assertEqual(self.service.sync_bom("B1")["action"], "create")
+            self.assertEqual(self.store["BOM"][0]["items"][0].get("is_phantom_item"), phantom)
+
     def test_a_bom_is_made_in_the_company_of_its_plant_or_else_of_its_part(self):
         self.store["Company"] = [{"name": "North", "default_currency": "SEK"},
                                  {"name": "South", "default_currency": "INR"}]
