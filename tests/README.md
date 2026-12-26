@@ -54,7 +54,13 @@ picture of each. Compare them with
 `UI_REVIEW_API_KEY=... python3 scripts/ui_review.py shots` sends each picture and its mock-up to a
 vision model and prints what it finds. It is advice: it never fails. Use it for synthetic data only.
 
-It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. In CI only the release job
+`scripts/first_hour_site.sh` makes the site for the "setup in one hour" test: ERPNext set up, 500
+synthetic Items (a template and three variants among them) and 50 BOMs, without Chatnext PLM, because
+installing it is the first step of the hour. Drop the site yourself afterwards.
+
+    DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/first_hour_site.sh first-hour.localhost
+
+The bench check needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. In CI only the release job
 (`.gitea/workflows/release.yml`) runs it, on every push to a `Release.X.Y.Z` branch
 (cut every 50 merged pull requests), and without `UPGRADE_FROM`: CI does not test an upgrade of an existing site. Pull
 requests are merged on peer review and the site-less tests.

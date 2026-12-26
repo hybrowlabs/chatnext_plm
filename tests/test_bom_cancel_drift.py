@@ -16,6 +16,7 @@ from tests.fake_frappe import notification_log
 class TestBomCancelDrift(unittest.TestCase):
     def setUp(self):
         self.values, self.mail, self.cleared = {}, [], []
+        self.linked, self.owner = "ERP-1", "engineer@example.com"
         frappe = types.ModuleType("frappe")
         frappe.flags = {}
         frappe.session = types.SimpleNamespace(user="Administrator")
@@ -28,7 +29,7 @@ class TestBomCancelDrift(unittest.TestCase):
         frappe.sendmail = lambda **k: self.mail.append(k)
         frappe.get_all = lambda *a, **k: []  # nobody is disabled
         frappe.db = types.SimpleNamespace(
-            get_value=lambda *a: "engineer@example.com",
+            get_value=lambda doctype, name, field: self.linked if field == "erpnext_bom" else self.owner,
             set_value=lambda dt, name, values, **k: self.values.update(values))
         self.frappe = frappe
         patcher = mock.patch.dict(sys.modules, {
@@ -48,6 +49,19 @@ class TestBomCancelDrift(unittest.TestCase):
         self.assertFalse(sync_queue.is_due(
             self.values["sync_status"], self.values["sync_attempts"], None, now))
         self.assertEqual(self.mail[0]["recipients"], ["engineer@example.com"])
+
+    def test_cancelling_a_version_that_is_no_longer_used_changes_nothing(self):
+        self.linked = "ERP-2"
+        self.cancel()
+        self.assertEqual((self.values, self.mail), ({}, []))
+
+    def test_the_managers_are_told_when_administrator_owns_the_bom(self):
+        self.owner = "Administrator"
+        self.frappe.get_all = lambda doctype, **k: (
+            [{"role": "PLM Manager", "parent": "m@example.com"}] if doctype == "Has Role" else ["m@example.com"]
+            if k["filters"].get("enabled") == 1 else [])
+        self.cancel()
+        self.assertEqual([m["recipients"] for m in self.mail], [["m@example.com"]])
 
     def test_mail_failure_does_not_block_cancel(self):
         def broken(**kwargs):
