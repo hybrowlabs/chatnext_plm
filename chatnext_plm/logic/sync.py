@@ -97,7 +97,7 @@ REFERENCE_ONLY, ADJUST_QTY = "Reference Only", "Adjust Qty"
 
 def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previous_bom=None,
                   previous_has_open_work_orders=False, scrap_sync_mode=REFERENCE_ONLY, whole_number=lambda uom, item_code: False,
-                  conversion=None):
+                  conversion=None, has_bom=lambda item_code: False):
     """Plan the ERPNext BOM created for a Released PLM BOM.
 
     ``resolve_item(component, component_type)`` returns an Item code or ``None``. If a BOM is
@@ -109,6 +109,8 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
     scrap, rounded up where ``whole_number(uom, item_code)`` says the unit takes no fractions.
     ``conversion(uom, item_code)`` returns the factor to the Item's stock unit, or ``None``, and
     that stock unit. A line without a factor blocks the sync, because ERPNext would take 1.
+    ``has_bom(item_code)`` says whether ERPNext gives the line a BOM. Without one, ERPNext would
+    leave a phantom out of the materials, so the line then keeps only the PLM mark.
     """
     if plm_bom.get("state") != "Released":
         return {"action": "blocked", "payload": None, "previous": None,
@@ -142,6 +144,8 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
                       "plm_find_number": line.get("find_number"),
                       "plm_notes": line.get("notes"),
                       "plm_bom_line_id": line.get("bom_line_id")})
+        if line.get("is_phantom") and has_bom(code):
+            items[-1].update(is_phantom_item=1, do_not_explode=0)  # ERPNext then plans its components instead
         if conversion and line.get("uom"):
             factor, stock_uom = conversion(line["uom"], code)
             if factor:
