@@ -14,6 +14,7 @@ from frappe import _
 from chatnext_plm.integration import item_files, item_text, parent_boms, production_setup
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.integration.variant_items import TEMPLATE_FLAG, copy_template
+from chatnext_plm.integration.reorder import stop as stop_reordering
 from chatnext_plm.logic import revision_record, variants
 from chatnext_plm.logic.bom_types import key, takes_default
 from chatnext_plm.logic import sync as plan
@@ -131,18 +132,27 @@ def obsolete_item_revision(name):
     item_files.refresh(item.name)
     result = _plan_obsolete(rev, item)
     if result["action"] == "blocked":
+        if item.get("plm_lifecycle_state") != rev.state:  # once: a person may set levels again
+            comment = stop_reordering(item)
+            _save(item, {"plm_lifecycle_state": rev.state})
+            if comment:
+                item.add_comment("Comment", comment)
         error = _("{0}. The daily job disables the Item once this clears").format("; ".join(result["blockers"]))
         _set_status(REVISION, name, "Failed", error)
         return dict(result, errors=[error])
     if result["action"] == "update":
-        frappe.flags[SYNC_FLAG] = True
-        try:
-            item.update(result["values"])
-            item.save(ignore_permissions=True)
-        finally:
-            frappe.flags[SYNC_FLAG], frappe.flags[TEMPLATE_FLAG] = False, None
+        _save(item, result["values"])
     _set_status(REVISION, name, "Synced")
     return result
+
+
+def _save(item, values):
+    frappe.flags[SYNC_FLAG] = True
+    try:
+        item.update(values)
+        item.save(ignore_permissions=True)
+    finally:
+        frappe.flags[SYNC_FLAG], frappe.flags[TEMPLATE_FLAG] = False, None
 
 
 def _plan_obsolete(rev, item):
@@ -154,10 +164,10 @@ def _plan_obsolete(rev, item):
 
 
 def can_obsolete(name):
-    """Whether nothing keeps the Item of this Obsolete revision enabled any more."""
+    """Whether the Item of this Obsolete revision can be disabled now, or was never marked as obsolete."""
     rev = frappe.db.get_value(REVISION, name, ["name", "part_number", "erpnext_item"], as_dict=True)
-    item = rev.erpnext_item and frappe.db.get_value("Item", rev.erpnext_item, ["name", "disabled"], as_dict=True)
-    return bool(item) and _plan_obsolete(rev, item)["action"] != "blocked"
+    item = rev.erpnext_item and frappe.db.get_value("Item", rev.erpnext_item, ["name", "disabled", "plm_lifecycle_state"], as_dict=True)
+    return bool(item) and (item.plm_lifecycle_state != "Obsolete" or _plan_obsolete(rev, item)["action"] != "blocked")
 
 
 def resolve_component(component, component_type=None):
