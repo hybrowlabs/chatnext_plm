@@ -3035,6 +3035,223 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.cad.api.connector.check_out": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.check_out",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "computer": {},
+         "files": {},
+         "folder": {}
+        },
+        "required": [
+         "files",
+         "computer",
+         "folder"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "check_out",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.get_session": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.get_session",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "addin_version": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Who is signed in, and how this site wants files to be handled.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.get_status": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.get_status",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "files": {},
+         "stamp": {}
+        },
+        "required": [
+         "files"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The state of each local file in PLM. Without rows when `stamp` still matches.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.register_files": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.register_files",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "computer": {},
+         "files": {},
+         "folder": {}
+        },
+        "required": [
+         "files",
+         "computer",
+         "folder"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Give new files a part number, a document and a check-out. All of them, or none.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.request_checkin": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.request_checkin",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "cad_file": {},
+         "message": {}
+        },
+        "required": [
+         "cad_file"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Ask the holder to check the file in. `sent` is False when this user has asked already.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.undo_check_out": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.undo_check_out",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "files": {}
+        },
+        "required": [
+         "files"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "undo_check_out",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom.copy_previous": {
    "post": {
     "operationId": "chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom.copy_previous",

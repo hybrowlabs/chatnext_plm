@@ -1,0 +1,142 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "section_parts",
+  "default_item_group",
+  "default_unit",
+  "column_bom",
+  "bom_type",
+  "section_files",
+  "max_file_mb",
+  "step_copy",
+  "pdf_copy",
+  "column_library",
+  "library_folders",
+  "lowest_addin_version",
+  "section_map",
+  "property_map"
+ ],
+ "fields": [
+  {
+   "default": "0",
+   "description": "Lets engineers sign in from the SolidWorks add-in. Switching it off signs everyone out of the add-in.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enable the SolidWorks Connector"
+  },
+  {
+   "fieldname": "section_parts",
+   "fieldtype": "Section Break",
+   "label": "New Parts"
+  },
+  {
+   "description": "A part without an Item Group cannot be released.",
+   "fieldname": "default_item_group",
+   "fieldtype": "Link",
+   "label": "Default Item Group",
+   "options": "Item Group"
+  },
+  {
+   "fieldname": "default_unit",
+   "fieldtype": "Link",
+   "label": "Default Unit",
+   "options": "UOM"
+  },
+  {
+   "fieldname": "column_bom",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Engineering",
+   "fieldname": "bom_type",
+   "fieldtype": "Select",
+   "label": "BOM Type Written from CAD",
+   "options": "Engineering\nManufacturing",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_files",
+   "fieldtype": "Section Break",
+   "label": "Files"
+  },
+  {
+   "default": "200",
+   "description": "The site and the web server have limits of their own. Raise all three together.",
+   "fieldname": "max_file_mb",
+   "fieldtype": "Int",
+   "label": "Largest Native File (MB)",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "step_copy",
+   "fieldtype": "Check",
+   "label": "Store a STEP Copy of Models"
+  },
+  {
+   "default": "1",
+   "fieldname": "pdf_copy",
+   "fieldtype": "Check",
+   "label": "Store a PDF Copy of Drawings"
+  },
+  {
+   "fieldname": "column_library",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "One folder on each line. Files in them are library parts.",
+   "fieldname": "library_folders",
+   "fieldtype": "Small Text",
+   "label": "Library Folders"
+  },
+  {
+   "default": "1.0.0",
+   "fieldname": "lowest_addin_version",
+   "fieldtype": "Data",
+   "label": "Lowest Add-in Version Accepted",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_map",
+   "fieldtype": "Section Break",
+   "label": "Property Map"
+  },
+  {
+   "fieldname": "property_map",
+   "fieldtype": "Table",
+   "label": "Property Map",
+   "options": "PLM CAD Property Map"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-26 19:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Chatnext PLM",
+ "name": "PLM CAD Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "PLM Administrator",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "PLM Manager"
+  },
+  {
+   "read": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
