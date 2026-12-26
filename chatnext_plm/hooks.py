@@ -106,18 +106,22 @@ doc_events = {
         "on_trash": "chatnext_plm.integration.version_files.on_trash",
     },
     "User": {"before_rename": "chatnext_plm.chatnext_plm.shares.before_user_rename"},
-    "PLM ECO": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+    "PLM ECO Type": {"before_validate": "chatnext_plm.samples.protect_mark"},
+    "PLM ECO": {"before_validate": "chatnext_plm.samples.protect_mark",
+                "validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.chatnext_plm.notifications.on_eco_update",
         "chatnext_plm.extensions.on_update",
     ]},
-    "PLM Document": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+    "PLM Document": {"before_validate": "chatnext_plm.samples.protect_mark",
+                     "validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.extensions.on_update",
         "chatnext_plm.chatnext_plm.notifications.on_document_update",
     ]},
     "PLM ECR": {"before_validate": "chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
                 "on_update": "chatnext_plm.chatnext_plm.notifications.on_ecr_update"},
     "PLM Supplier Share": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_share_update"},
-    "PLM Item Revision": {"before_validate": "chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
+    "PLM Item Revision": {"before_validate": ["chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
+                                              "chatnext_plm.samples.protect_mark"],
                 "validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.extensions.on_update",
         "chatnext_plm.integration.triggers.on_state_change",
@@ -125,7 +129,8 @@ doc_events = {
         "chatnext_plm.chatnext_plm.buyers.on_revision_update",
         "chatnext_plm.chatnext_plm.notifications.on_review_update",
     ]},
-    "PLM BOM": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+    "PLM BOM": {"before_validate": "chatnext_plm.samples.protect_mark",
+                "validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.extensions.on_update",
         "chatnext_plm.integration.triggers.on_state_change",
         "chatnext_plm.chatnext_plm.notifications.on_bom_update",

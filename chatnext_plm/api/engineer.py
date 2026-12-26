@@ -5,7 +5,7 @@ from frappe import _
 
 from chatnext_plm.api.guard import (SUPERVISORS, json_list, json_object, named, plain_text, require_names, require_roles,
                                     session_user, with_release_dates, today_date)
-from chatnext_plm.chatnext_plm import approvals, bom_data, notifications, part_classes
+from chatnext_plm.chatnext_plm import approvals, bom_data, notifications, part_classes, practice
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import impact as impact_logic
 from chatnext_plm.logic import bom as bom_logic
@@ -163,7 +163,7 @@ def get_part(name):
         "PLM Item Revision", filters={"part_number": doc.part_number},
         fields=["name", "revision", "title", "state", "released_on", "eco", "previous_revision"])
     part = {k: doc.get(k) for k in ("name", "part_number", "revision", "state", "previous_revision",
-                                    "eco", "released_on", "revision_scheme", *PART_FIELDS)}
+                                    "eco", "released_on", "revision_scheme", "is_sample", *PART_FIELDS)}
     part["modified"] = str(doc.modified)
     part["description_text"] = persona.plain_text(part["description"])
     drafting = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
@@ -275,6 +275,7 @@ def get_bom(item_revision):
         actions.remove("Release")  # ERPNext has no Item yet to give the BOM to
     return {"name": name, "state": bom.state if bom else None, "quantity": bom.quantity if bom else 1,
             "bom_type": bom.bom_type if bom else None, "lines": lines,
+            "is_sample": bom.get("is_sample") if bom else 0,
             "previous": previous, "changes": changes,
             "previous_revision": previous_revision, "removed": removed,
             "modified": str(bom.modified) if bom else "", "left_behind": left_behind,
@@ -457,7 +458,7 @@ def get_document(name):
     draft = doc.state == "Draft"
     return {
         "name": doc.name, "title": doc.title, "doc_type": doc.doc_type, "state": doc.state,
-        "version": doc.version, "checked_out_by": doc.checked_out_by,
+        "version": doc.version, "checked_out_by": doc.checked_out_by, "is_sample": doc.get("is_sample"),
         "can_check_out": draft and not doc.checked_out_by,
         "can_check_in": draft and doc.checked_out_by == session_user(),
         "versions": _version_rows(doc)}
@@ -535,13 +536,13 @@ def get_change_options(item_revision):
     revision = _read("PLM Item Revision", item_revision)
     open_change = _open_change(revision.name)
     return {"part": {k: revision.get(k) for k in ("name", "part_number", "revision", "title", "state")},
-            "types": _change_types(),
+            "types": _change_types([] if practice.allows_new(revision.name) else [session_user()]),
             "open_change": open_change,
             "can_raise": revision.state == "Draft" and not open_change}
 
 
-def _change_types():
-    """The types to choose from. One that nobody but the caller could approve says so and comes last;
+def _change_types(authors):
+    """The types to choose from. One that nobody but the *authors* could approve says so and comes last;
     it stays on offer, because the role can still be granted while the change waits."""
     names = frappe.get_list("PLM ECO Type", pluck="name", order_by="name")
     roles = {name: [] for name in names}
@@ -550,7 +551,7 @@ def _change_types():
         roles[row["parent"]].append(row["role"])
     holders = notifications.users_by_role(
         {role for found in roles.values() for role in found} | set(eco_logic.DECIDER_ROLES))
-    missing = {name: eco_logic.roles_without_decider(roles[name], holders, [session_user()]) for name in names}
+    missing = {name: eco_logic.roles_without_decider(roles[name], holders, authors) for name in names}
     return [{"value": name, "label": name if not missing[name] else _(
         "{0} (nobody else can approve it yet: {1})").format(name, ", ".join(missing[name]))}
         for name in sorted(names, key=lambda name: bool(missing[name]))]
@@ -597,7 +598,7 @@ def get_change(eco):
     submitter = persona.has_any_role(frappe.get_roles(), ROLES + SUPERVISORS)
     asked = approvals.of_change(doc.name)
     eco_fields = ("name", "title", "state", "eco_type", "reason", "requested_by", "submitted_on",
-                  "effective_date", "released_on", "impact_summary")
+                  "effective_date", "released_on", "impact_summary", "is_sample")
     return {
         "eco": dict({k: doc.get(k) for k in eco_fields},
                     effective=persona.short_date(doc.get("effective_date"), today_date())),

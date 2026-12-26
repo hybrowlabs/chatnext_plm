@@ -3,7 +3,7 @@
  "name": "PLM ECO",
  "module": "Chatnext PLM",
  "creation": "2026-12-23 00:00:00",
- "modified": "2026-12-24 20:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "docstatus": 0,
@@ -11,6 +11,7 @@
  "editable_grid": 1,
  "field_order": [
   "title",
+  "is_sample",
   "eco_type",
   "source_ecr",
   "priority",
@@ -50,6 +51,17 @@
    "label": "Title",
    "reqd": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "is_sample",
+   "fieldtype": "Check",
+   "label": "Sample Data",
+   "default": "0",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "is_sample",
+   "description": "Set by Load sample data. Remove sample data deletes this record.",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "eco_type",

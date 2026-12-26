@@ -37,6 +37,8 @@ def version_before_insert(doc, method=None):
 
 
 def item_on_trash(doc, method=None):
+    if frappe.flags.get(SYNC_FLAG):
+        return  # sample data is being removed (chatnext_plm.samples)
     if doc.get("name") and doc.get("name") == frappe.flags.get(MERGE_FLAG):
         return  # a merge deletes the Item after its links have moved
     errors = plan.guard_item_delete(bool(doc.get("plm_item_revision")))

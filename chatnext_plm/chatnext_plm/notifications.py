@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
+from chatnext_plm.chatnext_plm import practice
 from chatnext_plm.chatnext_plm.approvals import change_awaiting_release
 from chatnext_plm.logic import eco_logic, notify
 from chatnext_plm.logic.open_work import OPEN_PLAN_STATUSES, OPEN_WORK_ORDER_STATUSES
@@ -176,7 +177,7 @@ def _who_can_decide(doc):
 	holders = users_by_role([*(r.get("approver_role") for r in rows), *eco_logic.DECIDER_ROLES])
 	deciders = {u for role in eco_logic.DECIDER_ROLES for u in holders.get(role, [])}
 	return [u for u in notify.pending_approvers(rows, holders)
-		if u in deciders and not eco_logic.is_own_eco(u, doc.get("owner"), doc.get("requested_by"))]
+		if u in deciders and practice.may_decide(u, doc.name, doc.get("owner"), doc.get("requested_by"))]
 
 
 def _approvers(doc):
@@ -613,7 +614,7 @@ def remind_aging_approvals():
 	days = _reminder_days()
 	if days <= 0:
 		return
-	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval"}, fields=["name", "title", "state", "submitted_on", "modified"])
+	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval", "is_sample": 0}, fields=["name", "title", "state", "submitted_on", "modified"])
 	approvals = {}
 	for a in frappe.get_all(
 		"PLM ECO Approval",
@@ -757,7 +758,7 @@ def remind_stale_checkouts():
 		return
 	rows = frappe.get_all(
 		"PLM Document",
-		filters={"checked_out_by": ["is", "set"]},
+		filters={"checked_out_by": ["is", "set"], "is_sample": 0},
 		fields=["name", "title", "checked_out_by", "checked_out_on"],
 	)
 	now = now_datetime()
@@ -781,7 +782,7 @@ def remind_documents_to_release():
 	"""Daily scheduler job: tell Document Controllers which drafts were checked in the day before."""
 	drafts = frappe.get_all(
 		"PLM Document",
-		filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"]},
+		filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"], "is_sample": 0},
 		fields=["name", "title", "version"],
 	)
 	versions = frappe.get_all(

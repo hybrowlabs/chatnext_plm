@@ -20,8 +20,9 @@ Frappe Studio, so you do not install a separate Studio app.
 
 1. Get the app: `bench get-app https://github.com/hybrowlabs/chatnext_plm`
 2. Install it: `bench --site <site> install-app chatnext_plm`
-3. Give each user a PLM role. [Work by role](#work-by-role) lists them.
-4. [Choose the change types](#choose-the-change-types). Nobody can submit a change order without one.
+3. Sign in as a System Manager or a PLM Administrator and open `/plm/admin`. Press **Continue setup**. The
+   [guided setup](#the-guided-setup) checks the site and creates the change types.
+4. Give each user a PLM role. [Work by role](#work-by-role) lists them.
 5. Open **PLM Settings** in the desk and check the values in the table.
 
 If an install fails part way, update the app and run step 2 again. Do not run `bench migrate` first:
@@ -34,6 +35,38 @@ on a half-installed site it deletes the DocTypes of the app. A new install resto
 | **Approval Reminder After (days)** | When the reminder for a waiting approval, change request, stock question, or part or BOM in review starts. 0 turns it off. |
 | **Sync Released Records to ERPNext** | Sends released parts and BOMs to ERPNext. |
 | **Scrap Sync Mode** | *Adjust Qty* adds the scrap to the quantities in ERPNext. A unit that must be a whole number rounds up. |
+
+### The guided setup
+
+The page `/plm/setup` has five steps. Only a PLM Administrator or a System Manager can use it.
+
+1. **Check the site** lists what stops PLM from working, first what you must fix. Correct it, then press
+   **Check again**.
+2. **Choose a setup** creates the [change types](#choose-the-change-types) and sets the part number series. It
+   shows the number that the next part gets. You can change only the series and leave the change types as they are.
+3. **Bring in data** offers three ways to start. **See what is added** counts the parts and BOMs that the ERPNext
+   Items would become, and creates them in the background after you confirm. To choose Item Groups, use
+   **Adopt ERPNext Items** in **PLM Settings** instead. **Load samples** adds the [sample data](#sample-data), and
+   **Remove samples** deletes it again. **Start empty** changes nothing.
+4. **Invite people** adds the users of PLM and gives each one a role. Enter a name, an email address and a role,
+   press **Add a person** for the next one, then press **Invite and continue**. A warning shows which role the team
+   still lacks. Someone who already is a user only gets the role. A person who cannot be added stays in the list with
+   the reason. Only a System Manager can do this step. Without an outgoing email account the button says
+   **Create users and continue**, and nobody gets an invitation. **Open the user list** leads to the place
+   where you set their passwords.
+5. **Finish** shows what is done and what is not. Without an outgoing email account it repeats the button.
+
+You can skip a step and open it again from the numbered row. The page remembers the step for all administrators.
+
+The administrator's page shows the setup until somebody presses **Finish setup**, or **Dismiss setup** in the "…"
+menu. To show it again, clear **Setup Finished or Dismissed** in **PLM Settings**.
+
+**Getting started** on the same page lists what a new site does first, up to the first release in ERPNext. PLM marks
+an item as done when the records exist; sample data does not count. The list goes away when everything is done. **Dismiss setup** hides it too;
+clear **Getting Started List Dismissed** in **PLM Settings** to bring it back.
+
+A site that already has parts,
+changes or documents when you update the app shows neither.
 
 ### Choose the change types
 
@@ -48,7 +81,7 @@ Installing or updating the app adds no change types. A setup profile creates the
 Design Change and Quality need an impact analysis. A PLM Manager releases each approved change; none
 releases on its own. Nobody can approve their own change, so you need at least two people.
 
-To apply a profile, run this on the server:
+The guided setup applies a profile. You can also do it on the server:
 
     bench --site <site> execute chatnext_plm.api.profiles.apply_profile --kwargs '{"profile": "standard"}'
 
@@ -83,6 +116,53 @@ a variant without a value for each attribute, and templates whose variants diffe
 
 The run also skips a record that breaks a PLM rule, for example a BOM that contains its own part, and shows the
 reason. Correct the record in ERPNext. It stays in the preview until then.
+
+### Sample data
+
+A PLM Administrator or a System Manager can fill a site with sample records, to try PLM on. Every
+sample number starts with `SAMPLE-`, so your own number series stay as they are. The pages of a sample part,
+BOM, document and change show the badge **Sample**.
+
+1. Open **PLM Settings** and choose **Load** in the **Sample Data** menu. The question also tells you if the site
+   already has parts of your own.
+2. Press **Load sample data**. The Released samples also go to ERPNext, as Items and BOMs. Loading again adds
+   only what is missing.
+3. To delete them, choose **Remove** in the **Sample Data** menu. It first lists what goes and what stays.
+4. Press **Delete sample data**. This cannot be undone.
+
+The removal deletes only records with the **Sample Data** mark, and the ERPNext Items and BOMs that
+PLM made from them. Nobody can set or clear that mark by hand. A sample stays if a record of
+your own uses it, for example a BOM, a price, stock or an order, or if someone attached a file to it.
+It also stays if you put a record of your own in it, for example your part in a sample change or BOM, and so
+do the samples in it. The list gives the reason. Remove the cause first, then run the removal again.
+
+PLM sends no daily reminders about sample records. Demo records from version 1.0 (numbers that start
+with `PN-`) have no mark, so the removal leaves them alone.
+
+### Try a first change
+
+The guide takes you through one whole change on the sample part SAMPLE-0002: a new revision, the change, its
+approval, the release, and the updated Item in ERPNext. Each step is done on its normal page.
+
+1. Load the sample data.
+2. Open `/plm/first-change`, or press **Try a first change** on the administrator's home page.
+3. Do the step the page shows, then come back. The page says whose turn it is and which role is needed.
+   To open the Item at the end you need an ERPNext role that reads Items. Without one, the button opens the part.
+
+If two of you do this, each person sees a button only for their own step.
+
+Do not press **Submit for Review** on the part page here, because the change takes the revision along. If you did, a
+PLM Manager returns the revision to Draft on the same page. Then you can raise the change.
+
+If you work alone, press **Turn on practice mode** before you create the revision. The page offers
+it only until then. You can then approve your own change. You still need the roles of each step: PLM Engineer,
+PLM Approver and PLM Manager.
+
+- Only a PLM Administrator or a System Manager can turn practice mode on. It is off by default.
+- It works only if every record in the change is sample data. With one part, BOM or document of your own in it,
+  or if a BOM of your own uses the part, somebody else must approve.
+- The approval is marked **Practice** in the change's history.
+- Press **Turn off** when you have finished. A change approved in practice mode cannot be released after that.
 
 ## Find your way
 
@@ -349,7 +429,8 @@ open its page. You can read parts, BOMs, changes and documents. You cannot chang
 Your home is **Admin** (`/plm/admin`). It lists the parts and BOMs that did not reach ERPNext, with the reason.
 
 - Correct the cause, then press **Retry**.
-- **Open sync log** (`/plm/sync-log`) lists the latest attempts.
+- **Open sync log** (`/plm/sync-log`) lists the latest attempts. During the setup it is in the "…" menu.
+- **Continue setup** opens the [guided setup](#the-guided-setup) of a new site.
 
 You can also open the pages of the other internal roles. To release a part, a BOM or a change, you need the PLM Manager
 role too.

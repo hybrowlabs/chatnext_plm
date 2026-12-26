@@ -15,7 +15,13 @@
   "section_sync",
   "enable_release_sync",
   "scrap_sync_mode",
-  "cad_max_file_mb"
+  "cad_max_file_mb",
+  "section_setup",
+  "setup_closed",
+  "checklist_closed",
+  "setup_step",
+  "section_practice",
+  "practice_mode"
  ],
  "fields": [
   {
@@ -80,6 +86,45 @@
    "label": "Largest CAD File (MB)",
    "default": "25",
    "description": "Limit for CAD preview and download, at most 50."
+  },
+  {
+   "fieldname": "section_setup",
+   "fieldtype": "Section Break",
+   "label": "Guided Setup"
+  },
+  {
+   "fieldname": "setup_closed",
+   "fieldtype": "Check",
+   "label": "Setup Finished or Dismissed",
+   "default": "0",
+   "description": "Clear this to show the setup on the PLM Administrator's page again."
+  },
+  {
+   "fieldname": "checklist_closed",
+   "fieldtype": "Check",
+   "label": "Getting Started List Dismissed",
+   "default": "0",
+   "description": "Clear this to show the list again. It also goes away by itself when everything on it is done."
+  },
+  {
+   "fieldname": "setup_step",
+   "fieldtype": "Data",
+   "label": "Setup Step",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+   },
+   {
+   "fieldname": "section_practice",
+   "fieldtype": "Section Break",
+   "label": "Practice"
+  },
+  {
+   "fieldname": "practice_mode",
+   "fieldtype": "Check",
+   "label": "Practice Mode",
+   "default": "0",
+   "description": "Lets one person approve their own change to try the whole journey. It works only when every record in the change is sample data."
   }
  ],
  "permissions": [

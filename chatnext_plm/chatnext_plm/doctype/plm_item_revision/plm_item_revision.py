@@ -8,7 +8,8 @@ from frappe.model.naming import make_autoname
 from frappe.utils import now_datetime
 
 from chatnext_plm import extensions
-from chatnext_plm.chatnext_plm import approvals, bom_data, part_classes
+from chatnext_plm.api.guard import readable_refusals
+from chatnext_plm.chatnext_plm import approvals, bom_data, part_classes, part_numbers
 from chatnext_plm.logic import revision as rev
 from chatnext_plm.logic import revision_diff as rdiff
 from chatnext_plm.logic import revision_record as rrec
@@ -22,7 +23,6 @@ SYSTEM_FIELDS = ("previous_revision", "eco", "released_on", "revision", "part_nu
 # Written only by the server, with direct database writes.
 SYNC_FIELDS = ("erpnext_item", "sync_status", "sync_error", "sync_attempts",
                "last_sync_attempt", "adopted")
-PART_NUMBER_SERIES = "PN-.#####"  # when PLM Settings has none
 
 
 class PLMItemRevision(Document):
@@ -34,18 +34,15 @@ class PLMItemRevision(Document):
         if not self.revision:
             existing = frappe.get_all(
                 self.doctype, filters={"part_number": self.part_number}, pluck="revision")
-            self.revision = rev.next_revision(
-                rev.latest_revision(existing), self.revision_scheme or "alpha")
+            self.revision = _next_label(existing, self.revision_scheme)
         self.name = rev.make_name(self.part_number, self.revision)
 
     def _next_part_number(self):
         """Next number of the series that no part and no ERPNext Item already uses."""
-        series = (frappe.db.get_single_value("PLM Settings", "part_number_series")
-                  or PART_NUMBER_SERIES)
+        series = part_numbers.series_in_use()
         for _attempt in range(1000):
             number = make_autoname(series, doc=self)
-            if not (frappe.db.exists(self.doctype, {"part_number": number})
-                    or frappe.db.exists("Item", number)):
+            if not part_numbers.is_used(number):
                 return number
         frappe.throw(_("No free part number in series {0}. Change it in PLM Settings.")
                      .format(series))
@@ -219,6 +216,11 @@ def _document_links(doc):
     return sorted((row.document, row.usage or "") for row in doc.get("documents") or [])
 
 
+def _next_label(existing, scheme):
+    with readable_refusals():
+        return rev.next_revision(rev.latest_revision(existing), scheme or "alpha")
+
+
 @frappe.whitelist(methods=["POST"])
 def new_revision(source):
     """Create the next Draft revision from a Released one and return its name."""
@@ -239,7 +241,7 @@ def new_revision(source):
         doc.set(field, src.get(field))
     existing = frappe.get_all("PLM Item Revision", filters={"part_number": src.part_number},
                               pluck="revision")
-    doc.revision = rev.next_revision(rev.latest_revision(existing), src.revision_scheme or "alpha")
+    doc.revision = _next_label(existing, src.revision_scheme)
     doc.class_attributes = part_classes.carried_values(src)
     doc.previous_revision = src.name
     linked = set()

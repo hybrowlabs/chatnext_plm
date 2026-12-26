@@ -1755,6 +1755,61 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.first_change.get_guide": {
+   "post": {
+    "operationId": "chatnext_plm.api.first_change.get_guide",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The steps, whose turn it is, and whether practice mode is on.",
+    "tags": [
+     "api.first_change"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.first_change.set_practice_mode": {
+   "post": {
+    "operationId": "chatnext_plm.api.first_change.set_practice_mode",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "on": {}
+        },
+        "required": [
+         "on"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Let the author of a change of sample records decide on it, or stop that.",
+    "tags": [
+     "api.first_change"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.invites.get_invite_options": {
    "post": {
     "operationId": "chatnext_plm.api.invites.get_invite_options",
@@ -2338,6 +2393,43 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.planner.save_dispositions": {
+   "post": {
+    "operationId": "chatnext_plm.api.planner.save_dispositions",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "decisions": {},
+         "eco": {}
+        },
+        "required": [
+         "eco",
+         "decisions"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Set the stock disposition of several lines of one ECO: all of them, or none.",
+    "tags": [
+     "api.planner"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.planner.set_disposition": {
    "post": {
     "operationId": "chatnext_plm.api.planner.set_disposition",
@@ -2388,9 +2480,6 @@
          "part_number_series": {},
          "profile": {}
         },
-        "required": [
-         "profile"
-        ],
         "type": "object"
        }
       }
@@ -2502,6 +2591,245 @@
     "summary": "Each check: its status (pass, warning or fail), one sentence in fix, and where to do it.",
     "tags": [
      "api.readiness"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.samples.get_sample_status": {
+   "post": {
+    "operationId": "chatnext_plm.api.samples.get_sample_status",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "How many sample records there are, and how many parts of its own the company has.",
+    "tags": [
+     "api.samples"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.samples.load_sample_data": {
+   "post": {
+    "operationId": "chatnext_plm.api.samples.load_sample_data",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Add the sample records that are missing. Returns how many of each were added.",
+    "tags": [
+     "api.samples"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.samples.preview_removal": {
+   "post": {
+    "operationId": "chatnext_plm.api.samples.preview_removal",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What remove_sample_data would delete, and what it would keep and why.",
+    "tags": [
+     "api.samples"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.samples.remove_sample_data": {
+   "post": {
+    "operationId": "chatnext_plm.api.samples.remove_sample_data",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Delete the sample records that no company record uses. Returns the same as the preview.",
+    "tags": [
+     "api.samples"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.setup.close_setup": {
+   "post": {
+    "operationId": "chatnext_plm.api.setup.close_setup",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "dismiss": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Finish the setup for everyone, or dismiss it with its checklist. PLM Settings can show both again.",
+    "tags": [
+     "api.setup"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.setup.get_data_sources": {
+   "post": {
+    "operationId": "chatnext_plm.api.setup.get_data_sources",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What the site has to start with: its own parts, the samples, the ERPNext Items and the latest adoption run.",
+    "tags": [
+     "api.setup"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.setup.get_next_part_number": {
+   "post": {
+    "operationId": "chatnext_plm.api.setup.get_next_part_number",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "series": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The number the next part would get from this series, or from the one in use. Uses none up.",
+    "tags": [
+     "api.setup"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.setup.get_open_setup": {
+   "post": {
+    "operationId": "chatnext_plm.api.setup.get_open_setup",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What the administrator's page says about the setup, or None when there is nothing to say to this user.",
+    "tags": [
+     "api.setup"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.setup.get_setup": {
+   "post": {
+    "operationId": "chatnext_plm.api.setup.get_setup",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What the setup page shows: the step to open, each step's state, the checks and the profiles.",
+    "tags": [
+     "api.setup"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.setup.save_step": {
+   "post": {
+    "operationId": "chatnext_plm.api.setup.save_step",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "step": {}
+        },
+        "required": [
+         "step"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Remember the step, so that a reload or another administrator goes on from it.",
+    "tags": [
+     "api.setup"
     ]
    }
   },

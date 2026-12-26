@@ -37,6 +37,12 @@ def click(block):
 
 
 class TestNavigationOnThePages(unittest.TestCase):
+    def test_the_side_bar_has_room_for_whole_letters(self):
+        for key, page in pages().items():
+            with self.subTest(page=key):
+                bar, = named(page["blocks"][0], "Sidebar")
+                self.assertEqual(bar["classes"], ["[&_.truncate]:!leading-snug"])
+
     def test_every_page_has_the_menu_and_sign_out(self):
         for key, page in pages().items():
             with self.subTest(page=key):
@@ -50,12 +56,12 @@ class TestNavigationOnThePages(unittest.TestCase):
                 # A record's screen marks the list it belongs to, like its breadcrumb.
                 current = {k: "plm-item-revision" for k in ("parts", "part", "new-part", "edit-part",
                                                             "bom", "compare", "add-document")}
-                current.update({k: "plm-eco" for k in ("changes", "change", "new-change", "request")})
+                current.update({k: "plm-eco" for k in ("changes", "change", "new-change", "request", "first-change")})
                 current.update({k: "plm-document" for k in ("documents", "document")})
                 # A task reached from a persona's home keeps that persona marked.
                 current.update({"release": "manager", "review": "approver",
                                 "document-release": "doccontrol", "share": "doccontrol",
-                                "impact": "planner", "sync-log": "admin",
+                                "impact": "planner", "sync-log": "admin", "setup": "admin",
                                 "shared-part": "supplier"})
                 current = current.get(key, key)
                 self.assertEqual(item["componentProps"]["active"],
@@ -287,6 +293,11 @@ class TestNavigationItems(FrappeTest):
         self.assertEqual(labels, ["Approvals", "Decided", "Design"])
         self.assertEqual(self.menu(["PLM Engineer"])[0]["label"], "My work")
         self.assertEqual(self.menu(["PLM Quality Manager"])[0]["label"], "To review")
+
+    def test_who_installed_the_app_reaches_the_administrators_page(self):
+        self.assertEqual([i["route"] for i in side(self.menu(["System Manager"]))], ["/plm/admin"])
+        self.assertEqual([i["route"] for i in side(self.menu(["System Manager", "PLM Engineer"]))],
+                         ["/plm/engineer"])
 
     def test_the_header_names_the_signed_in_user(self):
         self.frappe.tables["User"] = [{"name": self.frappe.session.user, "full_name": "L. Dias"}]
