@@ -40,7 +40,8 @@ def fields(doctype):
 
 def rights(doctype):
     rows = DOCTYPES[doctype]["permissions"]
-    return {row["role"]: {right for right in RIGHTS if row.get(right)} for row in rows}
+    return {row["role"]: {right for right in RIGHTS if row.get(right)}
+            for row in rows if not row.get("permlevel")}
 
 
 def test_the_seven_record_types_exist():
@@ -99,6 +100,14 @@ def test_no_role_may_write_what_the_server_writes(doctype):
 def test_the_engineer_and_the_reader_roles_read(doctype):
     assert set(rights(doctype)) == READERS
     assert all("read" in held for held in rights(doctype).values())
+
+
+def test_the_place_of_a_checkout_is_only_for_people_who_check_out_or_manage():
+    private = {name for name, field in fields("PLM CAD Checkout").items() if field.get("permlevel")}
+    assert private == {"computer", "folder"}
+    allowed = {row["role"]: row for row in DOCTYPES["PLM CAD Checkout"]["permissions"] if row.get("permlevel")}
+    assert set(allowed) == {"PLM Engineer", "PLM Manager", "PLM Administrator", "System Manager"}
+    assert not any(row.get("write") for row in allowed.values())
 
 
 def test_only_people_who_check_in_or_manage_read_check_ins():
