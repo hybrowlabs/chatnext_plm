@@ -52,6 +52,14 @@ def undecidable_request_subject(name, title):
     return "Nobody can decide the change request: %s - %s" % (name, title)
 
 
+def unanswered_request_subject(name, title):
+    return "Reminder: approved change request needs a change order: %s - %s" % (name, title)
+
+
+def request_released_subject(name, title, eco_name):
+    return "The change for your request %s - %s is released: %s" % (name, title, eco_name)
+
+
 def decision_subject(eco_name, state):
     return "%s is now %s" % (eco_name, state)
 
