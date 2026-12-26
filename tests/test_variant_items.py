@@ -9,9 +9,11 @@ REVISION = "PLM Item Revision"
 STORED = {"name": "TEE-R", "variant_of": "TEE", "plm_item_revision": "TEE-R-A", "item_name": "Tee red",
           "description": "Red", "item_group": "Shirts", "stock_uom": "Nos", "disabled": 1,
           "plm_revision_label": "A", "plm_lifecycle_state": "Obsolete",
-          "weight_per_unit": 0.2, "weight_uom": "Kg", "brand": "Old"}
+          "weight_per_unit": 0.2, "weight_uom": "Kg", "brand": "Old",
+          "reorder_levels": [{"warehouse": "Stores", "warehouse_reorder_level": 0}]}
 COPIED = {"item_group": "Products", "disabled": 0, "description": "Tee", "weight_per_unit": 0.0,
-          "weight_uom": None, "brand": "New"}
+          "weight_uom": None, "brand": "New",
+          "reorder_levels": [{"warehouse": "Stores", "warehouse_reorder_level": 5}]}
 
 
 class Item(Row):

@@ -6,6 +6,8 @@
 from chatnext_plm.logic.eco_logic import asked_on, current_rows, waiting_since
 
 OPEN_ECO_STATES = ("Draft", "Submitted", "In Approval", "Approved")
+#: Submitted Subcontracting Orders with parts to receive. ERPNext refuses the receipt if the BOM is not active.
+OPEN_SUBCONTRACTING_STATUSES = ("Open", "Partially Received", "Material Transferred", "Partial Material Transferred")
 #: Submitted Work Orders that still have production to do. ERPNext moves a
 #: not-started order to one of the "Reserved" statuses when stock is reserved.
 IN_PROCESS = "In Process"
