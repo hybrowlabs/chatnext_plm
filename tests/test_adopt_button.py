@@ -38,7 +38,7 @@ global.frappe = {
 };
 global.open_url_post = (url, args) => out.downloads.push([url, args]);
 require(script);
-handlers.refresh({ add_custom_button: (label, fn) => { out.buttons.push(label); action = fn; } });
+handlers.refresh({ add_custom_button: (label, fn, menu) => { if (!menu) { out.buttons.push(label); action = fn; } } });
 if (action) action();
 console.log(JSON.stringify(out));
 """

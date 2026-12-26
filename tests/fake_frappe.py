@@ -19,6 +19,13 @@ import unittest
 NOW = datetime.datetime(2026, 1, 20)
 
 
+def _cint(value):
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):  # Frappe reads what is not a number as 0
+        return 0
+
+
 class Row(dict):
     __getattr__ = dict.get
 
@@ -29,7 +36,8 @@ class Row(dict):
 def _matches(row, field, wanted):
     value = row.get(field)
     if not isinstance(wanted, (list, tuple)):
-        return value == wanted
+        # A Check that a test leaves out is 0, as in the database.
+        return value == wanted or (wanted == 0 and value is None)
     op, arg = wanted
     if op == "!=":
         return value != arg
@@ -126,6 +134,7 @@ class FakeFrappe(types.ModuleType):
         self.utils.get_url = lambda path="": "https://site" + path
         self.utils.get_url_to_form = lambda doctype, name: "https://site/%s" % name
         self.utils.getdate = lambda value=None: str(value or NOW)[:10]
+        self.utils.cint = _cint
         self.utils.escape_html = html.escape
         self.utils.nowdate = lambda: str(NOW)[:10]
 
@@ -208,7 +217,7 @@ class FakeFrappe(types.ModuleType):
 
 def _fresh(name):
     return name.startswith(("chatnext_plm.api", "chatnext_plm.sync_jobs", "chatnext_plm.chatnext_plm.",
-                            "chatnext_plm.extensions", "chatnext_plm.permissions",
+                            "chatnext_plm.extensions", "chatnext_plm.samples", "chatnext_plm.permissions",
                             "chatnext_plm.root_redirect", "chatnext_plm.integration.download_log",
                             "chatnext_plm.integration.item_text",
                             "chatnext_plm.integration.cad_files",

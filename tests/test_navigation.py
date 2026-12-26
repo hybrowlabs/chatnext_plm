@@ -37,6 +37,12 @@ def click(block):
 
 
 class TestNavigationOnThePages(unittest.TestCase):
+    def test_the_side_bar_has_room_for_whole_letters(self):
+        for key, page in pages().items():
+            with self.subTest(page=key):
+                bar, = named(page["blocks"][0], "Sidebar")
+                self.assertEqual(bar["classes"], ["[&_.truncate]:!leading-snug"])
+
     def test_every_page_has_the_menu_and_sign_out(self):
         for key, page in pages().items():
             with self.subTest(page=key):
