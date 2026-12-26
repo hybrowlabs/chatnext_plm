@@ -31,7 +31,7 @@ on a half-installed site it deletes the DocTypes of the app. A new install resto
 | --- | --- |
 | **Part Number Series** | The pattern for new part numbers. The app skips a number that a part or an ERPNext Item already uses. |
 | **Stale Check-out After (days)** | When the reminder for a forgotten check-out starts. 0 turns it off. |
-| **Approval Reminder After (days)** | When the reminder for a waiting approval or change request starts. 0 turns it off. |
+| **Approval Reminder After (days)** | When the reminder for a waiting approval, change request, or part or BOM in review starts. 0 turns it off. |
 | **Sync Released Records to ERPNext** | Sends released parts and BOMs to ERPNext. |
 | **Scrap Sync Mode** | *Adjust Qty* adds the scrap to the quantities in ERPNext. A unit that must be a whole number rounds up. |
 
@@ -253,6 +253,9 @@ you get a mail.
 You cannot release a part that you created. Another PLM Manager must do it, and the page of the part
 says so. This rule does not apply to BOMs.
 
+If parts or BOMs wait in review longer than **Approval Reminder After (days)**, you get one mail a day that lists them.
+Records on a change order that is submitted or approved are not listed, because the change releases them.
+
 #### Decide a change request
 
 Open it from **Today**. Press **Approve**, or enter a reason and press **Reject**. To start the change order for
@@ -410,7 +413,7 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   on the Item names the old levels. If you release a draft revision of the part later, set the levels again
   in ERPNext.
 - A Purchase Order or a Material Request to buy an obsolete part shows a warning with the part number. The warning does
-  not stop you, because you may need a last order.
+  not stop you, because you may need a last order. A Work Order to make an obsolete part shows a warning too.
 
 ### Change orders
 

@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
+from chatnext_plm.chatnext_plm.approvals import change_awaiting_release
 from chatnext_plm.logic import eco_logic, notify
 from chatnext_plm.logic.open_work import OPEN_PLAN_STATUSES, OPEN_WORK_ORDER_STATUSES
 
@@ -540,6 +541,44 @@ def remind_waiting_requests():
 			text = subject + ". Its author cannot decide it. Give another person the PLM Manager role."
 		_send(recipients=users, subject=subject, message=linked(text, "PLM ECR", request["name"]),
 			reference_doctype="PLM ECR", reference_name=request["name"])
+
+
+def _waiting_reviews(days):
+	"""Parts and BOMs in review for longer than this, unless a change will release them."""
+	waiting = []
+	for doctype, about, target in (
+			("PLM Item Revision", "title", "item_revision_to"), ("PLM BOM", "item_revision", "bom_to")):
+		# A record in review cannot be edited, so its last change is the submission.
+		rows = frappe.get_all(doctype, filters={
+			"state": "In Review", "modified": ["<", now_datetime() - timedelta(days=days)]},
+			fields=["name", "owner", about], order_by="modified")
+		waiting += [dict(r, doctype=doctype, about=r[about]) for r in rows
+			if not change_awaiting_release(target, r["name"])]
+	return waiting
+
+
+def remind_waiting_reviews():
+	"""Daily scheduler job: one mail to each PLM Manager about the parts and BOMs they can release.
+	Nobody releases a part they created, so that is only mentioned when no other manager can."""
+	days = _reminder_days()
+	waiting = _waiting_reviews(days) if days > 0 else []
+	managers = users_by_role(["PLM Manager"])["PLM Manager"] if waiting else []
+	for manager in managers:
+		lines = []
+		for r in waiting:
+			text = "%s - %s" % (r["name"], r["about"])
+			if r["doctype"] == "PLM Item Revision" and r["owner"] == manager:
+				if len(managers) > 1:
+					continue
+				text += ". You created this part. Give another person the PLM Manager role to release it."
+			lines.append(linked(text, r["doctype"], r["name"]))
+		if lines:
+			_send(
+				about="PLM Item Revision",
+				recipients=[manager],
+				subject=notify.waiting_reviews_subject(len(lines)),
+				message="<br>".join(lines),
+			)
 
 
 def remind_stale_checkouts():

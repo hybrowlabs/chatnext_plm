@@ -134,6 +134,7 @@ scheduler_events = {
         "chatnext_plm.chatnext_plm.notifications.remind_aging_approvals",
         "chatnext_plm.chatnext_plm.notifications.remind_waiting_requests",
         "chatnext_plm.chatnext_plm.notifications.remind_due_tasks",
+        "chatnext_plm.chatnext_plm.notifications.remind_waiting_reviews",
         "chatnext_plm.chatnext_plm.notifications.remind_stale_checkouts",
         "chatnext_plm.chatnext_plm.notifications.remind_documents_to_release",
         "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.release_due_ecos",

@@ -138,6 +138,10 @@ def due_tasks_subject(count):
     return "Reminder: %d change order task%s due" % (count, " is" if count == 1 else "s are")
 
 
+def waiting_reviews_subject(count):
+    return "Reminder: %d part%s or BOM%s in review" % (count, *("" if count == 1 else "s",) * 2)
+
+
 def due_releases_subject(count):
     return "Waiting for release: %d approved change%s reached %s effective date" % (
         (count, "", "its") if count == 1 else (count, "s", "their"))
