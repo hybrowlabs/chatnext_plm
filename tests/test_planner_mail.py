@@ -45,6 +45,33 @@ class TestPlannerMail(FrappeTest):
         (mail,) = self.mail
         self.assertIn("WO-1, WO-2", mail["message"])
 
+    def plan(self, **line):
+        self.frappe.tables.update({
+            "Production Plan": [{"name": "PP-1", "status": "Submitted"}],
+            "Production Plan Sub Assembly Item": [dict({
+                "parent": "PP-1", "parenttype": "Production Plan", "production_item": "P", "bom_no": "ERP-A",
+                "qty": 5, "type_of_manufacturing": "In House"}, **line)]})
+
+    def test_planners_get_the_production_plans_too(self):
+        self.plan()
+        self.tell(self.eco({"bom_from": "BOM-A", "bom_to": "BOM-B"}))
+        self.frappe.tables["Work Order"] = []
+        self.tell(self.eco({"bom_from": "BOM-A", "bom_to": "BOM-B"}))
+        both, plans = self.mail
+        self.assertEqual(both["subject"],
+                         "ECO-1: 2 open Work Orders and 1 open Production Plans use a superseded BOM")
+        self.assertEqual(plans["subject"], "ECO-1: 1 open Production Plans use a superseded BOM")
+        for mail, orders in ((both, True), (plans, False)):
+            self.assertIn("PP-1", mail["message"])
+            self.assertIn("PLM Superseded BOM Production Plans", mail["message"])
+            self.assertEqual("PLM Superseded BOM Work Orders" in mail["message"], orders)
+
+    def test_a_plan_with_nothing_left_to_order_is_not_named(self):
+        for line in ({"ordered_qty": 5}, {"bom_no": "ERP-X"}):
+            self.plan(**line)
+            self.tell(self.eco({"bom_from": "BOM-A", "bom_to": "BOM-B"}))
+            self.assertNotIn("PP-1", self.mail[-1]["message"])
+
     def test_silent_when_no_open_work_order_is_hit(self):
         self.tell(self.eco({"bom_from": None, "bom_to": "BOM-B"}))
         self.old["state"] = "Released"
