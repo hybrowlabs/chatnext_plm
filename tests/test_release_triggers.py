@@ -124,12 +124,15 @@ class TestReleaseTriggers(FrappeTest):
 
     def test_batch_runs_items_then_sub_assemblies_then_obsoletions(self):
         ran = []
+        self.frappe.tables[REVISION].append({"name": "O-A", "state": "Obsolete"})
         jobs = self.load("sync_jobs")
         self.frappe.utils.now_datetime = lambda: None
         self.frappe.get_doc = lambda doctype, name: Row(
             as_dict=lambda: next(dict(r) for r in self.frappe.tables[BOM] if r["name"] == name))
         with mock.patch.object(jobs, "run_one", lambda doctype, name: ran.append(name)):
-            self.triggers.run_release_batch(items=["P-A"], boms=["B-TOP", "B-SUB"], obsolete=["O-A"])
+            # GONE stands for sample data removed while the job was waiting.
+            self.triggers.run_release_batch(items=["P-A", "GONE"], boms=["B-TOP", "GONE", "B-SUB"],
+                                            obsolete=["O-A"])
         self.assertEqual(ran, ["P-A", "B-SUB", "B-TOP", "O-A"])
 
     def test_retired_boms_come_last_from_the_top_down_and_lose_their_default_first(self):
