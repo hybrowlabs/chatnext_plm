@@ -219,7 +219,7 @@ class TestCustomFields(unittest.TestCase):
                if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
         self.assertIn("validate", env["doc_events"]["Item"])
         self.assertIn("on_cancel", env["doc_events"]["BOM"])
-        self.assertEqual(env["after_install"], "chatnext_plm.install.after_install")
+        self.assertEqual(env["after_install"], ["chatnext_plm.install.after_install", "chatnext_plm.cad.install.fill_settings"])
         handlers = [v for d in env["doc_events"].values() for v in d.values()]
         for target in [t for v in handlers for t in ([v] if isinstance(v, str) else v)]:
             mod, func = target.rsplit(".", 1)
