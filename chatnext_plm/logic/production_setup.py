@@ -9,6 +9,8 @@ the like stay. What PLM holds, and what ERPNext works out again, does not come f
 
 #: Child tables that PLM has no part in. ERPNext before version 16 has ``scrap_items``.
 TABLES = ("operations", "secondary_items", "scrap_items")
+#: ERPNext may refuse these, for example a disabled routing. The operations do not need them.
+OPTIONAL = ("routing", "secondary_items", "scrap_items")
 #: Settings of a line that PLM does not hold; they follow the Item.
 LINE_FIELDS = ("operation", "source_warehouse", "allow_alternative_item", "include_item_in_manufacturing",
                "sourced_by_supplier", "do_not_explode")
@@ -47,6 +49,10 @@ def carry(payload, source, per_batch=lambda operation: False):
         if source.get(table):
             kept[table] = [_row(table, row, ratio, per_batch) for row in source[table]]
     return dict(kept, **dict(payload, items=_lines(payload["items"], source.get("items") or [])))
+
+
+def without_optional(payload):
+    return {field: value for field, value in payload.items() if field not in OPTIONAL}
 
 
 def _row(table, row, ratio, per_batch):

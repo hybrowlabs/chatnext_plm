@@ -10,6 +10,9 @@ from chatnext_plm.logic import production_setup
 from chatnext_plm.logic.bom_types import key
 
 SAVEPOINT = "plm_production_setup"
+#: What make() left out.
+OPTIONAL = "routing and secondary items"
+EVERYTHING = "operations and other production settings"
 
 
 def source(item, bom):
@@ -29,25 +32,38 @@ def source(item, bom):
 
 
 def make(payload, source_name):
-    """Submit the new ERPNext BOM. Returns it, and why the settings were left out if they were.
+    """Submit the new ERPNext BOM. Returns it, and what was left out of it with the reason, or None.
 
     The settings may be out of date, for example a disabled routing. That must not keep a
-    released BOM out of ERPNext.
+    released BOM out of ERPNext, so what ERPNext refuses is left out: first the routing and the
+    secondary items, then everything.
     """
     if not source_name:
         return _submit(payload), None
     old = frappe.copy_doc(frappe.get_doc("BOM", source_name)).as_dict()
     reason = production_setup.problem(old) or _other_company(payload, old)
     if reason:
-        return _submit(payload), _(reason)
+        return _submit(payload), (EVERYTHING, reason)
+    full = production_setup.carry(payload, old, _is_per_batch)
+    doc, reason = _try(full)
+    if doc:
+        return doc, None
+    doc, second_reason = _try(production_setup.without_optional(full))
+    if doc:
+        return doc, (OPTIONAL, reason)
+    return _submit(payload), (EVERYTHING, second_reason)
+
+
+def _try(payload):
+    """(the submitted BOM, None), or undo its writes and return (None, why ERPNext refused it)."""
     messages = list(frappe.get_message_log())
     frappe.db.savepoint(SAVEPOINT)
     try:
-        return _submit(production_setup.carry(payload, old, _is_per_batch)), None
+        return _submit(payload), None
     except frappe.ValidationError as error:
         frappe.db.rollback(save_point=SAVEPOINT)  # gate: ok - rolls back to the savepoint only
         frappe.local.message_log = messages
-        return _submit(payload), frappe.utils.strip_html(str(error)) or type(error).__name__
+        return None, frappe.utils.strip_html(str(error)) or type(error).__name__
 
 
 def _other_company(payload, old):

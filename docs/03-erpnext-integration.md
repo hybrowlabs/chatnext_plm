@@ -49,7 +49,10 @@ All are read-only in the ERPNext form to prevent drift; edits go through PLM.
 5. Multi-level: a released ECO with several BOMs syncs children before parents so every sub-assembly BOM exists first.
    An ERPNext BOM keeps the sub-assembly BOM it was made with. So when a sub-assembly gets a new BOM, the sync submits ERPNext's own BOM Update Log ("Replace BOM") for each older PLM-made BOM of the same type that a submitted BOM still uses. All parents then build from the new BOM; open Work Orders keep their materials. If ERPNext refuses the replacement, the new BOM stays and `sync_status` is `Failed` with the reason.
    A BOM released before its item revision has no Item to belong to, so its sync fails; releasing the revision queues it again.
-6. Operations/routing, scrap items and alternative items are not part of a PLM BOM; complete them in ERPNext if needed.
+6. Operations, routing, quality inspection, secondary items and similar settings are not part of a PLM BOM. ERPNext keeps them:
+   - A new ERPNext BOM starts as a copy of the one it replaces (`logic/production_setup.py`). PLM writes its own fields and lines over the copy. A line takes the operation, source warehouse and similar settings from the old line of the same Item. Operation times and secondary item quantities follow the BOM quantity, except fixed times and times for a batch.
+   - If ERPNext refuses the copy, the sync leaves out the routing and the secondary items, and then all settings. It also leaves out all settings if the old BOM tracks semi-finished goods or belongs to another company. The BOM is still made. A comment on the PLM BOM and a message to its owner give the reason.
+   - ERPNext locks a submitted BOM. To add operations, make a new version of the ERPNext BOM, or cancel and amend it. The copy keeps its PLM BOM. When it is submitted as the default BOM, or its original is cancelled, `PLM BOM.erpnext_bom` moves to it. The sync then compares it with PLM and moves the BOMs above to it.
 
 Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (with `sync_error` text). A "Retry sync" button re-queues a failed object. A release made while release sync was off stays `Not Synced`; its form offers "Sync to ERPNext".
 

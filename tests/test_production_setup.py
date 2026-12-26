@@ -78,7 +78,7 @@ class TestMake(FrappeTest):
         self.frappe.local = types.SimpleNamespace()
         self.frappe.defaults = types.SimpleNamespace(get_user_default=lambda key: "C")
         self.frappe.utils.strip_html = lambda text: text
-        self.undone, self.made, self.refuse = [], [], None
+        self.undone, self.made, self.refuse, self.refused_field = [], [], None, "operations"
         self.frappe.db.savepoint = lambda name: None
         self.frappe.db.rollback = lambda save_point: self.undone.append(save_point)
         self.frappe.copy_doc = lambda doc: Row(doc, as_dict=lambda: doc)
@@ -87,7 +87,7 @@ class TestMake(FrappeTest):
 
     def new(self, values):
         def insert(**kwargs):
-            if self.refuse and values.get("operations"):
+            if self.refuse and values.get(self.refused_field):
                 raise self.frappe.ValidationError(self.refuse)
             self.made.append(values)
         return types.SimpleNamespace(insert=insert, submit=lambda: None)
@@ -97,14 +97,21 @@ class TestMake(FrappeTest):
         self.assertTrue(self.made[0]["operations"])
 
     def test_settings_erpnext_refuses_do_not_block_the_release(self):
-        self.refuse = "Routing R is disabled"
-        self.assertEqual(self.module.make(PAYLOAD, "ERP-1")[1], "Routing R is disabled")
-        self.assertEqual(self.undone, [self.module.SAVEPOINT])
+        self.refuse = "Workstation W is gone"
+        self.assertEqual(self.module.make(PAYLOAD, "ERP-1")[1], (self.module.EVERYTHING, "Workstation W is gone"))
+        self.assertEqual(self.undone, [self.module.SAVEPOINT] * 2)
         self.assertEqual(self.made, [dict(PAYLOAD, doctype="BOM")])
+
+    def test_a_disabled_routing_does_not_cost_the_operations(self):
+        self.refuse, self.refused_field = "Routing R is disabled", "routing"
+        self.assertEqual(self.module.make(PAYLOAD, "ERP-1")[1], (self.module.OPTIONAL, "Routing R is disabled"))
+        [made] = self.made
+        self.assertTrue(made["operations"])
+        self.assertNotIn("routing", made)
 
     def test_settings_of_another_company_are_left_out(self):
         self.old["company"] = "D"
-        self.assertIn("company D", self.module.make(PAYLOAD, "ERP-1")[1])
+        self.assertIn("company D", self.module.make(PAYLOAD, "ERP-1")[1][1])
         self.assertNotIn("operations", self.made[0])
 
     def test_the_source_is_the_latest_of_the_same_type_whatever_its_flags(self):

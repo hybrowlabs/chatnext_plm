@@ -211,12 +211,13 @@ def sync_bom(name):
     return _finish_bom(name, doc.name, result)
 
 
-def _tell_left_out(bom, erp_bom, setup, reason):
+def _tell_left_out(bom, erp_bom, setup, left_out):
     from chatnext_plm.chatnext_plm import notifications
 
+    what, reason = left_out
     notifications.production_settings_left_out(bom, _(
-        "{0} was made without the operations and other production settings of {1}. {2} "
-        "Add them to a new version of {0} in ERPNext.").format(erp_bom, setup, reason))
+        "{0} was made without the {1} of {2}. Reason: {3} To add them, submit a new version of {0} in ERPNext."
+    ).format(erp_bom, what, setup, reason.rstrip(".") + "."))
 
 
 def _finish_bom(name, erp_bom, result):
