@@ -13,6 +13,7 @@ from frappe import _
 
 from chatnext_plm.integration import item_files, parent_boms, production_setup
 from chatnext_plm.integration.guards import SYNC_FLAG
+from chatnext_plm.integration.variant_items import TEMPLATE_FLAG
 from chatnext_plm.logic import revision_record, variants
 from chatnext_plm.logic.bom_types import key, takes_default
 from chatnext_plm.logic import sync as plan
@@ -103,7 +104,8 @@ def sync_item_revision(name):
             item.update(result["values"])
             item.save(ignore_permissions=True)
     finally:
-        frappe.flags[SYNC_FLAG] = False
+        # A template whose save failed must not mark the variants synced after it as copies.
+        frappe.flags[SYNC_FLAG], frappe.flags[TEMPLATE_FLAG] = False, None
     frappe.db.set_value(REVISION, name, "erpnext_item", item.name, update_modified=False)
     item_files.refresh(item.name)
     _set_status(REVISION, name, "Synced")
@@ -132,7 +134,7 @@ def obsolete_item_revision(name):
             item.update(result["values"])
             item.save(ignore_permissions=True)
         finally:
-            frappe.flags[SYNC_FLAG] = False
+            frappe.flags[SYNC_FLAG], frappe.flags[TEMPLATE_FLAG] = False, None
     _set_status(REVISION, name, "Synced")
     return result
 

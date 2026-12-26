@@ -19,6 +19,8 @@ SYNC_STATUSES = ("Not Synced", "Queued", "Synced", "Failed")
 
 #: Item fields a released revision may update in place.
 UPDATABLE_ITEM_FIELDS = ("item_name", "description", "item_group")
+#: Written only if the revision has a mass.
+WEIGHT_FIELDS = ("weight_per_unit", "weight_uom")
 #: Custom fields written on the Item (read-only in the ERPNext form).
 ITEM_PLM_FIELDS = ("plm_item_revision", "plm_revision_label", "plm_lifecycle_state")
 #: Custom fields written on the BOM.
@@ -69,7 +71,7 @@ def plan_item_sync(rev, item=None):
         return {"action": "blocked", "values": {}, "errors": errors}
 
     fields = UPDATABLE_ITEM_FIELDS + ITEM_PLM_FIELDS + ("disabled",)
-    fields += tuple(f for f in ("weight_per_unit", "weight_uom") if f in wanted)
+    fields += tuple(f for f in WEIGHT_FIELDS if f in wanted)
     changes = {f: wanted[f] for f in fields if item.get(f) != wanted[f]}
     return {"action": "update" if changes else "noop", "values": changes, "errors": []}
 
