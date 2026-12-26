@@ -17,6 +17,16 @@ def rows(sent):
             for entry, key in zip(sent, keys, strict=True)]
 
 
+def outdated_drawings(names):
+    """File names of the drawings, among these CAD files, that are older than their model."""
+    drawings = [file for file in _all(FILE, "name", names, ["name", "file_name", "cad_type", "document"])
+                if file.cad_type == "Drawing"]
+    documents = _by_name(_readable(DOCUMENT, [file.document for file in drawings], ["version"]))
+    drawings = [file for file in drawings if file.document in documents]
+    old = _outdated(drawings, documents)
+    return sorted(file.file_name for file in drawings if file.name in old)
+
+
 def _key(name):
     """A name PLM would refuse is a name PLM does not know."""
     try:

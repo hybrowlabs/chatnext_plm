@@ -27,14 +27,40 @@ def problem(file, user, place):
     if not file["held_by"]:
         return None
     if file["held_by"] != user:
-        if file["computer"]:
-            return Problem(_("{0} is checked out by {1} on {2}."), name, file["holder"], file["computer"])
-        return Problem(_("{0} is checked out by {1}."), name, file["holder"])
+        return _held_by_another(file)
     # A lock taken in the browser has no place yet.
     if file["computer"] and not _same_place(file, place):
         return Problem(_("You checked out {0} on {1}, in {2}. Check it in there, or undo that check-out."),
                        name, file["computer"], file["folder"])
     return None
+
+
+def check_in_problem(file, user, base_version):
+    """Return the Problem that keeps this user from saving a version, or None.
+
+    Chatnext PLM lets a manager check in for the holder. From a CAD file that would replace
+    the work of the holder unseen, so here only the holder may.
+    """
+    name = file["file_name"]
+    if file["state"] == "Released":
+        return Problem(_("{0} is Released. Revise it first."), name)
+    if file["state"] != "Draft":
+        return Problem(_("{0} is {1} and cannot be checked in."), name, file["state"])
+    if not file["held_by"]:
+        return Problem(_("{0} is not checked out. Check it out first."), name)
+    if file["held_by"] != user:
+        return _held_by_another(file)
+    if file["version"] != base_version:
+        return Problem(_("{0} is based on version {1}, but PLM has version {2}. Get the latest version first."),
+                       name, base_version, file["version"])
+    return None
+
+
+def _held_by_another(file):
+    if file["computer"]:
+        return Problem(_("{0} is checked out by {1} on {2}."),
+                       file["file_name"], file["holder"], file["computer"])
+    return Problem(_("{0} is checked out by {1}."), file["file_name"], file["holder"])
 
 
 def _same_place(one, other):

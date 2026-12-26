@@ -6,6 +6,8 @@ It proves the order and the conditions of the calls. `chatnext_plm/cad/test_cad_
 """
 
 import copy
+import hashlib
+import json
 import types
 
 import pytest
@@ -13,7 +15,8 @@ import pytest
 from tests.cad.stand_in import Row, StandIn, load
 
 ME, ASHA = "me@example.com", "asha@example.com"
-UNIQUE = {"PLM CAD File": "file_key", "PLM CAD Checkout": "document"}
+UNIQUE = {"PLM CAD File": "file_key", "PLM CAD Checkout": "document",
+          "PLM CAD Check-in": "request_id"}
 
 
 class ValidationError(Exception):
@@ -44,22 +47,44 @@ class Site(StandIn):
         frappe.delete_doc = lambda doctype, name, **kwargs: self.table(doctype).pop(name, None)
         frappe.db = types.SimpleNamespace(
             get_value=self._get_value, exists=lambda doctype, name: name in self.table(doctype),
-            delete=self._delete, savepoint=self._savepoint, rollback=self._rollback)
+            set_value=self._set_value, delete=self._delete, savepoint=self._savepoint,
+            rollback=self._rollback)
+        frappe.QueryDeadlockError = type("QueryDeadlockError", (Exception,), {})
+        frappe.QueryTimeoutError = type("QueryTimeoutError", (Exception,), {})
+        frappe.parse_json = lambda value: json.loads(value) if isinstance(value, str) else value
+        frappe.as_json = json.dumps
+        frappe.log_error = lambda title: self.errors.append(title)
+        frappe.enqueue = lambda method, **kwargs: self.jobs.append({"method": method, **kwargs})
+        self.jobs, self.errors, self.locked = [], [], []
+        self.schemas = {}  # part class -> its attributes
         self.hidden = set()
         self.http = {}
         utils = types.ModuleType("frappe.utils")
         utils.now_datetime = lambda: "2026-12-26 10:00:00"
         guard = types.ModuleType("chatnext_plm.api.guard")
         guard.json_list = self._json_list
+        guard.json_object = lambda value: json.loads(value) if isinstance(value, str) else value
         guard.require_names = lambda *names: None
         guard.require_roles = self._require_roles
-        self.module.update({"frappe.utils": utils, "chatnext_plm.api.guard": guard})
+        classes = types.ModuleType("chatnext_plm.chatnext_plm.part_classes")
+        classes.schema_of = lambda name: self.schemas.get(name, [])
+        self.module.update({"frappe.utils": utils, "chatnext_plm.api.guard": guard, classes.__name__: classes})
         self.roles = {ME: ["PLM Engineer"], ASHA: ["PLM Engineer"]}
         for user, name in ((ME, "Mia Engineer"), (ASHA, "Asha Rao")):
             self.add("User", name=user, full_name=name, enabled=1)
 
     def table(self, doctype):
         return self.tables.setdefault(doctype, {})
+
+    def add_elsewhere(self, doctype, **values):
+        """Store a record in another request. Undoing this request keeps it."""
+        row = self.add(doctype, **values)
+        for tables in self.savepoints.values():
+            tables.setdefault(doctype, {})[row.name] = copy.deepcopy(row)
+
+    def stored(self):
+        """A copy of every record, to compare with later."""
+        return copy.deepcopy({doctype: rows for doctype, rows in self.tables.items() if rows})
 
     def add(self, doctype, **values):
         """Store a record without any rule."""
@@ -91,13 +116,15 @@ class Site(StandIn):
         return keep
 
     def _has_permission(self, doctype, ptype="read", doc=None, user=None):
+        if doctype == "PLM CAD Check-in":
+            return doc.owner == (user or self.frappe.session.user)
         return doc.document not in self.hidden
 
     def _get_doc(self, doctype, name=None, for_update=False):
         if isinstance(doctype, dict):
             return Record(self, doctype)
         if for_update:
-            self.locked = (doctype, name)
+            self.locked.append((doctype, name))
         return Record(self, copy.deepcopy(self.table(doctype)[name]))
 
     def _get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None, limit=None):
@@ -110,6 +137,15 @@ class Site(StandIn):
         if row is None or as_dict:
             return row and Row(row)
         return row.get(fields)
+
+    def _set_value(self, doctype, name, values):
+        self.table(doctype)[name].update(values)
+
+    def upload(self, content, name="upload.sldprt", size=None):
+        """A private file as the add-in uploads it. Return its address and its hash."""
+        url = f"/private/files/{len(self.table('File'))}-{name}"
+        self.add("File", file_url=url, file_size=size or len(content), content=content)
+        return {"file_url": url, "sha256": hashlib.sha256(content.encode()).hexdigest()}
 
     def _delete(self, doctype, filters):
         self.tables[doctype] = {name: row for name, row in self.table(doctype).items()
@@ -132,6 +168,12 @@ class Record(Row):
         super().__init__(copy.deepcopy(dict(values)))
         object.__setattr__(self, "site", site)
 
+    def set(self, field, value):
+        self[field] = value
+
+    def as_dict(self):
+        return Row(copy.deepcopy(dict(self)))
+
     def __deepcopy__(self, memo):
         return Row(copy.deepcopy(dict(self)))
 
@@ -148,6 +190,7 @@ class Record(Row):
         if unique and self.get(unique) and any(row[unique] == self[unique] for row in table.values()):
             self.site._throw("must be unique", UniqueValidationError)
         self.setdefault("creation", "2026-12-26 10:05:00")
+        self.setdefault("owner", self.site.frappe.session.user)
         self.name = set_name or f"{self.doctype}-{len(table) + 1}"
         if self.doctype == "PLM Item Revision":
             self.part_number, self.revision, self.state = f"PN-{len(table) + 1}", "A", "Draft"
@@ -167,12 +210,28 @@ class Record(Row):
         self.checked_out_by = self.checked_out_on = None
         self._store()
 
+    def check_in(self, file_url, comment=None):
+        user = self.site.frappe.session.user
+        # As in Chatnext PLM, a manager may check in for someone else.
+        self._lifecycle(self.checked_out_by != user and "PLM Manager" not in self.site.roles[user],
+                        "Only the holder can check in")
+        content = self.site._get_value("File", {"file_url": file_url}, "content")
+        self._lifecycle(content is None, "Attach a file that you uploaded or can open.")
+        self.version = (self.version or 0) + 1
+        self.setdefault("versions", []).append(ChildRow(
+            version=self.version, file=file_url, comment=comment,
+            sha256=hashlib.sha256(content.encode()).hexdigest()))
+        self.checked_out_by = self.checked_out_on = None
+        self._store()
+        self.site.add("PLM Document Version", parent=self.name, **self.versions[-1])
+        return self.version
+
     def _lifecycle(self, wrong, message):
         if wrong:
             self.site._throw(message)
 
     def _store(self):
-        for table in ("configurations", "documents"):
+        for table in ("configurations", "documents", "versions"):
             if table in self:
                 self[table] = [ChildRow(row) for row in self[table]]
         self.site.table(self.doctype)[self.name] = Row(copy.deepcopy(dict(self)))
@@ -201,7 +260,8 @@ def open_site(monkeypatch, *names):
     app = "chatnext_plm.cad"
     own = [f"{app}.{name}" for name in (
         "refusal", "integration.checkout", "integration.registration", "integration.status",
-        "integration.checkin_request", "api.connector", "sign_in")]
+        "integration.checkin_request", "integration.part_properties", "integration.links",
+        "integration.checkin", "integration.checkin_queue", "integration.plan", "api.connector", "sign_in")]
     site, *modules = load(monkeypatch, *own)
     by_name = dict(zip(own, modules, strict=True))
     site.on_document_update = by_name[f"{app}.integration.checkout"].forget_ended

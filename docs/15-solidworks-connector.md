@@ -26,8 +26,25 @@ All are in `chatnext_plm.cad.api.connector`. [openapi.json](openapi.json) lists 
 | `register_files` | gives new files a part number, a PLM Document and a check-out. All files, or none. |
 | `check_out`, `undo_check_out` | work on each file alone, so one refusal does not stop the others. |
 | `request_checkin` | asks the person who has a file to check it in, once per person and check-out. |
+| `plan_checkin` | says what a check-in would do with each file, what stands in its way, and which properties the file must get. Writes nothing. |
+| `commit_checkin` | queues one check-in of files that are already uploaded as private files. |
+| `get_checkin` | gives the status, the new versions and the warnings of a check-in, to the person who sent it. |
 
 - **One lock:** the check-out is the one of the PLM Document, so the browser and SolidWorks respect each other. PLM CAD
   Checkout only adds the computer and folder.
 - **Refusals:** a refused call has the reason as plain text in `refusal`, and the add-in shows it unchanged.
 - **Hidden files:** a file whose document a user may not read answers `readable: false`, and nothing else about it.
+
+## Check-in
+
+A check-in is one PLM CAD Check-in record and one background job.
+
+- **All or nothing:** new versions, links and part properties are stored together. After any refusal or error nothing has
+  changed, every file is still checked out, and `error` says why.
+- **Safe to repeat:** the add-in chooses a request id. The same id again returns the first check-in, also after a lost
+  connection.
+- **Checked first:** each file must be checked out by the sender, start from the latest version, and arrive undamaged
+  (SHA-256). A component that is not in PLM stops the check-in; it is never left out silently.
+- **Links** are kept for each version: which version of an assembly or drawing uses which version of another file.
+- **Properties** follow the map in PLM CAD Settings. PLM owns the part number and the revision, so a different value in the
+  file gives a warning. A property that is empty leaves PLM as it is. A released part is never changed.

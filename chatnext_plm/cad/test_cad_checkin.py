@@ -1,0 +1,175 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""Runs on a site: bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_checkin"""
+
+import hashlib
+import uuid
+from unittest.mock import patch
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from chatnext_plm.cad.api import connector
+from chatnext_plm.cad.integration import checkin_queue, links
+from chatnext_plm.cad.test_cad_connector import HERE, allow_new_parts, part
+from chatnext_plm.cad.test_cad_permissions import user_with
+
+DOCUMENT, REVISION, REFERENCE = "PLM Document", "PLM Item Revision", "PLM CAD Reference"
+LOCK, CHECKIN = "PLM CAD Checkout", "PLM CAD Check-in"
+
+
+def upload(answer, content):
+    # Frappe stores equal content once, under the first name. Other tests must not lend their name.
+    content = answer["file_name"].encode() + b" " + content
+    file = frappe.get_doc({
+        "doctype": "File", "file_name": f"{frappe.generate_hash()}-{answer['file_name']}", "is_private": 1,
+        "attached_to_doctype": DOCUMENT, "attached_to_name": answer["document"], "content": content}).insert()
+    return {"file_url": file.file_url, "sha256": hashlib.sha256(content).hexdigest()}
+
+
+def entry(answer, content=b"one", base_version=0, **changed):
+    return {"cad_file": answer["cad_file"], "file_name": answer["file_name"], "base_version": base_version,
+            **upload(answer, content), **changed}
+
+
+def use(answer, **changed):
+    return {"cad_file": answer["cad_file"], "configuration": "Default", "qty": 1, "kind": "Component", **changed}
+
+
+def manifest(*files):
+    return {"schema": 1, "comment": "Longer plate", "files": list(files)}
+
+
+class TestCheckin(IntegrationTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        frappe.set_user("Administrator")
+        allow_new_parts()
+        cls.mia, cls.asha = user_with("PLM Engineer", "mia"), user_with("PLM Engineer", "asha")
+
+    def setUp(self):
+        self.prefix = frappe.generate_hash(length=6)
+        frappe.set_user(self.mia)
+
+    def tearDown(self):
+        frappe.set_user("Administrator")
+
+    def add(self, *names):
+        return connector.register_files([part(f"{self.prefix}-{name}") for name in names], **HERE)["files"]
+
+    def send(self, *files, request_id=None):
+        """Queue a check-in and run its job here, as a worker would."""
+        queued = connector.commit_checkin(request_id or str(uuid.uuid4()), manifest(*files))
+        self.assertEqual(queued["status"], "Queued")
+        checkin_queue.run(queued["name"])
+        return connector.get_checkin(queued["name"])
+
+    def version(self, answer):
+        return frappe.db.get_value(DOCUMENT, answer["document"], "version") or 0
+
+    def test_an_assembly_and_its_part_are_stored_with_their_link(self):
+        frame, plate = self.add("Frame.sldasm", "Plate.sldprt")
+        sent = entry(frame, children=[use(plate)]), entry(plate, b"plate")
+        done = self.send(*sent)
+        self.assertEqual((done["status"], done["error"]), ("Done", None))
+        self.assertEqual(done["versions"], {frame["cad_file"]: 1, plate["cad_file"]: 1})
+        link = frappe.get_all(REFERENCE, {"parent_file": frame["cad_file"]},
+                              ["child_file", "child_version", "parent_version", "kind", "configuration"])
+        self.assertEqual(link, [{"child_file": plate["cad_file"], "child_version": 1, "parent_version": 1,
+                                 "kind": "Component", "configuration": "Default"}])
+        self.assertFalse(frappe.db.exists(LOCK, {"document": plate["document"]}))
+        row = frappe.get_doc(DOCUMENT, plate["document"]).versions[-1]
+        self.assertEqual((row.sha256, row.comment, row.checked_in_by),
+                         (sent[1]["sha256"], "Longer plate", self.mia))
+
+    def test_nothing_is_stored_when_the_last_file_fails(self):
+        frame, plate = self.add("Frame.sldasm", "Plate.sldprt")
+        sent = (entry(frame, children=[use(plate)]), entry(plate, properties={"Description": "New title"}))
+        title = frappe.db.get_value(REVISION, plate["configurations"][0]["item_revision"], "title")
+        with patch.object(links, "write", side_effect=RuntimeError("stopped")):
+            failed = self.send(*sent)
+        self.assertEqual((failed["status"], failed["versions"]), ("Failed", {}))
+        self.assertNotIn("stopped", failed["error"])
+        self.assertEqual((self.version(frame), self.version(plate)), (0, 0))
+        self.assertFalse(frappe.db.exists(REFERENCE, {"parent_file": frame["cad_file"]}))
+        self.assertEqual(
+            frappe.db.get_value(REVISION, plate["configurations"][0]["item_revision"], "title"), title)
+        self.assertEqual(frappe.db.get_value(DOCUMENT, plate["document"], "checked_out_by"), self.mia)
+        self.assertEqual(self.send(*sent)["status"], "Done")
+
+    def test_a_damaged_upload_is_refused_with_every_other_file(self):
+        first, second = self.add("A.sldprt", "B.sldprt")
+        failed = self.send(entry(first), entry(second, sha256="a" * 64))
+        self.assertEqual(failed["status"], "Failed")
+        self.assertIn("was damaged during upload", failed["error"])
+        self.assertEqual((self.version(first), self.version(second)), (0, 0))
+
+    def test_the_same_request_is_stored_once(self):
+        (plate,) = self.add("A.sldprt")
+        request_id, sent = str(uuid.uuid4()), entry(plate)
+        done = self.send(sent, request_id=request_id)
+        self.assertEqual(connector.commit_checkin(request_id.upper(), manifest(sent)), done)
+        checkin_queue.run(done["name"])
+        self.assertEqual(self.version(plate), 1)
+        self.assertEqual(frappe.db.count(CHECKIN, {"request_id": request_id}), 1)
+
+    def test_a_kept_file_stays_with_the_same_person_and_computer(self):
+        (plate,) = self.add("A.sldprt")
+        self.assertEqual(self.send(entry(plate, keep_checked_out=True))["status"], "Done")
+        lock = frappe.get_all(LOCK, {"document": plate["document"]}, ["user", "computer", "folder"])
+        self.assertEqual(lock, [{"user": self.mia, **HERE}])
+        self.assertEqual(self.send(entry(plate, b"two", base_version=1))["versions"], {plate["cad_file"]: 2})
+
+    def test_an_old_copy_and_a_lost_lock_are_refused(self):
+        (plate,) = self.add("A.sldprt")
+        self.send(entry(plate, keep_checked_out=True))
+        self.assertEqual(self.send(entry(plate, b"old", base_version=0))["status"], "Failed")
+        frappe.set_user(self.asha)
+        self.assertEqual(self.send(entry(plate, b"hers", base_version=1))["status"], "Failed")
+        self.assertEqual(self.version(plate), 1)
+
+    def test_a_path_without_an_upload_is_refused(self):
+        (plate,) = self.add("A.sldprt")
+        failed = self.send(entry(plate, file_url="/private/files/never-sent.sldprt"))
+        self.assertEqual((failed["status"], self.version(plate)), ("Failed", 0))
+
+    def test_properties_fill_the_part_and_name_a_wrong_number(self):
+        (plate,) = self.add("A.sldprt")
+        done = self.send(entry(plate, properties={
+            "Description": "Base plate", "Weight": "1250 g", "PartNo": "WRONG", "Revision": "A"}))
+        revision = frappe.get_doc(REVISION, plate["configurations"][0]["item_revision"])
+        self.assertEqual((revision.title, revision.mass_kg), ("Base plate", 1.25))
+        (warning,) = done["warnings"]
+        self.assertIn("WRONG", warning)
+        self.assertIn(revision.part_number, warning)
+
+    def test_a_plan_writes_nothing_and_says_what_happens(self):
+        (plate,) = self.add("A.sldprt")
+        new = f"{self.prefix}-New.sldasm"
+        before = [frappe.db.count(doctype) for doctype in (DOCUMENT, REVISION, CHECKIN, REFERENCE, LOCK)]
+        known, unknown = connector.plan_checkin({"files": [
+            {"file_name": plate["file_name"], "sha256": "b" * 64, "base_version": 0},
+            {"file_name": new, "sha256": "c" * 64, "children": [{"file_name": plate["file_name"]}]}]})["files"]
+        self.assertEqual((known["action"], unknown["action"]), ("check_in", "register"))
+        self.assertEqual(known["properties"]["PartNo"], plate["configurations"][0]["part_number"])
+        self.assertEqual(
+            [frappe.db.count(doctype) for doctype in (DOCUMENT, REVISION, CHECKIN, REFERENCE, LOCK)], before)
+
+    def test_another_engineer_cannot_read_or_reuse_a_check_in(self):
+        (plate,) = self.add("A.sldprt")
+        request_id, sent = str(uuid.uuid4()), entry(plate)
+        done = self.send(sent, request_id=request_id)
+        frappe.set_user(self.asha)
+        with self.assertRaises(frappe.ValidationError):
+            connector.get_checkin(done["name"])
+        with self.assertRaises(frappe.ValidationError):
+            connector.commit_checkin(request_id, manifest(sent))
+
+    def test_a_viewer_is_refused(self):
+        frappe.set_user("Administrator")
+        frappe.set_user(user_with("PLM Viewer"))
+        for call in (lambda: connector.plan_checkin({"files": []}), lambda: connector.get_checkin("X"),
+                     lambda: connector.commit_checkin(str(uuid.uuid4()), manifest())):
+            with self.assertRaises(frappe.PermissionError):
+                call()

@@ -36,10 +36,7 @@ def take(cad, where):
     refuse_library_part(cad)
     document = _locked_document(cad)
     user, holder = frappe.session.user, document.checked_out_by
-    stored = frappe.db.get_value(
-        LOCK, {"document": document.name}, ["user", "computer", "folder"], as_dict=True)
-    if not stored or stored.user != holder:
-        stored = {}  # taken in the browser, where no place is known
+    stored = stored_place(document.name, holder)
     problem = locks.problem({
         "file_name": cad.file_name, "is_library": cad.is_library, "state": document.state, "held_by": holder,
         "holder": person(holder), "computer": stored.get("computer"), "folder": stored.get("folder"),
@@ -48,10 +45,23 @@ def take(cad, where):
     if not holder:
         document.check_out()
     if not stored:
-        lock = frappe.get_doc({"doctype": LOCK, "document": document.name, "user": user,
-                               "checked_out_on": now_datetime(), **where})
-        lock.insert(ignore_permissions=True)  # no role writes locks
+        remember(document.name, where)
     return {"document": document.name, "version": document.version or 0}
+
+
+def stored_place(document, holder):
+    """Where the holder has the file. Empty after a check-out in the browser."""
+    stored = frappe.db.get_value(LOCK, {"document": document}, ["user", "computer", "folder"], as_dict=True)
+    if not stored or stored.user != holder:
+        return {}
+    return {"computer": stored.computer, "folder": stored.folder}
+
+
+def remember(document, where):
+    """Store the place of a check-out that the caller has just taken."""
+    lock = frappe.get_doc({"doctype": LOCK, "document": document, "user": frappe.session.user,
+                           "checked_out_on": now_datetime(), **where})
+    lock.insert(ignore_permissions=True)  # no role writes locks
 
 
 def undo(cad):

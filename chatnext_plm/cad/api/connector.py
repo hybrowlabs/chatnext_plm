@@ -5,11 +5,19 @@
 from functools import wraps
 
 import frappe
-from chatnext_plm.api.guard import json_list, require_names, require_roles
+from chatnext_plm.api.guard import json_list, json_object, require_names, require_roles
 
-from chatnext_plm.cad.integration import checkin_request, checkout, registration
+from chatnext_plm.cad.integration import (
+    checkin_queue,
+    checkin_request,
+    checkout,
+    part_properties,
+    plan,
+    registration,
+)
 from chatnext_plm.cad.integration import status as file_status
 from chatnext_plm.cad.logic import addin, plain_text, status
+from chatnext_plm.cad.logic import plan as plan_rules
 from chatnext_plm.cad.refusal import refuse
 
 
@@ -45,9 +53,7 @@ def get_session(addin_version=None):
             "library_folders": [line.strip() for line in (settings.library_folders or "").splitlines()
                                 if line.strip()],
         },
-        "property_map": [
-            {field: row.get(field) for field in ("property_name", "target", "direction", "applies_to")}
-            for row in settings.property_map],
+        "property_map": part_properties.mapping(),
     }
 
 
@@ -85,6 +91,29 @@ def request_checkin(cad_file, message=None):
     """Ask the holder to check the file in. `sent` is False when this user has asked already."""
     require_names(cad_file)
     return {"sent": checkin_request.ask(checkout.readable_file(cad_file), message)}
+
+
+@frappe.whitelist(methods=["POST"])
+@for_the_add_in
+def plan_checkin(manifest_json):
+    """What a check-in would do with each file, and what stands in its way. Writes nothing."""
+    files = json_list(json_object(manifest_json).get("files"), dict)
+    refuse(plan_rules.problems(files), frappe._("Cannot check in"))
+    return {"files": plan.files(files)}
+
+
+@frappe.whitelist(methods=["POST"])
+@for_the_add_in
+def commit_checkin(request_id, manifest_json):
+    """Queue one check-in of uploaded files. Sending the same request again returns the first one."""
+    return checkin_queue.add(request_id, json_object(manifest_json))
+
+
+@frappe.whitelist(methods=["GET"])
+@for_the_add_in
+def get_checkin(name):
+    require_names(name)
+    return checkin_queue.answer(name)
 
 
 def _files(sent):
