@@ -70,6 +70,22 @@ class TestDriftJob(FrappeTest):
         self.assertEqual(self.status(), "Failed")
         self.assertIn("item_group", self.logs[0]["message"])
 
+    def test_the_weight_is_compared_if_the_part_has_a_mass(self):
+        rev, item = self.frappe.tables[REVISION][0], self.frappe.tables["Item"][0]
+        item.update(weight_per_unit=1.5, weight_uom="Kg")
+        for mass in (None, 0, 1.5):  # without a mass the sync leaves the weight as it is
+            rev["mass_kg"] = mass
+            self.jobs.daily_drift_check()
+            self.assertEqual((self.status(), self.logs), ("Synced", []), mass)
+        for field, value in (("weight_per_unit", 1500), ("weight_uom", "Gram"), ("weight_per_unit", 0)):
+            saved, item[field] = item[field], value
+            rev["sync_status"] = "Synced"
+            self.logs.clear()
+            self.jobs.daily_drift_check()
+            self.assertEqual(self.status(), "Failed")
+            self.assertIn(field, self.logs[0]["message"])
+            item[field] = saved
+
     def test_a_missing_item_is_flagged(self):
         self.frappe.tables["Item"] = []
         self.jobs.daily_drift_check()
