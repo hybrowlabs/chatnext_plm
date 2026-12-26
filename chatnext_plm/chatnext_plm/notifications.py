@@ -83,6 +83,51 @@ def tell_holder(document, title, holder):
 		reference_doctype="PLM Document", reference_name=document)
 
 
+def _replaced_documents(document):
+	"""The documents that this one replaces, directly or through others."""
+	found, current = [], document
+	while current := frappe.db.get_value("PLM Document", current, "supersedes"):
+		if current in (document, *found):
+			break
+		found.append(current)
+	return found
+
+
+def tell_document_replaced(document):
+	"""A document that replaces others was released: tell the owners of the parts that still link an earlier one.
+
+	A part is left out when one of its revisions already links the new document.
+	"""
+	def users_of(documents):
+		linking = frappe.get_all("PLM Document Link", pluck="parent",
+			filters={"parenttype": "PLM Item Revision", "document": ["in", documents or [""]]})
+		return frappe.get_all("PLM Item Revision", order_by="name", fields=["name", "part_number", "title", "state", "owner"],
+			filters={"name": ["in", linking or [""]], "state": ["in", ["Draft", "In Review", "Released"]]})
+
+	done = {r["part_number"] for r in users_of([document])}
+	mails = {}
+	for revision in users_of(_replaced_documents(document)):
+		if revision["part_number"] in done:
+			continue
+		owner = revision["owner"]
+		recipients = user_or_managers(owner)
+		if recipients == [owner] and not frappe.has_permission("PLM Item Revision", "read", doc=revision["name"], user=owner):
+			recipients = users_by_role(["PLM Manager"])["PLM Manager"]
+		text = "%s (%s)" % (revision["title"], revision["state"])
+		for user in recipients:
+			mails.setdefault(user, []).append(linked(text, "PLM Item Revision", revision["name"]))
+	for user, lines in mails.items():
+		_send(
+			recipients=[user],
+			subject=notify.document_replaced_subject(document, len(lines)),
+			message="%s<br>%s<br>%s" % (
+				linked("The new document:", "PLM Document", document), "<br>".join(lines),
+				"A new revision of a released part links the new document by itself. In a draft, link it yourself."),
+			reference_doctype="PLM Document",
+			reference_name=document,
+		)
+
+
 def tell_sharer(share, supplier):
 	"""Tell whoever shared a part that the supplier has confirmed it."""
 	row = frappe.db.get_value("PLM Supplier Share", share, ["owner", "item_revision"], as_dict=True)

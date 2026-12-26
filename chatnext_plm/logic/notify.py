@@ -151,6 +151,11 @@ def due_releases_subject(count):
         (count, "", "its") if count == 1 else (count, "s", "their"))
 
 
+def document_replaced_subject(name, count):
+    return "%s replaces a document that %d part revision%s still use%s" % (
+        name, count, *(("", "s") if count == 1 else ("s", "")))
+
+
 def check_out_ended_subject(name, title, by):
     return "Check-out ended: %s - %s was released from your check-out by %s" % (name, title, by)
 
