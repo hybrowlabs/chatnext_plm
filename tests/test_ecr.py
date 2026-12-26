@@ -85,6 +85,16 @@ class TestChangeRequest(FrappeTest):
         doc.validate()
         self.assertEqual(doc.linked_eco, "ECO-1")
 
+    def test_only_a_request_with_a_change_order_must_wait_for_its_cancellation(self):
+        doc = self.saved(state="Approved")
+        doc.state = "Cancelled"
+        doc.validate()
+        doc = self.saved(state="Approved", linked_eco="ECO-1")
+        doc.validate()
+        doc.state = "Cancelled"
+        with self.assertRaisesRegex(self.frappe.ValidationError, "ECO-1"):
+            doc.validate()
+
     def test_what_was_reviewed_cannot_be_changed(self):
         for state in ("Submitted", "Approved", "Rejected", "Cancelled"):
             doc = self.saved(state=state)
