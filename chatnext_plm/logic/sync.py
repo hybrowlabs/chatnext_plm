@@ -12,7 +12,7 @@ makes the sync idempotent and testable without a site (docs/03 sections 3, 4).
 import math
 
 from chatnext_plm.logic.bom_types import takes_default
-from chatnext_plm.logic.bom import BOMCycleError
+from chatnext_plm.logic.bom import BOMCycleError, is_item
 from chatnext_plm.logic.numbers import quantity
 
 SYNC_STATUSES = ("Not Synced", "Queued", "Synced", "Failed")
@@ -98,7 +98,7 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
                   conversion=None):
     """Plan the ERPNext BOM created for a Released PLM BOM.
 
-    ``resolve_item(component)`` returns an Item code or ``None``. If a BOM is
+    ``resolve_item(component, component_type)`` returns an Item code or ``None``. If a BOM is
     already linked (``existing_bom``) the plan is ``noop`` so retries are safe.
     Only a Manufacturing BOM becomes the default. ``previous_bom`` is the BOM of the
     same type that this one replaces. The previous PLM-created BOM is deactivated unless open Work Orders use it,
@@ -122,7 +122,7 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
     ordered = sorted(plm_bom.get("lines") or [],
                      key=lambda l: (not l.get("sequence"), l.get("sequence") or 0))
     for i, line in enumerate(ordered, 1):
-        code = resolve_item(line["component"])
+        code = resolve_item(line["component"], line.get("component_type"))
         if not code:
             unresolved.append(line["component"])
             continue
@@ -174,14 +174,16 @@ def sync_order(boms):
 
     ``boms`` is a list of dicts with ``name``, ``item_revision`` and ``lines``
     (each with ``component`` = item revision name). Components without a BOM in
-    the list are ignored. Raises ``BOMCycleError`` on a loop.
+    the list are ignored, and so are lines that name an ERPNext Item.
+    Raises ``BOMCycleError`` on a loop.
     """
+    parts = {b["name"]: {l["component"] for l in b.get("lines") or [] if not is_item(l)} for b in boms}
     by_rev = {b["item_revision"]: b["name"] for b in boms}
-    deps = {b["name"]: sorted({by_rev[l["component"]] for l in b.get("lines") or []
-                               if l["component"] in by_rev and by_rev[l["component"]] != b["name"]})
+    deps = {b["name"]: sorted({by_rev[part] for part in parts[b["name"]]
+                               if part in by_rev and by_rev[part] != b["name"]})
             for b in boms}
     for b in boms:
-        if any(l["component"] == b["item_revision"] for l in b.get("lines") or []):
+        if b["item_revision"] in parts[b["name"]]:
             raise BOMCycleError([b["item_revision"], b["item_revision"]])
     order, state = [], {}
 

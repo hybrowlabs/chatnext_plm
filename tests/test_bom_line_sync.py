@@ -17,7 +17,7 @@ DOCTYPES = APP / "chatnext_plm" / "doctype"
 
 def plan(lines, **kwargs):
     result = sync.plan_bom_sync({"state": "Released", "name": "B", "lines": lines},
-                                lambda c: c, "P", **kwargs)
+                                lambda name, kind: name, "P", **kwargs)
     return result["payload"]["items"]
 
 

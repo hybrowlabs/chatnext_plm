@@ -27,7 +27,8 @@ def structure_below(roots, states, extra=None, every_type=False):
 		seen |= level
 		structure.update(_own_lines(level - set(structure), states, every_type))
 		# A new line may still lack its component: Frappe checks mandatory fields after validate.
-		level = {l["component"] for revision in level for l in structure.get(revision, ()) if l["component"]} - seen
+		level = {l["component"] for revision in level for l in structure.get(revision, ())
+			if l["component"] and not bom_logic.is_item(l)} - seen
 	return structure
 
 
@@ -57,17 +58,25 @@ def _own_lines(revisions, states, every_type):
 	return found
 
 
-def structure_above(target, states):
+def item_node(item):
+	"""How ``structure_above`` names an ERPNext Item, to tell it from a revision of the same name."""
+	return ("Item", item)
+
+
+def structure_above(target, states, item=False):
 	"""Return {item_revision: [{component, component_type}]} for every BOM in ``states`` that
 	contains ``target``, directly or not. Lines that do not lead to it are left out.
+
+	``target`` is a revision, or with ``item`` an ERPNext Item, which is then ``item_node(target)``
+	in the result.
 	"""
-	structure, seen, level = {}, set(), {target}
+	structure, seen, level = {}, set() if item else {target}, {target}
 	while level:
-		seen |= level
 		lines = frappe.get_all(
 			"PLM BOM Line",
 			filters={"parenttype": "PLM BOM", "component": ["in", sorted(level)]},
 			fields=["parent", "component", "component_type"])
+		lines = [l for l in lines if bom_logic.is_item(l) == item]
 		names = sorted({l.parent for l in lines})
 		revisions = {b.name: b.item_revision for b in names and frappe.get_all(
 			"PLM BOM", filters={"name": ["in", names], "state": ["in", list(states)]},
@@ -75,8 +84,11 @@ def structure_above(target, states):
 		for l in lines:
 			if l.parent in revisions:
 				structure.setdefault(revisions[l.parent], []).append(
-					{"component": l.component, "component_type": l.component_type})
+					{"component": item_node(l.component) if item else l.component,
+						"component_type": l.component_type})
 		level = set(revisions.values()) - seen
+		seen |= level
+		item = False  # above the first level there are only revisions
 	return structure
 
 

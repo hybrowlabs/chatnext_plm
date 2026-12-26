@@ -37,7 +37,7 @@ class TestPlan(unittest.TestCase):
     def plan(self, bom_type):
         bom = {"name": "B", "state": "Released", "bom_type": bom_type,
                "lines": [{"component": "C", "qty": 1}]}
-        return sync.plan_bom_sync(bom, lambda c: "ITEM-C", "ITEM")["payload"]["is_default"]
+        return sync.plan_bom_sync(bom, lambda name, kind: "ITEM-C", "ITEM")["payload"]["is_default"]
 
     def test_only_manufacturing_is_the_default(self):
         self.assertEqual((self.plan("Manufacturing"), self.plan(None), self.plan("Engineering")), (1, 1, 0))
