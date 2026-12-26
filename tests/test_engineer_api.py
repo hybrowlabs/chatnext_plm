@@ -561,6 +561,13 @@ class TestEngineerApi(FrappeTest):
         self.frappe.roles = ["PLM Viewer"]
         self.assertFalse(self.api.get_part("P-B")["can_raise_change"])
 
+    def test_the_part_page_offers_no_edit_while_a_submitted_change_releases_the_part(self):
+        for state, offered in (("Draft", True), ("In Approval", False), ("Approved", False), ("Rejected", True)):
+            self.open_change(state)
+            part = self.api.get_part("P-B")
+            self.assertEqual(part["can_raise_change"], offered, state)
+            self.assertTrue(part["next_step"], state)
+
 
 if __name__ == "__main__":
     unittest.main()
