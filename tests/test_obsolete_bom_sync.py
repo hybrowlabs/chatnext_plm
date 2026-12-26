@@ -45,6 +45,18 @@ class TestObsoleteBomSync(FrappeTest):
         self.assertEqual(self.row("BOM")["is_active"], 0)
         self.assertEqual(self.row(BOM)["sync_status"], "Synced")
 
+    def test_an_open_subcontracting_order_keeps_it_active_and_is_named(self):
+        order = {"name": "SC-1", "docstatus": 1, "status": "Material Transferred"}
+        self.frappe.tables.update({
+            "Subcontracting Order": [order],
+            "Subcontracting Order Item": [{"parent": "SC-1", "bom": "ERP-1", "docstatus": 1}]})
+        self.frappe.db.count = lambda doctype, filters: len(self.frappe.get_all(doctype, filters=filters))
+        self.assertEqual(self.service.sync_bom("B1")["errors"], ["1 open Subcontracting Order(s) use this BOM"])
+        self.assertEqual((self.row("BOM")["is_active"], self.row("BOM")["is_default"]), (1, 0))
+        order["status"] = "Closed"
+        self.service.sync_bom("B1")
+        self.assertEqual(self.row("BOM")["is_active"], 0)
+
     def test_a_stopped_work_order_can_be_resumed_so_it_keeps_the_bom_active(self):
         for status, active in (("Stopped", 1), ("Completed", 0)):
             self.frappe.db.count = lambda doctype, filters, status=status: int(status in filters["status"][1])
