@@ -55,23 +55,35 @@ def item_before_rename(doc, method=None, old=None, new=None, merge=False):
 
 
 def work_order_warning(doc, method=None):
-    """Warn, never block, when the selected BOM belongs to a superseded PLM revision."""
-    bom_no = doc.get("bom_no")
+    """Warn, never block, when a Work Order uses a superseded BOM or makes an obsolete part."""
+    if _superseded_bom_warning(doc.get("bom_no")):
+        return
+    item = doc.get("production_item")
+    if item and frappe.db.get_value("Item", item, "plm_lifecycle_state") == "Obsolete":
+        frappe.msgprint(_("{0} is obsolete in PLM. Make it only if you still need it.").format(escape(item)),
+                        title=_("Obsolete part"), indicator="orange")
+
+
+def _superseded_bom_warning(bom_no):
+    """Say what replaced this BOM; answers whether there was something to say."""
     plm_bom = bom_no and frappe.db.get_value("BOM", bom_no, "plm_bom")
     if not plm_bom:
-        return
+        return False
     bom = frappe.db.get_value("PLM BOM", plm_bom, ["state", "item_revision", "bom_type", "plant"], as_dict=True)
     if not bom:
-        return
+        return False
     revision = frappe.db.get_value("PLM Item Revision", bom.item_revision,
                                    ["state", "part_number"], as_dict=True)
     if not revision or "Obsolete" not in (bom.state, revision.state):
-        return
+        return False
     newer = frappe.db.get_value(
         "PLM Item Revision", {"part_number": revision.part_number, "state": "Released"}, "name")
     if not newer:
-        return
-    message = _("{0} is superseded: revision {1} is now released.").format(bom_no, newer)
+        return False
+    if newer == bom.item_revision:
+        message = _("{0} is retired in PLM, but revision {1} is still released.").format(bom_no, newer)
+    else:
+        message = _("{0} is superseded: revision {1} is now released.").format(bom_no, newer)
     candidates = frappe.get_all(
         "PLM BOM", filters={"item_revision": newer, "state": "Released"},
         fields=["bom_type", "plant", "erpnext_bom"])
@@ -80,6 +92,7 @@ def work_order_warning(doc, method=None):
     if erp_bom:
         message += " " + _("Its BOM is {0}.").format(erp_bom)
     frappe.msgprint(message, title=_("Superseded BOM"), indicator="orange")
+    return True
 
 
 def buying_warning(doc, method=None):

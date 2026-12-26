@@ -410,7 +410,7 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   on the Item names the old levels. If you release a draft revision of the part later, set the levels again
   in ERPNext.
 - A Purchase Order or a Material Request to buy an obsolete part shows a warning with the part number. The warning does
-  not stop you, because you may need a last order.
+  not stop you, because you may need a last order. A Work Order to make an obsolete part shows a warning too.
 
 ### Change orders
 
