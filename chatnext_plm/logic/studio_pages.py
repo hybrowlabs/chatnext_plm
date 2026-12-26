@@ -223,14 +223,14 @@ def _card(title, source, value, missing="0"):
     return dict(title=title, source=source, value=value, missing=missing)
 
 
-def _confirm(title, message, label, run):
+def _confirm(title, message, label, run, kind="confirm"):
     """Script asking in a frappe-ui dialog before ``run``, a JS expression giving a promise.
 
     ``title`` and ``message`` are JS expressions. The dialog shows a refusal itself. The page
-    needs ``dialog`` from its script, see ``_page_script``.
+    needs ``dialog`` from its script, see ``_page_script``. ``kind`` is "danger" for a red button.
     """
-    return ("dialog.confirm({title: %s, message: %s, confirmLabel: %s, onConfirm: () => %s})"
-            % (title, message, label, run))
+    return ("dialog.%s({title: %s, message: %s, confirmLabel: %s, onConfirm: () => %s})"
+            % (kind, title, message, label, run))
 
 
 def _refresh(reload):
@@ -345,7 +345,7 @@ def _release_lock(reload):
         "'Release lock'",
         "call('%sdoccontrol.force_release_lock', {document: dataItem.name})"
         ".then(() => { toast.success('Check-out released')%s })"
-        % (API, _refresh(reload)))
+        % (API, _refresh(reload)), "danger")
 
 
 OPEN_SHARE = "window.location.assign('/%s/share')" % APP
@@ -534,8 +534,8 @@ SPECS = {
     "admin": dict(
         resources={"health": ("admin.get_health", None), "setup": ("setup.get_open_setup", None)},
         notice=("Setup is not finished. {{ setup.data?.steps_left === 0 ? 'Every step is done.' : "
-                "setup.data?.steps_left === 1 ? '1 step is left.' : "
-                "setup.data?.steps_left + ' steps are left.' }}", SETUP_OPEN),
+                "setup.data?.steps_left === 1 ? '1 setup step is left.' : "
+                "setup.data?.steps_left + ' setup steps are left.' }}", SETUP_OPEN),
         actions=[("Continue setup", "window.location.assign('/%s/setup')" % APP, SETUP_OPEN),
                  ("Open sync log", "window.location.assign('/%s/sync-log')" % APP),
                  ("Dismiss setup", _confirm(
@@ -882,7 +882,9 @@ def _part_crumb(label):
 
 
 # The setup page: the step someone opened here, else the one the server remembers.
-AT_STEP = "(at || route.query.step || setup.data?.step)"
+# An address can name a step that does not exist; then the saved one shows.
+AT_STEP = "(at || %s.find((s) => s === route.query.step) || setup.data?.step)" % (
+    "[%s]" % ", ".join("'%s'" % key for key, _ in setup_steps.STEPS))
 # A profile picked here, else the one the site already follows.
 CHOSEN = "(chosen || setup.data?.profiles.find((p) => p.applied)?.key)"
 
@@ -926,7 +928,7 @@ SEE_ITEMS = (
     "else dialog.confirm({title: 'Create parts from the ERPNext Items?', "
     "message: 'Parts to add: ' + plan.revisions + '. BOMs to add: ' + plan.boms + "
     "'. This runs in the background.' + skipped, "
-    "confirmLabel: 'Create them', onConfirm: () => call('%sstart')"
+    "confirmLabel: 'Create parts', onConfirm: () => call('%sstart')"
     ".then(() => { toast.success('Started in the background'); sources.reload() }) }) })%s }"
     % (ADOPT, ADOPT, NOT_SAVED))
 LOAD_SAMPLES = (
@@ -3116,7 +3118,7 @@ def _icon_classes():
 
 def _page_script(record):
     """The script of a page that asks in a dialog or searches; None for other pages."""
-    asks = "dialog.confirm(" in _render(record)
+    asks = re.search(r"dialog\.(confirm|danger)\(", _render(record))
     searches = [r["resource_name"] for r in record.get("resources", ())
                 if re.search(r"\{\{ (search|series|people) \}\}", r.get("params") or "")]
     if not asks and not searches:

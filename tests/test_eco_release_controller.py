@@ -4,6 +4,7 @@
 """Releasing and deciding a PLM ECO through the controller, against the fake frappe."""
 
 import copy
+import json
 import sys
 import types
 import unittest
@@ -151,6 +152,58 @@ class TestRelease(ECOControllerCase):
             "OLD-ENG": "Released", "NEW-ENG": "Draft",
             "OTHER": "Released"})
 
+    def change_before_the_lock(self, doctype, name, state):
+        """Another user's save, seen only by a locked read, as on a real database."""
+        plain, self.locked = self.frappe.db.get_value, []
+
+        def get_value(wanted, key, field="name", as_dict=False, for_update=False):
+            if for_update:
+                self.locked.append((wanted, key))
+                if (wanted, key) == (doctype, name):
+                    return state
+            return plain(wanted, key, field, as_dict)
+        self.frappe.db.get_value = get_value
+
+    def test_a_revision_cancelled_meanwhile_is_not_released(self):
+        self.eco()
+        self.change_before_the_lock("PLM Item Revision", "P-B", "Cancelled")
+        with self.assertRaisesRegex(self.frappe.ValidationError, "P-B is Cancelled"):
+            self.controller.release("ECO-1")
+        self.assertEqual(self.state_of("PLM Item Revision", "P-A"), "Released")
+        self.assertEqual(self.released, [])
+
+    def test_a_bom_cancelled_meanwhile_stops_the_release(self):
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "NEW", "item_revision": "P-B", "state": "Draft", "bom_type": "Manufacturing", "plant": None}]
+        doc = self.eco()
+        doc.affected_items[0].bom_to = doc._before.affected_items[0].bom_to = "NEW"
+        self.change_before_the_lock("PLM BOM", "NEW", "Cancelled")
+        with self.assertRaisesRegex(self.frappe.ValidationError, "NEW is Cancelled"):
+            self.controller.release("ECO-1")
+        self.assertEqual(self.state_of("PLM Item Revision", "P-B"), "Draft")
+
+    def test_the_states_noted_at_the_release_are_the_locked_ones(self):
+        doc = self.eco()
+        self.change_before_the_lock("PLM Item Revision", "P-B", "In Review")
+        self.controller.release("ECO-1")
+        now = {c["name"]: c["now"] for c in json.loads(doc.release_changes)}
+        self.assertEqual(now, {"P-A": "Released", "P-B": "In Review"})
+
+    def test_a_release_locks_in_a_fixed_order_and_a_preview_does_not(self):
+        doc = self.eco(items=(("Q-A", "Q-B"), ("P-A", "P-B")))
+        self.revisions(("Q-B", "Draft"), ("P-B", "Draft"), ("Q-A", "Released"), ("P-A", "Released"))
+        self.change_before_the_lock(None, None, None)
+        doc._release_plan(lock=False)
+        self.assertEqual(self.locked, [])
+        doc._release_plan()
+        self.assertEqual([name for _, name in self.locked], ["P-A", "P-B", "Q-A", "Q-B"])
+
+    def test_the_preview_of_a_release_locks_nothing(self):
+        self.eco().title = "Swap"
+        self.change_before_the_lock(None, None, None)
+        self.assertEqual(self.load("api.manager").get_release_preview("ECO-1")["blockers"], [])
+        self.assertEqual(self.locked, [])
+
     def test_a_plan_with_errors_changes_nothing(self):
         # Checked again where the revisions are written, whatever called it.
         self.revisions(("P-A", "Released"), ("P-B", "Obsolete"))
@@ -268,6 +321,21 @@ class TestAutoRelease(ECOControllerCase):
         self.assertEqual(self.state_of("PLM Item Revision", "P-B"), "Released")
         self.assertEqual(self.frappe.session.user, "Administrator")
 
+    def test_no_failure_is_reported_when_someone_else_finished_the_eco(self):
+        mail = []
+        self.frappe.sendmail = lambda **k: mail.append(k)
+        for state in ("Released", "Cancelled"):
+            doc = self.eco()
+            self.frappe.tables["PLM ECO"] = [{"name": "ECO-1", "state": state}]
+
+            def refused():
+                raise self.frappe.ValidationError("modified after you have opened it")
+            doc.save = refused
+            self.run_job()
+            with self.subTest(state):
+                self.assertTrue(self.rolled_back)
+                self.assertEqual((self.frappe.comments, mail), ([], []))
+
     def test_a_blocked_release_stays_approved_and_says_why(self):
         mail = []
         self.frappe.sendmail = lambda **k: mail.append(k)
@@ -276,6 +344,7 @@ class TestAutoRelease(ECOControllerCase):
         self.frappe.tables["User"] = [{"name": "m@example.com", "enabled": 1}]
         self.approve()
         self.frappe.tables["PLM Item Revision"][1]["state"] = "Cancelled"
+        self.frappe.tables["PLM ECO"] = [{"name": "ECO-1", "state": "Approved"}]
         self.run_job()
         self.assertEqual(self.rolled_back, [True])
         self.assertIn("P-B is Cancelled", self.frappe.comments[-1][1])

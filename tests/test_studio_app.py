@@ -269,7 +269,8 @@ class TestStudioApp(unittest.TestCase):
         for path, page in pages().items():
             found = " ".join(scripts(page))
             self.assertNotIn("window.confirm", found, path)
-            self.assertEqual("dialog.confirm(" in found, "return { dialog }" in page_script(path), path)
+            self.assertEqual("dialog.confirm(" in found or "dialog.danger(" in found,
+                             "return { dialog }" in page_script(path), path)
 
     def test_a_new_search_cancels_the_one_before_it(self):
         searches = set()

@@ -30,6 +30,9 @@ class TestShareIntegrity(FrappeTest):
         self.frappe.tables["roles"] = {"s@example.com": ["PLM Supplier"],
                                        "other@example.com": ["PLM Supplier"],
                                        "staff@example.com": ["PLM Engineer"]}
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": name, "state": state} for name, state in (
+                ("P-A", "Released"), ("P-B", "Released"), ("P-C", "Draft"), ("P-0", "Obsolete"))]
         self.cls = self.load(CONTROLLER).PLMSupplierShare
 
     def share(self, **changes):
@@ -65,6 +68,18 @@ class TestShareIntegrity(FrappeTest):
             with self.assertRaises(self.frappe.ValidationError):
                 doc.validate()
 
+    def test_only_a_released_revision_can_be_shared(self):
+        for revision in ("P-C", "P-0"):
+            new = self.share(item_revision=revision)
+            new["_before"] = None
+            for doc in (new, self.share(item_revision=revision)):
+                with self.assertRaisesRegex(self.frappe.ValidationError, "^Only a Released revision can be shared$"):
+                    doc.validate()
+
+    def test_a_share_stays_editable_after_its_revision_is_replaced(self):
+        self.frappe.tables["PLM Item Revision"][0]["state"] = "Obsolete"
+        self.assertEqual(self.ack(self.share(notes="kept")), (1, "2026-01-02 00:00:00", "2026-01-01"))
+
     def test_a_part_is_shared_with_a_supplier_only_once(self):
         self.frappe.tables["PLM Supplier Share"] = [
             {"name": "SH-1", "user": "s@example.com", "item_revision": "P-A"}]
@@ -80,6 +95,14 @@ class TestShareIntegrity(FrappeTest):
         other["_before"] = None
         other.validate()
 
+    def test_two_shares_at_the_same_moment_meet_the_unique_key(self):
+        added = []
+        self.frappe.db.add_unique = lambda *args: added.append(args)
+        self.load(CONTROLLER).on_doctype_update()
+        self.assertEqual(added, [("PLM Supplier Share", ["user", "item_revision"])])
+        with self.assertRaisesRegex(self.frappe.ValidationError, "P-A is already shared with s@example.com"):
+            self.share().show_unique_validation_message(Exception("Duplicate entry"))
+
     def test_an_existing_duplicate_stays_editable(self):
         self.frappe.tables["PLM Supplier Share"] = [
             {"name": n, "user": "s@example.com", "item_revision": "P-A"} for n in ("SH-1", "SH-2")]
@@ -88,6 +111,60 @@ class TestShareIntegrity(FrappeTest):
     def test_an_old_share_stays_editable_after_the_role_is_gone(self):
         self.frappe.tables["roles"]["s@example.com"] = []
         self.share(notes="kept").validate()
+
+
+class TestDuplicatesPatch(FrappeTest):
+    """The key cannot be added while duplicates exist, so the patch runs before the DocTypes sync."""
+
+    def run_patch(self, exists=True):
+        self.frappe.db.table_exists = lambda doctype: exists
+        deleted = []
+        self.frappe.delete_doc = lambda doctype, name, **options: deleted.append(name)
+        self.load("patches.remove_duplicate_shares").execute()
+        return deleted
+
+    def test_the_acknowledged_share_stays_else_the_oldest(self):
+        self.frappe.tables["PLM Supplier Share"] = [
+            {"name": name, "user": user, "item_revision": part, "acknowledged": acknowledged, "creation": day}
+            for name, user, part, acknowledged, day in (
+                ("SH-1", "s", "P-A", 0, "2026-01-01"), ("SH-2", "s", "P-A", 1, "2026-01-02"),
+                ("SH-4", "s", "P-B", 0, "2026-01-04"), ("SH-3", "s", "P-B", 0, "2026-01-03"),
+                ("SH-5", "t", "P-A", 0, "2026-01-05"))]
+        self.assertEqual(sorted(self.run_patch()), ["SH-1", "SH-4"])
+
+    def test_a_site_from_before_shares_is_left_alone(self):
+        self.assertEqual(self.run_patch(exists=False), [])
+
+    def test_it_runs_before_the_doctypes_sync(self):
+        patches = (pathlib.Path(__file__).parents[1] / "chatnext_plm/patches.txt").read_text()
+        before = patches.split("[post_model_sync]")[0]
+        self.assertIn("chatnext_plm.patches.remove_duplicate_shares", before)
+
+
+class TestUserMerge(FrappeTest):
+    """Merging two users moves the shares of one to the other, where the unique key would stop them."""
+
+    def rename(self, **options):
+        self.frappe.tables["PLM Supplier Share"] = [
+            {"name": name, "user": user, "item_revision": part, "acknowledged": acknowledged, "creation": day}
+            for name, user, part, acknowledged, day in (
+                ("SH-1", "old", "P-A", 0, "2026-01-01"), ("SH-2", "new", "P-A", 1, "2026-01-02"),
+                ("SH-3", "old", "P-B", 0, "2026-01-03"), ("SH-4", "third", "P-B", 0, "2026-01-01"))]
+        deleted = []
+        self.frappe.delete_doc = lambda doctype, name, **_: deleted.append(name)
+        self.load("chatnext_plm.shares").before_user_rename(None, "before_rename", "old", "new", **options)
+        return deleted
+
+    def test_only_a_part_that_both_users_have_loses_a_share(self):
+        self.assertEqual(self.rename(merge=True), ["SH-1"])
+
+    def test_a_plain_rename_deletes_nothing(self):
+        self.assertEqual(self.rename(merge=False), [])
+
+    def test_the_merge_calls_it(self):
+        hooks = self.load("hooks")
+        self.assertEqual(hooks.doc_events["User"], {
+            "before_rename": "chatnext_plm.chatnext_plm.shares.before_user_rename"})
 
 
 class TestOwnSharesOnly(FrappeTest):

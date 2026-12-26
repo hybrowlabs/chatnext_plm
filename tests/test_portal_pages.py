@@ -159,7 +159,7 @@ class TestActingOnThePage(unittest.TestCase):
                          ["subtle", "red", "lucide-lock"])
         self.assertNotIn("Checked-out documents", str(page))
         self.assertIn("chatnext_plm.api.doccontrol.force_release_lock", " ".join(scripts(page)))
-        self.assertIn("dialog.confirm(", " ".join(scripts(page)))
+        self.assertIn("dialog.danger(", " ".join(scripts(page)))  # a red button
 
     def test_admin_retries_a_sync(self):
         self.check("admin", "Retry", "admin.retry_sync")
@@ -197,6 +197,13 @@ class TestAdminHome(unittest.TestCase):
         opens, = named({"blocks": [checklist["children"][1]]}, "Button")
         self.assertEqual(opens["visibilityCondition"], "item.route && !item.done")
         self.assertEqual(opens["componentEvents"]["click"]["script"], "window.location.assign(item.route)")
+
+    def test_the_banner_says_it_counts_setup_steps(self):
+        # The list below it has more items, so a bare "steps" reads as a wrong count.
+        banner, = [str(b["componentProps"]) for b in blocks(page_of("admin"))
+                   if "steps_left" in str(b.get("componentProps"))]
+        self.assertIn("1 setup step is left.", banner)
+        self.assertIn(" setup steps are left.", banner)
 
 
 class TestSupplierHome(unittest.TestCase):

@@ -311,6 +311,18 @@ setTimeout(() => console.log(JSON.stringify({calls, toasts, reloads, at: at.valu
         self.assertEqual((found["at"], found["reloads"], found["saving"]), ("data", ["setup", "next", "invite"], ""))
         self.assertEqual(found["toasts"], ["Added Design Change. Kept as it was: Quality"])
 
+    def test_the_address_names_a_step_only_if_it_exists(self):
+        def shown(at, step):
+            script = "const at = %s, route = {query: {step: %s}}, setup = {data: {step: 'site'}}; console.log(%s)" % (
+                json.dumps(at), json.dumps(step), studio_pages.AT_STEP)
+            return subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout.strip()
+
+        for key, _ in setup_steps.STEPS:
+            self.assertEqual(shown("", key), key)
+        for unknown in ("nonsense", "", None, ["data", "people"]):
+            self.assertEqual(shown("", unknown), "site")
+        self.assertEqual(shown("finish", "data"), "finish")
+
     def test_the_series_is_sent_only_when_it_was_changed(self):
         self.assertIsNone(self.save(applied=True)["calls"][0][1]["part_number_series"])
 

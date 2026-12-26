@@ -2,14 +2,27 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """Install and uninstall hooks; revision release, delete, history and compare."""
 
+import json
+import pathlib
 import sys
 import types
+import unittest
 
 from chatnext_plm.logic.custom_fields import custom_fields
 from tests.fake_frappe import NOW, FrappeTest, Row
 
 REVISION = "PLM Item Revision"
 CUSTOM_FIELD_MODULE = "frappe.custom.doctype.custom_field.custom_field"
+
+
+class TestNaming(unittest.TestCase):
+    def test_a_controller_that_names_records_does_not_claim_a_random_name(self):
+        """With "hash", Frappe retries a duplicate name and ends in a database error without a reason."""
+        folder = pathlib.Path(__file__).parents[1] / "chatnext_plm/chatnext_plm/doctype"
+        named = [path for path in folder.glob("*/*.py") if "def autoname(" in path.read_text()]
+        self.assertIn("plm_item_revision", [path.stem for path in named])
+        for path in named:
+            self.assertNotIn("autoname", json.loads(path.with_suffix(".json").read_text()), path.stem)
 
 
 class TestInstall(FrappeTest):
@@ -31,6 +44,24 @@ class TestInstall(FrappeTest):
         for fields in grouped.values():
             for field in fields:
                 self.assertFalse({"doctype", "dt", "name"} & set(field))
+
+    def test_a_second_install_releases_what_the_first_one_left(self):
+        """Frappe keeps the values of a removed custom field, and a link to nothing refuses every save."""
+        self.frappe.tables = {
+            "Item": [{"name": "I-1", "plm_item_revision": "P-A", "plm_revision_label": "A",
+                      "plm_lifecycle_state": "Released", "item_name": "Bolt"},
+                     {"name": "I-2", "plm_item_revision": "Q-A", "plm_revision_label": "A",
+                      "plm_lifecycle_state": "Released"}],
+            "BOM": [{"name": "B-1", "plm_bom": "BOM-P-A", "plm_revision_label": "A"},
+                    {"name": "B-2", "plm_bom": "BOM-Q-A", "plm_revision_label": "A"}],
+            REVISION: [{"name": "Q-A"}], "PLM BOM": [{"name": "BOM-Q-A"}]}
+        kept = [dict(self.frappe.tables[doctype][1]) for doctype in ("Item", "BOM")]
+        self.install.after_install()
+        self.assertEqual(self.frappe.tables["Item"], [
+            {"name": "I-1", "plm_item_revision": None, "plm_revision_label": None,
+             "plm_lifecycle_state": None, "item_name": "Bolt"}, kept[0]])
+        self.assertEqual(self.frappe.tables["BOM"], [
+            {"name": "B-1", "plm_bom": None, "plm_revision_label": None}, kept[1]])
 
     def test_uninstall_deletes_only_the_custom_fields_of_this_app(self):
         ours = [f["name"] for f in custom_fields()]
@@ -118,7 +149,7 @@ class TestRevisionPaths(FrappeTest):
                    "P-B": self.revision("P", "New", [("D1", "Reference"), ("D3", "Primary")])}
         self.frappe.get_doc = lambda doctype, name: records[name]
         self.assertEqual(self.module.compare_revisions("P-A", "P-B"), {
-            "fields": [{"field": "title", "old": "Old", "new": "New"}],
+            "fields": [{"field": "title", "label": "Title", "old": "Old", "new": "New"}],
             "documents": {"added": ["D3"], "removed": ["D2"],
                           "changed": [{"document": "D1", "old": "Primary", "new": "Reference"}]}})
 
