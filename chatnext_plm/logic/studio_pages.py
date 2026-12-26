@@ -76,7 +76,8 @@ def _table(source, title, items, columns, empty, opens=None):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
     A cell is (kind, value, argument, visibility): text (argument: its indent), strong (the
-    same, but what to read first; the first cell of a row always is), link (argument: script) or badge (argument: theme). opens is the script a
+    same, but what to read first; the first cell of a row always is), lines (text that keeps its
+    line breaks), link (argument: script) or badge (argument: theme). opens is the script a
     click on the row runs; such a row holds no link cell of its own.
     A caller may add picked, the condition under which a row is drawn as selected.
     """
@@ -1204,7 +1205,9 @@ class _Page:
                 "text", "{{ [dataItem.item_revision_from || dataItem.bom_from, "
                         "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}")]),
              ("Change", "minmax(0, 1fr)", [_cell("text", "{{ dataItem.change_description }}",
-                                        condition="dataItem.change_description")]),
+                                        condition="dataItem.change_description"),
+                                        _cell("lines", "{{ dataItem.fields }}",
+                                              condition="dataItem.fields")]),
              ("Documents", "minmax(0, 1fr)", [_cell(
                  "text", "{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join(', ') }}",
                  condition="dataItem.documents?.length > 0")])],
@@ -2033,6 +2036,8 @@ class _Page:
             styles = {"baseStyles": {"maxWidth": "100%"}} if "{{" in value else {}
             return self.button(value, "ghost", argument, size="sm", **styles, **extra)
         styles = {"paddingLeft": argument} if argument else {}
+        if kind == "lines":
+            styles["whiteSpace"] = "pre-line"
         if kind == "strong":
             return self.text(value, "text-sm", INK, styles={"fontWeight": "500", **styles}, **extra)
         return self.text(value, "text-sm", MUTED, **({"styles": styles} if styles else {}), **extra)
