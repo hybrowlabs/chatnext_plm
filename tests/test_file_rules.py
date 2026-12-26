@@ -66,6 +66,15 @@ class TestEarlierFile(VersionFileTest):
         self.frappe.session.user = "engineer@example.com"
         self.assertTrue(self.files.has_permission(StoredFile()))
 
+    def test_a_named_person_is_asked_about_not_the_one_signed_in(self):
+        self.assertTrue(self.files.has_permission(StoredFile(), "read", "engineer@example.com"))
+        self.assertFalse(self.files.has_permission(StoredFile(owner="viewer@example.com"), "read", "other@example.com"))
+
+    def test_the_list_is_limited_for_the_person_signed_in(self):
+        self.frappe.db.escape = lambda value, percent=True: "'%s'" % value
+        self.frappe.get_roles = lambda user=None: ["PLM Viewer"]
+        self.assertIn("'viewer@example.com'", self.files.query())
+
     def test_a_record_of_another_kind_with_the_same_name_is_not_the_document(self):
         self.assertTrue(self.files.has_permission(StoredFile(attached_to_doctype="Task")))
 
@@ -142,6 +151,7 @@ class TestMoveAndDelete(VersionFileTest):
         loose = StoredFile(attached_to_doctype=None, attached_to_name=None)
         self.save(loose, attached_to_doctype="Task", attached_to_name="T-1")
         self.save(StoredFile(attached_to_doctype="Task"), attached_to_name="T-2")
+        self.save(StoredFile(attached_to_name="DOC-2"), attached_to_name="DOC-3")
         self.refused(lambda: self.save(loose, is_private=0))
 
     def test_the_documents_own_copy_stays_even_when_there_is_another(self):
