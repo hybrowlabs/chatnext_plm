@@ -49,6 +49,10 @@ class TestSyncService(FrappeTest):
         }
         self.frappe.db.sql = lambda *a, **k: [[0]]
         self.frappe.get_doc = self.get_doc
+        self.frappe.copy_doc = lambda doc: Record(self.store, doc)
+        self.frappe.get_message_log = lambda: []
+        self.frappe.db.savepoint = self.frappe.db.rollback = lambda *a, **k: None
+        self.frappe.defaults = types.SimpleNamespace(get_user_default=lambda key: None)
         self.service = self.load("integration.service")
         # The stand-in keeps the lines inside the BOM; tests/test_bom_drift_job.py covers the comparison.
         self.load("integration.bom_drift").difference = lambda name, erp_bom: ""
@@ -278,8 +282,26 @@ class TestSyncService(FrappeTest):
         self.store["BOM Item"] = [dict({"parent": "TOP", "parenttype": "BOM", "item_code": "FG",
                                         "bom_no": "OLD", "docstatus": 1}, **parent_line)]
         self.store["BOM Update Log"] = []
-        self.frappe.db.savepoint = self.frappe.db.rollback = lambda *a, **k: None
         return self.service.sync_bom("B1")
+
+    def test_the_operations_of_the_old_bom_stay_and_a_refusal_is_told(self):
+        """What is taken over is tested in tests/test_production_setup.py."""
+        told = []
+        self.load("chatnext_plm.notifications").production_settings_left_out = (
+            lambda bom, message: told.append((bom.name, message)))
+        operations = [{"operation": "Weld", "time_in_mins": 30}]
+        for extra in ({}, {"track_semi_finished_goods": 1}):
+            with self.subTest(extra):
+                self.store["BOM"][:] = [dict({
+                    "name": "OLD", "item": "FG", "docstatus": 1, "plm_bom": "B0", "with_operations": 1,
+                    "operations": operations}, **extra)]
+                self.store[BOM][0]["erpnext_bom"] = None
+                self.release_over_an_old_bom()
+                new = self.frappe.db.get_value("BOM", self.store[BOM][0]["erpnext_bom"], "operations")
+                self.assertEqual(new, None if extra else operations)
+        [(name, message)] = told
+        self.assertEqual(name, "B1")
+        self.assertIn("without the operations and other production settings of OLD", message)
 
     def replacements(self):
         return [(d["update_type"], d["current_bom"], d["new_bom"], d["docstatus"])

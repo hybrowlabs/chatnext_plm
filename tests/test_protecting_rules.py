@@ -272,6 +272,9 @@ class TestErpnextGuards(FrappeTest):
     def cancel(self, name, plm_bom):
         from chatnext_plm.chatnext_plm import notifications
         notifications._send = lambda **mail: self.mailed.append(mail["recipients"])
+        for bom in self.frappe.tables["PLM BOM"]:
+            if bom["name"] == plm_bom:
+                bom["erpnext_bom"] = name
         self.guards.bom_on_cancel(Row(name=name, plm_bom=plm_bom))
         return [b.get("sync_status") for b in self.frappe.tables["PLM BOM"]]
 
