@@ -150,7 +150,7 @@ def get_structure(cad_file, mode="latest", document=None, version=None):
 def download(cad_file, document, version):
     """The original bytes of one version. The download is logged."""
     require_names(cad_file, document)
-    return history.send(checkout.readable_file(cad_file), *_version(document, version))
+    return history.send(checkout.readable_file(cad_file), document, _whole(version))
 
 
 def _version(document, version):

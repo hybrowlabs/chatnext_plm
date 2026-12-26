@@ -106,6 +106,25 @@ def test_a_library_part_is_listed_without_a_version(world):
         world.api.get_structure(bolt["cad_file"])
 
 
+def test_an_assembly_from_the_browser_warns_that_its_files_are_unknown(stored):
+    stored.api.check_out([stored.frame["cad_file"]], "PC-1", "C:\\Work")
+    document = stored.site.frappe.get_doc(DOCUMENT, stored.frame["document"])
+    document.check_in(stored.site.upload("from the browser", stored.frame["file_name"])["file_url"])
+    answer = stored.api.get_structure(stored.frame["cad_file"])
+    assert versions(answer) == {stored.frame["file_name"]: 2}
+    (warning,) = answer["warnings"]
+    assert f"version 2 of {stored.frame['file_name']}" in warning
+    assert stored.api.get_structure(stored.frame["cad_file"], "as_saved", version=1)["warnings"] == []
+
+
+def test_an_assembly_further_down_warns_as_well(world):
+    (cell,) = world.api.register_files(
+        [{"file_name": "Cell.sldasm", "configurations": [{"configuration": "Default"}]}], "PC-1", "C:\\Work")["files"]
+    store(world, world.file(cell, children=[world.use(world.frame)]), world.file(world.frame))
+    (warning,) = world.api.get_structure(cell["cad_file"])["warnings"]
+    assert f"version 1 of {world.frame['file_name']}" in warning
+
+
 def test_a_file_without_a_version_cannot_be_opened(world):
     with pytest.raises(ValidationError, match="not been checked in yet"):
         world.api.get_structure(world.plate["cad_file"])
@@ -125,6 +144,13 @@ def test_a_download_has_the_original_bytes_and_name_and_is_logged(stored):
     (row,) = stored.site.table(LOG).values()
     assert (row.document, row.version, row.file_size, row.watermarked) == (stored.plate["document"], 2, 3, 0)
     assert stored.site.frappe.local.flags.commit
+
+
+@pytest.mark.parametrize("version", [0, "", "0", None, "x"])
+def test_a_download_names_its_version(stored, version):
+    with pytest.raises(ValidationError, match="whole number"):
+        stored.api.download(stored.plate["cad_file"], stored.plate["document"], version)
+    assert stored.site.table(LOG) == {}
 
 
 def test_a_changed_file_is_never_sent(stored):

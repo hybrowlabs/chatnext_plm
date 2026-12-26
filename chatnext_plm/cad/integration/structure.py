@@ -13,6 +13,7 @@ DOCUMENT, FILE, REFERENCE = "PLM Document", "PLM CAD File", "PLM CAD Reference"
 LATEST, AS_SAVED = "latest", "as_saved"
 # Not External: opening one part would otherwise fetch the whole assembly it was made in.
 KINDS = ("Component", "Drawing Model")
+USES_OTHERS = ("Assembly", "Drawing")
 
 
 def answer(cad, mode, document=None, version=None):
@@ -36,12 +37,13 @@ class _Level:
     """Reads the files that one level of the structure uses, in a fixed number of queries."""
 
     def __init__(self, mode):
-        self.mode, self.hidden, self.empty, self.known = mode, set(), set(), {}
+        self.mode, self.hidden, self.empty, self.known, self.linked = mode, set(), set(), {}, set()
 
     def below(self, nodes):
         new = [node for node in nodes if _key(node) not in self.known]
         self.known.update({_key(node): [] for node in new})
         links = _links(new)
+        self.linked.update((link.parent_document, link.parent_version) for link in links)
         files = {file.name: file for file in _all(
             FILE, {link.child_file for link in links}, ["name", "file_name", "cad_type", "is_library", "document"])}
         documents = self._documents(links, files)
@@ -58,6 +60,11 @@ class _Level:
                     for name in sorted(self.empty)]
         problems += [Problem(_("{0} is used in two versions. SolidWorks opens one of them, so only the newer one "
                                "is listed."), names[file]) for file in sorted(twice)]
+        # A check-in from the browser stores no links.
+        problems += [Problem(_("PLM has no list of the files that version {0} of {1} uses. If it uses any, check it "
+                               "in from SolidWorks."), node["version"], node["file_name"])
+                     for node in found if node["cad_type"] in USES_OTHERS and not node["is_library"]
+                     and _key(node) not in self.linked]
         if self.hidden:
             problems.append(Problem(_("{0} files are left out, because you may not read them."), len(self.hidden)))
         return [translated(problem) for problem in problems]

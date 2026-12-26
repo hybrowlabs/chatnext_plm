@@ -82,6 +82,8 @@ SHA-256 differs from its local copy.
   that version; without them it is the latest.
 - **Two versions of one file:** SolidWorks cannot open both, so the newer one is listed, with a warning.
 - **Left out, with a warning:** a component that the user may not read (counted, not named), and one that was never checked in.
+- **Unknown components, with a warning:** a check-in from the browser does not say which files an assembly or a drawing uses.
+  The answer then has only the file itself, until somebody checks it in from SolidWorks.
 - **Not followed:** an external reference. A part made inside an assembly opens without that assembly.
 - **Library parts** are listed without a version. They come from the library folder.
 
