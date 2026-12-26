@@ -74,6 +74,11 @@ def _part_fields(items):
         fields=["name", *revision_diff.COMPARE_FIELDS, *revision_diff.OBJECT_FIELDS])} if names else {}
 
 
+def _field_changes(parts, old, new):
+    """What differs in the part's own fields, a sentence each; parts comes from _part_fields."""
+    return revision_diff.describe_changes(parts[old], parts[new]) if old in parts and new in parts else []
+
+
 def _changes_by_eco(ecos):
     """{change: what each of its affected items changes}, short enough to read on a phone."""
     items = frappe.get_all(
@@ -92,8 +97,7 @@ def _changes_by_eco(ecos):
         lines = texts.setdefault(r["parent"], [])
         lines.append(": ".join(p for p in (line, r.get("change_description")) if p))
         old, new = r.get("item_revision_from"), r.get("item_revision_to")
-        if old in parts and new in parts:
-            lines += revision_diff.describe_changes(parts[old], parts[new])
+        lines += _field_changes(parts, old, new)
         old, new = r.get("bom_from"), r.get("bom_to")
         if (old, new) in pairs:
             lines += bom_logic.describe_diff(bom_logic.diff_lines(bom_lines[old], bom_lines[new]))
@@ -159,7 +163,9 @@ def get_eco_review(eco):
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("read")
     items = [r.as_dict() for r in doc.get("affected_items")]
+    parts = _part_fields(items)
     for item in items:
+        item["fields"] = "\n".join(_field_changes(parts, item.get("item_revision_from"), item.get("item_revision_to")))
         item["documents"] = _document_changes(item.get("item_revision_from"), item.get("item_revision_to"))
     asked = approvals.of_change(doc.name)
     user = session_user()

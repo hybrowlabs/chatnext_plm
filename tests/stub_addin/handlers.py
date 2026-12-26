@@ -41,6 +41,11 @@ def watermark(document, filename, content):
     return content + b" [copy]"
 
 
+def item_file_filter(doc, item):
+    _call("item_file_filter", doc.name, item)
+    return doc.name not in answers.get("item_file_filter", ())
+
+
 def parse_xyz(data, triangles, segments):
     segments.append((0.0, 0.0, 0.0, 1.0, 1.0, 1.0))
     return {"units": "mm"}

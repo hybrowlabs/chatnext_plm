@@ -364,8 +364,9 @@ const sources = {data: {own_parts: %d}, reload: () => reloads.push('sources')};
 const toast = {success: (t) => toasts.push(t), error: (t) => toasts.push('error: ' + t)};
 const call = (m) => { const name = m.split('.').pop(); calls.push(name);
   return name in answers ? Promise.resolve(answers[name]) : Promise.reject({messages: ['Refused']}); };
-const dialog = {confirm: (d) => { dialogs.push([d.title, d.message]);
-  if (%s) Promise.resolve(d.onConfirm()).catch(() => dialogs.push('stays open')); }};
+const ask = (kind) => (d) => { dialogs.push([d.title, d.message, kind, d.confirmLabel]);
+  if (%s) Promise.resolve(d.onConfirm()).catch(() => dialogs.push('stays open')); };
+const dialog = {confirm: ask('confirm'), danger: ask('danger')};
 %s
 setTimeout(() => console.log(JSON.stringify({calls, dialogs, toasts, reloads, saving: saving.value})), 5);
 """ % (json.dumps(saving), json.dumps(answers), own_parts, json.dumps(confirm), script)
@@ -404,6 +405,9 @@ setTimeout(() => console.log(JSON.stringify({calls, dialogs, toasts, reloads, sa
         answers = {"preview_removal": plan, "remove_sample_data": {}}
         found = self.run_script(studio_pages.REMOVE_SAMPLES, answers, confirm=False)
         self.assertEqual(found["calls"], ["preview_removal"])
+        title, _, kind, button = found["dialogs"][0]
+        # The same question and red button as in PLM Settings.
+        self.assertEqual((title, kind, button), ("Remove sample data?", "danger", "Delete sample data"))
         for text in ("in ERPNext: 3.", "that stay: 1.", "S-A: your BOM B-1 uses it"):
             self.assertIn(text, found["dialogs"][0][1])
         found = self.run_script(studio_pages.REMOVE_SAMPLES, answers)

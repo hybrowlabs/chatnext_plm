@@ -126,6 +126,7 @@ doc_events = {
         "chatnext_plm.extensions.on_update",
         "chatnext_plm.integration.triggers.on_state_change",
         "chatnext_plm.chatnext_plm.notifications.on_revision_update",
+        "chatnext_plm.chatnext_plm.buyers.on_revision_update",
         "chatnext_plm.chatnext_plm.notifications.on_review_update",
     ]},
     "PLM BOM": {"before_validate": "chatnext_plm.samples.protect_mark",
@@ -219,4 +220,5 @@ chatnext_plm_on_eco_release = [
     "chatnext_plm.integration.triggers.on_eco_release",
     "chatnext_plm.chatnext_plm.notifications.tell_planners",
     "chatnext_plm.chatnext_plm.notifications.tell_reshare_after_eco",
+    "chatnext_plm.chatnext_plm.buyers.tell_after_eco",
 ]
