@@ -89,8 +89,9 @@ def _not_yet_subcontracted(codes):
 	for order in frappe.get_all("Subcontracting Order Item", filters={
 			"purchase_order_item": ["in", list(left) or [""]], "docstatus": 1}, fields=["purchase_order_item", "qty"]):
 		left[order.purchase_order_item] -= order.qty
+	# 1.1 less 1.0 and 0.1 is 8e-17 in floats. Six decimals are what the mail shows.
 	return [{"doctype": "Purchase Order", "name": row.parent, "item": row.fg_item, "left": left[row.name]}
-		for row in rows if left[row.name] > 0]
+		for row in rows if round(left[row.name], 6) > 0]
 
 
 def _buyers(order):
