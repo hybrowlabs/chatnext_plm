@@ -87,6 +87,27 @@ def setup_profile():
     frappe.db.commit()
 
 
+def invite():
+    """New users get their role once, an existing user keeps their roles, and a bad row loses no other row."""
+    _throwaway_only()
+    from chatnext_plm.api.invites import invite_people
+
+    people = [{"full_name": "Asha Example", "email": "invited.engineer@example.com", "role": "PLM Engineer"},
+              {"full_name": "", "email": "not an address", "role": "PLM Viewer"},
+              {"full_name": "Asha Example", "email": "invited.engineer@example.com", "role": "PLM Viewer"},
+              {"full_name": "Ravi Example", "email": "invited.supplier@example.com", "role": "PLM Supplier"}]
+    for wanted in (["created", "failed", "added", "created"], ["unchanged", "failed", "unchanged", "unchanged"]):
+        answer = invite_people(people)
+        found = [row["status"] for row in answer["results"]]
+        _expect(found == wanted, "Inviting gave %s, expected %s: %s" % (found, wanted, answer["results"]))
+    user = frappe.get_doc("User", "invited.engineer@example.com")
+    _expect({"PLM Engineer", "PLM Viewer"} <= {r.role for r in user.roles}, "The invited user lost a role")
+    _expect(user.user_type == "System User", "The invited engineer cannot open the desk")
+    supplier = frappe.db.get_value("User", "invited.supplier@example.com", "user_type")
+    _expect(supplier == "Website User", "The invited supplier is a %s" % supplier)
+    frappe.db.commit()
+
+
 def _part(title):
     return frappe.get_doc({"doctype": "PLM Item Revision", "title": title, "stock_uom": "Nos",
                            "item_group": "Products"}).insert()

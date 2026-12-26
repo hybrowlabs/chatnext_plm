@@ -718,7 +718,7 @@
          "componentId": "Alert-4",
          "componentName": "Alert",
          "componentProps": {
-          "description": "{{ setup.data?.steps_left === 0 ? 'Every step is done.' : setup.data?.steps_left === 1 ? '1 step is left.' : setup.data?.steps_left + ' steps are left.' }}",
+          "description": "{{ setup.data?.steps_left === 0 ? 'Every step is done.' : setup.data?.steps_left === 1 ? '1 setup step is left.' : setup.data?.steps_left + ' setup steps are left.' }}",
           "title": "Setup is not finished"
          },
          "componentSlots": {},
@@ -964,7 +964,8 @@
                      "children": [
                       {
                        "baseStyles": {
-                        "color": "var(--ink-gray-6)"
+                        "color": "var(--ink-gray-8)",
+                        "fontWeight": "500"
                        },
                        "componentId": "TextBlock-19",
                        "componentName": "TextBlock",
@@ -1256,7 +1257,8 @@
                      "children": [
                       {
                        "baseStyles": {
-                        "color": "var(--ink-gray-6)"
+                        "color": "var(--ink-gray-8)",
+                        "fontWeight": "500"
                        },
                        "componentId": "TextBlock-42",
                        "componentName": "TextBlock",
@@ -1558,7 +1560,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:27.201288",
+ "modified": "2027-02-28 00:00:25.041387",
  "name": "administrator_home",
  "page_name": "plm-admin-home",
  "page_title": "Administrator home",

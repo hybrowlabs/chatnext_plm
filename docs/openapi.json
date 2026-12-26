@@ -1755,6 +1755,73 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.invites.get_invite_options": {
+   "post": {
+    "operationId": "chatnext_plm.api.invites.get_invite_options",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "people": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The roles to choose from, whether the caller may invite and mail goes out, and what the team would still lack once these people are added.",
+    "tags": [
+     "api.invites"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.invites.invite_people": {
+   "post": {
+    "operationId": "chatnext_plm.api.invites.invite_people",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "people": {}
+        },
+        "required": [
+         "people"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Create each person as a user, or add the role to the user they already are.",
+    "tags": [
+     "api.invites"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.manager.ask_planners": {
    "post": {
     "operationId": "chatnext_plm.api.manager.ask_planners",
@@ -2888,6 +2955,43 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.finish_task": {
+   "post": {
+    "operationId": "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.finish_task",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "name": {},
+         "task": {}
+        },
+        "required": [
+         "name",
+         "task"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Set an open task of a change order to Done: for its holder, or a manager on their behalf.",
+    "tags": [
+     "doctype.plm_eco.plm_eco"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.release": {
    "post": {
     "operationId": "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.release",
@@ -3241,9 +3345,108 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "Preview (default) or perform adoption. PLM Manager / Administrator only.",
+    "summary": "Preview (default) or adopt a limited number of Items at once. PLM Manager / Administrator only.",
     "tags": [
      "integration.adopt"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.integration.adoption_run.download_skipped": {
+   "post": {
+    "operationId": "chatnext_plm.integration.adoption_run.download_skipped",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "include_subgroups": {},
+         "item_groups": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "CSV of every record that a run would skip, with the reason and what to correct.",
+    "tags": [
+     "integration.adoption_run"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.integration.adoption_run.preview": {
+   "post": {
+    "operationId": "chatnext_plm.integration.adoption_run.preview",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "include_subgroups": {},
+         "item_groups": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Count what a run would adopt and skip. Writes nothing.",
+    "tags": [
+     "integration.adoption_run"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.integration.adoption_run.start": {
+   "post": {
+    "operationId": "chatnext_plm.integration.adoption_run.start",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "include_subgroups": {},
+         "item_groups": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Adopt everything selected in the background. Returns the name of the run.",
+    "tags": [
+     "integration.adoption_run"
     ]
    }
   },

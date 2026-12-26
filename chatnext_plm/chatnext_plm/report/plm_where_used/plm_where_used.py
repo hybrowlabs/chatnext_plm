@@ -18,12 +18,9 @@ def execute(filters=None):
 	frappe.has_permission("PLM BOM", "read", throw=True)
 	states = ("Released",) if filters.get("released_only") else bom_data.ACTIVE_STATES
 	target = filters.component or filters.item
-	structure = bom_data.structure_above(target, bom_data.readable(states))
-	if filters.item:
-		# A line naming a part revision of the same name is not this Item.
-		structure = {parent: [l for l in lines if l["component"] != target or l.get("component_type") == "Item"]
-			for parent, lines in structure.items()}
-	rows = bom_logic.where_used(structure, target, bool(filters.get("multi_level")), limit=MAX_ROWS + 1)
+	structure = bom_data.structure_above(target, bom_data.readable(states), item=bool(filters.item))
+	node = bom_data.item_node(target) if filters.item else target
+	rows = bom_logic.where_used(structure, node, bool(filters.get("multi_level")), limit=MAX_ROWS + 1)
 	message = None
 	if len(rows) > MAX_ROWS:
 		rows = rows[:MAX_ROWS]
@@ -33,7 +30,7 @@ def execute(filters=None):
 		fields=["name", "title", "state"], limit_page_length=0)}
 	data = [{"parent": r["parent"], "title": parts.get(r["parent"], {}).get("title"),
 		"state": parts.get(r["parent"], {}).get("state"), "level": r["level"],
-		"path": " > ".join(r["path"])} for r in rows]
+		"path": " > ".join([*r["path"][:-1], target])} for r in rows]
 	columns = [
 		{"fieldname": "parent", "label": _("Used In"), "fieldtype": "Link", "options": "PLM Item Revision", "width": 200},
 		{"fieldname": "title", "label": _("Title"), "fieldtype": "Data", "width": 220},

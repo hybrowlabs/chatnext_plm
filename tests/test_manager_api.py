@@ -71,6 +71,10 @@ class TestManagerApi(ECOControllerCase):
         self.frappe.tables["ToDo"] = [
             {"name": "T", "reference_type": "PLM ECO", "reference_name": "ECO-1", "status": "Open",
              "allocated_to": "asha", "description": "Stock decision needed: ECO-1"}]
+        # Somebody who is no longer a planner cannot answer, so the manager can ask again.
+        self.assertEqual(stock(self.preview(state="Approved")), (False, False, True))
+        self.frappe.tables["User"] = [{"name": "asha", "enabled": 1}]
+        self.frappe.tables["Has Role"] = [{"role": "PLM Planner", "parenttype": "User", "parent": "asha"}]
         self.assertEqual(stock(self.preview(state="Approved")), (False, True, False))
 
     def test_a_new_part_needs_no_stock_decision(self):
@@ -208,6 +212,13 @@ class TestManagerApi(ECOControllerCase):
         self.assertEqual(shown("365"), ["open", "draft", "old", "touched", *near[2:]])
         self.assertEqual(shown("0"), shown("365"))
         self.assertEqual(shown("5"), ["open", "draft", "later"])
+
+    def test_a_period_that_is_not_a_number_is_refused_with_the_reason(self):
+        for call in (self.api.get_schedule, self.api.get_stuck_ecos):
+            for value in ("soon", ["5"], None):
+                with self.subTest(call=call.__name__, value=value), \
+                        self.assertRaisesRegex(self.frappe.ValidationError, "whole number"):
+                    call(value)
 
     def test_schedule_words_its_dates_the_way_the_other_lists_do(self):
         self.frappe.tables["PLM ECO"] = [

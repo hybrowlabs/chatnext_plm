@@ -3,42 +3,48 @@
 
 // The server checks the same roles; this only hides the button from everyone else.
 const ADOPT_ROLES = ["PLM Manager", "PLM Administrator", "System Manager"];
-const ADOPT_METHOD = "chatnext_plm.integration.adopt.adopt_existing";
+const ADOPT_API = "chatnext_plm.integration.adoption_run.";
 
-function adopt_call(args, done) {
-	frappe.call({ method: ADOPT_METHOD, args, freeze: true, callback: (r) => done(r.message) });
+function adopt_call(method, args, done) {
+	frappe.call({ method: ADOPT_API + method, args, freeze: true, callback: (r) => done(r.message) });
 }
 
-function adopt_report(result) {
-	const counts = __("Part revisions: {0}. BOMs: {1}. Skipped: {2}.", [
-		result.revisions,
-		result.boms,
-		result.skipped,
-	]);
-	// Records PLM already manages are expected on every run, so they are not listed.
-	const rows = result.skipped_rows.filter((row) => row.reason !== "already managed by PLM");
-	const shown = rows.slice(0, 20).map((row) => {
-		const text = `${row.doctype} ${row.name}: ${row.reason}`;
-		return `<li>${frappe.utils.escape_html(text)}</li>`;
-	});
-	if (rows.length > shown.length) {
-		shown.push(`<li>${__("and {0} more", [rows.length - shown.length])}</li>`);
+function adopt_list(lines) {
+	return `<ul>${lines.map((line) => `<li>${frappe.utils.escape_html(line)}</li>`).join("")}</ul>`;
+}
+
+function adopt_report(preview) {
+	const counts = [preview.revisions, preview.boms, preview.skipped];
+	let html = `<p>${__("Parts: {0}. BOMs: {1}. Skipped: {2}.", counts)}</p>`;
+	if (!preview.skipped) return html;
+	html += adopt_list(preview.reasons.map((row) => `${__(row.reason)}: ${row.count}`));
+	if (preview.skipped_rows.length) {
+		html += `<p>${__("Examples:")}</p>`;
+		html += adopt_list(preview.skipped_rows.map((row) => `${row.doctype} ${row.name}: ${row.reason}`));
 	}
-	return shown.length ? `<p>${counts}</p><ul>${shown.join("")}</ul>` : `<p>${counts}</p>`;
+	return html;
 }
 
 function adopt_items(args) {
-	adopt_call({ ...args, dry_run: 1 }, (preview) => {
-		if (!preview.revisions && !preview.boms) {
-			frappe.msgprint({ title: __("Nothing to adopt"), message: adopt_report(preview) });
-			return;
-		}
-		const question = `<p>${__("Create these PLM records from ERPNext?")}</p>`;
-		frappe.confirm(question + adopt_report(preview), () => {
-			adopt_call({ ...args, dry_run: 0 }, (done) => {
-				frappe.msgprint({ title: __("Adopted"), message: adopt_report(done) });
-			});
+	adopt_call("preview", args, (preview) => {
+		const found = preview.revisions || preview.boms;
+		const dialog = new frappe.ui.Dialog({
+			title: found ? __("Create these PLM records from ERPNext?") : __("Nothing to adopt"),
+			fields: [{ fieldname: "report", fieldtype: "HTML", options: adopt_report(preview) }],
 		});
+		if (found) {
+			dialog.set_primary_action(__("Adopt"), () => {
+				dialog.hide();
+				adopt_call("start", args, (run) => frappe.set_route("Form", "PLM Adoption Run", run));
+			});
+		}
+		if (preview.skipped) {
+			dialog.set_secondary_action_label(__("Download Skipped (CSV)"));
+			dialog.set_secondary_action(() =>
+				open_url_post(`/api/method/${ADOPT_API}download_skipped`, { ...args })
+			);
+		}
+		dialog.show();
 	});
 }
 
@@ -49,14 +55,25 @@ frappe.ui.form.on("PLM Settings", {
 			frappe.prompt(
 				[
 					{
-						fieldname: "item_group",
-						fieldtype: "Link",
+						fieldname: "item_groups",
+						fieldtype: "MultiSelectList",
 						options: "Item Group",
-						label: __("Item Group"),
-						description: __("Only Items directly in this group. Leave empty for all Items."),
+						label: __("Item Groups"),
+						description: __("Leave empty for all Items."),
+						get_data: (text) => frappe.db.get_link_options("Item Group", text),
+					},
+					{
+						fieldname: "include_subgroups",
+						fieldtype: "Check",
+						label: __("Include the groups below them"),
+						default: 1,
 					},
 				],
-				(values) => adopt_items(values.item_group ? { item_group: values.item_group } : {}),
+				(values) =>
+					adopt_items({
+						item_groups: values.item_groups || [],
+						include_subgroups: values.include_subgroups || 0,
+					}),
 				__("Adopt ERPNext Items"),
 				__("Preview")
 			);

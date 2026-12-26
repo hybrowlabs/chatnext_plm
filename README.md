@@ -1,3 +1,5 @@
+<img src="chatnext_plm/public/images/chatnext-plm-logo.png" alt="Chatnext PLM logo" width="96">
+
 # Chatnext PLM
 
 Product lifecycle management for ERPNext: revisions, engineering changes and controlled documents,
@@ -69,7 +71,7 @@ One change order, before it is sent for approval:
 | CAD | Summary and in-browser view of STL, OBJ, DXF, STEP and GLB ([details](docs/09-cad.md)) |
 | ERPNext | Release sync to Item and BOM, retry and drift check, adoption of existing records |
 | Personas | A Workspace and a Frappe Studio home page for each of nine roles |
-| Reports | PLM ECO History, PLM Open ECOs, PLM Aging Approvals, PLM Superseded BOM Work Orders, PLM Outdated Supplier Shares, PLM Superseded Components, PLM Where Used, PLM BOM Compare |
+| Reports | PLM ECO History, PLM Open ECOs, PLM Aging Approvals, PLM Superseded BOM Work Orders, PLM Superseded BOM Production Plans, PLM Outdated Supplier Shares, PLM Superseded Components, PLM Where Used, PLM BOM Compare |
 
 ## Architecture
 
@@ -190,6 +192,8 @@ The reply is `{"message": [...]}`, each row with `name`, `part_number`, `revisio
 first; `dry_run` 0 writes:
 
     bench --site <site> execute chatnext_plm.integration.adopt.adopt_existing --kwargs "{'dry_run': 1}"
+
+From a shell, one call adopts up to 500 new Items. The button adopts everything you select, in the background.
 
 The [user guide](docs/08-user-guide.md) covers everyday tasks and sync problems.
 
