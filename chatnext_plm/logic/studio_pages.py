@@ -11,7 +11,7 @@ import json
 import os
 import re
 
-from chatnext_plm.logic import next_step, persona, setup_steps
+from chatnext_plm.logic import first_change, next_step, persona, setup_steps
 
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
@@ -127,6 +127,7 @@ def _has_content(cells):
     return "[%s].some((v) => v || v === 0)" % ", ".join(values)
 
 
+PRACTICE_BADGE = _cell("badge", "Practice", "amber", "dataItem.practice")
 DECISION_THEME = "{{ dataItem.decision === 'Rejected' ? 'red' : 'green' }}"
 
 
@@ -539,6 +540,7 @@ SPECS = {
                 "setup.data?.steps_left + ' setup steps are left.' }}", SETUP_OPEN),
         actions=[("Continue setup", "window.location.assign('/%s/setup')" % APP, SETUP_OPEN),
                  ("Open sync log", "window.location.assign('/%s/sync-log')" % APP),
+                 ("Try a first change", "window.location.assign('/%s/first-change')" % APP),
                  ("Dismiss setup", _confirm(
                      "'Dismiss the setup?'",
                      "'The setup and the Getting started list are hidden for every administrator. "
@@ -988,6 +990,8 @@ INVITE_PEOPLE = (
     "if (left.length) toast.error(left.length === 1 ? '1 person was not added' : "
     "left.length + ' people were not added'); else { %s } })%s } }"
     % (TAKE_PERSON, API, _to_step(setup_steps.FINISH), NOT_SAVED))
+# The caller invites people, and the site cannot send them an invitation.
+NO_MAIL = "invite.data?.may_invite && !invite.data.mail_ready"
 FINISH_SETUP = ("call('%ssetup.close_setup').then(() => window.location.assign('/%s/admin'))"
                 ".catch((e) => %s)" % (API, APP, FAILED))
 
@@ -1377,10 +1381,10 @@ class _Page:
             [("Approver", "10rem", [
                 _cell("text", "{{ dataItem.user_name || dataItem.approver_role }}"),
                 _cell("text", "{{ dataItem.comment }}", condition="dataItem.comment")]),
-             ("Decision", "6rem", [_cell(
+             ("Decision", "7rem", [_cell(
                  "badge", "{{ dataItem.decision }}",
                  "{{ dataItem.decision === 'Approved' ? 'green' : "
-                 "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")])],
+                 "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}"), PRACTICE_BADGE])],
             "No approval was asked for"), padding="8px"))
         comment = self.block(
             "Textarea", {"placeholder": "Comment (needed to reject)",
@@ -1388,7 +1392,9 @@ class _Page:
             {"width": "100%"}, visibilityCondition="review.data?.can_decide")
         impact = self.impact("review", "Impact at submission")
         model = self.model("review.data?.documents || []")
-        return [failed, head, impact, self.split([items, model, lines], [approvals, comment]),
+        practice = self.alert("Practice mode is on. Every record in this change is sample data, so the "
+                              "person who raised it may approve it too.", "amber", "review.data?.practice")
+        return [failed, practice, head, impact, self.split([items, model, lines], [approvals, comment]),
                 self.reject_dialog()]
 
     def impact(self, source, title):
@@ -1476,7 +1482,8 @@ class _Page:
                 visibilityCondition="['%s', '%s'].includes(%s)" % (setup_steps.PROFILE, setup_steps.PEOPLE, AT_STEP)),
             self.button("Save and continue", "solid", APPLY_PROFILE, **at(setup_steps.PROFILE)),
             self.button("Next: invite people", "solid", _to_step(setup_steps.PEOPLE), **at(setup_steps.DATA)),
-            self.button("Invite and continue", "solid", INVITE_PEOPLE, visibilityCondition=(
+            self.button("{{ %s ? 'Create users and continue' : 'Invite and continue' }}" % NO_MAIL, "solid",
+                        INVITE_PEOPLE, visibilityCondition=(
                 "%s === '%s' && invite.data?.may_invite" % (AT_STEP, setup_steps.PEOPLE))),
             self.button("Finish setup", "solid", FINISH_SETUP, **at(setup_steps.FINISH))]
 
@@ -1605,7 +1612,7 @@ class _Page:
                          "|| 'the person who manages this site' }}.", None, "!%s" % may)
         no_mail = self.alert("No invitation is sent, because this site has no outgoing email. The users are "
                              "created, and you set their passwords in the user list.", None,
-                             "%s && !invite.data.mail_ready" % may)
+                             NO_MAIL, [self.user_list_button()])
         chosen = dict(_table(
             "people", "", rows,
             [("Person", "20rem", [_cell("strong", "{{ dataItem.full_name }}"),
@@ -1636,7 +1643,14 @@ class _Page:
                                        "{{ dataItem.done ? 'green' : 'gray' }}")]),
              ("Action", "5rem", [_cell("link", "Open", _to_step())])],
             "No steps"), key="key")
-        return [self.table(steps)]
+        passwords = self.alert("Set a password for each new user. This site has no outgoing email, so nobody gets "
+                               "an invitation. New users cannot sign in without a password.", None,
+                               NO_MAIL, [self.user_list_button()])
+        return [passwords, self.table(steps)]
+
+    def user_list_button(self):
+        # A new tab, because this page forgets the people who are typed in but not invited yet.
+        return self.button("Open the user list", "outline", "window.open('/desk/user', '_blank')")
 
     def form_errors(self, source="options", message="Could not load the form."):
         """Why a form's options did not load: a refusal gets a way out, a failure a retry."""
@@ -1915,13 +1929,65 @@ class _Page:
         approvals = self.listing(_table(
             "change", "Approvals", "change.data?.approvals",
             [("Approver", "16rem", [_cell("text", "{{ dataItem.user_name || dataItem.approver_role }}")]),
-             ("Decision", "7rem", [_cell(
+             ("Decision", "11rem", [_cell(
                  "badge", "{{ dataItem.decision }}",
                  "{{ dataItem.decision === 'Approved' ? 'green' : "
-                 "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")]),
+                 "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}"), PRACTICE_BADGE]),
              ("Comment", "16rem", [_cell("text", "{{ dataItem.comment }}")])],
             "Not submitted yet"))
         return [failed, head, steps, waiting, rejected, why, impact, items, approvals]
+
+    def first_change_body(self):
+        """Where the change is and whose turn it is. Each step is done on its own normal page."""
+        switch = _call("first_change.set_practice_mode", "{on: %s}", "Practice mode is %s", ("guide",))
+        may_switch = "guide.data?.can_set_up"
+        ask = _confirm("'Turn on practice mode?'",
+                       "'One person can then raise and approve a change, if every record in it is sample "
+                       "data. It gives no roles, and changes to your own parts still need a second person.'",
+                       "'Turn on'", switch % ("true", "on"))
+        data = "guide.data?.loaded"
+        now = "guide.data?.now"
+        settings = self.button("Open PLM Settings", "outline", "window.location.assign('/desk/plm-settings')",
+                               visibilityCondition=may_switch)
+        start = self.button("{{ %s?.open }}" % now, "solid", "window.location.assign(guide.data.now.page)")
+        steps = _table(
+            "guide", "Steps", "guide.data?.steps",
+            [("Step", "18rem", [_cell("strong", "{{ dataItem.number }}. {{ dataItem.title }}")]),
+             ("Status", "6rem", [_cell(
+                 "badge", "{{ dataItem.status }}", "{{ dataItem.status === 'Done' ? 'green' : "
+                 "dataItem.status === 'Now' ? 'blue' : 'gray' }}")]),
+             ("Role", "10rem", [_cell("text", "{{ dataItem.role }}")]),
+             ("Who can do it", "14rem", [
+                 _cell("text", "{{ dataItem.people }}", condition="dataItem.people"),
+                 _cell("text", "Nobody yet", condition="dataItem.missing")])],
+            "The steps show here once the sample data is loaded")
+        return [
+            self.load_error("guide", "Could not load the guide. Try again in a moment."),
+            self.alert("Practice mode is on. One person can do every step, on sample records only. "
+                       "Turn it off when you have finished.", "amber", "guide.data?.practice",
+                       [self.button("Turn off", "outline", switch % ("false", "off"),
+                                    visibilityCondition=may_switch)]),
+            self.alert("There is no sample data yet. A PLM Administrator or System Manager can load it in "
+                       "PLM Settings.", None, "guide.data && !guide.data.loaded", [settings]),
+            self.alert("Someone else must approve this change. It was started while practice mode was off. To do "
+                       "every step yourself, cancel the change and the new revision, then start again.",
+                       "amber", "guide.data?.needs_other"),
+            self.alert("Your turn: {{ %s?.title }}. {{ %s?.note || 'The button opens the page for this step. "
+                       "Come back here afterwards.' }}" % (now, now), "blue", now + "?.mine", [start]),
+            self.alert("Waiting for step {{ %s?.number }}: {{ %s?.title }}. {{ %s?.missing "
+                       "? 'Nobody else has this role yet: ' + %s.missing "
+                       ": 'It needs the role ' + %s?.role + ': ' + %s?.people }}" % ((now,) * 6),
+                       None, "%s && !%s.mine" % (now, now)),
+            self.alert("You have released your first change. ERPNext now has the new revision of "
+                       "{{ guide.data?.part }}. {{ guide.data?.item_note || '' }}", "green", "guide.data?.finished",
+                       [self.button("{{ guide.data?.open_item }}", "solid", "window.location.assign(guide.data.item)")]),
+            self.alert("Are you setting up PLM alone? Practice mode lets one person do every step, on sample "
+                       "records only. Turn it on before you create the revision.", None,
+                       "%s && %s && !guide.data.practice && %s?.key === %d" % (
+                           data, may_switch, now, first_change.REVISE),
+                       [self.button("Turn on practice mode", "outline", ask)]),
+            self.listing(steps),
+        ]
 
     def request_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -2960,6 +3026,14 @@ def _change_record():
         {"change": ("engineer.get_change", {"eco": "{{ route.params.name }}"})}, [])
 
 
+def _first_change_record():
+    page = _Page()
+    crumbs = page.crumbs(("'Changes'", "'/changes'"), ("'First change'", "route.path"))
+    blocks = page.shell("plm-eco", "First change", page.first_change_body(), title=crumbs)
+    return _record("First change", "plm-first-change", "/first-change", blocks,
+                   {"guide": ("first_change.get_guide", None)}, [])
+
+
 def _changes_record():
     page = _Page()
     body = page.changes_by_date(
@@ -3197,7 +3271,7 @@ def files():
             _impact_record(), _work_orders_record(), _upcoming_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
             _compare_record(), _changes_record(), _sync_log_record(), _documents_record(),
-            _notifications_record(), _setup_record()] + [
+            _notifications_record(), _setup_record(), _first_change_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: _stamped(path, record) for path, record in records.items()}
