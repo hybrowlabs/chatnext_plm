@@ -1468,7 +1468,8 @@ class _Page:
                 visibilityCondition="['%s', '%s'].includes(%s)" % (setup_steps.PROFILE, setup_steps.PEOPLE, AT_STEP)),
             self.button("Save and continue", "solid", APPLY_PROFILE, **at(setup_steps.PROFILE)),
             self.button("Next: invite people", "solid", _to_step(setup_steps.PEOPLE), **at(setup_steps.DATA)),
-            self.button("Invite and continue", "solid", INVITE_PEOPLE, visibilityCondition=(
+            self.button("{{ %s ? 'Create users and continue' : 'Invite and continue' }}" % NO_MAIL, "solid",
+                        INVITE_PEOPLE, visibilityCondition=(
                 "%s === '%s' && invite.data?.may_invite" % (AT_STEP, setup_steps.PEOPLE))),
             self.button("Finish setup", "solid", FINISH_SETUP, **at(setup_steps.FINISH))]
 

@@ -431,6 +431,13 @@ class TestNoOutgoingEmail(unittest.TestCase):
             # A new tab keeps the people who are typed in but not invited yet.
             self.assertEqual(button["componentEvents"]["click"]["script"], "window.open('/desk/user', '_blank')")
 
+    def test_the_main_button_promises_an_invitation_only_when_one_is_sent(self):
+        # The phone has a second copy of the button.
+        labels = {b["componentProps"]["label"] for b in named(pages()["setup"]["blocks"][0], "Button")
+                  if "Invite and continue" in str(b["componentProps"].get("label"))}
+        self.assertEqual(labels, {
+            "{{ %s ? 'Create users and continue' : 'Invite and continue' }}" % studio_pages.NO_MAIL})
+
 
 class TestPeopleScripts(unittest.TestCase):
     ONE = {"full_name": "A. Rao", "email": "a@example.com", "role": "PLM Engineer", "key": "a@example.com PLM Engineer"}

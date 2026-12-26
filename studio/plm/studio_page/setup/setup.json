@@ -515,7 +515,7 @@
            "componentId": "Button-6",
            "componentName": "Button",
            "componentProps": {
-            "label": "Invite and continue",
+            "label": "{{ invite.data?.may_invite && !invite.data.mail_ready ? 'Create users and continue' : 'Invite and continue' }}",
             "size": "md",
             "variant": "solid"
            },
@@ -2994,7 +2994,7 @@
          "componentId": "Button-172",
          "componentName": "Button",
          "componentProps": {
-          "label": "Invite and continue",
+          "label": "{{ invite.data?.may_invite && !invite.data.mail_ready ? 'Create users and continue' : 'Invite and continue' }}",
           "size": "md",
           "variant": "solid"
          },
@@ -3065,7 +3065,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-25 17:08:30.588342",
+ "modified": "2026-12-26 10:34:30.677121",
  "name": "setup",
  "page_name": "plm-setup",
  "page_title": "Setup",
