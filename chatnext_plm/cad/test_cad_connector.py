@@ -244,6 +244,7 @@ class TestSignIn(IntegrationTestCase):
         super().setUpClass()
         frappe.set_user("Administrator")
         cls.engineer, cls.viewer = user_with("PLM Engineer", "signin"), user_with("PLM Viewer", "signin")
+        allow_new_parts()
         cls.switch(1)
         cls.client = get_test_client()
 
