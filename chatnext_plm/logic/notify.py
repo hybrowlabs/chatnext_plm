@@ -154,6 +154,16 @@ def waiting_reviews_subject(count):
     return "Reminder: %d part%s or BOM%s in review" % (count, *("" if count == 1 else "s",) * 2)
 
 
+def part_change(part, old, new):
+    """What happened to a part: ``new`` is None when no revision follows."""
+    return "%s revision %s is %s" % (part, old, "replaced by %s" % new if new else "obsolete")
+
+
+def open_orders_subject(changes, count):
+    return "%s: %d open order%s" % (
+        changes[0] if len(changes) == 1 else "%d ordered parts have changed" % len(changes), count, "" if count == 1 else "s")
+
+
 def due_releases_subject(count):
     return "Waiting for release: %d approved change%s reached %s effective date" % (
         (count, "", "its") if count == 1 else (count, "s", "their"))
