@@ -36,9 +36,18 @@ class Record(Row):
         self["docstatus"] = 1
 
 
+def erpnext_copy(template, variant):
+    """Stands in for ERPNext's copy: the fields that Item Variant Settings lists by default."""
+    variant.update({field: value for field, value in template.items() if field in (
+        "item_group", "stock_uom", "disabled", "has_batch_no", "uoms", "sales_uom", "weight_per_unit")})
+
+
 class TestSyncService(FrappeTest):
     def setUp(self):
         super().setUp()
+        names = "erpnext", "erpnext.controllers", "erpnext.controllers.item_variant"
+        sys.modules.update({name: types.ModuleType(name) for name in names})
+        sys.modules[names[-1]].copy_attributes_to_variant = erpnext_copy
         sys.modules.pop("chatnext_plm.integration.service", None)
         sys.modules.pop("chatnext_plm.integration.guards", None)
         self.frappe.tables = self.store = {
@@ -117,6 +126,33 @@ class TestSyncService(FrappeTest):
                                                  {"attribute": "Size", "attribute_value": "L"}])
         self.assertEqual(self.service.sync_item_revision("TEE-A")["action"], "noop")
         self.assertEqual(self.service.sync_item_revision("TEE-R-L-A")["action"], "noop")
+
+    def test_a_new_variant_starts_with_the_fields_of_its_template_and_its_own_plm_values(self):
+        for unit, uoms, sales_uom in (("Nos", [{"uom": "Box", "conversion_factor": 12}], "Box"), ("Kg", [], None)):
+            with self.subTest(unit):
+                self.store["Item"].clear()
+                del self.store[REVISION][2:]
+                self.add_template_and_variant()
+                self.store[REVISION][-1].update(item_group="Shirts", stock_uom=unit)
+                self.service.sync_item_revision("TEE-A")
+                self.store["Item"][0].update(has_batch_no=1, disabled=1, weight_per_unit=0.3, sales_uom="Box",
+                                             uoms=[{"uom": "Box", "conversion_factor": 12}])
+                self.service.sync_item_revision("TEE-R-L-A")
+                variant = self.store["Item"][1]
+                self.assertEqual([variant[f] for f in ("has_batch_no", "weight_per_unit", "uoms", "sales_uom")],
+                                 [1, 0.3, uoms, sales_uom])
+                self.assertEqual([variant[f] for f in ("item_code", "item_group", "stock_uom", "disabled")],
+                                 ["TEE-R-L", "Shirts", unit, 0])
+                self.assertEqual(len(variant["attributes"]), 2)
+
+    def test_a_variant_item_that_exists_is_not_filled_from_the_template_again(self):
+        self.add_template_and_variant()
+        self.service.sync_item_revision("TEE-A")
+        self.service.sync_item_revision("TEE-R-L-A")
+        self.store["Item"][0]["has_batch_no"] = 1
+        self.store[REVISION][-1]["title"] = "Red tee"
+        self.assertEqual(self.service.sync_item_revision("TEE-R-L-A")["action"], "update")
+        self.assertNotIn("has_batch_no", self.store["Item"][1])
 
     def test_a_template_that_cannot_be_saved_does_not_mark_later_variants_as_copies(self):
         self.add_template_and_variant()

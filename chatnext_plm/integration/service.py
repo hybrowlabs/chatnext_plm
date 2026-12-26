@@ -13,7 +13,7 @@ from frappe import _
 
 from chatnext_plm.integration import item_files, parent_boms
 from chatnext_plm.integration.guards import SYNC_FLAG
-from chatnext_plm.integration.variant_items import TEMPLATE_FLAG
+from chatnext_plm.integration.variant_items import TEMPLATE_FLAG, copy_template
 from chatnext_plm.logic import revision_record, variants
 from chatnext_plm.logic.bom_types import key, takes_default
 from chatnext_plm.logic import sync as plan
@@ -98,6 +98,8 @@ def sync_item_revision(name):
     try:
         if result["action"] == "create":
             item = frappe.get_doc(dict(result["values"], doctype="Item"))
+            if result["values"].get("variant_of"):
+                copy_template(item, result["values"])
             # With "Naming Series" in Stock Settings, ERPNext would replace the part number.
             item.insert(ignore_permissions=True, set_name=rev.part_number)
         elif result["action"] == "update":
