@@ -209,6 +209,7 @@ def _fresh(name):
                             "chatnext_plm.integration.cad_files",
                             "chatnext_plm.integration.parent_boms",
                             "chatnext_plm.integration.subcontracting_boms",
+                            "chatnext_plm.integration.variant_items",
                             "chatnext_plm.integration.version_files", "chatnext_plm.patches.")) and name != "chatnext_plm.permissions_matrix"
 
 
