@@ -6,6 +6,8 @@
 import unittest
 
 from tests.fake_frappe import FrappeTest, Row
+from tests.stub_addin import handlers
+from tests.test_extension_hooks import calls, install
 
 MARKER = "plm_released_document"
 
@@ -34,7 +36,9 @@ class TestItemFiles(FrappeTest):
         ]
 
         def get_doc(doctype, name):
-            source = next(r for r in tables["File"] if r["name"] == name)
+            source = next(r for r in tables[doctype] if r["name"] == name)
+            if doctype == "PLM Document":
+                return Row(source)
 
             def copy(to_doctype, to_name, attached_to_field=None, ignore_permissions=False):
                 tables["File"].append(dict(source, name="C%d" % len(tables["File"]),
@@ -67,6 +71,35 @@ class TestItemFiles(FrappeTest):
         self.frappe.tables["PLM Document"][1]["state"] = "Obsolete"
         self.files.refresh("P")
         self.assertEqual(self.on_item(), ["photo.png"])
+
+    def test_a_file_that_another_app_refuses_is_kept_off_and_an_earlier_copy_removed(self):
+        self.frappe.tables["PLM Document"][2]["state"] = "Released"
+        self.files.refresh("P")
+        self.assertEqual(self.on_item(), ["drw.pdf"])  # WIP has no File record
+        install(self.frappe)
+        self.files.refresh("P")
+        self.assertEqual(self.on_item(), ["drw.pdf"])
+        self.assertEqual(calls("item_file_filter"), [("DRW", "P"), ("WIP", "P")])
+        handlers.answers["item_file_filter"] = ["DRW"]
+        self.files.refresh("P")
+        self.assertEqual(self.on_item(), [])
+        self.files.refresh("P")
+        self.assertEqual(self.on_item(), [])
+
+    def test_a_file_that_a_document_nobody_refuses_shares_stays(self):
+        self.frappe.tables["PLM Document"][2].update(state="Released", file="/private/files/drw.pdf")
+        install(self.frappe)
+        handlers.answers["item_file_filter"] = ["WIP"]
+        self.files.refresh("P")
+        self.assertEqual(self.on_item(), ["drw.pdf"])
+
+    def test_a_filter_that_fails_changes_no_file(self):
+        self.files.refresh("P")
+        install(self.frappe)
+        handlers.answers["item_file_filter"] = None  # "in None" raises
+        with self.assertRaises(TypeError):
+            self.files.refresh("P")
+        self.assertEqual(self.on_item(), ["drw.pdf"])
 
     def test_files_and_links_of_other_records_do_not_count(self):
         tables = self.frappe.tables
