@@ -567,8 +567,11 @@ def remind_stock_questions():
 		text = "%s - %s" % (eco["name"], eco["title"])
 		if not planners:
 			text += ". No planner can answer. Give a person the PLM Planner role and ask again."
+		# The desk form of an approved change is locked for a planner, so link to the page for the task.
+		page = frappe.utils.get_url("/plm/%s/%s" % ("impact" if planners else "release", eco["name"]))
+		line = '<a href="%s">%s</a>' % (escape(page), escape(text))
 		for user in planners or managers:
-			lines.setdefault(user, []).append(linked(text, "PLM ECO", eco["name"]))
+			lines.setdefault(user, []).append(line)
 	for user, waiting in lines.items():
 		_send(
 			about="PLM ECO",

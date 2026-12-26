@@ -162,6 +162,7 @@ class TestAskPlanners(FrappeTest):
         mail = mails[PLANNERS[0]]
         self.assertEqual(mail["subject"], "Reminder: 1 change waits for a stock decision")
         self.assertIn("E1 - Lid &lt;b&gt;", mail["message"])
+        self.assertIn("/plm/impact/E1", mail["message"])
         self.assertNotIn("No planner", mail["message"])
         for limit, age, count in ((3, 2, 0), (5, 6, 2), (5, 4, 0), (0, 90, 0)):
             with self.subTest(limit=limit, age=age):
@@ -196,6 +197,7 @@ class TestAskPlanners(FrappeTest):
         mails = self.remind()
         self.assertEqual(list(mails), ["m@example.com"])
         self.assertIn("No planner can answer", mails["m@example.com"]["message"])
+        self.assertIn("/plm/release/E1", mails["m@example.com"]["message"])
 
 
 if __name__ == "__main__":
