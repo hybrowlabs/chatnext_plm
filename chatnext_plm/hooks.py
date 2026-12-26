@@ -110,7 +110,10 @@ doc_events = {
         "chatnext_plm.chatnext_plm.notifications.on_eco_update",
         "chatnext_plm.extensions.on_update",
     ]},
-    "PLM Document": {"validate": "chatnext_plm.extensions.validate_document", "on_update": "chatnext_plm.extensions.on_update"},
+    "PLM Document": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+        "chatnext_plm.extensions.on_update",
+        "chatnext_plm.chatnext_plm.notifications.on_document_update",
+    ]},
     "PLM ECR": {"before_validate": "chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
                 "on_update": "chatnext_plm.chatnext_plm.notifications.on_ecr_update"},
     "PLM Supplier Share": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_share_update"},
