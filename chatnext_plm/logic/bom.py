@@ -24,6 +24,11 @@ def is_item(line):
     return line.get("component_type") == "Item"
 
 
+def label(line):
+    """The name of the component, which tells an Item from a revision of the same name."""
+    return line.get("component") + " (Item)" if is_item(line) else line.get("component")
+
+
 def _sub_assemblies(structure, node):
     """The lines of ``node`` that can lead to another BOM."""
     return [line for line in structure.get(node, ()) if not is_item(line)]
@@ -187,8 +192,9 @@ def diff_lines(old_lines, new_lines):
     added, removed, changed (each change lists field deltas).
     The lines of a repeated component are compared as one: quantities are
     summed, and each other field lists the distinct values of those lines.
+    Where one list has an Item and a revision of the same name, the Item goes by its label.
     """
-    a, b = _by_component(old_lines), _by_component(new_lines)
+    a, b = _by_component(old_lines, new_lines)
     added = [b[c] for c in sorted(b) if c not in a]
     removed = [a[c] for c in sorted(a) if c not in b]
     changed = []
@@ -204,16 +210,24 @@ COMPARED_FIELDS = ("component_type", "uom", "scrap_percent", "reference_designat
                    "effective_from", "effective_to", "serial_from", "serial_to", "condition_expr")
 
 
-def _by_component(lines):
-    grouped = defaultdict(list)
-    for line in lines:
-        grouped[line["component"]].append(line)
-    return {component: _as_one_line(found) for component, found in grouped.items()}
+def _by_component(*lists):
+    """For each list, {component: its lines as one}."""
+    shared = set()
+    for lines in lists:
+        shared |= ({l["component"] for l in lines if is_item(l)}
+                   & {l["component"] for l in lines if not is_item(l)})
+    found = []
+    for lines in lists:
+        grouped = defaultdict(list)
+        for line in lines:
+            grouped[label(line) if line["component"] in shared else line["component"]].append(line)
+        found.append({component: _as_one_line(component, same) for component, same in grouped.items()})
+    return found
 
 
-def _as_one_line(lines):
+def _as_one_line(component, lines):
     # rounded after adding up, so float error does not show as a difference
-    merged = dict(lines[0], qty=round(sum(float(l.get("qty") or 0) for l in lines), 9))
+    merged = dict(lines[0], component=component, qty=round(sum(float(l.get("qty") or 0) for l in lines), 9))
     for field in COMPARED_FIELDS:
         merged[field] = _combined(field, lines)
     return merged
@@ -242,7 +256,7 @@ def _as_text(value):
 
 def comparison_rows(old_lines, new_lines):
     """One row per component of either list: quantity before, after and what happened."""
-    a, b = _by_component(old_lines), _by_component(new_lines)
+    a, b = _by_component(old_lines, new_lines)
     changed = {c["component"]: c["changes"] for c in diff_lines(old_lines, new_lines)["changed"]}
     rows = []
     for component in sorted(set(a) | set(b)):
@@ -264,12 +278,18 @@ def compared(old_lines, new_lines):
             else row["status"] for row in comparison_rows(old_lines, new_lines)}
 
 
+def compared_line(found, line):
+    """What ``compared`` found for a line of one of the lists."""
+    return found.get(label(line), found.get(line.get("component")))
+
+
 def cad_names(rows, part_numbers):
     """{component: the names its part may carry in a CAD file}.
 
     The code, the part number of a revision, and the title unless another part has it too.
     """
-    number = {r["component"]: part_numbers.get(r["component"], r["component"]) for r in rows}
+    number = {r["component"]: part_numbers.get(r["component"], r["component"].removesuffix(" (Item)"))
+              for r in rows}
     titled = defaultdict(set)
     for row in rows:
         titled[(row.get("title") or "").strip().lower()].add(number[row["component"]])
