@@ -27,6 +27,13 @@ class TestExtensionRegistry(FrappeTest):
         self.assertEqual([(row.status, row.version) for row in doc.extensions],
                          [("Installed", "1.2.0"), ("Installed", None), ("Not Installed", None)])
 
+    def test_saving_does_not_keep_a_status_that_was_typed_in(self):
+        self.frappe.get_installed_apps = lambda: ["frappe"]
+        self.frappe.get_attr = {"gone.__version__": "9.9"}.__getitem__  # left on the disk, not on this site
+        doc = self.registry(extensions=[Row(app_name="gone", status="Installed", version="1.0")])
+        doc.validate()
+        self.assertEqual((doc.extensions[0].status, doc.extensions[0].version), ("Not Installed", None))
+
     def test_a_webhook_url_must_be_https_without_a_user_name(self):
         self.frappe.get_installed_apps = lambda: []
         self.registry(webhooks=[Row(idx=1, url="https://hooks.example.com/plm")]).validate()
@@ -45,6 +52,15 @@ class TestPartClass(FrappeTest):
         doc = module.PLMPartClass()
         doc.attributes = [Row(row, as_dict=lambda row=row: row) for row in attributes]
         return doc
+
+    def test_a_loop_of_classes_ends_and_only_their_own_attributes_count(self):
+        self.frappe.tables = {
+            "PLM Part Class": [{"name": "A", "parent_plm_part_class": "B"}, {"name": "B", "parent_plm_part_class": "A"}],
+            "PLM Part Class Attribute": [
+                {"parent": part_class, "parenttype": "PLM Part Class", "attribute_name": "Of " + part_class}
+                for part_class in ("A", "B", "C")]}
+        rows = self.load("chatnext_plm.part_classes").schema_of("A")
+        self.assertEqual([row["attribute_name"] for row in rows], ["Of B", "Of A"])
 
     def test_a_sound_attribute_list_saves(self):
         self.part_class({"attribute_name": "Length", "attribute_type": "Float"}).validate()

@@ -68,6 +68,38 @@ class TestItemFiles(FrappeTest):
         self.files.refresh("P")
         self.assertEqual(self.on_item(), ["photo.png"])
 
+    def test_files_and_links_of_other_records_do_not_count(self):
+        tables = self.frappe.tables
+        tables["PLM Item Revision"].append({"name": "Q-A", "erpnext_item": "Q", "state": "Released"})
+        tables["PLM Document Link"].append({"parent": "Q-A", "parenttype": "PLM Item Revision", "document": "OTHER"})
+        tables["PLM Document"] += [{"name": "OTHER", "state": "Released", "file": "/private/files/other.pdf"},
+                                   {"name": "EMPTY", "state": "Released", "file": None}]
+        tables["PLM Document Link"].append({"parent": "P-B", "parenttype": "PLM Item Revision", "document": "EMPTY"})
+        # The same file on another Item, put there by PLM too, and on a record of another kind.
+        tables["File"] += [{"name": "F2", "file_url": "/private/files/drw.pdf", "attached_to_doctype": doctype,
+                            "attached_to_name": name, "attached_to_field": MARKER}
+                           for doctype, name in (("Item", "Q"), ("Task", "P"))]
+        tables["File"].append({"name": "F3", "file_url": "/private/files/old.pdf", "attached_to_doctype": "Item",
+                               "attached_to_name": "Q", "attached_to_field": MARKER})
+        self.files.refresh("P")
+        mine = [r["file_url"] for r in tables["File"] if (r["attached_to_doctype"], r["attached_to_name"]) == ("Item", "P")]
+        self.assertEqual(mine, ["/private/files/drw.pdf"])
+        self.assertIn("F3", [r["name"] for r in tables["File"]])
+        self.assertEqual(self.logged, [])
+
+    def test_a_file_attached_elsewhere_is_used_and_a_missing_one_is_passed_over(self):
+        self.frappe.tables["File"][0]["attached_to_name"] = "ANOTHER"
+        self.files.refresh("P")
+        self.assertEqual(self.on_item(), ["drw.pdf"])
+        self.frappe.tables["File"] = []
+        self.files.refresh("P")
+        self.assertEqual((self.on_item(), self.logged), ([], []))
+
+    def test_a_released_part_without_an_item_queues_nothing(self):
+        self.frappe.tables["PLM Item Revision"][1]["erpnext_item"] = None
+        self.files.queue_for_document("DRW")
+        self.assertEqual(self.frappe.enqueued, [])
+
     def test_a_failed_attachment_is_logged_not_raised(self):
         def fail(*args):
             raise RuntimeError("gone")
