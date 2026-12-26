@@ -412,7 +412,7 @@ class TestSupplierApi(FrappeTest):
     def test_acknowledges_own_share_once(self):
         self.api.acknowledge("S1")
         self.assertEqual(self.share["acknowledged"], 1)
-        for share in ("S1", "S2"):
+        for share in ("S1", "S2", "gone"):
             with self.assertRaises(self.frappe.PermissionError):
                 self.api.acknowledge(share)
 

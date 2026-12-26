@@ -1898,7 +1898,7 @@
                   "click": {
                    "action": "Run Script",
                    "event": "click",
-                   "script": "if (!saving.value) { saving.value = 'adopt'; call('chatnext_plm.integration.adoption_run.preview').then((plan) => { saving.value = ''; const why = plan.reasons.map((r) => r.reason + ': ' + r.count).join('. '); const skipped = plan.skipped ? ' Skipped: ' + plan.skipped + '. ' + why + '.' : ''; if (!plan.revisions && !plan.boms) { dialog.confirm({title: 'Nothing to bring in', message: 'PLM has no Item to add.' + skipped, confirmLabel: 'OK', onConfirm: () => {}}) } else dialog.confirm({title: 'Create parts from the ERPNext Items?', message: 'Parts to add: ' + plan.revisions + '. BOMs to add: ' + plan.boms + '. This runs in the background.' + skipped, confirmLabel: 'Create them', onConfirm: () => call('chatnext_plm.integration.adoption_run.start').then(() => { toast.success('Started in the background'); sources.reload() }) }) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
+                   "script": "if (!saving.value) { saving.value = 'adopt'; call('chatnext_plm.integration.adoption_run.preview').then((plan) => { saving.value = ''; const why = plan.reasons.map((r) => r.reason + ': ' + r.count).join('. '); const skipped = plan.skipped ? ' Skipped: ' + plan.skipped + '. ' + why + '.' : ''; if (!plan.revisions && !plan.boms) { dialog.confirm({title: 'Nothing to bring in', message: 'PLM has no Item to add.' + skipped, confirmLabel: 'OK', onConfirm: () => {}}) } else dialog.confirm({title: 'Create parts from the ERPNext Items?', message: 'Parts to add: ' + plan.revisions + '. BOMs to add: ' + plan.boms + '. This runs in the background.' + skipped, confirmLabel: 'Create parts', onConfirm: () => call('chatnext_plm.integration.adoption_run.start').then(() => { toast.success('Started in the background'); sources.reload() }) }) }).catch((e) => { saving.value = ''; toast.error(e.messages?.[0] || 'That did not work. Try again.') }) }"
                   }
                  },
                  "componentId": "Button-75",
@@ -3065,7 +3065,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-26 10:34:30.677121",
+ "modified": "2026-12-26 10:34:47.976474",
  "name": "setup",
  "page_name": "plm-setup",
  "page_title": "Setup",

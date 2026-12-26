@@ -65,6 +65,10 @@ class TestReplacedBoms(FrappeTest):
             doc.get_doc_before_save = lambda before=before: Row(state=before)
             doc.on_update()
             self.assertEqual(calls, expected, (before, after))
+        doc = bom(item_revision="P-B", state="Released")
+        doc.get_doc_before_save = lambda: None  # adopted from ERPNext as Released
+        doc.on_update()
+        self.assertEqual(calls, [])
         calls.clear()
         cls = self.load("chatnext_plm.doctype.plm_item_revision.plm_item_revision").PLMItemRevision
         revision = cls(name="P-B", part_number="P", doctype="PLM Item Revision")

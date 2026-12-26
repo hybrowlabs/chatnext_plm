@@ -534,8 +534,8 @@ SPECS = {
     "admin": dict(
         resources={"health": ("admin.get_health", None), "setup": ("setup.get_open_setup", None)},
         notice=("Setup is not finished. {{ setup.data?.steps_left === 0 ? 'Every step is done.' : "
-                "setup.data?.steps_left === 1 ? '1 step is left.' : "
-                "setup.data?.steps_left + ' steps are left.' }}", SETUP_OPEN),
+                "setup.data?.steps_left === 1 ? '1 setup step is left.' : "
+                "setup.data?.steps_left + ' setup steps are left.' }}", SETUP_OPEN),
         actions=[("Continue setup", "window.location.assign('/%s/setup')" % APP, SETUP_OPEN),
                  ("Open sync log", "window.location.assign('/%s/sync-log')" % APP),
                  ("Dismiss setup", _confirm(
@@ -928,7 +928,7 @@ SEE_ITEMS = (
     "else dialog.confirm({title: 'Create parts from the ERPNext Items?', "
     "message: 'Parts to add: ' + plan.revisions + '. BOMs to add: ' + plan.boms + "
     "'. This runs in the background.' + skipped, "
-    "confirmLabel: 'Create them', onConfirm: () => call('%sstart')"
+    "confirmLabel: 'Create parts', onConfirm: () => call('%sstart')"
     ".then(() => { toast.success('Started in the background'); sources.reload() }) }) })%s }"
     % (ADOPT, ADOPT, NOT_SAVED))
 LOAD_SAMPLES = (
