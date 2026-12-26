@@ -300,6 +300,8 @@ def on_eco_update(doc, method=None):
 		return
 	if doc.state == "Approved":
 		_ask_for_release(doc)
+	if doc.state == "Released" and doc.get("source_ecr"):
+		_tell_request_author(doc)
 	if doc.state in ("Approved", "Rejected", "Released") and doc.requested_by:
 		_send(
 			recipients=[doc.requested_by],
@@ -312,6 +314,17 @@ def on_eco_update(doc, method=None):
 			reference_name=doc.name,
 			now=False,
 		)
+
+
+def _tell_request_author(eco):
+	"""Tell the person who raised the change request that the change order for it is released."""
+	request = frappe.db.get_value("PLM ECR", eco.source_ecr, ["name", "title", "owner"], as_dict=True)
+	# The requester of the change order gets the mail about the release anyway.
+	if not request or request.owner in (frappe.session.user, eco.requested_by, "Administrator"):
+		return
+	subject = notify.request_released_subject(request.name, request.title, eco.name)
+	_send(recipients=[request.owner], subject=subject, message=linked(subject, "PLM ECR", request.name),
+		reference_doctype="PLM ECR", reference_name=request.name)
 
 
 def _can_open_changes(user):
@@ -630,10 +643,12 @@ def remind_aging_approvals():
 
 def remind_waiting_requests():
 	"""Daily scheduler job: remind the people who can decide a change request that waits too long,
-	or the PLM Managers when only its author could. Nobody decides their own request."""
+	or the PLM Managers when only its author could. Nobody decides their own request.
+	The PLM Managers also hear of an approved request that no change order answers."""
 	days = _reminder_days()
 	if days <= 0:
 		return
+	_remind_unanswered_requests(days)
 	# A submitted request cannot be edited, so its last change is the submission.
 	waiting = frappe.get_all("PLM ECR", filters={
 		"state": "Submitted", "modified": ["<", now_datetime() - timedelta(days=days)]},
@@ -647,6 +662,19 @@ def remind_waiting_requests():
 			subject = notify.undecidable_request_subject(request["name"], request["title"])
 			text = subject + ". Its author cannot decide it. Give another person the PLM Manager role."
 		_send(recipients=users, subject=subject, message=linked(text, "PLM ECR", request["name"]),
+			reference_doctype="PLM ECR", reference_name=request["name"])
+
+
+def _remind_unanswered_requests(days):
+	"""An approved request cannot be edited, so its last change is the approval or the loss of its change order."""
+	unanswered = frappe.get_all("PLM ECR", filters={
+		"state": "Approved", "linked_eco": ["is", "not set"],
+		"modified": ["<", now_datetime() - timedelta(days=days)]},
+		fields=["name", "title"], order_by="modified")
+	managers = users_by_role(["PLM Manager"])["PLM Manager"] if unanswered else []
+	for request in unanswered:
+		subject = notify.unanswered_request_subject(request["name"], request["title"])
+		_send(recipients=managers, subject=subject, message=linked(subject, "PLM ECR", request["name"]),
 			reference_doctype="PLM ECR", reference_name=request["name"])
 
 
