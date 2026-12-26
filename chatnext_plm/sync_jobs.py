@@ -174,9 +174,9 @@ def retry_sync(doctype, name):
 
 
 def retire_idle_boms():
-	"""Daily: deactivate the ERPNext BOMs of Obsolete PLM BOMs that no open order uses any more.
+	"""Daily: deactivate the ERPNext BOMs of Obsolete PLM BOMs that nothing uses any more.
 
-	The sync leaves a BOM active while orders use it, paused ones too, and those outlast its retries.
+	The sync leaves a BOM active while open orders or other BOMs use it, and those outlast its retries.
 	"""
 	if _sync_is_off():
 		return
@@ -185,11 +185,13 @@ def retire_idle_boms():
 	# One that is still the default waits for the sync of the BOM that replaces it.
 	active = frappe.get_all(
 		"BOM", filters={"docstatus": 1, "is_active": 1, "is_default": 0, "plm_bom": ["is", "set"]},
-		pluck="name")
+		fields=["name", "item"])
+	items = {erp.name: erp.item for erp in active}
 	for bom in active and frappe.get_all(
-			"PLM BOM", filters={"state": "Obsolete", "erpnext_bom": ["in", active]},
-			fields=["name", "item_revision", "erpnext_bom"]):
-		if not service.open_orders_on(bom.erpnext_bom) and not _successor_missing(bom.item_revision):
+			"PLM BOM", filters={"state": "Obsolete", "erpnext_bom": ["in", list(items)]},
+			fields=["name", "item_revision", "erpnext_bom", "bom_type", "plant"]):
+		if not _successor_missing(bom.item_revision) and not service.reasons_to_stay_active(
+				bom, items[bom.erpnext_bom]):
 			run_one("PLM BOM", bom.name)
 
 
