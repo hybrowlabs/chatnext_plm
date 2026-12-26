@@ -498,7 +498,7 @@ def _open_plans(erp_boms):
 
 
 def tell_reshare(revision):
-	"""Ask Document Controllers to share a released revision with holders of an earlier one."""
+	"""Ask Document Controllers, or else the managers, to share a released revision with holders of an earlier one."""
 	rev = frappe.db.get_value("PLM Item Revision", revision, ["part_number", "revision", "state"], as_dict=True)
 	if not rev or rev.state != "Released":
 		return
@@ -507,13 +507,13 @@ def tell_reshare(revision):
 			fields=["user", "item_revision"])
 	missing = {s.user for s in shares} - {s.user for s in shares if s.item_revision == revision}
 	missing &= active_suppliers()
-	controllers = missing and users_by_role(["PLM Document Controller"])["PLM Document Controller"]
-	if not controllers:
+	if not missing:
 		return
-	subject = "%s revision %s is released: %d suppliers hold an earlier revision" % (
-		rev.part_number, rev.revision, len(missing))
+	holders = users_by_role(["PLM Document Controller", "PLM Manager"])
+	subject = "%s revision %s is released: %d supplier%s an earlier revision" % (
+		rev.part_number, rev.revision, len(missing), " holds" if len(missing) == 1 else "s hold")
 	_send(
-		recipients=controllers,
+		recipients=holders["PLM Document Controller"] or holders["PLM Manager"],
 		subject=subject,
 		message='%s<br><a href="%s">Open the report</a>' % (
 			escape(subject), escape(frappe.utils.get_url_to_report("PLM Outdated Supplier Shares"))),
