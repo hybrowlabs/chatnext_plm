@@ -94,7 +94,7 @@ def bring_in_data(admin):
     plan = plan.json()["message"]
     if (plan["revisions"], plan["boms"]) != (ITEMS, BOMS):
         raise AssertionError("Expected %d parts and %d BOMs, the page offers %s" % (ITEMS, BOMS, plan))
-    admin.confirm("Create them", "adoption_run.start")
+    admin.confirm("Create parts", "adoption_run.start")
     done = "parts added: %d, BOMs added: %d" % (ITEMS, BOMS)
     end = time.monotonic() + SYNC_SECONDS
     while not admin.page.get_by_text(done).count():
@@ -116,7 +116,8 @@ def invite(admin):
         admin.choose("What they do", role)
         admin.click("Add a person")
         admin.sees(email)
-    answer = admin.click("Invite and continue", "invites.invite_people")
+    # The new site has no outgoing email, and the button says so.
+    answer = admin.click("Create users and continue", "invites.invite_people")
     answer = answer.json()["message"]
     if [row["status"] for row in answer["results"]] != ["created", "created"]:
         raise AssertionError("Not everyone was invited: %s" % json.dumps(answer))

@@ -12,7 +12,8 @@ from urllib.parse import urlencode
 import frappe
 
 from chatnext_plm import extensions
-from chatnext_plm.api.guard import now, require_names, require_roles, session_user, whole_number
+from chatnext_plm.api.guard import (
+    now, plain_text, require_names, require_roles, session_user, whole_number)
 from chatnext_plm.integration import cad_files, download_log
 from chatnext_plm.logic import persona
 
@@ -116,6 +117,7 @@ def get_shared_parts():
 
 def _shared_document(document):
     """(document, share) if it is on a revision shared with the caller; else refuse."""
+    require_names(document)
     user = session_user()
     shares = _shares(user)
     _revs, allowed = _released_shared(user, shares)
@@ -189,7 +191,7 @@ def supplier_users(doctype, txt, searchfield, start, page_len, filters):
     users = frappe.get_all(
         "User", filters={"name": ["in", holders or [""]], "enabled": 1},
         fields=["name", "full_name"], order_by="name")
-    wanted = (txt or "").lower()
+    wanted = plain_text(txt).lower()
     found = [[u["name"], u.get("full_name")] for u in users
              if wanted in (u["name"] + " " + (u.get("full_name") or "")).lower()]
     start = whole_number(start)

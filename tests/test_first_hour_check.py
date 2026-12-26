@@ -33,7 +33,8 @@ class TestFirstHourCheck(unittest.TestCase):
         pressed = set(re.findall(r'\.click\("([^"]+)"', SOURCE)) - {"Open the Item"}
         self.assertGreater(len(pressed), 10)
         for label in pressed | set(re.findall(r'\.(?:fill|choose)\("([^"]+)"', SOURCE)):
-            self.assertIn('"label": "%s"' % label, pages)
+            # A button can have two names, such as with and without email.
+            self.assertTrue('"label": "%s"' % label in pages or "? '%s' : '" % label in pages, label)
         for label in re.findall(r'\.confirm\("([^"]+)"', SOURCE):
             self.assertIn("confirmLabel: '%s'" % label, pages)
 

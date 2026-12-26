@@ -45,11 +45,30 @@ def require_setup_role():
 
 
 def require_names(*values):
-    """A request can send a filter where a name is expected, and a write would follow it."""
+    """A request can send a filter where a name is expected, and Frappe would follow it."""
     if not all(isinstance(value, str) and value for value in values):
         import frappe
 
         frappe.throw(frappe._("Expected a record name"))
+
+
+def named(value):
+    """Whether an optional name was given. Only None and "" leave it out: an empty filter does not."""
+    if value in (None, ""):
+        return False
+    require_names(value)
+    return True
+
+
+def plain_text(value):
+    """What a caller typed, empty if left out. A request can send a list where text is expected."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        import frappe
+
+        frappe.throw(frappe._("Expected text"))
+    return value
 
 
 def whole_number(value):
@@ -60,6 +79,36 @@ def whole_number(value):
         import frappe
 
         frappe.throw(frappe._("Expected a whole number"))
+
+
+def parsed(value):
+    """The JSON of a request; None, which fits no expected shape, when it is not JSON."""
+    import frappe
+
+    try:
+        return frappe.parse_json(value)
+    except ValueError:
+        return None
+
+
+def json_object(value):
+    value = parsed(value)
+    if not isinstance(value, dict):
+        import frappe
+
+        frappe.throw(frappe._("Expected a JSON object"))
+    return value
+
+
+def json_list(value, kind):
+    """A list of dict or str. An object in its place could pass for an empty list."""
+    value = parsed(value)
+    if not isinstance(value, list) or not all(isinstance(entry, kind) for entry in value):
+        import frappe
+
+        frappe.throw(frappe._("Expected a JSON list of objects") if kind is dict
+                     else frappe._("Expected a JSON list of names"))
+    return value
 
 
 @contextmanager

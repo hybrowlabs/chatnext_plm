@@ -28,7 +28,9 @@ ONE_AT_A_TIME = {
     "plm-part": {"New revision", "Raise change"},  # a Released part; a Draft one
     "plm-request": {"Submit for Review", "Approve"},  # a Draft request; a Submitted one
     "plm-setup": {"Next: choose a setup", "Save and continue", "Next: invite people",
-                  "Invite and continue", "Finish setup"},  # one for each step
+                  "{{ invite.data?.may_invite && !invite.data.mail_ready ? "
+                  "'Create users and continue' : 'Invite and continue' }}",
+                  "Finish setup"},  # one for each step
 }
 
 MESSAGES = {

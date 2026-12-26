@@ -67,13 +67,13 @@ def validate_variant(rev, template, siblings=()):
     return errors
 
 
-def plan_variant_item_sync(rev, template=None, item=None, has_stock=False):
+def plan_variant_item_sync(rev, template=None, item=None):
     """Like :func:`sync.plan_item_sync`, adding template/variant Item fields.
 
     They are set only when the Item is created; its attribute set never changes after.
     """
     if item is not None:
-        return base.plan_item_sync(rev, item, has_stock)
+        return base.plan_item_sync(rev, item)
     if rev.get("is_template"):
         errors = validate_template(rev)
         extra = {"has_variants": 1,
@@ -84,10 +84,10 @@ def plan_variant_item_sync(rev, template=None, item=None, has_stock=False):
                  "attributes": [{"attribute": a, "attribute_value": (rev.get("attribute_values") or {}).get(a)}
                                 for a in (template or {}).get("attributes") or []]}
     else:
-        return base.plan_item_sync(rev, item, has_stock)
+        return base.plan_item_sync(rev, item)
     if errors:
         return {"action": "blocked", "values": {}, "errors": errors}
-    plan = base.plan_item_sync(rev, item, has_stock)
+    plan = base.plan_item_sync(rev, item)
     if plan["action"] == "create":
         plan["values"].update(extra)
     return plan

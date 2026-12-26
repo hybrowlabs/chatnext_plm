@@ -4,11 +4,13 @@
 import frappe
 from frappe import _
 
+from chatnext_plm.api.guard import require_names
 from chatnext_plm.chatnext_plm import bom_data
 from chatnext_plm.logic import bom as bom_logic
 
 
 def compare(bom_a, bom_b):
+	require_names(bom_a, bom_b)
 	for n in (bom_a, bom_b):
 		frappe.get_doc("PLM BOM", n).check_permission("read")
 	diff = bom_logic.diff_lines(bom_data.lines_of(bom_a), bom_data.lines_of(bom_b))

@@ -3,8 +3,8 @@
 import frappe
 from frappe import _
 
-from chatnext_plm.api.guard import (SUPERVISORS, require_names, require_roles, session_user,
-                                    with_release_dates, today_date)
+from chatnext_plm.api.guard import (SUPERVISORS, json_list, json_object, named, plain_text, require_names, require_roles,
+                                    session_user, with_release_dates, today_date)
 from chatnext_plm.chatnext_plm import approvals, bom_data, notifications, part_classes, practice
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import impact as impact_logic
@@ -81,6 +81,7 @@ def _add_next_steps(drafts, checked_out):
 
 
 def _read(doctype, name):
+    require_names(name)
     doc = frappe.get_doc(doctype, name)
     doc.check_permission("read")
     return doc
@@ -117,7 +118,7 @@ def _where_used(name):
 
 
 def _matching(text):
-    like = ["like", "%" + (text or "") + "%"]
+    like = ["like", "%" + plain_text(text) + "%"]
     return {"part_number": like, "title": like} if text else None
 
 
@@ -165,9 +166,11 @@ def get_part(name):
                                     "eco", "released_on", "revision_scheme", "is_sample", *PART_FIELDS)}
     part["modified"] = str(doc.modified)
     part["description_text"] = persona.plain_text(part["description"])
-    can_raise = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
+    drafting = doc.state == "Draft" and bool(set(ROLES) & set(frappe.get_roles()))
+    # Its pages also offer to edit the part, its BOM and its documents on this.
+    can_raise = drafting and not approvals.change_awaiting_release("item_revision_to", doc.name)
     return {"part": part, "can_raise_change": can_raise,
-            "next_step": _next_step(doc) if can_raise else None,
+            "next_step": _next_step(doc) if drafting else None,
             "is_engineer": bool(set(ROLES) & set(frappe.get_roles())), "documents": documents, "bom": _bom_of(name), "where_used": _where_used(name),
             "history": with_release_dates(revision_diff.order_history(history)),
             "actions": _part_actions(doc), "own_release": _own_release(doc),
@@ -186,7 +189,10 @@ def _part_steps(doc):
 
 def _part_actions(doc):
     """Workflow actions on this revision that the caller may take."""
-    return list(dict.fromkeys(action for action, allowed in _part_steps(doc) if allowed))
+    actions = dict.fromkeys(action for action, allowed in _part_steps(doc) if allowed)
+    if approvals.change_awaiting_release("item_revision_to", doc.name):
+        return [action for action in actions if action not in ("Release", "Cancel")]
+    return list(actions)
 
 
 def _own_release(doc):
@@ -220,8 +226,8 @@ def save_part(values, name=None, modified=None):
     revision that has changed since is refused.
     """
     require_roles(*ROLES)
-    values = frappe.parse_json(values)
-    if name:
+    values = json_object(values)
+    if named(name):
         doc = frappe.get_doc("PLM Item Revision", name)
         doc.check_permission("write")
         if modified is not None and modified != str(doc.modified):
@@ -249,19 +255,19 @@ def get_bom(item_revision):
     lines = [{f: row.get(f) for f in bom_logic.LINE_FIELDS} for row in (bom.lines if bom else [])]
     titles = bom_data.component_titles(lines)
     for line in lines:
-        line["title"] = titles.get(line["component"])
+        line["title"] = titles.get(bom_logic.label(line))
     previous = _bom_of(revision.get("previous_revision"), bom)
     changes, compared, removed, previous_revision = [], {}, [], None
     if name and previous:
         old_lines, new_lines = bom_data.lines_of(previous), bom_data.lines_of(name)
         changes = bom_logic.describe_diff(bom_logic.diff_lines(old_lines, new_lines))
         compared = bom_logic.compared(old_lines, new_lines)
-        gone = [row for row in _read("PLM BOM", previous).lines if compared[row.component] == "Removed"]
+        gone = [row for row in _read("PLM BOM", previous).lines if bom_logic.compared_line(compared, row) == "Removed"]
         names = bom_data.component_titles(gone)
-        removed = list(dict.fromkeys(names.get(row.component) or row.component for row in gone))
+        removed = list(dict.fromkeys(names.get(bom_logic.label(row)) or row.component for row in gone))
         previous_revision = frappe.db.get_value("PLM Item Revision", revision.previous_revision, "revision")
     for line in lines:
-        line["compared"] = compared.get(line["component"])
+        line["compared"] = bom_logic.compared_line(compared, line)
     left_behind = bool(bom) and revision_logic.left_behind(
         revision.state, bom.state, _open_change(item_revision))
     actions = _bom_actions(bom) if left_behind else []
@@ -303,14 +309,14 @@ def get_bom_levels(item_revision=""):
     Where the list would be too long, `note` says at which level it stops.
     """
     require_roles(*READERS)
-    if not item_revision:
+    if not named(item_revision):
         return {"rows": [], "note": ""}
     _read("PLM Item Revision", item_revision)
     name = _bom_of(item_revision)
     rows, note = bom_data.explode(_read("PLM BOM", name), MAX_LEVEL_ROWS) if name else ([], "")
     titles = bom_data.component_titles(rows)
     return {"note": note, "rows": [
-        dict(row, key=str(i), title=titles.get(row["component"]), qty=round(row["qty"], 6))
+        dict(row, key=str(i), title=titles.get(bom_logic.label(row)), qty=round(row["qty"], 6))
         for i, row in enumerate(rows)]}
 
 
@@ -368,7 +374,7 @@ def save_bom(item_revision, lines, quantity=None, modified=None):
     over a BOM that has changed since is refused.
     """
     require_roles(*ROLES)
-    lines = frappe.parse_json(lines)
+    lines = json_list(lines, dict)
     _read("PLM Item Revision", item_revision)
     # The BOM the screen shows: the Manufacturing one if there is one.
     found = bom_types.preferred(frappe.get_all(
@@ -400,6 +406,8 @@ def save_bom(item_revision, lines, quantity=None, modified=None):
 def search_components(text="", item_revision=None):
     """What can go on a BOM line: live part revisions, then ERPNext Items if readable."""
     require_roles(*ROLES)
+    text = plain_text(text)
+    named(item_revision)
     rows = frappe.get_list(
         "PLM Item Revision", filters={"state": ["in", ["Draft", "In Review", "Released"]]},
         or_filters=_matching(text),
@@ -409,7 +417,7 @@ def search_components(text="", item_revision=None):
     own = set(frappe.get_all("PLM Item Revision", filters={"part_number": part}, pluck="name")) if part else set()
     out = [dict(r, component_type="PLM Item Revision") for r in rows if r["name"] not in own]
     if frappe.has_permission("Item", "read"):
-        like = ["like", "%" + (text or "") + "%"]
+        like = ["like", "%" + text + "%"]
         items = frappe.get_list(
             "Item", filters={"disabled": 0}, or_filters={"name": like, "item_name": like} if text else None,
             fields=["name", "item_name", "stock_uom"], limit=20)
@@ -428,10 +436,10 @@ def add_document(item_revision, title, doc_type, usage="Reference"):
     if revision.state != "Draft":
         frappe.throw(_("Documents can only be added to a Draft revision."))
     document = frappe.new_doc("PLM Document")
-    document.title, document.doc_type = title, doc_type
+    document.title, document.doc_type = plain_text(title), plain_text(doc_type)
     document.insert()
     # A refused save rolls the request back, the new document with it.
-    revision.append("documents", {"document": document.name, "usage": usage})
+    revision.append("documents", {"document": document.name, "usage": plain_text(usage)})
     revision.save()
     return document.name
 

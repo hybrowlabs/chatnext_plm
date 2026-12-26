@@ -37,7 +37,7 @@ class TestPlan(unittest.TestCase):
     def plan(self, bom_type):
         bom = {"name": "B", "state": "Released", "bom_type": bom_type,
                "lines": [{"component": "C", "qty": 1}]}
-        return sync.plan_bom_sync(bom, lambda c: "ITEM-C", "ITEM")["payload"]["is_default"]
+        return sync.plan_bom_sync(bom, lambda name, kind: "ITEM-C", "ITEM")["payload"]["is_default"]
 
     def test_only_manufacturing_is_the_default(self):
         self.assertEqual((self.plan("Manufacturing"), self.plan(None), self.plan("Engineering")), (1, 1, 0))
@@ -112,7 +112,7 @@ class TestHooks(unittest.TestCase):
         from chatnext_plm import hooks
 
         for event in ("before_validate", "before_update_after_submit"):
-            self.assertEqual(hooks.doc_events["BOM"][event], "chatnext_plm.integration.guards.bom_refuse_default")
+            self.assertIn("chatnext_plm.integration.guards.bom_refuse_default", hooks.doc_events["BOM"][event])
 
 
 class TestPatch(FrappeTest):

@@ -8,6 +8,7 @@ from frappe import _
 
 from chatnext_plm.api import engineer
 from chatnext_plm.api.guard import (
+    named,
     now,
     require_names,
     require_roles,
@@ -54,6 +55,8 @@ def get_stuck_ecos(min_days=AGING_DAYS):
 def reassign_approver(eco, approval_row, user):
     """Point a Pending approval row at another user."""
     require_roles(*ROLES)
+    require_names(eco, approval_row)
+    named(user)
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("write")
     for row in doc.get("approvals"):
@@ -141,6 +144,7 @@ def get_request(name):
     require_roles(*engineer.READERS)
     from frappe.model.workflow import get_transitions
 
+    require_names(name)
     doc = frappe.get_doc("PLM ECR", name)
     doc.check_permission("read")
     own = doc.owner == session_user()
@@ -202,9 +206,10 @@ def get_release_preview(eco):
     Release itself is the ECO's **Release** workflow action.
     """
     require_roles(*ROLES)
+    require_names(eco)
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("read")
-    rows, plan = doc._release_plan()
+    rows, plan = doc._release_plan(lock=False)
     released = doc.state == eco_logic.RELEASED
     changes = _released_changes(doc, rows) if released else eco_release.planned_changes(plan, frappe.db.get_value)
 
@@ -277,6 +282,7 @@ def _released_changes(doc, rows):
 def get_approvers(eco, approval_row):
     """Users a pending approval can be given to, for ``reassign_approver``."""
     require_roles(*ROLES)
+    require_names(eco, approval_row)
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("read")
     row = next((r for r in doc.get("approvals")
@@ -410,7 +416,9 @@ def get_release_sync(eco=None):
     Retry a row with ``chatnext_plm.sync_jobs.retry_sync``.
     """
     require_roles(*ROLES)
-    filters = {"eco": eco} if eco else {"sync_status": "Failed"}
+    filters = {"sync_status": "Failed"}
+    if named(eco):
+        filters = {"eco": eco}
     return [dict(row, doctype=doctype)
             for doctype in ("PLM Item Revision", "PLM BOM")
             for row in frappe.get_list(doctype, filters=filters,
