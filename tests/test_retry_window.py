@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 
-"""The hourly retry reads a bounded page, so spent records must not fill it."""
+"""The hourly retry: spent records must not fill its bounded page, and it pauses while the sync is off."""
 
 import unittest
 
@@ -20,6 +20,18 @@ class TestRetryWindow(FrappeTest):
         self.frappe.get_all = lambda *a, limit=None, **k: [Row(r) for r in everything(*a, **k)[:limit]]
         ran = []
         jobs.run_one = lambda doctype, name, spent: ran.append(name)
+        jobs.retry_due_syncs()
+        self.assertEqual(ran, ["due"])
+
+    def test_nothing_is_sent_while_the_sync_is_off(self):
+        jobs = self.load("sync_jobs")
+        self.frappe.tables["PLM BOM"] = [{"name": "due", "sync_status": "Failed", "sync_attempts": 1}]
+        ran = []
+        jobs.run_one = lambda doctype, name, spent: ran.append(name)
+        self.frappe.singles["PLM Settings", "enable_release_sync"] = 0
+        jobs.retry_due_syncs()
+        self.assertEqual(ran, [])
+        self.frappe.singles["PLM Settings", "enable_release_sync"] = 1
         jobs.retry_due_syncs()
         self.assertEqual(ran, ["due"])
 
