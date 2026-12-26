@@ -703,7 +703,7 @@ ADD_DOCUMENT = _once(
     "call('%sengineer.add_document', {item_revision: route.params.name, title: title.value, "
     "doc_type: doc_type.value, usage: usage.value})" % API,
     "(name) => { window.location.assign('/%s/document/' + encodeURIComponent(name)) }" % APP)
-DOCUMENT_TYPES = ("Drawing", "Specification", "Procedure", "Other")
+DOCUMENT_TYPES = ("Drawing", "CAD Model", "Specification", "Procedure", "Other")
 
 
 FAILED = "toast.error(e.messages?.[0] || 'That did not work. Try again.')"
