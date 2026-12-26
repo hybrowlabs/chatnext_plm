@@ -99,6 +99,8 @@ doc_events = {
     },
     "Version": {"before_insert": "chatnext_plm.integration.guards.version_before_insert"},
     "Work Order": {"before_validate": "chatnext_plm.integration.guards.work_order_warning"},
+    "Purchase Order": {"before_validate": "chatnext_plm.integration.guards.buying_warning"},
+    "Material Request": {"before_validate": "chatnext_plm.integration.guards.buying_warning"},
     "File": {
         "before_validate": "chatnext_plm.integration.version_files.before_validate",
         "on_trash": "chatnext_plm.integration.version_files.on_trash",

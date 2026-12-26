@@ -1,7 +1,9 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 
-"""doc_events handlers on ERPNext Item, BOM and Work Order (docs/03 section 6)."""
+"""doc_events handlers on ERPNext Item, BOM, Work Order and buying documents (docs/03 section 6)."""
+
+from html import escape
 
 import frappe
 from frappe import _
@@ -78,6 +80,20 @@ def work_order_warning(doc, method=None):
     if erp_bom:
         message += " " + _("Its BOM is {0}.").format(erp_bom)
     frappe.msgprint(message, title=_("Superseded BOM"), indicator="orange")
+
+
+def buying_warning(doc, method=None):
+    """Warn, never block, when a part that is Obsolete in PLM is ordered again (docs/03 section 6)."""
+    if doc.doctype == "Material Request" and doc.get("material_request_type") not in ("Purchase", "Subcontracting"):
+        return
+    # A subcontracting order names the finished part in fg_item; its item_code is the service.
+    codes = {row.get(field) for row in doc.get("items") or [] for field in ("item_code", "fg_item")} - {None, ""}
+    obsolete = codes and frappe.get_all(
+        "Item", filters={"name": ["in", sorted(codes)], "plm_lifecycle_state": "Obsolete"},
+        pluck="name", order_by="name")
+    if obsolete:
+        frappe.msgprint(_("These parts are obsolete in PLM: {0}. Order them only if you still need them.").format(
+            escape(", ".join(obsolete))), title=_("Obsolete parts"), indicator="orange")
 
 
 def _is_other_type(erp_bom):
