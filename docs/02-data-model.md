@@ -212,4 +212,5 @@ Role names: `PLM Engineer`, `PLM Approver`, `PLM Manager`, `PLM Sync`, `PLM View
 | scrap_sync_mode | Select | Reference Only | Adjust Qty adds each line's scrap % to the ERPNext BOM quantity, for BOMs synced from then on |
 | cad_max_file_mb | Int | 25 | largest CAD file for preview and download, at most 50; 0 or empty means 25 |
 | setup_closed | Check | 0 | hides the guided setup from the administrator's page; set by Finish or Dismiss, and by a patch on sites that already use PLM |
+| checklist_closed | Check | 0 | hides the Getting started list from the administrator's page; set by Dismiss, and by the same patch |
 | setup_step | Data | | the step that `/plm/setup` opens; hidden, written by the page |

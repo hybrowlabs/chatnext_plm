@@ -510,26 +510,38 @@ def _viewer_table():
         "No released part matches")
 
 
-# Null once the setup is closed, and for who may not run it.
-SETUP_OPEN = "setup.data"
+# setup.data is null once the setup and its checklist are closed, and for who may not run it.
+SETUP_OPEN = "setup.data?.open"
+
+
+def _getting_started():
+    return _table(
+        "setup", "Getting started", "setup.data?.checklist",
+        [("To do", "minmax(0, 24rem)", [_cell("text", "{{ dataItem.label }}")]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.done ? 'Done' : 'Not done' }}",
+                                  "{{ dataItem.done ? 'green' : 'gray' }}")]),
+         ("Action", "5rem", [_cell("link", "Open", "window.location.assign(dataItem.route)",
+                                   "dataItem.route && !dataItem.done")])],
+        "")
 
 
 SPECS = {
     "admin": dict(
         resources={"health": ("admin.get_health", None), "setup": ("setup.get_open_setup", None)},
         notice=("Setup is not finished. {{ setup.data?.steps_left === 0 ? 'Every step is done.' : "
-                "setup.data?.steps_left === 1 ? '1 step is left.' : "
-                "setup.data?.steps_left + ' steps are left.' }}", SETUP_OPEN),
+                "setup.data?.steps_left === 1 ? '1 setup step is left.' : "
+                "setup.data?.steps_left + ' setup steps are left.' }}", SETUP_OPEN),
         actions=[("Continue setup", "window.location.assign('/%s/setup')" % APP, SETUP_OPEN),
                  ("Open sync log", "window.location.assign('/%s/sync-log')" % APP),
                  ("Dismiss setup", _confirm(
                      "'Dismiss the setup?'",
-                     "'It is hidden for every administrator. PLM Settings can show it again.'", "'Dismiss'",
-                     "call('%ssetup.close_setup').then(() => { %s })" % (API, _refresh(("setup",))[2:])),
-                  SETUP_OPEN)],
+                     "'The setup and the Getting started list are hidden for every administrator. "
+                     "PLM Settings can show them again.'", "'Dismiss'",
+                     "call('%ssetup.close_setup', {dismiss: 1}).then(() => { %s })" % (API, _refresh(("setup",))[2:])),
+                  "setup.data")],
         cards=[_card("Failed item syncs", "health", "health.data?.failed_item_syncs"),
                _card("Failed BOM syncs", "health", "health.data?.failed_bom_syncs")],
-        lists=[_sync_failures()]),
+        lists=[_getting_started(), _sync_failures()]),
     "manager": dict(
         heading="Today",
         resources={"today": ("manager.get_today", None),

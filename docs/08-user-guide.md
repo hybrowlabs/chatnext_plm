@@ -49,8 +49,14 @@ The page `/plm/setup` has three steps. Only a PLM Administrator or a System Mana
 You can skip a step and open it again from the numbered row. The page remembers the step for all administrators.
 
 The administrator's page shows the setup until somebody presses **Finish setup**, or **Dismiss setup** in the "…"
-menu. To show it again, clear **Setup Finished or Dismissed** in **PLM Settings**. A site that already has parts,
-changes or documents when you update the app does not show it.
+menu. To show it again, clear **Setup Finished or Dismissed** in **PLM Settings**.
+
+**Getting started** on the same page lists what a new site does first, up to the first release in ERPNext. PLM marks
+an item as done when the records exist. The list goes away when everything is done. **Dismiss setup** hides it too;
+clear **Getting Started List Dismissed** in **PLM Settings** to bring it back.
+
+A site that already has parts,
+changes or documents when you update the app shows neither.
 
 ### Choose the change types
 
