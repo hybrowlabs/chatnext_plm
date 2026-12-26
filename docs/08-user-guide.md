@@ -409,6 +409,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   BOM stays active while other BOMs or Subcontracting BOMs use it. The PLM BOM shows **Failed** and lists them.
   Release a new BOM for each of those assemblies, in the same change if you can. The new BOMs take the part as
   a bought one.
+- **Obsolete** on the desk form of a part asks first, because it cannot be undone. The question lists the released
+  assemblies that use the part directly, up to five by name. Assemblies whose BOMs you may not read are not listed.
 - If you make a part obsolete and do not replace it, the app disables its Item in ERPNext. While the Item has stock,
   open Work Orders, or open purchase, sales or subcontracting orders, it stays enabled and the part shows **Failed**
   with the reason. The app checks every day and disables the Item when they are gone. Receive, deliver or close the
@@ -515,6 +517,9 @@ decides it. If only its author could decide it, the PLM Managers get a mail that
   revision.
 - When a new revision of a shared part is released, the PLM Document Controllers get a mail. The supplier does not see
   the part until you share the new revision.
+- When a shared part becomes obsolete without a new revision, the PLM Document Controllers get a mail that names its
+  suppliers. If nobody has that role, the PLM Managers get it. The suppliers get no mail from the app and no longer see
+  the part, so tell them if they must stop using its files.
 
 ## Reports
 
