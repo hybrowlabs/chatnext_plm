@@ -118,6 +118,23 @@ class TestSyncService(FrappeTest):
         self.assertEqual(self.service.sync_item_revision("TEE-A")["action"], "noop")
         self.assertEqual(self.service.sync_item_revision("TEE-R-L-A")["action"], "noop")
 
+    def test_a_template_that_cannot_be_saved_does_not_mark_later_variants_as_copies(self):
+        self.add_template_and_variant()
+        self.service.sync_item_revision("TEE-A")
+        template = self.store[REVISION][-2]
+        flag = self.service.TEMPLATE_FLAG
+
+        def refused(record, **kwargs):  # after the before_validate hook of the template has run
+            self.frappe.flags[flag] = "TEE"
+            raise self.frappe.ValidationError
+        for change, sync in (({"title": "Tee shirt"}, self.service.sync_item_revision),
+                             ({"state": "Obsolete"}, self.service.obsolete_item_revision)):
+            template.update(change)
+            with self.subTest(change), mock.patch.object(Record, "save", refused):
+                with self.assertRaises(self.frappe.ValidationError):
+                    sync("TEE-A")
+                self.assertIsNone(self.frappe.flags[flag])
+
     def test_a_variant_waits_for_its_template_item(self):
         self.add_template_and_variant()
         self.assertEqual(self.service.sync_item_revision("TEE-R-L-A")["action"], "blocked")

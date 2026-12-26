@@ -73,6 +73,8 @@ before_uninstall = "chatnext_plm.install.before_uninstall"
 # by the feature modules that need them; keep this file declarative.
 doc_events = {
     "Item": {
+        "before_validate": "chatnext_plm.integration.variant_items.before_validate",
+        "on_update": "chatnext_plm.integration.variant_items.on_update",
         "validate": "chatnext_plm.integration.guards.item_validate",
         "on_trash": "chatnext_plm.integration.guards.item_on_trash",
         "before_rename": "chatnext_plm.integration.guards.item_before_rename",
