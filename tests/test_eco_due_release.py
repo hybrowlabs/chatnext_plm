@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """An auto-release ECO that waited for its effective date is released when it arrives."""
+import types
+
 from tests.test_eco_release_controller import ECOControllerCase
 
 TODAY = "2026-01-20"  # fake_frappe.NOW
@@ -18,6 +20,9 @@ class TestDueRelease(ECOControllerCase):
                     "effective_date": TODAY}, **eco)
         self.frappe.tables["PLM ECO"] = [row]
         self.frappe.enqueued = []
+        self.reminded = []
+        self.controller.notifications = types.SimpleNamespace(
+            remind_due_releases=lambda ecos: self.reminded.append([e.name for e in ecos]))
         self.controller.release_due_ecos()
         return [job["name"] for job in self.frappe.enqueued]
 
@@ -36,6 +41,15 @@ class TestDueRelease(ECOControllerCase):
             "reference_doctype": "PLM ECO", "reference_name": "ECO-1",
             "content": "Automatic release failed: P-B is Cancelled"}]
         self.assertEqual(self.queued(), [])
+        self.assertEqual(self.reminded, [["ECO-1"]])
+
+    def test_managers_are_reminded_of_what_they_release_by_hand(self):
+        self.queued(eco_type="Manual")
+        self.assertEqual(self.reminded, [["ECO-1"]])
+        for eco in ({}, {"eco_type": "Manual", "effective_date": "2026-01-21"},
+                    {"eco_type": "Manual", "effective_date": None}, {"eco_type": "Manual", "state": "Released"}):
+            self.queued(**eco)
+            self.assertEqual(self.reminded, [[]], eco)
 
     def test_runs_daily(self):
         import ast

@@ -26,12 +26,9 @@ def _values(doctype, names, field):
     return {row["name"]: row[field] for row in rows}
 
 
-def _impact(ecos=None):
-    filters = {"state": ["in", list(persona.ECO_OPEN_STATES)]}
-    if ecos:
-        filters["name"] = ["in", ecos]
-    found = {name: i for i, name in enumerate(
-        frappe.get_list("PLM ECO", filters=filters, pluck="name"))}
+def _impact():
+    found = {name: i for i, name in enumerate(frappe.get_list(
+        "PLM ECO", filters={"state": ["in", list(persona.ECO_OPEN_STATES)]}, pluck="name"))}
     lines = frappe.get_all(
         "PLM ECO Item", filters={"parent": ["in", list(found) or [""]], "parenttype": "PLM ECO"},
         fields=["name", "parent", "item_revision_from", "disposition_of_stock"], order_by="idx")

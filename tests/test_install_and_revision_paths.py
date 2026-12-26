@@ -149,7 +149,7 @@ class TestRevisionPaths(FrappeTest):
                    "P-B": self.revision("P", "New", [("D1", "Reference"), ("D3", "Primary")])}
         self.frappe.get_doc = lambda doctype, name: records[name]
         self.assertEqual(self.module.compare_revisions("P-A", "P-B"), {
-            "fields": [{"field": "title", "old": "Old", "new": "New"}],
+            "fields": [{"field": "title", "label": "Title", "old": "Old", "new": "New"}],
             "documents": {"added": ["D3"], "removed": ["D2"],
                           "changed": [{"document": "D1", "old": "Primary", "new": "Reference"}]}})
 

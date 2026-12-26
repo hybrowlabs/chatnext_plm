@@ -8,7 +8,7 @@ from frappe.model.naming import make_autoname
 from frappe.utils import now_datetime
 
 from chatnext_plm import extensions
-from chatnext_plm.chatnext_plm import bom_data, part_classes, part_numbers
+from chatnext_plm.chatnext_plm import approvals, bom_data, part_classes, part_numbers
 from chatnext_plm.logic import revision as rev
 from chatnext_plm.logic import revision_diff as rdiff
 from chatnext_plm.logic import revision_record as rrec
@@ -153,18 +153,25 @@ class PLMItemRevision(Document):
         # Asked for while the engineer can still add it, not only at the release.
         if (before.state, self.state) == ("Draft", "In Review") and release_guard(self):
             frappe.throw(release_guard(self))
-        if not rev.is_editable(before.state):
-            changed = rev.changed_fields(before, self, [
-                f.fieldname for f in self.meta.fields
-                if f.fieldtype not in ("Table", "Section Break", "Column Break")
-                # before_save validates the transition itself.
-                and f.fieldname not in SYNC_FIELDS + ("state",)])
+        if before.state != self.state:
+            approvals.refuse_alone("item_revision_to", self.name, self.state)
+        changed = rev.changed_fields(before, self, [
+            f.fieldname for f in self.meta.fields
+            if f.fieldtype not in ("Table", "Section Break", "Column Break")
+            # before_save validates the transition itself.
+            and f.fieldname not in SYNC_FIELDS + ("state",)])
+        links_changed = _document_links(before) != _document_links(self)
+        if rev.is_editable(before.state):
+            # The release refuses a part without a group, so an empty one may still be filled in.
+            if links_changed or [f for f in changed if f != "item_group" or before.get("item_group")]:
+                approvals.refuse_edit("item_revision_to", self.name)
+        else:
             if before.state == "Released" and rev.MANAGER_ROLES & set(frappe.get_roles()):
                 # A released part still moves on to Service and End of Life. An empty group
                 # may be filled in, because the sync to ERPNext fails without one.
                 allowed = {"lifecycle_phase"} | (set() if before.get("item_group") else {"item_group"})
                 changed = [field for field in changed if field not in allowed]
-            if changed or _document_links(before) != _document_links(self):
+            if changed or links_changed:
                 frappe.throw(_("A {0} revision is read-only. Create a new revision through an ECO.")
                              .format(before.state))
 

@@ -272,6 +272,9 @@ class TestErpnextGuards(FrappeTest):
     def cancel(self, name, plm_bom):
         from chatnext_plm.chatnext_plm import notifications
         notifications._send = lambda **mail: self.mailed.append(mail["recipients"])
+        for bom in self.frappe.tables["PLM BOM"]:
+            if bom["name"] == plm_bom:
+                bom["erpnext_bom"] = name
         self.guards.bom_on_cancel(Row(name=name, plm_bom=plm_bom))
         return [b.get("sync_status") for b in self.frappe.tables["PLM BOM"]]
 
@@ -281,11 +284,13 @@ class TestErpnextGuards(FrappeTest):
         self.assertEqual(self.cancel("ERP-S", "S"), [None, None])
         self.assertEqual(self.mailed, [])
 
-    def test_drift_is_told_to_the_person_who_owns_the_bom(self):
-        self.assertEqual(self.cancel("ERP-M", "M"), [None, "Failed"])
-        self.assertEqual(self.mailed, [])
+    def test_drift_is_told_to_the_person_who_owns_the_bom_or_the_managers(self):
+        self.frappe.tables["User"] = [{"name": "boss", "enabled": 1}]
+        self.frappe.tables["Has Role"] = [{"role": "PLM Manager", "parenttype": "User", "parent": "boss"}]
+        self.assertEqual(self.cancel("ERP-M", "M"), [None, "Failed"])  # Administrator owns it
+        self.assertEqual(self.mailed, [["boss"]])
         self.assertEqual(self.cancel("ERP-S", "S"), ["Failed", "Failed"])
-        self.assertEqual(self.mailed, [["a"]])
+        self.assertEqual(self.mailed, [["boss"], ["a"]])
 
     def test_a_work_order_is_offered_the_bom_of_its_own_plant(self):
         boms = self.frappe.tables["PLM BOM"]

@@ -163,6 +163,12 @@ class TestOrder(unittest.TestCase):
         with self.assertRaises(BOMCycleError):
             sync.sync_order([{"name": "a", "item_revision": "A", "lines": [{"component": "A"}]}])
 
+    def test_an_item_with_the_name_of_a_revision_is_not_that_revision(self):
+        item = {"component": "A", "component_type": "Item"}
+        own = {"name": "a", "item_revision": "A", "lines": [item, {"component": "B"}]}
+        other = {"name": "b", "item_revision": "B", "lines": [item]}
+        self.assertEqual(sync.sync_order([own, other]), ["b", "a"])
+
 
 class TestStatusAndGuards(unittest.TestCase):
     def test_status_machine(self):
