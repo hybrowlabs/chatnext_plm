@@ -30,6 +30,7 @@ Proposed screens for this journey: [12-custom-ui-mockups.md](12-custom-ui-mockup
 | Release | PLM manager, or automatic for ECO types set so | ECO form | the manager is told when an approved order waits for release or an automatic release fails; the requester is told of the release, and so is whoever raised the change request |
 | Deal with Work Orders and Production Plans still on the old BOM | Production planner | *PLM Superseded BOM Work Orders* and *PLM Superseded BOM Production Plans* reports | the planner is told when a release leaves open ones on a replaced BOM |
 | Agree with the supplier about open orders for a replaced or obsolete part | Buyer | ERPNext Purchase Order or Subcontracting Order | the person who made the order gets a mail with the orders when the part is released or made obsolete |
+| Take a part that became obsolete without a new revision out of the assemblies | Design engineer | BOM form, or a new revision of the assembly | the owner of each BOM that uses the part gets a mail when the part becomes obsolete |
 
 ## Getting it to the supplier
 
