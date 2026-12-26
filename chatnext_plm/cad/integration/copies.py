@@ -18,7 +18,8 @@ def store(cad, sent, version):
     warnings = [Problem(_("{0} came without a new {1} copy. The copy in PLM shows an earlier version."),
                         cad.file_name, kind) for kind in copies.left_behind(cad, sent)]
     for copy in sent:
-        document = _draft(cad, copy["kind"])
+        document, not_linked = _draft(cad, copy["kind"])
+        warnings += not_linked
         if document.checked_out_by:
             warnings.append(Problem(
                 _("The {0} copy of {1} is not stored, because {2} has checked out {3}."), copy["kind"],
@@ -29,11 +30,12 @@ def store(cad, sent, version):
         if document.versions[-1].sha256 != copy["sha256"]:
             refuse([Problem(_("The {0} copy of {1} was damaged during upload. Try again."),
                             copy["kind"], cad.file_name)], frappe._("Cannot check in"))
-    return [translated(warning) for warning in warnings]
+    return list(dict.fromkeys(translated(warning) for warning in warnings))
 
 
 def _draft(cad, kind):
-    """The document of this copy, ready for a new version."""
+    """Return (the document of this copy, ready for a new version; a Problem for each part not linked to it)."""
+    problems = []
     field, doc_type, *_rest = copies.KINDS[kind]
     current = cad.get(field)
     document = revise.newest(current) if current else None
@@ -46,7 +48,7 @@ def _draft(cad, kind):
     if document.name != current:
         frappe.db.set_value(FILE, cad.name, {field: document.name})
         cad.set(field, document.name)
-        part_links.replace({current, document.supersedes} - {None, ""}, document.name)
+        problems += part_links.replace({current, document.supersedes} - {None, ""}, document.name)
     part = part_of(cad)
-    part_links.add(document.name, [part] if part else part_links.draft_parts([cad.document]))
-    return document
+    problems += part_links.add(document.name, [part] if part else part_links.draft_parts([cad.document]))
+    return document, problems

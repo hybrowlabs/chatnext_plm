@@ -149,20 +149,10 @@ def _link_drawing(drawing, models):
 
 def _not_linked(drawing, model, revision):
     """Why the part cannot take the drawing, or None. A part the user may not see is not named."""
-    kind, detail = part_access.barrier(revision) or (None, None)
-    if kind == part_access.HIDDEN or not frappe.has_permission(FILE, "read", model):
+    if not (frappe.has_permission(FILE, "read", model) and frappe.has_permission(REVISION, "read", revision)):
         return Problem(_("{0} is not linked to the part of {1}, because you may not see that part."),
                        drawing, model.file_name)
-    if kind == part_access.STATE:
-        return Problem(_("{0} is not linked to part {1}, because that is {2}."),
-                       drawing, revision.name, detail)
-    if kind == part_access.READ_ONLY:
-        return Problem(_("{0} is not linked to part {1}, because you may not change that part."),
-                       drawing, revision.name)
-    if kind == part_access.CHANGE:
-        return Problem(_("{0} is not linked to part {1}, because change {2} waits to release it as it is."),
-                       drawing, revision.name, detail)
-    return None
+    return part_access.not_linked(drawing, revision)
 
 
 def answer(cad):

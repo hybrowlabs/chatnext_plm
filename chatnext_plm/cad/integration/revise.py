@@ -7,7 +7,7 @@ import frappe
 from chatnext_plm.cad.integration import checkout, part_links, registration
 from chatnext_plm.cad.logic import file_names
 from chatnext_plm.cad.logic.problem import Problem, _
-from chatnext_plm.cad.refusal import refuse
+from chatnext_plm.cad.refusal import refuse, translated
 from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
 
 DOCUMENT, REVISION, FILE, REFERENCE = "PLM Document", "PLM Item Revision", "PLM CAD File", "PLM CAD Reference"
@@ -25,14 +25,15 @@ def start(cad, where):
     elif document.name == old and not (document.supersedes and document.checked_out_by == frappe.session.user):
         refuse([Problem(_("{0} is {1}. Only a Released file can be revised."), cad.file_name, document.state)],
                frappe._("Cannot revise"))
+    problems = []
     if document.name != old:
-        _move(cad, document)
-        part_links.replace({old, document.supersedes}, document.name)
+        problems += _move(cad, document)
+        problems += part_links.replace({old, document.supersedes}, document.name)
     checkout.take(cad, where)
     if not document.version:
         _keep_last_version(cad, document)
         checkout.take(cad, where)  # the check-in ended the check-out
-    return registration.answer(cad)
+    return {**registration.answer(cad), "warnings": list(dict.fromkeys(translated(each) for each in problems))}
 
 
 def newest(name):
@@ -45,15 +46,14 @@ def newest(name):
 
 
 def _move(cad, document):
-    """The file and its configurations now stand for the new records."""
+    """The file and its configurations now stand for the new records. Return a Problem for each link not made."""
     parts = {row.item_revision: None for row in cad.configurations or [] if row.item_revision}
     parts = {name: _next_part(name) for name in sorted(parts)}
     cad.document = document.name
     for row in cad.configurations or []:
         row.item_revision = parts.get(row.item_revision)
     cad.save(ignore_permissions=True)  # no role writes CAD files
-    for name in sorted(set(parts.values())):
-        part_links.follow(name)
+    return [problem for name in sorted(set(parts.values())) for problem in part_links.follow(name)]
 
 
 def _next_part(name):

@@ -66,6 +66,23 @@ def test_a_released_copy_is_revised_and_the_draft_part_links_to_it(world):
     assert second.name in documents and first.name not in documents
 
 
+@pytest.mark.parametrize("blocked, reason", [("change", "ECO-7"), ("read_only", "may not change"),
+                                             ("hidden", "may not see")])
+def test_a_part_that_cannot_change_does_not_stop_the_copy(world, blocked, reason):
+    part = world.revision(world.plate)
+    if blocked == "change":
+        world.site.awaiting[part.name] = {"name": "ECO-7", "state": "Submitted"}
+    else:
+        getattr(world.site, blocked).add(part.name)
+    links = [row.document for row in part.documents]
+    done = world.store(world.file(world.plate, derived=[step(world)]))
+    (warning,) = done["warnings"]
+    assert done["status"] == "Done" and warning.startswith("Plate (STEP) is not linked") and reason in warning
+    assert (part.name in warning) == (blocked != "hidden")
+    assert copy_of(world, world.plate).version == 1
+    assert [row.document for row in world.revision(world.plate).documents] == links
+
+
 def test_a_missing_copy_is_named_when_plm_has_an_older_one(world):
     world.store(world.file(world.plate, derived=[step(world)], keep_checked_out=True))
     done = world.store(world.file(world.plate, "two", 1), request_id=OTHER_ID)

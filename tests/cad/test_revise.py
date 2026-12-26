@@ -96,6 +96,16 @@ def test_a_drawing_has_no_part_and_moves_the_links_of_draft_parts(world):
     assert (world.drawing["document"], "Reference") in linked(world, released)
 
 
+def test_a_draft_part_on_a_submitted_change_does_not_stop_the_revision(world):
+    part = revise(world, world.plate)["configurations"][0]["item_revision"]
+    before = linked(world, part)
+    world.site.awaiting[part] = {"name": "ECO-7", "state": "Submitted"}
+    answer = revise(world, world.drawing)
+    (warning,) = answer["warnings"]
+    assert "ECO-7" in warning and linked(world, part) == before
+    assert world.site.table(DOCUMENT)[answer["document"]].checked_out_by == ME
+
+
 def test_a_drawing_that_was_revised_first_is_linked_as_well(world):
     drawing = revise(world, world.drawing)["document"]
     part = revise(world, world.plate)["configurations"][0]["item_revision"]

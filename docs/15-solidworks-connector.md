@@ -82,6 +82,8 @@ points the PLM CAD File at them, and checks the document out to the caller.
   next check-in is based on version 1.
 - **Links:** Draft parts that link to the old document link to the new one. Released parts keep the links they were released with.
   A drawing has no part of its own, so only its document is revised.
+- **Not linked:** a Draft part on a submitted change, or one the user may not change or see, keeps its old link. `warnings` in
+  the answer says so.
 - **Safe to repeat:** a second request, or a revision that somebody began in the browser, continues that Draft.
 - **Refused:** a file that is not Released, and a part that has a revision In Review.
 
@@ -93,6 +95,7 @@ SolidWorks file it shows.
 
 - A Released copy is revised first, as any document is.
 - If somebody has checked out the document of the copy, the check-in stores the rest and warns.
+- If the part cannot take the link, because it is on a submitted change or the user may not change it, the check-in warns.
 - If a check-in brings no new copy, and PLM has one of an earlier version, it warns.
 
 ## Unused uploads
