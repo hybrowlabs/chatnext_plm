@@ -50,6 +50,7 @@ All are read-only in the ERPNext form to prevent drift; edits go through PLM.
    Making a PLM BOM obsolete by hand clears the default flag of its ERPNext BOM and deactivates it; while open Work Orders use it, it stays active and `sync_status` is `Failed` until a retry or the daily job succeeds.
 5. Multi-level: a released ECO with several BOMs syncs children before parents so every sub-assembly BOM exists first.
    An ERPNext BOM keeps the sub-assembly BOM it was made with. So when a sub-assembly gets a new BOM, the sync submits ERPNext's own BOM Update Log ("Replace BOM") for each older PLM-made BOM of the same type that a submitted BOM still uses. All parents then build from the new BOM; open Work Orders keep their materials. If ERPNext refuses the replacement, the new BOM stays and `sync_status` is `Failed` with the reason.
+   The active ERPNext Subcontracting BOMs that name an older BOM of the same type and plant change to the new one in the same way (`integration/subcontracting_boms.py`), because a Subcontracting Order takes that BOM and not the default one. Subcontracting Orders that already exist keep their BOM.
    A BOM released before its item revision has no Item to belong to, so its sync fails; releasing the revision queues it again.
 6. Operations/routing, scrap items and alternative items are not part of a PLM BOM; complete them in ERPNext if needed.
 

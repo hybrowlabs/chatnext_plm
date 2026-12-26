@@ -11,7 +11,7 @@ decisions are unit-tested in tests/test_sync_logic.py.
 import frappe
 from frappe import _
 
-from chatnext_plm.integration import item_files, parent_boms
+from chatnext_plm.integration import item_files, parent_boms, subcontracting_boms
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.logic import revision_record, variants
 from chatnext_plm.logic.bom_types import key, takes_default
@@ -270,8 +270,8 @@ def sync_bom(name):
 
 
 def _finish_bom(name, erp_bom, result):
-    """Move the BOMs above to the new BOM. A refusal keeps the new BOM and is tried again."""
-    errors = parent_boms.replace(erp_bom)
+    """Move the BOMs above and the Subcontracting BOMs to the new BOM. A refusal keeps the new BOM and is tried again."""
+    errors = parent_boms.replace(erp_bom) + subcontracting_boms.move(erp_bom)
     if errors:
         _set_status(BOM, name, "Failed", "; ".join(errors))
         return dict(result, action="blocked", errors=errors)

@@ -514,6 +514,9 @@ When a sub-assembly gets a new BOM, the ERPNext BOMs above it move to the new on
 new revision. Work Orders that are already open keep their materials. The check also finds ERPNext BOMs that still use
 a replaced BOM. Retry the sync of the sub-assembly's BOM to move them.
 
+The ERPNext Subcontracting BOM of a part also moves to the new BOM. Subcontracting Orders that already exist keep
+their BOM.
+
 A retry cannot change a submitted ERPNext BOM. It compares the two again, and a BOM with a difference stays
 **Failed**. Correct the marks in ERPNext and retry. For other differences, cancel the ERPNext BOM and retry, which
 creates it again.
