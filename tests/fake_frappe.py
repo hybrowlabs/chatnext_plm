@@ -19,6 +19,13 @@ import unittest
 NOW = datetime.datetime(2026, 1, 20)
 
 
+def _cint(value):
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):  # Frappe reads what is not a number as 0
+        return 0
+
+
 class Row(dict):
     __getattr__ = dict.get
 
@@ -127,6 +134,7 @@ class FakeFrappe(types.ModuleType):
         self.utils.get_url = lambda path="": "https://site" + path
         self.utils.get_url_to_form = lambda doctype, name: "https://site/%s" % name
         self.utils.getdate = lambda value=None: str(value or NOW)[:10]
+        self.utils.cint = _cint
         self.utils.escape_html = html.escape
         self.utils.nowdate = lambda: str(NOW)[:10]
 
