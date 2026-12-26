@@ -39,7 +39,8 @@ def answer(name):
         refuse([Problem(_("There is no check-in {0}."), name)], frappe._("Not found"))
     result = frappe.parse_json(job.result or "{}")
     return {"name": job.name, "status": job.status, "error": job.error or None,
-            "versions": result.get("versions", {}), "warnings": result.get("warnings", [])}
+            "versions": result.get("versions", {}), "boms": result.get("boms", {}),
+            "warnings": result.get("warnings", [])}
 
 
 def run(checkin_name):

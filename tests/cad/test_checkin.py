@@ -79,7 +79,7 @@ def test_an_assembly_is_stored_with_its_links(world):
         world.file(world.drawing, children=[world.use(world.plate, "Drawing Model", configuration="")]),
         world.file(world.plate))
     names = [world.plate["cad_file"], world.frame["cad_file"], world.drawing["cad_file"]]
-    assert answer == {"name": answer["name"], "status": "Done", "error": None,
+    assert answer == {"name": answer["name"], "status": "Done", "error": None, "boms": {},
                       "versions": dict.fromkeys(names, 1), "warnings": []}
     assert [document.versions[-1].comment for document in world.site.table(DOCUMENT).values()] == ["Longer"] * 3
     links = [(row.parent_document, row.parent_version, row.child_document, row.child_version, row.kind)

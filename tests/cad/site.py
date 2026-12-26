@@ -44,6 +44,7 @@ class Site(StandIn):
         frappe.clear_last_message = self.messages.pop
         frappe.whitelist = self._whitelist
         frappe.local = types.SimpleNamespace(response={})
+        frappe.new_doc = lambda doctype: Record(self, {"doctype": doctype, "lines": []})
         frappe.delete_doc = lambda doctype, name, **kwargs: self.table(doctype).pop(name, None)
         frappe.db = types.SimpleNamespace(
             get_value=self._get_value, exists=lambda doctype, name: name in self.table(doctype),
@@ -68,7 +69,9 @@ class Site(StandIn):
         guard.require_roles = self._require_roles
         classes = types.ModuleType("chatnext_plm.chatnext_plm.part_classes")
         classes.schema_of = lambda name: self.schemas.get(name, [])
-        self.module.update({"frappe.utils": utils, "chatnext_plm.api.guard": guard, classes.__name__: classes})
+        boms = types.ModuleType("chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom")
+        boms.copy_to = self._copy_bom
+        self.module.update({"frappe.utils": utils, boms.__name__: boms, "chatnext_plm.api.guard": guard, classes.__name__: classes})
         self.roles = {ME: ["PLM Engineer"], ASHA: ["PLM Engineer"]}
         for user, name in ((ME, "Mia Engineer"), (ASHA, "Asha Rao")):
             self.add("User", name=user, full_name=name, enabled=1)
@@ -126,6 +129,11 @@ class Site(StandIn):
         if for_update:
             self.locked.append((doctype, name))
         return Record(self, copy.deepcopy(self.table(doctype)[name]))
+
+    def _copy_bom(self, revision, name, bom_type):
+        copied = Record(self, {**self.table("PLM BOM")[name], "bom_type": bom_type, "name": None})
+        copied.item_revision = revision.name
+        return copied.save().name
 
     def _get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None, limit=None):
         found = [row for row in self.table(doctype).values() if _matches(row, filters or {})]
@@ -196,7 +204,17 @@ class Record(Row):
             self.part_number, self.revision, self.state = f"PN-{len(table) + 1}", "A", "Draft"
         return self._store()
 
+    def is_new(self):
+        return not self.get("name")
+
+    def check_permission(self, ptype):
+        if self.name in self.site.hidden:
+            self.site._throw("Not permitted", self.site.frappe.PermissionError)
+
     def save(self, ignore_permissions=False):
+        if self.doctype == "PLM BOM" and self.is_new():
+            from chatnext_plm.logic import bom_types
+            self.name, self.state = bom_types.bom_name(self.item_revision, self.bom_type), "Draft"
         return self._store()
 
     def check_out(self):
@@ -231,14 +249,14 @@ class Record(Row):
             self.site._throw(message)
 
     def _store(self):
-        for table in ("configurations", "documents", "versions"):
+        for table in ("configurations", "documents", "versions", "lines"):
             if table in self:
                 self[table] = [ChildRow(row) for row in self[table]]
         self.site.table(self.doctype)[self.name] = Row(copy.deepcopy(dict(self)))
         if self.doctype == "PLM Document" and self.site.on_document_update:
             self.site.on_document_update(self)  # as the hook of this app does
         for row in self.configurations or []:
-            self.site.add("PLM CAD Configuration", parent=self.name,
+            self.site.add("PLM CAD Configuration", parent=self.name, parenttype=self.doctype,
                           name=f"{self.name}|{row.configuration}", **row)
         return self
 
@@ -251,6 +269,8 @@ def _matches(row, filters):
 def _fits(found, operator, value):
     if operator == "in":
         return found in value
+    if operator == "is":
+        return bool(found)
     return found >= value if operator == ">=" else found == value
 
 
@@ -261,6 +281,7 @@ def open_site(monkeypatch, *names):
     own = [f"{app}.{name}" for name in (
         "refusal", "integration.checkout", "integration.registration", "integration.status",
         "integration.checkin_request", "integration.part_properties", "integration.links",
+        "integration.bom", "integration.release",
         "integration.checkin", "integration.checkin_queue", "integration.plan", "api.connector", "sign_in")]
     site, *modules = load(monkeypatch, *own)
     by_name = dict(zip(own, modules, strict=True))

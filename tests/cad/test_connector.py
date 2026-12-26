@@ -42,7 +42,7 @@ def test_only_reads_accept_get(world):
     site, _api = world
     reads = {"get_session": ["GET"], "get_status": ["GET", "POST"], "get_checkin": ["GET"]}
     writes = dict.fromkeys(("register_files", "check_out", "undo_check_out", "request_checkin", "plan_checkin",
-                            "commit_checkin"), ["POST"])
+                            "commit_checkin", "create_manufacturing_bom"), ["POST"])
     assert site.http == {**reads, **writes}
 
 

@@ -2922,6 +2922,41 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.cad.api.connector.create_manufacturing_bom": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.create_manufacturing_bom",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "item_revision": {}
+        },
+        "required": [
+         "item_revision"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "ERPNext builds from a Manufacturing BOM only, so an Engineering BOM needs a copy.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.cad.api.connector.get_checkin": {
    "post": {
     "operationId": "chatnext_plm.cad.api.connector.get_checkin",

@@ -1,0 +1,80 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""Writes the BOM of a part from the SolidWorks assembly it stands for."""
+
+import frappe
+
+from chatnext_plm.cad.integration.part_properties import part_of
+from chatnext_plm.cad.logic import bom as rules
+from chatnext_plm.cad.logic.problem import Problem, _
+from chatnext_plm.cad.refusal import refuse, translated
+from chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom import copy_to
+from chatnext_plm.logic import bom_types
+
+BOM, REVISION, ITEM = "PLM BOM", "PLM Item Revision", "Item"
+
+
+def update(cad, entry, cads):
+    """Return (name of the BOM or None, warnings)."""
+    part = part_of(cad, entry["item_revision"])
+    if not entry["update_bom"] or cad.cad_type != "Assembly" or not part:
+        return None, []
+    uses = [_use(child, cads[child["cad_file"]]) for child in entry["children"]
+            if child["kind"] == "Component" and not child["excluded"]]
+    bom = _bom_of(part)
+    kept, added, warnings = rules.merge(bom.lines, uses, bom.quantity or 1)
+    if not rules.differs(bom.lines, kept, added):
+        return (None if bom.is_new() else bom.name), [translated(warning) for warning in warnings]
+    problem = _problem(cad, bom, kept or added)
+    if problem:
+        return (None if bom.is_new() else bom.name), [translated(problem)]
+    for position, values in kept.items():
+        bom.lines[position].update(values)
+    bom.set("lines", [bom.lines[position] for position in kept])
+    for line in added:
+        bom.append("lines", line)
+    bom.save()
+    return bom.name, [translated(warning) for warning in warnings]
+
+
+def create_manufacturing(item_revision):
+    """Copy the Engineering BOM into a Draft Manufacturing BOM. A repeat returns the first one."""
+    revision = frappe.get_doc(REVISION, item_revision, for_update=True)
+    revision.check_permission("read")
+    source, target = (bom_types.bom_name(revision.name, kind) for kind in ("Engineering", "Manufacturing"))
+    if frappe.db.exists(BOM, target):
+        frappe.get_doc(BOM, target).check_permission("read")
+        return target
+    if not frappe.db.exists(BOM, source):
+        refuse([Problem(_("{0} has no Engineering BOM yet. Check in its assembly first."), revision.name)],
+               frappe._("Cannot create the Manufacturing BOM"))
+    return copy_to(revision, source, "Manufacturing")
+
+
+def _bom_of(part):
+    kind = frappe.get_single("PLM CAD Settings").bom_type or "Engineering"
+    name = bom_types.bom_name(part, kind)
+    if frappe.db.exists(BOM, name):
+        return frappe.get_doc(BOM, name, for_update=True)
+    bom = frappe.new_doc(BOM)
+    bom.item_revision, bom.bom_type, bom.quantity = part, kind, 1
+    return bom
+
+
+def _problem(cad, bom, lines):
+    if not bom.is_new() and bom.state != "Draft":
+        return Problem(_("{0} is not updated, because it is {1}. It differs from {2}."),
+                       bom.name, bom.state, cad.file_name)
+    if not lines:
+        # Deleting the BOM could lose what a person typed into its lines, and PLM refuses an empty one.
+        return Problem(_("{0} has no components for the BOM any more. {1} still has its old lines. Change or "
+                         "delete it."), cad.file_name, bom.name)
+    return None
+
+
+def _use(child, cad):
+    """The check-in has refused a configuration that PLM does not know."""
+    row = next(row for row in cad.configurations if row.configuration.lower() == child["configuration"].lower())
+    return {"cad_file": cad.name, "configuration": row.configuration, "qty": child["qty"],
+            "component_type": ITEM if cad.is_library else REVISION,
+            "component": row.item if cad.is_library else row.item_revision}

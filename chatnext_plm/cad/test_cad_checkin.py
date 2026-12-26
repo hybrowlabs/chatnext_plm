@@ -9,8 +9,9 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from chatnext_plm import extensions
 from chatnext_plm.cad.api import connector
-from chatnext_plm.cad.integration import checkin_queue, links
+from chatnext_plm.cad.integration import checkin_queue, links, release
 from chatnext_plm.cad.test_cad_connector import HERE, allow_new_parts, part
 from chatnext_plm.cad.test_cad_permissions import user_with
 
@@ -82,6 +83,64 @@ class TestCheckin(IntegrationTestCase):
         row = frappe.get_doc(DOCUMENT, plate["document"]).versions[-1]
         self.assertEqual((row.sha256, row.comment, row.checked_in_by),
                          (sent[1]["sha256"], "Longer plate", self.mia))
+
+    def test_an_assembly_writes_its_bom_and_leaves_lines_added_by_hand(self):
+        frame, plate, bolt = self.add("Frame.sldasm", "Plate.sldprt", "Bolt.sldprt")
+        done = self.send(
+            entry(frame, children=[use(plate, qty=2), use(bolt)], update_bom=True, keep_checked_out=True),
+            entry(plate), entry(bolt))
+        self.assertEqual((done["status"], done["error"], done["warnings"]), ("Done", None, []))
+        bom = frappe.get_doc("PLM BOM", done["boms"][frame["cad_file"]])
+        parts = [cad["configurations"][0]["item_revision"] for cad in (frame, plate, bolt)]
+        self.assertEqual((bom.item_revision, bom.bom_type, bom.state, bom.owner),
+                         (parts[0], "Engineering", "Draft", self.mia))
+        self.assertEqual([(line.component, line.qty) for line in bom.lines], [(parts[1], 2), (parts[2], 1)])
+        bom.lines[0].notes, line_id = "Glue", bom.lines[0].bom_line_id
+        bom.append("lines", {"component_type": "Item", "component": self.item(), "qty": 0.5})
+        bom.save()
+        done = self.send(entry(frame, b"two", base_version=1, update_bom=True, keep_checked_out=True,
+                               children=[use(plate, qty=3, version=1)]))
+        self.assertEqual((done["status"], done["error"]), ("Done", None))
+        bom.reload()
+        self.assertEqual([(line.component_type, line.qty) for line in bom.lines],
+                         [("PLM Item Revision", 3), ("Item", 0.5)])
+        self.assertEqual((bom.lines[0].notes, bom.lines[0].bom_line_id), ("Glue", line_id))
+        before = bom.modified
+        self.send(entry(frame, b"three", base_version=2, update_bom=True, children=[use(plate, qty=3, version=1)]))
+        self.assertEqual(frappe.db.get_value("PLM BOM", bom.name, "modified"), before)
+
+    def test_a_manufacturing_bom_is_copied_once(self):
+        frame, plate = self.add("Frame.sldasm", "Plate.sldprt")
+        part = frame["configurations"][0]["item_revision"]
+        with self.assertRaises(frappe.ValidationError):
+            connector.create_manufacturing_bom(part)
+        self.send(entry(frame, children=[use(plate, qty=2)], update_bom=True), entry(plate))
+        name = connector.create_manufacturing_bom(part)["name"]
+        bom = frappe.get_doc("PLM BOM", name)
+        self.assertEqual((bom.bom_type, bom.state, [line.qty for line in bom.lines]),
+                         ("Manufacturing", "Draft", [2]))
+        self.assertEqual(connector.create_manufacturing_bom(part), {"name": name})
+
+    def test_a_part_is_released_only_after_its_file_is_checked_in(self):
+        (plate,) = self.add("Plate.sldprt")
+        frappe.set_user("Administrator")
+        revision = frappe.get_doc("PLM Item Revision", plate["configurations"][0]["item_revision"])
+        (held,) = release.guard(revision)
+        self.assertIn(plate["file_name"], held)
+        with self.assertRaisesRegex(frappe.ValidationError, "is checked out by"):
+            extensions.check_release(revision)
+        frappe.set_user(self.mia)
+        self.send(entry(plate))
+        self.assertEqual(release.guard(revision), [])
+
+    def item(self):
+        name = f"{self.prefix}-GREASE"
+        user = frappe.session.user
+        frappe.set_user("Administrator")
+        frappe.get_doc({"doctype": "Item", "item_code": name, "stock_uom": "Nos", "item_group":
+                        frappe.db.get_single_value("PLM CAD Settings", "default_item_group")}).insert()
+        frappe.set_user(user)
+        return name
 
     def test_nothing_is_stored_when_the_last_file_fails(self):
         frame, plate = self.add("Frame.sldasm", "Plate.sldprt")

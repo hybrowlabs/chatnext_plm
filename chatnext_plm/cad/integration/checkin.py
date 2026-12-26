@@ -4,7 +4,7 @@
 
 import frappe
 
-from chatnext_plm.cad.integration import checkout, links, part_properties
+from chatnext_plm.cad.integration import bom, checkout, links, part_properties
 from chatnext_plm.cad.logic import file_names, locks, manifest
 from chatnext_plm.cad.logic.problem import Problem, _
 from chatnext_plm.cad.refusal import refuse
@@ -21,14 +21,17 @@ def commit(data):
     refuse(_file_problems(entries, cads, limit) + links.problems(entries, cads), title)
     documents = _locked(cads[entry["cad_file"]].document for entry in entries)
     refuse(_lock_problems(entries, cads, documents), title)
-    versions, warnings = {}, []
+    versions, boms, warnings = {}, {}, []
     for entry in manifest.leaves_first(entries):
         cad = cads[entry["cad_file"]]
         versions[cad.name] = _store(cad, documents[cad.document], entry, data["comment"])
         warnings += part_properties.copy(cad, entry)
+        boms[cad.name], found = bom.update(cad, entry, cads)
+        warnings += found
     # Links come last, because a part can refer back to the assembly that contains it.
     links.write(entries, cads, versions)
-    return {"versions": versions, "warnings": warnings + links.outdated(versions)}
+    return {"versions": versions, "boms": {name: value for name, value in boms.items() if value},
+            "warnings": warnings + links.outdated(versions)}
 
 
 def _readable(entries):

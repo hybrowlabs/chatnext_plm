@@ -29,6 +29,7 @@ All are in `chatnext_plm.cad.api.connector`. [openapi.json](openapi.json) lists 
 | `plan_checkin` | says what a check-in would do with each file, what stands in its way, and which properties the file must get. Writes nothing. |
 | `commit_checkin` | queues one check-in of files that are already uploaded as private files. |
 | `get_checkin` | gives the status, the new versions and the warnings of a check-in, to the person who sent it. |
+| `create_manufacturing_bom` | copies the Engineering BOM of a part into a Draft Manufacturing BOM, once. ERPNext only builds from a Manufacturing BOM. |
 
 - **One lock:** the check-out is the one of the PLM Document, so the browser and SolidWorks respect each other. PLM CAD
   Checkout only adds the computer and folder.
@@ -48,3 +49,18 @@ A check-in is one PLM CAD Check-in record and one background job.
 - **Links** are kept for each version: which version of an assembly or drawing uses which version of another file.
 - **Properties** follow the map in PLM CAD Settings. PLM owns the part number and the revision, so a different value in the
   file gives a warning. A property that is empty leaves PLM as it is. A released part is never changed.
+
+## The BOM of an assembly
+
+A check-in with `update_bom` writes the Draft BOM of the part that the assembly stands for. PLM CAD Settings says which type;
+the default is Engineering.
+
+- **Lines from SolidWorks:** one per component file and configuration, with the instances counted. When the model changes, the
+  revision and quantity follow it, and the find number, scrap and notes stay. A component that left the model leaves the BOM.
+- **Lines added by hand** are never changed or removed. This includes a copy of a SolidWorks line. If the same component is
+  on the BOM both ways, the check-in warns.
+- **No line:** a component marked "Exclude from bill of materials".
+- **Not Draft:** the BOM stays as it is and the check-in warns.
+- **Empty model:** PLM refuses a BOM without lines. The old lines then stay, and the check-in warns that they are out of date.
+
+A part cannot be released while one of its SolidWorks files, or a drawing linked to it, is checked out.

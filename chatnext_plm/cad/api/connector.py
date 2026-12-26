@@ -8,6 +8,7 @@ import frappe
 from chatnext_plm.api.guard import json_list, json_object, require_names, require_roles
 
 from chatnext_plm.cad.integration import (
+    bom,
     checkin_queue,
     checkin_request,
     checkout,
@@ -114,6 +115,14 @@ def commit_checkin(request_id, manifest_json):
 def get_checkin(name):
     require_names(name)
     return checkin_queue.answer(name)
+
+
+@frappe.whitelist(methods=["POST"])
+@for_the_add_in
+def create_manufacturing_bom(item_revision):
+    """ERPNext builds from a Manufacturing BOM only, so an Engineering BOM needs a copy."""
+    require_names(item_revision)
+    return {"name": bom.create_manufacturing(item_revision)}
 
 
 def _files(sent):

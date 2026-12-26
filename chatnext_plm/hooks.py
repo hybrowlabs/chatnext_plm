@@ -217,6 +217,7 @@ plm_webhook_events = ["chatnext_plm.webhooks.deliver"]
 plm_release_guards = [
     "chatnext_plm.chatnext_plm.part_classes.release_guard",
     "chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision.release_guard",
+    "chatnext_plm.cad.integration.release.guard",
 ]
 
 # Called with the ECO document after its affected items were released.

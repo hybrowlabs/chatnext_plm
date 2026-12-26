@@ -225,7 +225,7 @@ def copy_previous(item_revision):
 	taken = {bom_types.key(b) for b in own}
 	missing = [b for b in previous if bom_types.key(b) not in taken]
 	if missing:
-		copies = [dict(b, name=_copy_to(revision, b.name)) for b in missing]
+		copies = [dict(b, name=copy_to(revision, b.name)) for b in missing]
 		return bom_types.preferred(copies)["name"]
 	existing = bom_types.preferred(own)
 	if existing:
@@ -236,13 +236,14 @@ def copy_previous(item_revision):
 	frappe.throw(_("The previous revision has no BOM to copy"))
 
 
-def _copy_to(revision, bom_name):
+def copy_to(revision, bom_name, bom_type=None):
+	"""A Draft copy of a BOM for this revision, of the same type or another one."""
 	source = frappe.get_doc("PLM BOM", bom_name)
 	source.check_permission("read")
 	frappe.has_permission("PLM BOM", "create", throw=True)
 	doc = frappe.new_doc("PLM BOM")
 	doc.item_revision = revision.name
-	doc.bom_type = source.bom_type
+	doc.bom_type = bom_type or source.bom_type
 	doc.plant = source.plant
 	doc.quantity = source.quantity
 	doc.source_bom = source.name
