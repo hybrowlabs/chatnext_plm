@@ -157,3 +157,7 @@ def check_out_ended_subject(name, title, by):
 
 def stale_checkout_subject(name, title, user, days):
     return "Check-out reminder: %s - %s has been checked out by %s for %d days" % (name, title, user, days)
+
+
+def file_ready_subject(title, parts):
+    return "New file for %s: %s" % (parts[0] if len(parts) == 1 else "%d of your parts" % len(parts), title)
