@@ -125,10 +125,10 @@ BOM, document and change show the badge **Sample**.
 
 1. Open **PLM Settings** and choose **Load** in the **Sample Data** menu. The question also tells you if the site
    already has parts of your own.
-2. Confirm. The Released samples also go to ERPNext, as Items and BOMs. Loading again adds only what
-   is missing.
+2. Press **Load sample data**. The Released samples also go to ERPNext, as Items and BOMs. Loading again adds
+   only what is missing.
 3. To delete them, choose **Remove** in the **Sample Data** menu. It first lists what goes and what stays.
-4. Confirm. This cannot be undone.
+4. Press **Delete sample data**. This cannot be undone.
 
 The removal deletes only records with the **Sample Data** mark, and the ERPNext Items and BOMs that
 PLM made from them. Nobody can set or clear that mark by hand. A sample stays if a record of
@@ -138,6 +138,31 @@ do the samples in it. The list gives the reason. Remove the cause first, then ru
 
 PLM sends no daily reminders about sample records. Demo records from version 1.0 (numbers that start
 with `PN-`) have no mark, so the removal leaves them alone.
+
+### Try a first change
+
+The guide takes you through one whole change on the sample part SAMPLE-0002: a new revision, the change, its
+approval, the release, and the updated Item in ERPNext. Each step is done on its normal page.
+
+1. Load the sample data.
+2. Open `/plm/first-change`, or press **Try a first change** on the administrator's home page.
+3. Do the step the page shows, then come back. The page says whose turn it is and which role is needed.
+   To open the Item at the end you need an ERPNext role that reads Items. Without one, the button opens the part.
+
+If two of you do this, each person sees a button only for their own step.
+
+Do not press **Submit for Review** on the part page here, because the change takes the revision along. If you did, a
+PLM Manager returns the revision to Draft on the same page. Then you can raise the change.
+
+If you work alone, press **Turn on practice mode** before you create the revision. The page offers
+it only until then. You can then approve your own change. You still need the roles of each step: PLM Engineer,
+PLM Approver and PLM Manager.
+
+- Only a PLM Administrator or a System Manager can turn practice mode on. It is off by default.
+- It works only if every record in the change is sample data. With one part, BOM or document of your own in it,
+  or if a BOM of your own uses the part, somebody else must approve.
+- The approval is marked **Practice** in the change's history.
+- Press **Turn off** when you have finished. A change approved in practice mode cannot be released after that.
 
 ## Find your way
 

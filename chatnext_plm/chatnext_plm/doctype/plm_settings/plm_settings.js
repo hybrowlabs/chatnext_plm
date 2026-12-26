@@ -55,8 +55,23 @@ function sample_call(method, type, done) {
 	frappe.call({ method: SAMPLE_API + method, type, freeze: true, callback: (r) => done(r.message) });
 }
 
+// What a person calls these records. Other DocTypes, such as Item, keep their name.
+const SAMPLE_LABELS = {
+	"PLM Item Revision": __("Part revisions"),
+	"PLM BOM": __("BOMs"),
+	"PLM Document": __("Documents"),
+	"PLM ECO": __("Changes"),
+	"PLM ECO Type": __("Change types"),
+	Item: __("ERPNext Items"),
+	BOM: __("ERPNext BOMs"),
+};
+
+function sample_label(doctype) {
+	return SAMPLE_LABELS[doctype] || __(doctype);
+}
+
 function count_list(counts) {
-	const rows = Object.entries(counts).map(([doctype, count]) => `<li>${__(doctype)}: ${count}</li>`);
+	const rows = Object.entries(counts).map(([doctype, count]) => `<li>${sample_label(doctype)}: ${count}</li>`);
 	return `<ul>${rows.join("")}</ul>`;
 }
 
@@ -80,14 +95,14 @@ function load_samples() {
 		const question = __(
 			"Add sample parts, BOMs, documents and changes? Released samples also go to ERPNext. You can remove them later."
 		);
-		frappe.confirm(`${warning}<p>${question}</p>`, () => {
+		const load = () =>
 			sample_call("load_sample_data", "POST", (created) => {
 				const message = Object.values(created).some(Boolean)
 					? count_list(created)
 					: __("All sample data is already there.");
 				frappe.msgprint({ title: __("Sample data loaded"), message });
 			});
-		});
+		frappe.confirm(`${warning}<p>${question}</p>`, load, null, __("Load sample data"), __("Cancel"));
 	});
 }
 
@@ -99,13 +114,18 @@ function remove_samples() {
 			frappe.msgprint({ title: __("Nothing to remove"), message });
 			return;
 		}
-		const question = `<p>${__("Delete these sample records for good?")}</p>`;
-		frappe.confirm(question + count_list(preview.removed) + kept, () => {
+		const question = `<p>${__("This deletes these records for good:")}</p>`;
+		const remove = () =>
 			sample_call("remove_sample_data", "POST", (done) => {
 				const message = count_list(done.removed) + kept_list(done.kept);
 				frappe.msgprint({ title: __("Sample data removed"), message });
 			});
-		});
+		frappe.warn(
+			__("Remove sample data?"),
+			question + count_list(preview.removed) + kept,
+			remove,
+			__("Delete sample data")
+		);
 	});
 }
 
@@ -113,6 +133,11 @@ frappe.ui.form.on("PLM Settings", {
 	refresh(frm) {
 		if (frappe.user.has_role(SAMPLE_ROLES)) {
 			frm.add_custom_button(__("Load"), load_samples, __("Sample Data"));
+			frm.add_custom_button(
+				__("Try a First Change"),
+				() => window.location.assign("/plm/first-change"),
+				__("Sample Data")
+			);
 			frm.add_custom_button(__("Remove"), remove_samples, __("Sample Data"));
 		}
 		if (!frappe.user.has_role(ADOPT_ROLES)) return;

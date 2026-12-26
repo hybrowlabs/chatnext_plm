@@ -1755,6 +1755,61 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.first_change.get_guide": {
+   "post": {
+    "operationId": "chatnext_plm.api.first_change.get_guide",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The steps, whose turn it is, and whether practice mode is on.",
+    "tags": [
+     "api.first_change"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.api.first_change.set_practice_mode": {
+   "post": {
+    "operationId": "chatnext_plm.api.first_change.set_practice_mode",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "on": {}
+        },
+        "required": [
+         "on"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Let the author of a change of sample records decide on it, or stop that.",
+    "tags": [
+     "api.first_change"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.invites.get_invite_options": {
    "post": {
     "operationId": "chatnext_plm.api.invites.get_invite_options",
