@@ -47,7 +47,7 @@ def test_a_weight_becomes_kilograms(text, kilograms):
     assert values["mass_kg"] == pytest.approx(kilograms) and warnings == []
 
 
-@pytest.mark.parametrize("text", ["12,4", "1,250.5", "-1", "nan", "inf", "1e999", "heavy", "3 stone", "kg"])
+@pytest.mark.parametrize("text", ["12,4", "1,250.5", "-1", "nan", "inf", "1e999", "1e12", "heavy", "3 stone", "kg"])
 def test_a_weight_that_is_not_clear_is_left_out_with_a_warning(text):
     values, (warning,) = taken({"Weight": text})
     assert values == {} and "Weight" in warning and text in warning

@@ -80,6 +80,14 @@ def test_a_component_that_is_neither_sent_nor_in_plm_is_named(world):
     assert row["problems"] == ["Frame.sldasm uses Lost.sldprt, which is not in PLM yet. Add it as well."]
 
 
+def test_a_component_that_the_user_may_not_see_is_named(world):
+    """The check-in would refuse it, so the plan must not promise one."""
+    world.site.hidden.add(world.plate["document"])
+    (row,) = planned(world, local(world.frame, children=[{"file_name": "Plate.sldprt"}]))
+    assert (row["action"], row["problems"]) == (
+        "refused", ["Frame.sldasm uses Plate.sldprt, which you may not see in PLM."])
+
+
 @pytest.mark.parametrize("file", [
     {"file_name": 1}, {"file_name": "A.sldprt", "sha256": 1}, {"file_name": "A.sldprt", "base_version": "1"},
     {"file_name": "A.sldprt", "properties": []}, {"file_name": "A.sldprt", "children": ["B.sldprt"]},
