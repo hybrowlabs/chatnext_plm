@@ -16,6 +16,9 @@ class PLMSupplierShare(Document):
         if (not before or before.user != self.user) and "PLM Supplier" not in frappe.get_roles(self.user):
             frappe.throw(frappe._("{0} does not have the PLM Supplier role").format(self.user))
         unchanged = before and (before.user, before.item_revision) == (self.user, self.item_revision)
+        # The supplier is told now, and nobody would be told at a later release.
+        if not unchanged and frappe.db.get_value("PLM Item Revision", self.item_revision, "state") != "Released":
+            frappe.throw(frappe._("Only a Released revision can be shared"))
         # One record per supplier and part, or the acknowledgements would disagree.
         if not unchanged and frappe.db.exists("PLM Supplier Share", {
                 "user": self.user, "item_revision": self.item_revision, "name": ["!=", self.name]}):
