@@ -180,6 +180,8 @@ class PLMItemRevision(Document):
         old_state = before.state if before else None
         if old_state and old_state != self.state and self.state == "Released":
             self._on_release()
+        elif old_state and old_state != self.state and self.state == "Cancelled":
+            bom_data.cancel_open_boms(self.name)
 
     def _on_release(self):
         siblings = frappe.get_all(self.doctype, filters={"part_number": self.part_number},
