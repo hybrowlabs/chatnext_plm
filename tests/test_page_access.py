@@ -163,7 +163,7 @@ class TestCadDownload(FrappeTest):
         sys.modules.update({"werkzeug": types.ModuleType("werkzeug"), "werkzeug.wrappers": wrappers})
         Headers.add = lambda self, name, value, **options: self.__setitem__(name, value)
         cad = self.load("api.cad")
-        cad._version = lambda document, version: (Row(name="D1"), Row(version=1, file="/private/files/a.stl"))
+        cad.cad_files.version_row = lambda document, version: (Row(name="D1"), Row(version=1, file="/private/files/a.stl"))
         cad._content = lambda doc, row: (3, [b"abc"], False)
         cad.download_log.record = lambda *args, **kwargs: None
         headers = cad.download_model("D1").headers
