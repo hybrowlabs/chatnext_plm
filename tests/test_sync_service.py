@@ -442,6 +442,15 @@ class TestSyncService(FrappeTest):
         self.assertEqual(self.service.sync_bom("B1")["action"], "noop")
         self.assertEqual(len(self.replacements()), 1)
 
+    def test_the_boms_above_do_not_move_to_a_bom_that_differs(self):
+        """ERPNext would refuse to cancel it then."""
+        self.release_over_an_old_bom(bom_no=None)
+        self.store["BOM Item"][0]["bom_no"] = "OLD"
+        self.load("integration.bom_drift").difference = lambda name, erp_bom: "RM qty"
+        self.assertEqual(self.service.sync_bom("B1")["action"], "blocked")
+        self.assertEqual(self.replacements(), [])
+        self.assertIn("differs from PLM: RM qty", self.status(BOM, "B1").sync_error)
+
     def test_a_bom_that_is_not_the_default_replaces_nothing(self):
         self.release_over_an_old_bom(bom_no=None)
         self.store["BOM Item"][0]["bom_no"] = "OLD"
