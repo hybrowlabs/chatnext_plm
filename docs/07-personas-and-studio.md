@@ -109,7 +109,7 @@ Actions: Reassign approver, Force Obsolete, Retry sync. No-code: cards and chart
 ```
 Flow: open queue -> select ECO -> read diff and impact -> comment -> Approve or Reject (comment mandatory on reject).
 Reads: PLM ECO, PLM ECO Item, BOM diff, impact summary, linked PLM Documents (read). Writes: only its own PLM ECO Approval row (decision, comment, decided_on).
-No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review(eco)` (ECO with its class, effectivity and source request as `terms`, approvals, and each affected item with its document changes, and `bom_rows` comparing its BOMs line by line), `get_decisions()` (own past decisions). The **Decided** page (`/plm/decided`), in the menu of approvers and quality managers, lists them, and `/plm/review/<change>` shows the differences, impact and approvals, with Approve and Reject while the caller's own approval is pending. The queue's `changes` text lists, for each affected item, the added, removed and changed BOM lines when the caller may read both BOMs, `decide(eco, decision, comment)` which checks the caller holds an approver role for a Pending row and neither created nor requested the ECO (also enforced on the desk workflow action). Approvers cannot edit ECO content (permlevel).
+No-code: queue list. API: `chatnext_plm.api.approver.get_queue`, `get_eco_review(eco)` (ECO with its class, effectivity and source request as `terms`, approvals, and each affected item with its document changes, and `bom_rows` comparing its BOMs line by line), `get_decisions()` (own past decisions). The **Decided** page (`/plm/decided`), in the menu of approvers and quality managers, lists them, and `/plm/review/<change>` shows the differences, impact and approvals, with Approve and Reject while the caller's own approval is pending. The queue's `changes` text lists, for each affected item, the changed fields of the part when the caller may read both revisions, and the added, removed and changed BOM lines when the caller may read both BOMs, `decide(eco, decision, comment)` which checks the caller holds an approver role for a Pending row and neither created nor requested the ECO (also enforced on the desk workflow action). Approvers cannot edit ECO content (permlevel).
 
 ## 4. Manufacturing / production planner
 
@@ -155,7 +155,7 @@ Flow: open quality ECO -> check linked procedures/specs -> decide. Reads: PLM EC
 ```
 Flow: open a shared part (`/plm/shared-part/<revision>`: model, one row per file) -> download current released document -> confirm the revision, once there is a file.
 Reads: only PLM Item Revision and PLM Document in state Released and with a `PLM Supplier Share` record (supplier user + item revision). Never sees drafts, BOM costs, ECO internals, other suppliers or sync logs. Writes: acknowledgement record only.
-Enforcement: the role has no read on any PLM DocType except its own share rows. Everything else comes from `chatnext_plm.api.supplier` (`get_shared_parts`, `download(document)`, `acknowledge(share)`), which checks the share on each call. `download` sends only the current file, so earlier versions and check-in comments stay internal. Workspace has no desk modules other than the shared view. Studio page uses only these API methods.
+Enforcement: the role has no read on any PLM DocType, not even on its own share, where staff keep notes. Everything comes from `chatnext_plm.api.supplier` (`get_shared_parts`, `download(document)`, `acknowledge(share)`), which checks the share on each call. `download` sends only the current file, so earlier versions and check-in comments stay internal. Workspace has no desk modules other than the shared view. Studio page uses only these API methods.
 
 ## 7. Document controller
 
@@ -199,7 +199,7 @@ Reads: Released PLM Item Revision, PLM BOM, PLM Document, PLM ECO (title, state)
 | Sync log (latest failures)  [Retry]                          |
 +--------------------------------------------------------------+
 ```
-Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configuration DocTypes, retry action. API: `chatnext_plm.api.admin.get_health` (latest failure of each record that is still Failed), `retry_sync`, and `chatnext_plm.api.profiles` with `get_profiles` and `apply_profile` (PLM Administrator and System Manager only; the second creates the change types of a setup profile). Mostly no-code shortcuts.
+Reads: PLM Sync Log, drift report, ECO Type, Workflow, Role. Writes: configuration DocTypes, retry action. API: `chatnext_plm.api.admin.get_health` (latest failure of each record that is still Failed), `retry_sync`, and `chatnext_plm.api.profiles` with `get_profiles` and `apply_profile` (PLM Administrator and System Manager only; the second creates the change types of a setup profile), and `chatnext_plm.api.invites` with `get_invite_options` (the same two roles) and `invite_people` (System Manager only: creates users and adds PLM roles). Mostly no-code shortcuts.
 
 **Guided setup** (`/plm/setup`, for PLM Administrator and System Manager): check the site, choose a setup, finish. A step is done by what is on the site (no failed check; at least one change type), never by clicking through it. `logic/setup_steps.py` holds the steps, and the page shows exactly those, so a step is added there together with its part of the page. API: `chatnext_plm.api.setup` with `get_setup`, `get_open_setup` (for the home page), `get_next_part_number` (reads the counter, takes no number), `save_step` and `close_setup`, and `profiles.apply_profile`. The place and the closed mark are in PLM Settings, so all administrators share them. Admin home shows the message while it is open. A System Manager with no PLM role gets the Admin entry in the menu, and `/plm` leads there. Components: Studio `Breadcrumbs`, `Button`, `List`, `Badge`, `TextInput`, `Alert`, `Repeater`, `Spinner`. Drawn on the shared Studio site with made-up replies; not checked with a real server.
 
@@ -229,6 +229,7 @@ A check that breaks returns a warning and writes the details to the Error Log; t
 | PLM ECO | CRW own | all | R + decide | R | R + decide | none | R | R (title, state) | all |
 | PLM ECO Type | R | all | R | none | R | none | none | none | all |
 | PLM Sync Log | none | R | none | none | none | none | none | none | all |
+| PLM Adoption Run | none | R | none | none | none | none | none | none | R |
 
 C=create, R=read, W=write. Hidden fields (cost, internal comments) use permlevel 1 so personas without the matching role do not receive them in API responses.
 

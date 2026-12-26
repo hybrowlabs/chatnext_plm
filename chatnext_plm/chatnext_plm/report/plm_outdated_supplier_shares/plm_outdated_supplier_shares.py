@@ -24,9 +24,12 @@ def execute(filters=None):
         "PLM Supplier Share", fields=["user", "item_revision", "acknowledged"], limit_page_length=0)
         if s["user"] in active]
     shared = sorted({s["item_revision"] for s in shares})
-    parts = frappe.get_all(
-        "PLM Item Revision", filters={"name": ["in", shared or [""]]}, pluck="part_number")
-    revisions = frappe.get_all(
+    # get_list: a part the caller may not open is left out, as on the shares page.
+    parts = frappe.get_list(
+        "PLM Item Revision", filters={"name": ["in", shared or [""]]}, pluck="part_number",
+        limit_page_length=0)
+    revisions = frappe.get_list(
         "PLM Item Revision", filters={"part_number": ["in", sorted(set(parts)) or [""]]},
-        fields=["name", "part_number", "revision", "title", "state", "released_on"])
+        fields=["name", "part_number", "revision", "title", "state", "released_on"],
+        limit_page_length=0)
     return columns, open_work.outdated_share_rows(shares, revisions)

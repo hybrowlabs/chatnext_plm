@@ -57,6 +57,41 @@ class TestImpactLoader(FrappeTest):
         self.impact.refresh_impact("ECO-1")
         self.assertIn("Affected items: 1", self.eco.impact_summary)
 
+    def test_records_that_the_change_does_not_touch_are_left_out(self):
+        alone = self.impact.refresh_impact("ECO-1")
+        tables = self.frappe.tables
+        order = tables["Work Order"][0]
+        tables["Work Order"] += [dict(order, name="WO-DRAFT", docstatus=0), dict(order, name="WO-DONE", status="Completed"),
+                                 dict(order, name="WO-OTHER", production_item="X", bom_no="BOM-X")]
+        bom = tables["BOM"][0]
+        tables["BOM"][:0] = [dict(bom, name="BOM-OLD", is_default=0), dict(bom, name="BOM-DRAFT", docstatus=0),
+                             dict(bom, name="BOM-X", item="X")]
+        tables["BOM Item"] += [{"parent": name, "item_code": "X"} for name in ("BOM-OLD", "BOM-DRAFT", "BOM-X")]
+        tables["Bin"].append({"item_code": "X", "warehouse": "Stores", "actual_qty": 99})
+        self.assertEqual(self.impact.refresh_impact("ECO-1"), alone)
+
+    def test_a_work_order_on_a_replaced_bom_counts_whatever_it_makes(self):
+        self.frappe.tables["PLM BOM"] = [{"name": "PB-1", "erpnext_bom": "BOM-X"}, {"name": "PB-2"}]
+        self.eco.affected_items[0].update(bom_from="PB-1", bom_to="PB-2")
+        self.frappe.tables["Work Order"].append(
+            {"name": "WO-X", "production_item": "X", "bom_no": "BOM-X", "status": "Not Started", "docstatus": 1, "qty": 1})
+        found = self.impact.refresh_impact("ECO-1")["open_work_orders"]
+        self.assertEqual(sorted(order["name"] for order in found), ["WO-1", "WO-X"])
+
+    def test_a_recorded_impact_is_fixed_once_the_eco_is_in_approval(self):
+        for state in ("Draft", "Submitted"):
+            self.eco.update(state=state, impact_summary="earlier")
+            self.impact.refresh_impact("ECO-1")
+            self.assertNotEqual(self.eco.impact_summary, "earlier", state)
+        for state in ("In Approval", "Approved"):
+            self.eco.update(state=state, impact_summary="earlier")
+            with self.assertRaisesRegex(self.frappe.ValidationError, "recorded when"):
+                self.impact.refresh_impact("ECO-1")
+            self.assertEqual(self.eco.impact_summary, "earlier", state)
+            self.eco.impact_summary = None  # none was recorded at the submission
+            self.impact.refresh_impact("ECO-1")
+            self.assertTrue(self.eco.impact_summary, state)
+
     def test_a_closed_eco_keeps_its_summary(self):
         self.eco.state = "Released"
         with self.assertRaises(self.frappe.ValidationError):
@@ -96,6 +131,29 @@ class TestImpactTable(TestImpactLoader):
                          ("C · component", {"qty": "", "note": "Not checked"},
                           {"qty": "30", "note": "1 open"}))
         self.assertIn("  - C: 30 in 1 order", self.eco.impact_summary)
+
+    def test_an_order_that_waits_for_its_advance_payment_is_still_open(self):
+        def orders():
+            rows = self.impact.refresh_impact("ECO-1")["rows"]
+            return {r["item"]: (r["purchase"], r["sales"]) for r in rows}
+
+        usual = orders()
+        self.assertEqual(usual, {"P": ((0, 0.0), (1, 3.0)), "C": ((1, 30.0), (0, 0.0))})
+        for doctype in ("Purchase Order", "Sales Order"):
+            self.frappe.tables[doctype][0]["status"] = "To Pay"
+        self.assertEqual(orders(), usual)
+        # The status stays while the payment is open, also when everything has arrived.
+        self.frappe.tables["Purchase Order Item"][0]["received_qty"] = 5
+        self.frappe.tables["Sales Order Item"][0]["delivered_qty"] = 4
+        self.assertEqual(orders(), dict.fromkeys("PC", ((0, 0.0), (0, 0.0))))
+
+    def test_draft_order_lines_and_lines_of_other_items_are_not_on_the_way(self):
+        alone = self.impact.refresh_impact("ECO-1")
+        for doctype in ("Purchase Order Item", "Sales Order Item"):
+            line = self.frappe.tables[doctype][0]
+            self.frappe.tables[doctype] += [dict(line, docstatus=0), dict(line, item_code="X")]
+        self.frappe.tables["Item"].append({"name": "X", "item_name": "Other", "stock_uom": "Kg"})
+        self.assertEqual(self.impact.refresh_impact("ECO-1"), alone)
 
     def test_stock_in_several_warehouses_names_each_with_its_share(self):
         from chatnext_plm.logic.impact import impact_table

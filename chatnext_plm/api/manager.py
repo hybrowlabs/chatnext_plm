@@ -7,7 +7,14 @@ import frappe
 from frappe import _
 
 from chatnext_plm.api import engineer
-from chatnext_plm.api.guard import now, require_names, require_roles, session_user, today_date
+from chatnext_plm.api.guard import (
+    now,
+    require_names,
+    require_roles,
+    session_user,
+    today_date,
+    whole_number,
+)
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.logic import eco_logic, eco_release, persona
 
@@ -27,7 +34,7 @@ def _open_ecos():
 @frappe.whitelist()
 def get_stuck_ecos(min_days=AGING_DAYS):
     require_roles(*ROLES)
-    ecos = persona.aging(_open_ecos(), now(), int(min_days))
+    ecos = persona.aging(_open_ecos(), now(), whole_number(min_days))
     pending = {}
     for row in frappe.get_all(
             "PLM ECO Approval",
@@ -47,6 +54,7 @@ def get_stuck_ecos(min_days=AGING_DAYS):
 def reassign_approver(eco, approval_row, user):
     """Point a Pending approval row at another user."""
     require_roles(*ROLES)
+    require_names(eco, approval_row, *filter(None, [user]))
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("write")
     for row in doc.get("approvals"):
@@ -197,7 +205,7 @@ def get_release_preview(eco):
     require_roles(*ROLES)
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("read")
-    rows, plan = doc._release_plan()
+    rows, plan = doc._release_plan(lock=False)
     released = doc.state == eco_logic.RELEASED
     changes = _released_changes(doc, rows) if released else eco_release.planned_changes(plan, frappe.db.get_value)
 
@@ -365,7 +373,7 @@ def _dated_changes(filters=None, order_by="submitted_on", limit=None, or_filters
 def get_schedule(days=SCHEDULE_DAYS):
     """Every open change, and those decided or effective in the last ``days`` days (0: all)."""
     require_roles(*ROLES)
-    days = max(int(days), 0)
+    days = max(whole_number(days), 0)
     wanted = {"state": ["!=", eco_logic.CANCELLED]}
     if not days:
         return _dated_changes(wanted)

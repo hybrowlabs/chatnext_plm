@@ -12,10 +12,10 @@ import frappe
 from frappe.utils import now_datetime
 
 from chatnext_plm import extensions
-from chatnext_plm.api.guard import require_names
+from chatnext_plm.api.guard import readable_refusals, require_names
 from chatnext_plm.chatnext_plm import notifications
-from chatnext_plm.integration import bom_drift
-from chatnext_plm.logic import drift, open_work, sync, sync_queue
+from chatnext_plm.integration import bom_drift, item_text
+from chatnext_plm.logic import drift, sync, sync_queue
 
 SYNCED_DOCTYPES = {"PLM Item Revision": "Item", "PLM BOM": "BOM"}
 TARGET_FIELDS = {"PLM Item Revision": "erpnext_item", "PLM BOM": "erpnext_bom"}
@@ -44,8 +44,12 @@ def write_log(doctype, name, outcome, target=None):
 	).insert(ignore_permissions=True)
 
 
-def run_one(doctype, name):
-	"""Run the registered handler for one object and persist status plus log row."""
+def run_one(doctype, name, spent=None):
+	"""Run the registered handler for one object and persist status plus log row.
+
+	A record that has no automatic retries left is added to the list ``spent``, for a caller that
+	sends one message about all of them, or else reported here.
+	"""
 	handler = _handlers().get(doctype)
 	if not handler:
 		return None
@@ -69,7 +73,7 @@ def run_one(doctype, name):
 			# The link can outlive a force-deleted ERPNext record, and the log refuses a missing one.
 			target = made if made and frappe.db.exists(SYNCED_DOCTYPES[doctype], made) else None
 	except Exception as exc:
-		error = exc or "Sync failed"
+		error = str(exc) or "Sync failed"
 		frappe.db.rollback(save_point=SAVEPOINT)  # gate: ok - rolls back to the savepoint only
 		frappe.log_error(title=f"PLM sync failed: {doctype} {name}")
 	result = sync_queue.outcome(attempts, error, now_datetime())
@@ -81,36 +85,74 @@ def run_one(doctype, name):
 	)
 	write_log(doctype, name, result, target)
 	if sync_queue.exhausted(result["sync_status"], result["sync_attempts"]):
-		_notify_gave_up(doctype, name, result["sync_error"])
+		record = (doctype, name, result["sync_error"])
+		if spent is None:
+			_notify([record])
+		else:
+			spent.append(record)
 	return result["sync_status"]
 
 
-def _notify_gave_up(doctype, name, error):
-	"""No more automatic retries: somebody has to fix the cause and retry by hand."""
-	owner = frappe.db.get_value(doctype, name, "owner")
-	if not owner or owner in ("Administrator", "Guest"):
-		return
-	subject = "%s: ERPNext sync failed, automatic retries stopped" % name
-	notifications._send(
-		recipients=notifications.user_or_managers(owner), subject=subject,
-		message=notifications.linked("%s. %s" % (subject, error), doctype, name),
-		reference_doctype=doctype, reference_name=name)
+GAVE_UP = "ERPNext sync failed%s, automatic retries stopped"
+DIFFERS = "ERPNext BOM differs from PLM%s"
+
+
+def _notify(records, what=GAVE_UP):
+	"""No automatic retry will help: somebody has to fix the cause and retry by hand.
+
+	records are (DocType, name, error). Each person gets one message about all of theirs.
+	"""
+	theirs = {}
+	for record in records:
+		for user in notifications.user_or_managers(frappe.db.get_value(*record[:2], "owner")):
+			theirs.setdefault(user, []).append(record)
+	readers = {}
+	for user, found in theirs.items():
+		readers.setdefault(tuple(found), []).append(user)
+	for found, users in readers.items():
+		doctype, name, error = found[0]
+		if len(found) == 1:
+			subject = "%s: %s" % (name, what % "")
+			notifications._send(
+				recipients=users, subject=subject,
+				message=notifications.linked("%s. %s" % (subject, error), doctype, name),
+				reference_doctype=doctype, reference_name=name)
+		else:
+			notifications._send(
+				about="PLM Sync Log", recipients=users,
+				subject=what % (" for %d records" % len(found)),
+				message="<br>".join(notifications.linked(why, kind, record) for kind, record, why in found))
+
+
+def _sync_is_off():
+	return frappe.db.get_single_value("PLM Settings", "enable_release_sync") == 0
 
 
 def retry_due_syncs():
-	"""Hourly: retry Queued/Failed objects whose back-off has elapsed."""
+	"""Hourly: retry Queued/Failed objects whose back-off has elapsed, unless the sync is off."""
+	if _sync_is_off():
+		return
 	now = now_datetime()
-	for doctype in SYNCED_DOCTYPES:
-		records = frappe.get_all(
-			doctype,
-			# Spent records stay Failed until a manual retry; left in, they would fill the page.
-			filters={"sync_status": ["in", list(sync_queue.RETRYABLE)],
-			         "sync_attempts": ["<", sync_queue.MAX_ATTEMPTS]},
-			fields=["name", "sync_status", "sync_attempts", "last_sync_attempt"],
-			limit=500,
-		)
-		for rec in sync_queue.select_due(records, now, RETRY_BATCH):
-			run_one(doctype, rec["name"])
+	spent = []
+	try:
+		for doctype in SYNCED_DOCTYPES:
+			records = frappe.get_all(
+				doctype,
+				# Spent records stay Failed until a manual retry; left in, they would fill the page.
+				filters={"sync_status": ["in", list(sync_queue.RETRYABLE)],
+				         "sync_attempts": ["<", sync_queue.MAX_ATTEMPTS]},
+				fields=["name", "sync_status", "sync_attempts", "last_sync_attempt"],
+				limit=500,
+			)
+			for rec in sync_queue.select_due(records, now, RETRY_BATCH):
+				run_one(doctype, rec["name"], spent)
+	except Exception:
+		frappe.db.rollback()  # gate: ok - background job: drops only the record that failed
+		raise
+	finally:
+		# Also when the run is cut short: these records are not tried again, so nobody else tells.
+		_notify(spent)
+		frappe.db.commit()  # gate: ok - background job: keep the messages if the run failed
 
 
 @frappe.whitelist(methods=["POST"])
@@ -121,31 +163,53 @@ def retry_sync(doctype, name):
 	require_names(name)
 	frappe.has_permission(doctype, "write", name, throw=True)
 	row = frappe.db.get_value(doctype, name, ["sync_status", "state"], as_dict=True)
-	values = sync_queue.manual_retry(row.sync_status, frappe.get_roles(), row.state)
+	if not row:
+		frappe.throw(frappe._("{0} {1} does not exist").format(
+			frappe._(doctype), frappe.utils.escape_html(name)), frappe.DoesNotExistError)
+	with readable_refusals():
+		values = sync_queue.manual_retry(row.sync_status, frappe.get_roles(), row.state)
 	frappe.db.set_value(doctype, name, values)
 	frappe.enqueue(run_one, doctype=doctype, name=name, enqueue_after_commit=True)
 	return values["sync_status"]
 
 
 def retire_idle_boms():
-	"""Daily: deactivate the ERPNext BOMs of Obsolete PLM BOMs that no open Work Order uses any more.
+	"""Daily: deactivate the ERPNext BOMs of Obsolete PLM BOMs that nothing uses any more.
 
-	The sync leaves a BOM active while orders use it, paused ones too, and those outlast its retries.
+	The sync leaves a BOM active while open orders or other BOMs use it, and those outlast its retries.
 	"""
-	if frappe.db.get_single_value("PLM Settings", "enable_release_sync") == 0:
+	if _sync_is_off():
 		return
+	from chatnext_plm.integration import service
+
 	# One that is still the default waits for the sync of the BOM that replaces it.
 	active = frappe.get_all(
 		"BOM", filters={"docstatus": 1, "is_active": 1, "is_default": 0, "plm_bom": ["is", "set"]},
-		pluck="name")
+		fields=["name", "item"])
+	items = {erp.name: erp.item for erp in active}
 	for bom in active and frappe.get_all(
-			"PLM BOM", filters={"state": "Obsolete", "erpnext_bom": ["in", active]},
-			fields=["name", "item_revision", "erpnext_bom"]):
-		in_use = frappe.db.exists(
-			"Work Order", {"docstatus": 1, "bom_no": bom.erpnext_bom,
-			               "status": ["in", list(open_work.NEEDS_BOM_STATUSES)]})
-		if not in_use and not _successor_missing(bom.item_revision):
+			"PLM BOM", filters={"state": "Obsolete", "erpnext_bom": ["in", list(items)]},
+			fields=["name", "item_revision", "erpnext_bom", "bom_type", "plant"]):
+		if not _successor_missing(bom.item_revision) and not service.reasons_to_stay_active(
+				bom, items[bom.erpnext_bom]):
 			run_one("PLM BOM", bom.name)
+
+
+def disable_idle_items():
+	"""Daily: disable the Items of Obsolete parts that had stock or open orders until now.
+
+	Stock outlasts the hourly retries. Those take a record first, and end with a message about it,
+	so a run here that fails sends none.
+	"""
+	if _sync_is_off():
+		return
+	from chatnext_plm.integration import service
+
+	for name in frappe.get_all("PLM Item Revision", pluck="name", filters={
+			"state": "Obsolete", "sync_status": sync_queue.FAILED,
+			"sync_attempts": [">=", sync_queue.MAX_ATTEMPTS], "erpnext_item": ["is", "set"]}):
+		if service.can_obsolete(name):
+			run_one("PLM Item Revision", name, spent=[])
 
 
 def _successor_missing(item_revision):
@@ -159,9 +223,19 @@ def _successor_missing(item_revision):
 def daily_drift_check():
 	"""Daily: compare linked Items and BOMs with PLM; flag drift on the PLM object."""
 	_check_items()
-	for name, message in bom_drift.find():
-		# A submitted BOM cannot be rewritten by a retry, so a person has to act.
-		_flag(name, "PLM BOM", message, sync_attempts=sync_queue.MAX_ATTEMPTS)
+	found = []
+	try:
+		for name, message in bom_drift.find():
+			# A submitted BOM cannot be rewritten by a retry, so a person has to act.
+			_flag(name, "PLM BOM", message, sync_attempts=sync_queue.MAX_ATTEMPTS)
+			found.append(("PLM BOM", name, message))
+	except Exception:
+		frappe.db.rollback()  # gate: ok - background job: _flag committed what was found
+		raise
+	finally:
+		# Also when the run is cut short: the next check skips a BOM that is Failed already.
+		_notify(found, DIFFERS)
+		frappe.db.commit()  # gate: ok - background job: keep the messages if the run failed
 
 
 def _check_items():
@@ -175,19 +249,22 @@ def _check_items():
 		rev = frappe.db.get_value(
 			"PLM Item Revision", name,
 			["name", "part_number", "revision", "title", "state", "sync_status", "erpnext_item",
-			 "description", "item_group", "stock_uom"], as_dict=True)
+			 "description", "item_group", "stock_uom", "mass_kg"], as_dict=True)
 		if not rev or rev.state != "Released" or rev.sync_status != "Synced":
-			continue
-		actual = frappe.db.get_value("Item", rev.erpnext_item, list(drift.ITEM_FIELD_MAP.values()), as_dict=True)
-		if not actual:
-			_flag(rev.name, "PLM Item Revision", "Linked Item no longer exists")
 			continue
 		# Compare with what the sync writes, including its fallbacks for empty fields.
 		expected = sync.item_values_from_revision(rev)
+		fields = {f: f for f in (*drift.ITEM_FIELDS, *sync.WEIGHT_FIELDS) if f in expected}
+		actual = frappe.db.get_value("Item", rev.erpnext_item, list(fields), as_dict=True)
+		if not actual:
+			_flag(rev.name, "PLM Item Revision", "Linked Item no longer exists")
+			continue
 		if not rev.description and not actual.description:
 			# An adopted Item never got the title that the sync writes here.
 			expected["description"] = None
-		diffs = drift.diff_fields(expected, actual, drift.ITEM_FIELD_MAP)
+		for side in (expected, actual):
+			side["description"] = item_text.as_stored(side["description"], expected["item_name"])
+		diffs = drift.diff_fields(expected, actual, fields)
 		if diffs:
 			_flag(rev.name, "PLM Item Revision", drift.summarize(diffs))
 
