@@ -11,7 +11,7 @@ decisions are unit-tested in tests/test_sync_logic.py.
 import frappe
 from frappe import _
 
-from chatnext_plm.integration import item_files, parent_boms, production_setup, subcontracting_boms
+from chatnext_plm.integration import item_files, item_text, parent_boms, production_setup, subcontracting_boms
 from chatnext_plm.integration.guards import SYNC_FLAG
 from chatnext_plm.integration.variant_items import TEMPLATE_FLAG
 from chatnext_plm.logic import revision_record, variants
@@ -56,6 +56,7 @@ def _plan_item(rev, item):
                         "errors": [_("Template {0} has not been synced yet.").format(view["variant_of"])]}
             # ERPNext links a variant to the template's Item code.
             template = dict(revision_record.variant_view(doc), part_number=doc.erpnext_item)
+    view["description"] = item_text.as_stored(rev.get("description"), rev.get("title"))
     return variants.plan_variant_item_sync(dict(rev.as_dict(), **view), template,
                                            item.as_dict() if item else None)
 

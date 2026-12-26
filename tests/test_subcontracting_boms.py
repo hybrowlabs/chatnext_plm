@@ -13,7 +13,8 @@ class TestSubcontractingBoms(FrappeTest):
             "PLM BOM": [{"name": "P-A", "bom_type": "Manufacturing", "state": "Obsolete", "erpnext_bom": "ERP-1"},
                         {"name": "P-B", "bom_type": "Manufacturing", "state": "Released", "erpnext_bom": "ERP-2",
                          "sync_status": "Synced", "sync_attempts": 3},
-                        {"name": "P-L2", "bom_type": "Manufacturing", "plant": "Line 2"}],
+                        {"name": "P-L2", "bom_type": "Manufacturing", "plant": "Line 2"},
+                        {"name": "P-S", "bom_type": "Service"}],
             "BOM": [self.erp(1, "P-A"), self.erp(2, "P-B")],
             NAME: [{"name": "SB-1", "finished_good_bom": "ERP-1", "is_active": 1}],
         }
@@ -54,10 +55,11 @@ class TestSubcontractingBoms(FrappeTest):
         self.assertEqual(self.named(), ["ERP-2"])
 
     def test_others_stay(self):
-        self.frappe.tables["BOM"][:0] = [self.erp(0, "P-L2"), self.erp(-1, None)]
+        self.frappe.tables["BOM"][:0] = [self.erp(0, "P-L2"), self.erp(-1, None), self.erp(-2, "P-S")]
         self.frappe.tables[NAME] = [
             {"name": "INACTIVE", "finished_good_bom": "ERP-1", "is_active": 0},
             {"name": "OTHER-PLANT", "finished_good_bom": "ERP-0", "is_active": 1},
+            {"name": "OTHER-TYPE", "finished_good_bom": "ERP--2", "is_active": 1},
             {"name": "NOT-FROM-PLM", "finished_good_bom": "ERP--1", "is_active": 1}]
         before = self.named()
         self.boms.move("ERP-2")
