@@ -65,6 +65,14 @@ The bench check needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. I
 (cut every 50 merged pull requests), and without `UPGRADE_FROM`: CI does not test an upgrade of an existing site. Pull
 requests are merged on peer review and the site-less tests.
 
+## Tests on a site
+
+The unit tests of the CAD records use a small stand-in for Frappe (`tests/cad/stand_in.py`). Rights and unique names also need a
+database. On a new test site, never one with data:
+
+    bench --site <test site> set-config allow_tests true
+    bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_permissions
+
 ## Needs a real bench (not covered here)
 
 The browser check opens one desk form and the Studio pages with a fixed address, as Administrator

@@ -1,0 +1,129 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "document",
+  "user",
+  "column_place",
+  "computer",
+  "folder",
+  "checked_out_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "document",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "PLM Document",
+   "no_copy": 1,
+   "options": "PLM Document",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "User",
+   "options": "User",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_place",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "computer",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Computer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "folder",
+   "fieldtype": "Small Text",
+   "label": "Folder",
+   "read_only": 1
+  },
+  {
+   "fieldname": "checked_out_on",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Checked Out On",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-26 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Chatnext PLM",
+ "name": "PLM CAD Checkout",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "PLM Administrator"
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "PLM Approver"
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "PLM Document Controller"
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "PLM Engineer"
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "PLM Manager"
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "PLM Planner"
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "PLM Quality Manager"
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "PLM Viewer"
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}
