@@ -271,7 +271,7 @@ you get a mail.
 2. If the part has a BOM in review, press **Release BOM** in the note on the page and confirm. ERPNext gets no
    BOM until you do this.
 
-**Return to Draft** sends the part back to the engineer. If its BOM is in review too, also press
+**Return to Draft** sends the part back to the engineer, who gets a mail. If its BOM is in review too, also press
 **Return BOM to Draft**. The engineer cannot edit the BOM until you do this.
 
 You cannot release a part that you created. Another PLM Manager must do it, and the page of the part
@@ -285,7 +285,7 @@ Records on a change order that is submitted or approved are not listed, because 
 Open it from **Today**. Press **Approve**, or enter a reason and press **Reject**. To start the change order for
 an approved request, open the request in the desk and press **Create Change Order**.
 
-**Return to Draft** sends a request back without a rejection.
+**Return to Draft** sends a request back without a rejection. Its author gets a mail.
 
 #### Keep changes moving
 
@@ -399,7 +399,7 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 - A part needs an Item Group before it can be reviewed or released, because ERPNext needs one for the Item.
 - A part keeps its unit after it has an ERPNext Item. For another unit, create a new part.
 - **Submit for Review** mails the PLM Managers. When someone else releases a part or a BOM from its form, the
-  person who created it gets a mail.
+  person who created it gets a mail. They also get one when someone else returns it to Draft or cancels it.
 - A new revision has no BOM. It links the released successor of each document that the old revision used.
 - A released part with a mass sets the weight of the ERPNext Item, in Kg. Without a mass, the app leaves the weight as it is.
 - *Connections* on the desk form of a revision lists its BOMs and its supplier shares, as far as you may see
