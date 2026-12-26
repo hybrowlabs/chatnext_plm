@@ -350,6 +350,13 @@ class _Text(HTMLParser):
         if tag in self.BLOCKS:
             self.parts.append("\n")
 
+    def handle_endtag(self, tag):
+        # What follows a block or a cell must not run into its last word.
+        if tag in self.BLOCKS:
+            self.parts.append("\n")
+        elif tag in ("td", "th"):
+            self.parts.append(" ")
+
     def handle_data(self, data):
         self.parts.append(data)
 
