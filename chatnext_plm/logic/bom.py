@@ -5,7 +5,8 @@
 
 A BOM structure is a mapping parent -> list of line dicts. A line dict has
 at least component and qty (default 1) and optionally scrap_percent
-and is_phantom. Nothing here imports frappe, so it is unit-testable
+is_phantom and component_type. A line that names an ERPNext Item ends there:
+a revision may have the same name, and its BOM is not the Item's. Nothing here imports frappe, so it is unit-testable
 without a site.
 """
 
@@ -18,6 +19,16 @@ class BOMCycleError(ValueError):
         super().__init__("BOM cycle: " + " -> ".join(self.path))
 
 
+def is_item(line):
+    """Whether the line names an ERPNext Item, not a part revision."""
+    return line.get("component_type") == "Item"
+
+
+def _sub_assemblies(structure, node):
+    """The lines of ``node`` that can lead to another BOM."""
+    return [line for line in structure.get(node, ()) if not is_item(line)]
+
+
 def find_cycle(structure, root=None):
     """Return the first cycle as a list of nodes (first == last), else None.
 
@@ -27,7 +38,7 @@ def find_cycle(structure, root=None):
     colour = defaultdict(int)
 
     def visit(start):
-        stack = [(start, iter(structure.get(start, ())))]
+        stack = [(start, iter(_sub_assemblies(structure, start)))]
         path = [start]
         colour[start] = GREY
         while stack:
@@ -39,7 +50,7 @@ def find_cycle(structure, root=None):
                 if colour[child] == WHITE:
                     colour[child] = GREY
                     path.append(child)
-                    stack.append((child, iter(structure.get(child, ()))))
+                    stack.append((child, iter(_sub_assemblies(structure, child))))
                     break
             else:
                 colour[node] = BLACK
@@ -69,13 +80,14 @@ def levels_within(structure, root, limit):
     """How many whole levels explode can list in ``limit`` rows, at least one; None if all fit."""
     paths, rows = {root: 1}, 0
     for level in range(1, MAX_DEPTH + 1):
-        below = defaultdict(int)
+        below, listed = defaultdict(int), 0
         for node, count in paths.items():
-            for line in structure.get(node, ()):
+            listed += count * len(structure.get(node, ()))
+            for line in _sub_assemblies(structure, node):
                 below[line["component"]] += count
-        if not below:
+        if not listed:
             return None
-        rows += sum(below.values())
+        rows += listed
         if rows > limit and level > 1:
             return level - 1
         if rows > limit and any(structure.get(component) for component in below):
@@ -97,14 +109,14 @@ def explode(structure, root, qty=1.0, max_depth=MAX_DEPTH, levels=None):
             raise ValueError("BOM deeper than %d levels" % max_depth)
         for line in lines:
             child = line["component"]
-            if child in trail:
+            if child in trail and not is_item(line):
                 raise BOMCycleError(trail + [child])
             q = mult * float(line.get("qty", 1) or 0)
             q *= 1 + float(line.get("scrap_percent", 0) or 0) / 100.0
             rows.append({"component": child, "level": level, "qty": q,
                          "parent": node, "is_phantom": bool(line.get("is_phantom")),
                          "component_type": line.get("component_type"), "uom": line.get("uom")})
-            if level != levels:
+            if level != levels and not is_item(line):
                 walk(child, q, level + 1, trail + [child])
 
     walk(root, float(qty), 1, [root])
@@ -188,7 +200,7 @@ def diff_lines(old_lines, new_lines):
     return {"added": added, "removed": removed, "changed": changed}
 
 
-COMPARED_FIELDS = ("uom", "scrap_percent", "reference_designator", "is_phantom", "find_number",
+COMPARED_FIELDS = ("component_type", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number",
                    "effective_from", "effective_to", "serial_from", "serial_to", "condition_expr")
 
 
@@ -286,7 +298,7 @@ def release_order(structure, roots):
         if state.get(node) == 1:
             raise BOMCycleError(trail + [node])
         state[node] = 1
-        for line in structure.get(node, ()):
+        for line in _sub_assemblies(structure, node):
             if line["component"] in wanted:
                 visit(line["component"], trail + [node])
         state[node] = 2
