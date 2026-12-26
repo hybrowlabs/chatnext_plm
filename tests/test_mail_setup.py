@@ -30,7 +30,7 @@ class TestMailFailure(FrappeTest):
         self.assertEqual(len(self.logged), 1)
 
     def approve(self):
-        eco = types.SimpleNamespace(
+        eco = Row(
             name="ECO-1", doctype="PLM ECO", title="Widget", state="Approved", approvals=[], eco_type="Change",
             requested_by="eng@example.com", get_doc_before_save=lambda: None)
         self.module.on_eco_update(eco)

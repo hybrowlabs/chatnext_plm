@@ -626,7 +626,8 @@ def remind_due_tasks():
 			"state": ["not in", list(notify.STATES_WITHOUT_TASKS)]}, fields=["name", "title"])}
 	lines = {}
 	for task in tasks:
-		if task["parent"] not in ecos:
+		# Frappe's "<=" also finds the tasks without a date.
+		if not task["due_date"] or task["parent"] not in ecos:
 			continue
 		user = task["assigned_to"]
 		text = "%s: %s, due %s" % (ecos[task["parent"]]["title"], task["subject"],

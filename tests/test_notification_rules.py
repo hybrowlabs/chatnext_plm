@@ -213,7 +213,7 @@ class TestTasks(NotificationCase):
         self.frappe.tables["PLM ECO"] = [{"name": "X-1", "title": "Lid", "state": state}]
         self.frappe.tables["PLM ECO Task"] = [
             {"parent": "X-1", "parenttype": "PLM ECO", "subject": "Draw", "status": status, "assigned_to": user,
-             "due_date": str(NOW + days * DAY)[:10]} for user, days, status in tasks]
+             "due_date": None if days is None else str(NOW + days * DAY)[:10]} for user, days, status in tasks]
         self.api.remind_due_tasks()
         self.texts = [m["message"] for m in self.mail]
         lines = {m["recipients"][0]: m["message"].count("X-1</a>") for m in self.mail}
@@ -223,7 +223,7 @@ class TestTasks(NotificationCase):
     def test_open_tasks_are_reminded_from_the_due_date_in_one_mail(self):
         self.assertEqual(self.due((SECOND, 0, "Open"), (SECOND, -9, "Open"), (SECOND, 1, "Open"), (SECOND, -1, "Done"),
                                   (ME, -1, "Cancelled")), {SECOND: 2})
-        self.assertEqual(self.due((SECOND, 1, "Open")), {})
+        self.assertEqual(self.due((SECOND, 1, "Open"), (SECOND, None, "Open")), {})
 
     def test_a_stopped_change_reminds_nobody(self):
         for state in ("Rejected", "Cancelled"):

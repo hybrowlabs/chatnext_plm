@@ -40,7 +40,7 @@ def _matches(row, field, wanted):
     if op == ">=":
         return value is not None and str(value) >= str(arg)
     if op == "<=":
-        return value is not None and str(value) <= str(arg)
+        return not value or str(value) <= str(arg)  # as in Frappe, an empty date counts as an early one
     if op == "in":
         return value in arg
     if op == "not in":
