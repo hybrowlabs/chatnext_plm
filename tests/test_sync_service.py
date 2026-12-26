@@ -27,6 +27,7 @@ class Record(Row):
         if self.series and doctype == "Item" and not kwargs.get("set_name"):  # as ERPNext does
             self["item_code"] = "STO-ITEM-%d" % len(self.__dict__["store"][doctype])
         self.setdefault("name", kwargs.get("set_name") or self.get("item_code") or "ERP-%s-%d" % (doctype, len(self.__dict__["store"][doctype])))
+        self.setdefault("creation", len(self.__dict__["store"][doctype]) + 1)
         self.__dict__["store"][doctype].append(self)
 
     def save(self, **kwargs):
@@ -265,6 +266,16 @@ class TestSyncService(FrappeTest):
                          [("RM", 2.0, 5.0)])
         self.assertEqual(self.store[BOM][0]["erpnext_bom"], bom["name"])
 
+    def test_a_phantom_line_is_a_phantom_in_erpnext_if_its_item_has_a_bom(self):
+        self.service.sync_item_revision("FG-A")
+        self.store["Item"].append({"name": "RM"})
+        self.store[BOM][0]["lines"][0]["is_phantom"] = 1
+        for default_bom, phantom in ((None, None), ("BOM-RM", 1)):
+            self.store["Item"][-1]["default_bom"] = default_bom
+            self.store["BOM"].clear()
+            self.assertEqual(self.service.sync_bom("B1")["action"], "create")
+            self.assertEqual(self.store["BOM"][0]["items"][0].get("is_phantom_item"), phantom)
+
     def test_a_bom_is_made_in_the_company_of_its_plant_or_else_of_its_part(self):
         self.store["Company"] = [{"name": "North", "default_currency": "SEK"},
                                  {"name": "South", "default_currency": "INR"}]
@@ -483,6 +494,11 @@ class TestSyncService(FrappeTest):
         new = self.store[BOM][0]["erpnext_bom"]
         self.assertEqual(self.replacements(), [("Replace BOM", "OLD", new, 1)])
         self.assertEqual(self.status(BOM, "B1").sync_status, "Synced")
+
+    def test_the_subcontracting_bom_of_the_part_moves_too(self):
+        self.store["Subcontracting BOM"] = [{"name": "SB-1", "finished_good_bom": "OLD", "is_active": 1}]
+        self.release_over_an_old_bom()
+        self.assertEqual(self.store["Subcontracting BOM"][0]["finished_good_bom"], self.store[BOM][0]["erpnext_bom"])
 
     def test_nothing_is_replaced_when_no_submitted_bom_uses_the_old_one(self):
         for line in ({"bom_no": None}, {"docstatus": 2}, {"parenttype": "Other"}):

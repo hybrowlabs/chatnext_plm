@@ -71,6 +71,8 @@ class TestReports(FrappeTest):
                 ("plm_open_ecos", "PLM ECO", None),
                 ("plm_superseded_bom_work_orders", "Work Order", None),
                 ("plm_superseded_bom_work_orders", "PLM BOM", None),
+                ("plm_superseded_bom_production_plans", "Production Plan", None),
+                ("plm_superseded_bom_production_plans", "PLM BOM", None),
                 ("plm_superseded_components", "PLM BOM", None),
                 ("plm_where_used", "PLM BOM", {"component": "PART"})):
             with self.subTest(report=name, doctype=doctype):
@@ -127,6 +129,20 @@ class TestReports(FrappeTest):
             "PLM BOM": [{"name": "B1", "state": "Obsolete"}, {"name": "B2", "state": "Released"}]})
         _, data = self.report("plm_superseded_bom_work_orders").execute()
         self.assertEqual([r["work_order"] for r in data], ["W1"])
+
+    def test_superseded_bom_production_plans(self):
+        self.frappe.tables.update({
+            "Production Plan": [{"name": "PP-1", "status": "Submitted"}, {"name": "PP-2", "status": "Closed"}],
+            "Production Plan Item": [
+                {"parent": plan, "parenttype": "Production Plan", "item_code": "TOP", "bom_no": bom, "planned_qty": 4}
+                for plan, bom in (("PP-1", "BOM-1"), ("PP-1", "BOM-2"), ("PP-1", "BY-HAND"), ("PP-2", "BOM-1"))],
+            "BOM": [{"name": "BOM-1", "plm_bom": "B1"}, {"name": "BOM-2", "plm_bom": "B2"}, {"name": "BY-HAND"}],
+            "PLM BOM": [{"name": "B1", "state": "Obsolete"}, {"name": "B2", "state": "Released"}]})
+        report = self.report("plm_superseded_bom_production_plans")
+        self.assertEqual([(r["production_plan"], r["bom_no"], r["qty"]) for r in report.execute()[1]],
+                         [("PP-1", "BOM-1", 4)])
+        self.hide("Production Plan", "PP-1")
+        self.assertEqual(report.execute()[1], [])
 
     def test_superseded_work_orders_include_the_other_boms_of_a_replaced_revision(self):
         self.frappe.tables.update({

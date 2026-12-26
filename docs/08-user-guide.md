@@ -387,6 +387,9 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   - a fraction of a unit that must be a whole number, such as 1.5 Nos.
 - **Seq** sets the order of the lines in ERPNext. **Find Number** is the number on the drawing. The ERPNext
   BOM shows both, with the reference designator, the phantom mark and the notes.
+- Mark a line **Phantom** if the sub-assembly is not made or stocked on its own. ERPNext then plans its components
+  and not the sub-assembly. Release the BOM of the sub-assembly before the BOM above it, or in the same change.
+  Without it, ERPNext plans the sub-assembly itself. An ERPNext BOM made before this version changes with its next revision.
 - Comparisons and levels show quantities for one unit of the part, so a change of the BOM **Quantity** counts.
 - **Explode**, **Where Used** and **Compare with Previous** on the desk form of a BOM show its levels, the
   assemblies that use its part, and the differences from the previous revision. **Explode** lists whole levels up to
@@ -441,7 +444,9 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   says why, and the PLM Managers get a mail.
 - If such a change has a later **Effective Date**, the app releases it on that date.
 - A release applies the new revisions and BOMs, makes the old ones Obsolete and sends the result to ERPNext.
-- If open Work Orders still use a replaced BOM, the planners get a mail with their names.
+- If open Work Orders or Production Plans still use a replaced BOM, the planners get a mail with their names.
+- The app does not change a Production Plan. ERPNext refuses to submit a Work Order from a plan line whose BOM is not
+  active. Choose the new BOM in the draft Work Order, or cancel the plan and make a new one.
 - A Work Order for a replaced revision shows a warning with the newer revision. The warning does not stop the
   save. If the old BOM is not active, ERPNext refuses the Work Order.
 
@@ -493,6 +498,7 @@ Open the reports in the desk.
 | **PLM Aging Approvals** | One line for each pending approval, with its age since the change was submitted. |
 | **PLM ECO History** | The history of the change orders, for an audit. |
 | **PLM Superseded BOM Work Orders** | The open Work Orders on an obsolete BOM, or on a BOM of a replaced revision. This needs an ERPNext role that can read Work Orders. |
+| **PLM Superseded BOM Production Plans** | The lines of open Production Plans on such a BOM that still have quantity to order. This needs an ERPNext role that can read Production Plans. |
 | **PLM Superseded Components** | The released assemblies that use an obsolete component, with the current revision. |
 | **PLM Outdated Supplier Shares** | The suppliers who have an earlier revision and not the current one. It leaves out users who are disabled or no longer have the PLM Supplier role. |
 
@@ -510,7 +516,8 @@ the record gets a mail.
 
 A daily check compares PLM with ERPNext. It finds these differences:
 
-- for an Item: the name, description, group, unit, disabled mark, revision and state.
+- for an Item: the name, description, group, unit, disabled mark, revision and state. If the part has a mass, also the
+  weight.
 - for a BOM: the quantity, unit, active mark, default mark, revision and lines.
 
 The hourly retry corrects an Item. If it cannot, the owner of the record gets a mail. For a BOM, the owner gets a
@@ -525,6 +532,9 @@ When a sub-assembly gets a new BOM, the ERPNext BOMs above it move to the new on
 new revision. Work Orders that are already open keep their materials. The check also finds ERPNext BOMs that still use
 a replaced BOM. Retry the sync of the sub-assembly's BOM to move them.
 
+The ERPNext Subcontracting BOM of a part also moves to the new BOM. Subcontracting Orders that already exist keep
+their BOM.
+
 PLM does not hold operations, routing, quality inspection or secondary items. A new revision takes them over from the
 ERPNext BOM it replaces. If ERPNext refuses some of them, the owner of the BOM gets a message with the reason.
 
@@ -535,6 +545,12 @@ the quantity there. PLM marks a BOM that differs as **Failed**.
 A retry cannot change a submitted ERPNext BOM. It compares the two again, and a BOM with a difference stays
 **Failed**. Correct the marks in ERPNext and retry. For other differences, cancel the ERPNext BOM and retry, which
 creates it again.
+
+ERPNext also refuses the cancel while an active Subcontracting BOM names the BOM. In that case:
+
+1. Turn off Is Active on the Subcontracting BOM.
+2. Cancel the ERPNext BOM and retry the sync.
+3. Choose the new BOM in the Subcontracting BOM and turn Is Active on again.
 
 If someone turns off the sync in **PLM Settings**, the app does not send what you release during that time. When the
 sync is on again, open each of these records in the desk and press **Sync to ERPNext**. The hourly retry also pauses.
