@@ -394,6 +394,15 @@ def on_bom_update(doc, method=None):
 			_tell_owner_of_release(doc)
 
 
+def production_settings_left_out(bom, message):
+	"""The sync made an ERPNext BOM without some settings of the one before."""
+	bom.add_comment("Comment", escape(message))
+	_send(recipients=user_or_managers(bom.get("owner")),
+		subject="%s: production settings left out in ERPNext" % bom.name,
+		message=linked(message, bom.doctype, bom.name),
+		reference_doctype=bom.doctype, reference_name=bom.name)
+
+
 def on_revision_update(doc, method=None):
 	"""doc_events hook: a revision released from its form."""
 	before = doc.get_doc_before_save()

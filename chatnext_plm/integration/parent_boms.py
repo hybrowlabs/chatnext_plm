@@ -23,20 +23,31 @@ def replaced_in_use(erp_bom):
     return _in_use(current.item, _key(current.plm_bom), erp_bom)
 
 
+def older(erp_bom):
+    """The PLM-made BOMs of the same Item, type and plant that were made before this one."""
+    current = frappe.db.get_value("BOM", erp_bom, ["item", "plm_bom", "creation"], as_dict=True)
+    return _made_for(current.item, _key(current.plm_bom), {"creation": ["<", current.creation]}) if current else []
+
+
 def still_used(item, bom):
     """The same for a PLM BOM that has no ERPNext BOM yet, the latest one first."""
     return _in_use(item, key(bom)) if takes_default(bom) else []
 
 
 def _in_use(item, wanted, new_bom=None):
-    others = frappe.get_all("BOM", fields=["name", "plm_bom"], order_by="creation desc", filters={
-        "item": item, "docstatus": 1, "plm_bom": ["is", "set"], "name": ["!=", new_bom or ""]})
-    older = [other.name for other in others if _key(other.plm_bom) == wanted]
-    if not older:
+    others = _made_for(item, wanted, {"name": ["!=", new_bom or ""]})
+    if not others:
         return []
     used = frappe.get_all(
-        "BOM Item", filters={"bom_no": ["in", older], "docstatus": 1, "parenttype": "BOM"}, pluck="bom_no")
-    return [name for name in older if name in used]
+        "BOM Item", filters={"bom_no": ["in", others], "docstatus": 1, "parenttype": "BOM"}, pluck="bom_no")
+    return [name for name in others if name in used]
+
+
+def _made_for(item, wanted, filters):
+    """The submitted PLM-made BOMs of this Item, type and plant, the latest one first."""
+    boms = frappe.get_all("BOM", fields=["name", "plm_bom"], order_by="creation desc", filters=dict(
+        filters, item=item, docstatus=1, plm_bom=["is", "set"]))
+    return [bom.name for bom in boms if _key(bom.plm_bom) == wanted]
 
 
 def _key(plm_bom):
