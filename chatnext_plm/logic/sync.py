@@ -76,8 +76,20 @@ def plan_item_sync(rev, item=None):
     return {"action": "update" if changes else "noop", "values": changes, "errors": []}
 
 
-def plan_item_obsolete(item, newer_released_exists, open_work_orders=0, stock_qty=0.0):
-    """Plan the effect of obsoleting a revision on its Item (docs/03 section 3)."""
+#: Quantities ERPNext keeps on Bin for open orders. It refuses a disabled Item when they are fulfilled.
+OPEN_ORDER_QTY = {
+    "ordered_qty": "on order from suppliers",
+    "reserved_qty": "to deliver on Sales Orders",
+    "reserved_qty_for_production": "needed by Work Orders",
+    "reserved_qty_for_sub_contract": "to send to subcontractors",
+}
+
+
+def plan_item_obsolete(item, newer_released_exists, open_work_orders=0, stock_qty=0.0, open_qty=None):
+    """Plan the effect of obsoleting a revision on its Item (docs/03 section 3).
+
+    ``open_qty`` has the ``OPEN_ORDER_QTY`` fields, added up over all warehouses.
+    """
     if newer_released_exists:
         return {"action": "noop", "values": {}, "blockers": []}
     blockers = []
@@ -85,6 +97,10 @@ def plan_item_obsolete(item, newer_released_exists, open_work_orders=0, stock_qt
         blockers.append("%d open Work Order(s) use this item" % open_work_orders)
     if stock_qty and stock_qty > 0:
         blockers.append("%s unit(s) on hand" % quantity(stock_qty))
+    for field, what in OPEN_ORDER_QTY.items():
+        qty = (open_qty or {}).get(field) or 0
+        if qty > 0:
+            blockers.append("%s unit(s) %s" % (quantity(qty), what))
     if blockers:
         return {"action": "blocked", "values": {}, "blockers": blockers}
     if item.get("disabled"):

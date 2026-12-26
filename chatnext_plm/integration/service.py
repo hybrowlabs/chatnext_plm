@@ -28,9 +28,14 @@ def _set_status(doctype, name, status, error=""):
                         update_modified=False)
 
 
-def _stock_qty(item_code):
-    return frappe.db.sql("select coalesce(sum(actual_qty),0) from `tabBin` where item_code=%s",
-                         item_code)[0][0]
+def _bin_qty(item_code):
+    """The stock and the open order quantities of an Item over all warehouses."""
+    return frappe.db.sql(
+        """select sum(actual_qty) as actual_qty, sum(ordered_qty) as ordered_qty,
+            sum(reserved_qty) as reserved_qty,
+            sum(reserved_qty_for_production) as reserved_qty_for_production,
+            sum(reserved_qty_for_sub_contract) as reserved_qty_for_sub_contract
+        from `tabBin` where item_code=%s""", item_code, as_dict=True)[0]
 
 
 def _open_work_orders(item_code=None, bom_no=None):
@@ -143,8 +148,9 @@ def obsolete_item_revision(name):
 def _plan_obsolete(rev, item):
     newer = frappe.db.exists(REVISION, {"part_number": rev.part_number, "state": "Released",
                                         "name": ["!=", rev.name]})
+    found = _bin_qty(item.name)
     return plan.plan_item_obsolete(item, bool(newer), _open_work_orders(item_code=item.name),
-                                   _stock_qty(item.name))
+                                   found["actual_qty"], open_qty=found)
 
 
 def can_obsolete(name):
