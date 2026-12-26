@@ -44,8 +44,12 @@ def write_log(doctype, name, outcome, target=None):
 	).insert(ignore_permissions=True)
 
 
-def run_one(doctype, name):
-	"""Run the registered handler for one object and persist status plus log row."""
+def run_one(doctype, name, spent=None):
+	"""Run the registered handler for one object and persist status plus log row.
+
+	A record that has no automatic retries left is added to the list ``spent``, for a caller that
+	sends one message about all of them, or else reported here.
+	"""
 	handler = _handlers().get(doctype)
 	if not handler:
 		return None
@@ -81,34 +85,64 @@ def run_one(doctype, name):
 	)
 	write_log(doctype, name, result, target)
 	if sync_queue.exhausted(result["sync_status"], result["sync_attempts"]):
-		_notify_gave_up(doctype, name, result["sync_error"])
+		record = (doctype, name, result["sync_error"])
+		if spent is None:
+			_notify_gave_up([record])
+		else:
+			spent.append(record)
 	return result["sync_status"]
 
 
-def _notify_gave_up(doctype, name, error):
-	"""No more automatic retries: somebody has to fix the cause and retry by hand."""
-	owner = frappe.db.get_value(doctype, name, "owner")
-	subject = "%s: ERPNext sync failed, automatic retries stopped" % name
-	notifications._send(
-		recipients=notifications.user_or_managers(owner), subject=subject,
-		message=notifications.linked("%s. %s" % (subject, error), doctype, name),
-		reference_doctype=doctype, reference_name=name)
+def _notify_gave_up(records):
+	"""No more automatic retries: somebody has to fix the cause and retry by hand.
+
+	records are (DocType, name, error). Each person gets one message about all of theirs.
+	"""
+	theirs = {}
+	for record in records:
+		for user in notifications.user_or_managers(frappe.db.get_value(*record[:2], "owner")):
+			theirs.setdefault(user, []).append(record)
+	readers = {}
+	for user, found in theirs.items():
+		readers.setdefault(tuple(found), []).append(user)
+	for found, users in readers.items():
+		doctype, name, error = found[0]
+		if len(found) == 1:
+			subject = "%s: ERPNext sync failed, automatic retries stopped" % name
+			notifications._send(
+				recipients=users, subject=subject,
+				message=notifications.linked("%s. %s" % (subject, error), doctype, name),
+				reference_doctype=doctype, reference_name=name)
+		else:
+			notifications._send(
+				about="PLM Sync Log", recipients=users,
+				subject="ERPNext sync failed for %d records, automatic retries stopped" % len(found),
+				message="<br>".join(notifications.linked(why, kind, record) for kind, record, why in found))
 
 
 def retry_due_syncs():
 	"""Hourly: retry Queued/Failed objects whose back-off has elapsed."""
 	now = now_datetime()
-	for doctype in SYNCED_DOCTYPES:
-		records = frappe.get_all(
-			doctype,
-			# Spent records stay Failed until a manual retry; left in, they would fill the page.
-			filters={"sync_status": ["in", list(sync_queue.RETRYABLE)],
-			         "sync_attempts": ["<", sync_queue.MAX_ATTEMPTS]},
-			fields=["name", "sync_status", "sync_attempts", "last_sync_attempt"],
-			limit=500,
-		)
-		for rec in sync_queue.select_due(records, now, RETRY_BATCH):
-			run_one(doctype, rec["name"])
+	spent = []
+	try:
+		for doctype in SYNCED_DOCTYPES:
+			records = frappe.get_all(
+				doctype,
+				# Spent records stay Failed until a manual retry; left in, they would fill the page.
+				filters={"sync_status": ["in", list(sync_queue.RETRYABLE)],
+				         "sync_attempts": ["<", sync_queue.MAX_ATTEMPTS]},
+				fields=["name", "sync_status", "sync_attempts", "last_sync_attempt"],
+				limit=500,
+			)
+			for rec in sync_queue.select_due(records, now, RETRY_BATCH):
+				run_one(doctype, rec["name"], spent)
+	except Exception:
+		frappe.db.rollback()  # gate: ok - background job: drops only the record that failed
+		raise
+	finally:
+		# Also when the run is cut short: these records are not tried again, so nobody else tells.
+		_notify_gave_up(spent)
+		frappe.db.commit()  # gate: ok - background job: keep the messages if the run failed
 
 
 @frappe.whitelist(methods=["POST"])

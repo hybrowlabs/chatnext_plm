@@ -98,7 +98,8 @@ The release job runs as `Administrator`, not as the person who released, so thei
 - Unresolved links, locked Item fields and open Work Orders are reported by the sync, not checked before approval.
 - Each sync attempt writes a `PLM Sync Log` row (see docs/02).
 - When the automatic retries are used up, the record's owner is mailed, or the PLM Managers
-  when the owner is Administrator or has a disabled account.
+  when the owner is Administrator or has a disabled account. The hourly retry sends each person one
+  message about all their records that ran out of retries in that run.
 
 ## 9. Out of scope for v1
 
