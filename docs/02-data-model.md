@@ -94,7 +94,7 @@ Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with com
 
 `logic/effectivity.py` answers which lines apply on a date, serial number, lot number or set of configuration values. A condition compares names and values with `and`, `or` and `not`; it cannot call anything. Explode, comparison and ERPNext sync do not filter by effectivity yet. Fields can be edited while the BOM is Draft only.
 
-Rules: no cycles in the structure; a component must be Released before its parent BOM can be released. Only a line whose component is a PLM Item Revision leads to another BOM; an ERPNext Item ends there, even if a revision has the same name.
+Rules: no cycles in the structure; a component must be Released before its parent BOM can be released. Only a line whose component is a PLM Item Revision leads to another BOM; an ERPNext Item ends there, even if a revision has the same name. Where one BOM has both, a comparison lists the Item as `1000-A (Item)`.
 
 ## PLM ECR
 
