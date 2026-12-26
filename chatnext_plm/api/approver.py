@@ -2,7 +2,15 @@
 # License: GNU Affero General Public License v3.0 or later. See LICENSE.
 import frappe
 
-from chatnext_plm.api.guard import now, require_roles, session_roles, session_user, today_date
+from chatnext_plm.api.guard import (
+    now,
+    readable_refusals,
+    require_names,
+    require_roles,
+    session_roles,
+    session_user,
+    today_date,
+)
 from chatnext_plm.chatnext_plm import approvals, bom_data
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, persona, revision_diff
@@ -57,6 +65,15 @@ def _bom_rows(items):
     return rows
 
 
+def _part_fields(items):
+    """{revision: its fields} of the replaced and new revisions that the caller may read."""
+    names = {n for r in items if r.get("item_revision_from") and r.get("item_revision_to")
+             for n in (r["item_revision_from"], r["item_revision_to"])}
+    return {r["name"]: r for r in frappe.get_list(
+        "PLM Item Revision", filters={"name": ["in", sorted(names)]}, limit_page_length=0,
+        fields=["name", *revision_diff.COMPARE_FIELDS, *revision_diff.OBJECT_FIELDS])} if names else {}
+
+
 def _changes_by_eco(ecos):
     """{change: what each of its affected items changes}, short enough to read on a phone."""
     items = frappe.get_all(
@@ -66,6 +83,7 @@ def _changes_by_eco(ecos):
     pairs = {(r.get("bom_from"), r.get("bom_to")) for r in items}
     pairs = {pair for pair in pairs if _may_compare(*pair)}
     bom_lines = bom_data.lines_by_bom({name for pair in pairs for name in pair})
+    parts = _part_fields(items)
     texts = {}
     for r in items:
         pair = [r.get("item_revision_from") or r.get("bom_from"),
@@ -73,6 +91,9 @@ def _changes_by_eco(ecos):
         line = " → ".join(p for p in pair if p)
         lines = texts.setdefault(r["parent"], [])
         lines.append(": ".join(p for p in (line, r.get("change_description")) if p))
+        old, new = r.get("item_revision_from"), r.get("item_revision_to")
+        if old in parts and new in parts:
+            lines += revision_diff.describe_changes(parts[old], parts[new])
         old, new = r.get("bom_from"), r.get("bom_to")
         if (old, new) in pairs:
             lines += bom_logic.describe_diff(bom_logic.diff_lines(bom_lines[old], bom_lines[new]))
@@ -190,7 +211,9 @@ def get_decisions():
 def decide(eco, decision, comment=None):
     """Record the caller's decision on their own pending approval row."""
     require_roles(*ROLES)
-    persona.validate_decision(decision, comment)
+    require_names(eco)
+    with readable_refusals():
+        persona.validate_decision(decision, comment)
     user, roles = session_user(), session_roles()
     doc = frappe.get_doc("PLM ECO", eco)
     if doc.state != "In Approval":
@@ -198,7 +221,8 @@ def decide(eco, decision, comment=None):
     if eco_logic.is_own_eco(user, doc.get("owner"), doc.get("requested_by")):
         frappe.throw(frappe._("You cannot approve or reject your own ECO"))
     rows = [r.as_dict() for r in doc.get("approvals")]
-    updated = persona.apply_decision(rows, user, roles, decision, comment, now())
+    with readable_refusals():
+        updated = persona.apply_decision(rows, user, roles, decision, comment, now())
     for row, new in zip(doc.get("approvals"), updated):
         if row.decision != new["decision"]:
             row.decision, row.comment = new["decision"], new["comment"]
