@@ -110,6 +110,23 @@ class TestChange(NotificationCase):
             self.assertEqual(self.update(state, "Approved", requested_by=SECOND), [])
         self.assertEqual(self.update("Submitted", None, requested_by=SECOND), [])
 
+    def test_the_author_of_the_request_hears_of_the_release_once(self):
+        def update(state, before="Approved", owner=SECOND, requested_by=MANAGER):
+            self.frappe.tables["PLM ECR"] = [{"name": "R-1", "title": "Loose <b>lid", "owner": owner}]
+            self.api.on_eco_update(
+                record("PLM ECO", state, before, source_ecr="R-1", requested_by=requested_by))
+            mails = [m for m in self.mail if m["reference_doctype"] == "PLM ECR"]
+            self.told()
+            return mails
+        mail, = update("Released")
+        self.assertEqual((mail["recipients"], mail["reference_name"]), ([SECOND], "R-1"))
+        self.assertEqual(mail["subject"], "The change for your request R-1 - Loose <b>lid is released: X-1")
+        self.assertIn("Loose &lt;b&gt;lid", mail["message"])
+        for state, before in (("Released", "Released"), ("Approved", "In Approval"), ("Rejected", "In Approval")):
+            self.assertEqual(update(state, before), [], (state, before))
+        for owner in (ME, MANAGER, GONE, "Administrator"):  # MANAGER is told as the requester
+            self.assertEqual(update("Released", owner=owner), [], owner)
+
     def todo(self, name, **values):
         return dict({"name": name, "reference_type": "PLM ECO", "reference_name": "X-1", "status": "Open",
                      "allocated_to": SECOND, "description": "Stock decision needed: X-1"}, **values)
@@ -466,9 +483,10 @@ class TestDailyJobs(NotificationCase):
         self.frappe.tables["PLM ECO Approval"][0]["decided_on"] = NOW - 8 * DAY
         self.assertEqual(self.waiting(10), 1)
 
-    def request(self, days, state="Submitted", owner=ME):
+    def request(self, days, state="Submitted", owner=ME, linked_eco=None):
         self.frappe.tables["PLM ECR"] = [
-            {"name": "R-1", "title": "Loose <b>lid", "state": state, "owner": owner, "modified": NOW - days * DAY}]
+            {"name": "R-1", "title": "Loose <b>lid", "state": state, "owner": owner, "linked_eco": linked_eco,
+             "modified": NOW - days * DAY}]
         self.api.remind_waiting_requests()
 
     def test_change_requests_are_reminded_after_three_days_or_as_set(self):
@@ -485,8 +503,24 @@ class TestDailyJobs(NotificationCase):
                 self.request(age)
                 self.assertEqual(len(self.told()), mails)
 
-    def test_only_a_submitted_request_is_reminded(self):
-        for state in ("Draft", "Approved", "Rejected", "Cancelled"):
+    def test_the_managers_hear_of_an_approved_request_without_a_change_order(self):
+        self.give("PLM Quality Manager", SECOND)
+        self.request(4, state="Approved", owner=MANAGER)  # a manager can answer their own request
+        mail = self.mail[0]
+        self.assertEqual(mail["subject"],
+                         "Reminder: approved change request needs a change order: R-1 - Loose <b>lid")
+        self.assertIn("Loose &lt;b&gt;lid", mail["message"])
+        self.assertEqual((mail["reference_doctype"], mail["reference_name"]), ("PLM ECR", "R-1"))
+        self.assertEqual(self.told(), [[MANAGER]])
+        for limit, age, eco, mails in ((3, 2, None, 0), (3, 9, "X-1", 0), (5, 4, None, 0), (5, 6, None, 1),
+                                       (0, 90, None, 0)):
+            with self.subTest(limit=limit, age=age, eco=eco):
+                self.remind_after(limit)
+                self.request(age, state="Approved", linked_eco=eco)
+                self.assertEqual(len(self.told()), mails)
+
+    def test_a_request_in_another_state_is_not_reminded(self):
+        for state in ("Draft", "Rejected", "Cancelled"):
             self.request(9, state=state)
         self.assertEqual(self.told(), [])
 

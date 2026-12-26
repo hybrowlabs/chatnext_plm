@@ -491,6 +491,9 @@ the change order that answers it.
 If a request waits longer than **Approval Reminder After (days)**, the same people get a mail every day until someone
 decides it. If only its author could decide it, the PLM Managers get a mail that says so.
 
+After the same number of days, the PLM Managers get a daily mail about an approved request that has no change order.
+When the change order is released, the person who raised the request gets a mail.
+
 ### Documents
 
 - Each check-in creates a version. Nobody can delete or replace the file of a version, move it to another record
