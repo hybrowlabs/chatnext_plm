@@ -4,7 +4,7 @@
 
 import pytest
 
-from tests.cad.site import ValidationError
+from tests.cad.site import ChildRow, ValidationError
 from tests.cad.test_checkin import OTHER_ID, World
 from tests.cad.stand_in import Row
 
@@ -56,6 +56,14 @@ def test_the_next_check_in_updates_the_same_bom(world):
     answer = again(world, world.use(world.plate, qty=5, version=1))
     assert answer["boms"] == {world.frame["cad_file"]: name}
     assert lines(world, name) == [(world.revision(world.plate).name, 5)]
+
+
+def test_a_line_added_by_hand_stays_when_the_model_changes(world):
+    name = first(world)["boms"][world.frame["cad_file"]]
+    world.site.table(BOM)[name].lines.append(ChildRow(component_type="Item", component="GLUE", qty=0.5))
+    answer = again(world, world.use(world.plate, qty=5, version=1))
+    assert (answer["error"], answer["warnings"]) == (None, [])
+    assert lines(world, name) == [(world.revision(world.plate).name, 5), ("GLUE", 0.5)]
 
 
 def test_a_bom_that_is_not_draft_stays_as_it_is_with_a_warning(world):

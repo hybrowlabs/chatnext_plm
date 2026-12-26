@@ -24,7 +24,7 @@ def merge(lines, uses, quantity=1):
         elif key in wanted:
             kept[position] = wanted.pop(key)
         seen.add(key)
-    by_hand = {(line["component_type"], line["component"]) for position, line in enumerate(lines)
+    by_hand = {(line.get("component_type"), line.get("component")) for position, line in enumerate(lines)
                if position in kept and not kept[position]}
     used = {(values["component_type"], values["component"])
             for values in [*wanted.values(), *kept.values()] if values}

@@ -128,7 +128,7 @@ class TestCheckin(IntegrationTestCase):
         (held,) = release.guard(revision)
         self.assertIn(plate["file_name"], held)
         with self.assertRaisesRegex(frappe.ValidationError, "is checked out by"):
-            extensions.check_release(revision)
+            extensions.guard_release(revision.doctype, revision.name)
         frappe.set_user(self.mia)
         self.send(entry(plate))
         self.assertEqual(release.guard(revision), [])
