@@ -104,6 +104,8 @@ def record_route(roles, doctype, name, state=None):
         return page("shares") if controls else page("supplier")
     if doctype == "PLM Document" and not name:
         return page("doccontrol") if controls else None
+    if doctype == "PLM ECO" and not name:  # a message about several changes that are due
+        return page("schedule") if has_any_role(roles, ("PLM Manager",)) else None
     if doctype == "PLM Sync Log":  # a message about several failed syncs
         return page("sync") if has_any_role(roles, SUPERVISORS) else None
     if not name or not reads_parts:
