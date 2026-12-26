@@ -95,7 +95,7 @@ def _buyers(order):
 
 def _mail(user, orders, parts):
 	items = sorted({order["item"] for order in orders})
-	body = ["These orders were made before the change. Agree with the supplier which revision to deliver."]
+	body = ["These orders were made before the change. Agree with the supplier what to deliver."]
 	for item in items:
 		body += ["", notifications.escape(parts[item])]
 		body += ['<a href="%s">%s</a>: %s still to receive' % (
