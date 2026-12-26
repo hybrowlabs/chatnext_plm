@@ -61,13 +61,21 @@ class TestBuyers(NotificationCase):
         self.order("SC-1", doctype=SCO, status="Closed")
         self.assertEqual(self.eco(("P-A", "P-B")), [])
 
-    def test_a_subcontracted_purchase_order_counts_until_its_subcontracting_order_exists(self):
+    def test_a_subcontracted_purchase_order_counts_until_subcontracting_orders_cover_it(self):
         self.order("PO-1", item_code="Coating", qty=1, fg_item="P", fg_item_qty=8)
         self.assertIn("PO-1</a>: 8 still", self.eco(("P-A", "P-B"))[0]["message"])
         self.order("SC-1", doctype=SCO, qty=8, purchase_order_item="PO-1-1")
         mail, = self.eco(("P-A", "P-B"))
         self.assertIn("SC-1</a>: 8 still", mail["message"])
         self.assertNotIn("PO-1<", mail["message"])
+
+        self.frappe.tables[SCO + " Item"][0]["qty"] = 5
+        self.frappe.tables[SCO][0]["status"] = "Completed"
+        mail, = self.eco(("P-A", "P-B"))
+        self.assertIn("PO-1</a>: 3 still", mail["message"])
+        self.assertNotIn("SC-1<", mail["message"])
+        self.frappe.tables[SCO + " Item"][0]["docstatus"] = 2
+        self.assertIn("PO-1</a>: 8 still", self.eco(("P-A", "P-B"))[0]["message"])
 
     def test_purchase_managers_hear_for_someone_who_cannot_act(self):
         for owner in (GONE, "Administrator", SECOND):
@@ -82,6 +90,12 @@ class TestBuyers(NotificationCase):
     def test_a_change_that_replaces_nothing_tells_nobody(self):
         self.order("PO-1")
         self.assertEqual(self.eco((None, "P-B"), ("P-A", "P-A"), ("P-A", None)), [])
+
+    def test_a_line_without_the_old_revision_uses_the_one_before(self):
+        self.order("PO-1")
+        self.frappe.tables["PLM Item Revision"][1]["previous_revision"] = "P-A"
+        self.assertEqual([m["subject"] for m in self.eco((None, "P-B"))],
+                         ["P revision A is replaced by B: 1 open order"])
 
     def test_a_part_without_an_item_tells_nobody(self):
         self.order("PO-1", item_code=None)

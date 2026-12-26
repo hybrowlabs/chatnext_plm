@@ -19,8 +19,13 @@ FALLBACK_ROLE = "Purchase Manager"
 
 def tell_after_eco(eco):
 	"""chatnext_plm_on_eco_release hook."""
-	tell_buyers([(row.item_revision_from, row.item_revision_to) for row in eco.affected_items
-		if row.item_revision_from and row.item_revision_to and row.item_revision_from != row.item_revision_to])
+	changes = [(_replaced(row), row.item_revision_to) for row in eco.affected_items if row.item_revision_to]
+	tell_buyers([(old, new) for old, new in changes if old and old != new])
+
+
+def _replaced(row):
+	"""A line can leave its old revision empty. The release replaces the previous one all the same."""
+	return row.item_revision_from or frappe.db.get_value("PLM Item Revision", row.item_revision_to, "previous_revision")
 
 
 def on_revision_update(doc, method=None):
@@ -58,7 +63,7 @@ def _open_orders(codes):
 		return []
 	found = []
 	for doctype, states in ORDERS.items():
-		lines = _lines(doctype, "item_code", codes)
+		lines = _lines(doctype, codes)
 		if doctype == "Purchase Order":
 			lines += _not_yet_subcontracted(codes)
 		owners = {order.name: order.owner for order in frappe.get_all(
@@ -68,20 +73,24 @@ def _open_orders(codes):
 	return found
 
 
-def _lines(doctype, field, codes, quantity_field="qty"):
+def _lines(doctype, codes):
 	rows = frappe.get_all(
-		doctype + " Item", filters={field: ["in", codes], "docstatus": 1},
-		fields=["name", "parent", "received_qty", field, quantity_field], order_by="parent, idx")
-	return [{"doctype": doctype, "name": row.parent, "row": row.name, "item": row[field],
-		"left": row[quantity_field] - row.received_qty} for row in rows if row[quantity_field] > row.received_qty]
+		doctype + " Item", filters={"item_code": ["in", codes], "docstatus": 1},
+		fields=["parent", "item_code", "qty", "received_qty"], order_by="parent, idx")
+	return [{"doctype": doctype, "name": row.parent, "item": row.item_code, "left": row.qty - row.received_qty}
+		for row in rows if row.qty > row.received_qty]
 
 
 def _not_yet_subcontracted(codes):
-	"""Purchase Order lines that name the part as the finished good and have no Subcontracting Order yet."""
-	lines = _lines("Purchase Order", "fg_item", codes, "fg_item_qty")
-	ordered = frappe.get_all("Subcontracting Order Item", filters={
-		"purchase_order_item": ["in", [line["row"] for line in lines] or [""]], "docstatus": 1}, pluck="purchase_order_item")
-	return [line for line in lines if line["row"] not in ordered]
+	"""Purchase Order lines with the part as the finished good, less what Subcontracting Orders already cover."""
+	rows = frappe.get_all("Purchase Order Item", filters={"fg_item": ["in", codes], "docstatus": 1},
+		fields=["name", "parent", "fg_item", "fg_item_qty"], order_by="parent, idx")
+	left = {row.name: row.fg_item_qty for row in rows}
+	for order in frappe.get_all("Subcontracting Order Item", filters={
+			"purchase_order_item": ["in", list(left) or [""]], "docstatus": 1}, fields=["purchase_order_item", "qty"]):
+		left[order.purchase_order_item] -= order.qty
+	return [{"doctype": "Purchase Order", "name": row.parent, "item": row.fg_item, "left": left[row.name]}
+		for row in rows if left[row.name] > 0]
 
 
 def _buyers(order):
