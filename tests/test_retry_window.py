@@ -19,7 +19,7 @@ class TestRetryWindow(FrappeTest):
         everything = self.frappe.get_all
         self.frappe.get_all = lambda *a, limit=None, **k: [Row(r) for r in everything(*a, **k)[:limit]]
         ran = []
-        jobs.run_one = lambda doctype, name: ran.append(name)
+        jobs.run_one = lambda doctype, name, spent: ran.append(name)
         jobs.retry_due_syncs()
         self.assertEqual(ran, ["due"])
 
