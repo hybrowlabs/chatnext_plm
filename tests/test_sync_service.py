@@ -60,7 +60,7 @@ class TestSyncService(FrappeTest):
                    "lines": [{"component": "RM-A", "qty": 2, "uom": "Nos", "scrap_percent": 5}]}],
             "Item": [], "BOM": [], "Work Order": [],
         }
-        self.frappe.db.sql = lambda *a, **k: [[0]]
+        self.frappe.db.sql = lambda *a, **k: [{"actual_qty": None}]  # no Bin yet
         self.frappe.get_doc = self.get_doc
         self.frappe.copy_doc = lambda doc: Record(self.store, doc)
         self.frappe.get_message_log = lambda: []
