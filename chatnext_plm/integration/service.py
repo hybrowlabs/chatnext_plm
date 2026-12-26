@@ -193,7 +193,7 @@ def sync_bom(name):
         _set_status(BOM, name, "Failed", "; ".join(result["errors"]))
         return result
     if result["action"] == "noop":
-        return _finish_bom(name, bom.erpnext_bom, result)
+        return _check_bom(name, bom.erpnext_bom, _finish_bom(name, bom.erpnext_bom, result))
 
     frappe.flags[SYNC_FLAG] = True
     try:
@@ -219,6 +219,19 @@ def _finish_bom(name, erp_bom, result):
         return dict(result, action="blocked", errors=errors)
     _set_status(BOM, name, "Synced")
     return result
+
+
+def _check_bom(name, erp_bom, result):
+    """Keep a BOM Failed while the submitted ERPNext BOM differs: a retry cannot rewrite it."""
+    from chatnext_plm.integration import bom_drift
+
+    found = result["action"] == "noop" and bom_drift.difference(name, erp_bom)
+    if not found:
+        return result
+    errors = [_("{0} differs from PLM: {1}. Correct it in ERPNext, or cancel it there, then retry.").format(
+        erp_bom, found[:800])]  # the status keeps 1000 characters
+    _set_status(BOM, name, "Failed", errors[0])
+    return dict(result, action="blocked", errors=errors)
 
 
 def _replaced_erp_bom(item, bom):

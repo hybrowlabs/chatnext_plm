@@ -50,6 +50,8 @@ class TestSyncService(FrappeTest):
         self.frappe.db.sql = lambda *a, **k: [[0]]
         self.frappe.get_doc = self.get_doc
         self.service = self.load("integration.service")
+        # The stand-in keeps the lines inside the BOM; tests/test_bom_drift_job.py covers the comparison.
+        self.load("integration.bom_drift").difference = lambda name, erp_bom: ""
 
     @staticmethod
     def revision(name, part, **extra):
