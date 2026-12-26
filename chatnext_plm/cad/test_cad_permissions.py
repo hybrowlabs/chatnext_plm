@@ -120,6 +120,20 @@ class TestPermissions(IntegrationTestCase):
         with self.assertRaises(frappe.PermissionError):
             get(FILE, self.files["draft"][0])
 
+    def test_only_engineers_and_managers_see_the_place_of_a_checkout(self):
+        from frappe.client import get
+
+        place = {"computer": "PC-1", "folder": "C:\\Work"}
+        name = next(iter(self.released_names[LOCK]))
+        for role in (*SEES_ALL, *SEES_RELEASED):
+            with self.subTest(role=role):
+                frappe.set_user(user_with(role))
+                expected = place if role in ("PLM Engineer", *SUPERVISORS) else {}
+                record = get(LOCK, name)
+                self.assertEqual({field: record[field] for field in place if record.get(field)}, expected)
+                (row,) = frappe.get_list(LOCK, {"name": name}, ["name", *place])
+                self.assertEqual({field: row[field] for field in place if row.get(field)}, expected)
+
     def test_a_user_permission_on_documents_applies_here_too(self):
         user = user_with("PLM Engineer", "limited")
         frappe.get_doc({"doctype": "User Permission", "user": user, "allow": DOCUMENT,
