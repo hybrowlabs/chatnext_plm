@@ -66,7 +66,7 @@ doctype_js = {
     "PLM BOM": "public/js/sync_status.js",
 }
 
-after_install = "chatnext_plm.install.after_install"
+after_install = ["chatnext_plm.install.after_install", "chatnext_plm.cad.install.fill_settings"]
 before_uninstall = "chatnext_plm.install.before_uninstall"
 
 # doc_events, scheduler_events, role_home_page and permission hooks are added
@@ -183,6 +183,10 @@ permission_query_conditions = {
     "PLM ECO": "chatnext_plm.permissions.eco_query",
     "PLM Supplier Share":
         "chatnext_plm.chatnext_plm.doctype.plm_supplier_share.plm_supplier_share.permission_query_conditions",
+    "PLM CAD File": "chatnext_plm.cad.access.file_query",
+    "PLM CAD Checkout": "chatnext_plm.cad.access.checkout_query",
+    "PLM CAD Reference": "chatnext_plm.cad.access.reference_query",
+    "PLM CAD Check-in": "chatnext_plm.cad.access.checkin_query",
 }
 
 has_permission = {
@@ -193,6 +197,10 @@ has_permission = {
     "PLM ECO": "chatnext_plm.permissions.eco_has_permission",
     "PLM Supplier Share":
         "chatnext_plm.chatnext_plm.doctype.plm_supplier_share.plm_supplier_share.has_permission",
+    "PLM CAD File": "chatnext_plm.cad.access.may_read",
+    "PLM CAD Checkout": "chatnext_plm.cad.access.may_read",
+    "PLM CAD Reference": "chatnext_plm.cad.access.may_read",
+    "PLM CAD Check-in": "chatnext_plm.cad.access.may_read_checkin",
 }
 
 extend_doctype_class = {"File": ["chatnext_plm.integration.version_files.VersionFile"]}

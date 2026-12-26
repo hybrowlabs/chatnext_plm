@@ -1,0 +1,53 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 10:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "configuration",
+  "item_revision",
+  "item",
+  "is_default"
+ ],
+ "fields": [
+  {
+   "fieldname": "configuration",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Configuration",
+   "reqd": 1
+  },
+  {
+   "fieldname": "item_revision",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Part Revision",
+   "options": "PLM Item Revision"
+  },
+  {
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Item",
+   "options": "Item"
+  },
+  {
+   "fieldname": "is_default",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Default"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-26 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Chatnext PLM",
+ "name": "PLM CAD Configuration",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

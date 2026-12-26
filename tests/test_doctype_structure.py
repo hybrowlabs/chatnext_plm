@@ -90,7 +90,7 @@ class TestDoctypeStructure(unittest.TestCase):
             py = path.with_suffix(".py")
             self.assertTrue(py.exists(), py)
             tree = ast.parse(py.read_text())
-            expected = d["name"].replace(" ", "")
+            expected = re.sub(r"[ -]", "", d["name"])
             classes = [n.name for n in tree.body if isinstance(n, ast.ClassDef)]
             self.assertIn(expected, classes, py)
             self.assertTrue((path.parent / "__init__.py").exists(), path)
