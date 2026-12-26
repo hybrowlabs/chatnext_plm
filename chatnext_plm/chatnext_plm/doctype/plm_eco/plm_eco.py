@@ -434,6 +434,26 @@ def decide(name, decision, comment=None):
 
 
 @frappe.whitelist(methods=["POST"])
+def finish_task(name, task):
+	"""Set an open task of a change order to Done: for its holder, or a manager on their behalf.
+
+	The workflow locks the form for most people after Draft, and a holder may only have read access.
+	"""
+	require_names(name, task)
+	doc = frappe.get_doc("PLM ECO", name)
+	doc.check_permission("read")
+	row = next((t for t in doc.get("tasks") or [] if t.name == task and t.status == "Open"), None)
+	if not row:
+		frappe.throw(_("{0} has no such open task").format(name))
+	if row.assigned_to != frappe.session.user and not MANAGER_ROLES.intersection(frappe.get_roles()):
+		frappe.throw(_("Only the person who has this task, or a PLM Manager, can set it to Done"), frappe.PermissionError)
+	row.status = "Done"
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return row.status
+
+
+@frappe.whitelist(methods=["POST"])
 def release(name):
 	"""Release an Approved ECO."""
 	require_names(name)

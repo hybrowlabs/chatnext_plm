@@ -434,8 +434,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 - A person gets a message when you give them a task. From the **Due Date** they get a daily mail until the task is
   Done or Cancelled, also after the release. If they cannot open change orders, or their account is disabled, the PLM
   Managers get that mail. A task of a rejected or cancelled change sends no mail. An open task does not stop the release.
-- Set a task to Done on the desk form of the change order. A PLM Planner, a PLM Viewer and a PLM Document Controller
-  can only read change orders, so somebody else sets it for them.
+- To close your task, open the change order on the desk and press **Finish Task**. This works in every state, and also if
+  you can only read change orders. A PLM Manager can finish the task of another person.
 
 ### Approvals
 
