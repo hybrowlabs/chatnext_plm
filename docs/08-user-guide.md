@@ -438,7 +438,9 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   says why, and the PLM Managers get a mail.
 - If such a change has a later **Effective Date**, the app releases it on that date.
 - A release applies the new revisions and BOMs, makes the old ones Obsolete and sends the result to ERPNext.
-- If open Work Orders still use a replaced BOM, the planners get a mail with their names.
+- If open Work Orders or Production Plans still use a replaced BOM, the planners get a mail with their names.
+- The app does not change a Production Plan. ERPNext refuses to submit a Work Order from a plan line whose BOM is not
+  active. Choose the new BOM in the draft Work Order, or cancel the plan and make a new one.
 - A Work Order for a replaced revision shows a warning with the newer revision. The warning does not stop the
   save. If the old BOM is not active, ERPNext refuses the Work Order.
 
@@ -490,6 +492,7 @@ Open the reports in the desk.
 | **PLM Aging Approvals** | One line for each pending approval, with its age since the change was submitted. |
 | **PLM ECO History** | The history of the change orders, for an audit. |
 | **PLM Superseded BOM Work Orders** | The open Work Orders on an obsolete BOM, or on a BOM of a replaced revision. This needs an ERPNext role that can read Work Orders. |
+| **PLM Superseded BOM Production Plans** | The lines of open Production Plans on such a BOM that still have quantity to order. This needs an ERPNext role that can read Production Plans. |
 | **PLM Superseded Components** | The released assemblies that use an obsolete component, with the current revision. |
 | **PLM Outdated Supplier Shares** | The suppliers who have an earlier revision and not the current one. It leaves out users who are disabled or no longer have the PLM Supplier role. |
 
