@@ -5,7 +5,7 @@ Proposed Frappe DocTypes. Names use the `PLM ` prefix. Field types use Frappe te
 ## Lifecycle states (shared)
 
 Item Revision / BOM: `Draft → In Review → Released → Obsolete` (and `Draft`/`In Review` → `Cancelled`).
-Released records are read-only; edits happen by creating a new revision through an ECO.
+Released records are read-only; edits happen by creating a new revision through an ECO. A Draft revision, and the BOM on the same row, are read-only too while the ECO that releases them is In Approval or Approved (`approvals.refuse_edit`). Only an empty Item Group may still be filled in.
 
 ## PLM Item Revision
 

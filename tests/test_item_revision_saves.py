@@ -191,6 +191,26 @@ class TestSave(RevisionCase):
             with self.subTest(documents), self.refused("read-only"):
                 self.change("P-A", documents=documents)
 
+    def test_what_was_approved_is_what_is_released(self):
+        self.store("P-A", "Draft", material_spec="Steel", item_group=None)
+        self.frappe.tables["PLM ECO Item"] = [
+            {"parent": eco, "parenttype": "PLM ECO", "item_revision_to": "P-A"} for eco in ("E0", "E1")]
+        change = {"name": "E1", "state": "Draft"}
+        self.frappe.tables["PLM ECO"] = [{"name": "E0", "state": "Cancelled"}, change]
+        for state, advice in (("Submitted", "reject"), ("In Approval", "reject"), ("Approved", "cancel")):
+            change["state"] = state
+            for field, value in (("material_spec", "Lead"), ("documents", [Row(document="D")])):
+                with self.subTest(state=state, field=field), self.refused("change E1 .* %s the change" % advice):
+                    self.change("P-A", **{field: value})
+        # The release needs the group, and the workflow still moves the part.
+        for field, value in (("item_group", "Products"), ("state", "In Review"), ("state", "Draft")):
+            self.assertEqual(self.change("P-A", **{field: value})[field], value)
+        with self.refused("E1"):
+            self.change("P-A", item_group="Services")
+        for state in ("Draft", "Rejected", "Cancelled", "Released"):
+            change["state"] = state
+            self.assertEqual(self.change("P-A", material_spec=state).material_spec, state)
+
     def test_an_empty_usage_equals_a_missing_one(self):
         self.store("P-A", documents=[Row(document="D1", usage=None), Row(document="D1", usage="Model")])
         self.change("P-A", documents=[Row(document="D1", usage="Model"), Row(document="D1", usage="")])
