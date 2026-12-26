@@ -182,6 +182,12 @@ def _company_values(bom, rev):
     return {"company": company, "currency": frappe.db.get_value("Company", company, "default_currency")}
 
 
+def _line_currency(items):
+    subs = [b for b in (frappe.db.get_value("Item", i["item_code"], "default_bom") for i in items) if b]
+    found = set(frappe.get_all("BOM", filters={"name": ["in", subs or [""]]}, pluck="currency"))
+    return {"currency": found.pop()} if len(found) == 1 else {}
+
+
 def sync_bom(name):
     """Create the ERPNext BOM for a Released PLM BOM and switch the default."""
     bom = frappe.get_doc(BOM, name)
@@ -212,7 +218,7 @@ def sync_bom(name):
             # Switch the default off first so ERPNext's single-default rule holds.
             frappe.db.set_value("BOM", result["previous"]["name"],
                                 {k: v for k, v in result["previous"].items() if k != "name"})
-        payload = dict(result["payload"], doctype="BOM", **_company_values(bom, rev))
+        payload = dict(result["payload"], doctype="BOM", **{**_company_values(bom, rev), **_line_currency(result["payload"]["items"])})
         doc = frappe.get_doc(payload)
         doc.insert(ignore_permissions=True)
         doc.submit()
