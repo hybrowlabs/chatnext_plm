@@ -24,7 +24,7 @@ class TestRevisionGuard(FrappeTest):
 
     def guard(self, before_state, state, title="Bracket", unit="Nos", item=None):
         doc = self.module.PLMItemRevision()
-        doc.__dict__.update(state=state, title=title, stock_uom=unit, erpnext_item=item, documents=[])
+        doc.__dict__.update(name="PN-1-B", state=state, title=title, stock_uom=unit, erpnext_item=item, documents=[])
         doc.meta = types.SimpleNamespace(
             fields=[types.SimpleNamespace(fieldname=f, fieldtype=t) for f, t in FIELDS],
             get_label=lambda f: f)

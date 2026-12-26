@@ -201,6 +201,7 @@ class TestController(_ControllerCase):
         stored = dict(state="Draft", stock_uom="Nos", part_number="PN-7", erpnext_item=None,
                       sync_status="Not Synced", adopted=0)
         d = self.mod.PLMItemRevision(**dict(stored, erpnext_item="UNRELATED-ITEM", adopted=1))
+        d.meta = types.SimpleNamespace(fields=[])
         d._guard(_Doc(**stored))
         self.assertEqual((d.erpnext_item, d.adopted), (None, 0))
         d = self.mod.PLMItemRevision(**dict(stored, part_number="PN-8"))
