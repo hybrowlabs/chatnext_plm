@@ -76,6 +76,19 @@ class TestSyncService(FrappeTest):
         self.assertEqual(self.store[REVISION][0]["erpnext_item"], "FG")
         self.assertEqual(self.status(REVISION, "FG-A").sync_status, "Synced")
 
+    def test_a_description_that_erpnext_cleans_is_written_once(self):
+        self.clean_descriptions()
+        self.store[REVISION][0]["description"] = "Nut & washer"
+        self.assertEqual(self.service.sync_item_revision("FG-A")["action"], "create")
+        self.assertEqual(self.store["Item"][0]["description"], "Nut &amp; washer")
+        self.assertEqual(self.service.sync_item_revision("FG-A")["action"], "noop")
+
+    def test_a_description_that_repeats_the_title_is_not_cleaned(self):
+        self.clean_descriptions()
+        self.store[REVISION][0].update(title="Nut & washer", description="Nut & washer")
+        self.service.sync_item_revision("FG-A")
+        self.assertEqual(self.store["Item"][0]["description"], "Nut & washer")
+
     def test_a_part_keeps_its_number_where_items_are_named_by_a_series(self):
         with mock.patch.object(Record, "series", True):
             self.service.sync_item_revision("FG-A")
