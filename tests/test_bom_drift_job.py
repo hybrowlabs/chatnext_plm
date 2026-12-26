@@ -196,6 +196,17 @@ class TestBomDriftJob(FrappeTest):
         self.assertIn("still use the replaced BOM-P-000", self.check())
         self.assertEqual(self.plm["sync_status"], "Failed")
 
+        # A retry asks ERPNext to move them. Its queued job has not run when the retry ends.
+        self.frappe.db.savepoint = lambda name: None
+        asked = []
+        self.frappe.get_doc = lambda doctype, name=None: (
+            Row(insert=lambda **kw: None, submit=lambda: asked.append(doctype["current_bom"]))
+            if isinstance(doctype, dict) and doctype["doctype"] == "BOM Update Log" else self.get_doc(doctype, name))
+        self.assertEqual(self.retry(), ("noop", "Synced", ""))
+        self.assertEqual(asked, ["BOM-P-000"])
+        self.logs.clear()
+        self.assertIn("still use the replaced BOM-P-000", self.check())
+
     def test_parts_and_units_shared_by_boms_are_looked_up_once(self):
         self.frappe.tables[BOM] = [Row(self.plm, name="BOM-P-A%d" % n) for n in range(5)]
         reads, get_value = [], self.frappe.db.get_value

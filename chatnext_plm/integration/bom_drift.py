@@ -29,7 +29,9 @@ def find():
         row = frappe.db.get_value(BOM, name, ["state", "sync_status", "erpnext_bom"], as_dict=True)
         if not row or row.state != "Released" or row.sync_status != "Synced" or not row.erpnext_bom:
             continue  # it moved on since the run began
-        found = difference(name, row.erpnext_bom, lookups)
+        # Not part of difference(): a retry asks before ERPNext's queued job has moved the BOMs above.
+        above = drift.summarize(drift.replaced_still_used(parent_boms.replaced_in_use(row.erpnext_bom)))
+        found = "; ".join(filter(None, [difference(name, row.erpnext_bom, lookups), above]))
         if found:
             yield name, found
 
@@ -64,7 +66,6 @@ def difference(name, erp_name, lookups=None):
     # A BOM older than its PLM BOM was adopted, so its factor was somebody's choice.
     if str(actual["creation"]) >= str(bom.creation):
         diffs += drift.diff_conversions(actual["items"], lookups.conversion)
-    diffs += drift.replaced_still_used(parent_boms.replaced_in_use(erp_name))
     return drift.summarize(diffs)
 
 
