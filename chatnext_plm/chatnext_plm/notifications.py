@@ -302,7 +302,9 @@ def on_eco_update(doc, method=None):
 		_ask_for_release(doc)
 	if doc.state == "Released" and doc.get("source_ecr"):
 		_tell_request_author(doc)
-	if doc.state in ("Approved", "Rejected", "Released") and doc.requested_by:
+	# Whoever cancels their own change knows it already.
+	cancelled = doc.state == "Cancelled" and doc.requested_by != frappe.session.user
+	if (cancelled or doc.state in ("Approved", "Rejected", "Released")) and doc.requested_by:
 		_send(
 			recipients=[doc.requested_by],
 			subject=notify.decision_subject(doc.name, doc.state),
@@ -389,7 +391,7 @@ def on_ecr_update(doc, method=None):
 	if doc.state == "Submitted":
 		recipients = sorted(_request_deciders() - {by})
 		subject = notify.review_subject(doc.name, _person(by))
-	elif doc.state in ("Approved", "Rejected"):
+	elif doc.state in ("Approved", "Rejected", "Cancelled"):
 		author = doc.owner
 		told = author not in (by, "Administrator") and frappe.db.get_value("User", author, "enabled")
 		recipients = [author] if told else []

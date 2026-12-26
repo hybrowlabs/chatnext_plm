@@ -486,7 +486,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   right roles. After that, only this person can decide it.
 - An approver gets an assignment and reminders. The days count from the day the app asked that stage.
   If nobody can decide the approval any more, the PLM Managers get the reminder.
-- A rejection needs a reason. The person who requested the change gets a mail with the decision.
+- A rejection needs a reason. The person who requested the change gets a mail with the decision. They also
+  get one when another person cancels the change.
 
 ### Release
 
@@ -516,8 +517,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 3. Choose **Submit for Review** in the **Actions** menu, or press it on the page of the request.
 
 The PLM Managers and the PLM Quality Managers get a mail. One of them approves the request, or rejects it with a
-reason. Nobody approves their own request. The person who raised it gets the answer by mail. The request shows
-the change order that answers it.
+reason. Nobody approves their own request. The person who raised it gets the answer by mail, and also a mail when
+another person cancels the request. The request shows the change order that answers it.
 
 If a request waits longer than **Approval Reminder After (days)**, the same people get a mail every day until someone
 decides it. If only its author could decide it, the PLM Managers get a mail that says so.
