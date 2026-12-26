@@ -168,6 +168,23 @@ A unique key on user and revision stops a second share. When an administrator me
 
 If a site gives the role read permission again, a list condition and a record rule still limit a supplier to their own rows. Only the supplier can acknowledge; changing the user or revision of a share clears the acknowledgement and re-dates it. After Draft a PLM Document is read-only; only release roles may still change `external_visible`.
 
+## SolidWorks files
+
+The SolidWorks connector keeps its records apart from the ones above. The server writes them; no role can edit them. The code is in `chatnext_plm/cad/`.
+
+| Record | Holds |
+|---|---|
+| PLM CAD File | one SolidWorks file: its name, type and PLM Document, its STEP and PDF copies, and the part revision or Item of each configuration |
+| PLM CAD Reference | which version of a file uses which version of another file |
+| PLM CAD Checkout | who works on a document, on which computer and in which folder. Only engineers, PLM Managers, PLM Administrators and System Managers see the computer and the folder (permission level 1), because a folder can hold the name of a person |
+| PLM CAD Check-in | one check-in request: the files that were sent, and the result |
+| PLM CAD Settings (single) | defaults for new parts, limits, and the map between file properties and part fields |
+
+- **Names:** SolidWorks finds a file by its name and ignores case, so a name can exist once. `file_key` holds a hash of the name, because the database would also mix up names that differ in an accent.
+- **Library parts** stand for an ERPNext Item and need no PLM Document.
+- **Access:** a CAD record is as visible as its PLM Document (`cad/access.py`). A reference needs both of its documents. The record of a file points to the latest revision of its document. While that revision is a draft, a PLM Viewer does not see the CAD record; the earlier released PLM Document stays visible, with its files. A check-in is visible to its owner, PLM Managers, PLM Administrators and System Managers.
+- **Settings:** a new site gets the default map at install. A patch gives it to sites that already have the app. A map that somebody has filled stays as it is.
+
 ## Reports, dashboards, workspaces
 
 Script Reports: `PLM Where Used`, `PLM BOM Compare`, `PLM ECO History`. Dashboard `PLM Overview`, Number Cards and Dashboard Charts under `chatnext_plm/chatnext_plm/`, one Workspace and one Studio page per persona (docs/07).

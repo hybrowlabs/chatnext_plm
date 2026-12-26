@@ -153,7 +153,7 @@ def bom_take_over(doc, method=None):
     from chatnext_plm.integration import service
     from chatnext_plm.integration.triggers import queue_release_sync
 
-    if not service._open_work_orders(bom_no=bom.erpnext_bom):
+    if not service.open_orders_on(bom.erpnext_bom):
         frappe.db.set_value("BOM", bom.erpnext_bom, "is_active", 0)
     frappe.db.set_value("PLM BOM", name, "erpnext_bom", doc.name, update_modified=False)
     queue_release_sync(boms=[name])

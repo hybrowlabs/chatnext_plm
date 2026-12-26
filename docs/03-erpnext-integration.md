@@ -62,7 +62,7 @@ All are read-only in the ERPNext form to prevent drift; edits go through PLM.
 6. Operations, routing, quality inspection, secondary items and similar settings are not part of a PLM BOM. ERPNext keeps them:
    - A new ERPNext BOM starts as a copy of the one it replaces (`logic/production_setup.py`). PLM writes its own fields and lines over the copy. A line takes the operation, source warehouse and similar settings from the old line of the same Item. Operation times and secondary item quantities follow the BOM quantity, except fixed times and times for a batch.
    - If ERPNext refuses the copy, the sync leaves out the routing and the secondary items, and then all settings. It also leaves out all settings if the old BOM tracks semi-finished goods or belongs to another company. The BOM is still made. A comment on the PLM BOM and a message to its owner give the reason.
-   - ERPNext locks a submitted BOM. To add operations, make a new version of the ERPNext BOM, or cancel and amend it. The copy keeps its PLM BOM. When it is submitted as the default BOM, or its original is cancelled, `PLM BOM.erpnext_bom` moves to it. The sync then compares it with PLM. If they are the same, it moves the BOMs above to it. If not, they stay where they are, so that the wrong version can be cancelled.
+   - ERPNext locks a submitted BOM. To add operations, make a new version of the ERPNext BOM, or cancel and amend it. The copy keeps its PLM BOM. When it is submitted as the default BOM, or its original is cancelled, `PLM BOM.erpnext_bom` moves to it. The old version stays active if open Work Orders or Subcontracting Orders use it. The sync then compares it with PLM. If they are the same, it moves the BOMs above to it. If not, they stay where they are, so that the wrong version can be cancelled.
 
 Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (with `sync_error` text). A "Retry sync" button re-queues a failed object. A release made while release sync was off stays `Not Synced`; its form offers "Sync to ERPNext".
 
@@ -71,7 +71,7 @@ Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (w
 For an ECO, a server-side query (no write) reports:
 - Open Work Orders (status Not Started / In Process / Stock Reserved / Stock Partially Reserved) whose BOM or produced item is affected.
 - On-hand quantity (Bin) of each affected item and of its components, per warehouse.
-- Quantities still to receive on open Purchase Orders, and still to deliver on open Sales Orders (status To Receive / To Deliver, billed or not, To Pay while an advance payment is awaited, or On Hold), in the stock unit, for the affected items and their components.
+- Quantities still to receive on open Purchase Orders, and still to deliver on open Sales Orders (status To Receive / To Deliver, billed or not, To Pay while an advance payment is awaited, or On Hold), in the stock unit, for the affected items and their components. What subcontractors still have to deliver of them counts as purchased: open Subcontracting Orders, and Purchase Order lines with the item as the finished good, less what Subcontracting Orders already cover.
 
 This is the ECO's Impact Summary. Submitting records it for the approvers.
 
