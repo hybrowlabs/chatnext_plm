@@ -46,11 +46,11 @@ def create_manufacturing(item_revision):
     """Copy the Engineering BOM into a Draft Manufacturing BOM. A repeat returns the first one."""
     revision = frappe.get_doc(REVISION, item_revision, for_update=True)
     revision.check_permission("read")
-    source, target = (bom_types.bom_name(revision.name, kind) for kind in ("Engineering", "Manufacturing"))
-    if frappe.db.exists(BOM, target):
+    source, target = (_stored(revision.name, kind) for kind in ("Engineering", "Manufacturing"))
+    if target:
         frappe.get_doc(BOM, target).check_permission("read")
         return target
-    if not frappe.db.exists(BOM, source):
+    if not source:
         refuse([Problem(_("{0} has no Engineering BOM yet. Check in its assembly first."), revision.name)],
                frappe._("Cannot create the Manufacturing BOM"))
     return copy_to(revision, source, "Manufacturing")
@@ -58,12 +58,18 @@ def create_manufacturing(item_revision):
 
 def _bom_of(part):
     kind = frappe.get_single("PLM CAD Settings").bom_type or "Engineering"
-    name = bom_types.bom_name(part, kind)
-    if frappe.db.exists(BOM, name):
+    name = _stored(part, kind)
+    if name:
         return frappe.get_doc(BOM, name, for_update=True)
     bom = frappe.new_doc(BOM)
     bom.item_revision, bom.bom_type, bom.quantity = part, kind, 1
     return bom
+
+
+def _stored(part, kind):
+    """The BOM of this type for all plants. Its name can be from before types were in the name."""
+    boms = frappe.get_all(BOM, filters={"item_revision": part}, fields=["name", "bom_type", "plant"])
+    return next((bom.name for bom in boms if bom_types.key(bom) == (kind, "")), None)
 
 
 def _barrier(part, bom):
