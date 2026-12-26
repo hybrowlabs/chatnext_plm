@@ -77,6 +77,12 @@ class TestBuyers(NotificationCase):
         self.frappe.tables[SCO + " Item"][0]["docstatus"] = 2
         self.assertIn("PO-1</a>: 8 still", self.eco(("P-A", "P-B"))[0]["message"])
 
+    def test_a_rounding_remainder_is_not_an_open_quantity(self):
+        self.order("PO-1", item_code="Coating", qty=1, received_qty=1, fg_item="P", fg_item_qty=1.1)
+        for name, qty in (("SC-1", 1.0), ("SC-2", 0.1)):
+            self.order(name, doctype=SCO, qty=qty, received_qty=qty, purchase_order_item="PO-1-1")
+        self.assertEqual(self.eco(("P-A", "P-B")), [])
+
     def test_purchase_managers_hear_for_someone_who_cannot_act(self):
         for owner in (GONE, "Administrator", SECOND):
             self.order("PO-" + owner, owner=owner)
