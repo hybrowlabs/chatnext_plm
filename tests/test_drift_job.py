@@ -75,3 +75,12 @@ class TestDriftJob(FrappeTest):
         self.frappe.db.commit = release_rev_b
         self.jobs.daily_drift_check()
         self.assertEqual([log["source"] for log in self.logs], ["X-A"])
+
+    def test_a_revision_deleted_or_queued_again_during_the_run_is_left_alone(self):
+        rows = self.frappe.tables[REVISION]
+        for change in (lambda rev: rev.update(sync_status="Queued"), rows.remove):
+            rows[:] = [dict(rows[0], name=n, sync_status="Synced", erpnext_item="gone") for n in ("X-A", "P-A")]
+            self.logs.clear()
+            self.frappe.db.commit = lambda: change(rows[1]) if len(rows) == 2 else None
+            self.jobs.daily_drift_check()
+            self.assertEqual([log["source"] for log in self.logs], ["X-A"])

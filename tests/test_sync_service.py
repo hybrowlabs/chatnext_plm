@@ -137,6 +137,44 @@ class TestSyncService(FrappeTest):
         self.assertEqual(self.store["Item"], [{"name": "FG", "item_code": "FG", "description": "Hand made"}])
         self.assertEqual(self.status(REVISION, "FG-A").sync_status, "Failed")
 
+    def test_an_item_with_either_plm_mark_is_managed(self):
+        for mark in ("plm_item_revision", "plm_lifecycle_state"):
+            with self.subTest(mark):
+                self.setUp()
+                self.store["Item"].append({"name": "FG", "item_code": "FG", "stock_uom": "Nos", mark: "x"})
+                self.assertEqual(self.service.sync_item_revision("FG-A")["action"], "update")
+
+    def test_an_item_that_was_deleted_is_made_again(self):
+        self.store[REVISION][0]["erpnext_item"] = "GONE"
+        self.assertEqual(self.service.sync_item_revision("FG-A")["action"], "create")
+        self.assertEqual(self.store[REVISION][0]["erpnext_item"], "FG")
+
+    def test_another_unit_is_refused_and_the_item_is_left_as_it_is(self):
+        item = {"name": "FG", "item_code": "FG", "stock_uom": "Kg", "plm_item_revision": "FG-0"}
+        self.store["Item"].append(dict(item))
+        self.assertEqual(self.service.sync_item_revision("FG-A")["action"], "blocked")
+        self.assertEqual(self.store["Item"], [item])
+        self.assertIn("Stock UOM cannot change", self.status(REVISION, "FG-A").sync_error)
+
+    def test_a_variant_that_has_its_item_does_not_wait_for_the_template(self):
+        self.add_template_and_variant()
+        self.store["Item"].append({"name": "TEE-R-L", "item_code": "TEE-R-L", "stock_uom": "Nos",
+                                   "variant_of": "TEE", "plm_item_revision": "TEE-R-L-0"})
+        self.assertEqual(self.service.sync_item_revision("TEE-R-L-A")["action"], "update")
+
+    def test_a_cancelled_bom_is_made_again(self):
+        self.service.sync_item_revision("FG-A")
+        self.service.sync_bom("B1")
+        self.store["BOM"][0]["docstatus"] = 2
+        self.assertEqual(self.service.sync_bom("B1")["action"], "create")
+        self.assertEqual(self.store[BOM][0]["erpnext_bom"], self.store["BOM"][1]["name"])
+
+    def test_the_unit_of_the_item_counts_where_a_line_names_none(self):
+        self.store["Item"] = [{"name": "I-N", "stock_uom": "Nos"}, {"name": "I-K", "stock_uom": "Kg"}]
+        self.store["UOM"] = [{"name": "Nos", "must_be_whole_number": 1}, {"name": "Kg"}]
+        whole = self.service.takes_whole_numbers
+        self.assertEqual([whole(None, "I-N"), whole(None, "I-K"), whole("Kg", "I-N")], [True, False, False])
+
     def test_bom_waits_for_the_parent_item(self):
         self.assertEqual(self.service.sync_bom("B1")["action"], "blocked")
         self.assertEqual(self.store["BOM"], [])
@@ -193,6 +231,13 @@ class TestSyncService(FrappeTest):
         self.store["Item"].append(template)
         self.assertEqual(self.service.unit_conversion("Nos", "RM"), (None, "Kg"))
         template["stock_uom"] = "Kg"
+        self.assertEqual(self.factor(), 0.5)
+
+    def test_the_units_of_a_variant_come_before_those_of_its_template(self):
+        self.stock_component(variant_of="T")
+        self.store["Item"].append({"name": "T", "stock_uom": "Kg"})
+        self.own_unit("T", 2.0)
+        self.own_unit("RM", 0.5)
         self.assertEqual(self.factor(), 0.5)
 
     def test_an_item_without_stock_needs_no_conversion(self):

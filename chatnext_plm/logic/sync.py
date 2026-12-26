@@ -45,7 +45,7 @@ def item_values_from_revision(rev, disabled=0):
     }
 
 
-def plan_item_sync(rev, item=None, has_stock=False):
+def plan_item_sync(rev, item=None):
     """Plan the sync of a Released revision to its ERPNext Item.
 
     Returns ``{"action": "create"|"update"|"noop"|"blocked", "values": {...},

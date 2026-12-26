@@ -77,6 +77,20 @@ class TestSyncRollback(unittest.TestCase):
         self.assertEqual(self.jobs.run_one("PLM BOM", "B1"), "Synced")
         self.assertEqual(self.db.data["old_bom_active"], 0)
 
+    def test_a_blocked_plan_is_a_failure_and_any_other_answer_a_success(self):
+        for answer, status, error in (
+                ({"action": "blocked", "errors": ["No unit", "No group"]}, "Failed", "No unit; No group"),
+                ({"action": "blocked"}, "Failed", "Sync blocked"),
+                ({"action": "create"}, "Synced", None), ({"action": "noop"}, "Synced", None)):
+            self.handler = lambda name: answer
+            with self.subTest(answer):
+                self.assertEqual(self.jobs.run_one("PLM BOM", "B1"), status)
+                self.assertEqual(self.db.data["sync_error"] or None, error)
+
+    def test_a_record_without_a_handler_is_left_alone(self):
+        self.assertIsNone(self.jobs.run_one("PLM Item Revision", "P-A"))
+        self.assertEqual((self.db.calls, self.db.data), ([], {"old_bom_active": 1}))
+
     def test_the_record_is_locked_in_a_new_transaction_before_anything_is_read(self):
         # A second job for the same record must wait, then see what the first one committed.
         self.handler = lambda name: self.db.calls.append("handler")
