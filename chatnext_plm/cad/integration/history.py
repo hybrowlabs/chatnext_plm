@@ -32,6 +32,18 @@ def documents(cad):
     return found
 
 
+def replaced(name):
+    """Every document before this one, and Obsolete ones that replaced one of those."""
+    found, older = [], frappe.db.get_value(DOCUMENT, name, "supersedes")
+    while older and older not in found:
+        found.append(older)
+        older = frappe.db.get_value(DOCUMENT, older, "supersedes")
+    if not found:
+        return []
+    return found + frappe.get_all(DOCUMENT, pluck="name", filters={
+        "supersedes": ["in", found], "state": "Obsolete", "name": ["not in", [*found, name]]})
+
+
 def send(cad, document, version):
     """The original bytes of one version, as a download that is written to the log."""
     doc, row = version_row(cad, document, version)

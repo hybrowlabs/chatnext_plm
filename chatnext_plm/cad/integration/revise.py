@@ -28,7 +28,7 @@ def start(cad, where):
     problems = []
     if document.name != old:
         problems += _move(cad, document)
-        problems += part_links.replace(history.documents(cad)[1:], document.name)
+        problems += part_links.replace(history.replaced(document.name), document.name)
     checkout.take(cad, where)
     if not document.version:
         _keep_last_version(cad, document)

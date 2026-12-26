@@ -296,7 +296,13 @@ class Record(Row):
         return self.version
 
     def release(self):
-        old, self.state = self.state, "Released"
+        self._move_to("Released")
+
+    def retire(self):
+        self._move_to("Obsolete")
+
+    def _move_to(self, state):
+        old, self.state = self.state, state
         self._store()
         self.site.on_state_change(self.doctype, self.name, old, self.state)
 

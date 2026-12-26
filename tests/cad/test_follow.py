@@ -93,3 +93,22 @@ def test_a_draft_part_with_the_oldest_document_gets_the_next_one(world):
     assert linked(world, draft)[0] == (world.plate["document"], "Primary")
     answer = world.api.revise(world.plate["cad_file"], **HERE)
     assert linked(world, draft)[0] == (answer["document"], "Primary")
+
+
+def test_a_file_goes_back_when_its_draft_is_given_up(world):
+    old = world.plate["document"]
+    draft = revise(world, world.plate)
+    (part,) = [row["item_revision"] for row in draft["configurations"]]
+    document = world.site.frappe.get_doc(DOCUMENT, draft["document"])
+    document.undo_check_out()
+    document.retire()
+    assert answers(world) == (old, old, old)
+    again = revise(world, world.plate)
+    assert again["document"] not in (old, draft["document"])
+    assert again["configurations"][0]["item_revision"] == part
+    assert linked(world, part)[0] == (again["document"], "Primary")
+
+
+def test_a_released_document_that_becomes_obsolete_stays_with_its_file(world):
+    world.site.frappe.get_doc(DOCUMENT, world.plate["document"]).retire()
+    assert cad(world, world.plate).document == world.plate["document"]

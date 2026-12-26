@@ -1,9 +1,13 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
-"""Points a CAD file at a revision that was made in the browser, as soon as that revision is Released."""
+"""Points a CAD file at a revision that was made in the browser, as soon as that revision is Released.
+
+A file whose Draft was given up goes back to the Released document.
+"""
 
 import frappe
 
+from chatnext_plm.cad.integration import history
 from chatnext_plm.cad.logic import file_names
 
 DOCUMENT, REVISION, FILE, CONFIGURATION = (
@@ -12,16 +16,16 @@ DOCUMENT, REVISION, FILE, CONFIGURATION = (
 
 def state_changed(doctype, name, old_state, new_state):
     """``plm_lifecycle_events``: a part and its document may be released in any order."""
-    if new_state != "Released":
-        return
-    if doctype == DOCUMENT:
+    if (doctype, old_state, new_state) == (DOCUMENT, "Draft", "Obsolete"):
+        _go_back(name)
+    elif doctype == DOCUMENT and new_state == "Released":
         _follow_document(name)
-    elif doctype == REVISION:
+    elif doctype == REVISION and new_state == "Released":
         _follow_part(name)
 
 
 def _follow_document(name):
-    replaced = _replaced(name)
+    replaced = history.replaced(name)
     files = frappe.get_all(FILE, filters={"document": ["in", replaced]}, pluck="name") if replaced else []
     stored = frappe.db.get_value(DOCUMENT, name, "file") if files else None
     for file in files:
@@ -32,16 +36,15 @@ def _follow_document(name):
             cad.save(ignore_permissions=True)  # no role writes CAD files
 
 
-def _replaced(name):
-    """Every document before this one, and Obsolete ones that replaced one of those."""
-    found, older = [], frappe.db.get_value(DOCUMENT, name, "supersedes")
-    while older and older not in found:
-        found.append(older)
-        older = frappe.db.get_value(DOCUMENT, older, "supersedes")
-    if not found:
-        return []
-    return found + frappe.get_all(DOCUMENT, pluck="name", filters={
-        "supersedes": ["in", found], "state": "Obsolete", "name": ["not in", [*found, name]]})
+def _go_back(name):
+    for file in frappe.get_all(FILE, filters={"document": name}, pluck="name"):
+        cad = frappe.get_doc(FILE, file, for_update=True)
+        for older in history.documents(cad)[1:]:
+            row = frappe.db.get_value(DOCUMENT, older, ["state", "file"], as_dict=True)
+            if row.state == "Released" and file_names.cad_type(row.file or "") == cad.cad_type:
+                cad.document = older
+                cad.save(ignore_permissions=True)  # no role writes CAD files
+                break
 
 
 def _follow_part(name):
