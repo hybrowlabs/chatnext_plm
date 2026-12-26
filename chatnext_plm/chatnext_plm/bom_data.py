@@ -210,3 +210,15 @@ def superseded(names):
 	revisions = frappe.get_all("PLM Item Revision", filters={"part_number": ["in", parts]},
 		fields=["name", "part_number", "state"])
 	return open_work.superseded_boms(boms, revisions)
+
+
+def plan_lines(plans, **filters):
+	"""The lines of these Production Plans that still make something from a BOM."""
+	if not plans:
+		return []
+	filters = dict(filters, parent=["in", plans], parenttype="Production Plan")
+	return open_work.lines_to_order(
+		frappe.get_all("Production Plan Item", filters=filters,
+			fields=["parent", "item_code", "bom_no", "planned_qty", "ordered_qty"]),
+		frappe.get_all("Production Plan Sub Assembly Item", filters=filters,
+			fields=["parent", "production_item", "bom_no", "qty", "ordered_qty", "type_of_manufacturing"]))

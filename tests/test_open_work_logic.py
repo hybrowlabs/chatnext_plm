@@ -33,6 +33,17 @@ class TestOpenWork(unittest.TestCase):
             wos, {"B-1": "P1", "B-2": "P2"}, {"P1"})
         self.assertEqual([r["work_order"] for r in rows], ["W1"])
 
+    def test_plan_lines_with_quantity_to_order_on_a_superseded_bom(self):
+        line = {"parent": "PP-1", "item_code": "TOP", "bom_no": "B-1", "planned_qty": 10, "ordered_qty": 0}
+        sub = {"parent": "PP-1", "production_item": "SUB", "bom_no": "B-1", "qty": 5, "ordered_qty": 2,
+               "type_of_manufacturing": "In House"}
+        lines = open_work.lines_to_order(
+            [line, dict(line, ordered_qty=10), dict(line, bom_no=None), dict(line, bom_no="B-2")],
+            [sub, dict(sub, type_of_manufacturing="Material Request"), dict(sub, qty=0.3, ordered_qty=0.1 + 0.2)])
+        rows = open_work.superseded_plan_lines(lines, {"PP-1": "Submitted"}, {"B-1": "P1", "B-2": "P2"}, {"P1"})
+        self.assertEqual([(r["production_item"], r["qty"], r["plm_bom"], r["status"]) for r in rows],
+                         [("SUB", 3, "P1", "Submitted"), ("TOP", 10, "P1", "Submitted")])
+
 
 if __name__ == "__main__":
     unittest.main()
