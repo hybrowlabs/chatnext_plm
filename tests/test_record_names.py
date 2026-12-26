@@ -43,6 +43,7 @@ class TestRecordNames(FrappeTest):
         super().setUp()
         self.frappe.roles = ["System Manager", "PLM Administrator", "PLM Manager"]
         self.frappe.local = types.SimpleNamespace(response={})
+        self.frappe.singles["PLM CAD Settings", "enabled"] = 1
         self.frappe.get_doc = self.frappe.new_doc = self.touched
         self.frappe.db.get_value = self.frappe.db.set_value = self.touched
         self.frappe.get_all = self.frappe.get_list = self.touched
