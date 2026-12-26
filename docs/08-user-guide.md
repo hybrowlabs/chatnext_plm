@@ -507,6 +507,7 @@ decides it. If only its author could decide it, the PLM Managers get a mail that
   part that already has a revision with the new document.
 - The app attaches the released documents of a released part to its ERPNext Item, and removes them when they
   become Obsolete. Everyone who can read the Item can open them. The app does not touch files that you attach yourself.
+- On the desk form, **Make Obsolete** first names the parts that still use the document. You can continue.
 
 ### Supplier shares
 
