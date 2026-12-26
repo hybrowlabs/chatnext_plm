@@ -132,6 +132,7 @@ scheduler_events = {
     "daily_long": [
         "chatnext_plm.sync_jobs.daily_drift_check",
         "chatnext_plm.sync_jobs.retire_idle_boms",
+        "chatnext_plm.sync_jobs.disable_idle_items",
     ],
 }
 # {doctype: dotted path}; each handler(name) performs the ERPNext sync, raises on failure.
