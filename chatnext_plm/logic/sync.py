@@ -119,7 +119,7 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
     ``resolve_item(component, component_type)`` returns an Item code or ``None``. If a BOM is
     already linked (``existing_bom``) the plan is ``noop`` so retries are safe.
     Only a Manufacturing BOM becomes the default. ``previous_bom`` is the BOM of the
-    same type that this one replaces. The previous PLM-created BOM is deactivated unless open Work Orders use it,
+    same type that this one replaces. The previous PLM-created BOM is deactivated unless open orders use it,
     in which case only its default flag moves (docs/03 section 4).
     Lines follow ``sequence``; with ``scrap_sync_mode`` "Adjust Qty" the quantity includes
     scrap, rounded up where ``whole_number(uom, item_code)`` says the unit takes no fractions.
