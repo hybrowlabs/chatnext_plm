@@ -1,5 +1,5 @@
 {
- "modified": "2026-12-24 12:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "autoname": "format:PLMDOC-{#####}",
  "track_changes": 1,
  "title_field": "title",
@@ -26,6 +26,7 @@
   "checked_out_by",
   "checked_out_on",
   "external_visible",
+  "is_sample",
   "section_versions",
   "versions"
  ],
@@ -126,6 +127,17 @@
    "default": "0",
    "no_copy": 1,
    "description": "Shared with external supplier users (only while Released)."
+  },
+  {
+   "fieldname": "is_sample",
+   "fieldtype": "Check",
+   "label": "Sample Data",
+   "default": "0",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "is_sample",
+   "description": "Set by Load sample data. Remove sample data deletes this record.",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "section_versions",

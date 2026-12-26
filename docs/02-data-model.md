@@ -34,6 +34,7 @@ Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
 | attribute_values | JSON | On a variant, a value for each attribute of its template. |
 | sync_attempts, last_sync_attempt | Int, Datetime | Used to space and limit sync retries. |
 | adopted | Check | Set when the revision was created from an existing ERPNext Item. |
+| is_sample | Check | Set by the sample data loader only. PLM BOM, PLM Document, PLM ECO and PLM ECO Type have it too. |
 | part_class | → PLM Part Class | |
 | class_attributes | JSON | Values for the class's attributes. Unknown names and wrong types are refused on save; required ones must be filled to release. |
 | lifecycle_phase | Select | Concept, Prototype, Pilot, Production, Service, End of Life. |
