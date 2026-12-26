@@ -19,6 +19,10 @@ def _f(dt, fieldname, label, fieldtype, insert_after, options=None, **extra):
     return rec
 
 
+#: A new version or an amendment of a BOM made in ERPNext stays the BOM of its PLM BOM.
+_COPIED = {"no_copy": 0}
+
+
 def custom_fields():
     return [
         _f("Item", "plm_section", "PLM", "Section Break", "description", collapsible=1,
@@ -30,14 +34,14 @@ def custom_fields():
         _f("BOM", "plm_section", "PLM", "Section Break", "with_operations", collapsible=1,
            read_only=0),
         _f("BOM", "plm_bom", "PLM BOM", "Link", "plm_section", options="PLM BOM",
-           search_index=1),
-        _f("BOM", "plm_revision_label", "PLM Revision", "Data", "plm_bom"),
+           search_index=1, **_COPIED),
+        _f("BOM", "plm_revision_label", "PLM Revision", "Data", "plm_bom", **_COPIED),
         # ERPNext has no per-line scrap field; kept for reference, quantities are unchanged.
-        _f("BOM Item", "plm_scrap_percent", "PLM Scrap %", "Percent", "qty"),
-        _f("BOM Item", "plm_find_number", "PLM Find Number", "Data", "plm_scrap_percent"),
+        _f("BOM Item", "plm_scrap_percent", "PLM Scrap %", "Percent", "qty", **_COPIED),
+        _f("BOM Item", "plm_find_number", "PLM Find Number", "Data", "plm_scrap_percent", **_COPIED),
         _f("BOM Item", "plm_reference_designator", "PLM Reference Designator", "Small Text",
-           "plm_find_number"),
-        _f("BOM Item", "plm_is_phantom", "PLM Phantom", "Check", "plm_reference_designator"),
-        _f("BOM Item", "plm_notes", "PLM Notes", "Small Text", "plm_is_phantom"),
-        _f("BOM Item", "plm_bom_line_id", "PLM BOM Line ID", "Data", "plm_notes"),
+           "plm_find_number", **_COPIED),
+        _f("BOM Item", "plm_is_phantom", "PLM Phantom", "Check", "plm_reference_designator", **_COPIED),
+        _f("BOM Item", "plm_notes", "PLM Notes", "Small Text", "plm_is_phantom", **_COPIED),
+        _f("BOM Item", "plm_bom_line_id", "PLM BOM Line ID", "Data", "plm_notes", **_COPIED),
     ]
