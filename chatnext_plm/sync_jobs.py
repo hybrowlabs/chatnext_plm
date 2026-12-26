@@ -195,7 +195,7 @@ def retire_idle_boms():
 
 
 def disable_idle_items():
-	"""Daily: disable the Items of Obsolete parts that had stock or open Work Orders until now.
+	"""Daily: disable the Items of Obsolete parts that had stock or open orders until now.
 
 	Stock outlasts the hourly retries. Those take a record first, and end with a message about it,
 	so a run here that fails sends none.
