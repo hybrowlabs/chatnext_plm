@@ -397,20 +397,24 @@ def auto_release(name):
 def release_due_ecos():
 	"""Daily scheduler job: release what waited for its effective date. Not whitelisted.
 
-	One job each, so a rollback cannot undo another release. A release that failed is
-	left to a PLM Manager.
+	One job each, so a rollback cannot undo another release. The PLM Managers are told each
+	day of the rest: what they release by hand, and what failed to release by itself.
 	"""
 	types = frappe.get_all("PLM ECO Type", filters={"auto_release": 1}, pluck="name")
 	today = getdate()
+	by_hand = []
 	for eco in frappe.get_all(
-			"PLM ECO", filters={"state": eco_logic.APPROVED, "eco_type": ["in", types or [""]],
-								"effective_date": ["is", "set"]},
-			fields=["name", "effective_date"]):
+			"PLM ECO", filters={"state": eco_logic.APPROVED, "effective_date": ["is", "set"]},
+			fields=["name", "title", "eco_type", "effective_date"], order_by="effective_date, name"):
 		if getdate(eco.effective_date) > today:
 			continue
-		if not frappe.db.exists("Comment", {"reference_doctype": "PLM ECO", "reference_name": eco.name,
-											"content": ["like", FAILED_COMMENT + "%"]}):
+		if eco.eco_type in types and not frappe.db.exists("Comment", {
+				"reference_doctype": "PLM ECO", "reference_name": eco.name,
+				"content": ["like", FAILED_COMMENT + "%"]}):
 			frappe.enqueue(AUTO_RELEASE, name=eco.name)
+		else:
+			by_hand.append(eco)
+	notifications.remind_due_releases(by_hand)
 
 
 @frappe.whitelist(methods=["POST"])

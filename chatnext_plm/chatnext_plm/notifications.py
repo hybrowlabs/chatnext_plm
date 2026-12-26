@@ -535,6 +535,20 @@ def remind_documents_to_release():
 		)
 
 
+def remind_due_releases(ecos):
+	"""One mail to the PLM Managers about approved changes whose effective date has arrived."""
+	managers = ecos and users_by_role(["PLM Manager"])["PLM Manager"]
+	if managers:
+		_send(
+			about="PLM ECO",
+			recipients=managers,
+			subject=notify.due_releases_subject(len(ecos)),
+			message="<br>".join(
+				linked("%s - %s, effective %s" % (e["name"], e["title"], frappe.utils.formatdate(e["effective_date"])),
+					"PLM ECO", e["name"]) for e in ecos),
+		)
+
+
 def tell_release_failed(eco):
 	"""The daily job does not retry a failed automatic release, so a manager must act."""
 	managers = users_by_role(["PLM Manager"])["PLM Manager"]

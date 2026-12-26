@@ -441,6 +441,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 - A change type with **Auto Release When Approved** releases itself. If it cannot, a comment on the change order
   says why, and the PLM Managers get a mail.
 - If such a change has a later **Effective Date**, the app releases it on that date.
+- Each day, the PLM Managers get a mail with the other approved changes whose **Effective Date** has arrived. To stop
+  it, release or cancel the change, or move the date.
 - A release applies the new revisions and BOMs, makes the old ones Obsolete and sends the result to ERPNext.
 - If open Work Orders or Production Plans still use a replaced BOM, the planners get a mail with their names.
 - The app does not change a Production Plan. ERPNext refuses to submit a Work Order from a plan line whose BOM is not
