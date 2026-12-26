@@ -22,6 +22,7 @@ class World:
     def __init__(self, monkeypatch):
         self.site, self.api, self.queue = open_site(monkeypatch, "api.connector", "integration.checkin_queue")
         self.settings = self.site.singles["PLM CAD Settings"] = Row(
+            enabled=1,
             default_item_group="Products", default_unit="Nos", max_file_mb=200,
             property_map=[ChildOfSettings(row) for row in DEFAULT_MAP])
         plate, frame, drawing = self.api.register_files(

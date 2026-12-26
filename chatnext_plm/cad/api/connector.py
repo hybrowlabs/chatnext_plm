@@ -17,20 +17,22 @@ from chatnext_plm.cad.integration import (
     registration,
 )
 from chatnext_plm.cad.integration import status as file_status
-from chatnext_plm.cad.logic import addin, plain_text, status
+from chatnext_plm.cad.logic import addin, status
 from chatnext_plm.cad.logic import plan as plan_rules
-from chatnext_plm.cad.refusal import refuse
+from chatnext_plm.cad.logic.problem import Problem, _
+from chatnext_plm.cad.refusal import reason, refuse
 
 
 def for_the_add_in(method):
-    """Let engineers in, and add each refusal as plain text: the add-in shows it unchanged."""
+    """Let engineers in while the connector is on, and add each refusal as plain text: the add-in shows it unchanged."""
     @wraps(method)
     def guarded(*args, **kwargs):
         try:
             require_roles("PLM Engineer")
+            _refuse_when_off()
             return method(*args, **kwargs)
         except (frappe.ValidationError, frappe.PermissionError) as e:
-            frappe.local.response["refusal"] = plain_text.of(str(e))
+            frappe.local.response["refusal"] = reason(e)
             raise
     return guarded
 
@@ -123,6 +125,13 @@ def create_manufacturing_bom(item_revision):
     """ERPNext builds from a Manufacturing BOM only, so an Engineering BOM needs a copy."""
     require_names(item_revision)
     return {"name": bom.create_manufacturing(item_revision)}
+
+
+def _refuse_when_off():
+    """Without the sign-in of the add-in, a browser session or an API key could still get here."""
+    if not frappe.db.get_single_value("PLM CAD Settings", "enabled"):
+        refuse([Problem(_("The SolidWorks connector is switched off on this site. "
+                          "Ask a PLM Administrator to switch it on."))], frappe._("Connector is off"))
 
 
 def _files(sent):
