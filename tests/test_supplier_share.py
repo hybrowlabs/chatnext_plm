@@ -30,6 +30,9 @@ class TestShareIntegrity(FrappeTest):
         self.frappe.tables["roles"] = {"s@example.com": ["PLM Supplier"],
                                        "other@example.com": ["PLM Supplier"],
                                        "staff@example.com": ["PLM Engineer"]}
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": name, "state": state} for name, state in (
+                ("P-A", "Released"), ("P-B", "Released"), ("P-C", "Draft"), ("P-0", "Obsolete"))]
         self.cls = self.load(CONTROLLER).PLMSupplierShare
 
     def share(self, **changes):
@@ -64,6 +67,18 @@ class TestShareIntegrity(FrappeTest):
         for doc in (new, self.share(user="staff@example.com")):
             with self.assertRaises(self.frappe.ValidationError):
                 doc.validate()
+
+    def test_only_a_released_revision_can_be_shared(self):
+        for revision in ("P-C", "P-0"):
+            new = self.share(item_revision=revision)
+            new["_before"] = None
+            for doc in (new, self.share(item_revision=revision)):
+                with self.assertRaisesRegex(self.frappe.ValidationError, "^Only a Released revision can be shared$"):
+                    doc.validate()
+
+    def test_a_share_stays_editable_after_its_revision_is_replaced(self):
+        self.frappe.tables["PLM Item Revision"][0]["state"] = "Obsolete"
+        self.assertEqual(self.ack(self.share(notes="kept")), (1, "2026-01-02 00:00:00", "2026-01-01"))
 
     def test_a_part_is_shared_with_a_supplier_only_once(self):
         self.frappe.tables["PLM Supplier Share"] = [

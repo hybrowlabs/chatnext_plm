@@ -5,7 +5,7 @@ Proposed Frappe DocTypes. Names use the `PLM ` prefix. Field types use Frappe te
 ## Lifecycle states (shared)
 
 Item Revision / BOM: `Draft → In Review → Released → Obsolete` (and `Draft`/`In Review` → `Cancelled`).
-Released records are read-only; edits happen by creating a new revision through an ECO.
+Released records are read-only; edits happen by creating a new revision through an ECO. A Draft revision, and the BOM on the same row, are read-only too while the ECO that releases them is In Approval or Approved (`approvals.refuse_edit`). Only an empty Item Group may still be filled in.
 
 ## PLM Item Revision
 
@@ -41,7 +41,7 @@ Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
 | source_type | Select | Make, Buy, Subcontract, Customer Supplied. |
 | mass_kg | Float | |
 | material_spec, finish | Data | |
-| company | → Company | |
+| company | → Company | Its ERPNext BOM is made in this company. Blank means ERPNext's default company. A part whose ERPNext BOM is used in other BOMs stays in the company of that BOM (docs/03 section 4). |
 | metadata_json | JSON | Any JSON object, for integrations. |
 
 Like the other fields, these are fixed once a revision is Released. The one exception: a PLM Manager or Administrator can change lifecycle_phase of a Released revision.
@@ -78,7 +78,7 @@ Naming: `BOM-{item_revision}-{type code}`, with `-{plant}` added when a plant is
 |---|---|---|
 | item_revision | → PLM Item Revision, reqd | The parent assembly. |
 | bom_type | Select | Manufacturing / Engineering / Service / Software / Process. |
-| plant | → Warehouse | Optional. Blank means all plants. |
+| plant | → Warehouse | Optional. Blank means all plants. The ERPNext BOM is made in the company of the plant, whatever the company of the part. |
 | quantity | Float | Default 1. |
 | state | Select | Lifecycle states. |
 | lines | Table → PLM BOM Line | |
@@ -160,6 +160,8 @@ One row per file served by `api.cad` or the supplier download: document, version
 ## PLM Supplier Share
 
 One record per (supplier user, Item Revision) share: user (→ User), item_revision (→ PLM Item Revision), shared_on, notes, acknowledged, acknowledged_on. The PLM Supplier role cannot read this DocType, because notes, comments and history on it are internal. Suppliers see Released revisions through `chatnext_plm.api.supplier`, which checks the share. See docs/07.
+
+Only a Released revision can be shared. The record itself checks this when a share is made or its user or revision changes. An older share stays editable after its revision is Obsolete.
 
 A unique key on user and revision stops a second share. When an administrator merges two users who both have a share of the same revision, the acknowledged share stays, else the oldest.
 

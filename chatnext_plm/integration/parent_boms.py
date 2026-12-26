@@ -10,7 +10,7 @@ list with it. ERPNext's own "Replace BOM" log moves such lines and rebuilds the 
 import frappe
 from frappe import _
 
-from chatnext_plm.logic.bom_types import key
+from chatnext_plm.logic.bom_types import key, takes_default
 
 SAVEPOINT = "plm_replace_bom"
 
@@ -20,14 +20,23 @@ def replaced_in_use(erp_bom):
     current = frappe.db.get_value("BOM", erp_bom, ["item", "plm_bom", "is_default"], as_dict=True)
     if not current or not current.is_default:
         return []  # ERPNext only gives a line the default BOM
-    others = frappe.get_all("BOM", fields=["name", "plm_bom"], filters={
-        "item": current.item, "docstatus": 1, "plm_bom": ["is", "set"], "name": ["!=", erp_bom]})
-    mine = _key(current.plm_bom)
-    older = [other.name for other in others if _key(other.plm_bom) == mine]
+    return _in_use(current.item, _key(current.plm_bom), erp_bom)
+
+
+def still_used(item, bom):
+    """The same for a PLM BOM that has no ERPNext BOM yet, the latest one first."""
+    return _in_use(item, key(bom)) if takes_default(bom) else []
+
+
+def _in_use(item, wanted, new_bom=None):
+    others = frappe.get_all("BOM", fields=["name", "plm_bom"], order_by="creation desc", filters={
+        "item": item, "docstatus": 1, "plm_bom": ["is", "set"], "name": ["!=", new_bom or ""]})
+    older = [other.name for other in others if _key(other.plm_bom) == wanted]
     if not older:
         return []
-    return sorted(set(frappe.get_all(
-        "BOM Item", filters={"bom_no": ["in", older], "docstatus": 1, "parenttype": "BOM"}, pluck="bom_no")))
+    used = frappe.get_all(
+        "BOM Item", filters={"bom_no": ["in", older], "docstatus": 1, "parenttype": "BOM"}, pluck="bom_no")
+    return [name for name in older if name in used]
 
 
 def _key(plm_bom):
