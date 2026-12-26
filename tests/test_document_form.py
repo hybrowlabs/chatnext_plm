@@ -12,17 +12,19 @@ SCRIPT = (pathlib.Path(__file__).resolve().parents[1]
 
 HARNESS = r"""
 const [script, scenario] = process.argv.slice(1);
-const { doc, dirty } = JSON.parse(scenario);
+const { doc, dirty, parts = [] } = JSON.parse(scenario);
 const seen = {};
 let handlers;
-let now;
-global.__ = (text) => text;
+let now, asked, query;
+global.__ = (text, args = []) => args.reduce((t, v, i) => t.replace(`{${i}}`, v), text);
 global.frappe = {
   ui: { form: { on: (doctype, h) => { handlers = h; } } },
   session: { user: "me@example.com" },
   user: { has_role: () => true },
   model: { can_write: () => true, can_create: () => true },
-  confirm: (text, yes) => { now.push("confirm"); return yes(); },
+  confirm: (text, yes) => { now.push("confirm"); asked = text; return yes(); },
+  utils: { escape_html: (s) => s.replace(/</g, "&lt;") },
+  db: { get_list: (doctype, args) => { query = [doctype, args.filters, args.limit]; return Promise.resolve(parts); } },
   prompt: (fields, done) => { now.push("prompt"); return done({ file_url: "/private/files/a.pdf" }); },
   msgprint: (text) => now.push(text),
   set_route: () => now.push("route"),
@@ -43,7 +45,7 @@ handlers.refresh(frm);
     await fn();
     await new Promise(setImmediate);
   }
-  console.log(JSON.stringify(out));
+  console.log(JSON.stringify({ out, asked, query }));
 })();
 """
 
@@ -54,11 +56,29 @@ RELEASED = {"state": "Released"}
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class TestDocumentForm(unittest.TestCase):
-    def press_all(self, doc, dirty):
-        """What happened after each button, by label."""
-        out = subprocess.run(["node", "-e", HARNESS, str(SCRIPT), json.dumps({"doc": doc, "dirty": dirty})],
+    def run_form(self, **scenario):
+        out = subprocess.run(["node", "-e", HARNESS, str(SCRIPT), json.dumps(scenario)],
                              capture_output=True, text=True, check=True).stdout
         return json.loads(out)
+
+    def press_all(self, doc, dirty):
+        """What happened after each button, by label."""
+        return self.run_form(doc=doc, dirty=dirty)["out"]
+
+    def asked_about(self, *parts):
+        seen = self.run_form(doc=RELEASED, dirty=False, parts=[{"name": n, "state": s} for n, s in parts])
+        self.assertEqual(seen["query"], [
+            "PLM Item Revision", [["PLM Document Link", "document", "=", "DOC-1"],
+                                  ["PLM Item Revision", "state", "in", ["Draft", "In Review", "Released"]]], 0])
+        return seen["asked"]
+
+    def test_make_obsolete_names_the_parts_that_still_use_the_document(self):
+        self.assertTrue(self.asked_about().endswith("cannot be undone from the form."))
+        text = self.asked_about(("P<b>-A", "Draft"), ("P<b>-A", "Draft"))  # linked twice
+        self.assertTrue(text.endswith("still use it: P&lt;b>-A (Draft)."), text)
+        text = self.asked_about(*(("P%d" % n, "Released") for n in reversed(range(7))))
+        self.assertIn("P3 (Released), P4 (Released) and 2 more. The files", text)
+        self.assertIn("suppliers no longer see them", text)
 
     def test_actions_on_a_saved_document(self):
         self.assertEqual(self.press_all(FREE, False), {
