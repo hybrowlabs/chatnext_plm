@@ -87,7 +87,7 @@ Open the queue, read the differences and impact, decide.
 | Screen | Shows | Already there | New |
 |---|---|---|---|
 | home | Pending changes, oldest first | `approver.get_queue` | one queue for both roles |
-| review | BOM and document differences, impact, approvals | `approver.get_eco_review`, BOM line changes, `compare_revisions` | document differences in the review |
+| review | Part field, BOM and document differences, impact, approvals | `approver.get_eco_review`, BOM line changes, `compare_revisions` | document differences in the review |
 | reject | Reject with a reason | `approver.decide` | - |
 | decided | Own past decisions | mail to the manager on approval | list of past decisions |
 
