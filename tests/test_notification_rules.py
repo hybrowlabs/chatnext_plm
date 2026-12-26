@@ -106,9 +106,16 @@ class TestChange(NotificationCase):
             self.assertEqual(self.update(state, "In Approval", requested_by=SECOND), [[SECOND]])
             self.assertEqual(self.update(state, state, requested_by=SECOND), [])
             self.assertEqual(self.update(state, "In Approval"), [])
-        for state in ("Draft", "Submitted", "In Approval", "Cancelled"):
+        for state in ("Draft", "Submitted", "In Approval"):
             self.assertEqual(self.update(state, "Approved", requested_by=SECOND), [])
         self.assertEqual(self.update("Submitted", None, requested_by=SECOND), [])
+
+    def test_the_requester_is_told_when_somebody_else_cancels(self):
+        for before in ("Draft", "In Approval", "Approved"):
+            self.assertEqual(self.update("Cancelled", before, requested_by=SECOND), [[SECOND]], before)
+        for requester in (ME, GONE, None):
+            self.assertEqual(self.update("Cancelled", "Approved", requested_by=requester), [], requester)
+        self.assertEqual(self.update("Cancelled", "Cancelled", requested_by=SECOND), [])
 
     def test_the_author_of_the_request_hears_of_the_release_once(self):
         def update(state, before="Approved", owner=SECOND, requested_by=MANAGER):
@@ -270,9 +277,10 @@ class TestReview(NotificationCase):
         self.assertEqual(self.request("Submitted"), [])
         self.give("PLM Manager", ME, MANAGER)
         self.assertEqual(self.request("Submitted"), [[MANAGER]])
-        for state in ("Approved", "Rejected"):
+        for state in ("Approved", "Rejected", "Cancelled"):
             self.assertEqual(self.request(state), [[SECOND]])
-        for state, owner in (("Converted", SECOND), ("Draft", SECOND), ("Approved", GONE), ("Approved", ME)):
+        for state, owner in (("Converted", SECOND), ("Draft", SECOND), ("Approved", GONE), ("Approved", ME),
+                             ("Cancelled", GONE), ("Cancelled", ME)):
             self.assertEqual(self.request(state, owner), [], (state, owner))
 
     def released(self, hook, before, owner=SECOND):
