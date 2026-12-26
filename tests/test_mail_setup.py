@@ -2,10 +2,9 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """A site that cannot send mail must still let change orders move."""
 import sys
-import types
 import unittest
 
-from tests.fake_frappe import NOW, FrappeTest
+from tests.fake_frappe import NOW, FrappeTest, Row
 
 
 class TestMailFailure(FrappeTest):
