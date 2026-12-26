@@ -206,7 +206,8 @@ class TestConnector(IntegrationTestCase):
         frappe.set_user("Administrator")
         limited = user_with("PLM Engineer", "reader")
         frappe.get_doc({"doctype": "User Permission", "user": limited, "allow": DOCUMENT,
-                        "for_value": first["document"]}).insert()
+                        "for_value": first["document"], "apply_to_all_doctypes": 0,
+                        "applicable_for": DOCUMENT}).insert()
         frappe.share.add(DOCUMENT, second["document"], limited, read=1)
         frappe.set_user(limited)
         (result,) = connector.check_out([second["cad_file"]], **HERE)
@@ -226,9 +227,8 @@ class TestConnector(IntegrationTestCase):
         model, other = self.add(part(self.name("A.sldprt")), part(self.name("B.sldprt")))
         frappe.set_user("Administrator")
         limited = user_with("PLM Engineer", "few")
-        frappe.get_doc({"doctype": "User Permission", "user": limited, "allow": DOCUMENT,
-                        "for_value": other["document"], "apply_to_all_doctypes": 0,
-                        "applicable_for": DOCUMENT}).insert()
+        frappe.get_doc({"doctype": "User Permission", "user": limited, "allow": REVISION,
+                        "for_value": other["configurations"][0]["item_revision"]}).insert()
         warning = self.warning_of_a_drawing(model, limited)
         self.assertIn(model["file_name"], warning)
         self.assertNotIn(model["configurations"][0]["item_revision"], warning)
