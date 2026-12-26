@@ -67,6 +67,21 @@ class TestBomDriftJob(FrappeTest):
         self.check()
         self.assertEqual(self.plm["sync_attempts"], 5)
 
+    def retry(self):
+        result = self.load("integration.service").sync_bom("BOM-P-A")
+        return result["action"], self.plm["sync_status"], self.plm["sync_error"]
+
+    def test_a_retry_leaves_a_bom_failed_until_erpnext_is_corrected(self):
+        self.line["qty"] = 9.0
+        self.check()
+        action, status, error = self.retry()
+        self.assertEqual((action, status), ("blocked", "Failed"))
+        self.assertIn("BOM-P-001 differs from PLM: C qty: PLM=3.0 ERPNext=9.0. Correct it in ERPNext", error)
+        self.line["plm_reference_designator"] = "R" * 2000
+        self.assertTrue(self.retry()[2].endswith("or cancel it there, then retry."))
+        self.line.update(qty=3.0, plm_reference_designator="R1")
+        self.assertEqual(self.retry(), ("noop", "Synced", ""))
+
     def test_a_missing_or_extra_line_and_a_missing_bom_are_reported(self):
         self.frappe.tables["BOM Item"] = [dict(self.line, item_code="X")]
         message = self.check()
@@ -219,7 +234,7 @@ class TestBomDriftJob(FrappeTest):
             self.frappe.tables[BOM].append(Row(self.plm, name="BOM-P-B", erpnext_bom="BOM-P-002"))
 
         self.frappe.db.commit = commit
-        self.assertEqual(self.check(), "Drift: Linked BOM no longer exists")
+        self.assertEqual(self.check(), "Drift: Linked BOM no longer exists or is not submitted")
 
     def test_a_bom_replaced_or_deleted_during_the_run_is_skipped(self):
         for change in (lambda: self.plm.update(state="Obsolete"),
@@ -231,4 +246,4 @@ class TestBomDriftJob(FrappeTest):
             self.frappe.tables[BOM] = [Row(self.plm, name="BOM-P-0", erpnext_bom="gone"), self.plm]
             self.frappe.db.commit = change
             self.logs.clear()
-            self.assertEqual(self.check(), "Drift: Linked BOM no longer exists")
+            self.assertEqual(self.check(), "Drift: Linked BOM no longer exists or is not submitted")
