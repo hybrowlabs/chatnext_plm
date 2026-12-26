@@ -5,7 +5,7 @@ Proposed Frappe DocTypes. Names use the `PLM ` prefix. Field types use Frappe te
 ## Lifecycle states (shared)
 
 Item Revision / BOM: `Draft → In Review → Released → Obsolete` (and `Draft`/`In Review` → `Cancelled`).
-Released records are read-only; edits happen by creating a new revision through an ECO.
+Released records are read-only; edits happen by creating a new revision through an ECO. A Draft revision, and the BOM on the same row, are read-only too while the ECO that releases them is In Approval or Approved (`approvals.refuse_edit`). Only an empty Item Group may still be filled in.
 
 ## PLM Item Revision
 
@@ -160,6 +160,8 @@ One row per file served by `api.cad` or the supplier download: document, version
 ## PLM Supplier Share
 
 One record per (supplier user, Item Revision) share: user (→ User), item_revision (→ PLM Item Revision), shared_on, notes, acknowledged, acknowledged_on. The PLM Supplier role cannot read this DocType, because notes, comments and history on it are internal. Suppliers see Released revisions through `chatnext_plm.api.supplier`, which checks the share. See docs/07.
+
+Only a Released revision can be shared. The record itself checks this when a share is made or its user or revision changes. An older share stays editable after its revision is Obsolete.
 
 A unique key on user and revision stops a second share. When an administrator merges two users who both have a share of the same revision, the acknowledged share stays, else the oldest.
 
