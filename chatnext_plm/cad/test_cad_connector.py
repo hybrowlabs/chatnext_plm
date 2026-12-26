@@ -244,8 +244,21 @@ class TestSignIn(IntegrationTestCase):
         super().setUpClass()
         frappe.set_user("Administrator")
         cls.engineer, cls.viewer = user_with("PLM Engineer", "signin"), user_with("PLM Viewer", "signin")
-        frappe.db.commit()  # gate: ok - a request runs on its own connection
+        cls.switch(1)
         cls.client = get_test_client()
+
+    @classmethod
+    def tearDownClass(cls):
+        frappe.set_user("Administrator")
+        cls.switch(0)
+        super().tearDownClass()
+
+    @staticmethod
+    def switch(enabled):
+        settings = frappe.get_single("PLM CAD Settings")
+        settings.enabled = enabled
+        settings.save()
+        frappe.db.commit()  # gate: ok - a request runs on its own connection
 
     def session_of(self, user):
         from frappe.auth import CookieManager, LoginManager
@@ -303,6 +316,18 @@ class TestSignIn(IntegrationTestCase):
         self.assertEqual(old.json["refusal"],
                          "This add-in is too old for this site. Install version 1.0.0 or newer.")
         self.assertEqual(self.call("get", API + "check_out", headers=header).status_code, 403)
+
+    def test_switching_the_connector_off_signs_the_add_in_out(self):
+        verifier = frappe.generate_hash(length=64)
+        answer = self.exchange(self.code_for(self.engineer, verifier), verifier)
+        header = {"Authorization": "Bearer " + answer.json["access_token"]}
+        asked = {"headers": header, "query_string": {"addin_version": "1.0.0"}}
+        self.assertEqual(self.call("get", API + "get_session", **asked).status_code, 200)
+        self.addCleanup(self.switch, 1)
+        frappe.set_user("Administrator")
+        self.switch(0)
+        self.assertIn(self.call("get", API + "get_session", **asked).status_code, (401, 403))
+        self.assertEqual(self.authorize(self.engineer, verifier).status_code, 400)
 
     def test_a_code_is_worth_nothing_without_its_verifier(self):
         code = self.code_for(self.engineer, frappe.generate_hash(length=64))
