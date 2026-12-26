@@ -99,7 +99,8 @@ The release job runs as `Administrator`, not as the person who released, so thei
 - Each sync attempt writes a `PLM Sync Log` row (see docs/02).
 - When the automatic retries are used up, the record's owner is mailed, or the PLM Managers
   when the owner is Administrator or has a disabled account. The hourly retry sends each person one
-  message about all their records that ran out of retries in that run.
+  message about all their records that ran out of retries in that run. The daily check does the same for
+  the BOMs that differ in ERPNext. It sends nothing for an Item, because the hourly retry corrects it or reports why it cannot.
 
 ## 9. Out of scope for v1
 
