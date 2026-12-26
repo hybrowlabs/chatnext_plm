@@ -11,6 +11,7 @@ from frappe import _
 
 from chatnext_plm import extensions
 from chatnext_plm.api.guard import require_names
+from chatnext_plm.chatnext_plm.buyers import open_subcontracting
 from chatnext_plm.logic import impact as impact_logic
 
 
@@ -37,6 +38,12 @@ def _order_lines(doctype, done_field, states, codes):
 	still_open = set(frappe.get_all(
 		doctype, filters={"name": ["in", parents], "status": ["in", list(states)]}, pluck="name"))
 	return [line for line in lines if line.parent in still_open]
+
+
+def _subcontracted_lines(codes):
+	"""The same for parts that subcontractors make. Their Purchase Order lines name the service as the item."""
+	return [{"parent": order["name"], "item_code": order["item"], "qty": order["left"]}
+		for order in open_subcontracting(codes)]
 
 
 def _name_rows(rows):
@@ -86,7 +93,8 @@ def collect_impact(eco):
 	)
 	result = impact_logic.build_impact(
 		codes, work_orders, bins, components, boms,
-		_order_lines("Purchase Order", "received_qty", impact_logic.OPEN_PURCHASE_ORDER_STATES, all_codes),
+		_order_lines("Purchase Order", "received_qty", impact_logic.OPEN_PURCHASE_ORDER_STATES, all_codes)
+		+ _subcontracted_lines(all_codes),
 		_order_lines("Sales Order", "delivered_qty", impact_logic.OPEN_SALES_ORDER_STATES, all_codes),
 	)
 	_name_rows(result["rows"])

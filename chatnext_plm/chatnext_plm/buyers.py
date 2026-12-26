@@ -61,16 +61,25 @@ def _open_orders(codes):
 	"""Order lines for these items with quantity to receive: [{doctype, name, item, left, owner}]."""
 	if not codes:
 		return []
-	found = []
-	for doctype, states in ORDERS.items():
-		lines = _lines(doctype, codes)
-		if doctype == "Purchase Order":
-			lines += _not_yet_subcontracted(codes)
-		owners = {order.name: order.owner for order in frappe.get_all(
-			doctype, filters={"name": ["in", sorted({line["name"] for line in lines}) or [""]], "status": ["in", list(states)]},
-			fields=["name", "owner"])}
-		found += [dict(line, owner=owners[line["name"]]) for line in lines if line["name"] in owners]
-	return found
+	return _still_open(_lines("Purchase Order", codes)) + open_subcontracting(codes)
+
+
+def open_subcontracting(codes):
+	"""What subcontractors still have to deliver of these items, in the same form."""
+	if not codes:
+		return []
+	return _still_open(_not_yet_subcontracted(codes)) + _still_open(_lines("Subcontracting Order", codes))
+
+
+def _still_open(lines):
+	"""The lines, all of one kind of order, whose order is still open, each with the owner of the order."""
+	if not lines:
+		return []
+	doctype = lines[0]["doctype"]
+	owners = {order.name: order.owner for order in frappe.get_all(
+		doctype, filters={"name": ["in", sorted({line["name"] for line in lines})],
+			"status": ["in", list(ORDERS[doctype])]}, fields=["name", "owner"])}
+	return [dict(line, owner=owners[line["name"]]) for line in lines if line["name"] in owners]
 
 
 def _lines(doctype, codes):
