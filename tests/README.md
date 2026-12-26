@@ -72,6 +72,7 @@ database. On a new test site, never one with data:
 
     bench --site <test site> set-config allow_tests true
     bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_permissions
+    bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_connector
 
 ## Needs a real bench (not covered here)
 
