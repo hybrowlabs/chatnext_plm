@@ -409,6 +409,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   open Work Orders, or open purchase, sales or subcontracting orders, it stays enabled and the part shows **Failed**
   with the reason. The app checks every day and disables the Item when they are gone. Receive, deliver or close the
   orders in ERPNext to finish it.
+- The Item also stays enabled while active BOMs of other parts use it, and the reason lists them. Release a new BOM
+  without the part for each of those assemblies. The app then disables the Item when it deactivates the old BOMs.
 - An Item that stays enabled for this reason is not re-ordered. The app sets its reorder levels to 0 once, and a comment
   on the Item names the old levels. If you release a draft revision of the part later, set the levels again
   in ERPNext.
@@ -433,6 +435,12 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 - The class, the effectivity (a range of dates, serials or lots) and the tasks are information for the
   approvers. They do not change what the app releases or sends to ERPNext. A range cannot end before it starts. Numbers count as
   numbers, so SN9 comes before SN10.
+
+- A person gets a message when you give them a task. From the **Due Date** they get a daily mail until the task is
+  Done or Cancelled, also after the release. If they cannot open change orders, or their account is disabled, the PLM
+  Managers get that mail. A task of a rejected or cancelled change sends no mail. An open task does not stop the release.
+- To close your task, open the change order on the desk and press **Finish Task**. This works in every state, and also if
+  you can only read change orders. A PLM Manager can finish the task of another person.
 
 ### Approvals
 

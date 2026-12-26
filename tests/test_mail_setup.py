@@ -2,10 +2,9 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """A site that cannot send mail must still let change orders move."""
 import sys
-import types
 import unittest
 
-from tests.fake_frappe import NOW, FrappeTest
+from tests.fake_frappe import NOW, FrappeTest, Row
 
 
 class TestMailFailure(FrappeTest):
@@ -30,7 +29,7 @@ class TestMailFailure(FrappeTest):
         self.assertEqual(len(self.logged), 1)
 
     def approve(self):
-        eco = types.SimpleNamespace(
+        eco = Row(
             name="ECO-1", doctype="PLM ECO", title="Widget", state="Approved", approvals=[], eco_type="Change",
             requested_by="eng@example.com", get_doc_before_save=lambda: None)
         self.module.on_eco_update(eco)

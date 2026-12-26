@@ -14,7 +14,7 @@ from tests.test_http_methods import READING, ROOT, whitelisted
 
 #: Arguments that name a record, in any method that writes.
 NAMES = {"approval_row", "document", "eco", "item_group", "item_revision", "name", "row", "share",
-         "source", "user"}
+         "source", "task", "user"}
 #: Arguments that name none. A new argument must be added to one of the two.
 OTHERS = {"action", "comment", "decision", "decisions", "dismiss", "disposition", "doc_type", "doctype",
           "dry_run", "eco_type", "effective_date", "file_url", "include_subgroups", "item_groups", "limit",

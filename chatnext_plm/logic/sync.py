@@ -85,10 +85,12 @@ OPEN_ORDER_QTY = {
 }
 
 
-def plan_item_obsolete(item, newer_released_exists, open_work_orders=0, stock_qty=0.0, open_qty=None):
+def plan_item_obsolete(item, newer_released_exists, open_work_orders=0, stock_qty=0.0, open_qty=None,
+                       used_by=""):
     """Plan the effect of obsoleting a revision on its Item (docs/03 section 3).
 
     ``open_qty`` has the ``OPEN_ORDER_QTY`` fields, added up over all warehouses.
+    ``used_by`` lists the BOMs that have the Item as a component.
     """
     if newer_released_exists:
         return {"action": "noop", "values": {}, "blockers": []}
@@ -101,6 +103,9 @@ def plan_item_obsolete(item, newer_released_exists, open_work_orders=0, stock_qt
         qty = (open_qty or {}).get(field) or 0
         if qty > 0:
             blockers.append("%s unit(s) %s" % (quantity(qty), what))
+    if used_by:
+        blockers.append("These BOMs use it: %s. Release new BOMs without it for those parts, "
+                        "or cancel the BOMs in ERPNext" % used_by)
     if blockers:
         return {"action": "blocked", "values": {}, "blockers": blockers}
     if item.get("disabled"):
