@@ -542,6 +542,9 @@ When the change order is released, the person who raised the request gets a mail
 - The app attaches the released documents of a released part to its ERPNext Item, and removes them when they
   become Obsolete. Everyone who can read the Item can open them. The app does not touch files that you attach yourself.
 - On the desk form, **Make Obsolete** first names the parts that still use the document. You can continue.
+- A Draft document with a checked-in version cannot be deleted. If nobody needs it, a PLM Document Controller or a PLM
+  Manager chooses **Make Obsolete**. Nobody may have it checked out then. If **Revise** made the draft, you can revise
+  the old document again after that.
 
 ### Supplier shares
 

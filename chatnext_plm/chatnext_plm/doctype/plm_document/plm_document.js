@@ -180,7 +180,7 @@ frappe.ui.form.on("PLM Document", {
 				frm.call("revise").then(({ message }) => frappe.set_route("Form", "PLM Document", message))
 			);
 		}
-		if (frm.doc.state === "Released" && canRelease) {
+		if ((frm.doc.state === "Released" || (frm.doc.state === "Draft" && !holder)) && canRelease) {
 			add_action(frm, __("Make Obsolete"), () =>
 				parts_using(frm.doc.name).then((used) =>
 					frappe.confirm(__("Make this document obsolete? This cannot be undone from the form.") + used, () =>

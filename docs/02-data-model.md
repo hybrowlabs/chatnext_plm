@@ -64,7 +64,7 @@ Rules: unique (part_number, revision); only one *Released* revision per part num
 | doc_type | Select | Drawing, CAD Model, Specification, Procedure, Other. |
 | version | Int | Auto-incremented on check-in. |
 | file | Attach | Current file; prior versions kept in `versions`. |
-| state | Select | Draft / Released / Obsolete. |
+| state | Select | Draft / Released / Obsolete. A draft that nobody has checked out can go straight to Obsolete. |
 | checked_out_by | → User | Empty if not checked out. |
 | versions | Table → PLM Document Version | version, file, sha256, file_size_bytes, checked_in_by, checked_in_on, comment, cad_summary (JSON read from a CAD file at check-in) (all read-only). The server computes sha256 and size from the stored file at check-in; a link to another site has neither. |
 
