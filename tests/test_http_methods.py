@@ -36,7 +36,7 @@ READS = {
     "api.setup": "get_next_part_number get_open_setup get_setup",
     "api.supplier": "download get_preview get_shared_parts supplier_users",
     "api.viewer": "search_parts",
-    "cad.api.connector": "get_session get_status",
+    "cad.api.connector": "get_checkin get_session get_status",
     "chatnext_plm.doctype.plm_bom.plm_bom": "explode",
     "chatnext_plm.doctype.plm_item_revision.plm_item_revision": "compare_revisions get_revision_history",
     "chatnext_plm.report.plm_bom_compare.plm_bom_compare": "compare_boms",
