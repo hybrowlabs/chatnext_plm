@@ -104,6 +104,10 @@ def record_route(roles, doctype, name, state=None):
         return page("shares") if controls else page("supplier")
     if doctype == "PLM Document" and not name:
         return page("doccontrol") if controls else None
+    if doctype == "PLM ECO" and not name:  # a message about several changes that are due
+        return page("schedule") if has_any_role(roles, ("PLM Manager",)) else None
+    if doctype == "PLM Sync Log":  # a message about several failed syncs
+        return page("sync") if has_any_role(roles, SUPERVISORS) else None
     if not name or not reads_parts:
         return None
     if doctype == "PLM ECO":
@@ -349,6 +353,13 @@ class _Text(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag in self.BLOCKS:
             self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        # What follows a block or a cell must not run into its last word.
+        if tag in self.BLOCKS:
+            self.parts.append("\n")
+        elif tag in ("td", "th"):
+            self.parts.append(" ")
 
     def handle_data(self, data):
         self.parts.append(data)

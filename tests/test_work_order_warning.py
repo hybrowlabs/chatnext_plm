@@ -24,8 +24,9 @@ class TestWorkOrderWarning(FrappeTest):
         })
         self.guards = self.load("integration.guards")
 
-    def save(self, bom_no):
-        self.guards.work_order_warning(Row(bom_no=bom_no))
+    def save(self, bom_no, item=None):
+        self.messages.clear()
+        self.guards.work_order_warning(Row(bom_no=bom_no, production_item=item))
         return self.messages
 
     def test_superseded_bom_warns_and_names_the_replacement(self):
@@ -49,6 +50,26 @@ class TestWorkOrderWarning(FrappeTest):
     def test_no_warning_without_a_released_successor(self):
         self.frappe.tables["PLM Item Revision"][1]["state"] = "Draft"
         self.assertEqual(self.save("BOM-ERP-A"), [])
+
+    def test_an_obsolete_part_without_a_successor_warns(self):
+        self.frappe.tables["PLM Item Revision"][1]["state"] = "Draft"
+        self.frappe.tables["Item"] = [{"name": "OLD <b>", "plm_lifecycle_state": "Obsolete"},
+                                      {"name": "LIVE", "plm_lifecycle_state": "Released"},
+                                      {"name": "HAND", "plm_lifecycle_state": None}]
+        for bom_no in ("BOM-ERP-A", "BOM-ERP-HAND", None):
+            [message] = self.save(bom_no, "OLD <b>")
+            self.assertTrue(message.startswith("OLD &lt;b&gt; is obsolete in PLM."), message)
+            self.assertEqual(self.save(bom_no, "LIVE") + self.save(bom_no, "HAND"), [])
+
+    def test_only_one_message_is_shown(self):
+        self.frappe.tables["Item"] = [{"name": "P", "plm_lifecycle_state": "Obsolete"}]
+        [message] = self.save("BOM-ERP-A", "P")
+        self.assertIn("superseded", message)
+
+    def test_a_retired_bom_of_a_current_revision_is_not_called_superseded(self):
+        self.frappe.tables["PLM Item Revision"] = [{"name": "P-A", "part_number": "P", "state": "Released"}]
+        self.assertEqual(self.save("BOM-ERP-A"),
+                         ["BOM-ERP-A is retired in PLM, but revision P-A is still released."])
 
     def test_the_hook_is_registered(self):
         hooks = self.load("hooks")

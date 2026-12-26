@@ -33,6 +33,7 @@ class TestBomDriftJob(FrappeTest):
                 {"name": "C-A", "part_number": "C", "revision": "A", "erpnext_item": "C"}],
             BOM: [self.plm], "BOM": [self.erp], "BOM Item": [self.line]}
         self.frappe.get_doc = self.get_doc
+        self.frappe.db.rollback = lambda: None
         self.jobs = self.load("sync_jobs")
 
     def get_doc(self, doctype, name=None):
@@ -66,6 +67,21 @@ class TestBomDriftJob(FrappeTest):
         self.erp["is_active"] = 0
         self.check()
         self.assertEqual(self.plm["sync_attempts"], 5)
+
+    def retry(self):
+        result = self.load("integration.service").sync_bom("BOM-P-A")
+        return result["action"], self.plm["sync_status"], self.plm["sync_error"]
+
+    def test_a_retry_leaves_a_bom_failed_until_erpnext_is_corrected(self):
+        self.line["qty"] = 9.0
+        self.check()
+        action, status, error = self.retry()
+        self.assertEqual((action, status), ("blocked", "Failed"))
+        self.assertIn("BOM-P-001 differs from PLM: C qty: PLM=3.0 ERPNext=9.0. Correct it in ERPNext", error)
+        self.line["plm_reference_designator"] = "R" * 2000
+        self.assertTrue(self.retry()[2].endswith("or cancel it there, then retry."))
+        self.line.update(qty=3.0, plm_reference_designator="R1")
+        self.assertEqual(self.retry(), ("noop", "Synced", ""))
 
     def test_a_missing_or_extra_line_and_a_missing_bom_are_reported(self):
         self.frappe.tables["BOM Item"] = [dict(self.line, item_code="X")]
@@ -103,6 +119,49 @@ class TestBomDriftJob(FrappeTest):
                                            state="Draft", erpnext_bom="BOM-P-002"))
         self.assertIn("is_default", self.check())
 
+    def test_only_a_later_submitted_bom_of_the_same_item_takes_over_the_flags(self):
+        self.erp["is_default"] = 0
+        self.frappe.tables[BOM].append(Row(self.plm, name="BOM-P-B", state="Draft", erpnext_bom=None))
+        later = dict(self.erp, name="BOM-P-002", plm_bom="BOM-P-B", creation="2026-02-01")
+        for changed in ({"docstatus": 0}, {"docstatus": 2}, {"item": "Q"}):
+            self.frappe.tables["BOM"][1:] = [dict(later, **changed)]
+            self.plm["sync_status"] = "Synced"
+            self.logs.clear()
+            self.assertIn("is_default", self.check(), changed)
+
+    def test_a_replacement_excuses_the_flags_and_nothing_else(self):
+        self.erp.update(is_default=0, quantity=1)
+        self.frappe.tables[BOM].append(Row(self.plm, name="BOM-P-B", state="Obsolete"))
+        self.frappe.tables["BOM"].append(dict(self.erp, name="BOM-P-002", plm_bom="BOM-P-B", creation="2026-02-01"))
+        message = self.check()
+        self.assertIn("quantity", message)
+        self.assertNotIn("is_default", message)
+
+    def test_a_cancelled_bom_counts_as_gone(self):
+        self.erp["docstatus"] = 2
+        self.assertIn("no longer exists", self.check())
+
+    def test_the_lines_of_another_bom_are_not_compared(self):
+        self.frappe.tables["BOM Item"].append(dict(self.line, parent="BOM-X", item_code="X"))
+        self.assertEqual(self.check(), "")
+
+    def test_a_bom_the_sync_could_not_build_is_left_alone(self):
+        self.frappe.tables["PLM Item Revision"][1]["erpnext_item"] = None
+        self.erp["quantity"] = 1
+        self.assertEqual(self.check(), "")
+
+    def test_unset_settings_mean_three_decimals_and_scrap_for_reference(self):
+        self.settings.clear()
+        self.line["qty"] = 3.0004
+        self.assertEqual(self.check(), "")
+        self.line["qty"] = 3.01
+        self.assertIn("qty", self.check())
+
+    def test_the_precision_of_the_site_decides_what_is_rounding(self):
+        self.settings["float_precision"] = 5
+        self.line["qty"] = 3.0004
+        self.assertIn("qty", self.check())
+
     def test_an_adopted_bom_need_not_be_the_default(self):
         self.frappe.tables["PLM Item Revision"][0]["adopted"] = 1
         self.erp["is_default"] = 0
@@ -138,6 +197,17 @@ class TestBomDriftJob(FrappeTest):
         self.assertIn("still use the replaced BOM-P-000", self.check())
         self.assertEqual(self.plm["sync_status"], "Failed")
 
+        # A retry asks ERPNext to move them. Its queued job has not run when the retry ends.
+        self.frappe.db.savepoint = lambda name: None
+        asked = []
+        self.frappe.get_doc = lambda doctype, name=None: (
+            Row(insert=lambda **kw: None, submit=lambda: asked.append(doctype["current_bom"]))
+            if isinstance(doctype, dict) and doctype["doctype"] == "BOM Update Log" else self.get_doc(doctype, name))
+        self.assertEqual(self.retry(), ("noop", "Synced", ""))
+        self.assertEqual(asked, ["BOM-P-000"])
+        self.logs.clear()
+        self.assertIn("still use the replaced BOM-P-000", self.check())
+
     def test_parts_and_units_shared_by_boms_are_looked_up_once(self):
         self.frappe.tables[BOM] = [Row(self.plm, name="BOM-P-A%d" % n) for n in range(5)]
         reads, get_value = [], self.frappe.db.get_value
@@ -158,7 +228,7 @@ class TestBomDriftJob(FrappeTest):
         self.frappe.db.commit = lambda: saved.append((self.plm["sync_status"], len(self.logs)))
         with self.assertRaises(RuntimeError):
             self.jobs.daily_drift_check()
-        self.assertEqual(saved, [("Failed", 1)])
+        self.assertEqual(saved[0], ("Failed", 1))
 
     def test_it_runs_in_the_queue_for_long_jobs(self):
         events = self.load("hooks").scheduler_events
@@ -176,14 +246,17 @@ class TestBomDriftJob(FrappeTest):
             self.frappe.tables[BOM].append(Row(self.plm, name="BOM-P-B", erpnext_bom="BOM-P-002"))
 
         self.frappe.db.commit = commit
-        self.assertEqual(self.check(), "Drift: Linked BOM no longer exists")
+        self.assertEqual(self.check(), "Drift: Linked BOM no longer exists or is not submitted")
 
     def test_a_bom_replaced_or_deleted_during_the_run_is_skipped(self):
         for change in (lambda: self.plm.update(state="Obsolete"),
+                       lambda: self.plm.update(sync_status="Not Synced"),
+                       lambda: self.plm.update(erpnext_bom=None),
                        lambda: self.frappe.tables[BOM].remove(self.plm)):
-            self.plm.update(state="Released", sync_status="Synced")
+            self.plm.update(state="Released", sync_status="Synced", erpnext_bom="BOM-P-001")
             self.erp["is_active"] = 0
             self.frappe.tables[BOM] = [Row(self.plm, name="BOM-P-0", erpnext_bom="gone"), self.plm]
-            self.frappe.db.commit = change
+            steps = iter([change])  # with the first commit; the last one saves the messages
+            self.frappe.db.commit = lambda steps=steps: next(steps, lambda: None)()
             self.logs.clear()
-            self.assertEqual(self.check(), "Drift: Linked BOM no longer exists")
+            self.assertEqual(self.check(), "Drift: Linked BOM no longer exists or is not submitted")

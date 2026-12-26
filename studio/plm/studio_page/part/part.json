@@ -1099,7 +1099,8 @@
                              "children": [
                               {
                                "baseStyles": {
-                                "color": "var(--ink-gray-6)"
+                                "color": "var(--ink-gray-8)",
+                                "fontWeight": "500"
                                },
                                "componentId": "TextBlock-22",
                                "componentName": "TextBlock",
@@ -1491,7 +1492,8 @@
                              "children": [
                               {
                                "baseStyles": {
-                                "color": "var(--ink-gray-6)"
+                                "color": "var(--ink-gray-8)",
+                                "fontWeight": "500"
                                },
                                "componentId": "TextBlock-52",
                                "componentName": "TextBlock",
@@ -1814,7 +1816,8 @@
                            "children": [
                             {
                              "baseStyles": {
-                              "color": "var(--ink-gray-6)"
+                              "color": "var(--ink-gray-8)",
+                              "fontWeight": "500"
                              },
                              "componentId": "TextBlock-79",
                              "componentName": "TextBlock",
@@ -2211,7 +2214,8 @@
                              "children": [
                               {
                                "baseStyles": {
-                                "color": "var(--ink-gray-6)"
+                                "color": "var(--ink-gray-8)",
+                                "fontWeight": "500"
                                },
                                "componentId": "TextBlock-113",
                                "componentName": "TextBlock",
@@ -2423,7 +2427,7 @@
                 "click": {
                  "action": "Run Script",
                  "event": "click",
-                 "script": "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { dialog.confirm({title: dataItem.action + ' this revision?', message: 'This cannot be undone.', confirmLabel: dataItem.action, onConfirm: () => call('chatnext_plm.api.engineer.apply_part_action', {name: route.params.name, action: dataItem.action}).then(() => part.reload()).then(() => bom.reload())}) } else { call('chatnext_plm.api.engineer.apply_part_action', {name: route.params.name, action: dataItem.action}).then(() => part.reload()).then(() => bom.reload()).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
+                 "script": "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { const users = dataItem.action !== 'Obsolete' ? [] : (part.data?.where_used || []).filter((row) => row.level === 1 && row.state === 'Released').map((row) => row.parent); dialog.confirm({title: dataItem.action + ' this revision?', message: 'This cannot be undone.' + (users.length ? ' These released assemblies still use it: ' + users.slice(0, 5).join(', ') + (users.length > 5 ? ' and ' + (users.length - 5) + ' more' : '') + '. Release new BOMs without it for them.' : ''), confirmLabel: dataItem.action, onConfirm: () => call('chatnext_plm.api.engineer.apply_part_action', {name: route.params.name, action: dataItem.action}).then(() => part.reload()).then(() => bom.reload())}) } else { call('chatnext_plm.api.engineer.apply_part_action', {name: route.params.name, action: dataItem.action}).then(() => part.reload()).then(() => bom.reload()).catch((e) => toast.error(e.messages?.[0] || 'That did not work. Try again.')) }"
                 }
                },
                "componentId": "Button-137",
@@ -2574,7 +2578,8 @@
                          "children": [
                           {
                            "baseStyles": {
-                            "color": "var(--ink-gray-6)"
+                            "color": "var(--ink-gray-8)",
+                            "fontWeight": "500"
                            },
                            "componentId": "TextBlock-146",
                            "componentName": "TextBlock",
@@ -2844,7 +2849,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:32.931460",
+ "modified": "2027-02-28 00:00:34.117020",
  "name": "part",
  "page_name": "plm-part",
  "page_title": "Part",

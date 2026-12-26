@@ -6,6 +6,8 @@
 from chatnext_plm.logic.eco_logic import asked_on, current_rows, waiting_since
 
 OPEN_ECO_STATES = ("Draft", "Submitted", "In Approval", "Approved")
+#: Submitted Subcontracting Orders with parts to receive. ERPNext refuses the receipt if the BOM is not active.
+OPEN_SUBCONTRACTING_STATUSES = ("Open", "Partially Received", "Material Transferred", "Partial Material Transferred")
 #: Submitted Work Orders that still have production to do. ERPNext moves a
 #: not-started order to one of the "Reserved" statuses when stock is reserved.
 IN_PROCESS = "In Process"
@@ -14,6 +16,8 @@ SUBMITTED_OPEN_STATUSES = ("Not Started", IN_PROCESS, "Stock Reserved", "Stock P
 #: then refuses a BOM that is not active.
 NEEDS_BOM_STATUSES = SUBMITTED_OPEN_STATUSES + ("Stopped",)
 OPEN_WORK_ORDER_STATUSES = ("Draft",) + SUBMITTED_OPEN_STATUSES
+#: Production Plans that can still make Work Orders.
+OPEN_PLAN_STATUSES = ("Draft", "Submitted", "Not Started", "Material Requested", IN_PROCESS)
 
 
 def open_eco_rows(ecos, now):
@@ -62,6 +66,30 @@ def superseded_work_orders(work_orders, erp_bom_to_plm, superseded):
                          "bom_no": wo["bom_no"], "plm_bom": plm, "status": wo["status"],
                          "qty": wo.get("qty")})
     return sorted(rows, key=lambda r: r["work_order"])
+
+
+def lines_to_order(items, sub_assemblies):
+    """The Production Plan lines that have a BOM and quantity without a submitted order.
+
+    items, sub_assemblies: rows of the two tables of the plans, with their ``parent``.
+    """
+    rows = [(i, i.get("item_code"), i.get("planned_qty")) for i in items]
+    # A sub-assembly that is requested from stock is not made from its BOM.
+    rows += [(s, s.get("production_item"), s.get("qty")) for s in sub_assemblies
+             if s.get("type_of_manufacturing") != "Material Request"]
+    lines = [{"production_plan": row["parent"], "production_item": item, "bom_no": row.get("bom_no"),
+              "qty": round((qty or 0) - (row.get("ordered_qty") or 0), 6)} for row, item, qty in rows]
+    return [line for line in lines if line["bom_no"] and line["qty"] > 0]
+
+
+def superseded_plan_lines(lines, statuses, erp_bom_to_plm, superseded):
+    """The lines of ``lines_to_order`` on the ERPNext BOM of a superseded PLM BOM.
+
+    statuses: {Production Plan: status}
+    """
+    rows = [dict(line, plm_bom=erp_bom_to_plm[line["bom_no"]], status=statuses[line["production_plan"]])
+            for line in lines if erp_bom_to_plm.get(line["bom_no"]) in superseded]
+    return sorted(rows, key=lambda r: (r["production_plan"], r["production_item"], r["bom_no"]))
 
 
 def aging_approval_rows(ecos, approvals, now, min_days=0):

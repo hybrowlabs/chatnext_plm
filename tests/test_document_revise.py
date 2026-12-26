@@ -101,9 +101,12 @@ class TestRevise(unittest.TestCase):
         self.assertIsNone(new.supersedes)
 
     def test_releasing_the_successor_is_noted_on_the_old_document(self):
-        _mod, doc = self.setup_doc(roles=["PLM Document Controller"], state="Draft",
-                                   name="PLMDOC-2", supersedes="PLMDOC-1")
+        mod, doc = self.setup_doc(roles=["PLM Document Controller"], state="Draft",
+                                  name="PLMDOC-2", supersedes="PLMDOC-1")
+        told = []
+        mod.tell_document_replaced = told.append
         doc.release()
+        self.assertEqual(told, ["PLMDOC-2"])  # the owners of the parts hear of it
         [(name, text)] = self.notes
         self.assertEqual(name, "PLMDOC-1")
         self.assertIn("PLMDOC-2", text)

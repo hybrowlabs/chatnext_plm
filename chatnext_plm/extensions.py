@@ -118,6 +118,15 @@ def transform_download(document, filename, content):
     return content
 
 
+def goes_on_item(document, item):
+    """False when any filter keeps the document's file off the ERPNext Item."""
+    filters = handlers("plm_item_file_filters")
+    if not filters:
+        return True
+    doc = frappe.get_doc(DOCUMENT, document)
+    return all(handler(doc, item) is not False for handler in filters)
+
+
 def cad_parsers():
     """``{extension: parser}`` for the formats added by other apps."""
     hooked = frappe.get_hooks("plm_cad_parsers") or {}

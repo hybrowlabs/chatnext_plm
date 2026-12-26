@@ -15,7 +15,7 @@ from tests.test_http_methods import ROOT, whitelisted
 #: Arguments that name a record, in any whitelisted function.
 NAMES = {"approval_row", "bom_a", "bom_b", "chosen", "document", "eco", "item_group", "item_revision",
          "name", "new", "old", "part_class", "part_number", "row", "series", "share", "source",
-         "user"}
+         "task", "user"}
 #: What a caller typed.
 TEXTS = {"text", "txt"}
 #: Arguments that name none. A new argument must be added to one of the three.
