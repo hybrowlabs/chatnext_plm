@@ -311,6 +311,18 @@ setTimeout(() => console.log(JSON.stringify({calls, toasts, reloads, at: at.valu
         self.assertEqual((found["at"], found["reloads"], found["saving"]), ("data", ["setup", "next", "invite"], ""))
         self.assertEqual(found["toasts"], ["Added Design Change. Kept as it was: Quality"])
 
+    def test_the_address_names_a_step_only_if_it_exists(self):
+        def shown(at, step):
+            script = "const at = %s, route = {query: {step: %s}}, setup = {data: {step: 'site'}}; console.log(%s)" % (
+                json.dumps(at), json.dumps(step), studio_pages.AT_STEP)
+            return subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout.strip()
+
+        for key, _ in setup_steps.STEPS:
+            self.assertEqual(shown("", key), key)
+        for unknown in ("nonsense", "", None, ["data", "people"]):
+            self.assertEqual(shown("", unknown), "site")
+        self.assertEqual(shown("finish", "data"), "finish")
+
     def test_the_series_is_sent_only_when_it_was_changed(self):
         self.assertIsNone(self.save(applied=True)["calls"][0][1]["part_number_series"])
 
@@ -352,8 +364,9 @@ const sources = {data: {own_parts: %d}, reload: () => reloads.push('sources')};
 const toast = {success: (t) => toasts.push(t), error: (t) => toasts.push('error: ' + t)};
 const call = (m) => { const name = m.split('.').pop(); calls.push(name);
   return name in answers ? Promise.resolve(answers[name]) : Promise.reject({messages: ['Refused']}); };
-const dialog = {confirm: (d) => { dialogs.push([d.title, d.message]);
-  if (%s) Promise.resolve(d.onConfirm()).catch(() => dialogs.push('stays open')); }};
+const ask = (kind) => (d) => { dialogs.push([d.title, d.message, kind, d.confirmLabel]);
+  if (%s) Promise.resolve(d.onConfirm()).catch(() => dialogs.push('stays open')); };
+const dialog = {confirm: ask('confirm'), danger: ask('danger')};
 %s
 setTimeout(() => console.log(JSON.stringify({calls, dialogs, toasts, reloads, saving: saving.value})), 5);
 """ % (json.dumps(saving), json.dumps(answers), own_parts, json.dumps(confirm), script)
@@ -392,6 +405,9 @@ setTimeout(() => console.log(JSON.stringify({calls, dialogs, toasts, reloads, sa
         answers = {"preview_removal": plan, "remove_sample_data": {}}
         found = self.run_script(studio_pages.REMOVE_SAMPLES, answers, confirm=False)
         self.assertEqual(found["calls"], ["preview_removal"])
+        title, _, kind, button = found["dialogs"][0]
+        # The same question and red button as in PLM Settings.
+        self.assertEqual((title, kind, button), ("Remove sample data?", "danger", "Delete sample data"))
         for text in ("in ERPNext: 3.", "that stay: 1.", "S-A: your BOM B-1 uses it"):
             self.assertIn(text, found["dialogs"][0][1])
         found = self.run_script(studio_pages.REMOVE_SAMPLES, answers)

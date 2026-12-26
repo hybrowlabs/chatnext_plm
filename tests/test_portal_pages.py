@@ -198,6 +198,13 @@ class TestAdminHome(unittest.TestCase):
         self.assertEqual(opens["visibilityCondition"], "item.route && !item.done")
         self.assertEqual(opens["componentEvents"]["click"]["script"], "window.location.assign(item.route)")
 
+    def test_the_banner_says_it_counts_setup_steps(self):
+        # The list below it has more items, so a bare "steps" reads as a wrong count.
+        banner, = [str(b["componentProps"]) for b in blocks(page_of("admin"))
+                   if "steps_left" in str(b.get("componentProps"))]
+        self.assertIn("1 setup step is left.", banner)
+        self.assertIn(" setup steps are left.", banner)
+
 
 class TestSupplierHome(unittest.TestCase):
     def test_one_table_lists_the_parts_to_confirm_first(self):

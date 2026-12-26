@@ -46,6 +46,7 @@ def get_unlinked_documents():
 def force_release_lock(document):
     """Clear a check-out held by someone else (audited through track_changes)."""
     require_roles(*ROLES)
+    require_names(document)
     doc = frappe.get_doc("PLM Document", document)
     doc.check_permission("write")
     if not doc.checked_out_by:
@@ -267,6 +268,7 @@ def get_outdated_shares():
 def release(document):
     """Release a Draft document; the controller checks permission, versions and check-out."""
     require_roles(*ROLES)
+    require_names(document)
     frappe.get_doc("PLM Document", document).release()
     return {"document": document}
 
@@ -301,6 +303,7 @@ def link_document(document, item_revision, usage="Reference"):
 def share(item_revision, user, notes=None):
     """Give a supplier a Released revision. Inserting checks create permission and the rest."""
     require_roles(*ROLES)
+    require_names(item_revision, *filter(None, [user]))
     if frappe.db.get_value("PLM Item Revision", item_revision, "state") != "Released":
         frappe.throw(frappe._("Only a Released revision can be shared"))
     doc = frappe.new_doc("PLM Supplier Share")

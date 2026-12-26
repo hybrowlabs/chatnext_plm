@@ -90,6 +90,27 @@ class TestReleaseTriggers(FrappeTest):
         self.triggers.on_eco_release(Row(affected_items=[Row(as_dict=lambda row=row: row) for row in rows]))
         self.assertEqual(self.queued(), [{"items": [], "boms": ["B-OLD"], "obsolete": []}])
 
+    def test_an_eco_queues_the_bom_it_releases(self):
+        self.frappe.tables[BOM] += [{"name": "B-NEW", "state": "Released"}, {"name": "B-OLD", "state": "Obsolete"}]
+        row = {"item_revision_from": "P-0", "item_revision_to": "P-A", "bom_from": "B-OLD", "bom_to": "B-NEW"}
+        self.triggers.on_eco_release(Row(affected_items=[Row(as_dict=lambda: row)]))
+        self.assertEqual(self.queued(), [{"items": ["P-A"], "boms": ["B-NEW"], "obsolete": ["P-0"]}])
+
+    def test_a_retired_revision_is_queued_by_itself(self):
+        self.triggers.on_state_change(Saved(REVISION, "Released", name="P-A", state="Obsolete"))
+        self.assertEqual(self.queued(), [{"items": [], "boms": [], "obsolete": ["P-A"]}])
+
+    def test_releasing_a_bom_leaves_a_parent_that_has_its_item_alone(self):
+        self.frappe.tables[REVISION][0].update(erpnext_item="P", sync_status="Synced")
+        self.triggers.on_state_change(Saved(BOM, "In Review", name="B-TOP", item_revision="P-A", state="Released"))
+        self.assertEqual(self.queued(), [{"items": [], "boms": ["B-TOP"], "obsolete": []}])
+        self.assertEqual(self.status(REVISION, "P-A"), "Synced")
+
+    def test_adopting_existing_records_queues_nothing(self):
+        self.frappe.flags["plm_adopting"] = True
+        self.triggers.on_state_change(Saved(REVISION, "In Review", name="P-A", state="Released"))
+        self.assertEqual(self.frappe.enqueued, [])
+
     def test_the_switch_in_settings_stops_queueing(self):
         self.setting = 0
         self.triggers.queue_release_sync(items=["P-A"])
@@ -113,6 +134,29 @@ class TestReleaseTriggers(FrappeTest):
             self.triggers.run_release_batch(items=["P-A", "GONE"], boms=["B-TOP", "GONE", "B-SUB"],
                                             obsolete=["O-A"])
         self.assertEqual(ran, ["P-A", "B-SUB", "B-TOP", "O-A"])
+
+    def test_retired_boms_come_last_from_the_top_down_and_lose_their_default_first(self):
+        self.frappe.tables[BOM] += [
+            {"name": "O-TOP", "item_revision": "T-0", "state": "Obsolete", "erpnext_bom": "ERP-T",
+             "lines": [{"component": "S-0"}]},
+            {"name": "O-SUB", "item_revision": "S-0", "state": "Obsolete", "erpnext_bom": "ERP-S", "lines": []},
+            {"name": "O-NONE", "item_revision": "N-0", "state": "Obsolete", "lines": []}]
+        self.frappe.tables["BOM"] = [{"name": "ERP-T", "item": "T", "docstatus": 1, "is_default": 1},
+                                     {"name": "ERP-S", "item": "S", "docstatus": 1, "is_default": 1}]
+        self.frappe.tables["Item"] = [{"name": "T", "default_bom": "ERP-T"}, {"name": "S", "default_bom": "ERP-S"}]
+        self.frappe.get_doc = lambda doctype, name: Row(
+            as_dict=lambda: next(dict(r) for r in self.frappe.tables[BOM] if r["name"] == name))
+        ran = []
+
+        def run(doctype, name):
+            ran.append(name)
+            self.assertEqual([item["default_bom"] for item in self.frappe.tables["Item"]], [None, None])
+
+        with mock.patch.object(self.load("sync_jobs"), "run_one", run):
+            self.triggers.run_release_batch(boms=["O-SUB", "O-TOP", "O-NONE", "B-TOP", "B-SUB"])
+        self.assertEqual(ran[:2], ["B-SUB", "B-TOP"])
+        self.assertLess(ran.index("O-TOP"), ran.index("O-SUB"))
+        self.assertEqual(sorted(ran[2:]), ["O-NONE", "O-SUB", "O-TOP"])
 
     def test_templates_sync_before_their_variants(self):
         self.frappe.tables[REVISION] = [{"name": "T-R-A", "variant_of": "T"},

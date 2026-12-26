@@ -76,7 +76,8 @@ def _table(source, title, items, columns, empty, opens=None):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
     A cell is (kind, value, argument, visibility): text (argument: its indent), strong (the
-    same, but what to read first; the first cell of a row always is), link (argument: script) or badge (argument: theme). opens is the script a
+    same, but what to read first; the first cell of a row always is), lines (text that keeps its
+    line breaks), link (argument: script) or badge (argument: theme). opens is the script a
     click on the row runs; such a row holds no link cell of its own.
     A caller may add picked, the condition under which a row is drawn as selected.
     """
@@ -534,8 +535,8 @@ SPECS = {
     "admin": dict(
         resources={"health": ("admin.get_health", None), "setup": ("setup.get_open_setup", None)},
         notice=("Setup is not finished. {{ setup.data?.steps_left === 0 ? 'Every step is done.' : "
-                "setup.data?.steps_left === 1 ? '1 step is left.' : "
-                "setup.data?.steps_left + ' steps are left.' }}", SETUP_OPEN),
+                "setup.data?.steps_left === 1 ? '1 setup step is left.' : "
+                "setup.data?.steps_left + ' setup steps are left.' }}", SETUP_OPEN),
         actions=[("Continue setup", "window.location.assign('/%s/setup')" % APP, SETUP_OPEN),
                  ("Open sync log", "window.location.assign('/%s/sync-log')" % APP),
                  ("Dismiss setup", _confirm(
@@ -734,7 +735,7 @@ ADD_DOCUMENT = _once(
     "call('%sengineer.add_document', {item_revision: route.params.name, title: title.value, "
     "doc_type: doc_type.value, usage: usage.value})" % API,
     "(name) => { window.location.assign('/%s/document/' + encodeURIComponent(name)) }" % APP)
-DOCUMENT_TYPES = ("Drawing", "Specification", "Procedure", "Other")
+DOCUMENT_TYPES = ("Drawing", "CAD Model", "Specification", "Procedure", "Other")
 
 
 FAILED = "toast.error(e.messages?.[0] || 'That did not work. Try again.')"
@@ -745,9 +746,16 @@ APPLY_PART_ACTION = (
 APPLY_BOM_ACTION = (
     "call('%sengineer.apply_bom_action', {name: bom.data.name, action: '%%s'})"
     ".then(() => bom.reload())" % API)
+# The assemblies that the desk form names too, see plm_item_revision.js.
 PART_ACTION = (
-    "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { %s } else { %s.catch((e) => %s) }"
-    % (_confirm("dataItem.action + ' this revision?'", "'This cannot be undone.'",
+    "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { "
+    "const users = dataItem.action !== 'Obsolete' ? [] : (part.data?.where_used || [])"
+    ".filter((row) => row.level === 1 && row.state === 'Released').map((row) => row.parent); "
+    "%s } else { %s.catch((e) => %s) }"
+    % (_confirm("dataItem.action + ' this revision?'",
+                "'This cannot be undone.' + (users.length ? ' These released assemblies still use it: ' "
+                "+ users.slice(0, 5).join(', ') + (users.length > 5 ? ' and ' + (users.length - 5) + ' more' : '') "
+                "+ '. Release new BOMs without it for them.' : '')",
                 "dataItem.action", APPLY_PART_ACTION), APPLY_PART_ACTION, FAILED))
 RELEASE_BOM = _confirm("'Release this BOM?'", "'Its lines cannot be edited after this.'", "'Release'",
                        APPLY_BOM_ACTION % "Release")
@@ -882,7 +890,9 @@ def _part_crumb(label):
 
 
 # The setup page: the step someone opened here, else the one the server remembers.
-AT_STEP = "(at || route.query.step || setup.data?.step)"
+# An address can name a step that does not exist; then the saved one shows.
+AT_STEP = "(at || %s.find((s) => s === route.query.step) || setup.data?.step)" % (
+    "[%s]" % ", ".join("'%s'" % key for key, _ in setup_steps.STEPS))
 # A profile picked here, else the one the site already follows.
 CHOSEN = "(chosen || setup.data?.profiles.find((p) => p.applied)?.key)"
 
@@ -926,7 +936,7 @@ SEE_ITEMS = (
     "else dialog.confirm({title: 'Create parts from the ERPNext Items?', "
     "message: 'Parts to add: ' + plan.revisions + '. BOMs to add: ' + plan.boms + "
     "'. This runs in the background.' + skipped, "
-    "confirmLabel: 'Create them', onConfirm: () => call('%sstart')"
+    "confirmLabel: 'Create parts', onConfirm: () => call('%sstart')"
     ".then(() => { toast.success('Started in the background'); sources.reload() }) }) })%s }"
     % (ADOPT, ADOPT, NOT_SAVED))
 LOAD_SAMPLES = (
@@ -945,9 +955,9 @@ REMOVE_SAMPLES = (
     "const gone = Object.values(plan.removed).reduce((a, b) => a + b, 0); "
     "if (!gone) { dialog.confirm({title: 'Nothing to remove', message: 'No sample can go now.' + stays, "
     "confirmLabel: 'OK', onConfirm: () => {}}) } "
-    "else dialog.confirm({title: 'Delete the sample data?', "
+    "else dialog.danger({title: 'Remove sample data?', "
     "message: 'Records to delete, also in ERPNext: ' + gone + '. This cannot be undone.' + stays, "
-    "confirmLabel: 'Delete samples', onConfirm: () => call('%ssamples.remove_sample_data')"
+    "confirmLabel: 'Delete sample data', onConfirm: () => call('%ssamples.remove_sample_data')"
     ".then(() => { toast.success('Sample data removed'); %s }) }) })%s }"
     % (API, API, SAVED, NOT_SAVED))
 # people is the JSON of the rows to invite. TAKE_PERSON moves the form into it and says whether it could.
@@ -1337,7 +1347,9 @@ class _Page:
                 "text", "{{ [dataItem.item_revision_from || dataItem.bom_from, "
                         "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}")]),
              ("Change", "minmax(0, 1fr)", [_cell("text", "{{ dataItem.change_description }}",
-                                        condition="dataItem.change_description")]),
+                                        condition="dataItem.change_description"),
+                                        _cell("lines", "{{ dataItem.fields }}",
+                                              condition="dataItem.fields")]),
              ("Documents", "minmax(0, 1fr)", [_cell(
                  "text", "{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join(', ') }}",
                  condition="dataItem.documents?.length > 0")])],
@@ -2409,6 +2421,8 @@ class _Page:
             button["componentProps"].update(size="sm", iconLeft="lucide-lock")
             return button
         styles = {"paddingLeft": argument} if argument else {}
+        if kind == "lines":
+            styles["whiteSpace"] = "pre-line"
         if kind == "strong":
             return self.text(value, "text-sm", INK, styles={"fontWeight": "500", **styles}, **extra)
         return self.text(value, "text-sm", MUTED, **({"styles": styles} if styles else {}), **extra)

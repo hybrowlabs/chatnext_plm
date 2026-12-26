@@ -80,6 +80,18 @@ class TestDelivery(FrappeTest):
         self.assertFalse(sent["allow_redirects"])
         self.assertEqual(self.errors, [])
 
+    def test_an_address_that_is_not_allowed_gets_nothing(self):
+        """The form refuses it, but a row can also be written past the form."""
+        self.row(url="http://hooks.example.com/t0ken")
+        self.api.deliver(PAYLOAD)
+        self.assertEqual((self.posts, self.errors), ([], []))
+
+    def test_every_redirect_is_a_failure(self):
+        self.status = 300
+        self.row()
+        self.api.deliver(PAYLOAD)
+        self.assertEqual(self.errors, ["eco.in_approval to hooks.example.com: HTTP 300"])
+
     def test_an_endpoint_that_cannot_be_reached_is_logged_and_the_rest_still_go(self):
         requests = sys.modules["requests"]
         answer = requests.post

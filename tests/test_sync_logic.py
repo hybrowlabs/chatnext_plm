@@ -44,13 +44,16 @@ class TestItemSync(unittest.TestCase):
         self.assertEqual(p["values"]["item_name"], "Bracket v2")
         self.assertNotIn("stock_uom", p["values"])
 
-    def test_locked_fields_block(self):
+    def test_another_unit_blocks_the_sync(self):
         item = sync.plan_item_sync(rev())["values"]
         p = sync.plan_item_sync(rev(stock_uom="Kg"), item)
         self.assertEqual(p["action"], "blocked")
         self.assertIn("Stock UOM", p["errors"][0])
-        p = sync.plan_item_sync(rev(part_number="PN-2"), item)
-        self.assertEqual(p["action"], "blocked")
+
+    def test_an_item_with_another_code_keeps_it(self):
+        item = dict(sync.plan_item_sync(rev())["values"], item_code="STO-1")
+        p = sync.plan_item_sync(rev(title="Bracket v2"), item)
+        self.assertEqual(sorted(p["values"]), ["description", "item_name"])
 
     def test_reenable_after_obsolete(self):
         item = dict(sync.plan_item_sync(rev())["values"], disabled=1)
@@ -160,6 +163,12 @@ class TestOrder(unittest.TestCase):
         with self.assertRaises(BOMCycleError):
             sync.sync_order([{"name": "a", "item_revision": "A", "lines": [{"component": "A"}]}])
 
+    def test_an_item_with_the_name_of_a_revision_is_not_that_revision(self):
+        item = {"component": "A", "component_type": "Item"}
+        own = {"name": "a", "item_revision": "A", "lines": [item, {"component": "B"}]}
+        other = {"name": "b", "item_revision": "B", "lines": [item]}
+        self.assertEqual(sync.sync_order([own, other]), ["b", "a"])
+
 
 class TestStatusAndGuards(unittest.TestCase):
     def test_status_machine(self):
@@ -251,5 +260,6 @@ class TestTriggers(unittest.TestCase):
                if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
         self.assertEqual(env["chatnext_plm_on_eco_release"], ["chatnext_plm.integration.triggers.on_eco_release",
                           "chatnext_plm.chatnext_plm.notifications.tell_planners",
-                          "chatnext_plm.chatnext_plm.notifications.tell_reshare_after_eco"])
+                          "chatnext_plm.chatnext_plm.notifications.tell_reshare_after_eco",
+                          "chatnext_plm.chatnext_plm.buyers.tell_after_eco"])
         self.assertIn("on_update", env["doc_events"]["PLM BOM"])
