@@ -40,8 +40,9 @@ def as_user(site, user):
 
 def test_only_reads_accept_get(world):
     site, _api = world
-    reads = {"get_session": ["GET"], "get_status": ["GET", "POST"]}
-    writes = dict.fromkeys(("register_files", "check_out", "undo_check_out", "request_checkin"), ["POST"])
+    reads = {"get_session": ["GET"], "get_status": ["GET", "POST"], "get_checkin": ["GET"]}
+    writes = dict.fromkeys(("register_files", "check_out", "undo_check_out", "request_checkin", "plan_checkin",
+                            "commit_checkin"), ["POST"])
     assert site.http == {**reads, **writes}
 
 
@@ -49,6 +50,8 @@ def test_only_reads_accept_get(world):
     lambda api: api.get_session("9.9.9"), lambda api: api.get_status([]),
     lambda api: api.register_files([], "PC", "C:"), lambda api: api.check_out([], "PC", "C:"),
     lambda api: api.undo_check_out([]), lambda api: api.request_checkin("CAD-1"),
+    lambda api: api.plan_checkin({"files": []}), lambda api: api.commit_checkin("1", {}),
+    lambda api: api.get_checkin("1"),
 ])
 def test_every_method_needs_the_role(world, call):
     site, api = world
