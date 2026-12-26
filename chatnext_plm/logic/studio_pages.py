@@ -11,7 +11,7 @@ import json
 import os
 import re
 
-from chatnext_plm.logic import next_step, persona
+from chatnext_plm.logic import first_change, next_step, persona
 
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
@@ -1626,7 +1626,8 @@ class _Page:
                        [self.button("{{ guide.data?.open_item }}", "solid", "window.location.assign(guide.data.item)")]),
             self.alert("Are you setting up PLM alone? Practice mode lets one person do every step, on sample "
                        "records only. Turn it on before you create the revision.", None,
-                       "%s && %s && !guide.data.practice && !guide.data.finished" % (data, may_switch),
+                       "%s && %s && !guide.data.practice && %s?.key === %d" % (
+                           data, may_switch, now, first_change.REVISE),
                        [self.button("Turn on practice mode", "outline", ask)]),
             self.listing(steps),
         ]

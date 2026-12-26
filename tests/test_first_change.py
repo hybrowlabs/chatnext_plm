@@ -4,6 +4,8 @@
 import unittest
 
 from chatnext_plm.logic import first_change as guide
+from tests.test_navigation import pages
+from tests.test_studio_app import blocks
 
 A = {"name": "SAMPLE-0002-A", "part_number": "SAMPLE-0002", "state": "Released", "sync_status": "Synced",
      "erpnext_item": "SAMPLE-0002"}
@@ -89,6 +91,15 @@ class TestFirstChange(unittest.TestCase):
         self.assertEqual([step["missing"] for step in steps], ["", "", "", "PLM Approver", "", ""])
         done = ask(B, change("Approved"), people=dict(PEOPLE, **{"PLM Approver": []}))["steps"]
         self.assertEqual([step["missing"] for step in done], [""] * 6)
+
+
+class TestPracticeTip(unittest.TestCase):
+    def test_it_shows_only_while_the_first_step_is_open(self):
+        # It says to turn practice mode on before creating the revision, so later steps must not show it.
+        tip, = [b for b in blocks(pages()["first-change"])
+                if "before you create the revision" in str(b.get("componentProps"))]
+        self.assertIn("guide.data?.now?.key === %d" % guide.REVISE, tip["visibilityCondition"])
+        self.assertIn("!guide.data.practice", tip["visibilityCondition"])
 
 
 if __name__ == "__main__":

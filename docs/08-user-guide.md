@@ -121,8 +121,9 @@ If two of you do this, each person sees a button only for their own step.
 Do not press **Submit for Review** on the part page here, because the change takes the revision along. If you did, a
 PLM Manager returns the revision to Draft on the same page. Then you can raise the change.
 
-If you work alone, press **Turn on practice mode** before you create the revision. You can then approve your
-own change. You still need the roles of each step: PLM Engineer, PLM Approver and PLM Manager.
+If you work alone, press **Turn on practice mode** before you create the revision. The page offers
+it only until then. You can then approve your own change. You still need the roles of each step: PLM Engineer,
+PLM Approver and PLM Manager.
 
 - Only a PLM Administrator or a System Manager can turn practice mode on. It is off by default.
 - It works only if every record in the change is sample data. With one part, BOM or document of your own in it,

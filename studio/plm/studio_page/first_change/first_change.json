@@ -825,7 +825,7 @@
            "slotName": "actions"
           }
          },
-         "visibilityCondition": "guide.data?.loaded && guide.data?.can_set_up && !guide.data.practice && !guide.data.finished"
+         "visibilityCondition": "guide.data?.loaded && guide.data?.can_set_up && !guide.data.practice && guide.data?.now?.key === 0"
         },
         {
          "baseStyles": {
@@ -1203,7 +1203,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2026-12-25 12:03:16.615586",
+ "modified": "2026-12-26 10:33:24.959390",
  "name": "first_change",
  "page_name": "plm-first-change",
  "page_title": "First change",
