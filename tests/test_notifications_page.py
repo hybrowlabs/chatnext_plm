@@ -93,6 +93,10 @@ class TestRecordRoute(unittest.TestCase):
         self.check("PLM Administrator", "/plm/sync", "PLM Sync Log", None)
         self.check("PLM Engineer", None, "PLM Sync Log", None)  # the mail links each record
 
+    def test_a_message_about_several_due_changes_opens_the_schedule(self):
+        self.check("PLM Manager", "/plm/schedule", "PLM ECO", None)
+        self.check("PLM Administrator", None, "PLM ECO", None)  # the schedule is for managers
+
     def test_a_supplier_is_only_sent_to_their_own_page(self):
         self.check("PLM Supplier", "/plm/supplier", "PLM Supplier Share", "S")
         for doctype in ("PLM ECO", "PLM Item Revision", "PLM Document"):
