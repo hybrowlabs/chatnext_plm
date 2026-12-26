@@ -201,7 +201,8 @@ def _plan_obsolete(rev, item):
                                         "name": ["!=", rev.name]})
     found = _bin_qty(item.name)
     return plan.plan_item_obsolete(item, bool(newer), _open_work_orders(item_code=item.name),
-                                   found["actual_qty"], open_qty=found)
+                                   found["actual_qty"], open_qty=found,
+                                   used_by=_listed(parent_boms.with_component(item.name)))
 
 
 def can_obsolete(name):

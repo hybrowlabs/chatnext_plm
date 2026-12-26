@@ -56,6 +56,34 @@ class TestDisableIdleItems(FrappeTest):
         self.assertTrue(self.part["sync_error"].startswith("10 unit(s) on order from suppliers."))
         self.assertEqual(self.item["disabled"], 0)
 
+    def test_an_active_bom_that_lists_the_item_keeps_it_enabled_and_is_named(self):
+        bom = {"name": "ERP-TOP", "item": "TOP", "docstatus": 1, "is_active": 1}
+        line = {"parent": "ERP-TOP", "parenttype": "BOM", "item_code": "P", "docstatus": 1}
+        top = {"name": "TOP", "disabled": 0}
+        self.frappe.tables.update({"BOM": [bom], "BOM Item": [line, dict(line)]})
+        self.frappe.tables["Item"].append(top)
+        self.assertEqual(self.ran(), [])
+        error, = self.service.obsolete_item_revision("P-A")["errors"]
+        self.assertTrue(error.startswith("These BOMs use it: ERP-TOP. Release new BOMs"), error)
+        self.assertEqual((self.part["sync_error"], self.item["disabled"]), (error, 0))
+        for row, change in ((bom, {"is_active": 0}), (bom, {"docstatus": 2}), (line, {"item_code": "Q"}),
+                            (top, {"disabled": 1})):
+            before = dict(row)
+            row.update(change)
+            self.frappe.tables["BOM Item"] = [line]
+            with self.subTest(change):
+                self.assertEqual(len(self.ran()), 1)
+            row.update(before)
+        self.assertEqual(self.ran(), [])
+
+    def test_a_part_that_was_replaced_since_is_not_held_by_a_bom(self):
+        self.frappe.tables.update({
+            "BOM": [{"name": "ERP-TOP", "item": "TOP", "docstatus": 1, "is_active": 1}],
+            "BOM Item": [{"parent": "ERP-TOP", "parenttype": "BOM", "item_code": "P", "docstatus": 1}]})
+        self.frappe.tables["Item"].append({"name": "TOP", "disabled": 0})
+        self.frappe.tables[REVISION].append({"name": "P-B", "part_number": "P", "state": "Released"})
+        self.assertEqual(len(self.ran()), 1)
+
     def test_a_part_from_before_the_upgrade_is_run_once_to_stop_its_reordering(self):
         self.stock, self.item["plm_lifecycle_state"] = 5, "Released"
         self.assertEqual(len(self.ran()), 1)
