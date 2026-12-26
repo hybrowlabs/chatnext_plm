@@ -92,11 +92,17 @@ class TestSetupApi(SetupTest):
         self.assertEqual(self.written, [])
 
     def test_the_home_page_offers_it_until_it_is_closed(self):
-        self.assertEqual(self.api.get_open_setup(), {"steps_left": 2})
-        self.api.close_setup()
-        self.assertIsNone(self.api.get_open_setup())
+        def shown():
+            found = self.api.get_open_setup()
+            return found and (found["open"], found["steps_left"], bool(found["checklist"]))
+
+        self.assertEqual(shown(), (True, 2, True))
+        self.api.close_setup()  # finished: the list of first things goes on
+        self.assertEqual(shown(), (False, 2, True))
+        self.api.close_setup(dismiss="1")
+        self.assertIsNone(shown())
         self.write(SETTINGS, "setup_closed", 0)  # what clearing the field in PLM Settings does
-        self.assertEqual(self.api.get_open_setup(), {"steps_left": 2})
+        self.assertEqual(shown(), (True, 2, False))
 
     def test_a_manager_on_the_admin_page_is_not_offered_it(self):
         self.frappe.roles = ["PLM Manager"]
@@ -104,6 +110,61 @@ class TestSetupApi(SetupTest):
         self.frappe.roles = ["PLM Engineer"]
         with self.assertRaises(self.frappe.PermissionError):
             self.api.get_open_setup()
+
+
+class TestChecklist(SetupTest):
+    def setUp(self):
+        super().setUp()
+        self.write(SETTINGS, "setup_closed", 1)
+        self.checks = [check("worker")]
+        self.frappe.tables["Has Role"] = []
+
+    def rows(self):
+        found = self.api.get_open_setup()
+        return found and {row["name"]: row for row in found["checklist"]}
+
+    def done(self):
+        return [key for key, row in self.rows().items() if row["done"]]
+
+    def hold(self, role, user):
+        self.frappe.tables["Has Role"].append({"role": role, "parent": user, "parenttype": "User"})
+        self.frappe.tables.setdefault("User", []).append({"name": user, "enabled": 1})
+
+    def test_each_item_is_done_by_its_records(self):
+        tables = self.frappe.tables
+        self.assertEqual(self.done(), ["ready"])
+        tables[ECO_TYPE] = [{"name": "Design Change"}]
+        tables["PLM ECO Type Role"] = [
+            {"parent": "Design Change", "parenttype": ECO_TYPE, "role": "PLM Manager"}]
+        self.assertEqual(self.done(), ["ready", "chosen"])
+        tables["PLM Item Revision"] = [{"name": "P-A", "sync_status": "Synced", "adopted": 1}]
+        self.assertEqual(self.done(), ["ready", "chosen", "parts"])
+        self.hold("PLM Engineer", "one@example.com")
+        self.hold("PLM Manager", "one@example.com")
+        self.assertNotIn("team", self.done())  # nobody releases their own work
+        self.hold("PLM Manager", "two@example.com")
+        self.assertIn("team", self.done())
+        tables["PLM ECO"] = [{"name": "ECO-1", "state": "Approved"}]
+        self.assertNotIn("released", self.done())
+        tables["PLM ECO"][0]["state"] = "Released"
+        self.assertEqual(self.done(), ["ready", "chosen", "parts", "team", "released"])
+        tables["PLM Item Revision"].append({"name": "P-B", "sync_status": "Synced", "adopted": 0})
+        self.api.readiness.get_readiness = lambda: self.fail("the slow site check ran for nothing")
+        self.assertIsNone(self.api.get_open_setup())
+
+    def test_a_failed_site_check_leaves_the_site_open(self):
+        self.checks = [check("worker", "fail")]
+        self.assertFalse(self.rows()["ready"]["done"])
+
+    def test_without_release_sync_there_is_no_sync_item(self):
+        self.assertIn("synced", self.rows())
+        self.write(SETTINGS, "enable_release_sync", 0)
+        self.assertNotIn("synced", self.rows())
+
+    def test_an_item_links_only_to_what_the_caller_may_read(self):
+        self.assertTrue(all(row["route"] for row in self.rows().values()))
+        self.frappe.denied = {("User", "read")}
+        self.assertEqual([key for key, row in self.rows().items() if not row["route"]], ["team"])
 
 
 class TestUsedSites(SetupTest):
@@ -117,7 +178,7 @@ class TestUsedSites(SetupTest):
                 self.written.clear()
                 self.frappe.tables = {doctype: [{"name": "X"}]}
                 patch.execute()
-                self.assertEqual(self.written, [("setup_closed", 1)])
+                self.assertEqual(self.written, [("setup_closed", 1), ("checklist_closed", 1)])
 
 
 class TestNextPartNumber(SetupTest):

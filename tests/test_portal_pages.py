@@ -181,13 +181,19 @@ class TestActingOnThePage(unittest.TestCase):
 
 class TestAdminHome(unittest.TestCase):
     def test_failed_syncs_are_a_table_with_a_retry_on_each_row(self):
-        table, = named(page_of("admin"), "List")
+        _, table = named(page_of("admin"), "List")  # the first is the checklist
         header, rows = table["children"]
         self.assertEqual([t["componentProps"]["text"] for t in named({"blocks": [header]}, "TextBlock")],
                          ["Record", "What went wrong", "Last tried", "Action"])
         retry, = named({"blocks": [rows]}, "Button")
         self.assertEqual(retry["componentProps"]["label"], "Retry")
         self.assertIn("admin.retry_sync", retry["componentEvents"]["click"]["script"])
+
+    def test_the_checklist_links_what_is_left_to_do(self):
+        checklist, _ = named(page_of("admin"), "List")
+        opens, = named({"blocks": [checklist["children"][1]]}, "Button")
+        self.assertEqual(opens["visibilityCondition"], "item.route && !item.done")
+        self.assertEqual(opens["componentEvents"]["click"]["script"], "window.location.assign(item.route)")
 
 
 class TestSupplierHome(unittest.TestCase):

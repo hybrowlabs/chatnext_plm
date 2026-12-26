@@ -5,7 +5,7 @@
 
 Its place and whether it is closed are in PLM Settings, so every administrator sees the same.
 A System Manager can only read PLM Settings, so these methods check the role and then write
-the two fields directly.
+its setup fields directly.
 """
 
 import frappe
@@ -40,14 +40,45 @@ def get_setup():
 
 @frappe.whitelist()
 def get_open_setup():
-    """What the administrator's page says about the setup, or None when it is closed or not for this user.
+    """What the administrator's page says about the setup, or None when there is nothing to say to this user.
+
+    open: whether to lead to the guided setup. checklist: the first things to do, None once they are
+    done or dismissed. The setup can be finished while the checklist goes on.
 
     Not part of admin.get_health: the site check can take seconds, and the failed syncs need not wait for it.
     """
     require_roles("PLM Administrator", "System Manager")
-    if not may_set_up() or frappe.db.get_single_value(SETTINGS, "setup_closed"):
+    if not may_set_up():
         return None
-    return {"steps_left": sum(not step["done"] for step in _state()["steps"])}
+    is_open = not frappe.db.get_single_value(SETTINGS, "setup_closed")
+    found = {} if frappe.db.get_single_value(SETTINGS, "checklist_closed") else _first_things()
+    if setup_steps.checklist_done(found):
+        found = {}
+    if not is_open and not found:
+        return None
+    steps = _state()["steps"]
+    if found:
+        found[setup_steps.READY] = next(step["done"] for step in steps if step["key"] == setup_steps.SITE)
+    return {"open": is_open, "steps_left": sum(not step["done"] for step in steps),
+            "checklist": setup_steps.checklist(found, frappe.has_permission) if found else None}
+
+
+def _first_things():
+    """{key: done} for the checklist without the site check, from the records on the site."""
+    def exists(doctype, **filters):
+        return bool(frappe.get_all(doctype, filters=filters, limit=1))
+
+    found = {
+        setup_steps.CHOSEN: exists(profiles.ECO_TYPE),
+        setup_steps.PARTS: exists("PLM Item Revision"),
+        setup_steps.TEAM: readiness.people_ready(),
+        setup_steps.RELEASED: exists("PLM ECO", state="Released"),
+    }
+    # Adopting an item marks it as synced too, but nothing was released to ERPNext then.
+    synced = exists("PLM Item Revision", sync_status="Synced", adopted=0)
+    if synced or frappe.db.get_single_value(SETTINGS, "enable_release_sync") != 0:
+        found[setup_steps.SYNCED] = synced
+    return found
 
 
 @frappe.whitelist()
@@ -69,7 +100,10 @@ def save_step(step):
 
 
 @frappe.whitelist(methods=["POST"])
-def close_setup():
-    """Finish or dismiss the setup for everyone. PLM Settings can show it again."""
+def close_setup(dismiss=0):
+    """Finish the setup for everyone, or dismiss it with its checklist. PLM Settings can show both again."""
     require_setup_role()
+    dismiss = int(dismiss)
     frappe.db.set_single_value(SETTINGS, "setup_closed", 1)
+    if dismiss:
+        frappe.db.set_single_value(SETTINGS, "checklist_closed", 1)
