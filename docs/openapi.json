@@ -2885,6 +2885,78 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.cad.api.connector.commit_checkin": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.commit_checkin",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "manifest_json": {},
+         "request_id": {}
+        },
+        "required": [
+         "request_id",
+         "manifest_json"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Queue one check-in of uploaded files. Sending the same request again returns the first one.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.get_checkin": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.get_checkin",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "name": {}
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "get_checkin",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.cad.api.connector.get_session": {
    "post": {
     "operationId": "chatnext_plm.cad.api.connector.get_session",
@@ -2948,6 +3020,41 @@
      }
     },
     "summary": "The state of each local file in PLM. Without rows when `stamp` still matches.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.plan_checkin": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.plan_checkin",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "manifest_json": {}
+        },
+        "required": [
+         "manifest_json"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What a check-in would do with each file, and what stands in its way. Writes nothing.",
     "tags": [
      "cad.api.connector"
     ]
