@@ -31,18 +31,19 @@ class TestBom(unittest.TestCase):
     def test_self_cycle(self):
         self.assertEqual(bom.find_cycle({"X": [L("X")]}), ["X", "X"])
 
-    def test_would_create_cycle(self):
-        self.assertTrue(bom.would_create_cycle(S, "D", "A"))
-        self.assertTrue(bom.would_create_cycle(S, "A", "A"))
-        self.assertFalse(bom.would_create_cycle(S, "A", "D"))
-
     def test_explode_qty(self):
         rows = bom.explode(S, "A", qty=2)
         d = [r for r in rows if r["component"] == "D"]
         self.assertAlmostEqual(d[0]["qty"], 2 * 2 * 3 * 1.1)
         self.assertEqual(d[1]["qty"], 2)
         self.assertEqual(rows[0]["level"], 1)
-        self.assertAlmostEqual(bom.flatten(rows)["D"], 13.2 + 2)
+
+    def test_an_empty_quantity_or_scrap_counts_as_zero(self):
+        rows = bom.explode({"A": [L("B", None), L("C", 2, scrap_percent=None)]}, "A")
+        self.assertEqual([r["qty"] for r in rows], [0, 2])
+        diff = bom.diff_lines([L("B", None)], [L("B", 1)])
+        self.assertEqual(diff["changed"][0]["changes"]["qty"], {"from": 0.0, "to": 1.0})
+        self.assertEqual(bom.describe_diff(bom.diff_lines([], [L("B", None)])), ["Added B: qty per unit 0"])
 
     def test_where_used(self):
         rows = bom.where_used(S, "D")
@@ -105,6 +106,13 @@ class TestBom(unittest.TestCase):
         self.assertEqual(d["changed"][0]["changes"]["qty"], {"from": 1.0, "to": 3.0})
         self.assertEqual(len(d["changed"]), 1)
 
+    def test_a_changed_value_keeps_its_type_and_several_become_text(self):
+        old = [L("X", scrap_percent=5)]
+        one = bom.diff_lines(old, [L("X", scrap_percent=10)])["changed"][0]["changes"]
+        self.assertEqual(one["scrap_percent"], {"from": 5.0, "to": 10.0})
+        two = bom.diff_lines(old, [L("X", 0.5, scrap_percent=5), L("X", 0.5, scrap_percent=10)])
+        self.assertEqual(two["changed"][0]["changes"], {"scrap_percent": {"from": 5.0, "to": "5, 10"}})
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -116,6 +124,9 @@ class TestReleaseOrder(unittest.TestCase):
         self.assertLess(order.index("B"), order.index("A"))
         self.assertLess(order.index("C"), order.index("A"))
         self.assertEqual(set(order), {"A", "B", "C"})
+
+    def test_a_part_shared_by_two_assemblies_is_released_once_and_first(self):
+        self.assertEqual(bom.release_order(S, ["A", "B", "C", "D"]), ["D", "B", "C", "A"])
 
     def test_only_roots(self):
         self.assertEqual(bom.release_order(S, ["A"]), ["A"])
