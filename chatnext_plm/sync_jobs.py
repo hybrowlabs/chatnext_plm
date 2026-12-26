@@ -194,6 +194,23 @@ def retire_idle_boms():
 			run_one("PLM BOM", bom.name)
 
 
+def disable_idle_items():
+	"""Daily: disable the Items of Obsolete parts that had stock or open Work Orders until now.
+
+	Stock outlasts the hourly retries. Those take a record first, and end with a message about it,
+	so a run here that fails sends none.
+	"""
+	if _sync_is_off():
+		return
+	from chatnext_plm.integration import service
+
+	for name in frappe.get_all("PLM Item Revision", pluck="name", filters={
+			"state": "Obsolete", "sync_status": sync_queue.FAILED,
+			"sync_attempts": [">=", sync_queue.MAX_ATTEMPTS], "erpnext_item": ["is", "set"]}):
+		if service.can_obsolete(name):
+			run_one("PLM Item Revision", name, spent=[])
+
+
 def _successor_missing(item_revision):
 	"""Whether the part has a Released BOM that did not reach ERPNext yet."""
 	part = frappe.db.get_value("PLM Item Revision", item_revision, "part_number")
