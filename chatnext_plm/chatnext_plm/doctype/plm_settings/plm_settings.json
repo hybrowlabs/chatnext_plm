@@ -18,7 +18,10 @@
   "cad_max_file_mb",
   "section_setup",
   "setup_closed",
-  "setup_step"
+  "checklist_closed",
+  "setup_step",
+  "section_practice",
+  "practice_mode"
  ],
  "fields": [
   {
@@ -50,7 +53,7 @@
    "fieldtype": "Int",
    "label": "Approval Reminder After (days)",
    "default": "3",
-   "description": "ECOs In Approval longer than this remind pending approvers. 0 disables."
+   "description": "A change order In Approval, a change request, a stock question, or a part or BOM In Review that waits longer than this triggers a daily reminder. 0 disables."
   },
   {
    "fieldname": "notify_manager_on_stale",
@@ -97,12 +100,31 @@
    "description": "Clear this to show the setup on the PLM Administrator's page again."
   },
   {
+   "fieldname": "checklist_closed",
+   "fieldtype": "Check",
+   "label": "Getting Started List Dismissed",
+   "default": "0",
+   "description": "Clear this to show the list again. It also goes away by itself when everything on it is done."
+  },
+  {
    "fieldname": "setup_step",
    "fieldtype": "Data",
    "label": "Setup Step",
    "hidden": 1,
    "read_only": 1,
    "no_copy": 1
+   },
+   {
+   "fieldname": "section_practice",
+   "fieldtype": "Section Break",
+   "label": "Practice"
+  },
+  {
+   "fieldname": "practice_mode",
+   "fieldtype": "Check",
+   "label": "Practice Mode",
+   "default": "0",
+   "description": "Lets one person approve their own change to try the whole journey. It works only when every record in the change is sample data."
   }
  ],
  "permissions": [

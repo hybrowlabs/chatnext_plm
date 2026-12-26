@@ -99,6 +99,12 @@ class TestApplyProfile(FrappeTest):
             self.apply("small_team", empty)
         self.assertEqual(len(self.saves), 1)
 
+    def test_the_series_can_be_saved_without_a_profile(self):
+        self.assertEqual(self.apply(part_number_series="ACME-.####"), {"created": [], "kept": []})
+        self.assertEqual((self.types, len(self.saves)), ([], 1))
+        with self.assertRaises(self.frappe.ValidationError):
+            self.apply()
+
     def test_only_an_administrator_may_apply_one(self):
         for role in ("PLM Manager", "PLM Engineer", "PLM Approver"):
             self.frappe.roles = [role]

@@ -88,5 +88,6 @@ class TestAuthorship(FrappeTest):
         from chatnext_plm import hooks
 
         for doctype in ("PLM ECR", "PLM Item Revision"):
-            self.assertEqual(hooks.doc_events[doctype]["before_validate"],
-                             "chatnext_plm.chatnext_plm.authorship.refuse_own_approval")
+            events = hooks.doc_events[doctype]["before_validate"]
+            self.assertIn("chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
+                          [events] if isinstance(events, str) else events)

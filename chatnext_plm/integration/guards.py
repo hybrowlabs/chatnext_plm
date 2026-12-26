@@ -1,7 +1,9 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 
-"""doc_events handlers on ERPNext Item, BOM and Work Order (docs/03 section 6)."""
+"""doc_events handlers on ERPNext Item, BOM, Work Order and buying documents (docs/03 section 6)."""
+
+from html import escape
 
 import frappe
 from frappe import _
@@ -35,6 +37,8 @@ def version_before_insert(doc, method=None):
 
 
 def item_on_trash(doc, method=None):
+    if frappe.flags.get(SYNC_FLAG):
+        return  # sample data is being removed (chatnext_plm.samples)
     if doc.get("name") and doc.get("name") == frappe.flags.get(MERGE_FLAG):
         return  # a merge deletes the Item after its links have moved
     errors = plan.guard_item_delete(bool(doc.get("plm_item_revision")))
@@ -53,23 +57,35 @@ def item_before_rename(doc, method=None, old=None, new=None, merge=False):
 
 
 def work_order_warning(doc, method=None):
-    """Warn, never block, when the selected BOM belongs to a superseded PLM revision."""
-    bom_no = doc.get("bom_no")
+    """Warn, never block, when a Work Order uses a superseded BOM or makes an obsolete part."""
+    if _superseded_bom_warning(doc.get("bom_no")):
+        return
+    item = doc.get("production_item")
+    if item and frappe.db.get_value("Item", item, "plm_lifecycle_state") == "Obsolete":
+        frappe.msgprint(_("{0} is obsolete in PLM. Make it only if you still need it.").format(escape(item)),
+                        title=_("Obsolete part"), indicator="orange")
+
+
+def _superseded_bom_warning(bom_no):
+    """Say what replaced this BOM; answers whether there was something to say."""
     plm_bom = bom_no and frappe.db.get_value("BOM", bom_no, "plm_bom")
     if not plm_bom:
-        return
+        return False
     bom = frappe.db.get_value("PLM BOM", plm_bom, ["state", "item_revision", "bom_type", "plant"], as_dict=True)
     if not bom:
-        return
+        return False
     revision = frappe.db.get_value("PLM Item Revision", bom.item_revision,
                                    ["state", "part_number"], as_dict=True)
     if not revision or "Obsolete" not in (bom.state, revision.state):
-        return
+        return False
     newer = frappe.db.get_value(
         "PLM Item Revision", {"part_number": revision.part_number, "state": "Released"}, "name")
     if not newer:
-        return
-    message = _("{0} is superseded: revision {1} is now released.").format(bom_no, newer)
+        return False
+    if newer == bom.item_revision:
+        message = _("{0} is retired in PLM, but revision {1} is still released.").format(bom_no, newer)
+    else:
+        message = _("{0} is superseded: revision {1} is now released.").format(bom_no, newer)
     candidates = frappe.get_all(
         "PLM BOM", filters={"item_revision": newer, "state": "Released"},
         fields=["bom_type", "plant", "erpnext_bom"])
@@ -78,6 +94,21 @@ def work_order_warning(doc, method=None):
     if erp_bom:
         message += " " + _("Its BOM is {0}.").format(erp_bom)
     frappe.msgprint(message, title=_("Superseded BOM"), indicator="orange")
+    return True
+
+
+def buying_warning(doc, method=None):
+    """Warn, never block, when a part that is Obsolete in PLM is ordered again (docs/03 section 6)."""
+    if doc.doctype == "Material Request" and doc.get("material_request_type") not in ("Purchase", "Subcontracting"):
+        return
+    # A subcontracting order names the finished part in fg_item; its item_code is the service.
+    codes = {row.get(field) for row in doc.get("items") or [] for field in ("item_code", "fg_item")} - {None, ""}
+    obsolete = codes and frappe.get_all(
+        "Item", filters={"name": ["in", sorted(codes)], "plm_lifecycle_state": "Obsolete"},
+        pluck="name", order_by="name")
+    if obsolete:
+        frappe.msgprint(_("These parts are obsolete in PLM: {0}. Order them only if you still need them.").format(
+            escape(", ".join(obsolete))), title=_("Obsolete parts"), indicator="orange")
 
 
 def _is_other_type(erp_bom):
@@ -89,6 +120,43 @@ def _is_other_type(erp_bom):
 def _plm_takes_default(plm_bom):
     bom = frappe.db.get_value("PLM BOM", plm_bom, ["bom_type", "plant"], as_dict=True)
     return takes_default(bom or {})
+
+
+def bom_forget_other_item(doc, method=None):
+    """A copy made in ERPNext keeps its PLM BOM, unless it is for another Item, like a variant."""
+    plm_bom = doc.get("plm_bom")
+    if plm_bom and doc.is_new() and doc.get("item") != _item_of(plm_bom):
+        doc.plm_bom = doc.plm_revision_label = None
+
+
+def _item_of(plm_bom):
+    revision = frappe.db.get_value("PLM BOM", plm_bom, "item_revision")
+    return revision and frappe.db.get_value("PLM Item Revision", revision, "erpnext_item")
+
+
+def bom_take_over(doc, method=None):
+    """A submitted copy of the ERPNext BOM of a Released PLM BOM becomes its BOM.
+
+    Operations can only be added that way, because ERPNext locks a submitted BOM. A copy that is
+    not the default is an alternative, so it does not take over from a BOM that is still there.
+    The sync then compares it with PLM and, if they are the same, moves the BOMs above to it.
+    """
+    name = doc.get("plm_bom")
+    if not name or frappe.flags.get(SYNC_FLAG):
+        return
+    bom = frappe.db.get_value("PLM BOM", name, ["state", "erpnext_bom"], as_dict=True)
+    if not bom or bom.state != "Released" or not bom.erpnext_bom or bom.erpnext_bom == doc.name:
+        return
+    if (frappe.db.get_value("BOM", bom.erpnext_bom, "docstatus") == 1
+            and not frappe.db.get_value("BOM", doc.name, "is_default")):
+        return
+    from chatnext_plm.integration import service
+    from chatnext_plm.integration.triggers import queue_release_sync
+
+    if not service._open_work_orders(bom_no=bom.erpnext_bom):
+        frappe.db.set_value("BOM", bom.erpnext_bom, "is_active", 0)
+    frappe.db.set_value("PLM BOM", name, "erpnext_bom", doc.name, update_modified=False)
+    queue_release_sync(boms=[name])
 
 
 def bom_refuse_default(doc, method=None):
@@ -115,6 +183,8 @@ def bom_on_cancel(doc, method=None):
     effect = plan.bom_cancel_effect(doc.get("plm_bom"))
     if not effect or frappe.flags.get(SYNC_FLAG):
         return
+    if frappe.db.get_value("PLM BOM", effect["plm_bom"], "erpnext_bom") != doc.name:
+        return  # another version is in use
     # Attempts are marked used up so the hourly job leaves this to a manual retry.
     frappe.db.set_value("PLM BOM", effect["plm_bom"],
                         {"sync_status": effect["sync_status"], "sync_error": effect["sync_error"],
@@ -126,8 +196,6 @@ def bom_on_cancel(doc, method=None):
 
 def _notify_owner(plm_bom, message):
     owner = frappe.db.get_value("PLM BOM", plm_bom, "owner")
-    if not owner or owner in ("Administrator", "Guest"):
-        return
     from chatnext_plm.chatnext_plm import notifications
 
     # A missing mail setup must not block, or interrupt, the cancellation in ERPNext.

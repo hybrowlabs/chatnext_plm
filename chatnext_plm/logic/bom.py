@@ -5,7 +5,8 @@
 
 A BOM structure is a mapping parent -> list of line dicts. A line dict has
 at least component and qty (default 1) and optionally scrap_percent
-and is_phantom. Nothing here imports frappe, so it is unit-testable
+is_phantom and component_type. A line that names an ERPNext Item ends there:
+a revision may have the same name, and its BOM is not the Item's. Nothing here imports frappe, so it is unit-testable
 without a site.
 """
 
@@ -18,6 +19,21 @@ class BOMCycleError(ValueError):
         super().__init__("BOM cycle: " + " -> ".join(self.path))
 
 
+def is_item(line):
+    """Whether the line names an ERPNext Item, not a part revision."""
+    return line.get("component_type") == "Item"
+
+
+def label(line):
+    """The name of the component, which tells an Item from a revision of the same name."""
+    return line.get("component") + " (Item)" if is_item(line) else line.get("component")
+
+
+def _sub_assemblies(structure, node):
+    """The lines of ``node`` that can lead to another BOM."""
+    return [line for line in structure.get(node, ()) if not is_item(line)]
+
+
 def find_cycle(structure, root=None):
     """Return the first cycle as a list of nodes (first == last), else None.
 
@@ -27,7 +43,7 @@ def find_cycle(structure, root=None):
     colour = defaultdict(int)
 
     def visit(start):
-        stack = [(start, iter(structure.get(start, ())))]
+        stack = [(start, iter(_sub_assemblies(structure, start)))]
         path = [start]
         colour[start] = GREY
         while stack:
@@ -39,7 +55,7 @@ def find_cycle(structure, root=None):
                 if colour[child] == WHITE:
                     colour[child] = GREY
                     path.append(child)
-                    stack.append((child, iter(structure.get(child, ()))))
+                    stack.append((child, iter(_sub_assemblies(structure, child))))
                     break
             else:
                 colour[node] = BLACK
@@ -56,22 +72,6 @@ def find_cycle(structure, root=None):
     return None
 
 
-def would_create_cycle(structure, parent, component):
-    """True if adding parent -> component closes a loop."""
-    if parent == component:
-        return True
-    seen, todo = set(), [component]
-    while todo:
-        node = todo.pop()
-        if node == parent:
-            return True
-        if node in seen:
-            continue
-        seen.add(node)
-        todo.extend(l["component"] for l in structure.get(node, ()))
-    return False
-
-
 def per_unit(lines, quantity):
     """Lines of a BOM that makes ``quantity`` units, restated for one unit (0 or unset is 1)."""
     made = float(quantity or 1)
@@ -85,13 +85,14 @@ def levels_within(structure, root, limit):
     """How many whole levels explode can list in ``limit`` rows, at least one; None if all fit."""
     paths, rows = {root: 1}, 0
     for level in range(1, MAX_DEPTH + 1):
-        below = defaultdict(int)
+        below, listed = defaultdict(int), 0
         for node, count in paths.items():
-            for line in structure.get(node, ()):
+            listed += count * len(structure.get(node, ()))
+            for line in _sub_assemblies(structure, node):
                 below[line["component"]] += count
-        if not below:
+        if not listed:
             return None
-        rows += sum(below.values())
+        rows += listed
         if rows > limit and level > 1:
             return level - 1
         if rows > limit and any(structure.get(component) for component in below):
@@ -113,29 +114,18 @@ def explode(structure, root, qty=1.0, max_depth=MAX_DEPTH, levels=None):
             raise ValueError("BOM deeper than %d levels" % max_depth)
         for line in lines:
             child = line["component"]
-            if child in trail:
+            if child in trail and not is_item(line):
                 raise BOMCycleError(trail + [child])
             q = mult * float(line.get("qty", 1) or 0)
             q *= 1 + float(line.get("scrap_percent", 0) or 0) / 100.0
             rows.append({"component": child, "level": level, "qty": q,
                          "parent": node, "is_phantom": bool(line.get("is_phantom")),
                          "component_type": line.get("component_type"), "uom": line.get("uom")})
-            if level != levels:
+            if level != levels and not is_item(line):
                 walk(child, q, level + 1, trail + [child])
 
     walk(root, float(qty), 1, [root])
     return rows
-
-
-def flatten(rows, skip_phantom_rows=True):
-    """Sum leaf quantities of an explosion (components with no children)."""
-    parents = {r["parent"] for r in rows}
-    totals = {}
-    for r in rows:
-        if r["component"] in parents:
-            continue
-        totals[r["component"]] = totals.get(r["component"], 0.0) + r["qty"]
-    return totals
 
 
 def _users(structure):
@@ -202,8 +192,9 @@ def diff_lines(old_lines, new_lines):
     added, removed, changed (each change lists field deltas).
     The lines of a repeated component are compared as one: quantities are
     summed, and each other field lists the distinct values of those lines.
+    Where one list has an Item and a revision of the same name, the Item goes by its label.
     """
-    a, b = _by_component(old_lines), _by_component(new_lines)
+    a, b = _by_component(old_lines, new_lines)
     added = [b[c] for c in sorted(b) if c not in a]
     removed = [a[c] for c in sorted(a) if c not in b]
     changed = []
@@ -215,20 +206,28 @@ def diff_lines(old_lines, new_lines):
     return {"added": added, "removed": removed, "changed": changed}
 
 
-COMPARED_FIELDS = ("uom", "scrap_percent", "reference_designator", "is_phantom", "find_number",
+COMPARED_FIELDS = ("component_type", "uom", "scrap_percent", "reference_designator", "is_phantom", "find_number",
                    "effective_from", "effective_to", "serial_from", "serial_to", "condition_expr")
 
 
-def _by_component(lines):
-    grouped = defaultdict(list)
-    for line in lines:
-        grouped[line["component"]].append(line)
-    return {component: _as_one_line(found) for component, found in grouped.items()}
+def _by_component(*lists):
+    """For each list, {component: its lines as one}."""
+    shared = set()
+    for lines in lists:
+        shared |= ({l["component"] for l in lines if is_item(l)}
+                   & {l["component"] for l in lines if not is_item(l)})
+    found = []
+    for lines in lists:
+        grouped = defaultdict(list)
+        for line in lines:
+            grouped[label(line) if line["component"] in shared else line["component"]].append(line)
+        found.append({component: _as_one_line(component, same) for component, same in grouped.items()})
+    return found
 
 
-def _as_one_line(lines):
+def _as_one_line(component, lines):
     # rounded after adding up, so float error does not show as a difference
-    merged = dict(lines[0], qty=round(sum(float(l.get("qty") or 0) for l in lines), 9))
+    merged = dict(lines[0], component=component, qty=round(sum(float(l.get("qty") or 0) for l in lines), 9))
     for field in COMPARED_FIELDS:
         merged[field] = _combined(field, lines)
     return merged
@@ -257,7 +256,7 @@ def _as_text(value):
 
 def comparison_rows(old_lines, new_lines):
     """One row per component of either list: quantity before, after and what happened."""
-    a, b = _by_component(old_lines), _by_component(new_lines)
+    a, b = _by_component(old_lines, new_lines)
     changed = {c["component"]: c["changes"] for c in diff_lines(old_lines, new_lines)["changed"]}
     rows = []
     for component in sorted(set(a) | set(b)):
@@ -279,12 +278,18 @@ def compared(old_lines, new_lines):
             else row["status"] for row in comparison_rows(old_lines, new_lines)}
 
 
+def compared_line(found, line):
+    """What ``compared`` found for a line of one of the lists."""
+    return found.get(label(line), found.get(line.get("component")))
+
+
 def cad_names(rows, part_numbers):
     """{component: the names its part may carry in a CAD file}.
 
     The code, the part number of a revision, and the title unless another part has it too.
     """
-    number = {r["component"]: part_numbers.get(r["component"], r["component"]) for r in rows}
+    number = {r["component"]: part_numbers.get(r["component"], r["component"].removesuffix(" (Item)"))
+              for r in rows}
     titled = defaultdict(set)
     for row in rows:
         titled[(row.get("title") or "").strip().lower()].add(number[row["component"]])
@@ -313,7 +318,7 @@ def release_order(structure, roots):
         if state.get(node) == 1:
             raise BOMCycleError(trail + [node])
         state[node] = 1
-        for line in structure.get(node, ()):
+        for line in _sub_assemblies(structure, node):
             if line["component"] in wanted:
                 visit(line["component"], trail + [node])
         state[node] = 2

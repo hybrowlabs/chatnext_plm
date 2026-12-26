@@ -61,7 +61,8 @@
   "sync_error",
   "sync_attempts",
   "last_sync_attempt",
-  "adopted"
+  "adopted",
+  "is_sample"
  ],
  "fields": [
   {
@@ -351,6 +352,17 @@
    "no_copy": 1,
    "default": "0",
    "permlevel": 1
+  },
+  {
+   "fieldname": "is_sample",
+   "fieldtype": "Check",
+   "label": "Sample Data",
+   "default": "0",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "is_sample",
+   "description": "Set by Load sample data. Remove sample data deletes this record.",
+   "in_standard_filter": 1
   }
  ],
  "permissions": [
@@ -491,5 +503,5 @@
   }
  ],
  "states": [],
- "modified": "2026-12-25 03:00:00"
+ "modified": "2026-12-25 12:00:00.000000"
 }

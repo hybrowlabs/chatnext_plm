@@ -15,6 +15,7 @@ class FakeDB:
     def __init__(self):
         self.data, self.marks = {"old_bom_active": 1}, {}
         self.calls = []
+        self.exists = True
 
     def savepoint(self, name):
         self.marks[name] = copy.deepcopy(self.data)
@@ -24,7 +25,9 @@ class FakeDB:
 
     def get_value(self, *args, **kwargs):
         self.calls.append("lock" if kwargs.get("for_update") else "read")
-        return 0
+        if not self.exists:
+            return None
+        return types.SimpleNamespace(name="B1", sync_attempts=0) if kwargs.get("as_dict") else 0
 
     def commit(self):
         self.calls.append("commit")
@@ -77,11 +80,32 @@ class TestSyncRollback(unittest.TestCase):
         self.assertEqual(self.jobs.run_one("PLM BOM", "B1"), "Synced")
         self.assertEqual(self.db.data["old_bom_active"], 0)
 
+    def test_a_blocked_plan_is_a_failure_and_any_other_answer_a_success(self):
+        for answer, status, error in (
+                ({"action": "blocked", "errors": ["No unit", "No group"]}, "Failed", "No unit; No group"),
+                ({"action": "blocked"}, "Failed", "Sync blocked"),
+                ({"action": "create"}, "Synced", None), ({"action": "noop"}, "Synced", None)):
+            self.handler = lambda name: answer
+            with self.subTest(answer):
+                self.assertEqual(self.jobs.run_one("PLM BOM", "B1"), status)
+                self.assertEqual(self.db.data["sync_error"] or None, error)
+
+    def test_a_record_without_a_handler_is_left_alone(self):
+        self.assertIsNone(self.jobs.run_one("PLM Item Revision", "P-A"))
+        self.assertEqual((self.db.calls, self.db.data), ([], {"old_bom_active": 1}))
+
     def test_the_record_is_locked_in_a_new_transaction_before_anything_is_read(self):
         # A second job for the same record must wait, then see what the first one committed.
         self.handler = lambda name: self.db.calls.append("handler")
         self.jobs.run_one("PLM BOM", "B1")
         self.assertEqual(self.db.calls[:3], ["commit", "lock", "handler"])  # later reads follow
+
+    def test_a_record_deleted_while_it_waited_is_skipped(self):
+        self.db.exists = False
+        self.handler = lambda name: self.db.calls.append("handler")
+        self.assertIsNone(self.jobs.run_one("PLM BOM", "B1"))
+        self.assertEqual(self.db.calls, ["commit", "lock"])
+        self.assertNotIn("sync_log", self.db.data)
 
     def test_a_log_row_does_not_stop_anyone_deleting_the_erpnext_record_it_names(self):
         from chatnext_plm import hooks

@@ -2,9 +2,10 @@
 # License: AGPL-3.0-or-later. See LICENSE.
 """The change order controller at the edges of its rules (#835)."""
 import copy
+import types
 import unittest
 
-from tests.test_eco_release_controller import ECOControllerCase
+from tests.test_eco_release_controller import ECOControllerCase, Line
 
 
 class Edges(ECOControllerCase):
@@ -50,6 +51,48 @@ class TestDecide(Edges):
         doc.state = "Cancelled"
         self.saved(doc)
         self.assertEqual((doc.state, doc.approvals[0].decision), ("Cancelled", "Pending"))
+
+
+class TestFinishTask(Edges):
+    def change(self, state="Released", holder="me@example.com", status="Open"):
+        self.frappe.roles = ["PLM Viewer"]
+        return self.stored(state, flags=types.SimpleNamespace(ignore_permissions=False), tasks=[
+            Line(name="t1", subject="Draw", assigned_to=holder, status=status),
+            Line(name="t2", subject="Test", assigned_to=holder, status="Open")])
+
+    def test_the_holder_sets_only_that_task_to_done_in_any_state(self):
+        for state in ("Draft", "In Approval", "Approved", "Released"):
+            doc = self.change(state)
+            self.assertEqual(self.controller.finish_task("ECO-1", "t1"), "Done")
+            self.assertEqual(([t.status for t in doc.tasks], doc.state), (["Done", "Open"], state))
+            self.assertTrue(doc.flags.ignore_permissions)  # a reader may finish their own task
+
+    def test_the_task_of_another_person_needs_a_manager(self):
+        doc = self.change(holder="b@example.com")
+        self.frappe.roles = ["PLM Engineer", "PLM Approver"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.controller.finish_task("ECO-1", "t1")
+        self.assertEqual(doc.tasks[0].status, "Open")
+        self.frappe.roles = ["PLM Manager"]
+        self.assertEqual(self.controller.finish_task("ECO-1", "t1"), "Done")
+
+    def test_a_closed_or_unknown_task_is_refused(self):
+        for status, task in (("Done", "t1"), ("Cancelled", "t1"), ("Open", "gone")):
+            self.change(status=status)
+            with self.assertRaisesRegex(self.frappe.ValidationError, "no such open task"):
+                self.controller.finish_task("ECO-1", task)
+
+    def test_who_cannot_read_the_change_cannot_finish_its_task(self):
+        doc = self.change()
+
+        def refuse(ptype):
+            self.assertEqual(ptype, "read")
+            raise self.frappe.PermissionError
+
+        doc.check_permission = refuse
+        with self.assertRaises(self.frappe.PermissionError):
+            self.controller.finish_task("ECO-1", "t1")
+        self.assertEqual(doc.tasks[0].status, "Open")
 
 
 class TestReleaseOnce(Edges):

@@ -163,6 +163,12 @@ class TestOrder(unittest.TestCase):
         with self.assertRaises(BOMCycleError):
             sync.sync_order([{"name": "a", "item_revision": "A", "lines": [{"component": "A"}]}])
 
+    def test_an_item_with_the_name_of_a_revision_is_not_that_revision(self):
+        item = {"component": "A", "component_type": "Item"}
+        own = {"name": "a", "item_revision": "A", "lines": [item, {"component": "B"}]}
+        other = {"name": "b", "item_revision": "B", "lines": [item]}
+        self.assertEqual(sync.sync_order([own, other]), ["b", "a"])
+
 
 class TestStatusAndGuards(unittest.TestCase):
     def test_status_machine(self):
@@ -254,5 +260,6 @@ class TestTriggers(unittest.TestCase):
                if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
         self.assertEqual(env["chatnext_plm_on_eco_release"], ["chatnext_plm.integration.triggers.on_eco_release",
                           "chatnext_plm.chatnext_plm.notifications.tell_planners",
-                          "chatnext_plm.chatnext_plm.notifications.tell_reshare_after_eco"])
+                          "chatnext_plm.chatnext_plm.notifications.tell_reshare_after_eco",
+                          "chatnext_plm.chatnext_plm.buyers.tell_after_eco"])
         self.assertIn("on_update", env["doc_events"]["PLM BOM"])

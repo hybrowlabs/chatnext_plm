@@ -25,15 +25,17 @@ READS = {
                       "get_unlinked_documents search_draft_parts search_released_parts",
     "api.engineer": "get_bom get_bom_levels get_change get_change_options get_class_attributes get_compare "
                     "get_document get_new_part_options get_part get_workbench search_components search_parts",
+    "api.first_change": "get_guide",
     "api.invites": "get_invite_options",
     "api.manager": "card_aging_ecos get_approvers get_pending_approvals get_recent_syncs "
                    "get_release_preview get_release_sync get_request get_schedule get_stuck_ecos get_today",
     "api.planner": "card_ecos_with_open_wos get_impact get_impact_table get_old_bom_work_orders "
                    "get_planner_home get_upcoming_releases",
     "api.profiles": "get_profiles",
+    "api.samples": "get_sample_status preview_removal",
     "api.quality": "card_open_quality_ecos get_summary",
     "api.readiness": "get_readiness",
-    "api.setup": "get_next_part_number get_open_setup get_setup",
+    "api.setup": "get_data_sources get_next_part_number get_open_setup get_setup",
     "api.supplier": "download get_preview get_shared_parts supplier_users",
     "api.viewer": "search_parts",
     "chatnext_plm.doctype.plm_bom.plm_bom": "explode",

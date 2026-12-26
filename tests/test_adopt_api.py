@@ -63,7 +63,8 @@ def fake_frappe(tables):
         values = values if isinstance(values, dict) else {values: value}
         frappe.updates.append((doctype, name, values))
         for row in tables.get(doctype, []):
-            if row.get("name") == name:
+            wanted = name if isinstance(name, dict) else {"name": name}
+            if all(row.get(field) == value for field, value in wanted.items()):
                 row.update(values)
 
     def savepoint(name):
@@ -144,6 +145,41 @@ class TestAdoptApi(unittest.TestCase):
         self.assertIn(("BOM", "ERP-BOM-1", {"plm_bom": "BOM-FG-A-MBOM", "plm_revision_label": "A"}),
                       frappe.updates)
         self.assertFalse(any(frappe.flags.values()))
+
+    def test_a_phantom_line_is_a_phantom_on_both_sides(self):
+        tables = erp_tables()
+        tables["BOM Item"].append(dict(tables["BOM Item"][0], item_code="KIT", is_phantom_item=1))
+        frappe = fake_frappe(tables)
+        self.run_adopt(frappe, dry_run=0)
+        (bom,) = [d for d in frappe.inserted if d["doctype"] == "PLM BOM"]
+        self.assertEqual([line["is_phantom"] for line in bom["lines"]], [0, 1])
+        self.assertEqual([line.get("plm_is_phantom") for line in tables["BOM Item"]], [None, 1])
+
+    def test_only_a_released_revision_gets_a_release_time(self):
+        frappe = fake_frappe(erp_tables())
+        self.run_adopt(frappe, dry_run=0)
+        written = {name: values for doctype, name, values in frappe.updates if doctype == "PLM Item Revision"}
+        self.assertEqual(sorted((values["state"], "released_on" in values) for values in written.values()),
+                         [("Obsolete", False), ("Released", True)])
+
+    def test_a_bom_that_is_not_active_is_adopted_as_obsolete(self):
+        for active, state in ((1, "Released"), (0, "Obsolete")):
+            tables = erp_tables()
+            tables["BOM"][0]["is_active"] = active
+            self.run_adopt(fake_frappe(tables), dry_run=0)
+            self.assertEqual([row["state"] for row in tables["PLM BOM"]], [state])
+
+    def test_draft_boms_and_boms_of_other_groups_are_not_adopted(self):
+        tables = erp_tables()
+        bom = tables["BOM"][0]
+        tables["Item"].append({"item_code": "OTHER", "item_group": "Raw", "stock_uom": "Nos", "disabled": 0})
+        tables["BOM"][:0] = [dict(bom, name="ERP-DRAFT", docstatus=0), dict(bom, name="ERP-OTHER", item="OTHER")]
+        line = tables["BOM Item"][0]
+        tables["BOM Item"] += [dict(line, parent=name) for name in ("ERP-DRAFT", "ERP-OTHER")]
+        frappe = fake_frappe(tables)
+        result = self.run_adopt(frappe, dry_run=0, item_group="Products")
+        self.assertEqual(result["skipped_rows"], [])
+        self.assertEqual([(row["erpnext_bom"], len(row["lines"])) for row in tables["PLM BOM"]], [("ERP-BOM-1", 1)])
 
     def test_revisions_are_inserted_in_the_first_workflow_state(self):
         # Frappe rejects a new document that does not start there; the state is set afterwards.

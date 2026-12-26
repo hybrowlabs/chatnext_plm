@@ -5,7 +5,7 @@ import datetime
 import frappe
 
 from chatnext_plm.api import manager
-from chatnext_plm.api.guard import now, require_names, require_roles, today_date
+from chatnext_plm.api.guard import now, parsed, readable_refusals, require_names, require_roles, today_date
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
     plm_superseded_bom_work_orders as old_bom_report,
@@ -26,12 +26,9 @@ def _values(doctype, names, field):
     return {row["name"]: row[field] for row in rows}
 
 
-def _impact(ecos=None):
-    filters = {"state": ["in", list(persona.ECO_OPEN_STATES)]}
-    if ecos:
-        filters["name"] = ["in", ecos]
-    found = {name: i for i, name in enumerate(
-        frappe.get_list("PLM ECO", filters=filters, pluck="name"))}
+def _impact():
+    found = {name: i for i, name in enumerate(frappe.get_list(
+        "PLM ECO", filters={"state": ["in", list(persona.ECO_OPEN_STATES)]}, pluck="name"))}
     lines = frappe.get_all(
         "PLM ECO Item", filters={"parent": ["in", list(found) or [""]], "parenttype": "PLM ECO"},
         fields=["name", "parent", "item_revision_from", "disposition_of_stock"], order_by="idx")
@@ -199,7 +196,7 @@ def save_dispositions(eco, decisions):
     decisions is a list of {row, disposition}.
     """
     require_roles(*ROLES)
-    decisions = frappe.parse_json(decisions)
+    decisions = parsed(decisions)
     if not isinstance(decisions, list) or not decisions or not all(
             isinstance(d, dict) and isinstance(d.get("row"), str) for d in decisions):
         frappe.throw(frappe._("Choose a stock decision first"))
@@ -210,8 +207,9 @@ def save_dispositions(eco, decisions):
 def _decide(eco, choices):
     """Write {line: disposition} on an open ECO. Everything is checked before the first write."""
     require_names(eco, *choices)
-    for disposition in choices.values():
-        persona.validate_disposition(disposition)
+    with readable_refusals():
+        for disposition in choices.values():
+            persona.validate_disposition(disposition)
     # Locked, so the change cannot be released while the decision is written.
     state = frappe.db.get_value("PLM ECO", eco, "state", for_update=True)
     # Locked too: a plain read would miss what another planner decided while this one waited.

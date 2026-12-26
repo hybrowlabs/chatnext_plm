@@ -57,7 +57,7 @@ class TestHooks(FrappeTest):
         self.ext = self.load("extensions")
 
     def test_the_stub_fills_every_hook_the_app_reads(self):
-        self.assertEqual(len(HOOK_NAMES), 12)
+        self.assertEqual(len(HOOK_NAMES), 13)
         source = "".join(p.read_text() for p in APP.rglob("*.py"))
         for name in HOOK_NAMES:
             self.assertIn('"%s"' % name, source, name)
@@ -90,6 +90,41 @@ class TestHooks(FrappeTest):
         handlers.answers["bom_validator"] = "Too many lines"
         with self.assertRaisesRegex(self.frappe.ValidationError, "Too many lines"):
             self.ext.validate_document(doc)
+
+    def test_each_hook_runs_for_its_own_doctype(self):
+        approvals = dict(approvals=[Row(decision="Approved")])
+        for doctype in ("PLM Item Revision", "PLM Document", "PLM ECO", "PLM BOM"):
+            self.ext.validate_document(Saved(Row(state="Draft", approvals=[Row(decision="Pending")]),
+                                             doctype=doctype, name=doctype, state="Draft", **approvals))
+        self.assertEqual(calls("bom_validator"), [("PLM BOM",)])
+        self.assertEqual(calls("approval_gate"), [("PLM ECO", "me@example.com")])
+        self.ext.validate_document(Saved(None, doctype="PLM ECO", name="NEW", state="Draft", **approvals))
+        self.assertEqual(len(calls("approval_gate")), 1)
+
+    def test_the_refusal_lists_each_reason_whole(self):
+        handlers.answers["bom_validator"] = "Too many lines"
+        with self.assertRaises(self.frappe.ValidationError) as refused:
+            self.ext.validate_document(Saved(None, doctype="PLM BOM", name="B", state="Draft"))
+        self.assertEqual(str(refused.exception), "Too many lines")
+        handlers.answers["bom_validator"] = ["Too many lines", "No drawing"]
+        with self.assertRaises(self.frappe.ValidationError) as refused:
+            self.ext.validate_document(Saved(None, doctype="PLM BOM", name="B", state="Draft"))
+        self.assertEqual(str(refused.exception), "Too many lines<br>No drawing")
+
+    def test_a_first_save_is_announced_but_an_adoption_is_not(self):
+        doc = Saved(None, doctype="PLM Item Revision", name="P-A", state="Draft")
+        self.frappe.flags["plm_adopting"] = True
+        self.ext.on_update(doc)
+        self.assertEqual((calls("lifecycle"), self.frappe.enqueued), ([], []))
+        self.frappe.flags["plm_adopting"] = False
+        self.ext.on_update(doc)
+        self.assertEqual(calls("lifecycle"), [("PLM Item Revision", "P-A", None, "Draft")])
+
+    def test_a_handler_with_nothing_to_show_adds_no_block(self):
+        self.frappe.tables["PLM Item Revision"] = [{"name": "P-A"}]
+        self.frappe.get_attr = lambda path: lambda *args: None
+        self.assertEqual(self.ext.impact_sections(Row(name="ECO-1")), [])
+        self.assertEqual(self.ext.get_form_sections("PLM Item Revision", "P-A"), [])
 
     def test_approval_gates_run_when_a_decision_becomes_approved(self):
         def eco(old, new):

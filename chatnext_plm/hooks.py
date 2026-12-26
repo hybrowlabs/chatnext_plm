@@ -73,16 +73,24 @@ before_uninstall = "chatnext_plm.install.before_uninstall"
 # by the feature modules that need them; keep this file declarative.
 doc_events = {
     "Item": {
+        "before_validate": "chatnext_plm.integration.variant_items.before_validate",
+        "on_update": "chatnext_plm.integration.variant_items.on_update",
         "validate": "chatnext_plm.integration.guards.item_validate",
         "on_trash": "chatnext_plm.integration.guards.item_on_trash",
         "before_rename": "chatnext_plm.integration.guards.item_before_rename",
     },
     "BOM": {
         # Only a Manufacturing PLM BOM may be the default; ERPNext also picks one by itself.
-        "before_validate": "chatnext_plm.integration.guards.bom_refuse_default",
+        "before_validate": [
+            "chatnext_plm.integration.guards.bom_forget_other_item",
+            "chatnext_plm.integration.guards.bom_refuse_default",
+        ],
         # An update after submit ("Set as default") does not run before_validate.
         "before_update_after_submit": "chatnext_plm.integration.guards.bom_refuse_default",
-        "on_submit": "chatnext_plm.integration.guards.bom_drop_default",
+        "on_submit": [
+            "chatnext_plm.integration.guards.bom_drop_default",
+            "chatnext_plm.integration.guards.bom_take_over",
+        ],
         "on_update_after_submit": "chatnext_plm.integration.guards.bom_drop_default",
         "on_cancel": [
             "chatnext_plm.integration.guards.bom_on_cancel",
@@ -91,27 +99,38 @@ doc_events = {
     },
     "Version": {"before_insert": "chatnext_plm.integration.guards.version_before_insert"},
     "Work Order": {"before_validate": "chatnext_plm.integration.guards.work_order_warning"},
+    "Purchase Order": {"before_validate": "chatnext_plm.integration.guards.buying_warning"},
+    "Material Request": {"before_validate": "chatnext_plm.integration.guards.buying_warning"},
     "File": {
         "before_validate": "chatnext_plm.integration.version_files.before_validate",
         "on_trash": "chatnext_plm.integration.version_files.on_trash",
     },
     "User": {"before_rename": "chatnext_plm.chatnext_plm.shares.before_user_rename"},
-    "PLM ECO": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+    "PLM ECO Type": {"before_validate": "chatnext_plm.samples.protect_mark"},
+    "PLM ECO": {"before_validate": "chatnext_plm.samples.protect_mark",
+                "validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.chatnext_plm.notifications.on_eco_update",
         "chatnext_plm.extensions.on_update",
     ]},
-    "PLM Document": {"validate": "chatnext_plm.extensions.validate_document", "on_update": "chatnext_plm.extensions.on_update"},
+    "PLM Document": {"before_validate": "chatnext_plm.samples.protect_mark",
+                     "validate": "chatnext_plm.extensions.validate_document", "on_update": [
+        "chatnext_plm.extensions.on_update",
+        "chatnext_plm.chatnext_plm.notifications.on_document_update",
+    ]},
     "PLM ECR": {"before_validate": "chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
                 "on_update": "chatnext_plm.chatnext_plm.notifications.on_ecr_update"},
     "PLM Supplier Share": {"on_update": "chatnext_plm.chatnext_plm.notifications.on_share_update"},
-    "PLM Item Revision": {"before_validate": "chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
+    "PLM Item Revision": {"before_validate": ["chatnext_plm.chatnext_plm.authorship.refuse_own_approval",
+                                              "chatnext_plm.samples.protect_mark"],
                 "validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.extensions.on_update",
         "chatnext_plm.integration.triggers.on_state_change",
         "chatnext_plm.chatnext_plm.notifications.on_revision_update",
+        "chatnext_plm.chatnext_plm.buyers.on_revision_update",
         "chatnext_plm.chatnext_plm.notifications.on_review_update",
     ]},
-    "PLM BOM": {"validate": "chatnext_plm.extensions.validate_document", "on_update": [
+    "PLM BOM": {"before_validate": "chatnext_plm.samples.protect_mark",
+                "validate": "chatnext_plm.extensions.validate_document", "on_update": [
         "chatnext_plm.extensions.on_update",
         "chatnext_plm.integration.triggers.on_state_change",
         "chatnext_plm.chatnext_plm.notifications.on_bom_update",
@@ -122,6 +141,10 @@ scheduler_events = {
     "hourly": ["chatnext_plm.sync_jobs.retry_due_syncs"],
     "daily": [
         "chatnext_plm.chatnext_plm.notifications.remind_aging_approvals",
+        "chatnext_plm.chatnext_plm.notifications.remind_waiting_requests",
+        "chatnext_plm.chatnext_plm.notifications.remind_due_tasks",
+        "chatnext_plm.chatnext_plm.notifications.remind_stock_questions",
+        "chatnext_plm.chatnext_plm.notifications.remind_waiting_reviews",
         "chatnext_plm.chatnext_plm.notifications.remind_stale_checkouts",
         "chatnext_plm.chatnext_plm.notifications.remind_documents_to_release",
         "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.release_due_ecos",
@@ -130,6 +153,7 @@ scheduler_events = {
     "daily_long": [
         "chatnext_plm.sync_jobs.daily_drift_check",
         "chatnext_plm.sync_jobs.retire_idle_boms",
+        "chatnext_plm.sync_jobs.disable_idle_items",
     ],
 }
 # {doctype: dotted path}; each handler(name) performs the ERPNext sync, raises on failure.
@@ -196,4 +220,5 @@ chatnext_plm_on_eco_release = [
     "chatnext_plm.integration.triggers.on_eco_release",
     "chatnext_plm.chatnext_plm.notifications.tell_planners",
     "chatnext_plm.chatnext_plm.notifications.tell_reshare_after_eco",
+    "chatnext_plm.chatnext_plm.buyers.tell_after_eco",
 ]
