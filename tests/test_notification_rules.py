@@ -360,6 +360,59 @@ class TestShares(NotificationCase):
         self.assertEqual(self.retire(), [])
 
 
+class TestFileReady(NotificationCase):
+    def setUp(self):
+        super().setUp()
+        self.give("PLM Supplier", ME, SECOND, GONE)
+        self.frappe.tables["User"] = [dict(u) for u in self.frappe.tables["User"]]
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": n, "part_number": n[0], "revision": n[2], "state": s}
+            for n, s in (("P-A", "Released"), ("Q-B", "Released"), ("Q-A", "Obsolete"), ("R-A", "Released"))]
+        self.frappe.tables["PLM Document Link"] = [
+            {"document": "D-1", "parenttype": "PLM Item Revision", "parent": n} for n in ("P-A", "Q-B", "Q-A")]
+        self.share((SECOND, "P-A"))
+
+    def share(self, *pairs):
+        self.frappe.tables["PLM Supplier Share"] = [
+            {"name": "S-%d" % i, "user": u, "item_revision": r} for i, (u, r) in enumerate(pairs)]
+
+    def save(self, before=("Draft", 1, "/private/files/d.pdf"), after=("Released", 1, "/private/files/d.pdf")):
+        row = lambda v: Row(name="D-1", title="Lid <b>", state=v[0], external_visible=v[1], file=v[2])  # noqa: E731
+        doc = row(after)
+        doc["get_doc_before_save"] = lambda: before and row(before)
+        self.api.on_document_update(doc)
+        self.messages = list(self.mail)
+        return self.told()
+
+    def test_a_supplier_hears_once_about_all_their_parts(self):
+        self.share((SECOND, "P-A"), (SECOND, "Q-B"), (ME, "Q-B"), (GONE, "P-A"), (MANAGER, "P-A"))
+        self.assertEqual(self.save(), [[ME], [SECOND]])
+        one, two = self.messages
+        self.assertEqual(one["subject"], "New file for Q revision B: Lid <b>")
+        self.assertEqual(two["subject"], "New file for 2 of your parts: Lid <b>")
+        self.assertIn("Lid &lt;b&gt;<br>P revision A<br>Q revision B<br>", two["message"])
+        self.assertNotIn("P revision A", one["message"])
+        self.assertEqual((one["reference_name"], two["reference_name"]), ("S-2", "S-0"))
+
+    def test_ticking_visible_on_a_released_document_counts_too(self):
+        file = "/files/d.pdf"
+        self.assertEqual(self.save(before=("Released", 0, file), after=("Released", 1, file)), [[SECOND]])
+
+    def test_no_mail_when_nothing_new_can_be_downloaded(self):
+        file = "/files/d.pdf"
+        ready = ("Released", 1, file)
+        for before, after in ((ready, ready), (("Draft", 0, file), ("Released", 0, file)), (None, ("Draft", 1, file)),
+                              (ready, ("Obsolete", 1, file)), (("Draft", 1, None), ("Released", 1, None)),
+                              (("Draft", 1, "https://x/d"), ("Released", 1, "https://x/d"))):
+            with self.subTest(before=before, after=after):
+                self.assertEqual(self.save(before, after), [])
+
+    def test_no_mail_about_a_replaced_revision_or_another_part(self):
+        for revision in ("Q-A", "R-A"):
+            self.share((SECOND, revision))
+            self.assertEqual(self.save(), [])
+
+
 class TestPlanners(NotificationCase):
     def setUp(self):
         super().setUp()

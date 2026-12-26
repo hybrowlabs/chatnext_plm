@@ -517,11 +517,13 @@ When the change order is released, the person who raised the request gets a mail
 - PLM Managers, PLM Document Controllers and PLM Administrators can share a Released revision.
 - The app shares a revision with each supplier once.
 - A supplier sees the revision, and its Released documents that have **Visible to Suppliers** ticked.
+- You can share a part before its documents are released. When a document becomes available later, because you release it
+  or tick **Visible to Suppliers**, each supplier who has the part gets a mail. A confirmation they already gave stays.
 - If you change the revision or the user of a share, the confirmation is cleared.
 - To take the access away, delete the share. You find it under *Connections* on the desk form of the
   revision.
-- When a new revision of a shared part is released, the PLM Document Controllers get a mail. The supplier does not see
-  the part until you share the new revision.
+- When a new revision of a shared part is released, the PLM Document Controllers get a mail. If nobody has that role, the
+  PLM Managers get it. The supplier does not see the part until you share the new revision.
 - When a shared part becomes obsolete without a new revision, the PLM Document Controllers get a mail that names its
   suppliers. If nobody has that role, the PLM Managers get it. The suppliers get no mail from the app and no longer see
   the part, so tell them if they must stop using its files.
