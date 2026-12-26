@@ -16,7 +16,7 @@ def of_change(eco):
 	"""The approvals asked for on a change, with each approver's full name."""
 	rows = frappe.get_all(
 		"PLM ECO Approval", filters={"parent": eco, "parenttype": "PLM ECO"},
-		fields=["name", "approver_role", "user", "decision", "comment", "decided_on", "stage"], order_by="idx")
+		fields=["name", "approver_role", "user", "decision", "comment", "decided_on", "stage", "practice"], order_by="idx")
 	users = [r["user"] for r in rows if r.get("user")]
 	names = {u["name"]: u["full_name"] for u in frappe.get_all(
 		"User", filters={"name": ["in", users]}, fields=["name", "full_name"])} if users else {}

@@ -84,7 +84,7 @@ class TestRecords(FrappeTest):
                      lambda: doccontrol.search_released_parts("", anything),
                      lambda: doccontrol.search_draft_parts(anything),
                      lambda: doccontrol.get_share_preview(anything)):
-            with self.assertRaisesRegex(self.frappe.ValidationError, "Expected a record name"):
+            with self.assertRaisesRegex(self.frappe.ValidationError, "^Expected (a record name|text)$"):
                 call()
 
 

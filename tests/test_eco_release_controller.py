@@ -119,7 +119,7 @@ class TestRelease(ECOControllerCase):
     def test_an_unapproved_eco_cannot_be_released(self):
         for state in ("Draft", "In Approval", "Rejected", "Cancelled"):
             self.eco(state=state)
-            with self.assertRaises(ValueError, msg=state):
+            with self.assertRaises(self.frappe.ValidationError, msg=state):
                 self.controller.release("ECO-1")
 
     def test_one_eco_cannot_release_two_revisions_of_a_part(self):
