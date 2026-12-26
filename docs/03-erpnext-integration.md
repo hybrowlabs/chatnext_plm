@@ -88,7 +88,7 @@ All are declared in `chatnext_plm/hooks.py`.
 | `doc_events` on `File`: `before_validate`, `on_trash` | The files behind document versions cannot be changed or removed. |
 | `doc_events` on `Version`: `before_insert` | Keep private fields out of the change history. |
 | `doc_events` on `BOM`: `on_cancel` | If a PLM-managed BOM is cancelled in ERPNext, mark the PLM BOM `sync_status = Failed` with a drift note and notify the owner. It is not retried automatically; a manual retry recreates the ERPNext BOM. |
-| `doc_events` on `Work Order`: `before_validate` | Warn if the selected BOM is superseded and a newer released revision exists. |
+| `doc_events` on `Work Order`: `before_validate` | Warn if the selected BOM is superseded or retired while a revision of the part is released. Otherwise warn if the part to make is Obsolete in PLM. |
 | `doc_events` on `Purchase Order` and `Material Request`: `before_validate` | Warn if a line orders a part that is Obsolete in PLM, also as the finished part of a subcontracting order. A Material Request warns only when its type is Purchase or Subcontracting. |
 | `doc_events` on `PLM Item Revision` / `PLM BOM`: `on_update` | Queue the sync when a record becomes Released or Obsolete from its form. |
 | `chatnext_plm_on_eco_release` hook | Queue the sync for everything an ECO releases. Other apps may add their own handlers. |
