@@ -171,6 +171,58 @@ def unit_conversion(uom, item_code):
     return factor or get_uom_conv_factor(uom, item.stock_uom) or None, item.stock_uom
 
 
+def _company_values(bom, rev, item, components):
+    """The company, currency and exchange rate of the ERPNext BOM, and why it cannot be made.
+
+    The company is that of the plant, else of the part; with neither, ERPNext takes its default.
+    ERPNext replaces a BOM only by one of the same company and currency, so a BOM that other
+    BOMs still use passes its own on. It also wants one currency in a BOM and the BOMs of its lines,
+    so those decide the currency before the company does.
+    """
+    company = (bom.get("plant") and frappe.db.get_value("Warehouse", bom.plant, "company")) or rev.get("company")
+    currency, used = None, parent_boms.still_used(item, bom)
+    if used:
+        old = frappe.db.get_value("BOM", used[0], ["company", "currency"], as_dict=True)
+        company, currency = old.company, old.currency
+    lines = _component_currencies(components)
+    if len(set(lines.values()) | ({currency} if currency else set())) > 1:
+        listed = ", ".join("%s (%s)" % line for line in sorted(lines.items()))
+        if currency:
+            error = _("Other BOMs use {0} in {1}, so the new BOM needs that currency too. The default BOMs of its "
+                      "components have: {2}.").format(used[0], currency, listed)
+        else:
+            error = _("The default BOMs of the components have different currencies: {0}.").format(listed)
+        return {}, error + " " + _("ERPNext takes one currency only. Give each of these Items a default BOM in the "
+                                   "same currency there, then retry.")
+    currency = currency or next(iter(lines.values()), None)
+    if not company and not currency:
+        return {}, None
+    home = frappe.db.get_value("Company", company or frappe.defaults.get_user_default("Company"), "default_currency")
+    values = {"currency": currency or home}
+    if company:
+        values["company"] = company
+    if home and currency and currency != home:
+        from erpnext.setup.utils import get_exchange_rate
+
+        # Without a rate ERPNext makes the BOM all the same, with a cost of 0 in the company's currency.
+        values["conversion_rate"] = get_exchange_rate(currency, home, args="for_buying")
+        if not values["conversion_rate"]:
+            return {}, _("ERPNext has no exchange rate from {0} to {1}. Add a Currency Exchange there, "
+                         "then retry.").format(currency, home)
+    return values, None
+
+
+def _component_currencies(components):
+    """The currency of the default BOM of each Item that has one: ERPNext gives a line that BOM."""
+    found = {}
+    for item in sorted(set(components)):
+        default = frappe.db.get_value("Item", item, "default_bom")
+        currency = default and frappe.db.get_value("BOM", default, "currency")
+        if currency:
+            found[item] = currency
+    return found
+
+
 def sync_bom(name):
     """Create the ERPNext BOM for a Released PLM BOM and switch the default."""
     bom = frappe.get_doc(BOM, name)
@@ -195,6 +247,12 @@ def sync_bom(name):
     if result["action"] == "noop":
         return _check_bom(name, bom.erpnext_bom, _finish_bom(name, bom.erpnext_bom, result))
 
+    company, error = _company_values(bom, rev, rev.get("erpnext_item"),
+                                     [line["item_code"] for line in result["payload"]["items"]])
+    if error:
+        _set_status(BOM, name, "Failed", error)
+        return dict(result, action="blocked", errors=[error])
+
     frappe.flags[SYNC_FLAG] = True
     try:
         if result["previous"]:
@@ -202,7 +260,7 @@ def sync_bom(name):
             frappe.db.set_value("BOM", result["previous"]["name"],
                                 {k: v for k, v in result["previous"].items() if k != "name"})
         setup = production_setup.source(rev.get("erpnext_item"), bom)
-        doc, left_out = production_setup.make(result["payload"], setup)
+        doc, left_out = production_setup.make(dict(result["payload"], **company), setup)
     finally:
         frappe.flags[SYNC_FLAG] = False
     frappe.db.set_value(BOM, name, "erpnext_bom", doc.name, update_modified=False)
