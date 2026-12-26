@@ -22,10 +22,11 @@ class TestPlannerMail(FrappeTest):
                            {"name": "WO-other", "bom_no": "ERP-X", "status": "Draft"}],
             "Has Role": [{"role": "PLM Planner", "parenttype": "User", "parent": "plan@example.com"}],
             "User": [{"name": "plan@example.com", "enabled": 1}]})
-        self.tell = self.load("chatnext_plm.notifications").tell_planners
+        self.notifications = self.load("chatnext_plm.notifications")
+        self.tell = self.notifications.tell_planners
 
     def eco(self, *rows):
-        return Row(name="ECO-1", affected_items=[Row(r) for r in rows])
+        return Row(doctype="PLM ECO", name="ECO-1", affected_items=[Row(r) for r in rows])
 
     def test_planners_get_the_open_work_orders_on_the_replaced_bom(self):
         self.tell(self.eco({"bom_from": "BOM-A", "bom_to": "BOM-B"}))
@@ -44,6 +45,36 @@ class TestPlannerMail(FrappeTest):
         self.tell(self.eco({"item_revision_from": "P-A", "item_revision_to": "P-B"}))
         (mail,) = self.mail
         self.assertIn("WO-1, WO-2", mail["message"])
+
+    def replaced(self, before="In Review"):
+        """P-B replaces P-A, saved from the form of the part."""
+        self.frappe.tables.update({
+            "PLM BOM": [{"name": "BOM-A", "state": "Released", "item_revision": "P-A"}],
+            "PLM Item Revision": [{"name": "P-A", "part_number": "P", "state": "Obsolete"},
+                                  {"name": "P-B", "part_number": "P", "revision": "B", "state": "Released"}]})
+        self.notifications.on_revision_update(Row(
+            doctype="PLM Item Revision", name="P-B", part_number="P", state="Released", previous_revision="P-A",
+            get_doc_before_save=lambda: before and Row(state=before)))
+
+    def test_a_release_from_the_form_of_the_part_tells_them_too(self):
+        self.replaced()
+        (mail,) = self.mail
+        self.assertEqual((mail["recipients"], mail["subject"]),
+                         (["plan@example.com"], "P-B: 2 open Work Orders use a superseded BOM"))
+        self.assertEqual((mail["reference_doctype"], mail["reference_name"]), ("PLM Item Revision", "P-B"))
+        self.assertIn("WO-1, WO-2", mail["message"])
+
+    def test_a_later_save_or_an_imported_part_does_not(self):
+        self.replaced(before="Released")
+        self.replaced(before=None)
+        self.assertEqual(self.mail, [])
+
+    def test_a_bom_made_obsolete_on_its_form_tells_them_once(self):
+        for before in ("Released", "Obsolete"):
+            self.notifications.on_bom_update(Row(self.old, doctype="PLM BOM",
+                                                 get_doc_before_save=lambda state=before: Row(state=state)))
+        (mail,) = self.mail
+        self.assertEqual(mail["subject"], "BOM-A: 2 open Work Orders use a superseded BOM")
 
     def plan(self, **line):
         self.frappe.tables.update({
