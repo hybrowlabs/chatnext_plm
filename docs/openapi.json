@@ -2957,6 +2957,45 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.cad.api.connector.download": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.download",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "cad_file": {},
+         "document": {},
+         "version": {}
+        },
+        "required": [
+         "cad_file",
+         "document",
+         "version"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The original bytes of one version. The download is logged.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.cad.api.connector.get_checkin": {
    "post": {
     "operationId": "chatnext_plm.cad.api.connector.get_checkin",
@@ -3055,6 +3094,44 @@
      }
     },
     "summary": "The state of each local file in PLM. Without rows when `stamp` still matches.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.get_structure": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.get_structure",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "cad_file": {},
+         "document": {},
+         "mode": {},
+         "version": {}
+        },
+        "required": [
+         "cad_file"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Every file that this one needs: the latest versions, or those stored with one version (as_saved).",
     "tags": [
      "cad.api.connector"
     ]
@@ -3165,6 +3242,42 @@
      }
     },
     "summary": "Ask the holder to check the file in. `sent` is False when this user has asked already.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.search": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.search",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "page": {},
+         "text": {}
+        },
+        "required": [
+         "text"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "SolidWorks files whose name, title or part number contains the text.",
     "tags": [
      "cad.api.connector"
     ]

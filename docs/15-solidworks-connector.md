@@ -30,6 +30,9 @@ All are in `chatnext_plm.cad.api.connector`. [openapi.json](openapi.json) lists 
 | `commit_checkin` | queues one check-in of files that are already uploaded as private files. |
 | `get_checkin` | gives the status, the new versions and the warnings of a check-in, to the person who sent it. |
 | `create_manufacturing_bom` | copies the Engineering BOM of a part into a Draft Manufacturing BOM, once. ERPNext only builds from a Manufacturing BOM. |
+| `search` | finds files by file name, title or part number, 50 at a time. |
+| `get_structure` | lists a file and every file it needs, with document, version and SHA-256. |
+| `download` | sends the original bytes of one version, and writes the download log. |
 
 - **One lock:** the check-out is the one of the PLM Document, so the browser and SolidWorks respect each other. PLM CAD
   Checkout only adds the computer and folder.
@@ -64,3 +67,20 @@ the default is Engineering.
 - **Empty model:** PLM refuses a BOM without lines. The old lines then stay, and the check-in warns that they are out of date.
 
 A part cannot be released while one of its SolidWorks files, or a drawing linked to it, is checked out.
+
+## Open from PLM
+
+`get_structure` lists what the add-in must have before it opens an assembly or a drawing. It downloads only the files whose
+SHA-256 differs from its local copy.
+
+- **`latest`:** the newest version of every file.
+- **`as_saved`:** the versions that were stored together with one version of the top file. `document` and `version` choose
+  that version; without them it is the latest.
+- **Two versions of one file:** SolidWorks cannot open both, so the newer one is listed, with a warning.
+- **Left out, with a warning:** a component that the user may not read (counted, not named), and one that was never checked in.
+- **Not followed:** an external reference. A part made inside an assembly opens without that assembly.
+- **Library parts** are listed without a version. They come from the library folder.
+
+`download` follows the rules of the PLM Document. An earlier version also needs write access, as in the browser. If the site
+changes files on download, for example with a watermark, the add-in gets a refusal and no file: a changed SolidWorks file
+could be damaged. The size limit of the browser viewer does not count here.

@@ -4,12 +4,13 @@
 """Read checked-in CAD files without widening anyone's file access."""
 
 import json
+import os
 
 import frappe
 from frappe import _
 
 from chatnext_plm import extensions
-from chatnext_plm.integration import download_log
+from chatnext_plm.integration import download_log, file_response
 from chatnext_plm.logic import cad
 
 
@@ -23,8 +24,31 @@ def check_size(size):
         raise cad.CadError("The file is larger than the {0} MB limit.".format(limit // (1024 * 1024)))
 
 
+def version_row(document, version=None):
+    """The document and one of its versions. An earlier version is work history and also needs write access."""
+    doc = frappe.get_doc("PLM Document", document)
+    doc.check_permission("read")
+    try:
+        wanted = int(version) if version else int(doc.version or 0)
+    except (TypeError, ValueError):
+        frappe.throw(_("The document has no such version."))
+    if wanted != int(doc.version or 0):
+        doc.check_permission("write")
+    row = next((v for v in doc.versions if int(v.version) == wanted), None)
+    if not row:
+        frappe.throw(_("The document has no such version."))
+    return doc, row
+
+
 def version_file(document, file_url, checked_in_by):
-    """The File record of a version's file, within the size limit.
+    """The File record of a version's file, within the size limit of the viewer."""
+    file_doc = own_file(document, file_url, checked_in_by)
+    check_size(file_doc.file_size or 0)
+    return file_doc
+
+
+def own_file(document, file_url, checked_in_by):
+    """The File record of a version's file, of any size.
 
     Check-in accepts any file URL, so the URL alone proves nothing. The file
     must be attached to this document, have been uploaded by the person who
@@ -40,15 +64,25 @@ def version_file(document, file_url, checked_in_by):
     # Asking about a File the caller cannot read leaves a permission message, so ask last.
     file_doc = (next((f for f in files if ours(f)), None)
                 or next((f for f in files if f.has_permission("read")), None))
-    if file_doc:
-        check_size(file_doc.file_size or 0)
-        return file_doc
-    frappe.throw(_("You are not permitted to read this file."), frappe.PermissionError)
+    if not file_doc:
+        frappe.throw(_("You are not permitted to read this file."), frappe.PermissionError)
+    return file_doc
+
+
+def stored(file_doc):
+    """Size of a File and its content, piece by piece."""
+    path = file_doc.get_full_path()
+    if not os.path.isfile(path):
+        frappe.throw(_("The file is not stored on this server."))
+    return os.path.getsize(path), file_response.read(open(path, "rb"))
 
 
 def read_version_file(document, file_url, checked_in_by):
     """Content of a version's file as bytes."""
-    file_doc = version_file(document, file_url, checked_in_by)
+    return content_of(version_file(document, file_url, checked_in_by))
+
+
+def content_of(file_doc):
     # No encodings: by default binary STL is decoded as a code page and corrupted.
     content = file_doc.get_content(encodings=[])
     return content.encode("utf-8") if isinstance(content, str) else content

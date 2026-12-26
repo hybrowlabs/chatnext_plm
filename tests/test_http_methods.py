@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "chatnext_plm"
 
 # Methods that only read, by module. Everything else must be @frappe.whitelist(methods=["POST"]).
-# The two downloads write their own log line, and Frappe is told to keep it on a GET.
+# The downloads write their own log line, and Frappe is told to keep it on a GET.
 READS = {
     "api.admin": "get_health get_sync_log",
     "api.approver": "card_oldest_waiting_days card_waiting_for_me get_decisions get_eco_review get_queue",
@@ -36,7 +36,7 @@ READS = {
     "api.setup": "get_next_part_number get_open_setup get_setup",
     "api.supplier": "download get_preview get_shared_parts supplier_users",
     "api.viewer": "search_parts",
-    "cad.api.connector": "get_checkin get_session get_status",
+    "cad.api.connector": "download get_checkin get_session get_status get_structure search",
     "chatnext_plm.doctype.plm_bom.plm_bom": "explode",
     "chatnext_plm.doctype.plm_item_revision.plm_item_revision": "compare_revisions get_revision_history",
     "chatnext_plm.report.plm_bom_compare.plm_bom_compare": "compare_boms",
