@@ -113,6 +113,20 @@ class TestReviewerApi(FrappeTest):
         self.assertEqual(self.api.get_eco_review("E1")["eco"]["terms"], terms)
         self.assertEqual([e["terms"] for e in self.api.get_queue()], [terms])
 
+    def test_the_queue_names_what_changes_on_the_part_itself(self):
+        self.frappe.tables.update({
+            "PLM ECO Item": [dict(self.items[0], parent="E1", parenttype="PLM ECO")],
+            "PLM Item Revision": [{"name": "P-A", "material_spec": "Steel", "state": "Released"},
+                                  {"name": "P-B", "material_spec": "Aluminium", "state": "In Review"}],
+            "PLM ECO Approval": [self.approval("E1", "me@example.com", "Pending")]})
+        self.frappe.tables["PLM ECO"][0]["submitted_on"] = "2026-01-01 00:00:00"
+        self.assertEqual(self.api.get_queue()[0]["changes"],
+                         "P-A → P-B\nChanged Material Specification: Steel → Aluminium")
+        for hidden in ("P-A", "P-B"):
+            self.hide("PLM Item Revision", hidden)
+            with self.subTest(hidden=hidden):
+                self.assertEqual(self.api.get_queue()[0]["changes"], "P-A → P-B")
+
     def test_past_decisions_are_my_own_newest_first(self):
         self.frappe.tables["PLM ECO"].append({"name": "E2", "title": "Older", "state": "Released"})
         self.frappe.tables["PLM ECO Approval"] = [
