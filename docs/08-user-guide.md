@@ -472,6 +472,10 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   it, release or cancel the change, or move the date.
 - A release applies the new revisions and BOMs, makes the old ones Obsolete and sends the result to ERPNext.
 - If open Work Orders or Production Plans still use a replaced BOM, the planners get a mail with their names.
+- If open Purchase Orders or Subcontracting Orders are for a replaced part, the person who made each order gets a mail
+  with the orders and the quantity still to receive. The same happens when you replace a part from its form or make it
+  obsolete. If that person cannot open the order, the ERPNext Purchase Managers get the mail. The app does not change
+  the orders.
 - The app does not change a Production Plan. ERPNext refuses to submit a Work Order from a plan line whose BOM is not
   active. Choose the new BOM in the draft Work Order, or cancel the plan and make a new one.
 - A Work Order for a replaced revision shows a warning with the newer revision. The warning does not stop the

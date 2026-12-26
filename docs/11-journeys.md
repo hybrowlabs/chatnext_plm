@@ -29,6 +29,7 @@ Proposed screens for this journey: [12-custom-ui-mockups.md](12-custom-ui-mockup
 | Do the tasks on the change order | Whoever the task names | ECO form | they are told when they get the task, and reminded daily from its due date |
 | Release | PLM manager, or automatic for ECO types set so | ECO form | the manager is told when an approved order waits for release or an automatic release fails; the requester is told of the release |
 | Deal with Work Orders and Production Plans still on the old BOM | Production planner | *PLM Superseded BOM Work Orders* and *PLM Superseded BOM Production Plans* reports | the planner is told when a release leaves open ones on a replaced BOM |
+| Agree with the supplier about open orders for a replaced or obsolete part | Buyer | ERPNext Purchase Order or Subcontracting Order | the person who made the order gets a mail with the orders when the part is released or made obsolete |
 
 ## Getting it to the supplier
 
