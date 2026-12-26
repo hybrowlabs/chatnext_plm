@@ -192,6 +192,22 @@ class TestSyncService(FrappeTest):
                          [("RM", 2.0, 5.0)])
         self.assertEqual(self.store[BOM][0]["erpnext_bom"], bom["name"])
 
+    def test_a_bom_is_made_in_the_company_of_its_plant_or_else_of_its_part(self):
+        self.store["Company"] = [{"name": "North", "default_currency": "SEK"},
+                                 {"name": "South", "default_currency": "INR"}]
+        self.store["Warehouse"] = [{"name": "Line 2", "company": "South"}]
+        part, plm_bom = self.store[REVISION][0], self.store[BOM][0]
+        self.service.sync_item_revision("FG-A")
+        for company, plant, wanted in ((None, None, (None, None)), ("North", None, ("North", "SEK")),
+                                       (None, "Line 2", ("South", "INR")), ("North", "Line 2", ("South", "INR"))):
+            with self.subTest(company=company, plant=plant):
+                part["company"], plm_bom["plant"], plm_bom["erpnext_bom"] = company, plant, None
+                self.service.sync_bom("B1")
+                made = self.store["BOM"][-1]
+                self.assertEqual((made.get("company"), made.get("currency")), wanted)
+                # Without a company the keys stay away, so that Frappe fills in the default.
+                self.assertEqual("company" in made, bool(wanted[0]))
+
     def test_an_item_with_the_name_of_a_revision_stays_that_item(self):
         self.store[REVISION][0]["erpnext_item"] = "FG"
         self.store["Item"] += [{"name": "RM"}, {"name": "RM-A"}]

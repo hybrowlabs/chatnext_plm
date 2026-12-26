@@ -171,6 +171,17 @@ def unit_conversion(uom, item_code):
     return factor or get_uom_conv_factor(uom, item.stock_uom) or None, item.stock_uom
 
 
+def _company_values(bom, rev):
+    """The company and currency of the ERPNext BOM: those of its plant, else of its part.
+
+    With neither, ERPNext takes its default company.
+    """
+    company = (bom.get("plant") and frappe.db.get_value("Warehouse", bom.plant, "company")) or rev.get("company")
+    if not company:
+        return {}
+    return {"company": company, "currency": frappe.db.get_value("Company", company, "default_currency")}
+
+
 def sync_bom(name):
     """Create the ERPNext BOM for a Released PLM BOM and switch the default."""
     bom = frappe.get_doc(BOM, name)
@@ -201,7 +212,7 @@ def sync_bom(name):
             # Switch the default off first so ERPNext's single-default rule holds.
             frappe.db.set_value("BOM", result["previous"]["name"],
                                 {k: v for k, v in result["previous"].items() if k != "name"})
-        payload = dict(result["payload"], doctype="BOM")
+        payload = dict(result["payload"], doctype="BOM", **_company_values(bom, rev))
         doc = frappe.get_doc(payload)
         doc.insert(ignore_permissions=True)
         doc.submit()
