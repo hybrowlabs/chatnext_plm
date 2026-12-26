@@ -4,6 +4,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "enabled",
   "section_parts",
   "default_item_group",
   "default_unit",
@@ -20,6 +21,13 @@
   "property_map"
  ],
  "fields": [
+  {
+   "default": "0",
+   "description": "Lets engineers sign in from the SolidWorks add-in. Switching it off signs everyone out of the add-in.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enable the SolidWorks Connector"
+  },
   {
    "fieldname": "section_parts",
    "fieldtype": "Section Break",
@@ -106,7 +114,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-26 10:00:00.000000",
+ "modified": "2026-12-26 19:30:00.000000",
  "modified_by": "Administrator",
  "module": "Chatnext PLM",
  "name": "PLM CAD Settings",

@@ -1,0 +1,95 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""The methods the add-in calls. Each one checks the role here and the PLM Document in `integration`."""
+
+from functools import wraps
+
+import frappe
+from chatnext_plm.api.guard import json_list, require_names, require_roles
+
+from chatnext_plm.cad.integration import checkin_request, checkout, registration
+from chatnext_plm.cad.integration import status as file_status
+from chatnext_plm.cad.logic import addin, plain_text, status
+from chatnext_plm.cad.refusal import refuse
+
+
+def for_the_add_in(method):
+    """Let engineers in, and add each refusal as plain text: the add-in shows it unchanged."""
+    @wraps(method)
+    def guarded(*args, **kwargs):
+        try:
+            require_roles("PLM Engineer")
+            return method(*args, **kwargs)
+        except (frappe.ValidationError, frappe.PermissionError) as e:
+            frappe.local.response["refusal"] = plain_text.of(str(e))
+            raise
+    return guarded
+
+
+@frappe.whitelist(methods=["GET"])
+@for_the_add_in
+def get_session(addin_version=None):
+    """Who is signed in, and how this site wants files to be handled."""
+    settings = frappe.get_single("PLM CAD Settings")
+    refuse(addin.problems(addin_version, settings.lowest_addin_version), frappe._("Update the add-in"))
+    user = frappe.session.user
+    return {
+        "user": user,
+        "full_name": checkout.person(user),
+        "roles": sorted(frappe.get_roles()),
+        "settings": {
+            "bom_type": settings.bom_type,
+            "max_file_mb": settings.max_file_mb,
+            "step_copy": bool(settings.step_copy),
+            "pdf_copy": bool(settings.pdf_copy),
+            "library_folders": [line.strip() for line in (settings.library_folders or "").splitlines()
+                                if line.strip()],
+        },
+        "property_map": [
+            {field: row.get(field) for field in ("property_name", "target", "direction", "applies_to")}
+            for row in settings.property_map],
+    }
+
+
+# POST as well, because the names of a large assembly do not fit into an address.
+@frappe.whitelist(methods=["GET", "POST"])
+@for_the_add_in
+def get_status(files, stamp=None):
+    """The state of each local file in PLM. Without rows when `stamp` still matches."""
+    return status.answer(file_status.rows(_files(files)), stamp)
+
+
+@frappe.whitelist(methods=["POST"])
+@for_the_add_in
+def register_files(files, computer, folder):
+    """Give new files a part number, a document and a check-out. All of them, or none."""
+    return registration.register(json_list(files, dict), checkout.place(computer, folder))
+
+
+@frappe.whitelist(methods=["POST"])
+@for_the_add_in
+def check_out(files, computer, folder):
+    where = checkout.place(computer, folder)
+    return checkout.each(json_list(files, str), lambda cad: checkout.take(cad, where))
+
+
+@frappe.whitelist(methods=["POST"])
+@for_the_add_in
+def undo_check_out(files):
+    return checkout.each(json_list(files, str), checkout.undo)
+
+
+@frappe.whitelist(methods=["POST"])
+@for_the_add_in
+def request_checkin(cad_file, message=None):
+    """Ask the holder to check the file in. `sent` is False when this user has asked already."""
+    require_names(cad_file)
+    return {"sent": checkin_request.ask(checkout.readable_file(cad_file), message)}
+
+
+def _files(sent):
+    files = json_list(sent, dict)
+    if not all(isinstance(entry.get(field), (str, type(None))) for entry in files
+               for field in ("file_name", "sha256")):
+        frappe.throw(frappe._("Send file_name and sha256 as text."))
+    return files

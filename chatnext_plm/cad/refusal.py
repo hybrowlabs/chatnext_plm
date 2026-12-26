@@ -15,5 +15,6 @@ def refuse(problems, title):
 
 
 def _sentence(problem):
-    values = [escape(str(value)) for value in problem.values]
+    values = [_sentence(value) if isinstance(value, Problem) else escape(str(value))
+              for value in problem.values]
     return str(Problem(frappe._(problem.text), *values))
