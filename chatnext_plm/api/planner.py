@@ -5,7 +5,7 @@ import datetime
 import frappe
 
 from chatnext_plm.api import manager
-from chatnext_plm.api.guard import now, require_names, require_roles, today_date
+from chatnext_plm.api.guard import now, parsed, readable_refusals, require_names, require_roles, today_date
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.chatnext_plm.report.plm_superseded_bom_work_orders import (
     plm_superseded_bom_work_orders as old_bom_report,
@@ -196,7 +196,7 @@ def save_dispositions(eco, decisions):
     decisions is a list of {row, disposition}.
     """
     require_roles(*ROLES)
-    decisions = frappe.parse_json(decisions)
+    decisions = parsed(decisions)
     if not isinstance(decisions, list) or not decisions or not all(
             isinstance(d, dict) and isinstance(d.get("row"), str) for d in decisions):
         frappe.throw(frappe._("Choose a stock decision first"))
@@ -207,8 +207,9 @@ def save_dispositions(eco, decisions):
 def _decide(eco, choices):
     """Write {line: disposition} on an open ECO. Everything is checked before the first write."""
     require_names(eco, *choices)
-    for disposition in choices.values():
-        persona.validate_disposition(disposition)
+    with readable_refusals():
+        for disposition in choices.values():
+            persona.validate_disposition(disposition)
     # Locked, so the change cannot be released while the decision is written.
     state = frappe.db.get_value("PLM ECO", eco, "state", for_update=True)
     # Locked too: a plain read would miss what another planner decided while this one waited.
