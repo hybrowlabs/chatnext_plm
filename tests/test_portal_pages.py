@@ -75,7 +75,7 @@ class TestPhoneLayout(unittest.TestCase):
     def test_list_states_use_the_built_in_components(self):
         page = page_of("admin")
         self.assertTrue(named(page, "Spinner"))
-        self.assertTrue([a for a in named(page, "Alert") if a["componentProps"]["theme"] == "red"])
+        self.assertTrue([a for a in named(page, "Alert") if a["componentProps"].get("theme") == "red"])
 
     def test_every_page_tightens_its_gutters_on_a_phone(self):
         for page in pages().values():
@@ -174,6 +174,8 @@ class TestActingOnThePage(unittest.TestCase):
                     for resource in page["resources"]:
                         if resource["resource_name"] in ("nav", "whoami"):  # no action changes the side bar
                             continue
+                        if (resource["resource_name"] == "setup") != ("api.setup." in script):
+                            continue  # retrying a sync finishes no setup step, and dismissing the setup syncs nothing
                         self.assertIn("%s.reload()" % resource["resource_name"], script, who.key)
 
 
