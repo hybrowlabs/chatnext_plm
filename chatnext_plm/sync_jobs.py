@@ -14,7 +14,7 @@ from frappe.utils import now_datetime
 from chatnext_plm import extensions
 from chatnext_plm.api.guard import readable_refusals, require_names
 from chatnext_plm.chatnext_plm import notifications
-from chatnext_plm.integration import bom_drift
+from chatnext_plm.integration import bom_drift, item_text
 from chatnext_plm.logic import drift, open_work, sync, sync_queue
 
 SYNCED_DOCTYPES = {"PLM Item Revision": "Item", "PLM BOM": "BOM"}
@@ -243,6 +243,8 @@ def _check_items():
 		if not rev.description and not actual.description:
 			# An adopted Item never got the title that the sync writes here.
 			expected["description"] = None
+		for side in (expected, actual):
+			side["description"] = item_text.as_stored(side["description"], expected["item_name"])
 		diffs = drift.diff_fields(expected, actual, drift.ITEM_FIELD_MAP)
 		if diffs:
 			_flag(rev.name, "PLM Item Revision", drift.summarize(diffs))
