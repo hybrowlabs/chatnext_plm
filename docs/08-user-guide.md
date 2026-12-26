@@ -20,8 +20,9 @@ Frappe Studio, so you do not install a separate Studio app.
 
 1. Get the app: `bench get-app https://github.com/hybrowlabs/chatnext_plm`
 2. Install it: `bench --site <site> install-app chatnext_plm`
-3. Give each user a PLM role. [Work by role](#work-by-role) lists them.
-4. [Choose the change types](#choose-the-change-types). Nobody can submit a change order without one.
+3. Sign in as a System Manager or a PLM Administrator and open `/plm/admin`. Press **Continue setup**. The
+   [guided setup](#the-guided-setup) checks the site and creates the change types.
+4. Give each user a PLM role. [Work by role](#work-by-role) lists them.
 5. Open **PLM Settings** in the desk and check the values in the table.
 
 If an install fails part way, update the app and run step 2 again. Do not run `bench migrate` first:
@@ -34,6 +35,22 @@ on a half-installed site it deletes the DocTypes of the app. A new install resto
 | **Approval Reminder After (days)** | When the reminder for a waiting approval, change request, stock question, or part or BOM in review starts. 0 turns it off. |
 | **Sync Released Records to ERPNext** | Sends released parts and BOMs to ERPNext. |
 | **Scrap Sync Mode** | *Adjust Qty* adds the scrap to the quantities in ERPNext. A unit that must be a whole number rounds up. |
+
+### The guided setup
+
+The page `/plm/setup` has three steps. Only a PLM Administrator or a System Manager can use it.
+
+1. **Check the site** lists what stops PLM from working, first what you must fix. Correct it, then press
+   **Check again**.
+2. **Choose a setup** creates the [change types](#choose-the-change-types) and sets the part number series. It
+   shows the number that the next part gets.
+3. **Finish** shows what is done and what is not.
+
+You can skip a step and open it again from the numbered row. The page remembers the step for all administrators.
+
+The administrator's page shows the setup until somebody presses **Finish setup**, or **Dismiss setup** in the "…"
+menu. To show it again, clear **Setup Finished or Dismissed** in **PLM Settings**. A site that already has parts,
+changes or documents when you update the app does not show it.
 
 ### Choose the change types
 
@@ -48,7 +65,7 @@ Installing or updating the app adds no change types. A setup profile creates the
 Design Change and Quality need an impact analysis. A PLM Manager releases each approved change; none
 releases on its own. Nobody can approve their own change, so you need at least two people.
 
-To apply a profile, run this on the server:
+The guided setup applies a profile. You can also do it on the server:
 
     bench --site <site> execute chatnext_plm.api.profiles.apply_profile --kwargs '{"profile": "standard"}'
 
@@ -349,7 +366,8 @@ open its page. You can read parts, BOMs, changes and documents. You cannot chang
 Your home is **Admin** (`/plm/admin`). It lists the parts and BOMs that did not reach ERPNext, with the reason.
 
 - Correct the cause, then press **Retry**.
-- **Open sync log** (`/plm/sync-log`) lists the latest attempts.
+- **Open sync log** (`/plm/sync-log`) lists the latest attempts. During the setup it is in the "…" menu.
+- **Continue setup** opens the [guided setup](#the-guided-setup) of a new site.
 
 You can also open the pages of the other internal roles. To release a part, a BOM or a change, you need the PLM Manager
 role too.

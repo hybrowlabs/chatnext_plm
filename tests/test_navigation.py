@@ -55,7 +55,7 @@ class TestNavigationOnThePages(unittest.TestCase):
                 # A task reached from a persona's home keeps that persona marked.
                 current.update({"release": "manager", "review": "approver",
                                 "document-release": "doccontrol", "share": "doccontrol",
-                                "impact": "planner", "sync-log": "admin",
+                                "impact": "planner", "sync-log": "admin", "setup": "admin",
                                 "shared-part": "supplier"})
                 current = current.get(key, key)
                 self.assertEqual(item["componentProps"]["active"],
@@ -287,6 +287,11 @@ class TestNavigationItems(FrappeTest):
         self.assertEqual(labels, ["Approvals", "Decided", "Design"])
         self.assertEqual(self.menu(["PLM Engineer"])[0]["label"], "My work")
         self.assertEqual(self.menu(["PLM Quality Manager"])[0]["label"], "To review")
+
+    def test_who_installed_the_app_reaches_the_administrators_page(self):
+        self.assertEqual([i["route"] for i in side(self.menu(["System Manager"]))], ["/plm/admin"])
+        self.assertEqual([i["route"] for i in side(self.menu(["System Manager", "PLM Engineer"]))],
+                         ["/plm/engineer"])
 
     def test_the_header_names_the_signed_in_user(self):
         self.frappe.tables["User"] = [{"name": self.frappe.session.user, "full_name": "L. Dias"}]

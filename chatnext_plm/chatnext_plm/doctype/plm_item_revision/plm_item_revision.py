@@ -8,7 +8,7 @@ from frappe.model.naming import make_autoname
 from frappe.utils import now_datetime
 
 from chatnext_plm import extensions
-from chatnext_plm.chatnext_plm import approvals, bom_data, part_classes
+from chatnext_plm.chatnext_plm import approvals, bom_data, part_classes, part_numbers
 from chatnext_plm.logic import revision as rev
 from chatnext_plm.logic import revision_diff as rdiff
 from chatnext_plm.logic import revision_record as rrec
@@ -22,7 +22,6 @@ SYSTEM_FIELDS = ("previous_revision", "eco", "released_on", "revision", "part_nu
 # Written only by the server, with direct database writes.
 SYNC_FIELDS = ("erpnext_item", "sync_status", "sync_error", "sync_attempts",
                "last_sync_attempt", "adopted")
-PART_NUMBER_SERIES = "PN-.#####"  # when PLM Settings has none
 
 
 class PLMItemRevision(Document):
@@ -40,12 +39,10 @@ class PLMItemRevision(Document):
 
     def _next_part_number(self):
         """Next number of the series that no part and no ERPNext Item already uses."""
-        series = (frappe.db.get_single_value("PLM Settings", "part_number_series")
-                  or PART_NUMBER_SERIES)
+        series = part_numbers.series_in_use()
         for _attempt in range(1000):
             number = make_autoname(series, doc=self)
-            if not (frappe.db.exists(self.doctype, {"part_number": number})
-                    or frappe.db.exists("Item", number)):
+            if not part_numbers.is_used(number):
                 return number
         frappe.throw(_("No free part number in series {0}. Change it in PLM Settings.")
                      .format(series))

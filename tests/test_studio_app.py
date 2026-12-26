@@ -131,7 +131,7 @@ class TestStudioApp(unittest.TestCase):
         self.assertEqual(set(found), {p.home_page for p in persona.PERSONAS} | {"plm-part", "plm-shared-part", "plm-release", "plm-document-release", "plm-share", "plm-checkouts",
                                       "plm-shares", "plm-decided",
                                       "plm-impact", "plm-work-orders", "plm-upcoming", "plm-review",
-                                      "plm-new-change", "plm-change", "plm-changes", "plm-sync-log", "plm-documents",
+                                      "plm-new-change", "plm-change", "plm-changes", "plm-sync-log", "plm-setup", "plm-documents",
                                       "plm-notifications",
                                       "plm-parts", "plm-new-part", "plm-compare",
                                       "plm-bom-editor", "plm-document-check-in",
@@ -273,14 +273,15 @@ class TestStudioApp(unittest.TestCase):
         searches = set()
         for path, page in pages().items():
             for resource in page["resources"]:
-                searched = "{{ search }}" in (resource.get("params") or "")
+                searched = re.search(r"{{ (search|series) }}", resource.get("params") or "") is not None
                 name = resource["resource_name"]
                 self.assertEqual(searched, "%s.abort()" % name in page_script(path), (path, name))
                 if searched:
                     searches.add(resource["url"].split(".api.")[1])
         self.assertEqual(searches, {
             "viewer.search_parts", "engineer.search_parts", "engineer.search_components",
-            "doccontrol.search_released_parts", "doccontrol.search_draft_parts"})
+            "doccontrol.search_released_parts", "doccontrol.search_draft_parts",
+            "setup.get_next_part_number"})
 
     def test_every_side_bar_icon_is_where_tailwind_reads(self):
         sources = ""
