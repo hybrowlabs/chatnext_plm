@@ -260,5 +260,6 @@ class TestTriggers(unittest.TestCase):
                if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
         self.assertEqual(env["chatnext_plm_on_eco_release"], ["chatnext_plm.integration.triggers.on_eco_release",
                           "chatnext_plm.chatnext_plm.notifications.tell_planners",
-                          "chatnext_plm.chatnext_plm.notifications.tell_reshare_after_eco"])
+                          "chatnext_plm.chatnext_plm.notifications.tell_reshare_after_eco",
+                          "chatnext_plm.chatnext_plm.buyers.tell_after_eco"])
         self.assertIn("on_update", env["doc_events"]["PLM BOM"])

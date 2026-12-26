@@ -464,8 +464,9 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   BOM stays active while other BOMs or Subcontracting BOMs use it. The PLM BOM shows **Failed** and lists them.
   Release a new BOM for each of those assemblies, in the same change if you can. The new BOMs take the part as
   a bought one.
-- **Obsolete** on the desk form of a part asks first, because it cannot be undone. The question lists the released
-  assemblies that use the part directly, up to five by name. Assemblies whose BOMs you may not read are not listed.
+- **Obsolete** on a part, in the app or on the desk form, asks first, because it cannot be undone. The question
+  lists the released assemblies that use the part directly, up to five by name. Assemblies whose BOMs you may not
+  read are not listed.
 - If you make a part obsolete and do not replace it, the app disables its Item in ERPNext. While the Item has stock,
   open Work Orders, or open purchase, sales or subcontracting orders, it stays enabled and the part shows **Failed**
   with the reason. The app checks every day and disables the Item when they are gone. Receive, deliver or close the
@@ -527,6 +528,10 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   it, release or cancel the change, or move the date.
 - A release applies the new revisions and BOMs, makes the old ones Obsolete and sends the result to ERPNext.
 - If open Work Orders or Production Plans still use a replaced BOM, the planners get a mail with their names.
+- If open Purchase Orders or Subcontracting Orders are for a replaced part, the person who made each order gets a mail
+  with the orders and the quantity still to receive. The same happens when you replace a part from its form or make it
+  obsolete. If that person cannot open the order, the ERPNext Purchase Managers get the mail. The app does not change
+  the orders.
 - The app does not change a Production Plan. ERPNext refuses to submit a Work Order from a plan line whose BOM is not
   active. Choose the new BOM in the draft Work Order, or cancel the plan and make a new one.
 - A Work Order for a replaced revision shows a warning with the newer revision. The warning does not stop the

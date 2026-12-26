@@ -57,7 +57,7 @@ class TestHooks(FrappeTest):
         self.ext = self.load("extensions")
 
     def test_the_stub_fills_every_hook_the_app_reads(self):
-        self.assertEqual(len(HOOK_NAMES), 12)
+        self.assertEqual(len(HOOK_NAMES), 13)
         source = "".join(p.read_text() for p in APP.rglob("*.py"))
         for name in HOOK_NAMES:
             self.assertIn('"%s"' % name, source, name)

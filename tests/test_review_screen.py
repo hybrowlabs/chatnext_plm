@@ -34,6 +34,11 @@ class TestReviewPage(unittest.TestCase):
         self.assertIn("review.data?.items", repeaters(self.page))
         self.assertIn("review.data?.approvals", repeaters(self.page))
 
+    def test_the_changed_fields_of_a_part_have_a_line_each(self):
+        text, = [b for b in blocks(self.page) if b.get("componentProps", {}).get("text") == "{{ item.fields }}"]
+        self.assertEqual(text["baseStyles"]["whiteSpace"], "pre-line")
+        self.assertEqual(text["visibilityCondition"], "item.fields")
+
     def test_the_change_has_badges_labelled_facts_and_a_table_of_items(self):
         for label in ("Type", "Raised by", "Effective", "Affected items"):
             self.assertIn(label, self.shown)

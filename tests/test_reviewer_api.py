@@ -49,6 +49,20 @@ class TestReviewerApi(FrappeTest):
         self.frappe.has_permission = lambda doctype, ptype="read", doc=None, throw=False: doc != "P-A"
         self.assertEqual(self.api.get_eco_review("E1")["items"][0]["documents"], [])
 
+    def test_review_names_the_changed_fields_of_the_part(self):
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": "P-A", "material_spec": "Steel", "mass_kg": 1.5, "state": "Released"},
+            {"name": "P-B", "material_spec": "Aluminium", "mass_kg": 0.6, "state": "In Review"}]
+
+        def fields():
+            return self.api.get_eco_review("E1")["items"][0]["fields"]
+        self.assertEqual(fields(), "Changed Mass (kg): 1.5 → 0.6\nChanged Material Specification: Steel → Aluminium")
+        self.items[0]["item_revision_from"] = None  # a new part has nothing to compare with
+        self.assertEqual(fields(), "")
+        self.items[0]["item_revision_from"] = "P-A"
+        self.hide("PLM Item Revision", "P-A")
+        self.assertEqual(fields(), "")
+
     def test_the_models_are_those_of_the_new_revision(self):
         self.assertEqual([(d["name"], d["title"]) for d in self.api.get_eco_review("E1")["documents"]],
                          [("D2", "P-B · D2 title"), ("D3", "P-B · D3 title")])

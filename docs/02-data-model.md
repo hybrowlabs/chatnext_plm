@@ -62,7 +62,7 @@ Rules: unique (part_number, revision); only one *Released* revision per part num
 | supersedes | Link PLM Document | Read-only, set by **Revise** on a Released document; one successor that is not Obsolete at a time. |
 | checked_out_on | Datetime | Set with `checked_out_by`; used to detect stale check-outs. |
 | title | Data | |
-| doc_type | Select | Drawing, Specification, Procedure, Other. |
+| doc_type | Select | Drawing, CAD Model, Specification, Procedure, Other. |
 | version | Int | Auto-incremented on check-in. |
 | file | Attach | Current file; prior versions kept in `versions`. |
 | state | Select | Draft / Released / Obsolete. |
