@@ -144,6 +144,16 @@ def retire_replaced_boms(item_revision):
 			extensions.state_written("PLM BOM", b.name, "Released", "Obsolete")
 
 
+def cancel_open_boms(item_revision):
+	"""Cancel the unreleased BOMs of a Cancelled revision: they can never be released, and would
+	still be listed where their components are used.
+	"""
+	for bom in frappe.get_all("PLM BOM", fields=["name", "state"],
+			filters={"item_revision": item_revision, "state": ["in", ["Draft", "In Review"]]}):
+		frappe.db.set_value("PLM BOM", bom.name, "state", "Cancelled")
+		extensions.state_written("PLM BOM", bom.name, bom.state, "Cancelled")
+
+
 def lines_of(bom_name):
 	"""Lines of one BOM, quantities per unit made."""
 	rows = frappe.get_all(

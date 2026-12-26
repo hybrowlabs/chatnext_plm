@@ -50,7 +50,7 @@ Like the other fields, these are fixed once a revision is Released. The one exce
 
 A tree (`parent_plm_part_class`), named by `class_name`. `attributes` is a child table `PLM Part Class Attribute`: attribute_name, attribute_type (Data, Int, Float, Check, Select), options (one per line, for Select), uom, reqd. A class inherits the attributes of its parents; a row with the same name replaces the inherited one. PLM Manager and Administrator edit classes; other internal roles read them.
 
-Rules: unique (part_number, revision); only one *Released* revision per part number (previous becomes Obsolete on release).
+Rules: unique (part_number, revision); only one *Released* revision per part number (previous becomes Obsolete on release). Cancelling a revision also cancels its Draft and In Review BOMs.
 
 ## PLM Document
 
