@@ -111,7 +111,7 @@ class TestImpact(unittest.TestCase):
         lines = impact.format_summary(self.build(purchase_lines=[one, {**one, "item_code": "Y"},
                                                                  {**one, "item_code": "Y", "parent": "PO-2"}])).split("\n")
         self.assertIn("Open work orders: 1", lines)
-        start = lines.index("On open purchase orders:")
+        start = lines.index("On open purchase and subcontracting orders:")
         self.assertEqual(lines[start + 1:], ["  - X: 2 in 1 order", "  - Y: 4 in 2 orders",
                                              "On open sales orders: none"])
 
