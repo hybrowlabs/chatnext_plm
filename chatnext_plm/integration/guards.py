@@ -108,7 +108,7 @@ def bom_take_over(doc, method=None):
 
     Operations can only be added that way, because ERPNext locks a submitted BOM. A copy that is
     not the default is an alternative, so it does not take over from a BOM that is still there.
-    The sync then compares it with PLM and moves the BOMs above to it.
+    The sync then compares it with PLM and, if they are the same, moves the BOMs above to it.
     """
     name = doc.get("plm_bom")
     if not name or frappe.flags.get(SYNC_FLAG):
