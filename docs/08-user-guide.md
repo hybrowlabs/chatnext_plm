@@ -387,6 +387,9 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   - a fraction of a unit that must be a whole number, such as 1.5 Nos.
 - **Seq** sets the order of the lines in ERPNext. **Find Number** is the number on the drawing. The ERPNext
   BOM shows both, with the reference designator, the phantom mark and the notes.
+- Mark a line **Phantom** if the sub-assembly is not made or stocked on its own. ERPNext then plans its components
+  and not the sub-assembly. Release the BOM of the sub-assembly before the BOM above it, or in the same change.
+  Without it, ERPNext plans the sub-assembly itself. An ERPNext BOM made before this version changes with its next revision.
 - Comparisons and levels show quantities for one unit of the part, so a change of the BOM **Quantity** counts.
 - **Explode**, **Where Used** and **Compare with Previous** on the desk form of a BOM show its levels, the
   assemblies that use its part, and the differences from the previous revision. **Explode** lists whole levels up to

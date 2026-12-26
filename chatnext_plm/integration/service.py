@@ -169,6 +169,11 @@ def takes_whole_numbers(uom, item_code):
     return bool(frappe.db.get_value("UOM", uom, "must_be_whole_number"))
 
 
+def has_default_bom(item_code):
+    """ERPNext fills in this BOM on a line that names none."""
+    return bool(frappe.db.get_value("Item", item_code, "default_bom"))
+
+
 def unit_conversion(uom, item_code):
     """The factor from ``uom`` to the Item's stock unit, or None, and that stock unit."""
     item = frappe.db.get_value("Item", item_code, ["stock_uom", "variant_of", "is_stock_item"], as_dict=True)
@@ -255,7 +260,7 @@ def sync_bom(name):
         existing_bom=bom.get("erpnext_bom") if bom.get("erpnext_bom") and frappe.db.exists(
             "BOM", {"name": bom.erpnext_bom, "docstatus": ["<", 2]}) else None,
         scrap_sync_mode=frappe.db.get_single_value("PLM Settings", "scrap_sync_mode") or plan.REFERENCE_ONLY,
-        whole_number=takes_whole_numbers, conversion=unit_conversion,
+        whole_number=takes_whole_numbers, conversion=unit_conversion, has_bom=has_default_bom,
         previous_bom=previous,
         previous_has_open_work_orders=bool(previous and _open_work_orders(bom_no=previous)))
     if result["action"] == "blocked":
