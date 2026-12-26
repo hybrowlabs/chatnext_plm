@@ -101,6 +101,11 @@ def waiting_for_release_subject(count):
     return "Waiting for release: %d document%s checked in yesterday" % (count, "" if count == 1 else "s")
 
 
+def due_releases_subject(count):
+    return "Waiting for release: %d approved change%s reached %s effective date" % (
+        (count, "", "its") if count == 1 else (count, "s", "their"))
+
+
 def check_out_ended_subject(name, title, by):
     return "Check-out ended: %s - %s was released from your check-out by %s" % (name, title, by)
 
