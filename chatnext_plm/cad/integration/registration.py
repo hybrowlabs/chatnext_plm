@@ -156,16 +156,16 @@ def _not_linked(drawing, model, revision):
 
 
 def answer(cad):
-    """What the add-in must know about a file it now holds."""
+    """What the add-in must know about a file it now holds. A part that the user may not see is left out."""
     revisions = [row.item_revision for row in cad.configurations or [] if row.item_revision]
-    parts = {part.name: part for part in frappe.get_all(
-        REVISION, filters={"name": ["in", revisions or [""]]}, fields=["name", "part_number", "revision"])}
+    parts = {part.name: part for part in frappe.get_list(
+        REVISION, filters={"name": ["in", revisions or [""]]}, fields=["name", "part_number", "revision"], limit=0)}
     return {
         "file_name": cad.file_name, "cad_file": cad.name, "document": cad.document,
         "version": frappe.db.get_value(DOCUMENT, cad.document, "version") or 0 if cad.document else 0,
         "configurations": [{
             "configuration": row.configuration, "is_default": bool(row.is_default), "item": row.item,
-            "item_revision": row.item_revision,
+            "item_revision": parts.get(row.item_revision, {}).get("name"),
             "part_number": parts.get(row.item_revision, {}).get("part_number"),
             "revision": parts.get(row.item_revision, {}).get("revision"),
         } for row in cad.configurations or []]}

@@ -36,12 +36,14 @@ def row(sent_name, sha256, file, user):
 
 
 def outdated(link, model):
-    """Has the model a newer version than the one the drawing was checked in with?
+    """Has the model changed since the drawing was checked in?
 
-    `link` is the stored link of the drawing. `model` is the latest document of the model.
-    Version numbers start again when a document is revised.
+    `link` is the stored link of the drawing, with the `sha256` of the model it was made for. `model` is the latest
+    document of the model. Version numbers start again when a document is revised, and version 1 is then the same file.
     """
     if not model or not link["child_document"]:
+        return False
+    if link.get("sha256") and link["sha256"] == model.get("sha256"):
         return False
     if model["document"] != link["child_document"]:
         return model["version"] > 0

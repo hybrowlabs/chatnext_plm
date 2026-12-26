@@ -121,6 +121,26 @@ def test_drafts_begun_in_the_browser_are_continued(world):
     assert linked(world, part)[0] == (document, "Primary")
 
 
+def test_a_hidden_part_is_not_described(world):
+    old_part = world.plate["configurations"][0]["item_revision"]
+    world.site.hidden.update({old_part, world.site._new_revision(old_part)})
+    (row,) = revise(world, world.plate)["configurations"]
+    assert (row["item_revision"], row["part_number"], row["revision"]) == (None, None, None)
+
+
+def test_a_drawing_is_outdated_only_when_the_revised_model_changes(world):
+    def outdated():
+        name = world.drawing["file_name"]
+        return world.api.get_status([{"file_name": name, "sha256": ""}])["files"][0]["outdated"]
+
+    world.plate["document"] = revise(world, world.plate)["document"]
+    assert not outdated()
+    revise(world, world.drawing)
+    assert not outdated()
+    done = world.store(world.file(world.plate, "two", base=1), request_id="1b6f6c1e-3f0e-4c69-9a39-5a1f6a3b2c11")
+    assert outdated() and "Plate.slddrw" in str(done["warnings"])
+
+
 def test_a_draft_that_somebody_holds_is_refused(world):
     revise(world, world.plate)
     as_user(world.site, ASHA)
