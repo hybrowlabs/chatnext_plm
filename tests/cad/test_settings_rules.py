@@ -80,6 +80,16 @@ def test_the_record_refuses_a_fault(monkeypatch):
         module.PLMCADSettings(values(max_file_mb=-1)).validate()
 
 
+@pytest.mark.parametrize("enabled, called", [(1, "allow"), (0, "stop")])
+def test_the_switch_decides_who_can_sign_in(monkeypatch, enabled, called):
+    _stand_in, module = load(monkeypatch, CONTROLLER)
+    calls = []
+    for name in ("allow", "stop"):
+        monkeypatch.setattr(module.sign_in, name, lambda name=name: calls.append(name))
+    module.PLMCADSettings(values(enabled=enabled)).on_update()
+    assert calls == [called]
+
+
 def test_the_install_fills_the_map_once(monkeypatch):
     stand_in, install = load(monkeypatch, "chatnext_plm.cad.install")
     record = Row(property_map=[], flags=Row())
