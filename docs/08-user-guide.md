@@ -92,10 +92,10 @@ BOM, document and change show the badge **Sample**.
 
 1. Open **PLM Settings** and choose **Load** in the **Sample Data** menu. The question also tells you if the site
    already has parts of your own.
-2. Confirm. The Released samples also go to ERPNext, as Items and BOMs. Loading again adds only what
-   is missing.
+2. Press **Load sample data**. The Released samples also go to ERPNext, as Items and BOMs. Loading again adds
+   only what is missing.
 3. To delete them, choose **Remove** in the **Sample Data** menu. It first lists what goes and what stays.
-4. Confirm. This cannot be undone.
+4. Press **Delete sample data**. This cannot be undone.
 
 The removal deletes only records with the **Sample Data** mark, and the ERPNext Items and BOMs that
 PLM made from them. Nobody can set or clear that mark by hand. A sample stays if a record of
