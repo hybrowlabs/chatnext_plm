@@ -121,13 +121,11 @@ def obsolete_item_revision(name):
     item = frappe.get_doc("Item", rev.erpnext_item)
     # Before the block check: superseded drawings go even if the Item cannot be disabled yet.
     item_files.refresh(item.name)
-    newer = frappe.db.exists(REVISION, {"part_number": rev.part_number, "state": "Released",
-                                        "name": ["!=", name]})
-    result = plan.plan_item_obsolete(item.as_dict(), bool(newer), _open_work_orders(item_code=item.name),
-                                     _stock_qty(item.name))
+    result = _plan_obsolete(rev, item)
     if result["action"] == "blocked":
-        _set_status(REVISION, name, "Failed", "; ".join(result["blockers"]))
-        return dict(result, errors=result["blockers"])
+        error = _("{0}. The daily job disables the Item once this clears").format("; ".join(result["blockers"]))
+        _set_status(REVISION, name, "Failed", error)
+        return dict(result, errors=[error])
     if result["action"] == "update":
         frappe.flags[SYNC_FLAG] = True
         try:
@@ -137,6 +135,20 @@ def obsolete_item_revision(name):
             frappe.flags[SYNC_FLAG], frappe.flags[TEMPLATE_FLAG] = False, None
     _set_status(REVISION, name, "Synced")
     return result
+
+
+def _plan_obsolete(rev, item):
+    newer = frappe.db.exists(REVISION, {"part_number": rev.part_number, "state": "Released",
+                                        "name": ["!=", rev.name]})
+    return plan.plan_item_obsolete(item, bool(newer), _open_work_orders(item_code=item.name),
+                                   _stock_qty(item.name))
+
+
+def can_obsolete(name):
+    """Whether nothing keeps the Item of this Obsolete revision enabled any more."""
+    rev = frappe.db.get_value(REVISION, name, ["name", "part_number", "erpnext_item"], as_dict=True)
+    item = rev.erpnext_item and frappe.db.get_value("Item", rev.erpnext_item, ["name", "disabled"], as_dict=True)
+    return bool(item) and _plan_obsolete(rev, item)["action"] != "blocked"
 
 
 def resolve_component(component, component_type=None):
