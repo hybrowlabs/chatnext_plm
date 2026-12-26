@@ -11,6 +11,7 @@ Proposed screens for this journey: [12-custom-ui-mockups.md](12-custom-ui-mockup
 | Create the part revision, documents and BOM | Design engineer | `/plm/engineer`, then the forms | — |
 | Check out, upload, check in each document | Design engineer | Document form | — |
 | Release the documents | Document controller or PLM manager | Document form | a daily mail lists the documents checked in the day before |
+| Bring a revised document to the parts that use the old one | Design engineer | New revision, or the Draft's documents | the owner of the part is told when the new document is released |
 | Submit the revision for review | Design engineer | Revision form, **Submit for Review** | PLM managers are told |
 | Release the revision; release the BOM | PLM manager | Revision and BOM forms | whoever created the revision or BOM is told of its release |
 | Item and BOM reach ERPNext | system | sync job | the owner (or the PLM Managers, for Administrator's records) is told only if retries give up; the administrator looks at `/plm/admin` |

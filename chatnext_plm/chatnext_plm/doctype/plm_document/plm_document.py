@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
-from chatnext_plm.chatnext_plm.notifications import tell_holder
+from chatnext_plm.chatnext_plm.notifications import tell_document_replaced, tell_holder
 from chatnext_plm.integration import cad_files, item_files, version_files
 from chatnext_plm.logic import document_control as dc
 from chatnext_plm.logic.revision import changed_fields
@@ -155,6 +155,7 @@ class PLMDocument(Document):
         if self.get("supersedes"):
             frappe.get_doc("PLM Document", self.supersedes).add_comment(
                 "Info", _("Superseded by {0}, now Released.").format(self.name))
+            tell_document_replaced(self.name)
 
     @frappe.whitelist(methods=["POST"])
     def revise(self):
