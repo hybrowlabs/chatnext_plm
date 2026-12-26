@@ -124,3 +124,7 @@ def check_out_ended_subject(name, title, by):
 
 def stale_checkout_subject(name, title, user, days):
     return "Check-out reminder: %s - %s has been checked out by %s for %d days" % (name, title, user, days)
+
+
+def retired_part_subject(name, count):
+    return "%s is obsolete and was shared with %d supplier%s" % (name, count, "" if count == 1 else "s")
