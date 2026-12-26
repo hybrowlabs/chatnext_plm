@@ -31,7 +31,7 @@ on a half-installed site it deletes the DocTypes of the app. A new install resto
 | --- | --- |
 | **Part Number Series** | The pattern for new part numbers. The app skips a number that a part or an ERPNext Item already uses. |
 | **Stale Check-out After (days)** | When the reminder for a forgotten check-out starts. 0 turns it off. |
-| **Approval Reminder After (days)** | When the reminder for a waiting approval, change request, or part or BOM in review starts. 0 turns it off. |
+| **Approval Reminder After (days)** | When the reminder for a waiting approval, change request, stock question, or part or BOM in review starts. 0 turns it off. |
 | **Sync Released Records to ERPNext** | Sends released parts and BOMs to ERPNext. |
 | **Scrap Sync Mode** | *Adjust Qty* adds the scrap to the quantities in ERPNext. A unit that must be a whole number rounds up. |
 
@@ -233,7 +233,8 @@ parts and BOMs in review that have no change order, and the changes that wait to
 1. On **Today**, press **Check and release**, or click a change under **Ready to release**
    (`/plm/release/<name>`).
 2. Read **What will happen** and **Checks**. If something stops the release, the page says what.
-3. If nobody decided what to do with the stock, press **Ask planner first**.
+3. If nobody decided what to do with the stock, press **Ask planner first**. If the planners who were asked have
+   left, you can ask again.
 4. Press **Release now** and confirm. If the effective date is later, the confirmation says so.
 
 The page then shows what the release changed, and whether each record reached ERPNext.
@@ -277,6 +278,9 @@ stock and the open Work Orders of the old part.
 
 1. Click a change (`/plm/impact/<name>`). It shows where the old part is: the stock and the open Work Orders.
 2. For each part, choose **Use as is**, **Rework** or **Scrap**. The choice is saved at once.
+
+If a manager asked you for the decision and it waits longer than **Approval Reminder After (days)**, you get one
+mail a day that lists these changes. If no planner can answer, the PLM Managers get it.
 
 - **Work orders** (`/plm/work-orders`) lists the open Work Orders that still use a replaced BOM.
 - **Upcoming** (`/plm/upcoming`) lists the open changes that have an effective date, the earliest first.
