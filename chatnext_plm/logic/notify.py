@@ -188,3 +188,7 @@ def file_ready_subject(title, parts):
 
 def retired_part_subject(name, count):
     return "%s is obsolete and was shared with %d supplier%s" % (name, count, "" if count == 1 else "s")
+
+
+def obsolete_component_subject(name, count):
+    return "%s is obsolete and %d BOM%s it" % (name, count, " still uses" if count == 1 else "s still use")
