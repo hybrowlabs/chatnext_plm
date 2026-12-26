@@ -74,6 +74,34 @@ def test_a_bom_that_is_not_draft_stays_as_it_is_with_a_warning(world):
     assert name in answer["warnings"][0] and "Released" in answer["warnings"][0]
 
 
+def test_a_bom_on_a_submitted_change_does_not_stop_the_check_in(world):
+    name = first(world)["boms"][world.frame["cad_file"]]
+    world.site.awaiting[name] = {"name": "ECO-7", "state": "Submitted"}
+    answer = again(world, world.use(world.plate, qty=5, version=1))
+    assert (answer["status"], lines(world, name)[0][1]) == ("Done", 2)
+    assert "ECO-7" in answer["warnings"][0]
+
+
+def test_a_bom_that_the_user_only_reads_does_not_stop_the_check_in(world):
+    name = first(world)["boms"][world.frame["cad_file"]]
+    world.site.read_only.add(name)
+    answer = again(world, world.use(world.plate, qty=5, version=1))
+    assert (answer["status"], lines(world, name)[0][1]) == ("Done", 2)
+    assert "may not change" in answer["warnings"][0]
+
+
+@pytest.mark.parametrize("hide", ["part", "BOM"])
+def test_a_hidden_bom_is_not_described(world, hide):
+    name = first(world)["boms"][world.frame["cad_file"]]
+    world.site.table(BOM)[name].state = "Released"
+    part = world.revision(world.frame).name
+    world.site.hidden.add(name if hide == "BOM" else part)
+    answer = again(world, world.use(world.plate, qty=5, version=1))
+    (warning,) = answer["warnings"]
+    assert (answer["status"], answer["boms"]) == ("Done", {})
+    assert "Frame.sldasm" in warning and part not in warning and "Released" not in warning
+
+
 def test_an_empty_model_keeps_the_old_lines_with_a_warning(world):
     name = first(world)["boms"][world.frame["cad_file"]]
     answer = again(world)
