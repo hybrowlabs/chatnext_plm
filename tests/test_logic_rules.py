@@ -226,6 +226,12 @@ class TestPersona(unittest.TestCase):
     def test_a_supplier_sees_the_last_revision_they_confirmed(self):
         self.assertEqual(self.previous(("me", "P-A", 1), ("me", "P-B", 1)), "B")
 
+    def test_a_decision_keeps_its_comment_or_an_empty_one(self):
+        rows = [{"approver_role": "PLM Approver", "decision": "Pending"}]
+        for given, kept in (("Fits", "Fits"), (None, "")):
+            decided, = persona.apply_decision(rows, "a", ["PLM Approver"], "Approved", given, NOW)
+            self.assertEqual(decided["comment"], kept)
+
     def test_only_their_own_confirmation_of_the_same_part_counts(self):
         self.assertEqual(self.previous(("me", "P-A", 1), ("me", "P-B", 0), ("other", "P-B", 1), ("me", "Q-X", 1)), "A")
         self.assertIsNone(self.previous(("me", "P-C", 1)))
@@ -233,6 +239,32 @@ class TestPersona(unittest.TestCase):
     def test_an_unreleased_revision_is_never_earlier_or_later(self):
         self.assertIsNone(self.previous(("me", "P-D", 1)))
         self.assertIsNone(self.previous(("me", "P-A", 1), revision="D"))
+
+
+class TestRecordPages(unittest.TestCase):
+    """A message opens the page where its reader can act, never one they may not use."""
+
+    def route(self, role, doctype, name="X-1", state=None):
+        return persona.record_route([role], doctype, name, state)
+
+    def test_a_change_order_opens_where_the_role_acts_in_its_state(self):
+        for role, state, page in (("PLM Quality Manager", "In Approval", "review"), ("PLM Manager", "In Approval", "change"),
+                                  ("PLM Manager", "Approved", "release"), ("PLM Manager", "Draft", "change"),
+                                  ("PLM Approver", "Approved", "change"), ("PLM Viewer", "Approved", "change")):
+            self.assertEqual(self.route(role, "PLM ECO", state=state), "/plm/%s/X-1" % page, (role, state))
+
+    def test_a_document_opens_its_release_page_only_for_who_releases_it(self):
+        for role, page in (("PLM Document Controller", "document-release/X-1"), ("PLM Engineer", "document/X-1"),
+                           ("PLM Viewer", "documents")):
+            self.assertEqual(self.route(role, "PLM Document"), "/plm/" + page, role)
+
+    def test_a_message_without_a_record_opens_document_control_only(self):
+        self.assertEqual(self.route("PLM Document Controller", "PLM Document", None), "/plm/doccontrol")
+        self.assertIsNone(self.route("PLM Viewer", "PLM Document", None))
+        self.assertIsNone(self.route("PLM Manager", "PLM ECR", None))
+
+    def test_a_record_without_a_page_opens_nothing(self):
+        self.assertIsNone(self.route("PLM Manager", "PLM BOM"))
 
 
 class TestReadiness(unittest.TestCase):
