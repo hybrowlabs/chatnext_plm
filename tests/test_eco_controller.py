@@ -270,6 +270,13 @@ class TestECOGuards(unittest.TestCase):
             self.assertEqual(len(doc.approvals), 1)
             self.assertIn(("Draft", doc.state), allowed)
 
+    def test_an_impossible_state_is_refused_with_the_reason(self):
+        for state in ("Released", "Bogus"):
+            doc = self._eco("Draft")
+            doc.state = state
+            with self.subTest(state), self.assertRaisesRegex(_Throw, "cannot move from Draft to " + state):
+                doc.validate()
+
     def test_a_change_type_without_approver_roles_cannot_be_submitted(self):
         doc = self._eco("Draft", approvers=())
         doc.state = "In Approval"

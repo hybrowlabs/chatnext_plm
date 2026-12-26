@@ -3144,6 +3144,43 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.finish_task": {
+   "post": {
+    "operationId": "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.finish_task",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "name": {},
+         "task": {}
+        },
+        "required": [
+         "name",
+         "task"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Set an open task of a change order to Done: for its holder, or a manager on their behalf.",
+    "tags": [
+     "doctype.plm_eco.plm_eco"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.release": {
    "post": {
     "operationId": "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.release",

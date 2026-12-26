@@ -28,12 +28,13 @@ class TestObsoleteSync(unittest.TestCase):
         frappe = types.ModuleType("frappe")
         frappe.flags = {}
         frappe._ = lambda s: s
+        frappe.whitelist = lambda *a, **k: lambda function: function
         frappe.get_all = lambda *a, **k: []
         frappe.get_doc = lambda doctype, name: self.item if doctype == "Item" else self.rev
         frappe.db = types.SimpleNamespace(
             exists=lambda *a, **k: None,
             count=lambda *a, **k: self.open_work_orders,
-            sql=lambda *a, **k: [[0]],
+            sql=lambda *a, **k: [{"actual_qty": 0}],
             set_value=lambda dt, name, values, **k: self.status.update(values))
         self.frappe = frappe
         patcher = mock.patch.dict(sys.modules, {"frappe": frappe})

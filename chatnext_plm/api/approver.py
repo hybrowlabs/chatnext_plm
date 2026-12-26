@@ -5,6 +5,7 @@ import frappe
 from chatnext_plm.api.guard import (
     now,
     readable_refusals,
+    require_names,
     require_roles,
     session_roles,
     session_user,
@@ -64,6 +65,20 @@ def _bom_rows(items):
     return rows
 
 
+def _part_fields(items):
+    """{revision: its fields} of the replaced and new revisions that the caller may read."""
+    names = {n for r in items if r.get("item_revision_from") and r.get("item_revision_to")
+             for n in (r["item_revision_from"], r["item_revision_to"])}
+    return {r["name"]: r for r in frappe.get_list(
+        "PLM Item Revision", filters={"name": ["in", sorted(names)]}, limit_page_length=0,
+        fields=["name", *revision_diff.COMPARE_FIELDS, *revision_diff.OBJECT_FIELDS])} if names else {}
+
+
+def _field_changes(parts, old, new):
+    """What differs in the part's own fields, a sentence each; parts comes from _part_fields."""
+    return revision_diff.describe_changes(parts[old], parts[new]) if old in parts and new in parts else []
+
+
 def _changes_by_eco(ecos):
     """{change: what each of its affected items changes}, short enough to read on a phone."""
     items = frappe.get_all(
@@ -73,6 +88,7 @@ def _changes_by_eco(ecos):
     pairs = {(r.get("bom_from"), r.get("bom_to")) for r in items}
     pairs = {pair for pair in pairs if _may_compare(*pair)}
     bom_lines = bom_data.lines_by_bom({name for pair in pairs for name in pair})
+    parts = _part_fields(items)
     texts = {}
     for r in items:
         pair = [r.get("item_revision_from") or r.get("bom_from"),
@@ -80,6 +96,8 @@ def _changes_by_eco(ecos):
         line = " → ".join(p for p in pair if p)
         lines = texts.setdefault(r["parent"], [])
         lines.append(": ".join(p for p in (line, r.get("change_description")) if p))
+        old, new = r.get("item_revision_from"), r.get("item_revision_to")
+        lines += _field_changes(parts, old, new)
         old, new = r.get("bom_from"), r.get("bom_to")
         if (old, new) in pairs:
             lines += bom_logic.describe_diff(bom_logic.diff_lines(bom_lines[old], bom_lines[new]))
@@ -142,10 +160,13 @@ def _models(items):
 def get_eco_review(eco):
     """ECO, affected items with their differences, approvals. Read-only."""
     require_roles(*ROLES)
+    require_names(eco)
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("read")
     items = [r.as_dict() for r in doc.get("affected_items")]
+    parts = _part_fields(items)
     for item in items:
+        item["fields"] = "\n".join(_field_changes(parts, item.get("item_revision_from"), item.get("item_revision_to")))
         item["documents"] = _document_changes(item.get("item_revision_from"), item.get("item_revision_to"))
     asked = approvals.of_change(doc.name)
     user = session_user()
@@ -198,6 +219,7 @@ def get_decisions():
 def decide(eco, decision, comment=None):
     """Record the caller's decision on their own pending approval row."""
     require_roles(*ROLES)
+    require_names(eco)
     with readable_refusals():
         persona.validate_decision(decision, comment)
     user, roles = session_user(), session_roles()

@@ -11,7 +11,7 @@ import json
 import os
 import re
 
-from chatnext_plm.logic import next_step, persona, setup_steps
+from chatnext_plm.logic import first_change, next_step, persona, setup_steps
 
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
@@ -76,7 +76,8 @@ def _table(source, title, items, columns, empty, opens=None):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
     A cell is (kind, value, argument, visibility): text (argument: its indent), strong (the
-    same, but what to read first; the first cell of a row always is), link (argument: script) or badge (argument: theme). opens is the script a
+    same, but what to read first; the first cell of a row always is), lines (text that keeps its
+    line breaks), link (argument: script) or badge (argument: theme). opens is the script a
     click on the row runs; such a row holds no link cell of its own.
     A caller may add picked, the condition under which a row is drawn as selected.
     """
@@ -535,8 +536,8 @@ SPECS = {
     "admin": dict(
         resources={"health": ("admin.get_health", None), "setup": ("setup.get_open_setup", None)},
         notice=("Setup is not finished. {{ setup.data?.steps_left === 0 ? 'Every step is done.' : "
-                "setup.data?.steps_left === 1 ? '1 step is left.' : "
-                "setup.data?.steps_left + ' steps are left.' }}", SETUP_OPEN),
+                "setup.data?.steps_left === 1 ? '1 setup step is left.' : "
+                "setup.data?.steps_left + ' setup steps are left.' }}", SETUP_OPEN),
         actions=[("Continue setup", "window.location.assign('/%s/setup')" % APP, SETUP_OPEN),
                  ("Open sync log", "window.location.assign('/%s/sync-log')" % APP),
                  ("Try a first change", "window.location.assign('/%s/first-change')" % APP),
@@ -736,7 +737,7 @@ ADD_DOCUMENT = _once(
     "call('%sengineer.add_document', {item_revision: route.params.name, title: title.value, "
     "doc_type: doc_type.value, usage: usage.value})" % API,
     "(name) => { window.location.assign('/%s/document/' + encodeURIComponent(name)) }" % APP)
-DOCUMENT_TYPES = ("Drawing", "Specification", "Procedure", "Other")
+DOCUMENT_TYPES = ("Drawing", "CAD Model", "Specification", "Procedure", "Other")
 
 
 FAILED = "toast.error(e.messages?.[0] || 'That did not work. Try again.')"
@@ -747,9 +748,16 @@ APPLY_PART_ACTION = (
 APPLY_BOM_ACTION = (
     "call('%sengineer.apply_bom_action', {name: bom.data.name, action: '%%s'})"
     ".then(() => bom.reload())" % API)
+# The assemblies that the desk form names too, see plm_item_revision.js.
 PART_ACTION = (
-    "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { %s } else { %s.catch((e) => %s) }"
-    % (_confirm("dataItem.action + ' this revision?'", "'This cannot be undone.'",
+    "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { "
+    "const users = dataItem.action !== 'Obsolete' ? [] : (part.data?.where_used || [])"
+    ".filter((row) => row.level === 1 && row.state === 'Released').map((row) => row.parent); "
+    "%s } else { %s.catch((e) => %s) }"
+    % (_confirm("dataItem.action + ' this revision?'",
+                "'This cannot be undone.' + (users.length ? ' These released assemblies still use it: ' "
+                "+ users.slice(0, 5).join(', ') + (users.length > 5 ? ' and ' + (users.length - 5) + ' more' : '') "
+                "+ '. Release new BOMs without it for them.' : '')",
                 "dataItem.action", APPLY_PART_ACTION), APPLY_PART_ACTION, FAILED))
 RELEASE_BOM = _confirm("'Release this BOM?'", "'Its lines cannot be edited after this.'", "'Release'",
                        APPLY_BOM_ACTION % "Release")
@@ -930,7 +938,7 @@ SEE_ITEMS = (
     "else dialog.confirm({title: 'Create parts from the ERPNext Items?', "
     "message: 'Parts to add: ' + plan.revisions + '. BOMs to add: ' + plan.boms + "
     "'. This runs in the background.' + skipped, "
-    "confirmLabel: 'Create them', onConfirm: () => call('%sstart')"
+    "confirmLabel: 'Create parts', onConfirm: () => call('%sstart')"
     ".then(() => { toast.success('Started in the background'); sources.reload() }) }) })%s }"
     % (ADOPT, ADOPT, NOT_SAVED))
 LOAD_SAMPLES = (
@@ -949,9 +957,9 @@ REMOVE_SAMPLES = (
     "const gone = Object.values(plan.removed).reduce((a, b) => a + b, 0); "
     "if (!gone) { dialog.confirm({title: 'Nothing to remove', message: 'No sample can go now.' + stays, "
     "confirmLabel: 'OK', onConfirm: () => {}}) } "
-    "else dialog.confirm({title: 'Delete the sample data?', "
+    "else dialog.danger({title: 'Remove sample data?', "
     "message: 'Records to delete, also in ERPNext: ' + gone + '. This cannot be undone.' + stays, "
-    "confirmLabel: 'Delete samples', onConfirm: () => call('%ssamples.remove_sample_data')"
+    "confirmLabel: 'Delete sample data', onConfirm: () => call('%ssamples.remove_sample_data')"
     ".then(() => { toast.success('Sample data removed'); %s }) }) })%s }"
     % (API, API, SAVED, NOT_SAVED))
 # people is the JSON of the rows to invite. TAKE_PERSON moves the form into it and says whether it could.
@@ -982,6 +990,8 @@ INVITE_PEOPLE = (
     "if (left.length) toast.error(left.length === 1 ? '1 person was not added' : "
     "left.length + ' people were not added'); else { %s } })%s } }"
     % (TAKE_PERSON, API, _to_step(setup_steps.FINISH), NOT_SAVED))
+# The caller invites people, and the site cannot send them an invitation.
+NO_MAIL = "invite.data?.may_invite && !invite.data.mail_ready"
 FINISH_SETUP = ("call('%ssetup.close_setup').then(() => window.location.assign('/%s/admin'))"
                 ".catch((e) => %s)" % (API, APP, FAILED))
 
@@ -1341,7 +1351,9 @@ class _Page:
                 "text", "{{ [dataItem.item_revision_from || dataItem.bom_from, "
                         "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}")]),
              ("Change", "minmax(0, 1fr)", [_cell("text", "{{ dataItem.change_description }}",
-                                        condition="dataItem.change_description")]),
+                                        condition="dataItem.change_description"),
+                                        _cell("lines", "{{ dataItem.fields }}",
+                                              condition="dataItem.fields")]),
              ("Documents", "minmax(0, 1fr)", [_cell(
                  "text", "{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join(', ') }}",
                  condition="dataItem.documents?.length > 0")])],
@@ -1470,7 +1482,8 @@ class _Page:
                 visibilityCondition="['%s', '%s'].includes(%s)" % (setup_steps.PROFILE, setup_steps.PEOPLE, AT_STEP)),
             self.button("Save and continue", "solid", APPLY_PROFILE, **at(setup_steps.PROFILE)),
             self.button("Next: invite people", "solid", _to_step(setup_steps.PEOPLE), **at(setup_steps.DATA)),
-            self.button("Invite and continue", "solid", INVITE_PEOPLE, visibilityCondition=(
+            self.button("{{ %s ? 'Create users and continue' : 'Invite and continue' }}" % NO_MAIL, "solid",
+                        INVITE_PEOPLE, visibilityCondition=(
                 "%s === '%s' && invite.data?.may_invite" % (AT_STEP, setup_steps.PEOPLE))),
             self.button("Finish setup", "solid", FINISH_SETUP, **at(setup_steps.FINISH))]
 
@@ -1599,7 +1612,7 @@ class _Page:
                          "|| 'the person who manages this site' }}.", None, "!%s" % may)
         no_mail = self.alert("No invitation is sent, because this site has no outgoing email. The users are "
                              "created, and you set their passwords in the user list.", None,
-                             "%s && !invite.data.mail_ready" % may)
+                             NO_MAIL, [self.user_list_button()])
         chosen = dict(_table(
             "people", "", rows,
             [("Person", "20rem", [_cell("strong", "{{ dataItem.full_name }}"),
@@ -1630,7 +1643,14 @@ class _Page:
                                        "{{ dataItem.done ? 'green' : 'gray' }}")]),
              ("Action", "5rem", [_cell("link", "Open", _to_step())])],
             "No steps"), key="key")
-        return [self.table(steps)]
+        passwords = self.alert("Set a password for each new user. This site has no outgoing email, so nobody gets "
+                               "an invitation. New users cannot sign in without a password.", None,
+                               NO_MAIL, [self.user_list_button()])
+        return [passwords, self.table(steps)]
+
+    def user_list_button(self):
+        # A new tab, because this page forgets the people who are typed in but not invited yet.
+        return self.button("Open the user list", "outline", "window.open('/desk/user', '_blank')")
 
     def form_errors(self, source="options", message="Could not load the form."):
         """Why a form's options did not load: a refusal gets a way out, a failure a retry."""
@@ -1963,7 +1983,8 @@ class _Page:
                        [self.button("{{ guide.data?.open_item }}", "solid", "window.location.assign(guide.data.item)")]),
             self.alert("Are you setting up PLM alone? Practice mode lets one person do every step, on sample "
                        "records only. Turn it on before you create the revision.", None,
-                       "%s && %s && !guide.data.practice && !guide.data.finished" % (data, may_switch),
+                       "%s && %s && !guide.data.practice && %s?.key === %d" % (
+                           data, may_switch, now, first_change.REVISE),
                        [self.button("Turn on practice mode", "outline", ask)]),
             self.listing(steps),
         ]
@@ -2465,6 +2486,8 @@ class _Page:
             button["componentProps"].update(size="sm", iconLeft="lucide-lock")
             return button
         styles = {"paddingLeft": argument} if argument else {}
+        if kind == "lines":
+            styles["whiteSpace"] = "pre-line"
         if kind == "strong":
             return self.text(value, "text-sm", INK, styles={"fontWeight": "500", **styles}, **extra)
         return self.text(value, "text-sm", MUTED, **({"styles": styles} if styles else {}), **extra)

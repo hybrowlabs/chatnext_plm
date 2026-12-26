@@ -201,6 +201,7 @@ class TestController(_ControllerCase):
         stored = dict(state="Draft", stock_uom="Nos", part_number="PN-7", erpnext_item=None,
                       sync_status="Not Synced", adopted=0)
         d = self.mod.PLMItemRevision(**dict(stored, erpnext_item="UNRELATED-ITEM", adopted=1))
+        d.meta = types.SimpleNamespace(fields=[])
         d._guard(_Doc(**stored))
         self.assertEqual((d.erpnext_item, d.adopted), (None, 0))
         d = self.mod.PLMItemRevision(**dict(stored, part_number="PN-8"))
@@ -256,6 +257,14 @@ class TestController(_ControllerCase):
         self.fr.get_doc = lambda dt, n: src
         with self.assertRaises(self.fr.Throw):
             self.mod.new_revision("PN-7-A")
+
+    def test_new_revision_says_why_an_imported_label_has_no_next_one(self):
+        src = _Doc(part_number="PN-7", state="Released", revision="1", name="PN-7-1",
+                   revision_scheme="alpha", check_permission=lambda p: None)
+        self.fr.get_doc = lambda dt, n: src
+        self.fr.get_all = lambda dt, filters=None, pluck=None, **k: ["Released"] if pluck == "state" else ["1"]
+        with self.assertRaisesRegex(self.fr.Throw, "Revision 1 does not fit"):
+            self.mod.new_revision("PN-7-1")
 
     def part_with_documents(self, documents):
         """get_all for a Released part; documents are (name, supersedes, state)."""

@@ -3,9 +3,11 @@
 """A manager asks the planners for a missing stock decision before a release."""
 import sys
 import types
+import copy
 import unittest
+from datetime import timedelta
 
-from tests.fake_frappe import FrappeTest, Row
+from tests.fake_frappe import NOW, FrappeTest, Row
 
 PLANNERS = ("p@example.com", "q@example.com")
 
@@ -32,7 +34,8 @@ class TestAskPlanners(FrappeTest):
             "PLM Item Revision": [{"name": "P-A", "part_number": "P"}, {"name": "Q-A", "part_number": "Q"}]}
         self.frappe.roles = ["PLM Manager"]
         self.manager, self.planner = self.load("api.manager"), self.load("api.planner")
-        self.on_update = self.load("chatnext_plm.notifications").on_eco_update
+        self.notifications = self.load("chatnext_plm.notifications")
+        self.on_update = self.notifications.on_eco_update
 
     def assign(self, args):
         self.assertEqual((args["doctype"], args["name"]), ("PLM ECO", "E1"))
@@ -118,6 +121,39 @@ class TestAskPlanners(FrappeTest):
         self.planner.save_dispositions("E1", [{"row": r, "disposition": "Scrap"} for r in ("L1", "L2")])
         self.assertEqual(self.asked(), [])
 
+    def test_a_later_change_of_mind_does_not_close_the_question_again(self):
+        self.frappe.roles = ["PLM Planner"]
+        for line in self.lines:
+            line["disposition_of_stock"] = "Rework"
+        closed = []
+        self.planner.notifications.close_stock_question = closed.append
+        self.planner.set_disposition("E1", "L1", "Scrap")
+        self.assertEqual((self.lines[0]["disposition_of_stock"], closed), ("Scrap", []))
+
+    def test_a_decision_made_while_waiting_for_the_lock_counts(self):
+        """Only a locked read sees what another planner wrote after this request started."""
+        self.manager.ask_planners("E1")
+        self.frappe.roles = ["PLM Planner"]
+        db, then = self.frappe.db, copy.deepcopy(self.frappe.tables)
+        get_all, get_value = self.frappe.get_all, db.get_value
+
+        def as_it_was(read):
+            def stale(doctype, *args, for_update=False, **kwargs):
+                if for_update or doctype != "PLM ECO Item":
+                    return read(doctype, *args, **kwargs)
+                now, self.frappe.tables = self.frappe.tables, then
+                try:
+                    return read(doctype, *args, **kwargs)
+                finally:
+                    self.frappe.tables = now
+            return stale
+
+        self.lines[1]["disposition_of_stock"] = "Scrap"  # by the other planner
+        self.frappe.get_all, db.get_value = as_it_was(get_all), as_it_was(get_value)
+        db.get_values = as_it_was(db.get_values)
+        self.planner.set_disposition("E1", "L1", "Scrap")
+        self.assertEqual(self.asked(), [])
+
     def test_a_released_change_no_longer_asks(self):
         self.manager.ask_planners("E1")
         before = Row(state="Approved", approvals=[])
@@ -132,6 +168,76 @@ class TestAskPlanners(FrappeTest):
         self.on_update(Row(self.change, state="Cancelled", doctype="PLM ECO",
                            get_doc_before_save=lambda: before))
         self.assertEqual(self.asked(), ["p@example.com"])
+
+    def test_a_new_planner_can_be_asked_when_the_old_ones_left(self):
+        self.manager.ask_planners("E1")
+        users, roles = self.frappe.tables["User"], self.frappe.tables["Has Role"]
+        users[0]["enabled"] = 0
+        self.assertTrue(self.notifications.planners_asked("E1"))
+        del roles[1]
+        self.assertFalse(self.notifications.planners_asked("E1"))
+        users.append({"name": "new@example.com", "enabled": 1})
+        roles.append({"role": "PLM Planner", "parenttype": "User", "parent": "new@example.com"})
+        self.manager.ask_planners("E1")
+        self.assertIn("new@example.com", self.asked())
+        self.assertTrue(self.notifications.planners_asked("E1"))
+
+    def remind(self, days=4):
+        """Run the daily job for a question asked so long ago; answers with {person: mail}."""
+        sent = []
+        self.notifications._send = lambda **mail: sent.append(mail)
+        for todo in self.frappe.tables["ToDo"]:
+            todo["creation"] = NOW - timedelta(days=days)
+        self.notifications.remind_stock_questions()
+        self.assertTrue(all(len(m["recipients"]) == 1 for m in sent))
+        self.assertEqual(len({m["recipients"][0] for m in sent}), len(sent))
+        return {m["recipients"][0]: m for m in sent}
+
+    def test_each_planner_gets_one_reminder_after_three_days_or_as_set(self):
+        self.assertEqual(self.remind(), {})
+        self.manager.ask_planners("E1")
+        self.change["title"] = "Lid <b>"
+        mails = self.remind()
+        self.assertEqual(list(mails), list(PLANNERS))
+        mail = mails[PLANNERS[0]]
+        self.assertEqual(mail["subject"], "Reminder: 1 change waits for a stock decision")
+        self.assertIn("E1 - Lid &lt;b&gt;", mail["message"])
+        self.assertIn("/plm/impact/E1", mail["message"])
+        self.assertNotIn("No planner", mail["message"])
+        for limit, age, count in ((3, 2, 0), (5, 6, 2), (5, 4, 0), (0, 90, 0)):
+            with self.subTest(limit=limit, age=age):
+                self.frappe.singles[("PLM Settings", "approval_reminder_days")] = limit
+                self.assertEqual(len(self.remind(age)), count)
+
+    def test_two_changes_come_in_one_mail(self):
+        self.manager.ask_planners("E1")
+        self.frappe.tables["PLM ECO"].append(dict(self.change, name="E2"))
+        self.frappe.tables["ToDo"].append(dict(self.frappe.tables["ToDo"][0], name="T2", reference_name="E2"))
+        mail = self.remind()[PLANNERS[0]]
+        self.assertEqual(mail["subject"], "Reminder: 2 changes wait for a stock decision")
+        self.assertEqual(mail["message"].count("<a "), 2)
+
+    def test_an_answer_or_a_closed_change_ends_the_reminder(self):
+        self.manager.ask_planners("E1")
+        self.change["state"] = "Released"
+        self.assertEqual(self.remind(), {})
+        self.change["state"] = "Approved"
+        for todo in self.frappe.tables["ToDo"]:
+            todo["status"] = "Closed"
+        self.assertEqual(self.remind(), {})
+        self.assign_by_hand(*PLANNERS)
+        self.assertEqual(self.remind(), {})
+
+    def test_the_managers_hear_of_a_question_that_no_planner_can_answer(self):
+        self.manager.ask_planners("E1")
+        self.frappe.tables["User"] = [{"name": u, "enabled": 0} for u in PLANNERS]
+        self.frappe.tables["User"].append({"name": "m@example.com", "enabled": 1})
+        self.frappe.tables["Has Role"].append(
+            {"role": "PLM Manager", "parenttype": "User", "parent": "m@example.com"})
+        mails = self.remind()
+        self.assertEqual(list(mails), ["m@example.com"])
+        self.assertIn("No planner can answer", mails["m@example.com"]["message"])
+        self.assertIn("/plm/release/E1", mails["m@example.com"]["message"])
 
 
 if __name__ == "__main__":

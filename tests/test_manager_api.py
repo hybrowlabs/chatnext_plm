@@ -71,6 +71,10 @@ class TestManagerApi(ECOControllerCase):
         self.frappe.tables["ToDo"] = [
             {"name": "T", "reference_type": "PLM ECO", "reference_name": "ECO-1", "status": "Open",
              "allocated_to": "asha", "description": "Stock decision needed: ECO-1"}]
+        # Somebody who is no longer a planner cannot answer, so the manager can ask again.
+        self.assertEqual(stock(self.preview(state="Approved")), (False, False, True))
+        self.frappe.tables["User"] = [{"name": "asha", "enabled": 1}]
+        self.frappe.tables["Has Role"] = [{"role": "PLM Planner", "parenttype": "User", "parent": "asha"}]
         self.assertEqual(stock(self.preview(state="Approved")), (False, True, False))
 
     def test_a_new_part_needs_no_stock_decision(self):

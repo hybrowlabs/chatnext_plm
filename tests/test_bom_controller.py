@@ -75,6 +75,27 @@ class TestBomWrites(FrappeTest):
         self.frappe.roles = ["PLM Manager"]
         self._refused(self._bom("In Review", state="Released", quantity=-1))
 
+    def test_a_draft_on_a_submitted_change_is_not_edited(self):
+        self.frappe.tables["PLM ECO Item"] = [
+            {"parent": "E1", "parenttype": "PLM ECO", "item_revision_to": "PN-1-A", "bom_to": "BOM-PN-1-A"}]
+        edits = ({"lines": [_line(qty=2)]}, {"quantity": 5}, {"effective_from": "2026-01-01"})
+        for state, refused in (("In Approval", True), ("Approved", True), ("Draft", False), ("Rejected", False)):
+            self.frappe.tables["PLM ECO"] = [{"name": "E1", "state": state}]
+            self._bom("Draft", state="In Review").validate()
+            for edit in edits:
+                with self.subTest(state=state, edit=edit):
+                    doc = self._bom("Draft", **edit)
+                    self._refused_with("BOM-PN-1-A cannot be edited.* change E1", doc) if refused else doc.validate()
+
+    def test_a_bom_on_a_submitted_change_is_released_with_it_only(self):
+        self.frappe.roles = ["PLM Manager"]
+        self.frappe.tables["PLM ECO Item"] = [{"parent": "E1", "parenttype": "PLM ECO", "bom_to": "BOM-PN-1-A"}]
+        self.frappe.tables["PLM ECO"] = [{"name": "E1", "state": "Approved"}]
+        for state in ("Released", "Cancelled"):
+            self._refused_with("change E1, which is Approved", self._bom("In Review", state=state))
+        self.frappe.flags.plm_eco_release = True
+        self._bom("In Review", state="Released").validate()
+
     def test_negative_scrap_is_refused(self):
         self._refused(self._bom("Draft", lines=[_line(scrap_percent=-100)]))
         self.frappe.roles = ["PLM Manager"]
@@ -155,15 +176,54 @@ class TestBomWrites(FrappeTest):
         doc.on_trash()
         self.assertIsNone(copy_of_it["source_bom"])
 
+    def test_whole_quantities_are_checked_until_the_bom_is_released(self):
+        # A unit can be set to whole numbers long after a BOM was released with a fraction.
+        self.frappe.roles = ["PLM Manager"]
+        self.frappe.tables["UOM"] = [{"name": "Nos", "must_be_whole_number": 1}]
+        for old, new, refused in (("Draft", "Draft", True), ("In Review", "Released", True),
+                                  ("Draft", "Cancelled", False), ("In Review", "Cancelled", False),
+                                  ("Released", "Released", False), ("Released", "Obsolete", False)):
+            doc = self._bom(old, state=new, lines=[_line(qty=1.5, uom="Nos")])
+            doc.get_doc_before_save().lines = [_line(qty=1.5, uom="Nos")]
+            with self.subTest(old=old, new=new):
+                if refused:
+                    self._refused_with("must be a whole number", doc)
+                else:
+                    doc.validate()
+
+    def test_an_eco_release_opens_no_other_way_through_the_lifecycle(self):
+        self.frappe.flags.plm_eco_release = True
+        for old, new in (("Obsolete", "Released"), ("Cancelled", "Released"), ("In Review", "Cancelled")):
+            self._refused(self._bom(old, state=new))
+
+    def test_a_plant_or_eco_that_was_empty_or_not_set_is_the_same(self):
+        for field in ("plant", "eco"):
+            for old, new in (("", None), (None, ""), ("SAME", "SAME")):
+                doc = self._bom("Draft", **{field: new})
+                setattr(doc.get_doc_before_save(), field, old)
+                doc.validate()
+        doc = self._bom("Draft", plant=None)
+        doc.get_doc_before_save().plant = "Pune"
+        self._refused_with("plant of a BOM cannot", doc)
+
     def test_a_fraction_of_a_unit_is_allowed(self):
         self._bom("Draft", quantity=0.5).validate()
 
     def test_an_old_bom_with_a_bad_quantity_can_still_be_retired(self):
         self.frappe.roles = ["PLM Manager"]
         doc = self._bom("Released", state="Obsolete")
-        doc.quantity = doc.get_doc_before_save().quantity = -1
         doc.lines[0]["scrap_percent"] = doc.get_doc_before_save().lines[0]["scrap_percent"] = -5
-        doc.validate()
+        for before, after in ((-1, -1), (None, 0), (0, None)):
+            doc.get_doc_before_save().quantity, doc.quantity = before, after
+            doc.validate()
+
+    def test_a_second_bom_of_the_same_type_and_plant_is_refused_by_name(self):
+        for plant, shown in ((None, "all plants"), ("Pune", "Pune")):
+            self.frappe.tables["PLM BOM"] = [
+                {"name": "BOM-1", "item_revision": "PN-1-A", "bom_type": "Manufacturing", "plant": plant}]
+            doc = self._bom("Draft", plant=plant)
+            doc._before = None
+            self._refused_with("Manufacturing BOM for %s: BOM-1" % shown, doc)
 
     def test_engineer_submits_but_cannot_release_return_or_obsolete(self):
         self._bom("Draft", state="In Review").validate()
