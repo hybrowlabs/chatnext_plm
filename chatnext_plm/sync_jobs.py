@@ -15,7 +15,7 @@ from chatnext_plm import extensions
 from chatnext_plm.api.guard import readable_refusals, require_names
 from chatnext_plm.chatnext_plm import notifications
 from chatnext_plm.integration import bom_drift, item_text
-from chatnext_plm.logic import drift, open_work, sync, sync_queue
+from chatnext_plm.logic import drift, sync, sync_queue
 
 SYNCED_DOCTYPES = {"PLM Item Revision": "Item", "PLM BOM": "BOM"}
 TARGET_FIELDS = {"PLM Item Revision": "erpnext_item", "PLM BOM": "erpnext_bom"}
@@ -174,12 +174,14 @@ def retry_sync(doctype, name):
 
 
 def retire_idle_boms():
-	"""Daily: deactivate the ERPNext BOMs of Obsolete PLM BOMs that no open Work Order uses any more.
+	"""Daily: deactivate the ERPNext BOMs of Obsolete PLM BOMs that no open order uses any more.
 
 	The sync leaves a BOM active while orders use it, paused ones too, and those outlast its retries.
 	"""
 	if _sync_is_off():
 		return
+	from chatnext_plm.integration import service
+
 	# One that is still the default waits for the sync of the BOM that replaces it.
 	active = frappe.get_all(
 		"BOM", filters={"docstatus": 1, "is_active": 1, "is_default": 0, "plm_bom": ["is", "set"]},
@@ -187,10 +189,7 @@ def retire_idle_boms():
 	for bom in active and frappe.get_all(
 			"PLM BOM", filters={"state": "Obsolete", "erpnext_bom": ["in", active]},
 			fields=["name", "item_revision", "erpnext_bom"]):
-		in_use = frappe.db.exists(
-			"Work Order", {"docstatus": 1, "bom_no": bom.erpnext_bom,
-			               "status": ["in", list(open_work.NEEDS_BOM_STATUSES)]})
-		if not in_use and not _successor_missing(bom.item_revision):
+		if not service.open_orders_on(bom.erpnext_bom) and not _successor_missing(bom.item_revision):
 			run_one("PLM BOM", bom.name)
 
 
