@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 
-"""The warning on a Work Order built from a superseded BOM (docs/03 section 6)."""
+"""The warning on a Work Order or Subcontracting Order with a superseded BOM (docs/03 section 6)."""
 
 import unittest
 
@@ -71,12 +71,36 @@ class TestWorkOrderWarning(FrappeTest):
         self.assertEqual(self.save("BOM-ERP-A"),
                          ["BOM-ERP-A is retired in PLM, but revision P-A is still released."])
 
+    def subcontract(self, *rows):
+        self.messages.clear()
+        self.guards.subcontracting_warning(Row(doctype="Subcontracting Order", items=[
+            Row(bom=bom, item_code=item) for bom, item in rows]))
+        return self.messages
+
+    def test_a_subcontracting_order_warns_once_for_each_superseded_bom(self):
+        [message] = self.subcontract(("BOM-ERP-A", "P"), ("BOM-ERP-HAND", "HAND"), ("BOM-ERP-A", "P"))
+        for part in ("BOM-ERP-A", "P-B", "BOM-ERP-B"):
+            self.assertIn(part, message)
+
+    def test_a_subcontracting_order_with_a_current_bom_or_without_rows_is_quiet(self):
+        self.frappe.tables["BOM"].append({"name": "BOM-ERP-B", "plm_bom": "BOM-P-B"})
+        self.assertEqual(self.subcontract(("BOM-ERP-B", "P"), (None, "P")), [])
+        self.assertEqual(self.subcontract(), [])
+
+    def test_a_subcontracting_order_warns_about_an_obsolete_part_as_well(self):
+        self.frappe.tables["Item"] = [{"name": "OLD", "plm_lifecycle_state": "Obsolete"}]
+        superseded, obsolete = self.subcontract(("BOM-ERP-A", "P"), ("BOM-ERP-HAND", "OLD"))
+        self.assertIn("superseded", superseded)
+        self.assertIn("obsolete in PLM: OLD.", obsolete)
+
     def test_the_hook_is_registered(self):
         hooks = self.load("hooks")
         # ERPNext's own validate rejects a deactivated BOM, so the warning must run first
         # for the user to learn which revision replaced it.
         self.assertEqual(hooks.doc_events["Work Order"],
                          {"before_validate": "chatnext_plm.integration.guards.work_order_warning"})
+        self.assertEqual(hooks.doc_events["Subcontracting Order"],
+                         {"before_validate": "chatnext_plm.integration.guards.subcontracting_warning"})
 
 
 if __name__ == "__main__":
