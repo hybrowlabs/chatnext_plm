@@ -1,71 +1,78 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
-# License: AGPL-3.0-or-later. See LICENSE.
-"""Which older ERPNext BOMs make way for the new one, and what happens when ERPNext refuses."""
+# License: GNU Affero General Public License v3.0 or later. See LICENSE.
+"""A new revision's released BOM retires the BOMs of the revisions it replaced."""
+import sys
+import types
+import unittest
+
 from tests.fake_frappe import FrappeTest, Row
+from tests.test_bom_controller import _Document
 
 
 class TestReplacedBoms(FrappeTest):
     def setUp(self):
         super().setUp()
-        self.frappe.tables = {
-            "PLM BOM": [{"name": "P-A", "bom_type": "Manufacturing"}, {"name": "P-B", "bom_type": "Manufacturing"},
-                        {"name": "P-SALES", "bom_type": "Sales"}],
-            "BOM": [self.erp("ERP-OLD", "P-A", is_default=0), self.erp("ERP-NEW", "P-B")],
-            "BOM Item": [self.line("ERP-OLD"), self.line("ERP-OLD", parent="OTHER-TOP"), self.line("ERP-NEW")],
-        }
-        self.steps, self.refused = [], set()
-        self.frappe.db.savepoint = lambda name: self.steps.append(("savepoint", name))
-        self.frappe.db.rollback = lambda save_point: self.steps.append(("rollback", save_point))
-        self.frappe.utils.strip_html = lambda text: text
-        self.frappe.get_doc = self.update_log
-        self.boms = self.load("integration.parent_boms")
+        document = types.ModuleType("frappe.model.document")
+        document.Document = _Document
+        naming = types.ModuleType("frappe.model.naming")
+        naming.make_autoname = lambda *args, **kwargs: ""
+        sys.modules.update({"frappe.model": types.ModuleType("frappe.model"),
+                            "frappe.model.document": document, "frappe.model.naming": naming})
+        self.frappe.utils.now_datetime = lambda: None
+        self.parts((("A", "Obsolete"), ("B", "Released")))
+        self.boms((("A", "Released"), ("B", "Released")))
 
-    @staticmethod
-    def erp(name, plm_bom, **values):
-        return {"name": name, "item": "P", "plm_bom": plm_bom, "docstatus": 1, "is_default": 1, **values}
+    def parts(self, rows):
+        self.frappe.tables["PLM Item Revision"] = [
+            {"name": "P-" + r, "part_number": "P", "state": s} for r, s in rows
+        ] + [{"name": "Q-A", "part_number": "Q", "state": "Obsolete"}]
 
-    @staticmethod
-    def line(bom_no, **values):
-        return {"parent": "TOP", "parenttype": "BOM", "docstatus": 1, "bom_no": bom_no, **values}
+    def boms(self, rows):
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "BOM-P-" + r, "item_revision": "P-" + r, "state": s} for r, s in rows
+        ] + [{"name": "BOM-Q-A", "item_revision": "Q-A", "state": "Released"}]
 
-    def update_log(self, values):
-        def submit():
-            if values["current_bom"] in self.refused:
-                raise self.frappe.ValidationError("a loop")
-            self.steps.append((values["update_type"], values["current_bom"], values["new_bom"]))
-        return Row(insert=lambda **kwargs: None, submit=submit)
+    def states(self):
+        return {b["name"]: b["state"] for b in self.frappe.tables["PLM BOM"]}
 
-    def test_an_older_bom_of_the_same_type_is_named_once(self):
-        self.assertEqual(self.boms.replaced_in_use("ERP-NEW"), ["ERP-OLD"])
+    def retire(self):
+        self.load("chatnext_plm.bom_data").retire_replaced_boms("P-B")
 
-    def test_boms_that_are_not_replaced_are_left_out(self):
-        self.frappe.tables["BOM"] += [
-            self.erp("ERP-SALES", "P-SALES"), self.erp("ERP-HAND", None), self.erp("ERP-Q", "P-A", item="Q"),
-            self.erp("ERP-DRAFT", "P-A", docstatus=0), self.erp("ERP-CANCELLED", "P-A", docstatus=2)]
-        self.frappe.tables["BOM Item"] += [
-            self.line(name) for name in ("ERP-SALES", "ERP-HAND", "ERP-Q", "ERP-DRAFT", "ERP-CANCELLED")]
-        self.assertEqual(self.boms.replaced_in_use("ERP-NEW"), ["ERP-OLD"])
+    def test_the_old_revisions_bom_becomes_obsolete(self):
+        self.retire()
+        self.assertEqual(self.states(), {"BOM-P-A": "Obsolete", "BOM-P-B": "Released",
+                                         "BOM-Q-A": "Released"})
 
-    def test_only_lines_of_submitted_boms_count(self):
-        self.frappe.tables["BOM Item"] = [self.line("ERP-OLD", docstatus=0), self.line("ERP-OLD", docstatus=2)]
-        self.assertEqual(self.boms.replaced_in_use("ERP-NEW"), [])
+    def test_the_old_bom_stays_until_a_new_one_is_released(self):
+        for rows in ((("A", "Released"),), (("A", "Released"), ("B", "Draft"))):
+            self.boms(rows)
+            self.retire()
+            self.assertEqual(self.states()["BOM-P-A"], "Released", rows)
 
-    def test_a_bom_that_is_gone_or_not_the_default_replaces_nothing(self):
-        self.assertEqual(self.boms.replaced_in_use("ERP-GONE"), [])
-        self.frappe.tables["BOM"][1]["is_default"] = 0
-        self.assertEqual(self.boms.replaced_in_use("ERP-NEW"), [])
+    def test_an_obsolete_part_without_a_successor_keeps_its_bom(self):
+        self.parts((("A", "Obsolete"), ("B", "Obsolete")))
+        self.retire()
+        self.assertEqual(self.states()["BOM-P-A"], "Released")
 
-    def test_the_first_bom_of_an_item_replaces_nothing(self):
-        del self.frappe.tables["BOM"][0]
-        self.assertEqual(self.boms.replace("ERP-NEW"), [])
-        self.assertEqual(self.steps, [])
+    def test_releasing_a_bom_or_a_revision_retires_them(self):
+        calls = []
+        self.load("chatnext_plm.bom_data").retire_replaced_boms = calls.append
+        bom = self.load("chatnext_plm.doctype.plm_bom.plm_bom").PLMBOM
+        for before, after, expected in (("In Review", "Released", ["P-B"]),
+                                        ("Released", "Released", []), ("Draft", "In Review", [])):
+            calls.clear()
+            doc = bom(item_revision="P-B", state=after)
+            doc.get_doc_before_save = lambda before=before: Row(state=before)
+            doc.on_update()
+            self.assertEqual(calls, expected, (before, after))
+        calls.clear()
+        cls = self.load("chatnext_plm.doctype.plm_item_revision.plm_item_revision").PLMItemRevision
+        revision = cls(name="P-B", part_number="P", doctype="PLM Item Revision")
+        revision.db_set = lambda *a, **k: None
+        self.frappe.get_all = lambda *a, **k: []
+        revision._on_release()
+        self.assertEqual(calls, ["P-B"])
 
-    def test_a_refusal_undoes_that_bom_only_and_is_returned(self):
-        self.frappe.tables["BOM"].append(self.erp("ERP-OLDER", "P-A", is_default=0))
-        self.frappe.tables["BOM Item"].append(self.line("ERP-OLDER"))
-        self.refused = {"ERP-OLD"}
-        errors = self.boms.replace("ERP-NEW")
-        self.assertEqual(errors, ["Other BOMs still use the replaced BOM ERP-OLD: a loop"])
-        point = self.boms.SAVEPOINT
-        self.assertEqual(self.steps, [("savepoint", point), ("rollback", point), ("savepoint", point),
-                                      ("Replace BOM", "ERP-OLDER", "ERP-NEW")])
+
+if __name__ == "__main__":
+    unittest.main()
