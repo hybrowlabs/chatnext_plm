@@ -14,6 +14,8 @@ SUBMITTED_OPEN_STATUSES = ("Not Started", IN_PROCESS, "Stock Reserved", "Stock P
 #: then refuses a BOM that is not active.
 NEEDS_BOM_STATUSES = SUBMITTED_OPEN_STATUSES + ("Stopped",)
 OPEN_WORK_ORDER_STATUSES = ("Draft",) + SUBMITTED_OPEN_STATUSES
+#: Submitted Subcontracting Orders with parts to receive. ERPNext refuses the receipt if the BOM is not active.
+OPEN_SUBCONTRACTING_STATUSES = ("Open", "Partially Received", "Material Transferred", "Partial Material Transferred")
 
 
 def open_eco_rows(ecos, now):

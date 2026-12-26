@@ -438,6 +438,12 @@ class TestSyncService(FrappeTest):
         old = self.store["BOM"][0]
         self.assertEqual((old["is_default"], old["is_active"]), (0, 0))
 
+    def test_an_open_subcontracting_order_keeps_the_previous_bom_active(self):
+        self.store["Subcontracting Order"] = [{"name": "SC-1", "docstatus": 1, "status": "Open"}]
+        self.store["Subcontracting Order Item"] = [{"parent": "SC-1", "bom": "OLD", "docstatus": 1}]
+        self.release_over_an_old_bom(bom_no=None)
+        self.assertEqual((self.store["BOM"][0]["is_default"], self.store["BOM"][0]["is_active"]), (0, 1))
+
     def release_over_an_old_bom(self, **parent_line):
         self.service.sync_item_revision("FG-A")
         self.store[BOM].append({"name": "B0", "item_revision": "FG-0", "state": "Obsolete"})

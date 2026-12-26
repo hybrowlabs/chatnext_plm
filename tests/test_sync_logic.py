@@ -137,7 +137,7 @@ class TestBomSync(unittest.TestCase):
         p = sync.plan_bom_sync(self.bom, self.mapping.get, "PN-1", previous_bom="BOM-0001")
         self.assertEqual(p["previous"], {"name": "BOM-0001", "is_default": 0, "is_active": 0})
         p = sync.plan_bom_sync(self.bom, self.mapping.get, "PN-1", previous_bom="BOM-0001",
-                               previous_has_open_work_orders=True)
+                               previous_has_open_orders=True)
         self.assertEqual(p["previous"], {"name": "BOM-0001", "is_default": 0})
 
     def test_empty_and_draft_blocked(self):

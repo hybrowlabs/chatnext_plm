@@ -112,14 +112,14 @@ REFERENCE_ONLY, ADJUST_QTY = "Reference Only", "Adjust Qty"
 
 
 def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previous_bom=None,
-                  previous_has_open_work_orders=False, scrap_sync_mode=REFERENCE_ONLY, whole_number=lambda uom, item_code: False,
+                  previous_has_open_orders=False, scrap_sync_mode=REFERENCE_ONLY, whole_number=lambda uom, item_code: False,
                   conversion=None):
     """Plan the ERPNext BOM created for a Released PLM BOM.
 
     ``resolve_item(component, component_type)`` returns an Item code or ``None``. If a BOM is
     already linked (``existing_bom``) the plan is ``noop`` so retries are safe.
     Only a Manufacturing BOM becomes the default. ``previous_bom`` is the BOM of the
-    same type that this one replaces. The previous PLM-created BOM is deactivated unless open Work Orders use it,
+    same type that this one replaces. The previous PLM-created BOM is deactivated unless open Work Orders or Subcontracting Orders use it,
     in which case only its default flag moves (docs/03 section 4).
     Lines follow ``sequence``; with ``scrap_sync_mode`` "Adjust Qty" the quantity includes
     scrap, rounded up where ``whole_number(uom, item_code)`` says the unit takes no fractions.
@@ -182,7 +182,7 @@ def plan_bom_sync(plm_bom, resolve_item, parent_item, existing_bom=None, previou
     }
     previous = None
     if previous_bom and previous_bom != existing_bom:
-        previous = ({"name": previous_bom, "is_default": 0} if previous_has_open_work_orders
+        previous = ({"name": previous_bom, "is_default": 0} if previous_has_open_orders
                     else {"name": previous_bom, "is_default": 0, "is_active": 0})
     return {"action": "create", "payload": payload, "previous": previous, "errors": []}
 
