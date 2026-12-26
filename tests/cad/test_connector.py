@@ -18,6 +18,7 @@ ELSEWHERE = {"computer": "PC-2", "folder": "C:\\Work"}
 def world(connector):  # noqa: F811
     site, api = connector
     site.singles["PLM CAD Settings"] = Row(
+        enabled=1,
         lowest_addin_version="1.2.0", default_item_group="Products", default_unit="Nos",
         bom_type="Engineering", max_file_mb=200, step_copy=1, pdf_copy=0,
         library_folders="C:\\Toolbox\n\n D:\\Lib ",
@@ -47,7 +48,7 @@ def test_only_reads_accept_get(world):
     assert site.http == {**reads, **writes}
 
 
-@pytest.mark.parametrize("call", [
+CALLS = [
     lambda api: api.get_session("9.9.9"), lambda api: api.get_status([]),
     lambda api: api.register_files([], "PC", "C:"), lambda api: api.check_out([], "PC", "C:"),
     lambda api: api.undo_check_out([]), lambda api: api.request_checkin("CAD-1"),
@@ -55,7 +56,20 @@ def test_only_reads_accept_get(world):
     lambda api: api.get_checkin("1"), lambda api: api.create_manufacturing_bom("1"),
     lambda api: api.revise("CAD-1", "PC", "C:"), lambda api: api.search("plate"),
     lambda api: api.get_structure("CAD-1"), lambda api: api.download("CAD-1", "DOC-1", 1),
-])
+]
+
+
+@pytest.mark.parametrize("call", CALLS)
+def test_nothing_answers_while_the_connector_is_off(world, call):
+    site, api = world
+    assert len(CALLS) == len(site.http)
+    site.singles["PLM CAD Settings"].enabled = 0
+    with pytest.raises(ValidationError, match="switched off"):
+        call(api)
+    assert "switched off" in site.frappe.local.response["refusal"]
+
+
+@pytest.mark.parametrize("call", CALLS)
 def test_every_method_needs_the_role(world, call):
     site, api = world
     site.roles[ME] = ["PLM Viewer"]
@@ -123,6 +137,43 @@ def test_a_drawing_of_a_released_part_is_added_with_a_warning(world):
     answer = api.register_files([{"file_name": "Plate.slddrw", "models": ["Plate.sldprt"]}], **HERE)
     assert answer["files"][0]["document"] and len(revision.documents) == 1
     assert "Released" in answer["warnings"][0]
+
+
+def drawing_of_a_part(site, api):
+    (plate,) = add(api, part())
+    revision = site.table(REVISION)[plate["configurations"][0]["item_revision"]]
+
+    def register():
+        answer = api.register_files([{"file_name": "Plate.slddrw", "models": ["Plate.sldprt"]}], **HERE)
+        assert answer["files"][0]["document"]
+        assert len(site.table(REVISION)[revision.name].documents) == 1
+        return answer["warnings"][0]
+    return plate, revision, register
+
+
+@pytest.mark.parametrize("hide", ["document", "part"])
+def test_the_warning_of_a_drawing_does_not_describe_a_hidden_part(world, hide):
+    site, api = world
+    plate, revision, register = drawing_of_a_part(site, api)
+    revision.state = "Released"
+    site.hidden.add(plate["document"] if hide == "document" else revision.name)
+    warning = register()
+    assert "Plate.sldprt" in warning
+    assert revision.name not in warning and "Released" not in warning
+
+
+def test_a_drawing_of_a_part_on_a_submitted_change_is_added_with_a_warning(world):
+    site, api = world
+    _plate, revision, register = drawing_of_a_part(site, api)
+    site.awaiting[revision.name] = {"name": "ECO-7", "state": "Submitted"}
+    assert "ECO-7" in register()
+
+
+def test_a_drawing_of_a_part_that_the_user_only_reads_is_added_with_a_warning(world):
+    site, api = world
+    _plate, revision, register = drawing_of_a_part(site, api)
+    site.read_only.add(revision.name)
+    assert "may not change" in register()
 
 
 def test_a_repeated_request_returns_the_same_records(world):
@@ -238,6 +289,21 @@ def test_each_file_has_its_own_result(free):
     assert (holder(site, second), holder(site, first)) == (ME, None)
     assert "Revise" in results[1]["message"]
     assert site.messages == []  # the answer carries the refusals
+
+
+def test_a_refusal_without_a_text_gets_the_reason_that_frappe_kept(free):
+    site, api, (first, second) = free
+    document = site.table(FILE)[first].document
+    site.read_only.add(document)
+    (result,) = api.check_out([first], **HERE)
+    assert result["message"] == f"You need the 'write' permission on {document}"
+
+    def silent(_record):
+        raise site.frappe.PermissionError
+
+    site.on_insert[LOCK] = silent
+    results = api.check_out([first, second], **HERE)
+    assert "PLM Administrator" in results[1]["message"]  # not the reason of the first file
 
 
 def test_the_lock_of_another_names_the_person_and_the_computer(free):

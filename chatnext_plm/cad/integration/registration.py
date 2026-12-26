@@ -4,6 +4,7 @@
 
 import frappe
 
+from chatnext_plm.chatnext_plm.approvals import change_awaiting_release
 from chatnext_plm.cad.integration import checkout
 from chatnext_plm.cad.logic import file_names, registration
 from chatnext_plm.cad.logic.problem import Problem, _
@@ -138,13 +139,31 @@ def _link_drawing(drawing, models):
         revision = frappe.get_doc(REVISION, part)
         if any(row.document == drawing.document for row in revision.documents or []):
             continue
-        if revision.state != "Draft":
-            warnings.append(Problem(_("{0} is not linked to part {1}, because that is {2}."),
-                                    drawing.file_name, part, revision.state))
+        problem = _not_linked(drawing.file_name, cad, revision)
+        if problem:
+            warnings.append(problem)
             continue
         revision.append("documents", {"document": drawing.document, "usage": "Reference"})
         revision.save()
     return warnings
+
+
+def _not_linked(drawing, model, revision):
+    """Why the part cannot take the drawing, or None. A part the user may not see is not named."""
+    if not (frappe.has_permission(FILE, "read", model) and frappe.has_permission(REVISION, "read", revision)):
+        return Problem(_("{0} is not linked to the part of {1}, because you may not see that part."),
+                       drawing, model.file_name)
+    if revision.state != "Draft":
+        return Problem(_("{0} is not linked to part {1}, because that is {2}."),
+                       drawing, revision.name, revision.state)
+    if not frappe.has_permission(REVISION, "write", revision):
+        return Problem(_("{0} is not linked to part {1}, because you may not change that part."),
+                       drawing, revision.name)
+    change = change_awaiting_release("item_revision_to", revision.name)
+    if change:
+        return Problem(_("{0} is not linked to part {1}, because change {2} waits to release it as it is."),
+                       drawing, revision.name, change["name"])
+    return None
 
 
 def answer(cad):
