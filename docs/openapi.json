@@ -2508,6 +2508,18 @@
   "/api/method/chatnext_plm.api.setup.close_setup": {
    "post": {
     "operationId": "chatnext_plm.api.setup.close_setup",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "dismiss": {}
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "The return value is in `message`."
@@ -2519,7 +2531,7 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "Finish or dismiss the setup for everyone. PLM Settings can show it again.",
+    "summary": "Finish the setup for everyone, or dismiss it with its checklist. PLM Settings can show both again.",
     "tags": [
      "api.setup"
     ]
@@ -2571,7 +2583,7 @@
       "description": "Refused by validation"
      }
     },
-    "summary": "What the administrator's page says about the setup, or None when it is closed or not for this user.",
+    "summary": "What the administrator's page says about the setup, or None when there is nothing to say to this user.",
     "tags": [
      "api.setup"
     ]
