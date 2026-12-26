@@ -103,6 +103,49 @@ class TestBomDriftJob(FrappeTest):
                                            state="Draft", erpnext_bom="BOM-P-002"))
         self.assertIn("is_default", self.check())
 
+    def test_only_a_later_submitted_bom_of_the_same_item_takes_over_the_flags(self):
+        self.erp["is_default"] = 0
+        self.frappe.tables[BOM].append(Row(self.plm, name="BOM-P-B", state="Draft", erpnext_bom=None))
+        later = dict(self.erp, name="BOM-P-002", plm_bom="BOM-P-B", creation="2026-02-01")
+        for changed in ({"docstatus": 0}, {"docstatus": 2}, {"item": "Q"}):
+            self.frappe.tables["BOM"][1:] = [dict(later, **changed)]
+            self.plm["sync_status"] = "Synced"
+            self.logs.clear()
+            self.assertIn("is_default", self.check(), changed)
+
+    def test_a_replacement_excuses_the_flags_and_nothing_else(self):
+        self.erp.update(is_default=0, quantity=1)
+        self.frappe.tables[BOM].append(Row(self.plm, name="BOM-P-B", state="Obsolete"))
+        self.frappe.tables["BOM"].append(dict(self.erp, name="BOM-P-002", plm_bom="BOM-P-B", creation="2026-02-01"))
+        message = self.check()
+        self.assertIn("quantity", message)
+        self.assertNotIn("is_default", message)
+
+    def test_a_cancelled_bom_counts_as_gone(self):
+        self.erp["docstatus"] = 2
+        self.assertIn("no longer exists", self.check())
+
+    def test_the_lines_of_another_bom_are_not_compared(self):
+        self.frappe.tables["BOM Item"].append(dict(self.line, parent="BOM-X", item_code="X"))
+        self.assertEqual(self.check(), "")
+
+    def test_a_bom_the_sync_could_not_build_is_left_alone(self):
+        self.frappe.tables["PLM Item Revision"][1]["erpnext_item"] = None
+        self.erp["quantity"] = 1
+        self.assertEqual(self.check(), "")
+
+    def test_unset_settings_mean_three_decimals_and_scrap_for_reference(self):
+        self.settings.clear()
+        self.line["qty"] = 3.0004
+        self.assertEqual(self.check(), "")
+        self.line["qty"] = 3.01
+        self.assertIn("qty", self.check())
+
+    def test_the_precision_of_the_site_decides_what_is_rounding(self):
+        self.settings["float_precision"] = 5
+        self.line["qty"] = 3.0004
+        self.assertIn("qty", self.check())
+
     def test_an_adopted_bom_need_not_be_the_default(self):
         self.frappe.tables["PLM Item Revision"][0]["adopted"] = 1
         self.erp["is_default"] = 0
@@ -180,8 +223,10 @@ class TestBomDriftJob(FrappeTest):
 
     def test_a_bom_replaced_or_deleted_during_the_run_is_skipped(self):
         for change in (lambda: self.plm.update(state="Obsolete"),
+                       lambda: self.plm.update(sync_status="Not Synced"),
+                       lambda: self.plm.update(erpnext_bom=None),
                        lambda: self.frappe.tables[BOM].remove(self.plm)):
-            self.plm.update(state="Released", sync_status="Synced")
+            self.plm.update(state="Released", sync_status="Synced", erpnext_bom="BOM-P-001")
             self.erp["is_active"] = 0
             self.frappe.tables[BOM] = [Row(self.plm, name="BOM-P-0", erpnext_bom="gone"), self.plm]
             self.frappe.db.commit = change

@@ -132,11 +132,13 @@ class FakeFrappe(types.ModuleType):
                 if all(_matches(r, f, w) for f, w in (filters or {}).items())]
 
     def get_all(self, doctype, filters=None, fields=None, pluck=None, or_filters=None,
-                limit=None, limit_page_length=None, **kwargs):
+                limit=None, limit_page_length=None, as_list=False, **kwargs):
         rows = self._select(doctype, filters)
         if or_filters:
             rows = [r for r in rows if any(_matches(r, f, w) for f, w in or_filters.items())]
         rows = rows[:limit or limit_page_length or None]
+        if as_list:
+            return tuple(tuple(r.get(field) for field in fields) for r in rows)
         return [r.get(pluck) for r in rows] if pluck else [Row(r) for r in rows]
 
     get_list = get_all
