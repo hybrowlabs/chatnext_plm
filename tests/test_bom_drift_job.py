@@ -33,6 +33,7 @@ class TestBomDriftJob(FrappeTest):
                 {"name": "C-A", "part_number": "C", "revision": "A", "erpnext_item": "C"}],
             BOM: [self.plm], "BOM": [self.erp], "BOM Item": [self.line]}
         self.frappe.get_doc = self.get_doc
+        self.frappe.db.rollback = lambda: None
         self.jobs = self.load("sync_jobs")
 
     def get_doc(self, doctype, name=None):

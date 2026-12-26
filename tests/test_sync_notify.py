@@ -130,3 +130,45 @@ class TestOneMessagePerRun(SyncTest):
         with self.assertRaisesRegex(RuntimeError, "no connection"):
             self.jobs.retry_due_syncs()
         self.assertEqual(events[-3:], ["rollback", "P1", "commit"])
+
+
+class TestDailyCheckMessage(SyncTest):
+    """The daily check tells about a BOM that differs in ERPNext, which no retry corrects (#869)."""
+
+    def setUp(self):
+        super().setUp()
+        self.frappe.tables[BOM] = [{"name": n, "owner": "eng@example.com", "sync_status": "Synced"}
+                                   for n in ("B1", "B2")]
+        self.jobs._check_items = lambda: None
+
+    def check(self, *found):
+        self.jobs.bom_drift = Row(find=lambda: iter(found))
+        self.jobs.daily_drift_check()
+
+    def test_one_bom_is_named_with_the_difference(self):
+        self.check(("B1", "qty: PLM=2.0 ERPNext=9.0"))
+        mail, = self.mails
+        self.assertEqual((mail["recipients"], mail["subject"]),
+                         (["eng@example.com"], "B1: ERPNext BOM differs from PLM"))
+        self.assertIn("qty: PLM=2.0 ERPNext=9.0", mail["message"])
+
+    def test_several_boms_are_in_one_message(self):
+        self.check(("B1", "quantity"), ("B2", "missing <b>"))
+        mail, = self.mails
+        self.assertEqual(mail["subject"], "ERPNext BOM differs from PLM for 2 records")
+        for text in ("quantity", "missing &lt;b&gt;", '/B1"', '/B2"'):
+            self.assertIn(text, mail["message"])
+
+    def test_nothing_is_sent_when_all_agree(self):
+        self.check()
+        self.assertEqual(self.mails, [])
+
+    def test_a_check_that_is_cut_short_still_tells(self):
+        def find():
+            yield "B1", "quantity"
+            raise RuntimeError("no connection")
+
+        self.jobs.bom_drift = Row(find=find)
+        with self.assertRaisesRegex(RuntimeError, "no connection"):
+            self.jobs.daily_drift_check()
+        self.assertEqual([m["subject"] for m in self.mails], ["B1: ERPNext BOM differs from PLM"])
