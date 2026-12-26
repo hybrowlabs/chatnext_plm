@@ -62,8 +62,8 @@ def _person(user):
 
 
 def user_or_managers(user):
-	"""Who to ask to act: this user, or the PLM Managers when the account is disabled."""
-	if frappe.db.get_value("User", user, "enabled") == 0:
+	"""Who to ask to act: this user, or the PLM Managers when no person reads that account."""
+	if not user or user in ("Administrator", "Guest") or frappe.db.get_value("User", user, "enabled") == 0:
 		return users_by_role(["PLM Manager"])["PLM Manager"]
 	return [user]
 
