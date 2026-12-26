@@ -76,6 +76,30 @@ class TestPlannerMail(FrappeTest):
         (mail,) = self.mail
         self.assertEqual(mail["subject"], "BOM-A: 2 open Work Orders use a superseded BOM")
 
+    def retire(self, before="Released"):
+        """P is made obsolete on its form, and no revision replaces it."""
+        self.frappe.tables.update({
+            "PLM BOM": [{"name": "BOM-A", "state": "Released", "item_revision": "P-A"}],
+            "PLM Item Revision": [{"name": "P-A", "part_number": "P", "state": "Obsolete"}]})
+        self.notifications.on_revision_update(Row(
+            doctype="PLM Item Revision", name="P-A", part_number="P", state="Obsolete",
+            get_doc_before_save=lambda: Row(state=before)))
+
+    def test_a_part_made_obsolete_tells_them_which_orders_still_make_it(self):
+        self.plan()
+        self.retire()
+        (mail,) = self.mail
+        self.assertEqual((mail["recipients"], mail["subject"]), (
+            ["plan@example.com"], "P-A: 2 open Work Orders and 1 open Production Plans make an obsolete part"))
+        self.assertIn("WO-1, WO-2<br>PP-1", mail["message"])
+        self.assertNotIn("Superseded", mail["message"])
+
+    def test_a_later_save_of_it_or_one_without_open_orders_does_not(self):
+        self.retire(before="Obsolete")
+        self.frappe.tables["BOM"] = []
+        self.retire()
+        self.assertEqual(self.mail, [])
+
     def plan(self, **line):
         self.frappe.tables.update({
             "Production Plan": [{"name": "PP-1", "status": "Submitted"}],

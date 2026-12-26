@@ -482,25 +482,39 @@ def _tell_planners(doc, boms, revisions):
 	# A replaced revision can have more BOMs than the one a change order names, for example a plant's.
 	if revisions:
 		boms = boms + frappe.get_all("PLM BOM", filters={"item_revision": ["in", revisions]}, pluck="name")
-	old = sorted(bom_data.superseded(boms))
-	erp = old and frappe.get_all("BOM", filters={"plm_bom": ["in", old]}, pluck="name")
+	found = _open_orders(bom_data.superseded(boms))
+	reports = {"open Work Orders": "PLM Superseded BOM Work Orders",
+	           "open Production Plans": "PLM Superseded BOM Production Plans"}
+	_mail_planners(doc, found, "use a superseded BOM", lambda what: '<br><a href="%s">Open the report %s</a>' % (
+		escape(frappe.utils.get_url_to_report(reports[what])), escape(reports[what])))
+
+
+def _tell_planners_of_retired_part(doc):
+	"""Nothing replaced this part, so its BOMs are not superseded and the reports do not list the orders."""
+	boms = frappe.get_all("PLM BOM", filters={"item_revision": doc.name}, pluck="name")
+	_mail_planners(doc, _open_orders(boms), "make an obsolete part")
+
+
+def _open_orders(boms):
+	"""{what: names} of the open Work Orders and Production Plans on these PLM BOMs."""
+	erp = boms and frappe.get_all("BOM", filters={"plm_bom": ["in", sorted(boms)]}, pluck="name")
 	orders = erp and frappe.get_all("Work Order", filters={
 			"bom_no": ["in", erp], "status": ["in", list(OPEN_WORK_ORDER_STATUSES)]}, pluck="name")
-	found = [(orders, "open Work Orders", "PLM Superseded BOM Work Orders"),
-	         (_open_plans(erp), "open Production Plans", "PLM Superseded BOM Production Plans")]
-	found = [group for group in found if group[0]]
+	found = {"open Work Orders": orders, "open Production Plans": _open_plans(erp)}
+	return {what: names for what, names in found.items() if names}
+
+
+def _mail_planners(doc, found, problem, link=lambda what: ""):
 	planners = found and users_by_role(["PLM Planner"])["PLM Planner"]
 	if not planners:
 		return
-	subject = "%s: %s use a superseded BOM" % (
-		doc.name, " and ".join("%d %s" % (len(names), what) for names, what, _report in found))
+	subject = "%s: %s %s" % (
+		doc.name, " and ".join("%d %s" % (len(names), what) for what, names in found.items()), problem)
 	_send(
 		recipients=planners,
 		subject=subject,
 		message="<br>".join([escape(subject)] + [
-			'%s<br><a href="%s">Open the report %s</a>' % (
-				escape(", ".join(sorted(names))), escape(frappe.utils.get_url_to_report(report)), escape(report))
-			for names, _what, report in found]),
+			escape(", ".join(sorted(names))) + link(what) for what, names in found.items()]),
 		reference_doctype=doc.doctype,
 		reference_name=doc.name,
 		now=False,
@@ -588,6 +602,7 @@ def on_revision_update(doc, method=None):
 	before = doc.get_doc_before_save()
 	if doc.state == "Obsolete" and before and before.state == "Released":
 		_tell_retired_part(doc)
+		_tell_planners_of_retired_part(doc)
 	if doc.state == "Released" and not (before and before.state == "Released"):
 		tell_reshare(doc.name)
 		# A record inserted as Released was adopted or imported, not released just now.
