@@ -8,7 +8,7 @@ from tests.fake_frappe import FrappeTest, Row
 BOM = "PLM BOM"
 
 
-class TestSyncGiveUpMail(FrappeTest):
+class SyncTest(FrappeTest):
     def setUp(self):
         super().setUp()
         self.mails = []
@@ -16,7 +16,7 @@ class TestSyncGiveUpMail(FrappeTest):
         self.frappe.get_hooks = lambda name: {BOM: ["handler"]} if name == "plm_sync_handlers" else []
         self.frappe.get_attr = lambda path: self.fail_sync
         self.frappe.db.savepoint = lambda name: None
-        self.frappe.db.rollback = lambda save_point: None
+        self.frappe.db.rollback = lambda save_point=None: None
         self.frappe.log_error = lambda **kw: None
         self.frappe.clear_last_message = lambda: None
         self.frappe.get_doc = lambda values: Row(insert=lambda **kw: None)
@@ -26,6 +26,8 @@ class TestSyncGiveUpMail(FrappeTest):
     def fail_sync(self, name):
         raise RuntimeError("Item Group <b> missing")
 
+
+class TestSyncGiveUpMail(SyncTest):
     def test_one_mail_when_the_last_retry_fails(self):
         for _attempt in range(4):
             self.jobs.run_one(BOM, "B1")
@@ -61,3 +63,70 @@ class TestSyncGiveUpMail(FrappeTest):
 
     def fail_without_text(self, name):
         raise RuntimeError
+
+
+class TestOneMessagePerRun(SyncTest):
+    """One fault can stop every sync; each person then gets one message, not one per record (#859)."""
+
+    PART = "PLM Item Revision"
+
+    def setUp(self):
+        super().setUp()
+        self.frappe.get_hooks = lambda name: (
+            {BOM: ["handler"], self.PART: ["handler"]} if name == "plm_sync_handlers" else [])
+        self.frappe.tables.update({
+            BOM: [self.last("B1", "eng@example.com"), self.last("B2", "Administrator")],
+            self.PART: [self.last("P1", "eng@example.com"), self.last("P2", "boss@example.com")],
+            "User": [{"name": u + "@example.com", "enabled": 1} for u in ("eng", "boss", "m")],
+            "Has Role": [{"role": "PLM Manager", "parenttype": "User", "parent": u + "@example.com"}
+                         for u in ("boss", "m")]})
+
+    def last(self, name, owner):
+        """A record with one automatic retry left, due now."""
+        return {"name": name, "owner": owner, "sync_status": "Failed", "sync_attempts": 4,
+                "last_sync_attempt": None}
+
+    def sent(self):
+        return {tuple(m["recipients"]): [n for n in ("P1", "P2", "B1", "B2") if "/%s\"" % n in m["message"]]
+                for m in self.mails}
+
+    def test_each_person_gets_one_message_with_their_records(self):
+        self.jobs.retry_due_syncs()
+        self.assertEqual(len(self.mails), 3)
+        self.assertEqual(self.sent(), {("eng@example.com",): ["P1", "B1"],
+                                       ("boss@example.com",): ["P2", "B2"], ("m@example.com",): ["B2"]})
+        two, _boss, one = self.mails
+        self.assertEqual(two["subject"], "ERPNext sync failed for 2 records, automatic retries stopped")
+        self.assertEqual(two["message"].count("Item Group &lt;b&gt; missing"), 2)
+        self.assertEqual(one["subject"], "B2: ERPNext sync failed, automatic retries stopped")
+        listed = {tuple(users): (doc["document_type"], doc["document_name"]) for users, doc in self.listed}
+        self.assertEqual(listed[("eng@example.com",)], ("PLM Sync Log", None))
+        self.assertEqual(listed[("m@example.com",)], (BOM, "B2"))
+
+    def test_people_with_the_same_records_share_a_message(self):
+        self.frappe.tables[self.PART] = []
+        self.jobs.retry_due_syncs()
+        self.assertEqual(self.sent(), {("eng@example.com",): ["B1"],
+                                       ("boss@example.com", "m@example.com"): ["B2"]})
+
+    def test_nobody_is_told_while_retries_are_left(self):
+        for record in self.frappe.tables[BOM] + self.frappe.tables[self.PART]:
+            record["sync_attempts"] = 1
+        self.jobs.retry_due_syncs()
+        self.assertEqual((self.mails, self.listed), ([], []))
+
+    def test_a_run_that_is_cut_short_still_tells(self):
+        events, write = [], self.jobs.write_log
+        self.frappe.db.rollback = lambda save_point=None: save_point or events.append("rollback")
+        self.frappe.sendmail = lambda **message: events.append(message["subject"].split(":")[0])
+        self.frappe.db.commit = lambda: events.append("commit")
+
+        def refuse(doctype, name, *args):
+            if name == "P2":
+                raise RuntimeError("no connection")
+            write(doctype, name, *args)
+
+        self.jobs.write_log = refuse
+        with self.assertRaisesRegex(RuntimeError, "no connection"):
+            self.jobs.retry_due_syncs()
+        self.assertEqual(events[-3:], ["rollback", "P1", "commit"])
