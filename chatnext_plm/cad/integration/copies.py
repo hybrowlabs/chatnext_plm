@@ -4,7 +4,7 @@
 
 import frappe
 
-from chatnext_plm.cad.integration import checkout, part_links, revise
+from chatnext_plm.cad.integration import checkout, history, part_links, revise
 from chatnext_plm.cad.integration.part_properties import part_of
 from chatnext_plm.cad.logic import copies
 from chatnext_plm.cad.logic.problem import Problem, _
@@ -48,7 +48,7 @@ def _draft(cad, kind):
     if document.name != current:
         frappe.db.set_value(FILE, cad.name, {field: document.name})
         cad.set(field, document.name)
-        problems += part_links.replace({current, document.supersedes} - {None, ""}, document.name)
+        problems += part_links.replace({current, *history.replaced(document.name)} - {None, ""}, document.name)
     part = part_of(cad)
     problems += part_links.add(document.name, [part] if part else part_links.draft_parts([cad.document]))
     return document, problems

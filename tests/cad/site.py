@@ -151,7 +151,9 @@ class Site(StandIn):
             self._throw("A new revision can only be created from a Released revision.")
         new = Record(self, {**old, "name": None}).insert()
         new.part_number, new.revision, new.previous_revision = old.part_number, chr(ord(old.revision) + 1), source
-        return new.save().name
+        new.save()
+        self.on_state_change(new.doctype, new.name, None, new.state)
+        return new.name
 
     def _copy_bom(self, revision, name, bom_type):
         copied = Record(self, {**self.table("PLM BOM")[name], "bom_type": bom_type, "name": None})
@@ -296,12 +298,12 @@ class Record(Row):
         return self.version
 
     def release(self):
-        self._move_to("Released")
+        self.move_to("Released")
 
     def retire(self):
-        self._move_to("Obsolete")
+        self.move_to("Obsolete")
 
-    def _move_to(self, state):
+    def move_to(self, state):
         old, self.state = self.state, state
         self._store()
         self.site.on_state_change(self.doctype, self.name, old, self.state)

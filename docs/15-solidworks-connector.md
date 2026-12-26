@@ -94,7 +94,10 @@ Then the PLM CAD File points at the new document, and its configurations at the 
 If the last version of the new document is not a SolidWorks file of the same type, for example a PDF, the file keeps its old document.
 
 If a Draft document that replaces a Released one is made Obsolete, the PLM CAD File goes back to the Released document. It can then
-be revised again.
+be revised again. The same holds for a STEP or PDF copy: the next check-in revises the Released copy.
+
+If the Draft part is cancelled, the configurations go back to the Released part. The next Draft part takes them over at once if the
+document of the file is still a Draft.
 
 ## STEP and PDF copies
 

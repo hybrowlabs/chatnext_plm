@@ -159,6 +159,27 @@ class TestRevise(IntegrationTestCase):
         extensions.state_written(REVISION, part_name, "Draft", "Released")
         self.assertEqual(frappe.get_doc(FILE, self.plate["cad_file"]).configurations[0].item_revision, part_name)
 
+    def test_a_copy_and_a_part_that_were_given_up_let_go_of_the_file(self):
+        self.send(entry(self.plate, derived=[self.copy("step one")]))
+        first = frappe.db.get_value(FILE, self.plate["cad_file"], "step_document")
+        old_part = self.plate["configurations"][0]["item_revision"]
+        self.release(self.plate)
+        frappe.set_user("Administrator")
+        frappe.get_doc(DOCUMENT, first).release()
+        frappe.set_user(self.mia)
+        answer = connector.revise(self.plate["cad_file"], **HERE)
+        self.send(entry(answer, b"two", base_version=1, derived=[self.copy("step two")]))
+        second = frappe.db.get_value(FILE, self.plate["cad_file"], "step_document")
+        frappe.set_user("Administrator")
+        for doctype, name, state in ((DOCUMENT, second, "Obsolete"),
+                                     (REVISION, answer["configurations"][0]["item_revision"], "Cancelled")):
+            frappe.db.set_value(doctype, name, "state", state)
+            extensions.state_written(doctype, name, "Draft", state)
+        file = frappe.get_doc(FILE, self.plate["cad_file"])
+        self.assertEqual((file.step_document, file.configurations[0].item_revision), (first, old_part))
+        part_name = new_revision(old_part)
+        self.assertEqual(frappe.get_doc(FILE, file.name).configurations[0].item_revision, part_name)
+
     def test_a_viewer_cannot_revise(self):
         frappe.set_user("Administrator")
         frappe.set_user(user_with("PLM Viewer"))

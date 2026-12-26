@@ -25,7 +25,12 @@ def version_row(cad, document=None, version=None):
 
 def documents(cad):
     """The document of the file and every document it replaces, the newest first."""
-    found, name = [], cad.document
+    return chain(cad.document)
+
+
+def chain(name):
+    """This document and every document it replaces, the newest first."""
+    found = []
     while name and name not in found:
         found.append(name)
         name = frappe.db.get_value(DOCUMENT, name, "supersedes")
