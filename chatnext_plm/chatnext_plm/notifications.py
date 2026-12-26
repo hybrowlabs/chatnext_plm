@@ -3,6 +3,7 @@
 
 """Approver notifications and assignments for PLM ECO (doc_events + scheduler)."""
 
+from datetime import timedelta
 from html import escape
 
 import frappe
@@ -10,6 +11,9 @@ from frappe.utils import now_datetime
 
 from chatnext_plm.logic import eco_logic, notify
 from chatnext_plm.logic.open_work import OPEN_PLAN_STATUSES, OPEN_WORK_ORDER_STATUSES
+
+#: Who the workflow lets approve or reject a change request.
+REQUEST_DECIDERS = ("PLM Manager", "PLM Quality Manager")
 
 
 def _send(about=None, **message):
@@ -277,6 +281,10 @@ def on_review_update(doc, method=None):
 	)
 
 
+def _request_deciders():
+	return {user for users in users_by_role(REQUEST_DECIDERS).values() for user in users}
+
+
 def on_ecr_update(doc, method=None):
 	"""doc_events hook: tell the deciders about a new request, and its author the answer."""
 	before = doc.get_doc_before_save()
@@ -284,8 +292,7 @@ def on_ecr_update(doc, method=None):
 		return
 	by = frappe.session.user
 	if doc.state == "Submitted":
-		holders = users_by_role(["PLM Manager", "PLM Quality Manager"])
-		recipients = sorted({u for users in holders.values() for u in users} - {by})
+		recipients = sorted(_request_deciders() - {by})
 		subject = notify.review_subject(doc.name, _person(by))
 	elif doc.state in ("Approved", "Rejected"):
 		author = doc.owner
@@ -444,11 +451,15 @@ def tell_reshare_after_eco(eco):
 		tell_reshare(revision)
 
 
+def _reminder_days():
+	days = frappe.db.get_single_value("PLM Settings", "approval_reminder_days")
+	return 3 if days is None else days
+
+
 def remind_aging_approvals():
 	"""Daily scheduler job: remind pending approvers of ECOs waiting too long,
 	or the PLM Managers when nobody can decide."""
-	days = frappe.db.get_single_value("PLM Settings", "approval_reminder_days")
-	days = 3 if days is None else days
+	days = _reminder_days()
 	if days <= 0:
 		return
 	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval"}, fields=["name", "title", "state", "submitted_on", "modified"])
@@ -477,6 +488,28 @@ def remind_aging_approvals():
 			reference_doctype=eco.doctype,
 			reference_name=eco.name,
 		)
+
+
+def remind_waiting_requests():
+	"""Daily scheduler job: remind the people who can decide a change request that waits too long,
+	or the PLM Managers when only its author could. Nobody decides their own request."""
+	days = _reminder_days()
+	if days <= 0:
+		return
+	# A submitted request cannot be edited, so its last change is the submission.
+	waiting = frappe.get_all("PLM ECR", filters={
+		"state": "Submitted", "modified": ["<", now_datetime() - timedelta(days=days)]},
+		fields=["name", "title", "owner"], order_by="modified")
+	deciders = _request_deciders() if waiting else set()
+	for request in waiting:
+		users = sorted(deciders - {request["owner"]})
+		text = subject = notify.request_waits_subject(request["name"], request["title"])
+		if not users:
+			users = users_by_role(["PLM Manager"])["PLM Manager"]
+			subject = notify.undecidable_request_subject(request["name"], request["title"])
+			text = subject + ". Its author cannot decide it. Give another person the PLM Manager role."
+		_send(recipients=users, subject=subject, message=linked(text, "PLM ECR", request["name"]),
+			reference_doctype="PLM ECR", reference_name=request["name"])
 
 
 def remind_stale_checkouts():

@@ -31,7 +31,7 @@ on a half-installed site it deletes the DocTypes of the app. A new install resto
 | --- | --- |
 | **Part Number Series** | The pattern for new part numbers. The app skips a number that a part or an ERPNext Item already uses. |
 | **Stale Check-out After (days)** | When the reminder for a forgotten check-out starts. 0 turns it off. |
-| **Approval Reminder After (days)** | When the reminder for a waiting approval starts. 0 turns it off. |
+| **Approval Reminder After (days)** | When the reminder for a waiting approval or change request starts. 0 turns it off. |
 | **Sync Released Records to ERPNext** | Sends released parts and BOMs to ERPNext. |
 | **Scrap Sync Mode** | *Adjust Qty* adds the scrap to the quantities in ERPNext. A unit that must be a whole number rounds up. |
 
@@ -470,6 +470,9 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 The PLM Managers and the PLM Quality Managers get a mail. One of them approves the request, or rejects it with a
 reason. Nobody approves their own request. The person who raised it gets the answer by mail. The request shows
 the change order that answers it.
+
+If a request waits longer than **Approval Reminder After (days)**, the same people get a mail every day until someone
+decides it. If only its author could decide it, the PLM Managers get a mail that says so.
 
 ### Documents
 
