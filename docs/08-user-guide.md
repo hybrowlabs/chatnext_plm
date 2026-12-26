@@ -515,7 +515,9 @@ A retry cannot change a submitted ERPNext BOM. A BOM with a difference stays **F
 the marks in ERPNext. You can also cancel the ERPNext BOM and retry, which creates it again.
 
 If someone turns off the sync in **PLM Settings**, the app does not send what you release during that time. When the
-sync is on again, open each of these records in the desk and press **Sync to ERPNext**.
+sync is on again, open each of these records in the desk and press **Sync to ERPNext**. The hourly retry also pauses.
+When the sync is on again, it continues with the records that are Queued or Failed, and writes the PLM values over
+changes to these Items in ERPNext. **Sync to ERPNext** and **Retry** send one record, also while the sync is off.
 
 ## Tests
 

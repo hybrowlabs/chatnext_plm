@@ -120,8 +120,14 @@ def _notify_gave_up(records):
 				message="<br>".join(notifications.linked(why, kind, record) for kind, record, why in found))
 
 
+def _sync_is_off():
+	return frappe.db.get_single_value("PLM Settings", "enable_release_sync") == 0
+
+
 def retry_due_syncs():
-	"""Hourly: retry Queued/Failed objects whose back-off has elapsed."""
+	"""Hourly: retry Queued/Failed objects whose back-off has elapsed, unless the sync is off."""
+	if _sync_is_off():
+		return
 	now = now_datetime()
 	spent = []
 	try:
@@ -168,7 +174,7 @@ def retire_idle_boms():
 
 	The sync leaves a BOM active while orders use it, paused ones too, and those outlast its retries.
 	"""
-	if frappe.db.get_single_value("PLM Settings", "enable_release_sync") == 0:
+	if _sync_is_off():
 		return
 	# One that is still the default waits for the sync of the BOM that replaces it.
 	active = frappe.get_all(
