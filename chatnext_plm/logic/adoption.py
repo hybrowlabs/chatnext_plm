@@ -185,7 +185,8 @@ def _line(line, rev_of, sequence):
     code = line["item_code"]
     return {"component_type": "PLM Item Revision" if code in rev_of else "Item",
             "component": rev_of.get(code, code), "qty": line.get("qty", 1),
-            "uom": line.get("uom"), "sequence": sequence}
+            "uom": line.get("uom"), "sequence": sequence,
+            "is_phantom": 1 if line.get("is_phantom_item") else 0}
 
 
 def summarize(plan):
