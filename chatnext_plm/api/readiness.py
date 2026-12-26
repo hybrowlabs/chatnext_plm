@@ -72,6 +72,12 @@ def _people():
     return readiness.people(*_types_and_holders())
 
 
+def people_ready():
+    """Whether one person can make a change and another can release it."""
+    require_setup_role()
+    return _people()[0] == readiness.PASS
+
+
 def _sync():
     enabled = frappe.db.get_single_value("PLM Settings", "enable_release_sync") != 0
     failed = sum(frappe.db.count(doctype, {"sync_status": "Failed"}) for doctype in sync_jobs.SYNCED_DOCTYPES)
