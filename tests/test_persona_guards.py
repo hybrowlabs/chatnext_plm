@@ -26,7 +26,7 @@ def reachable(home_page, role):
     """The persona's home and menu pages and every page they link to, as page JSON text."""
     texts = {page["route"].split("/:")[0].strip("/"): (page["page_name"], str(page))
              for page in pages().values()}
-    detail = re.compile(r"/plm/(part|shared-part|review|impact|work-orders|shares|share|checkouts|decided|document-release|release|stuck|schedule|sync-log|setup|sync|new-change|changes|change|request|parts|new-part|compare|bom|documents|document|edit-part|add-document|notifications)\b")
+    detail = re.compile(r"/plm/(part|shared-part|review|impact|work-orders|shares|share|checkouts|decided|document-release|release|stuck|schedule|sync-log|setup|sync|new-change|changes|change|request|parts|new-part|compare|bom|documents|document|edit-part|add-document|notifications|first-change)\b")
     todo = [route for route, (name, _) in texts.items() if name == home_page]
     lists = [] if role == "PLM Supplier" else [doctype for _, doctype in persona.NAV_LISTS]  # no desk
     menu = persona.navigation([role], lists)

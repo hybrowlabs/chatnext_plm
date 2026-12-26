@@ -3,11 +3,10 @@
 
 """Framework-free drift detection between PLM source values and ERPNext targets."""
 
-_ITEM_FIELDS = (
+ITEM_FIELDS = (
 	"item_name", "description", "item_group", "stock_uom", "disabled",
 	"plm_revision_label", "plm_lifecycle_state",
 )
-ITEM_FIELD_MAP = {f: f for f in _ITEM_FIELDS}
 BOM_FIELDS = ("quantity", "uom", "plm_revision_label")
 BOM_FLAGS = ("is_active", "is_default")
 LINE_FIELDS = ("qty", "uom", "plm_reference_designator", "plm_is_phantom", "plm_scrap_percent")

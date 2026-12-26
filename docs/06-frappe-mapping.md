@@ -24,7 +24,8 @@ Every Chatnext PLM feature is built from stock Frappe or ERPNext primitives. Not
 | Persona UI | Exported Frappe Studio app (`studio/plm/`) calling whitelisted methods | No | See docs/07 |
 | Landing page by role | `role_home_page` hook | Engine only | Role to Studio page or workspace route |
 | Audit | `track_changes`, `Version`, `Activity Log` | Yes | Enabled on all PLM DocTypes |
-| Demo data | plain Python generator using `frappe.get_doc` | n/a | Synthetic data only |
+| Guided first change and practice mode | Studio page `/plm/first-change`, whitelisted methods in `api/first_change.py`, `practice_mode` Check on PLM Settings, `practice` Check on PLM ECO Approval; the rule is in `chatnext_plm/practice.py` | n/a | Off by default; the author of a change may approve it only when every record in it is sample data |
+| Sample data | plain Python generator using `frappe.get_doc`; `is_sample` Check field, `before_validate` doc_event, whitelisted methods in `api/samples.py`, buttons on PLM Settings | n/a | Synthetic data only; removal deletes marked records only |
 | Install / upgrade | `after_install`, `patches.txt`, fixtures | Engine only | Roles, custom fields, workflows, workspaces |
 
 ## Where logic lives

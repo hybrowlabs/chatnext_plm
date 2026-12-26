@@ -71,7 +71,7 @@ One change order, before it is sent for approval:
 | CAD | Summary and in-browser view of STL, OBJ, DXF, STEP and GLB ([details](docs/09-cad.md)) |
 | ERPNext | Release sync to Item and BOM, retry and drift check, adoption of existing records |
 | Personas | A Workspace and a Frappe Studio home page for each of nine roles |
-| Reports | PLM ECO History, PLM Open ECOs, PLM Aging Approvals, PLM Superseded BOM Work Orders, PLM Outdated Supplier Shares, PLM Superseded Components, PLM Where Used, PLM BOM Compare |
+| Reports | PLM ECO History, PLM Open ECOs, PLM Aging Approvals, PLM Superseded BOM Work Orders, PLM Superseded BOM Production Plans, PLM Outdated Supplier Shares, PLM Superseded Components, PLM Where Used, PLM BOM Compare |
 
 ## Architecture
 
@@ -128,12 +128,12 @@ on a local v16 bench, not on Frappe Cloud.
 4. To change it, create the next revision, raise a **PLM ECO**, submit it (this records the
    impact; **Refresh Impact** previews it in Draft), collect approvals and release. Nobody can approve their own ECO.
 
-To try it with synthetic data instead, on a test site only:
+To try it with sample data first, open **PLM Settings**, then **Sample Data**, and choose **Load**. It adds
+1 ECO type, 21 item revisions, 6 BOMs, 9 documents and 3 draft ECOs, all numbered `SAMPLE-…`, and
+creates no users. **Remove** in the same menu deletes them again
+([details](docs/08-user-guide.md)). From a shell, without the ERPNext sync:
 
     bench --site <site> execute chatnext_plm.demo.synthetic.generate_demo_data
-
-It adds 2 ECO types, 21 item revisions, 6 BOMs, 3 documents and 3 draft ECOs. It creates no users
-and skips records that already exist.
 
 | Role | Home page |
 | --- | --- |
@@ -164,25 +164,25 @@ Sync and reminders run in the background, so the bench workers and scheduler mus
 
 ## Usage examples
 
-**Where is a part used?** With the demo data, run the *PLM Where Used* report for `PN-0002-A`
+**Where is a part used?** With the sample data, run the *PLM Where Used* report for `SAMPLE-0002-A`
 (Released only):
 
 | Used In | Level | Path |
 | --- | --- | --- |
-| PN-0001-B | 1 | PN-0001-B > PN-0002-A |
+| SAMPLE-0001-B | 1 | SAMPLE-0001-B > SAMPLE-0002-A |
 
-**What changed between two BOMs?** *PLM BOM Compare* of `BOM-PN-0001-B-MBOM` with `BOM-PN-0001-C-MBOM`:
+**What changed between two BOMs?** *PLM BOM Compare* of `BOM-SAMPLE-0001-B-MBOM` with `BOM-SAMPLE-0001-C-MBOM`:
 
 | Component | Change | Detail |
 | --- | --- | --- |
-| PN-0005-A | Removed | qty 1.0 |
-| PN-0002-A | Changed | qty: 2.0 -> 3.0 |
+| SAMPLE-0005-A | Removed | qty 1.0 |
+| SAMPLE-0002-A | Changed | qty: 2.0 -> 3.0 |
 
 **Search released parts over the API** (`chatnext_plm.api.viewer.search_parts`; PLM Viewer or a
 manager, with your own API key):
 
     curl -H "Authorization: token <api_key>:<api_secret>" \
-      "https://<site>/api/method/chatnext_plm.api.viewer.search_parts?text=PN-0001"
+      "https://<site>/api/method/chatnext_plm.api.viewer.search_parts?text=SAMPLE-0001"
 
 The reply is `{"message": [...]}`, each row with `name`, `part_number`, `revision`, `title` and
 `released_on`.

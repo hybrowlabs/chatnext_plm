@@ -9,11 +9,12 @@ Add a step to STEPS only when the page can do it: the page shows every step list
 
 from chatnext_plm.logic import readiness
 
-SITE, PROFILE, PEOPLE, FINISH = "site", "profile", "people", "finish"
-STEPS = ((SITE, "Check the site"), (PROFILE, "Choose a setup"), (FINISH, "Finish"))
+SITE, PROFILE, DATA, PEOPLE, FINISH = "site", "profile", "data", "people", "finish"
+STEPS = ((SITE, "Check the site"), (PROFILE, "Choose a setup"), (DATA, "Bring in data"),
+         (PEOPLE, "Invite people"), (FINISH, "Finish"))
 KEYS = tuple(key for key, _ in STEPS)
 
-# Readiness checks that another step takes care of, once there is such a step.
+# Readiness checks that another step takes care of.
 OWN_STEP = {"change_types": PROFILE, "people": PEOPLE}
 
 
@@ -49,10 +50,52 @@ def profile(type_names, applied, series):
     return True, "%s, parts numbered %s" % (chosen, series)
 
 
+def data(own_parts, sample_records):
+    """(done, note). own_parts: the part numbers that are not samples."""
+    if not own_parts and not sample_records:
+        return False, "No parts yet. Engineers can also create them later"
+    found = [(own_parts, "part"), (sample_records, "sample record")]
+    return True, " and ".join("%d %s%s" % (count, thing, "" if count == 1 else "s")
+                              for count, thing in found if count)
+
+
+def people(check):
+    """(done, note). check: the readiness check on who can make, approve and release a change."""
+    return check["status"] == readiness.PASS, check["fix"].rstrip(".")
+
+
 def steps(found):
     """The steps for the page. found: {key: (done, note)} for every step but the last."""
     return [{"key": key, "label": label, "done": found[key][0], "note": found[key][1]}
             for key, label in STEPS if key != FINISH]
+
+
+# The checklist on the administrator's page: (key, label, route, the DocType its reader must be able to read).
+# The site comes first, but it is the only slow one to find out, see checklist_done.
+READY, CHOSEN, PARTS, TEAM, RELEASED, SYNCED = "ready", "chosen", "parts", "team", "released", "synced"
+CHECKLIST = (
+    (READY, "Site is ready", "/plm/setup", None),
+    (CHOSEN, "Setup is chosen", "/plm/setup", None),
+    (PARTS, "Parts are brought in or created", "/plm/setup?step=data", None),
+    (TEAM, "An engineer and a separate manager are set up", "/plm/setup?step=people", None),
+    (RELEASED, "First change is released", "/plm/changes", "PLM ECO"),
+    (SYNCED, "First release is in ERPNext", "/plm/sync-log", None),
+)
+
+
+def checklist_done(found):
+    """Whether nothing is left, judged without the site check: a site that did all this is ready.
+
+    found: {key: done}. An item that does not apply to the site is left out of it.
+    """
+    return all(done for key, done in found.items() if key != READY)
+
+
+def checklist(found, may_read):
+    """The rows for the page. may_read tells whether the caller can open a DocType."""
+    return [{"name": key, "label": label, "done": bool(found[key]),
+             "route": route if doctype is None or may_read(doctype) else None}
+            for key, label, route, doctype in CHECKLIST if key in found]
 
 
 def resume_at(saved):

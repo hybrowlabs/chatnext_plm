@@ -97,6 +97,67 @@ class TestBomWalk(FrappeTest):
         self.assertEqual(self.read, set())
 
 
+class TestAnItemWithTheNameOfARevision(FrappeTest):
+    """TOP and OTHER hold the Item 1000-A; the part revision 1000-A is another record (#858)."""
+
+    def setUp(self):
+        super().setUp()
+        revision, item = "PLM Item Revision", "Item"
+        boms = {"TOP": [(item, "1000-A")], "1000-A": [(revision, "SCREW")], "BOX": [(revision, "1000-A")],
+                "OTHER": [(item, "1000-A"), (revision, "1000-A")]}
+        self.frappe.roles = ["PLM Manager"]
+        self.frappe.tables = {
+            "PLM BOM": [dict(name="B-" + r, item_revision=r, state="Released", quantity=1) for r in boms],
+            "PLM BOM Line": [dict(parent="B-" + r, parenttype="PLM BOM", component_type=t, component=c, qty=2)
+                             for r, lines in boms.items() for t, c in lines]}
+        self.data = self.load("chatnext_plm.bom_data")
+
+    def exploded(self, root):
+        rows = bom_logic.explode(self.data.structure_below([root], ACTIVE), root)
+        return [(r["level"], r["component_type"], r["component"], r["qty"]) for r in rows]
+
+    def used(self, **filters):
+        report = self.load("chatnext_plm.report.plm_where_used.plm_where_used")
+        return {r["path"] for r in report.execute(dict(filters, multi_level=1))[1]}
+
+    def test_the_item_ends_the_explosion(self):
+        self.assertEqual(self.exploded("TOP"), [(1, "Item", "1000-A", 2)])
+        self.assertNotIn("1000-A", self.data.structure_below(["TOP"], ACTIVE))
+        self.assertEqual(self.exploded("OTHER"), [
+            (1, "Item", "1000-A", 2), (1, "PLM Item Revision", "1000-A", 2), (2, "PLM Item Revision", "SCREW", 4)])
+
+    def test_where_used_tells_them_apart(self):
+        self.assertEqual(self.used(component="1000-A"), {"BOX > 1000-A", "OTHER > 1000-A"})
+        self.assertEqual(self.used(item="1000-A"), {"TOP > 1000-A", "OTHER > 1000-A"})
+        self.assertEqual(self.used(component="SCREW"),
+                         {"1000-A > SCREW", "BOX > 1000-A > SCREW", "OTHER > 1000-A > SCREW"})
+
+    def test_the_revision_may_hold_the_item(self):
+        self.frappe.tables["PLM BOM Line"].append(
+            dict(parent="B-1000-A", parenttype="PLM BOM", component_type="Item", component="1000-A", qty=1))
+        below = self.data.structure_below(["BOX"], ACTIVE, every_type=True)
+        self.assertIsNone(bom_logic.find_cycle(below))
+        self.assertEqual(self.exploded("1000-A"), [(1, "PLM Item Revision", "SCREW", 2), (1, "Item", "1000-A", 1)])
+        self.assertEqual(bom_logic.release_order(below, ["1000-A", "BOX"]), ["1000-A", "BOX"])
+        self.assertLessEqual({"1000-A > 1000-A", "BOX > 1000-A > 1000-A"}, self.used(item="1000-A"))
+
+    def test_the_item_counts_as_a_row_but_adds_no_level(self):
+        below = {"TOP": [{"component": "1000-A", "component_type": "Item"}] * 3, "1000-A": [{"component": "SCREW"}]}
+        self.assertIsNone(bom_logic.levels_within(below, "TOP", 3))
+        self.assertIsNone(bom_logic.levels_within(below, "TOP", 2))
+        below["TOP"].append({"component": "1000-A", "component_type": "PLM Item Revision"})
+        self.assertEqual(bom_logic.levels_within(below, "TOP", 4), 1)
+        self.assertIsNone(bom_logic.levels_within(below, "TOP", 5))
+
+    def test_the_comparison_shows_that_one_replaced_the_other(self):
+        old, new = ([{"component": "1000-A", "component_type": kind, "qty": 1}]
+                    for kind in ("Item", "PLM Item Revision"))
+        row, = bom_logic.comparison_rows(old, new)
+        self.assertEqual((row["status"], row["detail"]), ("Changed", "component type Item → PLM Item Revision"))
+        self.frappe.tables["PLM BOM Line"][0]["component_type"] = "Item"
+        self.assertEqual(self.data.lines_of("B-TOP")[0]["component_type"], "Item")
+
+
 class TestIndexes(FrappeTest):
     def test_the_columns_these_lookups_use_are_indexed(self):
         wanted = {

@@ -5,12 +5,13 @@ import frappe
 from chatnext_plm.api.guard import (
     now,
     readable_refusals,
+    require_names,
     require_roles,
     session_roles,
     session_user,
     today_date,
 )
-from chatnext_plm.chatnext_plm import approvals, bom_data
+from chatnext_plm.chatnext_plm import approvals, bom_data, practice
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import eco_logic, persona, revision_diff
 from chatnext_plm.logic import impact as impact_logic
@@ -33,7 +34,7 @@ def _waiting_ecos(user, roles):
             fields=["parent", "approver_role", "user", "decision", "stage", "decided_on"]):
         approvals.setdefault(row["parent"], []).append(row)
     for eco in ecos:
-        if eco_logic.is_own_eco(user, eco.pop("owner", None), eco.pop("requested_by", None)):
+        if not practice.may_decide(user, eco["name"], eco.pop("owner", None), eco.pop("requested_by", None)):
             continue
         rows = approvals.get(eco["name"], [])
         if persona.pending_rows_for(rows, user, roles):
@@ -64,6 +65,20 @@ def _bom_rows(items):
     return rows
 
 
+def _part_fields(items):
+    """{revision: its fields} of the replaced and new revisions that the caller may read."""
+    names = {n for r in items if r.get("item_revision_from") and r.get("item_revision_to")
+             for n in (r["item_revision_from"], r["item_revision_to"])}
+    return {r["name"]: r for r in frappe.get_list(
+        "PLM Item Revision", filters={"name": ["in", sorted(names)]}, limit_page_length=0,
+        fields=["name", *revision_diff.COMPARE_FIELDS, *revision_diff.OBJECT_FIELDS])} if names else {}
+
+
+def _field_changes(parts, old, new):
+    """What differs in the part's own fields, a sentence each; parts comes from _part_fields."""
+    return revision_diff.describe_changes(parts[old], parts[new]) if old in parts and new in parts else []
+
+
 def _changes_by_eco(ecos):
     """{change: what each of its affected items changes}, short enough to read on a phone."""
     items = frappe.get_all(
@@ -73,6 +88,7 @@ def _changes_by_eco(ecos):
     pairs = {(r.get("bom_from"), r.get("bom_to")) for r in items}
     pairs = {pair for pair in pairs if _may_compare(*pair)}
     bom_lines = bom_data.lines_by_bom({name for pair in pairs for name in pair})
+    parts = _part_fields(items)
     texts = {}
     for r in items:
         pair = [r.get("item_revision_from") or r.get("bom_from"),
@@ -80,6 +96,8 @@ def _changes_by_eco(ecos):
         line = " → ".join(p for p in pair if p)
         lines = texts.setdefault(r["parent"], [])
         lines.append(": ".join(p for p in (line, r.get("change_description")) if p))
+        old, new = r.get("item_revision_from"), r.get("item_revision_to")
+        lines += _field_changes(parts, old, new)
         old, new = r.get("bom_from"), r.get("bom_to")
         if (old, new) in pairs:
             lines += bom_logic.describe_diff(bom_logic.diff_lines(bom_lines[old], bom_lines[new]))
@@ -145,16 +163,18 @@ def get_eco_review(eco):
     doc = frappe.get_doc("PLM ECO", eco)
     doc.check_permission("read")
     items = [r.as_dict() for r in doc.get("affected_items")]
+    parts = _part_fields(items)
     for item in items:
+        item["fields"] = "\n".join(_field_changes(parts, item.get("item_revision_from"), item.get("item_revision_to")))
         item["documents"] = _document_changes(item.get("item_revision_from"), item.get("item_revision_to"))
     asked = approvals.of_change(doc.name)
     user = session_user()
     can_decide = (doc.state == "In Approval"
-                  and not eco_logic.is_own_eco(user, doc.get("owner"), doc.get("requested_by"))
+                  and practice.may_decide(user, doc.name, doc.get("owner"), doc.get("requested_by"))
                   and bool(persona.pending_rows_for(asked, user, session_roles())))
     return {
         "eco": dict({k: doc.get(k) for k in ("name", "title", "eco_type", "reason", "priority", "state",
-                                              "impact_summary", "effective_date")},
+                                              "impact_summary", "effective_date", "is_sample")},
                     terms=eco_logic.signoff_terms(doc),
                     effective=persona.short_date(doc.get("effective_date"), today_date()),
                     raised_by=_full_name(doc.get("requested_by") or doc.get("owner"))),
@@ -164,6 +184,7 @@ def get_eco_review(eco):
         "impact": impact_logic.impact_table(doc.get("impact_json")),
         "approvals": asked,
         "can_decide": can_decide,
+        "practice": doc.state == "In Approval" and practice.allows(doc.name),
     }
 
 
@@ -197,14 +218,14 @@ def get_decisions():
 def decide(eco, decision, comment=None):
     """Record the caller's decision on their own pending approval row."""
     require_roles(*ROLES)
+    require_names(eco)
     with readable_refusals():
         persona.validate_decision(decision, comment)
     user, roles = session_user(), session_roles()
     doc = frappe.get_doc("PLM ECO", eco)
     if doc.state != "In Approval":
         frappe.throw(frappe._("ECO is not in approval"))
-    if eco_logic.is_own_eco(user, doc.get("owner"), doc.get("requested_by")):
-        frappe.throw(frappe._("You cannot approve or reject your own ECO"))
+    is_practice = practice.check_decision(doc)
     rows = [r.as_dict() for r in doc.get("approvals")]
     with readable_refusals():
         updated = persona.apply_decision(rows, user, roles, decision, comment, now())
@@ -212,6 +233,7 @@ def decide(eco, decision, comment=None):
         if row.decision != new["decision"]:
             row.decision, row.comment = new["decision"], new["comment"]
             row.decided_on, row.user = new["decided_on"], new["user"]
+            row.practice = int(is_practice)
     status = eco_logic.approval_status(updated)
     doc.state = {"approved": eco_logic.APPROVED, "rejected": eco_logic.REJECTED}.get(status, doc.state)
     doc.flags.ignore_permissions = True  # only the caller's own approval row changed

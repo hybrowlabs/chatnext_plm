@@ -286,6 +286,16 @@ class TestEngineerApi(FrappeTest):
         self.assertFalse(self.api.get_bom("P-B")["deeper"])
         self.assertEqual([r["component"] for r in self.api.get_bom_levels("P-B")["rows"]], ["Q-A", "NUT"])
 
+    def test_every_level_titles_an_item_and_a_revision_of_the_same_name_apart(self):
+        self.three_levels()
+        self.frappe.tables["Item"] = [{"name": "Q-A", "item_name": "Washer"}]
+        for table in (self.frappe.tables["PLM BOM Line"], self.frappe._select("PLM BOM", "BOM-P-B")[0]["lines"]):
+            for row in table:
+                if row.get("component") == "NUT":
+                    row.update(component="Q-A")
+        self.assertEqual([(r["component"], r["title"]) for r in self.api.get_bom_levels("P-B")["rows"]
+                          if r["level"] == 1], [("Q-A", "Pin"), ("Q-A", "Washer")])
+
     def test_no_levels_without_a_revision_a_bom_or_access(self):
         self.assertEqual(self.api.get_bom_levels(), {"rows": [], "note": ""})
         self.assertEqual(self.api.get_bom_levels("P-B"), {"rows": [], "note": ""})
@@ -315,6 +325,30 @@ class TestEngineerApi(FrappeTest):
             "Q-A": (["Q-A", "Q", "Pin"], ["Rev A", "Rev B"]), "R-A": (["R-A", "R", "Old"], ["Rev A"])})
         self.assertEqual(found["heading"], "P rev A with rev B")
         self.assertEqual(found["missing"], "")
+
+    def test_an_item_and_a_revision_of_the_same_name_stay_apart(self):
+        self.two_revisions()
+        self.frappe.tables["Item"].append({"name": "Q-A", "item_name": "Washer"})
+        for name, item, revision in (("BOM-P-A", 2, 3), ("BOM-P-B", 3, 2)):
+            bom = self.frappe._select("PLM BOM", name)[0]
+            bom["lines"] = [Row(component="Q-A", component_type=kind, qty=qty)
+                            for kind, qty in (("Item", item), ("PLM Item Revision", revision))]
+        self.frappe.tables["PLM BOM Line"] = [
+            dict(row, parent=bom["name"], parenttype="PLM BOM")
+            for bom in self.frappe.tables["PLM BOM"] for row in bom["lines"]]
+        self.assertEqual([(r["component"], r["title"], r["before"], r["after"], r["status"], r["names"])
+                          for r in self.api.get_compare("P-B")["rows"]],
+                         [("Q-A", "Pin", "3", "2", "Changed", ["Q-A", "Q", "Pin"]),
+                          ("Q-A (Item)", "Washer", "2", "3", "Changed", ["Q-A (Item)", "Q-A", "Washer"])])
+        found = self.api.get_bom("P-B")
+        self.assertEqual([(l["component"], l["title"], l["compared"]) for l in found["lines"]],
+                         [("Q-A", "Washer", "Quantity"), ("Q-A", "Pin", "Quantity")])
+        self.assertEqual(found["changes"], ["Changed Q-A: qty per unit 3 → 2",
+                                            "Changed Q-A (Item): qty per unit 2 → 3"])
+        self.frappe._select("PLM BOM", "BOM-P-B")[0]["lines"].pop(0)
+        self.frappe.tables["PLM BOM Line"] = [
+            r for r in self.frappe.tables["PLM BOM Line"] if (r["parent"], r["component_type"]) != ("BOM-P-B", "Item")]
+        self.assertEqual(self.api.get_bom("P-B")["removed"], ["Washer"])
 
     def test_compare_shows_the_documents_of_both_revisions(self):
         self.two_revisions()
@@ -403,6 +437,17 @@ class TestEngineerApi(FrappeTest):
         self.assertEqual(change["approvals"][0]["comment"], "too thin")
         self.assertEqual(change["rejection"], "ann@example.com: too thin")
         self.assertEqual(self.api.get_workbench()["ecos"][0]["rejection"], "ann@example.com: too thin")
+
+    def test_sample_data_is_marked_on_the_part_the_bom_and_the_change(self):
+        self.frappe.tables["PLM BOM"] = [
+            {"name": "B1", "item_revision": "P-B", "state": "Draft", "quantity": 1, "lines": [], "is_sample": 1}]
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "E1", "title": "t", "state": "Draft", "affected_items": [], "is_sample": 1}]
+        self.frappe.db.set_value("PLM Item Revision", "P-B", "is_sample", 1)
+        self.assertEqual((self.api.get_part("P-B")["part"]["is_sample"], self.api.get_bom("P-B")["is_sample"],
+                          self.api.get_change("E1")["eco"]["is_sample"]), (1, 1, 1))
+        self.assertFalse(self.api.get_part("P-A")["part"]["is_sample"])
+        self.assertFalse(self.api.get_bom("P-A")["is_sample"], "it has no BOM")
 
     def test_every_reader_role_opens_the_part_but_cannot_write(self):
         for role in ("PLM Approver", "PLM Viewer", "PLM Planner", "PLM Quality Manager",
@@ -494,6 +539,21 @@ class TestEngineerApi(FrappeTest):
             {"value": "Deviation", "label": "Deviation"},
             {"value": "Change", "label": "Change (nobody else can approve it yet: PLM Approver)"}])
 
+    def test_in_practice_mode_the_author_counts_for_a_sample_part_only(self):
+        self.frappe.session.user = "ann@x.com"
+        self.frappe.tables.update({
+            "PLM ECO Type Role": [{"parent": "Change", "parenttype": "PLM ECO Type", "role": "PLM Approver"}],
+            "Has Role": [{"role": "PLM Approver", "parent": "ann@x.com", "parenttype": "User"}],
+            "User": [{"name": "ann@x.com", "enabled": 1}]})
+        revisions = [r for r in self.frappe.tables["PLM Item Revision"] if r["part_number"] == "P"]
+        for on, sample, warned in ((1, 1, False), (0, 1, True), (1, 0, True)):
+            self.frappe.singles[("PLM Settings", "practice_mode")] = on
+            for revision in revisions:
+                revision["is_sample"] = sample
+            with self.subTest(practice=on, sample=sample):
+                labels = {t["value"]: t["label"] for t in self.api.get_change_options("P-B")["types"]}
+                self.assertEqual("nobody else" in labels["Change"], warned)
+
     def test_a_released_part_cannot_be_raised(self):
         self.assertFalse(self.api.get_change_options("P-A")["can_raise"])
 
@@ -526,6 +586,13 @@ class TestEngineerApi(FrappeTest):
         self.assertFalse(self.api.get_part("P-A")["can_raise_change"])
         self.frappe.roles = ["PLM Viewer"]
         self.assertFalse(self.api.get_part("P-B")["can_raise_change"])
+
+    def test_the_part_page_offers_no_edit_while_a_submitted_change_releases_the_part(self):
+        for state, offered in (("Draft", True), ("In Approval", False), ("Approved", False), ("Rejected", True)):
+            self.open_change(state)
+            part = self.api.get_part("P-B")
+            self.assertEqual(part["can_raise_change"], offered, state)
+            self.assertTrue(part["next_step"], state)
 
 
 if __name__ == "__main__":

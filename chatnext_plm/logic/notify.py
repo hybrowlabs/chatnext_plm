@@ -32,12 +32,32 @@ def stock_question(eco_name):
     return STOCK_PREFIX + eco_name
 
 
+def stock_questions_subject(count):
+    return "Reminder: %d change%s for a stock decision" % (count, " waits" if count == 1 else "s wait")
+
+
 def approval_subject(eco_name, title):
     return "%s%s - %s" % (APPROVAL_PREFIX, eco_name, title)
 
 
 def undecidable_subject(eco_name, title):
     return "Nobody can decide the approval: %s - %s" % (eco_name, title)
+
+
+def request_waits_subject(name, title):
+    return "Reminder: change request waits for a decision: %s - %s" % (name, title)
+
+
+def undecidable_request_subject(name, title):
+    return "Nobody can decide the change request: %s - %s" % (name, title)
+
+
+def unanswered_request_subject(name, title):
+    return "Reminder: approved change request needs a change order: %s - %s" % (name, title)
+
+
+def request_released_subject(name, title, eco_name):
+    return "The change for your request %s - %s is released: %s" % (name, title, eco_name)
 
 
 def decision_subject(eco_name, state):
@@ -101,9 +121,70 @@ def waiting_for_release_subject(count):
     return "Waiting for release: %d document%s checked in yesterday" % (count, "" if count == 1 else "s")
 
 
+#: The work of these changes has stopped, so nobody is asked to do its tasks.
+STATES_WITHOUT_TASKS = ("Rejected", "Cancelled")
+
+
+def _open_tasks(eco):
+    """[(user, subject)] of the open tasks somebody holds."""
+    if not eco or eco.get("state") in STATES_WITHOUT_TASKS:
+        return []
+    return [(t.get("assigned_to"), t.get("subject") or "") for t in eco.get("tasks") or []
+            if t.get("assigned_to") and t.get("status") == "Open"]
+
+
+def new_tasks(eco, before):
+    """{user: [subject]} of the open tasks that ``before`` did not give them."""
+    had, out = _open_tasks(before), {}
+    for user, subject in _open_tasks(eco):
+        if (user, subject) not in had:
+            out.setdefault(user, []).append(subject)
+    return out
+
+
+def tasks_subject(eco_name, title, count):
+    return "%s for you: %s - %s" % ("Task" if count == 1 else "%d tasks" % count, eco_name, title)
+
+
+def due_tasks_subject(count):
+    return "Reminder: %d change order task%s due" % (count, " is" if count == 1 else "s are")
+
+
+def waiting_reviews_subject(count):
+    return "Reminder: %d part%s or BOM%s in review" % (count, *("" if count == 1 else "s",) * 2)
+
+
+def part_change(part, old, new):
+    """What happened to a part: ``new`` is None when no revision follows."""
+    return "%s revision %s is %s" % (part, old, "replaced by %s" % new if new else "obsolete")
+
+
+def open_orders_subject(changes, count):
+    return "%s: %d open order%s" % (
+        changes[0] if len(changes) == 1 else "%d ordered parts have changed" % len(changes), count, "" if count == 1 else "s")
+
+
+def due_releases_subject(count):
+    return "Waiting for release: %d approved change%s reached %s effective date" % (
+        (count, "", "its") if count == 1 else (count, "s", "their"))
+
+
+def document_replaced_subject(name, count):
+    return "%s replaces a document that %d part revision%s still use%s" % (
+        name, count, *(("", "s") if count == 1 else ("s", "")))
+
+
 def check_out_ended_subject(name, title, by):
     return "Check-out ended: %s - %s was released from your check-out by %s" % (name, title, by)
 
 
 def stale_checkout_subject(name, title, user, days):
     return "Check-out reminder: %s - %s has been checked out by %s for %d days" % (name, title, user, days)
+
+
+def file_ready_subject(title, parts):
+    return "New file for %s: %s" % (parts[0] if len(parts) == 1 else "%d of your parts" % len(parts), title)
+
+
+def retired_part_subject(name, count):
+    return "%s is obsolete and was shared with %d supplier%s" % (name, count, "" if count == 1 else "s")

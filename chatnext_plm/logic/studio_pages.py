@@ -11,7 +11,7 @@ import json
 import os
 import re
 
-from chatnext_plm.logic import next_step, persona, setup_steps
+from chatnext_plm.logic import first_change, next_step, persona, setup_steps
 
 APP = persona.STUDIO_APP_ROUTE
 API = "chatnext_plm.api."
@@ -76,7 +76,8 @@ def _table(source, title, items, columns, empty, opens=None):
     """Rows under one header. columns are (label, width, cells); the first names the row.
 
     A cell is (kind, value, argument, visibility): text (argument: its indent), strong (the
-    same, but what to read first; the first cell of a row always is), link (argument: script) or badge (argument: theme). opens is the script a
+    same, but what to read first; the first cell of a row always is), lines (text that keeps its
+    line breaks), link (argument: script) or badge (argument: theme). opens is the script a
     click on the row runs; such a row holds no link cell of its own.
     A caller may add picked, the condition under which a row is drawn as selected.
     """
@@ -126,6 +127,7 @@ def _has_content(cells):
     return "[%s].some((v) => v || v === 0)" % ", ".join(values)
 
 
+PRACTICE_BADGE = _cell("badge", "Practice", "amber", "dataItem.practice")
 DECISION_THEME = "{{ dataItem.decision === 'Rejected' ? 'red' : 'green' }}"
 
 
@@ -394,6 +396,9 @@ UNREAD = COUNT.replace("[dataItem.key]", "notifications")
 OPEN_NOTIFICATIONS = "window.location.assign('/%s/notifications')" % APP
 PARTS_ITEM = "nav.data?.find((i) => i.key === 'plm-item-revision')"
 TO_CONFIRM = "parts.data?.find((p) => p.to_confirm)"
+# The built-in labels hide what is outside a line of 1.15, which cuts off "g" and "y" (#764).
+WHOLE_LETTERS = "[&_.truncate]:!leading-snug"
+
 SIGN_OUT = "call('logout').then(() => window.location.assign('/login'))"
 
 OPEN_FIRST_READY = ("window.location.assign('/%s/release/' + "
@@ -512,26 +517,39 @@ def _viewer_table():
         "No released part matches")
 
 
-# Null once the setup is closed, and for who may not run it.
-SETUP_OPEN = "setup.data"
+# setup.data is null once the setup and its checklist are closed, and for who may not run it.
+SETUP_OPEN = "setup.data?.open"
+
+
+def _getting_started():
+    return _table(
+        "setup", "Getting started", "setup.data?.checklist",
+        [("To do", "minmax(0, 24rem)", [_cell("text", "{{ dataItem.label }}")]),
+         ("State", "7rem", [_cell("badge", "{{ dataItem.done ? 'Done' : 'Not done' }}",
+                                  "{{ dataItem.done ? 'green' : 'gray' }}")]),
+         ("Action", "5rem", [_cell("link", "Open", "window.location.assign(dataItem.route)",
+                                   "dataItem.route && !dataItem.done")])],
+        "")
 
 
 SPECS = {
     "admin": dict(
         resources={"health": ("admin.get_health", None), "setup": ("setup.get_open_setup", None)},
         notice=("Setup is not finished. {{ setup.data?.steps_left === 0 ? 'Every step is done.' : "
-                "setup.data?.steps_left === 1 ? '1 step is left.' : "
-                "setup.data?.steps_left + ' steps are left.' }}", SETUP_OPEN),
+                "setup.data?.steps_left === 1 ? '1 setup step is left.' : "
+                "setup.data?.steps_left + ' setup steps are left.' }}", SETUP_OPEN),
         actions=[("Continue setup", "window.location.assign('/%s/setup')" % APP, SETUP_OPEN),
                  ("Open sync log", "window.location.assign('/%s/sync-log')" % APP),
+                 ("Try a first change", "window.location.assign('/%s/first-change')" % APP),
                  ("Dismiss setup", _confirm(
                      "'Dismiss the setup?'",
-                     "'It is hidden for every administrator. PLM Settings can show it again.'", "'Dismiss'",
-                     "call('%ssetup.close_setup').then(() => { %s })" % (API, _refresh(("setup",))[2:])),
-                  SETUP_OPEN)],
+                     "'The setup and the Getting started list are hidden for every administrator. "
+                     "PLM Settings can show them again.'", "'Dismiss'",
+                     "call('%ssetup.close_setup', {dismiss: 1}).then(() => { %s })" % (API, _refresh(("setup",))[2:])),
+                  "setup.data")],
         cards=[_card("Failed item syncs", "health", "health.data?.failed_item_syncs"),
                _card("Failed BOM syncs", "health", "health.data?.failed_bom_syncs")],
-        lists=[_sync_failures()]),
+        lists=[_getting_started(), _sync_failures()]),
     "manager": dict(
         heading="Today",
         resources={"today": ("manager.get_today", None),
@@ -719,7 +737,7 @@ ADD_DOCUMENT = _once(
     "call('%sengineer.add_document', {item_revision: route.params.name, title: title.value, "
     "doc_type: doc_type.value, usage: usage.value})" % API,
     "(name) => { window.location.assign('/%s/document/' + encodeURIComponent(name)) }" % APP)
-DOCUMENT_TYPES = ("Drawing", "Specification", "Procedure", "Other")
+DOCUMENT_TYPES = ("Drawing", "CAD Model", "Specification", "Procedure", "Other")
 
 
 FAILED = "toast.error(e.messages?.[0] || 'That did not work. Try again.')"
@@ -730,9 +748,16 @@ APPLY_PART_ACTION = (
 APPLY_BOM_ACTION = (
     "call('%sengineer.apply_bom_action', {name: bom.data.name, action: '%%s'})"
     ".then(() => bom.reload())" % API)
+# The assemblies that the desk form names too, see plm_item_revision.js.
 PART_ACTION = (
-    "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { %s } else { %s.catch((e) => %s) }"
-    % (_confirm("dataItem.action + ' this revision?'", "'This cannot be undone.'",
+    "if (['Cancel', 'Obsolete'].includes(dataItem.action)) { "
+    "const users = dataItem.action !== 'Obsolete' ? [] : (part.data?.where_used || [])"
+    ".filter((row) => row.level === 1 && row.state === 'Released').map((row) => row.parent); "
+    "%s } else { %s.catch((e) => %s) }"
+    % (_confirm("dataItem.action + ' this revision?'",
+                "'This cannot be undone.' + (users.length ? ' These released assemblies still use it: ' "
+                "+ users.slice(0, 5).join(', ') + (users.length > 5 ? ' and ' + (users.length - 5) + ' more' : '') "
+                "+ '. Release new BOMs without it for them.' : '')",
                 "dataItem.action", APPLY_PART_ACTION), APPLY_PART_ACTION, FAILED))
 RELEASE_BOM = _confirm("'Release this BOM?'", "'Its lines cannot be edited after this.'", "'Release'",
                        APPLY_BOM_ACTION % "Release")
@@ -867,29 +892,106 @@ def _part_crumb(label):
 
 
 # The setup page: the step someone opened here, else the one the server remembers.
-AT_STEP = "(at || setup.data?.step)"
+# An address can name a step that does not exist; then the saved one shows.
+AT_STEP = "(at || %s.find((s) => s === route.query.step) || setup.data?.step)" % (
+    "[%s]" % ", ".join("'%s'" % key for key, _ in setup_steps.STEPS))
 # A profile picked here, else the one the site already follows.
 CHOSEN = "(chosen || setup.data?.profiles.find((p) => p.applied)?.key)"
 
 
-def _to_step(key):
-    """Script showing a setup step, and remembering it for the next visit."""
-    return ("at.value = '%s'; call('%ssetup.save_step', {step: '%s'})"
-            ".catch((e) => %s)" % (key, API, key, FAILED))
+def _to_step(key=None):
+    """Script showing a setup step, by default the one of the row, and remembering it for the next visit."""
+    step = "'%s'" % key if key else "dataItem.key"
+    # The address can name an earlier step, and a reload would go back to that one.
+    return ("at.value = %s; window.history.replaceState(window.history.state, '', "
+            "window.location.pathname + '?step=' + at.value); "
+            "call('%ssetup.save_step', {step: at.value}).catch((e) => %s)" % (step, API, FAILED))
 
 
 APPLY_PROFILE = (
     "const key = chosen.value || setup.data?.profiles.find((p) => p.applied)?.key; "
-    "if (!key) { toast.error('Choose a setup, or skip this step') } "
+    "const numbers = typed.value ? series.value.trim() : null; "
+    "if (numbers === '') { toast.error('Enter a part number series') } "
+    "else if (!key && !numbers) { toast.error('Choose a setup, or skip this step') } "
     "else if (!saving.value) { saving.value = '1'; "
     "call('%sprofiles.apply_profile', "
-    "{profile: key, part_number_series: typed.value ? series.value : null})"
+    "{profile: key || null, part_number_series: numbers})"
     ".then((r) => { saving.value = ''; "
     "toast.success((r.created.length ? 'Added ' + r.created.join(', ') : 'Saved') + "
     "(chosen.value && r.kept.length ? '. Kept as it was: ' + r.kept.join(', ') : '')); "
-    "chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); %s })"
+    "chosen.value = ''; typed.value = false; series.value = ''; setup.reload(); next.reload(); "
+    # Its warnings depend on the change types.
+    "invite.reload(); %s })"
     ".catch((e) => { saving.value = ''; %s }) }"
-    % (API, _to_step(setup_steps.FINISH), FAILED))
+    % (API, _to_step(setup_steps.DATA), FAILED))
+# Setup actions that take a while: saving names the one that is running, and a second click does nothing.
+SAVED = "saving.value = ''; setup.reload(); sources.reload()"
+NOT_SAVED = ".catch((e) => { saving.value = ''; %s })" % FAILED
+ADOPT = "chatnext_plm.integration.adoption_run."
+SEE_ITEMS = (
+    "if (!saving.value) { saving.value = 'adopt'; call('%spreview').then((plan) => { saving.value = ''; "
+    "const why = plan.reasons.map((r) => r.reason + ': ' + r.count).join('. '); "
+    "const skipped = plan.skipped ? ' Skipped: ' + plan.skipped + '. ' + why + '.' : ''; "
+    "if (!plan.revisions && !plan.boms) { "
+    "dialog.confirm({title: 'Nothing to bring in', message: 'PLM has no Item to add.' + skipped, "
+    "confirmLabel: 'OK', onConfirm: () => {}}) } "
+    "else dialog.confirm({title: 'Create parts from the ERPNext Items?', "
+    "message: 'Parts to add: ' + plan.revisions + '. BOMs to add: ' + plan.boms + "
+    "'. This runs in the background.' + skipped, "
+    "confirmLabel: 'Create parts', onConfirm: () => call('%sstart')"
+    ".then(() => { toast.success('Started in the background'); sources.reload() }) }) })%s }"
+    % (ADOPT, ADOPT, NOT_SAVED))
+LOAD_SAMPLES = (
+    "dialog.confirm({title: 'Load sample data?', message: "
+    "(sources.data?.own_parts ? 'This site already has ' + sources.data.own_parts + ' of your own parts. ' : '') + "
+    "'It adds sample parts, BOMs, documents and changes. Released samples also go to ERPNext. "
+    "You can remove them later.', confirmLabel: 'Load samples', "
+    "onConfirm: () => { saving.value = 'load'; return call('%ssamples.load_sample_data').then((made) => { "
+    "toast.success(Object.values(made).some(Boolean) ? 'Sample data loaded' : 'All sample data is already there'); "
+    "%s }).catch((e) => { saving.value = ''; throw e }) }})" % (API, SAVED))
+REMOVE_SAMPLES = (
+    "if (!saving.value) { saving.value = 'remove'; call('%ssamples.preview_removal').then((plan) => { "
+    "saving.value = ''; const kept = plan.kept.slice(0, 3).map((k) => k.name + ': ' + k.reason).join('. '); "
+    "const stays = plan.kept.length ? ' Records that stay: ' + plan.kept.length + '. ' + kept + "
+    "(plan.kept.length > 3 ? ', and more.' : '.') : ''; "
+    "const gone = Object.values(plan.removed).reduce((a, b) => a + b, 0); "
+    "if (!gone) { dialog.confirm({title: 'Nothing to remove', message: 'No sample can go now.' + stays, "
+    "confirmLabel: 'OK', onConfirm: () => {}}) } "
+    "else dialog.danger({title: 'Remove sample data?', "
+    "message: 'Records to delete, also in ERPNext: ' + gone + '. This cannot be undone.' + stays, "
+    "confirmLabel: 'Delete sample data', onConfirm: () => call('%ssamples.remove_sample_data')"
+    ".then(() => { toast.success('Sample data removed'); %s }) }) })%s }"
+    % (API, API, SAVED, NOT_SAVED))
+# people is the JSON of the rows to invite. TAKE_PERSON moves the form into it and says whether it could.
+TAKE_PERSON = (
+    "const rows = JSON.parse(people.value || '[]'); const take = () => { "
+    "const row = {full_name: full_name.value.trim(), email: email.value.trim().toLowerCase(), role: role.value}; "
+    "const missing = !row.full_name ? 'Enter a name' : !row.email ? 'Enter an email address' : "
+    "!row.role ? 'Choose what this person does' : ''; "
+    "if (missing) { toast.error(missing); return false } "
+    "if (rows.some((r) => r.email === row.email && r.role === row.role)) "
+    "{ toast.error('This person is already in the list'); return false } "
+    "rows.push({...row, key: row.email + ' ' + row.role}); people.value = JSON.stringify(rows); "
+    "full_name.value = ''; email.value = ''; role.value = ''; return true }; ")
+ADD_PERSON = "if (!saving.value) { %stake() }" % TAKE_PERSON
+DROP_PERSON = ("people.value = JSON.stringify(JSON.parse(people.value || '[]')"
+               ".filter((r) => r.key !== dataItem.key))")
+INVITE_PEOPLE = (
+    "if (!saving.value) { %sconst typed_in = full_name.value.trim() || email.value.trim(); "
+    "if (!rows.length && !typed_in) { toast.error('Add a person, or skip this step') } "
+    "else if (!typed_in || take()) { saving.value = 'invite'; "
+    "call('%sinvites.invite_people', {people: JSON.stringify(rows)}).then((r) => { saving.value = ''; "
+    "const left = rows.map((row, i) => ({...row, reason: r.results[i].reason, status: r.results[i].status}))"
+    ".filter((row) => row.status === 'failed'); const mailed = r.results.filter((x) => x.invited).length; "
+    "const done = rows.length - left.length; people.value = JSON.stringify(left); setup.reload(); "
+    "if (done) toast.success((done === 1 ? '1 person is' : done + ' people are') + ' set up. ' + "
+    "(mailed ? mailed + (mailed === 1 ? ' invitation' : ' invitations') + ' sent by email.' : "
+    "'No email was sent.')); "
+    "if (left.length) toast.error(left.length === 1 ? '1 person was not added' : "
+    "left.length + ' people were not added'); else { %s } })%s } }"
+    % (TAKE_PERSON, API, _to_step(setup_steps.FINISH), NOT_SAVED))
+# The caller invites people, and the site cannot send them an invitation.
+NO_MAIL = "invite.data?.may_invite && !invite.data.mail_ready"
 FINISH_SETUP = ("call('%ssetup.close_setup').then(() => window.location.assign('/%s/admin'))"
                 ".catch((e) => %s)" % (API, APP, FAILED))
 
@@ -1065,7 +1167,7 @@ class _Page:
         foot = self.box([sign_out, self.block("SidebarCollapseToggle")], gap="2px",
                         marginTop="auto", padding="0px 8px 8px")
         return self.block("Sidebar", {"width": "220px"}, {"height": "100%"}, [header, scroll, foot],
-                          mobileStyles={"display": "none"})
+                          mobileStyles={"display": "none"}, classes=[WHOLE_LETTERS])
 
     def tab_bar(self, current):
         """On phones the menu is a row of tabs, icon over label, fixed to the bottom."""
@@ -1232,6 +1334,7 @@ class _Page:
                 badge("state", _state_theme("review.data?.eco?.state")),
                 badge("priority", "{{ review.data?.eco?.priority === 'High' ? 'red' : 'gray' }}",
                       "{{ review.data?.eco?.priority }} priority"),
+                self.sample_badge("review.data?.eco"),
             ], direction="row", flexWrap="wrap", alignItems="center"),
             self.box([
                 labelled("Type", "{{ review.data?.eco?.eco_type }}"),
@@ -1248,7 +1351,9 @@ class _Page:
                 "text", "{{ [dataItem.item_revision_from || dataItem.bom_from, "
                         "dataItem.item_revision_to || dataItem.bom_to].filter(Boolean).join(' → ') }}")]),
              ("Change", "minmax(0, 1fr)", [_cell("text", "{{ dataItem.change_description }}",
-                                        condition="dataItem.change_description")]),
+                                        condition="dataItem.change_description"),
+                                        _cell("lines", "{{ dataItem.fields }}",
+                                              condition="dataItem.fields")]),
              ("Documents", "minmax(0, 1fr)", [_cell(
                  "text", "{{ dataItem.documents?.map((d) => d.title + ': ' + d.change).join(', ') }}",
                  condition="dataItem.documents?.length > 0")])],
@@ -1276,10 +1381,10 @@ class _Page:
             [("Approver", "10rem", [
                 _cell("text", "{{ dataItem.user_name || dataItem.approver_role }}"),
                 _cell("text", "{{ dataItem.comment }}", condition="dataItem.comment")]),
-             ("Decision", "6rem", [_cell(
+             ("Decision", "7rem", [_cell(
                  "badge", "{{ dataItem.decision }}",
                  "{{ dataItem.decision === 'Approved' ? 'green' : "
-                 "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")])],
+                 "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}"), PRACTICE_BADGE])],
             "No approval was asked for"), padding="8px"))
         comment = self.block(
             "Textarea", {"placeholder": "Comment (needed to reject)",
@@ -1287,7 +1392,9 @@ class _Page:
             {"width": "100%"}, visibilityCondition="review.data?.can_decide")
         impact = self.impact("review", "Impact at submission")
         model = self.model("review.data?.documents || []")
-        return [failed, head, impact, self.split([items, model, lines], [approvals, comment]),
+        practice = self.alert("Practice mode is on. Every record in this change is sample data, so the "
+                              "person who raised it may approve it too.", "amber", "review.data?.practice")
+        return [failed, practice, head, impact, self.split([items, model, lines], [approvals, comment]),
                 self.reject_dialog()]
 
     def impact(self, source, title):
@@ -1336,24 +1443,27 @@ class _Page:
 
     def setup_steps(self):
         """The numbered row that opens any step. On phones only the current step shows its name."""
-        def row(names, **extra):
+        def row(shown=None, **extra):
             pills = []
             for i, (key, label) in enumerate(setup_steps.STEPS):
                 here = "%s === '%s'" % (AT_STEP, key)
                 done = "setup.data?.steps.find((s) => s.key === '%s')?.done" % key
                 pill = self.button("", "outline", _to_step(key), size="sm")
                 pill["componentProps"].update({
-                    "label": names % (i + 1, here, label),
+                    "label": "%d %s" % (i + 1, label),
                     "iconLeft": "{{ %s && !(%s) ? 'lucide-check' : '' }}" % (done, here),
                     "variant": "{{ %s && !(%s) ? 'subtle' : 'outline' }}" % (done, here)})
                 pill["baseStyles"] = {
                     "borderRadius": "999px",
                     "borderColor": "{{ %s ? 'var(--ink-gray-9)' : '' }}" % here}
+                if shown:  # the label stays the name that a screen reader says
+                    pill["componentSlots"] = {"default": {"slotName": "default", "slotContent": [
+                        self.text(shown % (i + 1, here, label))]}}
                 pills.append(pill)
             return self.box(pills, direction="row", flexWrap="wrap", **extra)
 
         return self.box([
-            row("{{ '%d ' + (%s, '%s') }}", extra={"mobileStyles": {"display": "none"}}),
+            row(extra={"mobileStyles": {"display": "none"}}),
             self.phone_only(row("{{ '%d' + (%s ? ' %s' : '') }}"))],
             extra={"blockName": "setup steps", "visibilityCondition": "setup.data"})
 
@@ -1367,8 +1477,14 @@ class _Page:
 
         return crumbs, [
             self.button("Next: choose a setup", "solid", _to_step(setup_steps.PROFILE), **at(setup_steps.SITE)),
-            self.button("Skip this step", "subtle", _to_step(setup_steps.FINISH), **at(setup_steps.PROFILE)),
+            self.button("Skip this step", "subtle", "if (%s === '%s') { %s } else { %s }" % (
+                AT_STEP, setup_steps.PROFILE, _to_step(setup_steps.DATA), _to_step(setup_steps.FINISH)),
+                visibilityCondition="['%s', '%s'].includes(%s)" % (setup_steps.PROFILE, setup_steps.PEOPLE, AT_STEP)),
             self.button("Save and continue", "solid", APPLY_PROFILE, **at(setup_steps.PROFILE)),
+            self.button("Next: invite people", "solid", _to_step(setup_steps.PEOPLE), **at(setup_steps.DATA)),
+            self.button("{{ %s ? 'Create users and continue' : 'Invite and continue' }}" % NO_MAIL, "solid",
+                        INVITE_PEOPLE, visibilityCondition=(
+                "%s === '%s' && invite.data?.may_invite" % (AT_STEP, setup_steps.PEOPLE))),
             self.button("Finish setup", "solid", FINISH_SETUP, **at(setup_steps.FINISH))]
 
     def setup_body(self):
@@ -1380,6 +1496,7 @@ class _Page:
                              visibilityCondition="setup.loading && !setup.fetched")
         return [*self.form_errors("setup", "Could not load the setup."), loading, self.setup_steps(),
                 step(setup_steps.SITE, self.setup_site()), step(setup_steps.PROFILE, self.setup_profile()),
+                step(setup_steps.DATA, self.setup_data()), step(setup_steps.PEOPLE, self.setup_people()),
                 step(setup_steps.FINISH, self.setup_finish())]
 
     def setup_site(self):
@@ -1434,17 +1551,106 @@ class _Page:
                           self.repeater("setup.data?.profiles", "key", card)]),
                 self.box([heading("Part numbers"), series, number, used_up, wrong], maxWidth="576px")]
 
+    def setup_data(self):
+        def busy(button, name, condition=None):
+            button["componentProps"]["loading"] = "{{ saving === '%s' }}" % name
+            if condition:
+                button["visibilityCondition"] = condition
+            return button
+
+        def source(title, notes, *buttons):
+            words = self.box([self.text(title, styles={"fontWeight": "500"}), *notes],
+                             gap="4px", flex="1 1 240px", minWidth="0px")
+            actions = self.box(list(buttons), direction="row", flexWrap="wrap", width="auto")
+            return self.box([words, actions], direction="row", gap="12px", flexWrap="wrap", alignItems="center",
+                            padding="12px", borderWidth="1px", borderStyle="solid", borderRadius="12px",
+                            borderColor="var(--outline-gray-1)")
+
+        def note(text, condition=None, color=MUTED):
+            return self.text(text, "text-sm", color, **({"visibilityCondition": condition} if condition else {}))
+
+        run = "sources.data?.run"
+        active = "['Queued', 'Running'].includes(%s?.status)" % run
+        items = source(
+            "Use the Items in ERPNext",
+            [note("{{ sources.data?.items ? 'ERPNext has ' + sources.data.items + ' active Items. "
+                  "You see how many become parts before anything changes.' : 'ERPNext has no active Item yet.' }}"),
+             note("To choose Item Groups, use Adopt ERPNext Items in PLM Settings.", "sources.data?.items"),
+             note("{{ %s ? 'Creating parts in the background: ' + Math.round(%s.progress || 0) + '% done.' : "
+                  "'Latest run, parts added: ' + %s?.parts_adopted + ', BOMs added: ' + %s?.boms_adopted + '.' }}"
+                  .replace("%s", active, 1).replace("%s", run), run + " && %s?.status !== 'Stopped'" % run),
+             note("The latest run stopped. {{ %s?.message || '' }}" % run,
+                  "%s?.status === 'Stopped'" % run, "var(--ink-red-5)")],
+            self.button("Refresh", "ghost", "sources.reload(); setup.reload()", visibilityCondition=active),
+            self.button("Open the run", "ghost",
+                        "window.location.assign('/desk/plm-adoption-run/' + sources.data.run.name)",
+                        visibilityCondition=run),
+            busy(self.button("See what is added", "subtle", SEE_ITEMS), "adopt",
+                 "sources.data?.items"))
+        loaded = "sources.data?.sample_records"
+        samples = source(
+            "Load sample data",
+            [note("Made-up parts, BOMs, documents and changes to try PLM on. You can remove them later."),
+             note("Sample records on this site: {{ %s }}." % loaded, loaded)],
+            busy(self.button("Remove samples", "ghost", REMOVE_SAMPLES), "remove", loaded),
+            busy(self.button("Load samples", "subtle", LOAD_SAMPLES), "load",
+                 "sources.data && !%s" % loaded))
+        empty = source(
+            "Start empty", [note("Engineers create the parts themselves.")],
+            self.button("Start empty", "subtle", _to_step(setup_steps.PEOPLE)))
+        return [self.load_error("sources", "Could not load what is on this site."),
+                self.box([items, samples, empty])]
+
+    def setup_people(self):
+        may = "invite.data?.may_invite"
+        rows = "JSON.parse(people || '[]')"
+        warning = self.repeater("invite.data?.warnings", "kind", self.block(
+            "Alert", {"title": "{{ dataItem.text.split(/\\.\\s/)[0] }}", "theme": "amber",
+                      "description": "{{ dataItem.text.split(/\\.\\s/).slice(1).join('. ') }}"}, {"width": "100%"}),
+            visibilityCondition="invite.data?.warnings?.length")
+        ask = self.alert("Only a System Manager can invite people. Ask {{ invite.data?.ask?.join(', ') "
+                         "|| 'the person who manages this site' }}.", None, "!%s" % may)
+        no_mail = self.alert("No invitation is sent, because this site has no outgoing email. The users are "
+                             "created, and you set their passwords in the user list.", None,
+                             NO_MAIL, [self.user_list_button()])
+        chosen = dict(_table(
+            "people", "", rows,
+            [("Person", "20rem", [_cell("strong", "{{ dataItem.full_name }}"),
+                                  _cell("text", "{{ dataItem.email }}"),
+                                  _cell("text", "Not added: {{ dataItem.reason }}", condition="dataItem.reason")]),
+             ("Role", "12rem", [_cell("text", "{{ dataItem.role }}")]),
+             ("Action", "6rem", [_cell("link", "Remove", DROP_PERSON)])],
+            "Nobody added yet"), key="key")
+        add = self.button("Add a person", "subtle", ADD_PERSON)
+        add["componentProps"]["iconLeft"] = "lucide-plus"
+        form = self.box([
+            self.field("TextInput", "full_name", label="Name", size="lg"),
+            self.field("TextInput", "email", label="Email", size="lg", type="email"),
+            self.field("Select", "role", label="What they do", placeholder="Choose a role",
+                       options="{{ (invite.data?.roles || []).map((r) => "
+                               "({ label: r.label + ': ' + r.description, value: r.role })) }}"),
+            self.button_row(add)],
+            gap="16px", maxWidth="576px", extra={"visibilityCondition": may})
+        return [self.load_error("invite", "Could not load the roles."),
+                self.box([warning, ask, no_mail], extra={"visibilityCondition": "invite.fetched && invite.data"}),
+                self.table(chosen), form]
+
     def setup_finish(self):
         steps = dict(_table(
             "setup", "", "setup.data?.steps",
             [("Step", "24rem", [_cell("strong", "{{ dataItem.label }}"), _cell("text", "{{ dataItem.note }}")]),
              ("Result", "6rem", [_cell("badge", "{{ dataItem.done ? 'Done' : 'Not done' }}",
                                        "{{ dataItem.done ? 'green' : 'gray' }}")]),
-             ("Action", "5rem", [_cell(
-                 "link", "Open", "at.value = dataItem.key; call('%ssetup.save_step', {step: dataItem.key})"
-                 ".catch((e) => %s)" % (API, FAILED))])],
+             ("Action", "5rem", [_cell("link", "Open", _to_step())])],
             "No steps"), key="key")
-        return [self.table(steps)]
+        passwords = self.alert("Set a password for each new user. This site has no outgoing email, so nobody gets "
+                               "an invitation. New users cannot sign in without a password.", None,
+                               NO_MAIL, [self.user_list_button()])
+        return [passwords, self.table(steps)]
+
+    def user_list_button(self):
+        # A new tab, because this page forgets the people who are typed in but not invited yet.
+        return self.button("Open the user list", "outline", "window.open('/desk/user', '_blank')")
 
     def form_errors(self, source="options", message="Could not load the form."):
         """Why a form's options did not load: a refusal gets a way out, a failure a retry."""
@@ -1520,9 +1726,12 @@ class _Page:
         return [*self.form_errors(), form]
 
     def bom_editor_body(self):
-        head = self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
-                         " · {{ part.data?.part?.title }}", "text-lg",
-                         visibilityCondition="part.data?.part")
+        head = self.box([
+            self.text("{{ part.data?.part?.part_number }} rev {{ part.data?.part?.revision }}"
+                      " · {{ part.data?.part?.title }}", "text-lg",
+                      visibilityCondition="part.data?.part"),
+            self.sample_badge("bom.data"),
+        ], direction="row", flexWrap="wrap", alignItems="center")
         locked = self.alert(
             "This BOM is {{ bom.data?.state }}. Raise a change on a new revision to edit it.", None,
             "bom.data?.state && bom.data.state !== 'Draft' && !bom.data.left_behind")
@@ -1586,6 +1795,7 @@ class _Page:
         head = self.box([
             self.block("Badge", {"label": "{{ document.data?.state }}", "size": "lg",
                                  "theme": _state_theme("document.data?.state")}),
+            self.sample_badge("document.data"),
             self.text("{{ document.data?.doc_type }} · version {{ document.data?.version }}",
                       "text-sm", MUTED),
         ], direction="row", alignItems="center", extra={"visibilityCondition": "document.data"})
@@ -1645,6 +1855,11 @@ class _Page:
         return (self.crumbs(("'Changes'", "'/changes'"), ("route.params.name", "route.path")),
                 [desk, submit])
 
+    def sample_badge(self, record):
+        """Tells the made-up records of the sample data from the company's own."""
+        return self.block("Badge", {"label": "Sample", "theme": "blue", "size": "lg"},
+                          visibilityCondition="%s?.is_sample" % record)
+
     def status_steps(self, state, loaded):
         """A badge for each step on the way to release: ticked when finished, filled when current.
 
@@ -1682,7 +1897,9 @@ class _Page:
         failed = self.load_error(
             "change", "Could not load this change. It may not exist, or you may not see it.")
         head = self.box([
-            fact("{{ change.data?.eco?.title }}", "change.data", "text-lg", INK),
+            self.box([fact("{{ change.data?.eco?.title }}", "change.data", "text-lg", INK),
+                      self.sample_badge("change.data?.eco")],
+                     direction="row", flexWrap="wrap", alignItems="center"),
             # The steps below show the state, but a rejected or cancelled change has none.
             fact("{{ change.data?.eco?.eco_type }}"
                  "{{ ['Rejected', 'Cancelled'].includes(change.data?.eco?.state) "
@@ -1712,13 +1929,65 @@ class _Page:
         approvals = self.listing(_table(
             "change", "Approvals", "change.data?.approvals",
             [("Approver", "16rem", [_cell("text", "{{ dataItem.user_name || dataItem.approver_role }}")]),
-             ("Decision", "7rem", [_cell(
+             ("Decision", "11rem", [_cell(
                  "badge", "{{ dataItem.decision }}",
                  "{{ dataItem.decision === 'Approved' ? 'green' : "
-                 "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}")]),
+                 "dataItem.decision === 'Rejected' ? 'red' : 'amber' }}"), PRACTICE_BADGE]),
              ("Comment", "16rem", [_cell("text", "{{ dataItem.comment }}")])],
             "Not submitted yet"))
         return [failed, head, steps, waiting, rejected, why, impact, items, approvals]
+
+    def first_change_body(self):
+        """Where the change is and whose turn it is. Each step is done on its own normal page."""
+        switch = _call("first_change.set_practice_mode", "{on: %s}", "Practice mode is %s", ("guide",))
+        may_switch = "guide.data?.can_set_up"
+        ask = _confirm("'Turn on practice mode?'",
+                       "'One person can then raise and approve a change, if every record in it is sample "
+                       "data. It gives no roles, and changes to your own parts still need a second person.'",
+                       "'Turn on'", switch % ("true", "on"))
+        data = "guide.data?.loaded"
+        now = "guide.data?.now"
+        settings = self.button("Open PLM Settings", "outline", "window.location.assign('/desk/plm-settings')",
+                               visibilityCondition=may_switch)
+        start = self.button("{{ %s?.open }}" % now, "solid", "window.location.assign(guide.data.now.page)")
+        steps = _table(
+            "guide", "Steps", "guide.data?.steps",
+            [("Step", "18rem", [_cell("strong", "{{ dataItem.number }}. {{ dataItem.title }}")]),
+             ("Status", "6rem", [_cell(
+                 "badge", "{{ dataItem.status }}", "{{ dataItem.status === 'Done' ? 'green' : "
+                 "dataItem.status === 'Now' ? 'blue' : 'gray' }}")]),
+             ("Role", "10rem", [_cell("text", "{{ dataItem.role }}")]),
+             ("Who can do it", "14rem", [
+                 _cell("text", "{{ dataItem.people }}", condition="dataItem.people"),
+                 _cell("text", "Nobody yet", condition="dataItem.missing")])],
+            "The steps show here once the sample data is loaded")
+        return [
+            self.load_error("guide", "Could not load the guide. Try again in a moment."),
+            self.alert("Practice mode is on. One person can do every step, on sample records only. "
+                       "Turn it off when you have finished.", "amber", "guide.data?.practice",
+                       [self.button("Turn off", "outline", switch % ("false", "off"),
+                                    visibilityCondition=may_switch)]),
+            self.alert("There is no sample data yet. A PLM Administrator or System Manager can load it in "
+                       "PLM Settings.", None, "guide.data && !guide.data.loaded", [settings]),
+            self.alert("Someone else must approve this change. It was started while practice mode was off. To do "
+                       "every step yourself, cancel the change and the new revision, then start again.",
+                       "amber", "guide.data?.needs_other"),
+            self.alert("Your turn: {{ %s?.title }}. {{ %s?.note || 'The button opens the page for this step. "
+                       "Come back here afterwards.' }}" % (now, now), "blue", now + "?.mine", [start]),
+            self.alert("Waiting for step {{ %s?.number }}: {{ %s?.title }}. {{ %s?.missing "
+                       "? 'Nobody else has this role yet: ' + %s.missing "
+                       ": 'It needs the role ' + %s?.role + ': ' + %s?.people }}" % ((now,) * 6),
+                       None, "%s && !%s.mine" % (now, now)),
+            self.alert("You have released your first change. ERPNext now has the new revision of "
+                       "{{ guide.data?.part }}. {{ guide.data?.item_note || '' }}", "green", "guide.data?.finished",
+                       [self.button("{{ guide.data?.open_item }}", "solid", "window.location.assign(guide.data.item)")]),
+            self.alert("Are you setting up PLM alone? Practice mode lets one person do every step, on sample "
+                       "records only. Turn it on before you create the revision.", None,
+                       "%s && %s && !guide.data.practice && %s?.key === %d" % (
+                           data, may_switch, now, first_change.REVISE),
+                       [self.button("Turn on practice mode", "outline", ask)]),
+            self.listing(steps),
+        ]
 
     def request_body(self):
         def fact(text, condition, size="text-sm", color=MUTED):
@@ -1889,10 +2158,11 @@ class _Page:
             [self.alert("Next step. {{ part.data?.next_step }}", "amber", "part.data?.next_step")],
             extra={"blockName": PHONE_COPY, "visibilityCondition": "part.data?.next_step"}))
         head = self.box([
-            self.box([state, fact("Rev {{ part.data?.part?.revision }} · "
-                                  "{{ [part.data?.part?.item_group, part.data?.part?.stock_uom]"
-                                  ".filter(Boolean).join(' · ') }}")],
-                     direction="row", alignItems="center"),
+            self.box([state, self.sample_badge("part.data?.part"),
+                      fact("Rev {{ part.data?.part?.revision }} · "
+                           "{{ [part.data?.part?.item_group, part.data?.part?.stock_uom]"
+                           ".filter(Boolean).join(' · ') }}")],
+                     direction="row", flexWrap="wrap", alignItems="center"),
             next_on_phones,
             fact("{{ part.data?.part?.description_text }}", "part.data?.part?.description_text",
                  size="text-base", color=INK, whiteSpace="pre-line"),
@@ -2216,6 +2486,8 @@ class _Page:
             button["componentProps"].update(size="sm", iconLeft="lucide-lock")
             return button
         styles = {"paddingLeft": argument} if argument else {}
+        if kind == "lines":
+            styles["whiteSpace"] = "pre-line"
         if kind == "strong":
             return self.text(value, "text-sm", INK, styles={"fontWeight": "500", **styles}, **extra)
         return self.text(value, "text-sm", MUTED, **({"styles": styles} if styles else {}), **extra)
@@ -2753,6 +3025,14 @@ def _change_record():
         {"change": ("engineer.get_change", {"eco": "{{ route.params.name }}"})}, [])
 
 
+def _first_change_record():
+    page = _Page()
+    crumbs = page.crumbs(("'Changes'", "'/changes'"), ("'First change'", "route.path"))
+    blocks = page.shell("plm-eco", "First change", page.first_change_body(), title=crumbs)
+    return _record("First change", "plm-first-change", "/first-change", blocks,
+                   {"guide": ("first_change.get_guide", None)}, [])
+
+
 def _changes_record():
     page = _Page()
     body = page.changes_by_date(
@@ -2820,8 +3100,11 @@ def _setup_record():
     return _record(
         "Setup", "plm-setup", "/setup", page.shell("admin", "Setup", page.setup_body(), actions, crumbs),
         {"setup": ("setup.get_setup", None),
-         "next": ("setup.get_next_part_number", {"series": "{{ series }}"})},
-        [(name, "String", "") for name in ("at", "chosen", "series", "saving")] + [("typed", "Boolean", "false")])
+         "next": ("setup.get_next_part_number", {"series": "{{ series }}"}),
+         "sources": ("setup.get_data_sources", None),
+         "invite": ("invites.get_invite_options", {"people": "{{ people }}"})},
+        [(name, "String", "") for name in ("at", "chosen", "series", "saving", "people", "full_name", "email",
+                                           "role")] + [("typed", "Boolean", "false")])
 
 
 def _manager_record(key, spec):
@@ -2922,7 +3205,7 @@ def _page_script(record):
     """The script of a page that asks in a dialog or searches; None for other pages."""
     asks = "dialog.confirm(" in _render(record)
     searches = [r["resource_name"] for r in record.get("resources", ())
-                if re.search(r"\{\{ (search|series) \}\}", r.get("params") or "")]
+                if re.search(r"\{\{ (search|series|people) \}\}", r.get("params") or "")]
     if not asks and not searches:
         return None
     lines = ["// Copyright (c) 2026, Hybrowlabs and contributors",
@@ -2987,7 +3270,7 @@ def files():
             _impact_record(), _work_orders_record(), _upcoming_record(),
             _bom_editor_record(), _document_record(), _edit_part_record(), _add_document_record(),
             _compare_record(), _changes_record(), _sync_log_record(), _documents_record(),
-            _notifications_record(), _setup_record()] + [
+            _notifications_record(), _setup_record(), _first_change_record()] + [
             _manager_record(key, spec) for key, spec in MANAGER_SCREENS.items()]:
         records["studio/%s/studio_page/%s/%s.json" % (APP, page["name"], page["name"])] = page
     written = {path: _stamped(path, record) for path, record in records.items()}

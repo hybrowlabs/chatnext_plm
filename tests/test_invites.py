@@ -72,8 +72,8 @@ class TestInvite(FrappeTest):
         super().setUp()
         f = self.frappe
         f.roles = ["System Manager"]
-        f.tables.update({"User": [], "Has Role": [], "PLM ECO Type Role": [
-            {"role": APPROVER, "parenttype": "PLM ECO Type"}]})
+        f.tables.update({"User": [], "Has Role": [], "PLM ECO Type": [{"name": "Design Change"}], "PLM ECO Type Role": [
+            {"role": APPROVER, "parent": "Design Change", "parenttype": "PLM ECO Type"}]})
         f.NameError = type("NameError", (Exception,), {})
         f.db.DataError = type("DataError", (Exception,), {})
         f.local = types.SimpleNamespace(message_log=["earlier"])
@@ -212,6 +212,18 @@ class TestInvite(FrappeTest):
             with self.subTest(people[:20]), self.assertRaises(self.frappe.ValidationError):
                 self.api.invite_people(people)
         self.assertEqual([r["status"] for r in self.api.invite_people('["text"]')["results"]], ["failed"])
+
+    def test_the_sample_change_type_asks_for_nobody(self):
+        def kinds():
+            return [w["kind"] for w in self.api.get_invite_options()["warnings"]]
+
+        with_own_type = kinds()
+        self.frappe.tables["PLM ECO Type"].append({"name": "Sample Change", "is_sample": 1})
+        self.frappe.tables["PLM ECO Type Role"].append(
+            {"role": "PLM Quality Manager", "parent": "Sample Change", "parenttype": "PLM ECO Type"})
+        self.assertEqual(kinds(), with_own_type)
+        del self.frappe.tables["PLM ECO Type"][0]
+        self.assertIn(team.NO_CHANGE_TYPE, kinds())
 
     def test_the_warnings_follow_what_was_typed_and_then_what_was_saved(self):
         def kinds(answer):

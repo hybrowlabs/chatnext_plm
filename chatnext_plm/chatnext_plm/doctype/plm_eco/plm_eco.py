@@ -11,9 +11,10 @@ from frappe.utils import getdate, now_datetime
 
 from chatnext_plm import extensions
 from chatnext_plm.api.guard import readable_refusals
-from chatnext_plm.chatnext_plm import bom_data, impact, notifications
+from chatnext_plm.chatnext_plm import bom_data, impact, notifications, practice
 from chatnext_plm.logic import eco_logic, eco_release
 from chatnext_plm.logic import impact as impact_logic
+from chatnext_plm.api.guard import require_names
 
 
 AUTO_RELEASE = "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.auto_release"
@@ -63,6 +64,7 @@ class PLMECO(Document):
 				frappe.throw(_("Approvals can only be recorded through a decision"))
 			for row, saved in zip(self.approvals, before.approvals):
 				row.decided_on = saved.decided_on
+				row.practice = saved.get("practice")
 		if before.state != eco_logic.DRAFT and eco_logic.content_key(self.as_dict()) != eco_logic.content_key(before.as_dict()):
 			frappe.throw(_("The type, reason, requester, change request, class, effectivity and affected items can only be changed while the ECO is a Draft"))
 		if before.state != eco_logic.DRAFT and _date(before.get("effective_date")) != _date(self.get("effective_date")):
@@ -75,11 +77,16 @@ class PLMECO(Document):
 		source = self.get("source_ecr")
 		if not source or self.state == eco_logic.CANCELLED or (before and before.get("source_ecr") == source):
 			return
-		# The row lock makes a second ECO for the same request wait for this one.
-		if frappe.db.get_value("PLM ECR", source, "state", for_update=True) != "Approved":
+		# The row lock makes a second ECO for the same request wait for this one. Only the locked
+		# row is up to date after the wait: other reads still show the start of the transaction.
+		request = frappe.db.get_value("PLM ECR", source, ["state", "linked_eco"], as_dict=True, for_update=True)
+		if not request or request.state != "Approved":
 			frappe.throw(_("Change request {0} is not Approved").format(source))
 		other = frappe.db.get_value("PLM ECO", {
 			"source_ecr": source, "name": ["!=", self.name or ""], "state": ["!=", eco_logic.CANCELLED]})
+		linked = request.linked_eco
+		if linked and linked != self.name and frappe.db.get_value("PLM ECO", linked, "state") != eco_logic.CANCELLED:
+			other = linked
 		if other:
 			frappe.throw(_("Change request {0} is already answered by {1}").format(source, other))
 
@@ -197,7 +204,7 @@ class PLMECO(Document):
 		missing = eco_logic.roles_without_decider(
 			roles,
 			notifications.users_by_role([*roles, *eco_logic.DECIDER_ROLES]),
-			[self.get("owner"), self.get("requested_by")],
+			[] if practice.allows(self.name) else [self.get("owner"), self.get("requested_by")],
 		)
 		if missing:
 			frappe.msgprint(
@@ -208,8 +215,7 @@ class PLMECO(Document):
 			)
 
 	def _record_decision(self, requested):
-		if eco_logic.is_own_eco(frappe.session.user, self.get("owner"), self.get("requested_by")):
-			frappe.throw(_("You cannot approve or reject your own ECO"))
+		is_practice = practice.check_decision(self)
 		rows = [r.as_dict() for r in self.approvals]
 		comment = (frappe.flags.get("plm_eco_comment") or "").strip()
 		if requested == "Rejected" and not comment:
@@ -226,6 +232,7 @@ class PLMECO(Document):
 				row.user = frappe.session.user
 				row.comment = comment
 				row.decided_on = now_datetime()
+				row.practice = int(is_practice)
 		self.state = new_state
 
 	def _check_release(self):
@@ -241,12 +248,16 @@ class PLMECO(Document):
 		)
 		if problems:
 			frappe.throw("<br>".join(problems), title=_("Cannot release"))
+		if any(r.get("practice") for r in self.approvals) and not practice.allows(self.name):
+			frappe.throw(_("This change was approved in practice mode. It can only be released while practice mode "
+				"is on and every record in it is sample data. Cancel it and raise a new change."),
+				title=_("Cannot release"))
 		_rows, plan = self._release_plan()
 		if plan["errors"]:
 			frappe.throw("<br>".join(plan["errors"]), title=_("Cannot release"))
 		self.released_on = now_datetime()
 		# Read before anything is written: afterwards the plan is empty and old states are gone.
-		self.release_changes = json.dumps(eco_release.planned_changes(plan, frappe.db.get_value))
+		self.release_changes = json.dumps(eco_release.planned_changes(plan, _locked_value))
 
 	def on_trash(self):
 		if self.state != eco_logic.DRAFT:
@@ -266,7 +277,8 @@ class PLMECO(Document):
 		if frappe.db.get_value("PLM ECO Type", self.eco_type, "auto_release"):
 			frappe.enqueue(AUTO_RELEASE, name=self.name, enqueue_after_commit=True)
 
-	def _release_plan(self):
+	def _release_plan(self, lock=True):
+		"""What a release changes. A preview passes ``lock=False``: it must not hold up others."""
 		rows = [r.as_dict() for r in self.affected_items]
 		names = {r.get("item_revision_to") for r in rows} | {r.get("item_revision_from") for r in rows}
 		names.discard(None)
@@ -291,6 +303,13 @@ class PLMECO(Document):
 			for b in frappe.get_all(
 				"PLM BOM", filters={"name": ["in", list(bom_names)]}, fields=["name", "state", "bom_type", "plant"])
 		}
+		if lock:
+			# The release writes these states directly, so a change saved since the reads above
+			# must be seen, and none may follow. Only a locked read is current. Sorted, so that
+			# two releases wait for each other instead of blocking each other.
+			for doctype, records in (("PLM Item Revision", revisions), ("PLM BOM", boms)):
+				for name in sorted(records):
+					records[name]["state"] = _locked_value(doctype, name, "state")
 		return rows, eco_release.plan_release(self.name, rows, revisions, boms)
 
 	def _release_affected_items(self):
@@ -349,6 +368,10 @@ class PLMECO(Document):
 					extensions.state_written("PLM BOM", row.bom_from, "Released", "Obsolete")
 
 
+def _locked_value(doctype, name, field):
+	return frappe.db.get_value(doctype, name, field, for_update=True)
+
+
 def _date(value):
 	return getdate(value) if value else None
 
@@ -368,6 +391,8 @@ def auto_release(name):
 		doc.save()
 	except Exception as e:
 		frappe.db.rollback()  # gate: ok - background job: undo the failed release before recording why
+		if frappe.db.get_value("PLM ECO", name, "state") != eco_logic.APPROVED:
+			return  # someone released or cancelled it while this job ran
 		doc.add_comment("Comment", _(FAILED_COMMENT + ": {0}").format(e))
 		frappe.log_error(title="ECO auto release failed")
 		from chatnext_plm.chatnext_plm.notifications import tell_release_failed
@@ -378,25 +403,30 @@ def auto_release(name):
 def release_due_ecos():
 	"""Daily scheduler job: release what waited for its effective date. Not whitelisted.
 
-	One job each, so a rollback cannot undo another release. A release that failed is
-	left to a PLM Manager.
+	One job each, so a rollback cannot undo another release. The PLM Managers are told each
+	day of the rest: what they release by hand, and what failed to release by itself.
 	"""
 	types = frappe.get_all("PLM ECO Type", filters={"auto_release": 1}, pluck="name")
 	today = getdate()
+	by_hand = []
 	for eco in frappe.get_all(
-			"PLM ECO", filters={"state": eco_logic.APPROVED, "eco_type": ["in", types or [""]],
-								"effective_date": ["is", "set"]},
-			fields=["name", "effective_date"]):
+			"PLM ECO", filters={"state": eco_logic.APPROVED, "effective_date": ["is", "set"]},
+			fields=["name", "title", "eco_type", "effective_date"], order_by="effective_date, name"):
 		if getdate(eco.effective_date) > today:
 			continue
-		if not frappe.db.exists("Comment", {"reference_doctype": "PLM ECO", "reference_name": eco.name,
-											"content": ["like", FAILED_COMMENT + "%"]}):
+		if eco.eco_type in types and not frappe.db.exists("Comment", {
+				"reference_doctype": "PLM ECO", "reference_name": eco.name,
+				"content": ["like", FAILED_COMMENT + "%"]}):
 			frappe.enqueue(AUTO_RELEASE, name=eco.name)
+		else:
+			by_hand.append(eco)
+	notifications.remind_due_releases(by_hand)
 
 
 @frappe.whitelist(methods=["POST"])
 def decide(name, decision, comment=None):
 	"""Approve or reject an ECO in approval as the current user (role-checked)."""
+	require_names(name)
 	if decision not in ("Approved", "Rejected"):
 		frappe.throw(_("Decision must be Approved or Rejected"))
 	doc = frappe.get_doc("PLM ECO", name)
@@ -410,8 +440,29 @@ def decide(name, decision, comment=None):
 
 
 @frappe.whitelist(methods=["POST"])
+def finish_task(name, task):
+	"""Set an open task of a change order to Done: for its holder, or a manager on their behalf.
+
+	The workflow locks the form for most people after Draft, and a holder may only have read access.
+	"""
+	require_names(name, task)
+	doc = frappe.get_doc("PLM ECO", name)
+	doc.check_permission("read")
+	row = next((t for t in doc.get("tasks") or [] if t.name == task and t.status == "Open"), None)
+	if not row:
+		frappe.throw(_("{0} has no such open task").format(name))
+	if row.assigned_to != frappe.session.user and not MANAGER_ROLES.intersection(frappe.get_roles()):
+		frappe.throw(_("Only the person who has this task, or a PLM Manager, can set it to Done"), frappe.PermissionError)
+	row.status = "Done"
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return row.status
+
+
+@frappe.whitelist(methods=["POST"])
 def release(name):
 	"""Release an Approved ECO."""
+	require_names(name)
 	doc = frappe.get_doc("PLM ECO", name)
 	doc.check_permission("write")
 	if "PLM Manager" not in frappe.get_roles() and "System Manager" not in frappe.get_roles():

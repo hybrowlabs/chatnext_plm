@@ -114,6 +114,8 @@ if [ "${BROWSER_CHECKS:-}" = 1 ]; then
     site execute chatnext_plm.bench_flows.released
     NOTE=
 fi
+# Last: the steps above use the sample records.
+site execute chatnext_plm.bench_check.sample_data
 [ -z "$HEAD_REF" ] || NOTE="$NOTE (upgraded from $UPGRADE_FROM)"
 site uninstall-app chatnext_plm --yes --no-backup
 left=$(site execute frappe.db.count --args "['Custom Field', {'fieldname': ['like', 'plm_%']}]")

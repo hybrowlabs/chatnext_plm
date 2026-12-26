@@ -132,7 +132,7 @@ class TestStudioApp(unittest.TestCase):
                                       "plm-shares", "plm-decided",
                                       "plm-impact", "plm-work-orders", "plm-upcoming", "plm-review",
                                       "plm-new-change", "plm-change", "plm-changes", "plm-sync-log", "plm-setup", "plm-documents",
-                                      "plm-notifications",
+                                      "plm-notifications", "plm-first-change",
                                       "plm-parts", "plm-new-part", "plm-compare",
                                       "plm-bom-editor", "plm-document-check-in",
                                       "plm-edit-part", "plm-add-document",
@@ -198,11 +198,13 @@ class TestStudioApp(unittest.TestCase):
                 if not sources([block]):
                     continue
                 source = sources([block])[0].strip("{}( ").split(".")[0]
-                if source == "dataItem":  # nested in a card; the outer list has the states
+                if source in ("dataItem", "JSON"):  # nested in a card, or kept on the page itself
                     continue
                 self.assertIn("%s.error" % source, conditions, page["page_name"])
                 if (page["page_name"], source) == ("plm-sync", "sync"):
                     continue  # #563: the failures are hidden while there are none
+                if (page["page_name"], source) == ("plm-admin-home", "setup"):
+                    continue  # the checklist goes away when everything on it is done
                 self.assertIn("%s.fetched" % source, conditions, page["page_name"])
 
     def test_every_table_shows_the_records_name_first(self):
@@ -273,7 +275,7 @@ class TestStudioApp(unittest.TestCase):
         searches = set()
         for path, page in pages().items():
             for resource in page["resources"]:
-                searched = re.search(r"{{ (search|series) }}", resource.get("params") or "") is not None
+                searched = re.search(r"{{ (search|series|people) }}", resource.get("params") or "") is not None
                 name = resource["resource_name"]
                 self.assertEqual(searched, "%s.abort()" % name in page_script(path), (path, name))
                 if searched:
@@ -281,7 +283,7 @@ class TestStudioApp(unittest.TestCase):
         self.assertEqual(searches, {
             "viewer.search_parts", "engineer.search_parts", "engineer.search_components",
             "doccontrol.search_released_parts", "doccontrol.search_draft_parts",
-            "setup.get_next_part_number"})
+            "setup.get_next_part_number", "invites.get_invite_options"})
 
     def test_every_side_bar_icon_is_where_tailwind_reads(self):
         sources = ""
