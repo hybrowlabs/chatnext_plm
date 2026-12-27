@@ -4,6 +4,7 @@
 """The Script Reports, run against tests/fake_frappe.py."""
 
 import unittest
+from datetime import timedelta
 
 from tests.fake_frappe import NOW, FrappeTest
 
@@ -104,6 +105,14 @@ class TestReports(FrappeTest):
             {"name": "E2", "state": "Released", "modified": NOW}]
         _, data = self.report("plm_open_ecos").execute()
         self.assertEqual([r["eco"] for r in data], ["E1"])
+
+    def test_open_ecos_in_approval_wait_since_the_submission(self):
+        """A decision saves the change, so the column must not promise the days since an update."""
+        self.frappe.tables["PLM ECO"] = [
+            {"name": "E1", "state": "In Approval", "submitted_on": NOW - timedelta(days=9), "modified": NOW}]
+        columns, data = self.report("plm_open_ecos").execute()
+        self.assertEqual([r["age_days"] for r in data], [9])
+        self.assertEqual([c["label"] for c in columns if c["fieldname"] == "age_days"], ["Days Waiting"])
 
     def test_eco_history_filters_by_state(self):
         self.frappe.tables["PLM ECO"] = [{"name": "E1", "state": "Released"},
