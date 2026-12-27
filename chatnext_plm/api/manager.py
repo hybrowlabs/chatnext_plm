@@ -16,7 +16,7 @@ from chatnext_plm.api.guard import (
     today_date,
     whole_number,
 )
-from chatnext_plm.chatnext_plm import notifications
+from chatnext_plm.chatnext_plm import bom_data, notifications
 from chatnext_plm.logic import eco_logic, eco_release, persona
 
 ROLES = ("PLM Manager",)
@@ -180,15 +180,17 @@ def get_today():
     }
 
 
-def _unreleased_components(plan):
-    """BOMs the release would refuse because a component is not Released by then."""
+def _refused_components(plan):
+    """BOMs the release would refuse: a component is not Released by then, or ERPNext does not take the Item."""
     problems = []
     for bom, state in plan["boms"].items():
         if state != "Released":
             continue
-        for line in frappe.get_all(
-                "PLM BOM Line", filters={"parent": bom, "parenttype": "PLM BOM"},
-                fields=["component_type", "component"]):
+        lines = frappe.get_all("PLM BOM Line", filters={"parent": bom, "parenttype": "PLM BOM"},
+                               fields=["component_type", "component"])
+        problems += [_("{0}: ERPNext does not accept Item {1} on a BOM ({2})").format(bom, code, why)
+                     for code, why in sorted(bom_data.refused_items(lines).items())]
+        for line in lines:
             if line.get("component_type") != "PLM Item Revision":
                 continue
             component = line["component"]
@@ -226,7 +228,7 @@ def get_release_preview(eco):
                    "ok": not eco_logic.stock_undecided(items)})
     blockers = eco_logic.release_blockers(
         doc.state, approvals, items, requires_impact=needs_impact, impact_summary=doc.impact_summary)
-    blockers += plan["errors"] + _unreleased_components(plan)
+    blockers += plan["errors"] + _refused_components(plan)
     due = str(doc.get("effective_date") or "")
     return {"eco": doc.name, "title": doc.title, "state": doc.state, "changes": changes,
             "checks": checks, "can_ask_planners": _needs_planners(doc) and not asked, "blockers": blockers, "can_release": not blockers,
@@ -308,18 +310,21 @@ def _by_name(users, names):
 
 @frappe.whitelist()
 def get_pending_approvals():
-    """The open approvals of changes that have waited too long, each with who could take it."""
+    """The approvals that were asked too long ago, each with who could take it."""
     require_roles(*ROLES)
-    stuck = {e["name"]: e for e in persona.aging(_open_ecos(), now(), AGING_DAYS)
-             if e["state"] == "In Approval"}
+    ecos = [e for e in _open_ecos() if e["state"] == eco_logic.IN_APPROVAL]
+    approvals = {e["name"]: [] for e in ecos}
+    for row in frappe.get_all(
+            "PLM ECO Approval",
+            filters={"parent": ["in", list(approvals) or [""]], "parenttype": "PLM ECO"},
+            fields=["name", "parent", "approver_role", "user", "decision", "stage", "decided_on"]):
+        approvals[row["parent"]].append(row)
+    asked = [dict(e, asked_on=eco_logic.asked_on(e, approvals[e["name"]])) for e in ecos]
+    stuck = {e["name"]: e for e in persona.aging(asked, now(), AGING_DAYS, since_field="asked_on")}
     authors = {e["name"]: e for e in frappe.get_all(
         "PLM ECO", filters={"name": ["in", list(stuck) or [""]]},
         fields=["name", "owner", "requested_by"])}
-    pending = [row for row in frappe.get_all(
-        "PLM ECO Approval",
-        filters={"parent": ["in", list(stuck) or [""]], "parenttype": "PLM ECO"},
-        fields=["name", "parent", "approver_role", "user", "decision"])
-        if (row.get("decision") or eco_logic.PENDING) == eco_logic.PENDING]
+    pending = [row for name in stuck for row in eco_logic.current_rows(approvals[name])]
     holders = notifications.users_by_role(
         [*(r["approver_role"] for r in pending), *eco_logic.DECIDER_ROLES])
     names = _names([*(r.get("user") for r in pending), *(u for users in holders.values() for u in users)])
