@@ -438,6 +438,23 @@ class TestFileReady(NotificationCase):
             with self.subTest(before=before, after=after):
                 self.assertEqual(self.save(before, after), [])
 
+    def test_the_creator_hears_that_somebody_else_released_or_retired_the_document(self):
+        def move(before, after, owner=SECOND):
+            self.api.on_document_update(record("PLM Document", after, before, name="D-1", owner=owner))
+            self.messages = list(self.mail)
+            return self.told()
+        self.assertEqual(move("Draft", "Released"), [[SECOND]])
+        self.assertEqual(self.messages[0]["subject"], "D-1 has been released by %s" % ME)
+        self.assertEqual(self.messages[0]["reference_name"], "D-1")
+        for before in ("Draft", "Released"):
+            self.assertEqual(move(before, "Obsolete"), [[SECOND]])
+            self.assertEqual(self.messages[0]["subject"], "D-1 was made obsolete by %s" % ME)
+        for before, after, owner in (("Draft", "Released", ME), ("Draft", "Released", GONE),
+                                     ("Draft", "Released", "Administrator"), ("Released", "Released", SECOND),
+                                     ("Draft", "Draft", SECOND), (None, "Draft", SECOND)):
+            with self.subTest(before=before, after=after, owner=owner):
+                self.assertEqual(move(before, after, owner), [])
+
     def test_no_mail_about_a_replaced_revision_or_another_part(self):
         for revision in ("Q-A", "R-A"):
             self.share((SECOND, revision))
