@@ -4,6 +4,7 @@
 """Load PLM BOM structures from the database for the framework-free logic."""
 
 import frappe
+from frappe import _
 
 from chatnext_plm import extensions
 from chatnext_plm import permissions_matrix as pm
@@ -30,6 +31,16 @@ def structure_below(roots, states, extra=None, every_type=False):
 		level = {l["component"] for revision in level for l in structure.get(revision, ())
 			if l["component"] and not bom_logic.is_item(l)} - seen
 	return structure
+
+
+def refused_items(lines):
+	"""{Item code: why} for the ERPNext Items on these lines that ERPNext takes on no BOM."""
+	codes = sorted({l.get("component") for l in lines if bom_logic.is_item(l) and l.get("component")})
+	found = {}
+	for field, reason in (("is_fixed_asset", _("a fixed asset")), ("disabled", _("disabled"))):
+		for code in frappe.get_all("Item", filters={"name": ["in", codes], field: 1}, pluck="name") if codes else []:
+			found[code] = reason
+	return found
 
 
 def _own_lines(revisions, states, every_type):
@@ -142,6 +153,16 @@ def retire_replaced_boms(item_revision):
 		if states[b.item_revision] == "Obsolete" and bom_types.key(b) in current:
 			frappe.db.set_value("PLM BOM", b.name, "state", "Obsolete")
 			extensions.state_written("PLM BOM", b.name, "Released", "Obsolete")
+
+
+def cancel_open_boms(item_revision):
+	"""Cancel the unreleased BOMs of a Cancelled revision: they can never be released, and would
+	still be listed where their components are used.
+	"""
+	for bom in frappe.get_all("PLM BOM", fields=["name", "state"],
+			filters={"item_revision": item_revision, "state": ["in", ["Draft", "In Review"]]}):
+		frappe.db.set_value("PLM BOM", bom.name, "state", "Cancelled")
+		extensions.state_written("PLM BOM", bom.name, bom.state, "Cancelled")
 
 
 def lines_of(bom_name):

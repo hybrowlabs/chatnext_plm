@@ -419,7 +419,7 @@ def search_components(text="", item_revision=None):
     if frappe.has_permission("Item", "read"):
         like = ["like", "%" + text + "%"]
         items = frappe.get_list(
-            "Item", filters={"disabled": 0}, or_filters={"name": like, "item_name": like} if text else None,
+            "Item", filters={"disabled": 0, "is_fixed_asset": 0}, or_filters={"name": like, "item_name": like} if text else None,
             fields=["name", "item_name", "stock_uom"], limit=20)
         out += [{"name": i["name"], "title": i.get("item_name"), "state": None,
                  "stock_uom": i.get("stock_uom"), "component_type": "Item"} for i in items]
@@ -458,7 +458,8 @@ def get_document(name):
     draft = doc.state == "Draft"
     return {
         "name": doc.name, "title": doc.title, "doc_type": doc.doc_type, "state": doc.state,
-        "version": doc.version, "checked_out_by": doc.checked_out_by, "is_sample": doc.get("is_sample"),
+        "version": doc.version, "checked_out_by": doc.checked_out_by, "held_by": _full_name(doc.checked_out_by),
+        "is_sample": doc.get("is_sample"),
         "can_check_out": draft and not doc.checked_out_by,
         "can_check_in": draft and doc.checked_out_by == session_user(),
         "versions": _version_rows(doc)}

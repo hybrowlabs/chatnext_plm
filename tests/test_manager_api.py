@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """The reads behind the PLM Manager screens."""
+import datetime
 import unittest
 
 from tests.fake_frappe import NOW
@@ -145,6 +146,20 @@ class TestManagerApi(ECOControllerCase):
                          [("E1", "E1-r", "Kiran")])
         self.assertEqual(rows[0]["approvers"],
                          [{"eco": "E1", "row": "E1-r", "user": "meera", "full_name": "Meera"}])
+
+    def test_an_approval_waits_from_the_day_its_stage_was_asked(self):
+        old = NOW - datetime.timedelta(days=30)
+        self.frappe.tables["PLM ECO"] = [
+            {"name": name, "title": name, "state": "In Approval", "submitted_on": old, "modified": old,
+             "owner": "asha", "requested_by": "asha"} for name in ("E1", "E2", "E3")]
+        self.frappe.tables["PLM ECO Approval"] = [
+            {"name": "%s-%d" % (eco, stage), "parent": eco, "parenttype": "PLM ECO", "stage": stage,
+             "approver_role": "Design Lead", "decision": "Pending" if days is None else "Approved",
+             "decided_on": None if days is None else NOW - datetime.timedelta(days=days)}
+            for eco, stage, days in (("E1", 1, None), ("E1", 2, None), ("E2", 1, 1), ("E2", 2, None),
+                                     ("E3", 1, 8), ("E3", 2, None))]
+        self.assertEqual([(r["row"], r["days_waiting"]) for r in self.api.get_pending_approvals()],
+                         [("E1-1", 30), ("E3-2", 8)])
 
     def test_approvers_must_hold_the_role_be_able_to_decide_and_not_be_the_author(self):
         self.frappe.tables["Has Role"] = [

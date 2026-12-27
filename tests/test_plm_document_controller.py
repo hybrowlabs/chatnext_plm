@@ -175,6 +175,21 @@ class TestPLMDocumentController(unittest.TestCase):
             with self.assertRaisesRegex(_Throw, "can be deleted", msg=kept):
                 self._doc(mod, **kept).on_trash()
 
+    def test_a_draft_that_cannot_be_deleted_can_be_made_obsolete(self):
+        mod = _install_stub(["PLM Document Controller"], "dc@example.com")
+        doc = self._doc(mod, versions=[_Row(version=1)])
+        with self.assertRaisesRegex(_Throw, "make it Obsolete"):
+            doc.on_trash()
+        doc.make_obsolete()
+        self.assertEqual((doc.state, doc.saved), ("Obsolete", 1))
+
+    def test_a_draft_that_somebody_works_on_is_not_made_obsolete(self):
+        mod = _install_stub(["PLM Manager"], "mgr@example.com")
+        doc = self._doc(mod, checked_out_by="eng@example.com", versions=[_Row(version=1)])
+        with self.assertRaisesRegex(_Throw, "cancel its check-out"):
+            doc.make_obsolete()
+        self.assertEqual((doc.state, doc.saved), ("Draft", 0))
+
     def test_an_engineer_cannot_make_a_document_obsolete(self):
         mod = _install_stub(["PLM Engineer"], "eng@example.com")
         doc = self._doc(mod, state="Released", versions=[_Row(version=1)])

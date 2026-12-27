@@ -25,6 +25,17 @@ class TestEffectiveDate(ECOControllerCase):
         for role in ("PLM Manager", "PLM Administrator", "System Manager"):
             self.change("Approved", "2027-03-01", "2027-01-05", role)
 
+    def test_nobody_moves_it_after_release_or_cancellation(self):
+        for state in ("Released", "Cancelled"):
+            for role in ("PLM Manager", "PLM Administrator", "System Manager"):
+                with self.subTest(state, role=role), self.assertRaisesRegex(
+                        self.frappe.ValidationError, "Released or Cancelled"):
+                    self.change(state, "2027-03-01", "2027-01-05", role)
+            self.change(state, "2027-03-01", "2027-03-01", "PLM Manager")
+
+    def test_a_rejected_change_can_come_back_so_a_manager_can_move_it(self):
+        self.change("Rejected", "2027-03-01", "2027-01-05", "PLM Manager")
+
     def test_it_is_open_while_the_eco_is_a_draft(self):
         self.change("Draft", "2027-03-01", None, "PLM Engineer")
 

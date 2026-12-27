@@ -4,9 +4,12 @@
 import sys
 import types
 import unittest
+from pathlib import Path
 
 from tests.fake_frappe import FrappeTest, Row
 from tests.test_bom_controller import _Document
+
+APP = Path(__file__).resolve().parent.parent / "chatnext_plm"
 
 
 class TestReplacedBoms(FrappeTest):
@@ -76,6 +79,33 @@ class TestReplacedBoms(FrappeTest):
         self.frappe.get_all = lambda *a, **k: []
         revision._on_release()
         self.assertEqual(calls, ["P-B"])
+
+    def test_cancelling_a_revision_cancels_its_open_boms(self):
+        cls = self.load("chatnext_plm.doctype.plm_item_revision.plm_item_revision").PLMItemRevision
+        told = []
+        self.load("extensions").state_written = lambda *args: told.append(args)
+        for before, bom, after in (("Draft", "Draft", "Cancelled"), ("In Review", "In Review", "Cancelled"),
+                                   ("Draft", "Released", "Released"), ("Cancelled", "Draft", "Draft")):
+            told.clear()
+            self.boms((("B", bom),))
+            revision = cls(name="P-B", part_number="P", doctype="PLM Item Revision", state="Cancelled")
+            revision.get_doc_before_save = lambda before=before: Row(state=before)
+            revision.on_update()
+            self.assertEqual(self.states(), {"BOM-P-B": after, "BOM-Q-A": "Released"}, (before, bom))
+            self.assertEqual(told, [("PLM BOM", "BOM-P-B", bom, after)] if bom != after else [])
+
+    def test_a_cancelled_assembly_is_no_longer_where_its_part_is_used(self):
+        data = self.load("chatnext_plm.bom_data")
+        self.parts((("A", "Released"), ("B", "Cancelled")))
+        self.boms((("B", "Draft"),))
+        self.frappe.tables["PLM BOM Line"] = [{"parent": "BOM-P-B", "parenttype": "PLM BOM",
+            "component": "Q-A", "component_type": "PLM Item Revision"}]
+        self.assertIn("P-B", data.structure_above("Q-A", data.ACTIVE_STATES))
+        self.load("patches.cancel_boms_of_cancelled_parts").execute()
+        self.assertEqual(data.structure_above("Q-A", data.ACTIVE_STATES), {})
+        self.assertEqual(self.states(), {"BOM-P-B": "Cancelled", "BOM-Q-A": "Released"})
+        self.assertIn("chatnext_plm.patches.cancel_boms_of_cancelled_parts",
+                      (APP / "patches.txt").read_text().split("[post_model_sync]")[1])
 
 
 if __name__ == "__main__":

@@ -51,7 +51,7 @@ Like the other fields, these are fixed once a revision is Released. The one exce
 
 A tree (`parent_plm_part_class`), named by `class_name`. `attributes` is a child table `PLM Part Class Attribute`: attribute_name, attribute_type (Data, Int, Float, Check, Select), options (one per line, for Select), uom, reqd. A class inherits the attributes of its parents; a row with the same name replaces the inherited one. PLM Manager and Administrator edit classes; other internal roles read them.
 
-Rules: unique (part_number, revision); only one *Released* revision per part number (previous becomes Obsolete on release).
+Rules: unique (part_number, revision); only one *Released* revision per part number (previous becomes Obsolete on release). Cancelling a revision also cancels its Draft and In Review BOMs.
 
 ## PLM Document
 
@@ -65,7 +65,7 @@ Rules: unique (part_number, revision); only one *Released* revision per part num
 | doc_type | Select | Drawing, CAD Model, Specification, Procedure, Other. |
 | version | Int | Auto-incremented on check-in. |
 | file | Attach | Current file; prior versions kept in `versions`. |
-| state | Select | Draft / Released / Obsolete. |
+| state | Select | Draft / Released / Obsolete. A draft that nobody has checked out can go straight to Obsolete. |
 | checked_out_by | → User | Empty if not checked out. |
 | versions | Table → PLM Document Version | version, file, sha256, file_size_bytes, checked_in_by, checked_in_on, comment, cad_summary (JSON read from a CAD file at check-in) (all read-only). The server computes sha256 and size from the stored file at check-in; a link to another site has neither. |
 
@@ -95,7 +95,7 @@ Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with com
 
 `logic/effectivity.py` answers which lines apply on a date, serial number, lot number or set of configuration values. A condition compares names and values with `and`, `or` and `not`; it cannot call anything. Explode, comparison and ERPNext sync do not filter by effectivity yet. Fields can be edited while the BOM is Draft only.
 
-Rules: no cycles in the structure; a component must be Released before its parent BOM can be released. Only a line whose component is a PLM Item Revision leads to another BOM; an ERPNext Item ends there, even if a revision has the same name. Where one BOM has both, a comparison lists the Item as `1000-A (Item)`.
+Rules: no cycles in the structure; a component must be Released before its parent BOM can be released, and an ERPNext Item on a line must not be disabled or a fixed asset, which ERPNext refuses on a BOM. Only a line whose component is a PLM Item Revision leads to another BOM; an ERPNext Item ends there, even if a revision has the same name. Where one BOM has both, a comparison lists the Item as `1000-A (Item)`.
 
 ## PLM ECR
 
