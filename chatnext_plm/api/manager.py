@@ -15,7 +15,7 @@ from chatnext_plm.api.guard import (
     today_date,
     whole_number,
 )
-from chatnext_plm.chatnext_plm import notifications
+from chatnext_plm.chatnext_plm import bom_data, notifications
 from chatnext_plm.logic import eco_logic, eco_release, persona
 
 ROLES = ("PLM Manager",)
@@ -177,15 +177,17 @@ def get_today():
     }
 
 
-def _unreleased_components(plan):
-    """BOMs the release would refuse because a component is not Released by then."""
+def _refused_components(plan):
+    """BOMs the release would refuse: a component is not Released by then, or ERPNext does not take the Item."""
     problems = []
     for bom, state in plan["boms"].items():
         if state != "Released":
             continue
-        for line in frappe.get_all(
-                "PLM BOM Line", filters={"parent": bom, "parenttype": "PLM BOM"},
-                fields=["component_type", "component"]):
+        lines = frappe.get_all("PLM BOM Line", filters={"parent": bom, "parenttype": "PLM BOM"},
+                               fields=["component_type", "component"])
+        problems += [_("{0}: ERPNext does not accept Item {1} on a BOM ({2})").format(bom, code, why)
+                     for code, why in sorted(bom_data.refused_items(lines).items())]
+        for line in lines:
             if line.get("component_type") != "PLM Item Revision":
                 continue
             component = line["component"]
@@ -222,7 +224,7 @@ def get_release_preview(eco):
                    "ok": not eco_logic.stock_undecided(items)})
     blockers = eco_logic.release_blockers(
         doc.state, approvals, items, requires_impact=needs_impact, impact_summary=doc.impact_summary)
-    blockers += plan["errors"] + _unreleased_components(plan)
+    blockers += plan["errors"] + _refused_components(plan)
     due = str(doc.get("effective_date") or "")
     return {"eco": doc.name, "title": doc.title, "state": doc.state, "changes": changes,
             "checks": checks, "can_ask_planners": _needs_planners(doc) and not asked, "blockers": blockers, "can_release": not blockers,

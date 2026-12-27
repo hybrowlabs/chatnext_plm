@@ -141,8 +141,9 @@ class TestEngineer(FrappeTest):
 
     def test_items_are_offered_only_when_they_can_be_used_and_read(self):
         self.frappe.tables["Item"] = [
-            {"name": "BOLT", "item_name": "Bolt", "disabled": 0}, {"name": "NUT", "item_name": "Nut", "disabled": 0},
-            {"name": "OLD-BOLT", "item_name": "Bolt", "disabled": 1}]
+            {"name": name, "item_name": title, "disabled": disabled, "is_fixed_asset": asset}
+            for name, title, disabled, asset in (("BOLT", "Bolt", 0, 0), ("NUT", "Nut", 0, 0),
+                                                 ("OLD-BOLT", "Bolt", 1, 0), ("BOLT-PRESS", "Bolt press", 0, 1))]
 
         def items(*args):
             return [r["name"] for r in self.api.search_components(*args) if r["component_type"] == "Item"]
@@ -264,7 +265,10 @@ class TestManager(FrappeTest):
             dict(line, parent="B1", component="BOLT", component_type="Item"),
             dict(line, parent="B0", component="LATE-A")]  # B0 is retired by the same change
         plan = {"boms": {"B1": "Released", "B0": "Obsolete"}, "revisions": {"NEW-A": "Released"}}
-        self.assertEqual(self.api._unreleased_components(plan), ["B1: component LATE-A is not Released"])
+        self.assertEqual(self.api._refused_components(plan), ["B1: component LATE-A is not Released"])
+        self.frappe.tables["Item"] = [{"name": "BOLT", "disabled": 1}]
+        self.assertEqual(self.api._refused_components(plan), [
+            "B1: ERPNext does not accept Item BOLT on a BOM (disabled)", "B1: component LATE-A is not Released"])
 
     def test_a_question_that_is_already_open_is_not_asked_again(self):
         self.change("E1", "Approved", affected_items=[{"item_revision_from": "P-A"}])
