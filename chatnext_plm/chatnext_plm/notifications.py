@@ -74,6 +74,15 @@ def user_or_managers(user):
 	return [user]
 
 
+def _owner_or_managers(doctype, record):
+	"""The owner of a record that needs work, or the PLM Managers when the owner cannot open it."""
+	owner = record["owner"]
+	recipients = user_or_managers(owner)
+	if recipients == [owner] and not frappe.has_permission(doctype, "read", doc=record["name"], user=owner):
+		return users_by_role(["PLM Manager"])["PLM Manager"]
+	return recipients
+
+
 def tell_holder(document, title, holder):
 	"""Say that someone else ended this user's check-out of a PLM Document."""
 	if not holder or holder == frappe.session.user:
@@ -109,12 +118,8 @@ def tell_document_replaced(document):
 	for revision in users_of(_replaced_documents(document)):
 		if revision["part_number"] in done:
 			continue
-		owner = revision["owner"]
-		recipients = user_or_managers(owner)
-		if recipients == [owner] and not frappe.has_permission("PLM Item Revision", "read", doc=revision["name"], user=owner):
-			recipients = users_by_role(["PLM Manager"])["PLM Manager"]
 		text = "%s (%s)" % (revision["title"], revision["state"])
-		for user in recipients:
+		for user in _owner_or_managers("PLM Item Revision", revision):
 			mails.setdefault(user, []).append(linked(text, "PLM Item Revision", revision["name"]))
 	for user, lines in mails.items():
 		_send(
@@ -499,6 +504,36 @@ def _tell_planners_of_retired_part(doc):
 	_mail_planners(doc, _open_orders(boms), "make an obsolete part")
 
 
+def _tell_assembly_owners(doc):
+	"""Nothing replaced this part, so the owners of the BOMs that use it must take it out or choose another."""
+	live = ["in", ["Draft", "In Review", "Released"]]
+	revisions = frappe.get_all("PLM Item Revision", filters={"part_number": doc.part_number}, pluck="name")
+	using = frappe.get_all("PLM BOM Line", pluck="parent", filters={
+		"parenttype": "PLM BOM", "component_type": "PLM Item Revision", "component": ["in", revisions]})
+	boms = frappe.get_all("PLM BOM", order_by="name", fields=["name", "item_revision", "state", "owner"],
+		filters={"name": ["in", using or [""]], "state": live})
+	assemblies = {r["name"]: r["title"] for r in frappe.get_all("PLM Item Revision", fields=["name", "title"],
+		filters={"name": ["in", [b["item_revision"] for b in boms] or [""]], "state": live})}
+	mails = {}
+	for bom in boms:
+		if bom["item_revision"] not in assemblies:
+			continue
+		text = "%s (%s)" % (assemblies[bom["item_revision"]], bom["state"])
+		for user in _owner_or_managers("PLM BOM", bom):
+			if user != frappe.session.user:
+				mails.setdefault(user, []).append(linked(text, "PLM BOM", bom["name"]))
+	for user, lines in mails.items():
+		_send(
+			recipients=[user],
+			subject=notify.obsolete_component_subject(doc.name, len(lines)),
+			message="%s<br>%s<br>%s" % (
+				linked("The obsolete part:", doc.doctype, doc.name), "<br>".join(lines),
+				"No released revision replaces the part. Take it out of a draft BOM. For a released BOM, make a new revision of the assembly."),
+			reference_doctype=doc.doctype,
+			reference_name=doc.name,
+		)
+
+
 def _open_orders(boms):
 	"""{what: names} of the open Work Orders and Production Plans on these PLM BOMs."""
 	erp = boms and frappe.get_all("BOM", filters={"plm_bom": ["in", sorted(boms)]}, pluck="name")
@@ -609,6 +644,7 @@ def on_revision_update(doc, method=None):
 	if doc.state == "Obsolete" and before and before.state == "Released":
 		_tell_retired_part(doc)
 		_tell_planners_of_retired_part(doc)
+		_tell_assembly_owners(doc)
 	if doc.state == "Released" and not (before and before.state == "Released"):
 		tell_reshare(doc.name)
 		# A record inserted as Released was adopted or imported, not released just now.
