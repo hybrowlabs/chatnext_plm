@@ -127,20 +127,17 @@ class TestMake(FrappeTest):
 class TestCopyMadeInErpnext(FrappeTest):
     def setUp(self):
         super().setUp()
-        sys.modules.pop("chatnext_plm.integration.guards", None)
+        for name in ("service", "guards"):
+            sys.modules.pop("chatnext_plm.integration." + name, None)
         self.guards = self.load("integration.guards")
-        self.open_orders = 0
-        service = types.SimpleNamespace(_open_work_orders=lambda **kwargs: self.open_orders)
+        self.load("integration.service")
         self.queued = []
         triggers = types.SimpleNamespace(queue_release_sync=lambda boms: self.queued.extend(boms))
-        patcher = mock.patch.dict(sys.modules, {
-            "chatnext_plm.integration.service": service, "chatnext_plm.integration.triggers": triggers})
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        for name, module in (("service", service), ("triggers", triggers)):
-            attribute = mock.patch.object(sys.modules["chatnext_plm.integration"], name, module, create=True)
-            attribute.start()
-            self.addCleanup(attribute.stop)
+        for patcher in (
+                mock.patch.dict(sys.modules, {"chatnext_plm.integration.triggers": triggers}),
+                mock.patch.object(sys.modules["chatnext_plm.integration"], "triggers", triggers, create=True)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
         self.old = {"name": "ERP-1", "docstatus": 1, "is_active": 1, "is_default": 0}
         self.plm = {"name": "B1", "item_revision": "FG-A", "state": "Released", "erpnext_bom": "ERP-1"}
         self.frappe.tables = {"BOM": [self.old, {"name": "ERP-2", "docstatus": 1, "is_default": 1}],
@@ -155,9 +152,19 @@ class TestCopyMadeInErpnext(FrappeTest):
         self.assertEqual((self.queued, self.old["is_active"]), (["B1"], 0))
 
     def test_open_work_orders_keep_the_old_version_active(self):
-        self.open_orders = 1
+        self.frappe.tables["Work Order"] = [
+            {"name": "WO-1", "docstatus": 1, "bom_no": "ERP-1", "status": "In Process"}]
         self.submit()
         self.assertEqual(self.old["is_active"], 1)
+
+    def test_open_subcontracting_orders_keep_the_old_version_active(self):
+        order = {"name": "SC-1", "docstatus": 1, "status": "Material Transferred"}
+        self.frappe.tables.update({
+            "Subcontracting Order": [order],
+            "Subcontracting Order Item": [{"parent": "SC-1", "bom": "ERP-1", "docstatus": 1}]})
+        self.assertEqual((self.submit(), self.old["is_active"]), ("ERP-2", 1))
+        order["status"], self.plm["erpnext_bom"] = "Completed", "ERP-1"
+        self.assertEqual((self.submit(), self.old["is_active"]), ("ERP-2", 0))
 
     def test_an_alternative_takes_over_only_from_a_cancelled_bom(self):
         self.frappe.tables["BOM"][1]["is_default"] = 0

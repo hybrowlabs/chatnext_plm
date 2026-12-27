@@ -62,6 +62,14 @@ class TestDocumentControl(unittest.TestCase):
         with self.assertRaises(dc.DocumentControlError):
             dc.validate_release("Obsolete", "", [{"version": 1}])
 
+    def test_a_released_document_or_a_free_draft_can_be_retired(self):
+        dc.validate_obsolete("Released", None)
+        dc.validate_obsolete("Draft", "")
+        with self.assertRaisesRegex(dc.DocumentControlError, "cancel its check-out"):
+            dc.validate_obsolete("Draft", "a")
+        with self.assertRaisesRegex(dc.DocumentControlError, "already Obsolete"):
+            dc.validate_obsolete("Obsolete", "")
+
     def test_is_editable(self):
         self.assertTrue(dc.is_editable("Draft", "a", "a"))
         self.assertFalse(dc.is_editable("Draft", "a", "b"))

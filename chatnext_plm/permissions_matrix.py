@@ -83,11 +83,17 @@ SETTINGS = "PLM Settings"
 ADOPTION_RUN = "PLM Adoption Run"
 PART_CLASS = "PLM Part Class"
 REGISTRY = "PLM Extension Registry"
+CAD_FILE = "PLM CAD File"
+CAD_REFERENCE = "PLM CAD Reference"
+CAD_CHECKOUT = "PLM CAD Checkout"
+CAD_CHECKIN = "PLM CAD Check-in"
+CAD_SETTINGS = "PLM CAD Settings"
 
 R = ("read", "report", "print")
 RW = ("read", "write", "report", "print", "email", "share", "export")
 RWC = RW + ("create",)
 ALL = RWC + ("delete",)
+SERVER_WRITTEN = ("read", "report", "export")
 
 # doctype -> role -> flags at permlevel 0
 MATRIX: dict[str, dict[str, tuple[str, ...]]] = {
@@ -131,6 +137,12 @@ MATRIX: dict[str, dict[str, tuple[str, ...]]] = {
     # Holds outbound endpoints and their secrets.
     REGISTRY: {ADMIN: ("read", "write", "create"), MANAGER: ("read",)},
     SETTINGS: {ADMIN: ("read", "write", "create"), MANAGER: ("read",)},
+    # The SolidWorks connector writes these. `cad/access.py` limits each one to its documents.
+    **{doctype: {role: SERVER_WRITTEN for role in (ENGINEER, APPROVER, MANAGER, VIEWER, PLANNER,
+                                                   QUALITY, DOC_CONTROLLER, ADMIN)}
+       for doctype in (CAD_FILE, CAD_REFERENCE, CAD_CHECKOUT)},
+    CAD_CHECKIN: {role: SERVER_WRITTEN for role in (ENGINEER, MANAGER, ADMIN)},
+    CAD_SETTINGS: {ADMIN: ("read", "write", "create"), MANAGER: ("read",)},
 }
 
 # Fields of the DocType that are system-owned (permlevel 1): who can write.
@@ -143,6 +155,8 @@ PERMLEVEL1: dict[str, dict[str, tuple[str, ...]]] = {
           QUALITY: ("read",), PLANNER: ("read",)},
     # impact_summary: ERPNext figures, written by the server, hidden from Viewers.
     ECO: {role: ("read",) for role in (ENGINEER, APPROVER, MANAGER, QUALITY, PLANNER, DOC_CONTROLLER, ADMIN)},
+    # computer, folder: a folder often holds the name of a person.
+    CAD_CHECKOUT: {role: ("read",) for role in (ENGINEER, MANAGER, ADMIN)},
 }
 
 #: Child tables carry no permissions of their own (they inherit the parent).
@@ -151,6 +165,7 @@ CHILD_DOCTYPES = frozenset({
     "PLM Document Link",
     "PLM Document Version", "PLM ECO Type Approver", "PLM Part Class Attribute",
     "PLM Extension", "PLM Webhook Endpoint",
+    "PLM CAD Configuration", "PLM CAD Property Map",
 })
 
 #: Document state that restricted roles are limited to.

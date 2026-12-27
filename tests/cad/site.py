@@ -1,0 +1,224 @@
+# Copyright (c) 2026, Hybrowlabs and contributors
+# License: AGPL-3.0-or-later. See LICENSE.
+"""A small site in memory: records, savepoints, and the few rules of Chatnext PLM that this app relies on.
+
+It proves the order and the conditions of the calls. `chatnext_plm/cad/test_cad_connector.py` proves them against the real code.
+"""
+
+import copy
+import types
+
+import pytest
+
+from tests.cad.stand_in import Row, StandIn, load
+
+ME, ASHA = "me@example.com", "asha@example.com"
+UNIQUE = {"PLM CAD File": "file_key", "PLM CAD Checkout": "document"}
+
+
+class ValidationError(Exception):
+    pass
+
+
+class UniqueValidationError(ValidationError):
+    pass
+
+
+class Site(StandIn):
+    def __init__(self):
+        self.tables = {}
+        self.savepoints = {}
+        self.messages = []
+        self.on_document_update = None
+        self.on_insert = {}  # doctype -> function that runs before a record is stored
+        super().__init__()
+        frappe = self.frappe = self.module["frappe"]
+        frappe.ValidationError, frappe.UniqueValidationError = ValidationError, UniqueValidationError
+        frappe.session.user = ME
+        frappe.get_doc, frappe.get_all = self._get_doc, self._get_all
+        frappe.get_list = lambda doctype, **kwargs: [
+            row for row in self._get_all(doctype, **kwargs) if row.name not in self.hidden]
+        frappe.clear_last_message = lambda: self.messages and self.messages.pop()
+        frappe.whitelist = self._whitelist
+        frappe.flags = Row()
+        frappe.local = types.SimpleNamespace(response={})
+        frappe.delete_doc = lambda doctype, name, **kwargs: self.table(doctype).pop(name, None)
+        frappe.db = types.SimpleNamespace(
+            get_value=self._get_value,
+            get_single_value=lambda doctype, field: self.singles.get(doctype, Row()).get(field),
+            exists=lambda doctype, name: name in self.table(doctype),
+            delete=self._delete, savepoint=self._savepoint, rollback=self._rollback)
+        self.hidden, self.read_only = set(), set()  # names of documents and parts
+        self.awaiting = {}  # part -> the change that will release it
+        self.http = {}
+        utils = types.ModuleType("frappe.utils")
+        utils.now_datetime = lambda: "2026-12-26 10:00:00"
+        guard = types.ModuleType("chatnext_plm.api.guard")
+        guard.json_list = self._json_list
+        guard.require_names = lambda *names: None
+        guard.require_roles = self._require_roles
+        approvals = types.ModuleType("chatnext_plm.chatnext_plm.approvals")
+        approvals.change_awaiting_release = lambda target, name: self.awaiting.get(name)
+        self.module.update({"frappe.utils": utils, "chatnext_plm.api.guard": guard, approvals.__name__: approvals})
+        self.roles = {ME: ["PLM Engineer"], ASHA: ["PLM Engineer"]}
+        for user, name in ((ME, "Mia Engineer"), (ASHA, "Asha Rao")):
+            self.add("User", name=user, full_name=name, enabled=1)
+
+    def table(self, doctype):
+        return self.tables.setdefault(doctype, {})
+
+    def add(self, doctype, **values):
+        """Store a record without any rule."""
+        table = self.table(doctype)
+        name = values.pop("name", None) or f"{doctype}-{len(table) + 1}"
+        table[name] = Row(doctype=doctype, name=name, **values)
+        return table[name]
+
+    def names(self, doctype):
+        return list(self.table(doctype))
+
+    def _throw(self, message, exc=ValidationError, **kwargs):
+        self.messages.append(message)
+        raise exc(message)
+
+    def _require_roles(self, *roles):
+        if not set(roles) & set(self.roles.get(self.frappe.session.user, [])):
+            self._throw("Not permitted", self.frappe.PermissionError)
+
+    def _json_list(self, value, kind):
+        if not isinstance(value, list) or not all(isinstance(entry, kind) for entry in value):
+            self._throw("Expected a JSON list")
+        return value
+
+    def _whitelist(self, methods):
+        def keep(method):
+            self.http[method.__name__] = methods
+            return method
+        return keep
+
+    def _has_permission(self, doctype, ptype="read", doc=None, user=None):
+        names = {doc.name, doc.document}
+        return not names & self.hidden and (ptype == "read" or not names & self.read_only)
+
+    def _get_doc(self, doctype, name=None, for_update=False):
+        if isinstance(doctype, dict):
+            return Record(self, doctype)
+        if for_update:
+            self.locked = (doctype, name)
+        return Record(self, copy.deepcopy(self.table(doctype)[name]))
+
+    def _get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None, limit=None):
+        found = [row for row in self.table(doctype).values() if _matches(row, filters or {})]
+        return [row[pluck] for row in found] if pluck else [Row(row) for row in found]
+
+    def _get_value(self, doctype, key, fields, as_dict=False, for_update=False):
+        filters = key if isinstance(key, dict) else {"name": key}
+        row = next((row for row in self.table(doctype).values() if _matches(row, filters)), None)
+        if row is None or as_dict:
+            return row and Row(row)
+        return row.get(fields)
+
+    def _delete(self, doctype, filters):
+        self.tables[doctype] = {name: row for name, row in self.table(doctype).items()
+                                if not _matches(row, filters)}
+
+    def _savepoint(self, name):
+        self.savepoints[name] = copy.deepcopy(self.tables)
+
+    def _rollback(self, save_point):
+        self.tables = self.savepoints[save_point]
+
+
+class ChildRow(Row):
+    def __getitem__(self, field):
+        raise TypeError("a child row of a document is not subscriptable")
+
+
+class Record(Row):
+    def __init__(self, site, values):
+        super().__init__(copy.deepcopy(dict(values)))
+        object.__setattr__(self, "site", site)
+
+    def __deepcopy__(self, memo):
+        return Row(copy.deepcopy(dict(self)))
+
+    def insert(self, ignore_permissions=False, set_name=None):
+        table = self.site.table(self.doctype)
+        self.site.on_insert.get(self.doctype, lambda record: None)(self)
+        if self.doctype == "PLM CAD File":
+            from chatnext_plm.cad.logic import file_names
+            self.file_key = file_names.key(self.file_name)
+            self.setdefault("configurations", [])
+        if self.doctype == "PLM Document":
+            self.state, self.version, self.checked_out_by = "Draft", 0, None
+        unique = UNIQUE.get(self.doctype)
+        if unique and self.get(unique) and any(row[unique] == self[unique] for row in table.values()):
+            self.site._throw("must be unique", UniqueValidationError)
+        self.setdefault("creation", "2026-12-26 10:05:00")
+        self.name = set_name or f"{self.doctype}-{len(table) + 1}"
+        if self.doctype == "PLM Item Revision":
+            self.part_number, self.revision, self.state = f"PN-{len(table) + 1}", "A", "Draft"
+        return self._store()
+
+    def save(self, ignore_permissions=False):
+        return self._store()
+
+    def check_out(self):
+        if self.name in self.site.read_only:
+            # As Document.check_permission does: the exception has no text.
+            self.site.frappe.flags.error_message = f"You need the 'write' permission on <b>{self.name}</b>"
+            raise self.site.frappe.PermissionError
+        self._lifecycle(self.checked_out_by, "Already checked out")
+        self.checked_out_by, self.checked_out_on = self.site.frappe.session.user, "2026-12-26 10:00:00"
+        self._store()
+
+    def undo_check_out(self):
+        self._lifecycle(self.checked_out_by != self.site.frappe.session.user,
+                        "Only <b>the holder</b> can cancel this check-out")
+        self.checked_out_by = self.checked_out_on = None
+        self._store()
+
+    def _lifecycle(self, wrong, message):
+        if wrong:
+            self.site._throw(message)
+
+    def _store(self):
+        for table in ("configurations", "documents"):
+            if table in self:
+                self[table] = [ChildRow(row) for row in self[table]]
+        self.site.table(self.doctype)[self.name] = Row(copy.deepcopy(dict(self)))
+        if self.doctype == "PLM Document" and self.site.on_document_update:
+            self.site.on_document_update(self)  # as the hook of this app does
+        for row in self.configurations or []:
+            self.site.add("PLM CAD Configuration", parent=self.name,
+                          name=f"{self.name}|{row.configuration}", **row)
+        return self
+
+
+def _matches(row, filters):
+    return all(_fits(row.get(field), *(wanted if isinstance(wanted, list) else ["=", wanted]))
+               for field, wanted in filters.items())
+
+
+def _fits(found, operator, value):
+    if operator == "in":
+        return found in value
+    return found >= value if operator == ">=" else found == value
+
+
+def open_site(monkeypatch, *names):
+    """Import modules of this app against a new site, together with everything they import."""
+    monkeypatch.setattr("tests.cad.stand_in.StandIn", Site)
+    app = "chatnext_plm.cad"
+    own = [f"{app}.{name}" for name in (
+        "refusal", "integration.checkout", "integration.registration", "integration.status",
+        "integration.checkin_request", "api.connector", "sign_in")]
+    site, *modules = load(monkeypatch, *own)
+    by_name = dict(zip(own, modules, strict=True))
+    site.on_document_update = by_name[f"{app}.integration.checkout"].forget_ended
+    return (site, *(by_name[f"{app}.{name}"] for name in names))
+
+
+@pytest.fixture
+def connector(monkeypatch):
+    return open_site(monkeypatch, "api.connector")

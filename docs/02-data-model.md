@@ -51,7 +51,7 @@ Like the other fields, these are fixed once a revision is Released. The one exce
 
 A tree (`parent_plm_part_class`), named by `class_name`. `attributes` is a child table `PLM Part Class Attribute`: attribute_name, attribute_type (Data, Int, Float, Check, Select), options (one per line, for Select), uom, reqd. A class inherits the attributes of its parents; a row with the same name replaces the inherited one. PLM Manager and Administrator edit classes; other internal roles read them.
 
-Rules: unique (part_number, revision); only one *Released* revision per part number (previous becomes Obsolete on release).
+Rules: unique (part_number, revision); only one *Released* revision per part number (previous becomes Obsolete on release). Cancelling a revision also cancels its Draft and In Review BOMs.
 
 ## PLM Document
 
@@ -65,7 +65,7 @@ Rules: unique (part_number, revision); only one *Released* revision per part num
 | doc_type | Select | Drawing, CAD Model, Specification, Procedure, Other. |
 | version | Int | Auto-incremented on check-in. |
 | file | Attach | Current file; prior versions kept in `versions`. |
-| state | Select | Draft / Released / Obsolete. |
+| state | Select | Draft / Released / Obsolete. A draft that nobody has checked out can go straight to Obsolete. |
 | checked_out_by | → User | Empty if not checked out. |
 | versions | Table → PLM Document Version | version, file, sha256, file_size_bytes, checked_in_by, checked_in_on, comment, cad_summary (JSON read from a CAD file at check-in) (all read-only). The server computes sha256 and size from the stored file at check-in; a link to another site has neither. |
 
@@ -95,7 +95,7 @@ Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with com
 
 `logic/effectivity.py` answers which lines apply on a date, serial number, lot number or set of configuration values. A condition compares names and values with `and`, `or` and `not`; it cannot call anything. Explode, comparison and ERPNext sync do not filter by effectivity yet. Fields can be edited while the BOM is Draft only.
 
-Rules: no cycles in the structure; a component must be Released before its parent BOM can be released. Only a line whose component is a PLM Item Revision leads to another BOM; an ERPNext Item ends there, even if a revision has the same name. Where one BOM has both, a comparison lists the Item as `1000-A (Item)`.
+Rules: no cycles in the structure; a component must be Released before its parent BOM can be released, and an ERPNext Item on a line must not be disabled or a fixed asset, which ERPNext refuses on a BOM. Only a line whose component is a PLM Item Revision leads to another BOM; an ERPNext Item ends there, even if a revision has the same name. Where one BOM has both, a comparison lists the Item as `1000-A (Item)`.
 
 ## PLM ECR
 
@@ -167,6 +167,23 @@ Only a Released revision can be shared. The record itself checks this when a sha
 A unique key on user and revision stops a second share. When an administrator merges two users who both have a share of the same revision, the acknowledged share stays, else the oldest.
 
 If a site gives the role read permission again, a list condition and a record rule still limit a supplier to their own rows. Only the supplier can acknowledge; changing the user or revision of a share clears the acknowledgement and re-dates it. After Draft a PLM Document is read-only; only release roles may still change `external_visible`.
+
+## SolidWorks files
+
+The SolidWorks connector keeps its records apart from the ones above. The server writes them; no role can edit them. The code is in `chatnext_plm/cad/`.
+
+| Record | Holds |
+|---|---|
+| PLM CAD File | one SolidWorks file: its name, type and PLM Document, its STEP and PDF copies, and the part revision or Item of each configuration |
+| PLM CAD Reference | which version of a file uses which version of another file |
+| PLM CAD Checkout | who works on a document, on which computer and in which folder. Only engineers, PLM Managers, PLM Administrators and System Managers see the computer and the folder (permission level 1), because a folder can hold the name of a person |
+| PLM CAD Check-in | one check-in request: the files that were sent, and the result |
+| PLM CAD Settings (single) | defaults for new parts, limits, and the map between file properties and part fields |
+
+- **Names:** SolidWorks finds a file by its name and ignores case, so a name can exist once. `file_key` holds a hash of the name, because the database would also mix up names that differ in an accent.
+- **Library parts** stand for an ERPNext Item and need no PLM Document.
+- **Access:** a CAD record is as visible as its PLM Document (`cad/access.py`). A reference needs both of its documents. The record of a file points to the latest revision of its document. While that revision is a draft, a PLM Viewer does not see the CAD record; the earlier released PLM Document stays visible, with its files. A check-in is visible to its owner, PLM Managers, PLM Administrators and System Managers.
+- **Settings:** a new site gets the default map at install. A patch gives it to sites that already have the app. A map that somebody has filled stays as it is.
 
 ## Reports, dashboards, workspaces
 

@@ -127,7 +127,7 @@ def format_summary(impact):
     lines.append("On-hand stock:%s" % ("" if impact["stock"] else " none"))
     for code, qty in sorted(impact["stock"].items()):
         lines.append("  - %s: %s" % (code, quantity(qty)))
-    for field, title in (("purchase", "On open purchase orders"), ("sales", "On open sales orders")):
+    for field, title in (("purchase", "On open purchase and subcontracting orders"), ("sales", "On open sales orders")):
         found = [(r["item"], r[field]) for r in impact.get("rows") or [] if r[field][0]]
         lines.append("%s:%s" % (title, "" if found else " none"))
         lines.extend("  - %s: %s" % (code, _orders(value)) for code, value in sorted(found))

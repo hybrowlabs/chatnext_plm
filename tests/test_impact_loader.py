@@ -147,6 +147,27 @@ class TestImpactTable(TestImpactLoader):
         self.frappe.tables["Sales Order Item"][0]["delivered_qty"] = 4
         self.assertEqual(orders(), dict.fromkeys("PC", ((0, 0.0), (0, 0.0))))
 
+    def test_parts_at_a_subcontractor_are_on_order_once(self):
+        def purchase():
+            rows = self.impact.refresh_impact("ECO-1")["rows"]
+            return next(r["purchase"] for r in rows if r["item"] == "P")
+
+        line = dict(docstatus=1, received_qty=0)
+        self.frappe.tables["Purchase Order Item"].append(
+            dict(line, name="POL-3", parent="PO-3", item_code="SERVICE", qty=1, fg_item="P", fg_item_qty=100))
+        self.frappe.tables["Purchase Order"].append({"name": "PO-3", "status": "To Receive"})
+        self.assertEqual(purchase(), (1, 100.0))
+        # The Subcontracting Order takes over 60 of the 100, and 20 of those have arrived.
+        self.frappe.tables["Subcontracting Order Item"] = [
+            dict(line, parent="SCO-1", item_code="P", qty=60, received_qty=20, purchase_order_item="POL-3")]
+        order = {"name": "SCO-1", "status": "Partially Received"}
+        self.frappe.tables["Subcontracting Order"] = [order]
+        self.assertEqual(purchase(), (2, 80.0))
+        self.assertIn("subcontracting orders:\n  - C: 30 in 1 order\n  - P: 80 in 2 orders",
+                      self.eco.impact_summary)
+        order["status"] = "Closed"
+        self.assertEqual(purchase(), (1, 40.0))
+
     def test_draft_order_lines_and_lines_of_other_items_are_not_on_the_way(self):
         alone = self.impact.refresh_impact("ECO-1")
         for doctype in ("Purchase Order Item", "Sales Order Item"):

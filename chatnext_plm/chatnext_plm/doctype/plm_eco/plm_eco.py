@@ -68,6 +68,8 @@ class PLMECO(Document):
 		if before.state != eco_logic.DRAFT and eco_logic.content_key(self.as_dict()) != eco_logic.content_key(before.as_dict()):
 			frappe.throw(_("The type, reason, requester, change request, class, effectivity and affected items can only be changed while the ECO is a Draft"))
 		if before.state != eco_logic.DRAFT and _date(before.get("effective_date")) != _date(self.get("effective_date")):
+			if before.state in eco_logic.TERMINAL_STATES:
+				frappe.throw(_("The Effective Date cannot be changed once the ECO is Released or Cancelled"))
 			# The daily job releases on this date, so moving it is a release decision.
 			if not MANAGER_ROLES.intersection(frappe.get_roles()):
 				frappe.throw(_("Only a PLM Manager can change the Effective Date once the ECO has left Draft"))

@@ -62,7 +62,7 @@ All are read-only in the ERPNext form to prevent drift; edits go through PLM.
 6. Operations, routing, quality inspection, secondary items and similar settings are not part of a PLM BOM. ERPNext keeps them:
    - A new ERPNext BOM starts as a copy of the one it replaces (`logic/production_setup.py`). PLM writes its own fields and lines over the copy. A line takes the operation, source warehouse and similar settings from the old line of the same Item. Operation times and secondary item quantities follow the BOM quantity, except fixed times and times for a batch.
    - If ERPNext refuses the copy, the sync leaves out the routing and the secondary items, and then all settings. It also leaves out all settings if the old BOM tracks semi-finished goods or belongs to another company. The BOM is still made. A comment on the PLM BOM and a message to its owner give the reason.
-   - ERPNext locks a submitted BOM. To add operations, make a new version of the ERPNext BOM, or cancel and amend it. The copy keeps its PLM BOM. When it is submitted as the default BOM, or its original is cancelled, `PLM BOM.erpnext_bom` moves to it. The sync then compares it with PLM. If they are the same, it moves the BOMs above to it. If not, they stay where they are, so that the wrong version can be cancelled.
+   - ERPNext locks a submitted BOM. To add operations, make a new version of the ERPNext BOM, or cancel and amend it. The copy keeps its PLM BOM. When it is submitted as the default BOM, or its original is cancelled, `PLM BOM.erpnext_bom` moves to it. The old version stays active if open Work Orders or Subcontracting Orders use it. The sync then compares it with PLM. If they are the same, it moves the BOMs above to it. If not, they stay where they are, so that the wrong version can be cancelled.
 
 Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (with `sync_error` text). A "Retry sync" button re-queues a failed object. A release made while release sync was off stays `Not Synced`; its form offers "Sync to ERPNext".
 
@@ -71,7 +71,7 @@ Sync status values on PLM objects: `Not Synced`, `Queued`, `Synced`, `Failed` (w
 For an ECO, a server-side query (no write) reports:
 - Open Work Orders (status Not Started / In Process / Stock Reserved / Stock Partially Reserved) whose BOM or produced item is affected.
 - On-hand quantity (Bin) of each affected item and of its components, per warehouse.
-- Quantities still to receive on open Purchase Orders, and still to deliver on open Sales Orders (status To Receive / To Deliver, billed or not, To Pay while an advance payment is awaited, or On Hold), in the stock unit, for the affected items and their components.
+- Quantities still to receive on open Purchase Orders, and still to deliver on open Sales Orders (status To Receive / To Deliver, billed or not, To Pay while an advance payment is awaited, or On Hold), in the stock unit, for the affected items and their components. What subcontractors still have to deliver of them counts as purchased: open Subcontracting Orders, and Purchase Order lines with the item as the finished good, less what Subcontracting Orders already cover.
 
 This is the ECO's Impact Summary. Submitting records it for the approvers.
 
@@ -90,6 +90,7 @@ All are declared in `chatnext_plm/hooks.py`.
 | `doc_events` on `Version`: `before_insert` | Keep private fields out of the change history. |
 | `doc_events` on `BOM`: `on_cancel` | If a PLM-managed BOM is cancelled in ERPNext, mark the PLM BOM `sync_status = Failed` with a drift note and notify the owner. It is not retried automatically; a manual retry recreates the ERPNext BOM. |
 | `doc_events` on `Work Order`: `before_validate` | Warn if the selected BOM is superseded or retired while a revision of the part is released. Otherwise warn if the part to make is Obsolete in PLM. |
+| `doc_events` on `Subcontracting Order`: `before_validate` | Warn once for each BOM on it that is superseded or retired while a revision of the part is released, and about parts that are Obsolete in PLM. |
 | `doc_events` on `Purchase Order` and `Material Request`: `before_validate` | Warn if a line orders a part that is Obsolete in PLM, also as the finished part of a subcontracting order. A Material Request warns only when its type is Purchase or Subcontracting. |
 | `doc_events` on `PLM Item Revision` / `PLM BOM`: `on_update` | Queue the sync when a record becomes Released or Obsolete from its form. For a part, mail the owners of open orders (`buyers.py`). |
 | `chatnext_plm_on_eco_release` hook | Queue the sync for everything an ECO releases, and mail the planners and the owners of open orders. Other apps may add their own handlers. |

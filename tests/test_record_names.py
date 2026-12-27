@@ -13,16 +13,16 @@ from tests.fake_frappe import FrappeTest
 from tests.test_http_methods import ROOT, whitelisted
 
 #: Arguments that name a record, in any whitelisted function.
-NAMES = {"approval_row", "bom_a", "bom_b", "chosen", "document", "eco", "item_group", "item_revision",
-         "name", "new", "old", "part_class", "part_number", "row", "series", "share", "source",
+NAMES = {"approval_row", "bom_a", "bom_b", "cad_file", "chosen", "document", "eco", "item_group",
+         "item_revision", "name", "new", "old", "part_class", "part_number", "row", "series", "share", "source",
          "task", "user"}
 #: What a caller typed.
 TEXTS = {"text", "txt"}
 #: Arguments that name none. A new argument must be added to one of the three.
-OTHERS = {"action", "comment", "decision", "decisions", "dismiss", "disposition", "days", "doc_type", "doctype",
-          "dry_run", "eco_type", "effective_date", "file_url", "files", "filters", "include_subgroups",
-          "item_groups", "limit", "lines", "min_days", "modified", "notes", "on", "page_len",
-          "part_number_series", "people", "profile", "qty", "quantity", "reason", "searchfield", "start",
+OTHERS = {"action", "addin_version", "comment", "computer", "decision", "decisions", "dismiss",
+          "disposition", "days", "doc_type", "doctype", "dry_run", "eco_type", "effective_date", "file_url", "files",
+          "filters", "folder", "include_subgroups", "item_groups", "limit", "lines", "message", "min_days", "modified", "notes", "on",
+          "page_len", "part_number_series", "people", "profile", "qty", "quantity", "reason", "searchfield", "stamp", "start",
           "step", "submit", "title", "usage", "values", "version"}
 VALID = {"action": "Submit", "decision": "Approved", "decisions": [{"row": "X"}],
          "doctype": "PLM Item Revision", "lines": [], "values": {}}
@@ -46,6 +46,8 @@ class TestRecordNames(FrappeTest):
     def setUp(self):
         super().setUp()
         self.frappe.roles = ["System Manager", "PLM Administrator", "PLM Manager"]
+        self.frappe.local = types.SimpleNamespace(response={})
+        self.frappe.singles["PLM CAD Settings", "enabled"] = 1
         self.frappe.get_doc = self.frappe.new_doc = self.touched
         self.frappe.db.get_value = self.frappe.db.set_value = self.touched
         self.frappe.get_all = self.frappe.get_list = self.touched

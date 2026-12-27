@@ -330,7 +330,7 @@ you get a mail.
 2. If the part has a BOM in review, press **Release BOM** in the note on the page and confirm. ERPNext gets no
    BOM until you do this.
 
-**Return to Draft** sends the part back to the engineer. If its BOM is in review too, also press
+**Return to Draft** sends the part back to the engineer, who gets a mail. If its BOM is in review too, also press
 **Return BOM to Draft**. The engineer cannot edit the BOM until you do this.
 
 You cannot release a part that you created. Another PLM Manager must do it, and the page of the part
@@ -344,7 +344,7 @@ Records on a change order that is submitted or approved are not listed, because 
 Open it from **Today**. Press **Approve**, or enter a reason and press **Reject**. To start the change order for
 an approved request, open the request in the desk and press **Create Change Order**.
 
-**Return to Draft** sends a request back without a rejection.
+**Return to Draft** sends a request back without a rejection. Its author gets a mail.
 
 #### Keep changes moving
 
@@ -458,7 +458,7 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 - A part needs an Item Group before it can be reviewed or released, because ERPNext needs one for the Item.
 - A part keeps its unit after it has an ERPNext Item. For another unit, create a new part.
 - **Submit for Review** mails the PLM Managers. When someone else releases a part or a BOM from its form, the
-  person who created it gets a mail.
+  person who created it gets a mail. They also get one when someone else returns it to Draft or cancels it.
 - A new revision has no BOM. It links the released successor of each document that the old revision used.
 - A released part with a mass sets the weight of the ERPNext Item, in Kg. Without a mass, the app leaves the weight as it is.
 - *Connections* on the desk form of a revision lists its BOMs and its supplier shares, as far as you may see
@@ -475,6 +475,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   - a **Quantity** of zero or less.
   - a negative scrap %.
   - a fraction of a unit that must be a whole number, such as 1.5 Nos.
+- A BOM with an ERPNext Item that is disabled or a fixed asset cannot be released, because ERPNext does not accept it.
+  Enable the Item, or put another one on the line.
 - **Seq** sets the order of the lines in ERPNext. **Find Number** is the number on the drawing. The ERPNext
   BOM shows both, with the reference designator, the phantom mark and the notes.
 - Mark a line **Phantom** if the sub-assembly is not made or stocked on its own. ERPNext then plans its components
@@ -495,6 +497,9 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 - **Obsolete** on a part, in the app or on the desk form, asks first, because it cannot be undone. The question
   lists the released assemblies that use the part directly, up to five by name. Assemblies whose BOMs you may not
   read are not listed.
+- If you make a part obsolete and do not replace it, the owner of each draft, submitted or released BOM that uses the part
+  gets a mail with those BOMs. If the owner cannot open the BOM, the PLM Managers get the mail. You get no mail about
+  your own action.
 - If you make a part obsolete and do not replace it, the app disables its Item in ERPNext. While the Item has stock,
   open Work Orders, or open purchase, sales or subcontracting orders, it stays enabled and the part shows **Failed**
   with the reason. The app checks every day and disables the Item when they are gone. Receive, deliver or close the
@@ -518,7 +523,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   reopen it. If it is already approved, a PLM Manager cancels it and you raise a new one. An empty **Item Group** can still
   be filled in on the desk form, because the release needs it.
 - Until then, nobody can release or cancel that revision or BOM on its own. It is released with the change.
-- After you submit, only a PLM Manager or a PLM Administrator can change the **Effective Date**.
+- After you submit, only a PLM Manager or a PLM Administrator can change the **Effective Date**. Once the change is
+  released or cancelled, nobody can.
 - You can delete a change order only while it is a Draft.
 - The app records the impact when you submit, and does not refresh it after that. While the change is a Draft,
   **Refresh Impact** on the desk form reads it again. Some change types need it before release.
@@ -544,7 +550,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   right roles. After that, only this person can decide it.
 - An approver gets an assignment and reminders. The days count from the day the app asked that stage.
   If nobody can decide the approval any more, the PLM Managers get the reminder.
-- A rejection needs a reason. The person who requested the change gets a mail with the decision.
+- A rejection needs a reason. The person who requested the change gets a mail with the decision. They also
+  get one when another person cancels the change.
 
 ### Release
 
@@ -555,7 +562,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 - Each day, the PLM Managers get a mail with the other approved changes whose **Effective Date** has arrived. To stop
   it, release or cancel the change, or move the date.
 - A release applies the new revisions and BOMs, makes the old ones Obsolete and sends the result to ERPNext.
-- If open Work Orders or Production Plans still use a replaced BOM, the planners get a mail with their names.
+- If open Work Orders or Production Plans still use a replaced BOM, the planners get a mail with their names. The same
+  happens when you replace a part from its form, or make a released part or BOM obsolete.
 - If open Purchase Orders or Subcontracting Orders are for a replaced part, the person who made each order gets a mail
   with the orders and the quantity still to receive. The same happens when you replace a part from its form or make it
   obsolete. If that person cannot open the order, the ERPNext Purchase Managers get the mail. The app does not change
@@ -573,8 +581,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
 3. Choose **Submit for Review** in the **Actions** menu, or press it on the page of the request.
 
 The PLM Managers and the PLM Quality Managers get a mail. One of them approves the request, or rejects it with a
-reason. Nobody approves their own request. The person who raised it gets the answer by mail. The request shows
-the change order that answers it.
+reason. Nobody approves their own request. The person who raised it gets the answer by mail, and also a mail when
+another person cancels the request. The request shows the change order that answers it.
 
 If a request waits longer than **Approval Reminder After (days)**, the same people get a mail every day until someone
 decides it. If only its author could decide it, the PLM Managers get a mail that says so.
@@ -591,6 +599,7 @@ When the change order is released, the person who raised the request gets a mail
   holder gets a mail.
 - The PLM Document Controllers get a daily mail with the documents that were checked in the day before and are not
   released. If nobody has that role, the PLM Managers get it.
+- When someone else releases a document or makes it obsolete, the person who created it gets a mail.
 - **Revise** opens a Draft with the same title and a new document number. The old document stays Released until you
   choose **Make Obsolete**. Existing revisions of parts keep the old document.
 - When the new document is released, the owner of each part revision that still uses an earlier one gets a mail. A new
@@ -599,6 +608,9 @@ When the change order is released, the person who raised the request gets a mail
 - The app attaches the released documents of a released part to its ERPNext Item, and removes them when they
   become Obsolete. Everyone who can read the Item can open them. The app does not touch files that you attach yourself.
 - On the desk form, **Make Obsolete** first names the parts that still use the document. You can continue.
+- A Draft document with a checked-in version cannot be deleted. If nobody needs it, a PLM Document Controller or a PLM
+  Manager chooses **Make Obsolete**. Nobody may have it checked out then. If **Revise** made the draft, you can revise
+  the old document again after that.
 
 ### Supplier shares
 
@@ -624,8 +636,8 @@ Open the reports in the desk.
 | --- | --- |
 | **PLM Where Used** | The assemblies that use a part. There is a row for every path up to an assembly, and at most 5,000 rows. For a bought-in part without a PLM revision, set **ERPNext Item** instead of **Component**. This needs a role that can read Items. |
 | **PLM BOM Compare** | The differences between two BOMs. |
-| **PLM Open ECOs** | The change orders that are not finished. |
-| **PLM Aging Approvals** | One line for each pending approval, with its age since the change was submitted. |
+| **PLM Open ECOs** | The change orders that are not finished. **Days Waiting** counts from the submission for a change in approval, and from the last update for any other. |
+| **PLM Aging Approvals** | One line for each pending approval, with the days since its approver was asked. |
 | **PLM ECO History** | The history of the change orders, for an audit. |
 | **PLM Superseded BOM Work Orders** | The open Work Orders on an obsolete BOM, or on a BOM of a replaced revision. This needs an ERPNext role that can read Work Orders. |
 | **PLM Superseded BOM Production Plans** | The lines of open Production Plans on such a BOM that still have quantity to order. This needs an ERPNext role that can read Production Plans. |
