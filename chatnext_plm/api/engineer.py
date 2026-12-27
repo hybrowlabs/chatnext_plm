@@ -3,9 +3,9 @@
 import frappe
 from frappe import _
 
-from chatnext_plm.api.guard import (SUPERVISORS, json_list, json_object, require_names, require_roles, session_user,
-                                    with_release_dates, today_date)
-from chatnext_plm.chatnext_plm import approvals, bom_data, notifications, part_classes
+from chatnext_plm.api.guard import (SUPERVISORS, json_list, json_object, named, plain_text, require_names, require_roles,
+                                    session_user, with_release_dates, today_date)
+from chatnext_plm.chatnext_plm import approvals, bom_data, notifications, part_classes, practice
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import impact as impact_logic
 from chatnext_plm.logic import bom as bom_logic
@@ -118,7 +118,7 @@ def _where_used(name):
 
 
 def _matching(text):
-    like = ["like", "%" + (text or "") + "%"]
+    like = ["like", "%" + plain_text(text) + "%"]
     return {"part_number": like, "title": like} if text else None
 
 
@@ -227,8 +227,7 @@ def save_part(values, name=None, modified=None):
     """
     require_roles(*ROLES)
     values = json_object(values)
-    if name:
-        require_names(name)
+    if named(name):
         doc = frappe.get_doc("PLM Item Revision", name)
         doc.check_permission("write")
         if modified is not None and modified != str(doc.modified):
@@ -310,7 +309,7 @@ def get_bom_levels(item_revision=""):
     Where the list would be too long, `note` says at which level it stops.
     """
     require_roles(*READERS)
-    if not item_revision:
+    if not named(item_revision):
         return {"rows": [], "note": ""}
     _read("PLM Item Revision", item_revision)
     name = _bom_of(item_revision)
@@ -407,6 +406,8 @@ def save_bom(item_revision, lines, quantity=None, modified=None):
 def search_components(text="", item_revision=None):
     """What can go on a BOM line: live part revisions, then ERPNext Items if readable."""
     require_roles(*ROLES)
+    text = plain_text(text)
+    named(item_revision)
     rows = frappe.get_list(
         "PLM Item Revision", filters={"state": ["in", ["Draft", "In Review", "Released"]]},
         or_filters=_matching(text),
@@ -416,7 +417,7 @@ def search_components(text="", item_revision=None):
     own = set(frappe.get_all("PLM Item Revision", filters={"part_number": part}, pluck="name")) if part else set()
     out = [dict(r, component_type="PLM Item Revision") for r in rows if r["name"] not in own]
     if frappe.has_permission("Item", "read"):
-        like = ["like", "%" + (text or "") + "%"]
+        like = ["like", "%" + text + "%"]
         items = frappe.get_list(
             "Item", filters={"disabled": 0, "is_fixed_asset": 0}, or_filters={"name": like, "item_name": like} if text else None,
             fields=["name", "item_name", "stock_uom"], limit=20)
@@ -435,10 +436,10 @@ def add_document(item_revision, title, doc_type, usage="Reference"):
     if revision.state != "Draft":
         frappe.throw(_("Documents can only be added to a Draft revision."))
     document = frappe.new_doc("PLM Document")
-    document.title, document.doc_type = title, doc_type
+    document.title, document.doc_type = plain_text(title), plain_text(doc_type)
     document.insert()
     # A refused save rolls the request back, the new document with it.
-    revision.append("documents", {"document": document.name, "usage": usage})
+    revision.append("documents", {"document": document.name, "usage": plain_text(usage)})
     revision.save()
     return document.name
 
@@ -536,13 +537,13 @@ def get_change_options(item_revision):
     revision = _read("PLM Item Revision", item_revision)
     open_change = _open_change(revision.name)
     return {"part": {k: revision.get(k) for k in ("name", "part_number", "revision", "title", "state")},
-            "types": _change_types(),
+            "types": _change_types([] if practice.allows_new(revision.name) else [session_user()]),
             "open_change": open_change,
             "can_raise": revision.state == "Draft" and not open_change}
 
 
-def _change_types():
-    """The types to choose from. One that nobody but the caller could approve says so and comes last;
+def _change_types(authors):
+    """The types to choose from. One that nobody but the *authors* could approve says so and comes last;
     it stays on offer, because the role can still be granted while the change waits."""
     names = frappe.get_list("PLM ECO Type", pluck="name", order_by="name")
     roles = {name: [] for name in names}
@@ -551,7 +552,7 @@ def _change_types():
         roles[row["parent"]].append(row["role"])
     holders = notifications.users_by_role(
         {role for found in roles.values() for role in found} | set(eco_logic.DECIDER_ROLES))
-    missing = {name: eco_logic.roles_without_decider(roles[name], holders, [session_user()]) for name in names}
+    missing = {name: eco_logic.roles_without_decider(roles[name], holders, authors) for name in names}
     return [{"value": name, "label": name if not missing[name] else _(
         "{0} (nobody else can approve it yet: {1})").format(name, ", ".join(missing[name]))}
         for name in sorted(names, key=lambda name: bool(missing[name]))]

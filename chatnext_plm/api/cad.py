@@ -10,7 +10,7 @@ from frappe import _
 
 from chatnext_plm import extensions
 from chatnext_plm import permissions_matrix as pm
-from chatnext_plm.api.guard import require_roles
+from chatnext_plm.api.guard import require_names, require_roles
 from chatnext_plm.integration import cad_files, download_log
 from chatnext_plm.logic import cad
 
@@ -78,6 +78,7 @@ def _read_chunks(handle):
 
 
 def _version(document, version):
+    require_names(document)
     doc = frappe.get_doc("PLM Document", document)
     doc.check_permission("read")
     try:

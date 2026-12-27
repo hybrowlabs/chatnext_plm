@@ -539,6 +539,21 @@ class TestEngineerApi(FrappeTest):
             {"value": "Deviation", "label": "Deviation"},
             {"value": "Change", "label": "Change (nobody else can approve it yet: PLM Approver)"}])
 
+    def test_in_practice_mode_the_author_counts_for_a_sample_part_only(self):
+        self.frappe.session.user = "ann@x.com"
+        self.frappe.tables.update({
+            "PLM ECO Type Role": [{"parent": "Change", "parenttype": "PLM ECO Type", "role": "PLM Approver"}],
+            "Has Role": [{"role": "PLM Approver", "parent": "ann@x.com", "parenttype": "User"}],
+            "User": [{"name": "ann@x.com", "enabled": 1}]})
+        revisions = [r for r in self.frappe.tables["PLM Item Revision"] if r["part_number"] == "P"]
+        for on, sample, warned in ((1, 1, False), (0, 1, True), (1, 0, True)):
+            self.frappe.singles[("PLM Settings", "practice_mode")] = on
+            for revision in revisions:
+                revision["is_sample"] = sample
+            with self.subTest(practice=on, sample=sample):
+                labels = {t["value"]: t["label"] for t in self.api.get_change_options("P-B")["types"]}
+                self.assertEqual("nobody else" in labels["Change"], warned)
+
     def test_a_released_part_cannot_be_raised(self):
         self.assertFalse(self.api.get_change_options("P-A")["can_raise"])
 

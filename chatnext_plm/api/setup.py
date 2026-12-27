@@ -14,7 +14,7 @@ from frappe.utils import cint
 
 from chatnext_plm import samples
 from chatnext_plm.api import profiles, readiness
-from chatnext_plm.api.guard import may_set_up, require_names, require_roles, require_setup_role
+from chatnext_plm.api.guard import may_set_up, named, require_roles, require_setup_role
 from chatnext_plm.chatnext_plm import part_numbers
 from chatnext_plm.logic import setup_steps
 
@@ -101,8 +101,7 @@ def get_data_sources():
 def get_next_part_number(series=None):
     """The number the next part would get from this series, or from the one in use. Uses none up."""
     require_setup_role()
-    if series:
-        require_names(series)
+    named(series)
     return {"number": part_numbers.preview(series)}
 
 
