@@ -91,11 +91,16 @@ def checklist_done(found):
     return all(done for key, done in found.items() if key != READY)
 
 
-def checklist(found, may_read):
-    """The rows for the page. may_read tells whether the caller can open a DocType."""
-    return [{"name": key, "label": label, "done": bool(found[key]),
+def checklist(found, may_read, guide=False):
+    """The rows for the page. may_read tells whether the caller can open a DocType, and guide whether
+    the guided first change has something to show."""
+    rows = [{"name": key, "label": label, "done": bool(found[key]),
              "route": route if doctype is None or may_read(doctype) else None}
             for key, label, route, doctype in CHECKLIST if key in found]
+    for row in rows:
+        if guide and row["name"] == RELEASED:
+            row["route"] = "/plm/first-change"
+    return rows
 
 
 def resume_at(saved):
