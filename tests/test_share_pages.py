@@ -31,6 +31,7 @@ class TestSharePages(unittest.TestCase):
     def test_check_outs_can_be_ended(self):
         found = " ".join(scripts(page_of("plm-checkouts")))
         self.assertIn("doccontrol.force_release_lock", found)
+        self.assertIn("held by ' + item.holder", found)  # the name the table shows, not the address
 
     def test_shares_lists_who_has_confirmed(self):
         page = page_of("plm-shares")

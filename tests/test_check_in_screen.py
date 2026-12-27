@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """The engineer checks a document out and in on their own screen, without the desk."""
+import json
 import os
 import re
 import unittest
@@ -91,6 +92,14 @@ class TestApi(FrappeTest):
         self.assertFalse(self.api.get_document("DOC-1")["is_sample"])
         self.document.is_sample = 1
         self.assertTrue(self.api.get_document("DOC-1")["is_sample"])
+
+    def test_the_holder_is_shown_by_name(self):
+        self.assertIsNone(self.api.get_document("DOC-1")["held_by"])
+        self.document.checked_out_by = "other@example.com"
+        self.assertEqual(self.api.get_document("DOC-1")["held_by"], "other@example.com")  # no name known
+        self.frappe.tables["User"] = [{"name": "other@example.com", "full_name": "L. Dias"}]
+        self.assertEqual(self.api.get_document("DOC-1")["held_by"], "L. Dias")
+        self.assertIn("Checked out by {{ document.data?.held_by }}", json.dumps(page_of("plm-document-check-in")))
 
     def test_only_the_holder_is_offered_check_in(self):
         for holder, expected in ((self.user, True), ("other@example.com", False)):
