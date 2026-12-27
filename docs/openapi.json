@@ -1775,6 +1775,26 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.api.first_change.get_invitation": {
+   "post": {
+    "operationId": "chatnext_plm.api.first_change.get_invitation",
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The next step for the home pages of the engineer and the manager, or None when there is nothing to try.",
+    "tags": [
+     "api.first_change"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.api.first_change.set_practice_mode": {
    "post": {
     "operationId": "chatnext_plm.api.first_change.set_practice_mode",

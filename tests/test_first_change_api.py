@@ -54,6 +54,35 @@ class TestFirstChangeApi(SamplesTest):
         self.assertTrue(guide["now"]["mine"])
         self.assertFalse(guide["can_set_up"])
 
+    def test_the_home_pages_show_the_next_step_while_there_is_one_to_try(self):
+        self.assertEqual(self.api.get_invitation(), {"title": "Create the next revision", "mine": True})
+        self.start_change(marked=0)
+        self.assertEqual(self.api.get_invitation(), {"title": "Approve the change", "mine": False})
+
+    def test_the_home_pages_stop_showing_it(self):
+        def released(marked):
+            self.start_change(marked)
+            self.frappe.tables[REVISION][0]["state"] = self.frappe.tables["PLM ECO"][0]["state"] = "Released"
+
+        def own_change():
+            self.frappe.tables["PLM ECO"].append({"name": "ECO-9", "state": "Released", "is_sample": 0})
+
+        for name, step in {
+            "samples removed": lambda: self.frappe.tables.update({REVISION: []}),
+            "practice change released": lambda: released(1),
+            "another change released": own_change,
+            "setup dismissed": lambda: self.frappe.singles.update({("PLM Settings", "checklist_closed"): 1}),
+        }.items():
+            with self.subTest(name):
+                self.setUp()
+                self.assertIsNotNone(self.api.get_invitation())
+                step()
+                self.assertIsNone(self.api.get_invitation())
+
+    def test_a_released_sample_change_does_not_count(self):
+        self.frappe.tables["PLM ECO"].append({"name": "ECO-S", "state": "Released", "is_sample": 1})
+        self.assertIsNotNone(self.api.get_invitation())
+
     def test_before_the_change_it_names_the_role_that_the_companys_own_type_asks(self):
         self.frappe.tables["PLM ECO Type"] = [{"name": "Sample change"}, {"name": "Design Change"}]
         self.frappe.tables["PLM ECO Type Role"].append(
