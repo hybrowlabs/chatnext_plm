@@ -191,6 +191,23 @@ class TestBomWrites(FrappeTest):
                 else:
                     doc.validate()
 
+    def test_a_bom_with_an_item_that_erpnext_refuses_is_not_released(self):
+        self.frappe.roles = ["PLM Manager"]
+        self.frappe.tables["Item"] = [
+            {"name": "BOLT", "disabled": 1}, {"name": "PRESS", "is_fixed_asset": 1}, {"name": "NUT"},
+            {"name": "PN-2-A", "disabled": 1}]  # has the name of the part revision, which is what the line means
+        for components, refused in ((["BOLT", "NUT", "PRESS"], r"BOLT \(disabled\), PRESS \(a fixed asset\)$"),
+                                    (["NUT"], None)):
+            lines = [_line(), *(_line(component=c, component_type="Item") for c in components)]
+            for new in ("Draft", "Released"):
+                doc = self._bom("In Review", state=new, lines=lines)
+                doc.get_doc_before_save().lines = lines
+                with self.subTest(components, state=new):
+                    if refused and new == "Released":
+                        self._refused_with(refused, doc)
+                    else:
+                        doc.validate()
+
     def test_an_eco_release_opens_no_other_way_through_the_lifecycle(self):
         self.frappe.flags.plm_eco_release = True
         for old, new in (("Obsolete", "Released"), ("Cancelled", "Released"), ("In Review", "Cancelled")):

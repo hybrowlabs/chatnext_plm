@@ -416,6 +416,8 @@ Do not use a User Permission on an Item Group to keep drawings secret.
   - a **Quantity** of zero or less.
   - a negative scrap %.
   - a fraction of a unit that must be a whole number, such as 1.5 Nos.
+- A BOM with an ERPNext Item that is disabled or a fixed asset cannot be released, because ERPNext does not accept it.
+  Enable the Item, or put another one on the line.
 - **Seq** sets the order of the lines in ERPNext. **Find Number** is the number on the drawing. The ERPNext
   BOM shows both, with the reference designator, the phantom mark and the notes.
 - Mark a line **Phantom** if the sub-assembly is not made or stocked on its own. ERPNext then plans its components
