@@ -577,8 +577,8 @@ Open the reports in the desk.
 | --- | --- |
 | **PLM Where Used** | The assemblies that use a part. There is a row for every path up to an assembly, and at most 5,000 rows. For a bought-in part without a PLM revision, set **ERPNext Item** instead of **Component**. This needs a role that can read Items. |
 | **PLM BOM Compare** | The differences between two BOMs. |
-| **PLM Open ECOs** | The change orders that are not finished. |
-| **PLM Aging Approvals** | One line for each pending approval, with its age since the change was submitted. |
+| **PLM Open ECOs** | The change orders that are not finished. **Days Waiting** counts from the submission for a change in approval, and from the last update for any other. |
+| **PLM Aging Approvals** | One line for each pending approval, with the days since its approver was asked. |
 | **PLM ECO History** | The history of the change orders, for an audit. |
 | **PLM Superseded BOM Work Orders** | The open Work Orders on an obsolete BOM, or on a BOM of a replaced revision. This needs an ERPNext role that can read Work Orders. |
 | **PLM Superseded BOM Production Plans** | The lines of open Production Plans on such a BOM that still have quantity to order. This needs an ERPNext role that can read Production Plans. |

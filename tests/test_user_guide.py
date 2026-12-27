@@ -22,6 +22,7 @@ def _interface_text():
     """Every file a user-visible label can come from, as one string."""
     files = [*(ROOT / "studio" / "plm").rglob("*.json"), *(ROOT / "studio" / "plm").rglob("*.vue"),
              *APP.rglob("*.json"), *(APP / "chatnext_plm" / "doctype").rglob("*.js"),
+             *(APP / "chatnext_plm" / "report").rglob("*.py"),
              *(APP / "public" / "js").glob("*.js"), APP / "logic" / "persona.py",
              APP / "logic" / "next_step.py"]
     return "\n".join(path.read_text() for path in files)
