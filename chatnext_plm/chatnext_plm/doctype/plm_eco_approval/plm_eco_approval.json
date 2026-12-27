@@ -15,7 +15,8 @@
   "user",
   "decision",
   "comment",
-  "decided_on"
+  "decided_on",
+  "practice"
  ],
  "fields": [
   {
@@ -62,6 +63,16 @@
    "fieldtype": "Datetime",
    "label": "Decided On",
    "read_only": 1
+  },
+  {
+   "fieldname": "practice",
+   "fieldtype": "Check",
+   "label": "Practice Mode",
+   "default": "0",
+   "read_only": 1,
+   "in_list_view": 1,
+   "no_copy": 1,
+   "description": "Decided by the author of the change, on sample data."
   }
  ],
  "permissions": [],

@@ -44,7 +44,7 @@ class TestECOGuards(unittest.TestCase):
             __setattr__ = dict.__setitem__
 
         frappe.flags = _Flags()
-        frappe.db = types.SimpleNamespace(get_value=lambda *a, **k: None)
+        frappe.db = types.SimpleNamespace(get_value=lambda *a, **k: None, get_single_value=lambda *a, **k: None)
         frappe.get_all = lambda *a, **k: []
         # ``from package import impact`` would otherwise reuse one bound to another stub.
         package = sys.modules.get("chatnext_plm.chatnext_plm")
@@ -269,6 +269,13 @@ class TestECOGuards(unittest.TestCase):
             self.assertEqual(doc.state, "In Approval")
             self.assertEqual(len(doc.approvals), 1)
             self.assertIn(("Draft", doc.state), allowed)
+
+    def test_an_impossible_state_is_refused_with_the_reason(self):
+        for state in ("Released", "Bogus"):
+            doc = self._eco("Draft")
+            doc.state = state
+            with self.subTest(state), self.assertRaisesRegex(_Throw, "cannot move from Draft to " + state):
+                doc.validate()
 
     def test_a_change_type_without_approver_roles_cannot_be_submitted(self):
         doc = self._eco("Draft", approvers=())

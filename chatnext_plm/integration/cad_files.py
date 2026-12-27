@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 
 from chatnext_plm import extensions
+from chatnext_plm.api.guard import require_names
 from chatnext_plm.integration import download_log, file_response
 from chatnext_plm.logic import cad
 
@@ -26,6 +27,7 @@ def check_size(size):
 
 def version_row(document, version=None):
     """The document and one of its versions. An earlier version is work history and also needs write access."""
+    require_names(document)
     doc = frappe.get_doc("PLM Document", document)
     doc.check_permission("read")
     try:

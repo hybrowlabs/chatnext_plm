@@ -72,6 +72,8 @@ class Site(StandIn):
         guard.json_list = self._json_list
         guard.json_object = lambda value: json.loads(value) if isinstance(value, str) else value
         guard.require_names = lambda *names: None
+        guard.named = bool
+        guard.plain_text = lambda value: value or ""
         guard.require_roles = self._require_roles
         classes = types.ModuleType("chatnext_plm.chatnext_plm.part_classes")
         classes.schema_of = lambda name: self.schemas.get(name, [])

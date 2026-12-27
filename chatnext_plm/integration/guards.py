@@ -37,6 +37,8 @@ def version_before_insert(doc, method=None):
 
 
 def item_on_trash(doc, method=None):
+    if frappe.flags.get(SYNC_FLAG):
+        return  # sample data is being removed (chatnext_plm.samples)
     if doc.get("name") and doc.get("name") == frappe.flags.get(MERGE_FLAG):
         return  # a merge deletes the Item after its links have moved
     errors = plan.guard_item_delete(bool(doc.get("plm_item_revision")))
@@ -62,6 +64,14 @@ def work_order_warning(doc, method=None):
     if item and frappe.db.get_value("Item", item, "plm_lifecycle_state") == "Obsolete":
         frappe.msgprint(_("{0} is obsolete in PLM. Make it only if you still need it.").format(escape(item)),
                         title=_("Obsolete part"), indicator="orange")
+
+
+def subcontracting_warning(doc, method=None):
+    """Warn, never block, when a Subcontracting Order uses a superseded BOM or makes an obsolete part."""
+    # One message for each BOM, in the order of the rows.
+    for bom_no in dict.fromkeys(row.get("bom") for row in doc.get("items") or []):
+        _superseded_bom_warning(bom_no)
+    buying_warning(doc)
 
 
 def _superseded_bom_warning(bom_no):

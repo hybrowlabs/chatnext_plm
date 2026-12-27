@@ -34,6 +34,7 @@ Naming: `{part_number}-{revision}` (e.g. `PN-0001-A`).
 | attribute_values | JSON | On a variant, a value for each attribute of its template. |
 | sync_attempts, last_sync_attempt | Int, Datetime | Used to space and limit sync retries. |
 | adopted | Check | Set when the revision was created from an existing ERPNext Item. |
+| is_sample | Check | Set by the server only: by the sample data loader, and in practice mode on what somebody makes from samples. PLM BOM, PLM Document, PLM ECO and PLM ECO Type have it too. |
 | part_class | → PLM Part Class | |
 | class_attributes | JSON | Values for the class's attributes. Unknown names and wrong types are refused on save; required ones must be filled to release. |
 | lifecycle_phase | Select | Concept, Prototype, Pilot, Production, Service, End of Life. |
@@ -50,7 +51,7 @@ Like the other fields, these are fixed once a revision is Released. The one exce
 
 A tree (`parent_plm_part_class`), named by `class_name`. `attributes` is a child table `PLM Part Class Attribute`: attribute_name, attribute_type (Data, Int, Float, Check, Select), options (one per line, for Select), uom, reqd. A class inherits the attributes of its parents; a row with the same name replaces the inherited one. PLM Manager and Administrator edit classes; other internal roles read them.
 
-Rules: unique (part_number, revision); only one *Released* revision per part number (previous becomes Obsolete on release).
+Rules: unique (part_number, revision); only one *Released* revision per part number (previous becomes Obsolete on release). Cancelling a revision also cancels its Draft and In Review BOMs.
 
 ## PLM Document
 
@@ -64,7 +65,7 @@ Rules: unique (part_number, revision); only one *Released* revision per part num
 | doc_type | Select | Drawing, CAD Model, Specification, Procedure, Other. |
 | version | Int | Auto-incremented on check-in. |
 | file | Attach | Current file; prior versions kept in `versions`. |
-| state | Select | Draft / Released / Obsolete. |
+| state | Select | Draft / Released / Obsolete. A draft that nobody has checked out can go straight to Obsolete. |
 | checked_out_by | → User | Empty if not checked out. |
 | versions | Table → PLM Document Version | version, file, sha256, file_size_bytes, checked_in_by, checked_in_on, comment, cad_summary (JSON read from a CAD file at check-in) (all read-only). The server computes sha256 and size from the stored file at check-in; a link to another site has neither. |
 
@@ -94,7 +95,7 @@ Child `PLM BOM Line`: component_type (Select: PLM Item Revision / Item) with com
 
 `logic/effectivity.py` answers which lines apply on a date, serial number, lot number or set of configuration values. A condition compares names and values with `and`, `or` and `not`; it cannot call anything. Explode, comparison and ERPNext sync do not filter by effectivity yet. Fields can be edited while the BOM is Draft only.
 
-Rules: no cycles in the structure; a component must be Released before its parent BOM can be released. Only a line whose component is a PLM Item Revision leads to another BOM; an ERPNext Item ends there, even if a revision has the same name. Where one BOM has both, a comparison lists the Item as `1000-A (Item)`.
+Rules: no cycles in the structure; a component must be Released before its parent BOM can be released, and an ERPNext Item on a line must not be disabled or a fixed asset, which ERPNext refuses on a BOM. Only a line whose component is a PLM Item Revision leads to another BOM; an ERPNext Item ends there, even if a revision has the same name. Where one BOM has both, a comparison lists the Item as `1000-A (Item)`.
 
 ## PLM ECR
 
@@ -141,7 +142,7 @@ Naming: `ECO-.YYYY.-.#####`.
 
 Child `PLM ECO Item`: item_revision_from (→ PLM Item Revision), item_revision_to (→ PLM Item Revision), bom_from / bom_to (→ PLM BOM), change_description (Small Text), disposition_of_stock (Select: Use as is, Rework, Scrap).
 
-Child `PLM ECO Approval`: approver_role (→ Role), stage (Int; only the lowest pending stage can be decided, asked and reminded), user (→ User), decision (Select: Pending / Approved / Rejected), comment (Small Text), decided_on (Datetime).
+Child `PLM ECO Approval`: approver_role (→ Role), stage (Int; only the lowest pending stage can be decided, asked and reminded), user (→ User), practice (Check, set by the server when the author decided in practice mode), decision (Select: Pending / Approved / Rejected), comment (Small Text), decided_on (Datetime).
 
 `PLM ECO Type` (master, named by `type_name`): approver_roles (child table `PLM ECO Type Role`, a Role link and a stage number per row), requires_impact_analysis (Check), auto_release (Check): when the last approval lands, a background job releases the ECO with the normal checks. If it is blocked, or effective_date is in the future, the ECO stays Approved with a comment saying why. A daily job releases it once effective_date arrives; a release that failed is not retried. The same job mails the PLM Managers the approved changes whose effective_date has arrived and that wait for a person. A release locks the revisions and BOMs it depends on, so one that is cancelled at the same moment stops it. An install adds no types; the setup profiles in `logic/setup_profiles.py` do, through `chatnext_plm.api.profiles.apply_profile`.
 
@@ -227,6 +228,7 @@ Role names: `PLM Engineer`, `PLM Approver`, `PLM Manager`, `PLM Sync`, `PLM View
 | notify_manager_on_stale | Check | 0 | copies PLM Managers on stale check-out reminders |
 | enable_release_sync | Check | 1 | when off, release does not queue an ERPNext sync and the hourly retry pauses; a manual retry still runs |
 | scrap_sync_mode | Select | Reference Only | Adjust Qty adds each line's scrap % to the ERPNext BOM quantity, for BOMs synced from then on |
+| practice_mode | Check | 0 | when on, the author of a change may approve it if every record in it is sample data; switched on `/plm/first-change` |
 | cad_max_file_mb | Int | 25 | largest CAD file for preview and download, at most 50; 0 or empty means 25 |
 | setup_closed | Check | 0 | hides the guided setup from the administrator's page; set by Finish or Dismiss, and by a patch on sites that already use PLM |
 | checklist_closed | Check | 0 | hides the Getting started list from the administrator's page; set by Dismiss, and by the same patch |

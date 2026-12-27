@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
+from chatnext_plm.chatnext_plm import practice
 from chatnext_plm.chatnext_plm.approvals import change_awaiting_release
 from chatnext_plm.logic import eco_logic, notify
 from chatnext_plm.logic.open_work import OPEN_PLAN_STATUSES, OPEN_WORK_ORDER_STATUSES
@@ -74,6 +75,15 @@ def user_or_managers(user):
 	return [user]
 
 
+def _owner_or_managers(doctype, record):
+	"""The owner of a record that needs work, or the PLM Managers when the owner cannot open it."""
+	owner = record["owner"]
+	recipients = user_or_managers(owner)
+	if recipients == [owner] and not frappe.has_permission(doctype, "read", doc=record["name"], user=owner):
+		return users_by_role(["PLM Manager"])["PLM Manager"]
+	return recipients
+
+
 def tell_holder(document, title, holder):
 	"""Say that someone else ended this user's check-out of a PLM Document."""
 	if not holder or holder == frappe.session.user:
@@ -109,12 +119,8 @@ def tell_document_replaced(document):
 	for revision in users_of(_replaced_documents(document)):
 		if revision["part_number"] in done:
 			continue
-		owner = revision["owner"]
-		recipients = user_or_managers(owner)
-		if recipients == [owner] and not frappe.has_permission("PLM Item Revision", "read", doc=revision["name"], user=owner):
-			recipients = users_by_role(["PLM Manager"])["PLM Manager"]
 		text = "%s (%s)" % (revision["title"], revision["state"])
-		for user in recipients:
+		for user in _owner_or_managers("PLM Item Revision", revision):
 			mails.setdefault(user, []).append(linked(text, "PLM Item Revision", revision["name"]))
 	for user, lines in mails.items():
 		_send(
@@ -176,7 +182,7 @@ def _who_can_decide(doc):
 	holders = users_by_role([*(r.get("approver_role") for r in rows), *eco_logic.DECIDER_ROLES])
 	deciders = {u for role in eco_logic.DECIDER_ROLES for u in holders.get(role, [])}
 	return [u for u in notify.pending_approvers(rows, holders)
-		if u in deciders and not eco_logic.is_own_eco(u, doc.get("owner"), doc.get("requested_by"))]
+		if u in deciders and practice.may_decide(u, doc.name, doc.get("owner"), doc.get("requested_by"))]
 
 
 def _approvers(doc):
@@ -302,7 +308,9 @@ def on_eco_update(doc, method=None):
 		_ask_for_release(doc)
 	if doc.state == "Released" and doc.get("source_ecr"):
 		_tell_request_author(doc)
-	if doc.state in ("Approved", "Rejected", "Released") and doc.requested_by:
+	# Whoever cancels their own change knows it already.
+	cancelled = doc.state == "Cancelled" and doc.requested_by != frappe.session.user
+	if (cancelled or doc.state in ("Approved", "Rejected", "Released")) and doc.requested_by:
 		_send(
 			recipients=[doc.requested_by],
 			subject=notify.decision_subject(doc.name, doc.state),
@@ -389,12 +397,14 @@ def on_ecr_update(doc, method=None):
 	if doc.state == "Submitted":
 		recipients = sorted(_request_deciders() - {by})
 		subject = notify.review_subject(doc.name, _person(by))
-	elif doc.state in ("Approved", "Rejected"):
+	elif doc.state in ("Approved", "Rejected", "Cancelled"):
 		author = doc.owner
 		told = author not in (by, "Administrator") and frappe.db.get_value("User", author, "enabled")
 		recipients = [author] if told else []
 		subject = notify.decision_subject(doc.name, doc.state)
 	else:
+		if before.state == "Submitted":
+			_tell_owner_of_return(doc, before)
 		return
 	if not recipients:
 		return
@@ -438,12 +448,22 @@ def _offered(document):
 
 
 def on_document_update(doc, method=None):
-	"""doc_events hook: tell suppliers that a part they already have got a file.
+	"""doc_events hook: a document released or made obsolete, or shown to suppliers."""
+	before = doc.get_doc_before_save()
+	if before and before.state != doc.state:
+		if doc.state == "Released":
+			_tell_owner(doc, "has been released")
+		elif doc.state == "Obsolete":
+			_tell_owner(doc, "was made obsolete")
+	if _offered(doc) and not _offered(before):
+		_tell_suppliers_of_file(doc)
+
+
+def _tell_suppliers_of_file(doc):
+	"""Tell suppliers that a part they already have got a file.
 
 	One message for each supplier: the parts differ, and nobody learns who else has them.
 	"""
-	if not _offered(doc) or _offered(doc.get_doc_before_save()):
-		return
 	linked_to = frappe.get_all("PLM Document Link", filters={
 			"document": doc.name, "parenttype": "PLM Item Revision"}, pluck="parent")
 	parts = {r.name: r for r in frappe.get_all("PLM Item Revision", filters={
@@ -465,37 +485,88 @@ def on_document_update(doc, method=None):
 
 
 def tell_planners(eco):
-	"""chatnext_plm_on_eco_release hook: name the open Work Orders and Production Plans on a replaced BOM."""
+	"""chatnext_plm_on_eco_release hook."""
+	rows = eco.affected_items
+	_tell_planners(eco, [r.bom_from for r in rows if r.bom_from and r.bom_from != r.bom_to],
+		[r.item_revision_from for r in rows if r.item_revision_from])
+
+
+def _tell_planners(doc, boms, revisions):
+	"""Name the open Work Orders and Production Plans on the BOMs that doc replaced.
+
+	boms: PLM BOMs; revisions: replaced revisions, whose BOMs all count.
+	"""
 	# Imported here: bom_data loads the extension hooks, which load this module.
 	from chatnext_plm.chatnext_plm import bom_data
 
-	rows = eco.affected_items
-	old = [r.bom_from for r in rows if r.bom_from and r.bom_from != r.bom_to]
-	# A replaced revision can have more BOMs than the one the row names, for example a plant's.
-	revisions = [r.item_revision_from for r in rows if r.item_revision_from]
+	# A replaced revision can have more BOMs than the one a change order names, for example a plant's.
 	if revisions:
-		old += frappe.get_all("PLM BOM", filters={"item_revision": ["in", revisions]}, pluck="name")
-	old = sorted(bom_data.superseded(old))
-	erp = old and frappe.get_all("BOM", filters={"plm_bom": ["in", old]}, pluck="name")
+		boms = boms + frappe.get_all("PLM BOM", filters={"item_revision": ["in", revisions]}, pluck="name")
+	found = _open_orders(bom_data.superseded(boms))
+	reports = {"open Work Orders": "PLM Superseded BOM Work Orders",
+	           "open Production Plans": "PLM Superseded BOM Production Plans"}
+	_mail_planners(doc, found, "use a superseded BOM", lambda what: '<br><a href="%s">Open the report %s</a>' % (
+		escape(frappe.utils.get_url_to_report(reports[what])), escape(reports[what])))
+
+
+def _tell_planners_of_retired_part(doc):
+	"""Nothing replaced this part, so its BOMs are not superseded and the reports do not list the orders."""
+	boms = frappe.get_all("PLM BOM", filters={"item_revision": doc.name}, pluck="name")
+	_mail_planners(doc, _open_orders(boms), "make an obsolete part")
+
+
+def _tell_assembly_owners(doc):
+	"""Nothing replaced this part, so the owners of the BOMs that use it must take it out or choose another."""
+	live = ["in", ["Draft", "In Review", "Released"]]
+	revisions = frappe.get_all("PLM Item Revision", filters={"part_number": doc.part_number}, pluck="name")
+	using = frappe.get_all("PLM BOM Line", pluck="parent", filters={
+		"parenttype": "PLM BOM", "component_type": "PLM Item Revision", "component": ["in", revisions]})
+	boms = frappe.get_all("PLM BOM", order_by="name", fields=["name", "item_revision", "state", "owner"],
+		filters={"name": ["in", using or [""]], "state": live})
+	assemblies = {r["name"]: r["title"] for r in frappe.get_all("PLM Item Revision", fields=["name", "title"],
+		filters={"name": ["in", [b["item_revision"] for b in boms] or [""]], "state": live})}
+	mails = {}
+	for bom in boms:
+		if bom["item_revision"] not in assemblies:
+			continue
+		text = "%s (%s)" % (assemblies[bom["item_revision"]], bom["state"])
+		for user in _owner_or_managers("PLM BOM", bom):
+			if user != frappe.session.user:
+				mails.setdefault(user, []).append(linked(text, "PLM BOM", bom["name"]))
+	for user, lines in mails.items():
+		_send(
+			recipients=[user],
+			subject=notify.obsolete_component_subject(doc.name, len(lines)),
+			message="%s<br>%s<br>%s" % (
+				linked("The obsolete part:", doc.doctype, doc.name), "<br>".join(lines),
+				"No released revision replaces the part. Take it out of a draft BOM. For a released BOM, make a new revision of the assembly."),
+			reference_doctype=doc.doctype,
+			reference_name=doc.name,
+		)
+
+
+def _open_orders(boms):
+	"""{what: names} of the open Work Orders and Production Plans on these PLM BOMs."""
+	erp = boms and frappe.get_all("BOM", filters={"plm_bom": ["in", sorted(boms)]}, pluck="name")
 	orders = erp and frappe.get_all("Work Order", filters={
 			"bom_no": ["in", erp], "status": ["in", list(OPEN_WORK_ORDER_STATUSES)]}, pluck="name")
-	found = [(orders, "open Work Orders", "PLM Superseded BOM Work Orders"),
-	         (_open_plans(erp), "open Production Plans", "PLM Superseded BOM Production Plans")]
-	found = [group for group in found if group[0]]
+	found = {"open Work Orders": orders, "open Production Plans": _open_plans(erp)}
+	return {what: names for what, names in found.items() if names}
+
+
+def _mail_planners(doc, found, problem, link=lambda what: ""):
 	planners = found and users_by_role(["PLM Planner"])["PLM Planner"]
 	if not planners:
 		return
-	subject = "%s: %s use a superseded BOM" % (
-		eco.name, " and ".join("%d %s" % (len(names), what) for names, what, _report in found))
+	subject = "%s: %s %s" % (
+		doc.name, " and ".join("%d %s" % (len(names), what) for what, names in found.items()), problem)
 	_send(
 		recipients=planners,
 		subject=subject,
 		message="<br>".join([escape(subject)] + [
-			'%s<br><a href="%s">Open the report %s</a>' % (
-				escape(", ".join(sorted(names))), escape(frappe.utils.get_url_to_report(report)), escape(report))
-			for names, _what, report in found]),
-		reference_doctype="PLM ECO",
-		reference_name=eco.name,
+			escape(", ".join(sorted(names))) + link(what) for what, names in found.items()]),
+		reference_doctype=doc.doctype,
+		reference_name=doc.name,
 		now=False,
 	)
 
@@ -557,9 +628,12 @@ def _tell_retired_part(doc):
 def on_bom_update(doc, method=None):
 	"""doc_events hook: a BOM released from its form. An ECO release tells its requester instead."""
 	before = doc.get_doc_before_save()
+	_tell_owner_of_return(doc, before)
+	if doc.state == "Obsolete" and before and before.state == "Released":
+		_tell_planners(doc, [doc.name], [])
 	if doc.state == "Released" and before and before.state != "Released":
 		if not frappe.flags.get("plm_eco_release"):
-			_tell_owner_of_release(doc)
+			_tell_owner(doc, "has been released")
 
 
 def production_settings_left_out(bom, message):
@@ -577,21 +651,37 @@ def on_revision_update(doc, method=None):
 	A release writes the state of the replaced revision without saving it, so that does not come here.
 	"""
 	before = doc.get_doc_before_save()
+	_tell_owner_of_return(doc, before)
 	if doc.state == "Obsolete" and before and before.state == "Released":
 		_tell_retired_part(doc)
+		_tell_planners_of_retired_part(doc)
+		_tell_assembly_owners(doc)
 	if doc.state == "Released" and not (before and before.state == "Released"):
 		tell_reshare(doc.name)
 		# A record inserted as Released was adopted or imported, not released just now.
 		if before:
-			_tell_owner_of_release(doc)
+			_tell_owner(doc, "has been released")
+			if doc.get("previous_revision"):
+				_tell_planners(doc, [], [doc.previous_revision])
 
 
-def _tell_owner_of_release(doc):
+def _tell_owner_of_return(doc, before):
+	"""Without this, the owner waits for a review that has ended."""
+	if not before or before.state == doc.state:
+		return
+	if doc.state == "Draft":
+		_tell_owner(doc, "was returned to Draft")
+	elif doc.state == "Cancelled":
+		_tell_owner(doc, "was cancelled")
+
+
+def _tell_owner(doc, what):
+	"""Tell the person who made the record what somebody else did with it."""
 	by = frappe.session.user
 	owner = doc.get("owner")
 	if owner in (None, by, "Administrator") or not frappe.db.get_value("User", owner, "enabled"):
 		return
-	subject = "%s has been released by %s" % (doc.name, _person(by))
+	subject = "%s %s by %s" % (doc.name, what, _person(by))
 	_send(recipients=[owner], subject=subject, message=linked(subject, doc.doctype, doc.name),
 		reference_doctype=doc.doctype, reference_name=doc.name)
 
@@ -613,7 +703,7 @@ def remind_aging_approvals():
 	days = _reminder_days()
 	if days <= 0:
 		return
-	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval"}, fields=["name", "title", "state", "submitted_on", "modified"])
+	rows = frappe.get_all("PLM ECO", filters={"state": "In Approval", "is_sample": 0}, fields=["name", "title", "state", "submitted_on", "modified"])
 	approvals = {}
 	for a in frappe.get_all(
 		"PLM ECO Approval",
@@ -757,7 +847,7 @@ def remind_stale_checkouts():
 		return
 	rows = frappe.get_all(
 		"PLM Document",
-		filters={"checked_out_by": ["is", "set"]},
+		filters={"checked_out_by": ["is", "set"], "is_sample": 0},
 		fields=["name", "title", "checked_out_by", "checked_out_on"],
 	)
 	now = now_datetime()
@@ -781,7 +871,7 @@ def remind_documents_to_release():
 	"""Daily scheduler job: tell Document Controllers which drafts were checked in the day before."""
 	drafts = frappe.get_all(
 		"PLM Document",
-		filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"]},
+		filters={"state": "Draft", "version": [">", 0], "checked_out_by": ["is", "not set"], "is_sample": 0},
 		fields=["name", "title", "version"],
 	)
 	versions = frappe.get_all(

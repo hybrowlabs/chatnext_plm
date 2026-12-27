@@ -124,6 +124,7 @@ class PLMBOM(Document):
 		if self.state == "Released":
 			self._check_revision_current()
 			self._check_components_released()
+			self._check_items_usable()
 
 	def _check_only_one(self):
 		"""For a new BOM. Its name is already set, so it equals that of a BOM it duplicates."""
@@ -186,6 +187,13 @@ class PLMBOM(Document):
 				bad.append("{0} ({1})".format(l.component, state))
 		if bad:
 			frappe.throw(_("Components must be Released first: {0}").format(", ".join(bad)))
+
+	def _check_items_usable(self):
+		"""ERPNext refuses these, so the released BOM would never sync."""
+		refused = bom_data.refused_items(self.lines)
+		if refused:
+			frappe.throw(_("ERPNext does not accept these Items on a BOM: {0}").format(
+				", ".join("{0} ({1})".format(code, why) for code, why in sorted(refused.items()))))
 
 
 def assign_line_ids(lines, before):
@@ -257,6 +265,7 @@ def copy_to(revision, bom_name, bom_type=None):
 @frappe.whitelist()
 def explode(name, qty=1):
 	"""Multi-level explosion of a PLM BOM (permission checked)."""
+	require_names(name)
 	doc = frappe.get_doc("PLM BOM", name)
 	doc.check_permission("read")
 	rows, note = bom_data.explode(doc, MAX_EXPLODE_ROWS, qty)

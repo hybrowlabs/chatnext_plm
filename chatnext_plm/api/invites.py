@@ -135,7 +135,10 @@ def _mail_ready():
 
 
 def _warnings(planned=()):
-    approver_roles = set(frappe.get_all("PLM ECO Type Role", filters={"parenttype": "PLM ECO Type"}, pluck="role"))
+    # The sample change type goes with the samples, and only samples use it.
+    types = frappe.get_all("PLM ECO Type", filters={"is_sample": 0}, pluck="name")
+    approver_roles = set(frappe.get_all(
+        "PLM ECO Type Role", filters={"parenttype": "PLM ECO Type", "parent": ["in", types or [""]]}, pluck="role"))
     holders = team.with_invited(users_by_role(team.roles_to_look_up(approver_roles)), planned)
     texts = {
         team.NO_CHANGE_TYPE: _("There are no change types yet, so nobody can submit a change. Choose a setup first."),

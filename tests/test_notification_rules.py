@@ -106,9 +106,16 @@ class TestChange(NotificationCase):
             self.assertEqual(self.update(state, "In Approval", requested_by=SECOND), [[SECOND]])
             self.assertEqual(self.update(state, state, requested_by=SECOND), [])
             self.assertEqual(self.update(state, "In Approval"), [])
-        for state in ("Draft", "Submitted", "In Approval", "Cancelled"):
+        for state in ("Draft", "Submitted", "In Approval"):
             self.assertEqual(self.update(state, "Approved", requested_by=SECOND), [])
         self.assertEqual(self.update("Submitted", None, requested_by=SECOND), [])
+
+    def test_the_requester_is_told_when_somebody_else_cancels(self):
+        for before in ("Draft", "In Approval", "Approved"):
+            self.assertEqual(self.update("Cancelled", before, requested_by=SECOND), [[SECOND]], before)
+        for requester in (ME, GONE, None):
+            self.assertEqual(self.update("Cancelled", "Approved", requested_by=requester), [], requester)
+        self.assertEqual(self.update("Cancelled", "Cancelled", requested_by=SECOND), [])
 
     def test_the_author_of_the_request_hears_of_the_release_once(self):
         def update(state, before="Approved", owner=SECOND, requested_by=MANAGER):
@@ -270,10 +277,34 @@ class TestReview(NotificationCase):
         self.assertEqual(self.request("Submitted"), [])
         self.give("PLM Manager", ME, MANAGER)
         self.assertEqual(self.request("Submitted"), [[MANAGER]])
-        for state in ("Approved", "Rejected"):
+        for state in ("Approved", "Rejected", "Cancelled"):
             self.assertEqual(self.request(state), [[SECOND]])
-        for state, owner in (("Converted", SECOND), ("Draft", SECOND), ("Approved", GONE), ("Approved", ME)):
+        for state, owner in (("Converted", SECOND), ("Draft", GONE), ("Draft", ME), ("Approved", GONE), ("Approved", ME),
+                             ("Cancelled", GONE), ("Cancelled", ME)):
             self.assertEqual(self.request(state, owner), [], (state, owner))
+
+    def test_the_author_hears_that_a_request_came_back(self):
+        self.api.on_ecr_update(record("PLM ECR", "Draft", "Submitted", name="ECR-1", owner=SECOND))
+        self.assertEqual(self.mail[0]["subject"], "ECR-1 was returned to Draft by " + ME)
+        self.assertEqual(self.told(), [[SECOND]])
+        # The author heard of the rejection when it was made.
+        self.api.on_ecr_update(record("PLM ECR", "Draft", "Rejected", owner=SECOND))
+        self.assertEqual(self.told(), [])
+
+    def test_the_owner_hears_that_a_part_or_bom_came_back(self):
+        for doctype, hook in (("PLM Item Revision", self.api.on_revision_update), ("PLM BOM", self.api.on_bom_update)):
+            for state, before, said in (("Draft", "In Review", "X-1 was returned to Draft by "),
+                                        ("Cancelled", "In Review", "X-1 was cancelled by "),
+                                        ("Cancelled", "Draft", "X-1 was cancelled by ")):
+                with self.subTest(doctype, state=state, before=before):
+                    hook(record(doctype, state, before, owner=SECOND))
+                    self.assertEqual([m["subject"] for m in self.mail], [said + ME])
+                    self.assertEqual(self.told(), [[SECOND]])
+                    for owner in (ME, GONE, "Administrator"):
+                        hook(record(doctype, state, before, owner=owner))
+                    hook(record(doctype, state, state, owner=SECOND))
+                    hook(record(doctype, state, None, owner=SECOND))
+                    self.assertEqual(self.told(), [])
 
     def released(self, hook, before, owner=SECOND):
         getattr(self.api, hook)(record("PLM BOM", "Released", before, owner=owner))
@@ -406,6 +437,23 @@ class TestFileReady(NotificationCase):
                               (("Draft", 1, "https://x/d"), ("Released", 1, "https://x/d"))):
             with self.subTest(before=before, after=after):
                 self.assertEqual(self.save(before, after), [])
+
+    def test_the_creator_hears_that_somebody_else_released_or_retired_the_document(self):
+        def move(before, after, owner=SECOND):
+            self.api.on_document_update(record("PLM Document", after, before, name="D-1", owner=owner))
+            self.messages = list(self.mail)
+            return self.told()
+        self.assertEqual(move("Draft", "Released"), [[SECOND]])
+        self.assertEqual(self.messages[0]["subject"], "D-1 has been released by %s" % ME)
+        self.assertEqual(self.messages[0]["reference_name"], "D-1")
+        for before in ("Draft", "Released"):
+            self.assertEqual(move(before, "Obsolete"), [[SECOND]])
+            self.assertEqual(self.messages[0]["subject"], "D-1 was made obsolete by %s" % ME)
+        for before, after, owner in (("Draft", "Released", ME), ("Draft", "Released", GONE),
+                                     ("Draft", "Released", "Administrator"), ("Released", "Released", SECOND),
+                                     ("Draft", "Draft", SECOND), (None, "Draft", SECOND)):
+            with self.subTest(before=before, after=after, owner=owner):
+                self.assertEqual(move(before, after, owner), [])
 
     def test_no_mail_about_a_replaced_revision_or_another_part(self):
         for revision in ("Q-A", "R-A"):

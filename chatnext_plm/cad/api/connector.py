@@ -5,7 +5,7 @@
 from functools import wraps
 
 import frappe
-from chatnext_plm.api.guard import json_list, json_object, require_names, require_roles
+from chatnext_plm.api.guard import json_list, json_object, named, plain_text, require_names, require_roles
 
 from chatnext_plm.cad.integration import (
     bom,
@@ -143,7 +143,7 @@ def create_manufacturing_bom(item_revision):
 @for_the_add_in
 def search(text, page=1):
     """SolidWorks files whose name, title or part number contains the text."""
-    return file_search.answer(text, _whole(page))
+    return file_search.answer(plain_text(text), _whole(page))
 
 
 @frappe.whitelist(methods=["GET"])
@@ -151,7 +151,8 @@ def search(text, page=1):
 def get_structure(cad_file, mode="latest", document=None, version=None):
     """Every file that this one needs: the latest versions, or those stored with one version (as_saved)."""
     require_names(cad_file)
-    return structure.answer(checkout.readable_file(cad_file), mode, *_version(document, version))
+    wanted = _version(document, version)
+    return structure.answer(checkout.readable_file(cad_file), mode, *wanted)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -163,9 +164,7 @@ def download(cad_file, document, version):
 
 
 def _version(document, version):
-    if document:
-        require_names(document)
-    return document or None, _whole(version) if version else None
+    return document if named(document) else None, _whole(version) if version else None
 
 
 def _whole(number):
