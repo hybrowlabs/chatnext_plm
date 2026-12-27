@@ -447,12 +447,22 @@ def _offered(document):
 
 
 def on_document_update(doc, method=None):
-	"""doc_events hook: tell suppliers that a part they already have got a file.
+	"""doc_events hook: a document released or made obsolete, or shown to suppliers."""
+	before = doc.get_doc_before_save()
+	if before and before.state != doc.state:
+		if doc.state == "Released":
+			_tell_owner(doc, "has been released")
+		elif doc.state == "Obsolete":
+			_tell_owner(doc, "was made obsolete")
+	if _offered(doc) and not _offered(before):
+		_tell_suppliers_of_file(doc)
+
+
+def _tell_suppliers_of_file(doc):
+	"""Tell suppliers that a part they already have got a file.
 
 	One message for each supplier: the parts differ, and nobody learns who else has them.
 	"""
-	if not _offered(doc) or _offered(doc.get_doc_before_save()):
-		return
 	linked_to = frappe.get_all("PLM Document Link", filters={
 			"document": doc.name, "parenttype": "PLM Item Revision"}, pluck="parent")
 	parts = {r.name: r for r in frappe.get_all("PLM Item Revision", filters={
