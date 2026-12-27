@@ -10,24 +10,31 @@ its setup fields directly.
 
 import frappe
 from frappe import _
+from frappe.utils import cint
 
+from chatnext_plm import samples
 from chatnext_plm.api import profiles, readiness
 from chatnext_plm.api.guard import may_set_up, require_names, require_roles, require_setup_role
 from chatnext_plm.chatnext_plm import part_numbers
 from chatnext_plm.logic import setup_steps
 
 SETTINGS = "PLM Settings"
+RUN = "PLM Adoption Run"
+OWN = {"is_sample": 0}  # what the company made; the samples can be removed again
 
 
 def _state():
-    checks = setup_steps.site_checks(readiness.get_readiness())
+    found = readiness.get_readiness()
+    checks = setup_steps.site_checks(found)
     choices = profiles.get_profiles()
     series = part_numbers.series_in_use()
     applied = next((choice["title"] for choice in choices if choice["applied"]), None)
     steps = setup_steps.steps({
         setup_steps.SITE: setup_steps.site(checks),
         setup_steps.PROFILE: setup_steps.profile(
-            frappe.get_all(profiles.ECO_TYPE, pluck="name"), applied, series)})
+            frappe.get_all(profiles.ECO_TYPE, filters=OWN, pluck="name"), applied, series),
+        setup_steps.DATA: setup_steps.data(**samples.status()),
+        setup_steps.PEOPLE: setup_steps.people(next(check for check in found if check["key"] == "people"))})
     return {"checks": checks, "profiles": choices, "series": series, "steps": steps}
 
 
@@ -64,9 +71,9 @@ def get_open_setup():
 
 
 def _first_things():
-    """{key: done} for the checklist without the site check, from the records on the site."""
+    """{key: done} for the checklist without the site check, from the company's own records."""
     def exists(doctype, **filters):
-        return bool(frappe.get_all(doctype, filters=filters, limit=1))
+        return bool(frappe.get_all(doctype, filters=dict(OWN, **filters), limit=1))
 
     found = {
         setup_steps.CHOSEN: exists(profiles.ECO_TYPE),
@@ -79,6 +86,15 @@ def _first_things():
     if synced or frappe.db.get_single_value(SETTINGS, "enable_release_sync") != 0:
         found[setup_steps.SYNCED] = synced
     return found
+
+
+@frappe.whitelist()
+def get_data_sources():
+    """What the site has to start with: its own parts, the samples, the ERPNext Items and the latest adoption run."""
+    require_setup_role()
+    runs = frappe.get_all(RUN, fields=["name", "status", "progress", "parts_adopted", "boms_adopted", "message"],
+                          order_by="creation desc", limit=1)
+    return dict(samples.status(), items=frappe.db.count("Item", {"disabled": 0}), run=runs[0] if runs else None)
 
 
 @frappe.whitelist()
@@ -103,7 +119,6 @@ def save_step(step):
 def close_setup(dismiss=0):
     """Finish the setup for everyone, or dismiss it with its checklist. PLM Settings can show both again."""
     require_setup_role()
-    dismiss = int(dismiss)
     frappe.db.set_single_value(SETTINGS, "setup_closed", 1)
-    if dismiss:
+    if cint(dismiss):
         frappe.db.set_single_value(SETTINGS, "checklist_closed", 1)
