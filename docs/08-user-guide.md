@@ -538,6 +538,7 @@ When the change order is released, the person who raised the request gets a mail
   holder gets a mail.
 - The PLM Document Controllers get a daily mail with the documents that were checked in the day before and are not
   released. If nobody has that role, the PLM Managers get it.
+- When someone else releases a document or makes it obsolete, the person who created it gets a mail.
 - **Revise** opens a Draft with the same title and a new document number. The old document stays Released until you
   choose **Make Obsolete**. Existing revisions of parts keep the old document.
 - When the new document is released, the owner of each part revision that still uses an earlier one gets a mail. A new
