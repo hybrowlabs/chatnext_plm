@@ -17,6 +17,12 @@ def refuse(problems, title):
         frappe.throw("<br>".join(_sentence(problem) for problem in problems), title=title)
 
 
+def translated(problem):
+    """A warning for the add-in, which shows plain text."""
+    values = [translated(value) if isinstance(value, Problem) else value for value in problem.values]
+    return str(Problem(frappe._(problem.text), *values))
+
+
 def reason(error):
     """The refusal as plain text, never empty."""
     said = str(error)

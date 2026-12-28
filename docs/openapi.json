@@ -3094,6 +3094,152 @@
     ]
    }
   },
+  "/api/method/chatnext_plm.cad.api.connector.commit_checkin": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.commit_checkin",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "manifest_json": {},
+         "request_id": {}
+        },
+        "required": [
+         "request_id",
+         "manifest_json"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Queue one check-in of uploaded files. Sending the same request again returns the first one.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.create_manufacturing_bom": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.create_manufacturing_bom",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "item_revision": {}
+        },
+        "required": [
+         "item_revision"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "ERPNext builds from a Manufacturing BOM only, so an Engineering BOM needs a copy.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.download": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.download",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "cad_file": {},
+         "document": {},
+         "version": {}
+        },
+        "required": [
+         "cad_file",
+         "document",
+         "version"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "The original bytes of one version. The download is logged.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.get_checkin": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.get_checkin",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "name": {}
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "get_checkin",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
   "/api/method/chatnext_plm.cad.api.connector.get_session": {
    "post": {
     "operationId": "chatnext_plm.cad.api.connector.get_session",
@@ -3157,6 +3303,79 @@
      }
     },
     "summary": "The state of each local file in PLM. Without rows when `stamp` still matches.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.get_structure": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.get_structure",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "cad_file": {},
+         "document": {},
+         "mode": {},
+         "version": {}
+        },
+        "required": [
+         "cad_file"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Every file that this one needs: the latest versions, or those stored with one version (as_saved).",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.plan_checkin": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.plan_checkin",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "manifest_json": {}
+        },
+        "required": [
+         "manifest_json"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "What a check-in would do with each file, and what stands in its way. Writes nothing.",
     "tags": [
      "cad.api.connector"
     ]
@@ -3232,6 +3451,81 @@
      }
     },
     "summary": "Ask the holder to check the file in. `sent` is False when this user has asked already.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.revise": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.revise",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "cad_file": {},
+         "computer": {},
+         "folder": {}
+        },
+        "required": [
+         "cad_file",
+         "computer",
+         "folder"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "Start the next revision of a Released file, checked out to the caller.",
+    "tags": [
+     "cad.api.connector"
+    ]
+   }
+  },
+  "/api/method/chatnext_plm.cad.api.connector.search": {
+   "post": {
+    "operationId": "chatnext_plm.cad.api.connector.search",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "page": {},
+         "text": {}
+        },
+        "required": [
+         "text"
+        ],
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The return value is in `message`."
+     },
+     "403": {
+      "description": "Not permitted"
+     },
+     "417": {
+      "description": "Refused by validation"
+     }
+    },
+    "summary": "SolidWorks files whose name, title or part number contains the text.",
     "tags": [
      "cad.api.connector"
     ]

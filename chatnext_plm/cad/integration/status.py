@@ -17,6 +17,16 @@ def rows(sent):
             for entry, key in zip(sent, keys, strict=True)]
 
 
+def outdated_drawings(names):
+    """File names of the drawings, among these CAD files, that are older than their model."""
+    drawings = [file for file in _all(FILE, "name", names, ["name", "file_name", "cad_type", "document"])
+                if file.cad_type == "Drawing"]
+    documents = _by_name(_readable(DOCUMENT, [file.document for file in drawings], ["version"]))
+    drawings = [file for file in drawings if file.document in documents]
+    old = _outdated(drawings, documents)
+    return sorted(file.file_name for file in drawings if file.name in old)
+
+
 def _key(name):
     """A name PLM would refuse is a name PLM does not know."""
     try:
@@ -69,7 +79,7 @@ def _configurations(files):
 
 
 def _outdated(drawings, documents):
-    """Names of the drawings whose model has a newer version than the one they were checked in with."""
+    """Names of the drawings whose model has changed since they were checked in."""
     links = [link for link in _all("PLM CAD Reference", "parent_document",
                                    [drawing.document for drawing in drawings],
                                    ["parent_file", "parent_document", "parent_version", "child_file",
@@ -79,9 +89,15 @@ def _outdated(drawings, documents):
     current = {file.name: file.document for file in _all(
         FILE, "name", {link.child_file for link in links}, ["name", "document"])}
     latest = _all(DOCUMENT, "name", {name for name in current.values() if name}, ["name", "version"])
-    models = {each.name: {"document": each.name, "version": each.version or 0} for each in latest}
-    return {link.parent_file for link in links
-            if status.outdated(link, models.get(current.get(link.child_file)))}
+    contents = {(row.parent, row.version): row.sha256 for row in _all(
+        "PLM Document Version", "parent",
+        {each.name for each in latest} | {link.child_document for link in links if link.child_document},
+        ["parent", "version", "sha256"])}
+    models = {each.name: {"document": each.name, "version": each.version or 0,
+                          "sha256": contents.get((each.name, each.version))} for each in latest}
+    return {link.parent_file for link in links if status.outdated(
+        {**link, "sha256": contents.get((link.child_document, link.child_version))},
+        models.get(current.get(link.child_file)))}
 
 
 def _all(doctype, field, values, fields, order_by=None):

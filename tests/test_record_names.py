@@ -19,10 +19,11 @@ NAMES = {"approval_row", "bom_a", "bom_b", "cad_file", "chosen", "document", "ec
 #: What a caller typed.
 TEXTS = {"text", "txt"}
 #: Arguments that name none. A new argument must be added to one of the three.
-OTHERS = {"action", "addin_version", "comment", "computer", "decision", "decisions", "dismiss",
-          "disposition", "days", "doc_type", "doctype", "dry_run", "eco_type", "effective_date", "file_url", "files",
-          "filters", "folder", "include_subgroups", "item_groups", "limit", "lines", "message", "min_days", "modified", "notes", "on",
-          "page_len", "part_number_series", "people", "profile", "qty", "quantity", "reason", "searchfield", "stamp", "start",
+OTHERS = {"action", "addin_version", "comment", "computer", "days", "decision", "decisions", "dismiss",
+          "disposition", "doc_type", "doctype", "dry_run", "eco_type", "effective_date", "file_url", "files",
+          "filters", "folder", "include_subgroups", "item_groups", "limit", "lines", "manifest_json",
+          "message", "min_days", "mode", "modified", "notes", "on", "page", "page_len", "part_number_series",
+          "people", "profile", "qty", "quantity", "reason", "request_id", "searchfield", "stamp", "start",
           "step", "submit", "title", "usage", "values", "version"}
 VALID = {"action": "Submit", "decision": "Approved", "decisions": [{"row": "X"}],
          "doctype": "PLM Item Revision", "lines": [], "values": {}}

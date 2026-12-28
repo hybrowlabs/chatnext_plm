@@ -98,6 +98,14 @@ def test_a_revised_model_counts_from_its_first_version():
     assert status.outdated(drawing_link(), {"document": "PLMDOC-00009", "version": 1})
 
 
+def test_a_model_with_the_same_content_is_not_newer():
+    link = drawing_link(sha256="a")
+    assert not status.outdated(link, {"document": "PLMDOC-00009", "version": 1, "sha256": "a"})
+    assert status.outdated(link, {"document": "PLMDOC-00009", "version": 2, "sha256": "b"})
+    unknown = drawing_link(sha256=None)
+    assert status.outdated(unknown, {"document": "PLMDOC-00009", "version": 1, "sha256": None})
+
+
 def test_a_model_without_a_document_never_makes_a_drawing_old():
     assert not status.outdated(drawing_link(child_document=None), None)
 

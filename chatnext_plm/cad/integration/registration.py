@@ -4,8 +4,7 @@
 
 import frappe
 
-from chatnext_plm.chatnext_plm.approvals import change_awaiting_release
-from chatnext_plm.cad.integration import checkout
+from chatnext_plm.cad.integration import checkout, part_access
 from chatnext_plm.cad.logic import file_names, registration
 from chatnext_plm.cad.logic.problem import Problem, _
 from chatnext_plm.cad.refusal import refuse
@@ -36,7 +35,7 @@ def register(sent, where):
         if entry["models"]:
             warnings += _link_drawing(cad, entry["models"])
         done[entry["file_name"]] = cad
-    return {"files": [_answer(done[entry["file_name"]]) for entry in entries],
+    return {"files": [answer(done[entry["file_name"]]) for entry in entries],
             "warnings": [frappe._(warning.text).format(*warning.values) for warning in warnings]}
 
 
@@ -153,29 +152,20 @@ def _not_linked(drawing, model, revision):
     if not (frappe.has_permission(FILE, "read", model) and frappe.has_permission(REVISION, "read", revision)):
         return Problem(_("{0} is not linked to the part of {1}, because you may not see that part."),
                        drawing, model.file_name)
-    if revision.state != "Draft":
-        return Problem(_("{0} is not linked to part {1}, because that is {2}."),
-                       drawing, revision.name, revision.state)
-    if not frappe.has_permission(REVISION, "write", revision):
-        return Problem(_("{0} is not linked to part {1}, because you may not change that part."),
-                       drawing, revision.name)
-    change = change_awaiting_release("item_revision_to", revision.name)
-    if change:
-        return Problem(_("{0} is not linked to part {1}, because change {2} waits to release it as it is."),
-                       drawing, revision.name, change["name"])
-    return None
+    return part_access.not_linked(drawing, revision)
 
 
-def _answer(cad):
+def answer(cad):
+    """What the add-in must know about a file it now holds. A part that the user may not see is left out."""
     revisions = [row.item_revision for row in cad.configurations or [] if row.item_revision]
-    parts = {part.name: part for part in frappe.get_all(
-        REVISION, filters={"name": ["in", revisions or [""]]}, fields=["name", "part_number", "revision"])}
+    parts = {part.name: part for part in frappe.get_list(
+        REVISION, filters={"name": ["in", revisions or [""]]}, fields=["name", "part_number", "revision"], limit=0)}
     return {
         "file_name": cad.file_name, "cad_file": cad.name, "document": cad.document,
         "version": frappe.db.get_value(DOCUMENT, cad.document, "version") or 0 if cad.document else 0,
         "configurations": [{
             "configuration": row.configuration, "is_default": bool(row.is_default), "item": row.item,
-            "item_revision": row.item_revision,
-            "part_number": parts[row.item_revision].part_number if row.item_revision else None,
-            "revision": parts[row.item_revision].revision if row.item_revision else None,
+            "item_revision": parts.get(row.item_revision, {}).get("name"),
+            "part_number": parts.get(row.item_revision, {}).get("part_number"),
+            "revision": parts.get(row.item_revision, {}).get("revision"),
         } for row in cad.configurations or []]}
