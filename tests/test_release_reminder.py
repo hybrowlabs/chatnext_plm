@@ -71,6 +71,19 @@ class TestReleaseReminder(FrappeTest):
         self.assertIn("chatnext_plm.chatnext_plm.notifications.remind_documents_to_release",
                       hooks.scheduler_events["daily"])
 
+    def test_managers_get_one_mail_about_approved_changes_that_are_due(self):
+        self.frappe.utils.formatdate = lambda date: "9 March"
+        remind = self.load("chatnext_plm.notifications").remind_due_releases
+        remind([])
+        self.assertEqual(self.mail, [])
+        remind([{"name": "ECO-1", "title": "<b>x</b>", "effective_date": "2026-03-09"},
+                {"name": "ECO-2", "title": "y", "effective_date": "2026-03-09"}])
+        (mail,) = self.mail
+        self.assertEqual(mail["recipients"], ["mgr@example.com"])
+        self.assertEqual(mail["subject"], "Waiting for release: 2 approved changes reached their effective date")
+        self.assertIn("&lt;b&gt;x&lt;/b&gt;, effective 9 March", mail["message"])
+        self.assertIn('href="https://site/ECO-2"', mail["message"])
+
 
 if __name__ == "__main__":
     unittest.main()

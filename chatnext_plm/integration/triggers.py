@@ -42,24 +42,49 @@ def _waiting_boms(revisions):
         "sync_status": ["in", list(sync_queue.RETRYABLE)]}, pluck="name")
 
 
+def _existing(doctype, names):
+    return [name for name in names if frappe.db.exists(doctype, name)]
+
+
 def run_release_batch(items=(), boms=(), obsolete=()):
     """Items (templates before variants), BOMs children-first, then obsoletions. Never raises."""
     from chatnext_plm import sync_jobs
 
     frappe.set_user("Administrator")
+    # Sample data can be removed while this waits in the queue, or while it runs.
+    items, obsolete = _existing(REVISION, items), _existing(REVISION, obsolete)
     # A variant's Item needs its template's Item; the sort is stable otherwise.
     for name in sorted(items, key=lambda n: bool(frappe.db.get_value(REVISION, n, "variant_of"))):
         sync_jobs.run_one(REVISION, name)
+    boms = _existing(BOM, boms)
     if boms:
         docs = [frappe.get_doc(BOM, n).as_dict() for n in boms]
         try:
             order = plan.sync_order(docs)
         except ValueError:
             order = list(boms)
+        order = _retire_last(order, {doc["name"]: doc for doc in docs})
         for name in order:
             sync_jobs.run_one(BOM, name)
     for name in obsolete:
         sync_jobs.run_one(REVISION, name)
+
+
+def _retire_last(order, docs):
+    """The new BOMs first, then the retired ones from the top down.
+
+    A retired BOM stays active while an active one names it. The new BOMs would take it as the default
+    of its Item, so that ends before they are made.
+    """
+    from chatnext_plm.integration import service
+
+    retired = [name for name in order if docs[name].get("state") == "Obsolete"]
+    for name in retired:
+        erp = docs[name].get("erpnext_bom")
+        item = erp and frappe.db.get_value("BOM", {"name": erp, "docstatus": 1}, "item")
+        if item:
+            service.drop_default(erp, item)
+    return [name for name in order if name not in retired] + retired[::-1]
 
 
 def on_eco_release(eco):

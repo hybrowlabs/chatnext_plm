@@ -54,10 +54,28 @@ picture of each. Compare them with
 `UI_REVIEW_API_KEY=... python3 scripts/ui_review.py shots` sends each picture and its mock-up to a
 vision model and prints what it finds. It is advice: it never fails. Use it for synthetic data only.
 
-It needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. In CI only the release job
+`scripts/first_hour_site.sh` makes the site for the "setup in one hour" test: ERPNext set up, 500
+synthetic Items (a template and three variants among them) and 50 BOMs, without Chatnext PLM, because
+installing it is the first step of the hour. Drop the site yourself afterwards.
+
+    DB_ROOT_PASSWORD=... sh apps/chatnext_plm/scripts/first_hour_site.sh first-hour.localhost
+
+The bench check needs Frappe >=16.60.0, ERPNext version-16, MariaDB and Redis. In CI only the release job
 (`.gitea/workflows/release.yml`) runs it, on every push to a `Release.X.Y.Z` branch
 (cut every 50 merged pull requests), and without `UPGRADE_FROM`: CI does not test an upgrade of an existing site. Pull
 requests are merged on peer review and the site-less tests.
+
+## Tests on a site
+
+The unit tests of the CAD records use a small stand-in for Frappe (`tests/cad/stand_in.py`). Rights and unique names also need a
+database. On a new test site, never one with data:
+
+    bench --site <test site> set-config allow_tests true
+    bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_permissions
+    bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_connector
+    bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_checkin
+    bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_open
+    bench --site <test site> run-tests --module chatnext_plm.cad.test_cad_revise
 
 ## Needs a real bench (not covered here)
 

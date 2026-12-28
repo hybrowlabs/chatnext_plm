@@ -75,6 +75,39 @@ def setup_site():
     _expect(frappe.is_setup_complete(), "The setup wizard did not complete; see the Error Log")
 
 
+def setup_profile():
+    """A profile adds the change types once; the demo data and the flows then use them."""
+    _throwaway_only()
+    from chatnext_plm.api.profiles import apply_profile
+
+    apply_profile("standard", "PN-.#####")
+    again = apply_profile("standard")
+    _expect(again == {"created": [], "kept": ["Design Change", "Document Only"]},
+            "Applying a setup profile twice gave %s" % again)
+    frappe.db.commit()
+
+
+def invite():
+    """New users get their role once, an existing user keeps their roles, and a bad row loses no other row."""
+    _throwaway_only()
+    from chatnext_plm.api.invites import invite_people
+
+    people = [{"full_name": "Asha Example", "email": "invited.engineer@example.com", "role": "PLM Engineer"},
+              {"full_name": "", "email": "not an address", "role": "PLM Viewer"},
+              {"full_name": "Asha Example", "email": "invited.engineer@example.com", "role": "PLM Viewer"},
+              {"full_name": "Ravi Example", "email": "invited.supplier@example.com", "role": "PLM Supplier"}]
+    for wanted in (["created", "failed", "added", "created"], ["unchanged", "failed", "unchanged", "unchanged"]):
+        answer = invite_people(people)
+        found = [row["status"] for row in answer["results"]]
+        _expect(found == wanted, "Inviting gave %s, expected %s: %s" % (found, wanted, answer["results"]))
+    user = frappe.get_doc("User", "invited.engineer@example.com")
+    _expect({"PLM Engineer", "PLM Viewer"} <= {r.role for r in user.roles}, "The invited user lost a role")
+    _expect(user.user_type == "System User", "The invited engineer cannot open the desk")
+    supplier = frappe.db.get_value("User", "invited.supplier@example.com", "user_type")
+    _expect(supplier == "Website User", "The invited supplier is a %s" % supplier)
+    frappe.db.commit()
+
+
 def _part(title):
     return frappe.get_doc({"doctype": "PLM Item Revision", "title": title, "stock_uom": "Nos",
                            "item_group": "Products"}).insert()
@@ -296,3 +329,33 @@ def downloads_logged():
         _expect(frappe.db.exists("PLM Document Download Log",
                                  {"document": document, "version": 1, "file_size": size}),
                 "No download log row for %s (%d bytes)" % (title, size))
+
+
+def _record_counts():
+    from chatnext_plm import samples
+
+    return {doctype: frappe.db.count(doctype) for doctype in (*samples.DOCTYPES, "Item", "BOM", "File")}
+
+
+def sample_data():
+    """Load, sync and remove sample data leaves the site as it was, apart from samples in use."""
+    from chatnext_plm import samples
+    from chatnext_plm.integration import triggers
+
+    _throwaway_only()
+    samples.remove()  # the demo data of the earlier steps, as far as those did not build on it
+    before, left = _record_counts(), samples.status()["sample_records"]
+    samples.load()
+    loaded = _record_counts()
+    _expect(loaded["PLM Item Revision"] > before["PLM Item Revision"], "No sample parts were loaded")
+    _expect(not samples.load().get("PLM Item Revision"), "A second load made more sample parts")
+    parts = frappe.get_all("PLM Item Revision", filters={"is_sample": 1, "state": "Released"}, pluck="name")
+    boms = frappe.get_all("PLM BOM", filters={"is_sample": 1, "state": "Released"}, pluck="name")
+    triggers.run_release_batch(items=parts, boms=boms)
+    _expect(frappe.db.count("BOM") > before["BOM"], "The sample BOMs did not reach ERPNext")
+    report = samples.remove()
+    frappe.db.commit()
+    after = _record_counts()
+    # Only samples that the earlier steps built on may be there, and they were there before.
+    _expect(after == before and samples.status()["sample_records"] == left,
+            "Counts before %s, after %s, kept %s" % (before, after, report["kept"][:5]))

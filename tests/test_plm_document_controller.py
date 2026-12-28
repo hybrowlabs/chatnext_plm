@@ -175,6 +175,21 @@ class TestPLMDocumentController(unittest.TestCase):
             with self.assertRaisesRegex(_Throw, "can be deleted", msg=kept):
                 self._doc(mod, **kept).on_trash()
 
+    def test_a_draft_that_cannot_be_deleted_can_be_made_obsolete(self):
+        mod = _install_stub(["PLM Document Controller"], "dc@example.com")
+        doc = self._doc(mod, versions=[_Row(version=1)])
+        with self.assertRaisesRegex(_Throw, "make it Obsolete"):
+            doc.on_trash()
+        doc.make_obsolete()
+        self.assertEqual((doc.state, doc.saved), ("Obsolete", 1))
+
+    def test_a_draft_that_somebody_works_on_is_not_made_obsolete(self):
+        mod = _install_stub(["PLM Manager"], "mgr@example.com")
+        doc = self._doc(mod, checked_out_by="eng@example.com", versions=[_Row(version=1)])
+        with self.assertRaisesRegex(_Throw, "cancel its check-out"):
+            doc.make_obsolete()
+        self.assertEqual((doc.state, doc.saved), ("Draft", 0))
+
     def test_an_engineer_cannot_make_a_document_obsolete(self):
         mod = _install_stub(["PLM Engineer"], "eng@example.com")
         doc = self._doc(mod, state="Released", versions=[_Row(version=1)])
@@ -264,6 +279,29 @@ class TestPLMDocumentController(unittest.TestCase):
         for changes in ({"file": "/private/files/x.stl"}, {"checked_in_by": "o"}, {"cad_summary": "{}"}):
             with self.assertRaises(_Throw):
                 self._guarded(mod, **changes)
+
+    def test_a_released_document_is_saved_unchanged_but_not_exposed_by_an_engineer(self):
+        # The database holds empty fields as None, and a form sends them as text.
+        stored = dict(state="Released", title="t", description=None, external_visible=0,
+                      versions=[_Row(version=1, file="/files/a.pdf", comment=None)])
+        sent = dict(stored, description="", versions=[_Row(version=1, file="/files/a.pdf", comment="")])
+        for role, visible, allowed in (("PLM Engineer", 0, True), ("PLM Engineer", 1, False),
+                                       ("PLM Document Controller", 1, True)):
+            mod = _install_stub([role], "eng@example.com")
+            doc = self._doc(mod, **dict(sent, external_visible=visible))
+            doc.get_doc_before_save = lambda: self._doc(mod, **stored)
+            with self.subTest(role=role, visible=visible):
+                if allowed:
+                    doc._guard_changes()
+                else:
+                    with self.assertRaisesRegex(PermissionError, "can change who sees"):
+                        doc._guard_changes()
+
+    def test_a_document_without_versions_can_be_saved(self):
+        mod = _install_stub(["PLM Engineer"], "eng@example.com")
+        doc = self._doc(mod, versions=None)
+        doc.get_doc_before_save = lambda: self._doc(mod)
+        doc._guard_changes()
 
 
 if __name__ == "__main__":

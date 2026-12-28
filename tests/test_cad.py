@@ -202,6 +202,30 @@ class TestFileAccess(unittest.TestCase):
             self._file(**kwargs)
             self.assertEqual(self.mod.read_version_file("D1", "/a.stl", "eng"), b"data")
 
+    def test_a_file_of_another_record_is_not_this_documents_file(self):
+        for doctype, name in (("PLM Document", "D2"), ("Item", "D1")):
+            self._file(attached=name)
+            self.files["f"].attached_to_doctype = doctype
+            with self.assertRaises(PermissionError, msg=doctype):
+                self.mod.read_version_file("D1", "/a.stl", "eng")
+
+    def test_only_records_of_the_same_file_are_looked_at(self):
+        asked = []
+        self.mod.frappe.get_all = lambda doctype, filters, pluck: asked.append((doctype, filters)) or []
+        with self.assertRaises(PermissionError):
+            self.mod.version_file("D1", "/a.stl", "eng")
+        self.assertEqual(asked, [("File", {"file_url": "/a.stl"})])
+
+    def test_a_file_of_exactly_the_limit_is_read(self):
+        self.mod.check_size(self.mod.size_limit())
+        with self.assertRaises(self.mod.cad.CadError):
+            self.mod.check_size(self.mod.size_limit() + 1)
+
+    def test_text_content_is_returned_as_bytes(self):
+        self._file(owner="eng")
+        self.files["f"].get_content = _get_content("solid é")
+        self.assertEqual(self.mod.read_version_file("D1", "/a.stl", "eng"), "solid é".encode("utf-8"))
+
     def test_a_copy_on_another_record_is_not_asked_about(self):
         # Asking about a File the caller cannot read leaves a permission message for them.
         asked = []
@@ -280,6 +304,7 @@ class TestPreviewApi(unittest.TestCase):
         _forget_extensions()
         guard = types.ModuleType("chatnext_plm.api.guard")
         guard.require_roles = lambda *roles: None
+        guard.require_names = lambda *names: None
         package = importlib.import_module("chatnext_plm.integration")
         self.real_files = package.__dict__.get("cad_files")
         stubs = {"frappe": frappe, guard.__name__: guard}

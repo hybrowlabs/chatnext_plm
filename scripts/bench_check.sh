@@ -68,6 +68,8 @@ bench build --app chatnext_plm
 for bundle in cad_3d.bundle.js cad_dxf.bundle.js; do
     grep -q "$bundle" sites/assets/assets.json || { echo "$bundle was not built" >&2; exit 1; }
 done
+site execute chatnext_plm.bench_check.setup_profile
+site execute chatnext_plm.bench_check.invite
 site execute chatnext_plm.demo.synthetic.generate_demo_data
 site execute chatnext_plm.demo.synthetic.generate_demo_data
 site execute chatnext_plm.bench_check.records
@@ -112,6 +114,8 @@ if [ "${BROWSER_CHECKS:-}" = 1 ]; then
     site execute chatnext_plm.bench_flows.released
     NOTE=
 fi
+# Last: the steps above use the sample records.
+site execute chatnext_plm.bench_check.sample_data
 [ -z "$HEAD_REF" ] || NOTE="$NOTE (upgraded from $UPGRADE_FROM)"
 site uninstall-app chatnext_plm --yes --no-backup
 left=$(site execute frappe.db.count --args "['Custom Field', {'fieldname': ['like', 'plm_%']}]")

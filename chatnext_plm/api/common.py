@@ -9,7 +9,7 @@ from chatnext_plm.logic import notify, persona
 CHANGES_SHOWN = 200
 NOTIFICATIONS_SHOWN = 100
 # What a message can be about; the page leaves out those of other apps.
-NOTIFIED = ("PLM ECO", "PLM ECR", "PLM Item Revision", "PLM BOM", "PLM Document",
+NOTIFIED = ("PLM ECO", "PLM ECR", "PLM Item Revision", "PLM BOM", "PLM Document", "PLM Sync Log",
             "PLM Supplier Share")
 
 

@@ -10,11 +10,14 @@ Item can read them.
 
 import frappe
 
+from chatnext_plm import extensions
+
 MARKER = "plm_released_document"
 
 
 def _released_files(item):
-    """``{file_url: document}`` for the Released documents of the Item's Released revision."""
+    """``{file_url: document}`` for the Released documents of the Item's Released revision
+    that no other app keeps off the Item."""
     revisions = frappe.get_all("PLM Item Revision", pluck="name",
                                filters={"erpnext_item": item, "state": "Released"})
     if not revisions:
@@ -25,7 +28,8 @@ def _released_files(item):
         return {}
     return {d.file: d.name for d in frappe.get_all(
         "PLM Document", filters={"name": ["in", documents], "state": "Released"},
-        fields=["name", "file"]) if d.file}
+        fields=["name", "file"])
+            if d.file and extensions.goes_on_item(d.name, item)}
 
 
 def _attach(item, file_url, document):
@@ -39,7 +43,7 @@ def _attach(item, file_url, document):
 
 
 def refresh(item):
-    """Make the Item's PLM attachments match. Safe to repeat; never raises for one file."""
+    """Make the Item's PLM attachments match. Safe to repeat; one file that cannot be attached does not stop it."""
     if not item:
         return
     wanted = _released_files(item)

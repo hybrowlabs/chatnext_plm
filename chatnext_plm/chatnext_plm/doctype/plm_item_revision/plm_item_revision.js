@@ -8,7 +8,38 @@ const PART_WHERE_USED_ROLES = [
 	"PLM Administrator", "PLM Manager", "PLM Engineer", "PLM Planner", "PLM Quality Manager", "PLM Viewer",
 ];
 
+// The workflow has no step back from Obsolete, so say who still needs the part.
+function confirm_obsolete(frm) {
+	// The desk froze the page before asking us, which would cover the dialog.
+	frappe.dom.unfreeze();
+	const ask = (rows) => {
+		const names = rows
+			.filter((row) => row.level === 1 && row.state === "Released")
+			.map((row) => frappe.utils.escape_html(row.parent));
+		const more = names.length > 5 ? __(" and {0} more", [names.length - 5]) : "";
+		const used = names.length
+			? "<br><br>" +
+			  __("These released assemblies still use it: {0}. Release new BOMs without it for them.", [
+					names.slice(0, 5).join(", ") + more,
+			  ])
+			: "";
+		// Without a yes the promise stays open and the action does not run.
+		return new Promise((resolve) =>
+			frappe.confirm(__("Make {0} obsolete? This cannot be undone.", [frappe.utils.escape_html(frm.doc.name)]) + used, () => {
+				frappe.dom.freeze();
+				resolve();
+			})
+		);
+	};
+	return frappe
+		.call({ method: "chatnext_plm.api.engineer.get_part", args: { name: frm.doc.name }, freeze: true })
+		.then(({ message }) => ask(message.where_used || []));
+}
+
 frappe.ui.form.on("PLM Item Revision", {
+	before_workflow_action(frm) {
+		if (frm.selected_workflow_action === "Obsolete") return confirm_obsolete(frm);
+	},
 	refresh(frm) {
 		if (frm.is_new()) return;
 		if (frm.doc.state === "Released" && frappe.model.can_create("PLM Item Revision")) {
@@ -66,13 +97,13 @@ frappe.ui.form.on("PLM Item Revision", {
 				}).then((r) => {
 					const { fields = [], documents = {} } = r.message || {};
 					const changes = [
-						...fields.map((c) => [c.field, c.old, c.new]),
+						...fields.map((c) => [__(c.label), c.old, c.new]),
 						...(documents.added || []).map((d) => [d, "", __("Added")]),
 						...(documents.removed || []).map((d) => [d, __("Removed"), ""]),
 						...(documents.changed || []).map((c) => [c.document, c.old, c.new]),
 					];
 					const rows = changes.map(
-						(cells) => `<tr>${cells.map((v) => `<td>${frappe.utils.escape_html(v || "")}</td>`).join("")}</tr>`
+						(cells) => `<tr>${cells.map((v) => `<td>${frappe.utils.escape_html(String(v ?? ""))}</td>`).join("")}</tr>`
 					);
 					frappe.msgprint({
 						title: __("Changes since {0}", [frm.doc.previous_revision]),

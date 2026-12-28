@@ -45,6 +45,10 @@ class TestOutdatedShares(FrappeTest):
         self.assertEqual(self.rows(("a", "P-A", 1), ("b", "P-A", 0), ("c", "P-A", 0)),
                          [("b", "P-A", "P-C", 0)])
 
+    def test_leaves_out_parts_the_caller_may_not_open(self):
+        self.hide("PLM Item Revision", "P-A", "P-B", "P-C", "P-D")
+        self.assertEqual(self.rows(("a", "P-A", 1)), [])
+
     def test_no_shares(self):
         self.assertEqual(self.rows(), [])
 

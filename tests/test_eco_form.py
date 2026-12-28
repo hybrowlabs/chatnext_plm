@@ -14,24 +14,26 @@ SCRIPT = (pathlib.Path(__file__).resolve().parent.parent
 HARNESS = r"""
 const [script, scenario] = process.argv.slice(1);
 const { state, isNew = false, write = 1, locked = false, dirty = false,
-        roles = [], approvals = [] } = JSON.parse(scenario);
+        roles = [], approvals = [], tasks = [] } = JSON.parse(scenario);
 const seen = { buttons: [], calls: [], messages: [], reloads: 0 };
 let handlers;
 global.__ = (text) => text;
 global.frappe = {
+  session: { user: "me@example.com" },
   model: { can_write: () => !!write },
   ui: { form: { on: (doctype, h) => { seen.doctype = doctype; handlers = h; } } },
   utils: { escape_html: (s) => s.replace(/</g, "&lt;") },
   msgprint: (m) => seen.messages.push(m),
   user: { has_role: (wanted) => wanted.some((r) => roles.includes(r)) },
   prompt: (fields, done) => { seen.fields = fields;
-                              return done({ approval_row: fields[0].options[0].value, user: "b@example.com" }); },
+                              const value = fields[0].options[0].value;
+                              return done({ approval_row: value, task: value, user: "b@example.com" }); },
   call: (opts) => { seen.calls.push([opts.method, opts.args]);
                     return Promise.resolve({ message: { summary: "Open work orders: <1>" } }); },
 };
 const clicks = [];
 const frm = {
-  doc: { name: "ECO-1", state, approvals }, perm: [{ write: locked ? 0 : write }],
+  doc: { name: "ECO-1", state, approvals, tasks }, perm: [{ write: locked ? 0 : write }],
   is_new: () => isNew, is_dirty: () => dirty,
   reload_doc: () => { seen.reloads += 1; },
   add_custom_button: (label, fn) => { seen.buttons.push(label); clicks.push(fn); },
@@ -95,6 +97,30 @@ class TestEcoForm(unittest.TestCase):
                          {"state": "In Approval", "roles": ["PLM Manager"], "approvals": done},
                          {"state": "Approved", "roles": ["PLM Manager"], "approvals": self.APPROVALS}):
             self.assertNotIn("Reassign Approver", self.run_form(**scenario)["buttons"], scenario)
+
+    TASKS = [{"name": "t1", "subject": "Draw", "assigned_to": "me@example.com", "status": "Done"},
+             {"name": "t2", "subject": "Test", "assigned_to": "me@example.com", "status": "Open"},
+             {"name": "t3", "subject": "Quote", "assigned_to": "b@example.com", "status": "Open"}]
+
+    def test_the_holder_finishes_their_task_in_any_state_without_write_access(self):
+        for state in ("Draft", "In Approval", "Released"):
+            seen = self.run_form(state=state, write=0, locked=True, tasks=self.TASKS)
+            self.assertEqual(seen["buttons"], ["Finish Task"])
+            self.assertEqual([o["value"] for o in seen["fields"][0]["options"]], ["t2"])
+            self.assertEqual(seen["calls"], [["chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.finish_task",
+                                              {"name": "ECO-1", "task": "t2"}]])
+            self.assertEqual(seen["reloads"], 1)
+
+    def test_a_manager_finishes_the_task_of_another_person(self):
+        seen = self.run_form(state="Released", write=0, roles=["PLM Manager"], tasks=self.TASKS)
+        self.assertEqual([o["value"] for o in seen["fields"][0]["options"]], ["t2", "t3"])
+
+    def test_no_finish_without_an_open_task_or_with_unsaved_changes(self):
+        for scenario in ({"tasks": self.TASKS[:1]}, {"tasks": self.TASKS[2:]}, {"tasks": self.TASKS, "isNew": True}):
+            self.assertEqual(self.run_form(state="Released", write=0, **scenario)["buttons"], [], scenario)
+        seen = self.run_form(state="Released", write=0, dirty=True, tasks=self.TASKS)
+        self.assertEqual((seen["calls"], seen["reloads"]), ([], 0))
+        self.assertIn("Save", seen["messages"][0])
 
 
 if __name__ == "__main__":

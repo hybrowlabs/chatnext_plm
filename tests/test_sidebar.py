@@ -30,8 +30,8 @@ class TestSidebar(unittest.TestCase):
         self.assertTrue(doc["header_icon"])
 
     def test_sections_by_task(self):
-        self.assertEqual(list(sections()), ["Parts and BOMs", "Changes", "Documents", "ERPNext",
-                                            "Reports", "Setup"])
+        self.assertEqual(list(sections()), ["Parts and BOMs", "Changes", "Documents", "SolidWorks",
+                                            "ERPNext", "Reports", "Setup"])
 
     def test_every_entry_has_an_icon_and_shows_it(self):
         for item in json.loads(PATH.read_text())["items"]:

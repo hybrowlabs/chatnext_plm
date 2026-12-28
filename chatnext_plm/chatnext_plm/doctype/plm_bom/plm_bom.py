@@ -5,7 +5,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from chatnext_plm.chatnext_plm import bom_data
+from chatnext_plm.api.guard import require_names
+from chatnext_plm.chatnext_plm import approvals, bom_data
 from chatnext_plm.logic import bom as bom_logic
 from chatnext_plm.logic import bom_types
 from chatnext_plm.logic import effectivity
@@ -113,6 +114,7 @@ class PLMBOM(Document):
 			frappe.flags.get("plm_eco_release") and self.state == "Released" and old in ("Draft", "In Review")
 		)
 		if not eco_release:
+			approvals.refuse_alone("bom_to", self.name, self.state)
 			try:
 				revision_logic.check_transition(old, self.state)
 			except ValueError as e:
@@ -122,6 +124,7 @@ class PLMBOM(Document):
 		if self.state == "Released":
 			self._check_revision_current()
 			self._check_components_released()
+			self._check_items_usable()
 
 	def _check_only_one(self):
 		"""For a new BOM. Its name is already set, so it equals that of a BOM it duplicates."""
@@ -145,12 +148,14 @@ class PLMBOM(Document):
 		eco_release = frappe.flags.get("plm_eco_release")
 		if not eco_release and (before.eco or None) != (self.eco or None):
 			frappe.throw(_("The ECO of a BOM is set by its release"))
-		if old != "Draft" and (
+		if (
 			float(before.quantity or 0) != float(self.quantity or 0)
 			or revision_logic.changed_fields(before, self, HEADER_FIELDS)
 			or self._lines_changed(before)
 		):
-			frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
+			if old != "Draft":
+				frappe.throw(_("Only Draft BOMs can be edited; create a new revision through an ECO"))
+			approvals.refuse_edit("bom_to", self.name)
 
 	def on_trash(self):
 		# A Cancelled BOM was never released, and it holds the revision's only BOM name.
@@ -183,6 +188,13 @@ class PLMBOM(Document):
 		if bad:
 			frappe.throw(_("Components must be Released first: {0}").format(", ".join(bad)))
 
+	def _check_items_usable(self):
+		"""ERPNext refuses these, so the released BOM would never sync."""
+		refused = bom_data.refused_items(self.lines)
+		if refused:
+			frappe.throw(_("ERPNext does not accept these Items on a BOM: {0}").format(
+				", ".join("{0} ({1})".format(code, why) for code, why in sorted(refused.items()))))
+
 
 def assign_line_ids(lines, before):
 	"""Give every line an id that stays with it, also into copies for later revisions.
@@ -208,6 +220,7 @@ def copy_previous(item_revision):
 	The name is that of the Manufacturing BOM among the copies, or among the revision's own
 	BOMs when there is nothing to copy.
 	"""
+	require_names(item_revision)
 	revision = frappe.get_doc("PLM Item Revision", item_revision)
 	revision.check_permission("read")
 	own = frappe.get_all(
@@ -220,7 +233,7 @@ def copy_previous(item_revision):
 	taken = {bom_types.key(b) for b in own}
 	missing = [b for b in previous if bom_types.key(b) not in taken]
 	if missing:
-		copies = [dict(b, name=_copy_to(revision, b.name)) for b in missing]
+		copies = [dict(b, name=copy_to(revision, b.name)) for b in missing]
 		return bom_types.preferred(copies)["name"]
 	existing = bom_types.preferred(own)
 	if existing:
@@ -231,13 +244,14 @@ def copy_previous(item_revision):
 	frappe.throw(_("The previous revision has no BOM to copy"))
 
 
-def _copy_to(revision, bom_name):
+def copy_to(revision, bom_name, bom_type=None):
+	"""A Draft copy of a BOM for this revision, of the same type or another one."""
 	source = frappe.get_doc("PLM BOM", bom_name)
 	source.check_permission("read")
 	frappe.has_permission("PLM BOM", "create", throw=True)
 	doc = frappe.new_doc("PLM BOM")
 	doc.item_revision = revision.name
-	doc.bom_type = source.bom_type
+	doc.bom_type = bom_type or source.bom_type
 	doc.plant = source.plant
 	doc.quantity = source.quantity
 	doc.source_bom = source.name
@@ -251,6 +265,7 @@ def _copy_to(revision, bom_name):
 @frappe.whitelist()
 def explode(name, qty=1):
 	"""Multi-level explosion of a PLM BOM (permission checked)."""
+	require_names(name)
 	doc = frappe.get_doc("PLM BOM", name)
 	doc.check_permission("read")
 	rows, note = bom_data.explode(doc, MAX_EXPLODE_ROWS, qty)

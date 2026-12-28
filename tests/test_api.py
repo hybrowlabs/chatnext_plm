@@ -3,6 +3,7 @@
 
 """The whitelisted persona APIs, run against tests/fake_frappe.py."""
 
+import json
 import unittest
 from datetime import datetime
 
@@ -40,8 +41,15 @@ class TestAdminApi(FrappeTest):
 
     def test_retry_refuses_an_object_that_did_not_fail(self):
         self.bom["sync_status"] = "Synced"
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(self.frappe.ValidationError, "Only a failed sync"):
             self.api.retry_sync("PLM BOM", "B1")
+
+    def test_retry_of_a_missing_record_says_so(self):
+        with self.assertRaisesRegex(self.frappe.DoesNotExistError, "PLM BOM gone does not exist"):
+            self.api.retry_sync("PLM BOM", "gone")
+        with self.assertRaisesRegex(self.frappe.DoesNotExistError, "PLM BOM &lt;b&gt; does not exist"):
+            self.api.retry_sync("PLM BOM", "<b>")
+        self.assertEqual(self.frappe.enqueued, [])
 
     def test_a_release_made_while_sync_was_off_can_be_synced(self):
         self.bom.update(sync_status="Not Synced", sync_attempts=0, state="Released")
@@ -313,6 +321,40 @@ class TestPlannerApi(FrappeTest):
             ("E1", "Stock disposition of P changed from not set to Scrap"),
             ("E1", "Stock disposition of P changed from Scrap to Rework")])
 
+    def test_several_lines_are_saved_together(self):
+        other = dict(self.line, name="L2")
+        self.frappe.tables["PLM ECO Item"].append(other)
+        self.api.save_dispositions("E1", [{"row": "L1", "disposition": "Scrap"},
+                                          {"row": "L2", "disposition": "Rework"}])
+        self.assertEqual([self.line["disposition_of_stock"], other["disposition_of_stock"]],
+                         ["Scrap", "Rework"])
+        self.assertEqual(len(self.frappe.comments), 2)
+
+    def test_nothing_is_saved_when_one_line_is_wrong(self):
+        good = {"row": "L1", "disposition": "Scrap"}
+        for bad in ({"row": "other", "disposition": "Scrap"}, {"row": "L1x", "disposition": "Burn"},
+                    {"row": ["like", "%"], "disposition": "Scrap"}, {"disposition": "Scrap"}, "L1"):
+            with self.subTest(bad), self.assertRaises(self.frappe.ValidationError):
+                self.api.save_dispositions("E1", [good, bad])
+        for nothing in ([], {}, "L1", None):
+            with self.subTest(nothing), self.assertRaises(self.frappe.ValidationError):
+                self.api.save_dispositions("E1", nothing)
+        self.frappe.parse_json = json.loads
+        with self.assertRaisesRegex(self.frappe.ValidationError, "Choose a stock decision first"):
+            self.api.save_dispositions("E1", "not JSON")
+        self.assertIsNone(self.line["disposition_of_stock"])
+
+    def test_several_lines_need_an_open_change_and_a_planner(self):
+        decisions = [{"row": "L1", "disposition": "Scrap"}]
+        self.frappe.tables["PLM ECO"][0]["state"] = "Released"
+        with self.assertRaises(self.frappe.ValidationError):
+            self.api.save_dispositions("E1", decisions)
+        self.frappe.tables["PLM ECO"][0]["state"] = "Approved"
+        self.frappe.roles = ["PLM Viewer"]
+        with self.assertRaises(self.frappe.PermissionError):
+            self.api.save_dispositions("E1", decisions)
+        self.assertIsNone(self.line["disposition_of_stock"])
+
     def test_a_decision_makes_forms_opened_before_it_stale(self):
         eco = self.frappe.tables["PLM ECO"][0]
         eco["modified"] = "earlier"
@@ -344,8 +386,11 @@ class TestPlannerApi(FrappeTest):
     def test_rejects_unknown_line_and_value(self):
         with self.assertRaises(self.frappe.ValidationError):
             self.api.set_disposition("E1", "other", "Scrap")
-        with self.assertRaises(ValueError):
-            self.api.set_disposition("E1", "L1", "Burn")
+        # A Python error would reach the caller as a 500 without the reason.
+        for bad in ("Burn", "", None, ["Scrap"]):
+            with self.subTest(bad), self.assertRaisesRegex(self.frappe.ValidationError, "Use as is, Rework or Scrap"):
+                self.api.set_disposition("E1", "L1", bad)
+        self.assertIsNone(self.line["disposition_of_stock"])
 
 
 class TestSupplierApi(FrappeTest):
@@ -374,7 +419,7 @@ class TestSupplierApi(FrappeTest):
     def test_acknowledges_own_share_once(self):
         self.api.acknowledge("S1")
         self.assertEqual(self.share["acknowledged"], 1)
-        for share in ("S1", "S2"):
+        for share in ("S1", "S2", "gone"):
             with self.assertRaises(self.frappe.PermissionError):
                 self.api.acknowledge(share)
 

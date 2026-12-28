@@ -229,6 +229,9 @@
        "originalElement": "div"
       }
      ],
+     "classes": [
+      "[&_.truncate]:!leading-snug"
+     ],
      "componentId": "Sidebar-131",
      "componentName": "Sidebar",
      "componentProps": {
@@ -1000,7 +1003,8 @@
                            "children": [
                             {
                              "baseStyles": {
-                              "color": "var(--ink-gray-6)"
+                              "color": "var(--ink-gray-8)",
+                              "fontWeight": "500"
                              },
                              "componentId": "TextBlock-10",
                              "componentName": "TextBlock",
@@ -1049,7 +1053,7 @@
                            "componentName": "Badge",
                            "componentProps": {
                             "label": "{{ item.now || '\u2014' }}",
-                            "theme": "{{ item.now === 'Released' ? 'green' : item.now === 'Obsolete' ? 'red' : 'gray' }}",
+                            "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[item.now] || 'gray' }}",
                             "variant": "subtle"
                            }
                           }
@@ -1084,7 +1088,7 @@
                            "componentName": "Badge",
                            "componentProps": {
                             "label": "{{ item.after || '\u2014' }}",
-                            "theme": "{{ item.after === 'Released' ? 'green' : item.after === 'Obsolete' ? 'red' : 'gray' }}",
+                            "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[item.after] || 'gray' }}",
                             "variant": "subtle"
                            }
                           }
@@ -1318,7 +1322,8 @@
                          "children": [
                           {
                            "baseStyles": {
-                            "color": "var(--ink-gray-6)"
+                            "color": "var(--ink-gray-8)",
+                            "fontWeight": "500"
                            },
                            "componentId": "TextBlock-66",
                            "componentName": "TextBlock",
@@ -1590,7 +1595,8 @@
                        "children": [
                         {
                          "baseStyles": {
-                          "color": "var(--ink-gray-6)"
+                          "color": "var(--ink-gray-8)",
+                          "fontWeight": "500"
                          },
                          "componentId": "TextBlock-38",
                          "componentName": "TextBlock",
@@ -1639,7 +1645,7 @@
                        "componentName": "Badge",
                        "componentProps": {
                         "label": "{{ item.now || '\u2014' }}",
-                        "theme": "{{ item.now === 'Released' ? 'green' : item.now === 'Obsolete' ? 'red' : 'gray' }}",
+                        "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[item.now] || 'gray' }}",
                         "variant": "subtle"
                        }
                       }
@@ -1674,7 +1680,7 @@
                        "componentName": "Badge",
                        "componentProps": {
                         "label": "{{ item.after || '\u2014' }}",
-                        "theme": "{{ item.after === 'Released' ? 'green' : item.after === 'Obsolete' ? 'red' : 'gray' }}",
+                        "theme": "{{ ({ 'Released': 'green', 'Approved': 'green', 'Rejected': 'red', 'Submitted': 'amber', 'In Review': 'amber', 'In Approval': 'amber' })[item.after] || 'gray' }}",
                         "variant": "subtle"
                        }
                       }
@@ -1949,7 +1955,7 @@
  "doctype": "Studio Page",
  "frappe_app": "chatnext_plm",
  "is_standard": 1,
- "modified": "2027-02-28 00:00:25.320172",
+ "modified": "2027-02-28 00:00:27.805765",
  "name": "release",
  "page_name": "plm-release",
  "page_title": "Release",

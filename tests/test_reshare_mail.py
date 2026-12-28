@@ -35,6 +35,16 @@ class TestReshareMail(FrappeTest):
         self.notifications.on_revision_update(doc)
         self.assertEqual(len(self.mail), 1)
 
+    def test_the_managers_are_asked_when_there_is_no_controller(self):
+        self.frappe.tables["Has Role"].append({"role": "PLM Manager", "parenttype": "User", "parent": "m@example.com"})
+        self.frappe.tables["User"].append({"name": "m@example.com", "enabled": 1})
+        self.frappe.tables["PLM Supplier Share"].pop()
+        self.notifications.tell_reshare("P-B")
+        self.frappe.tables["User"][0]["enabled"] = 0  # the only controller left
+        self.notifications.tell_reshare("P-B")
+        self.assertEqual([m["recipients"] for m in self.mail], [["dc@example.com"], ["m@example.com"]])
+        self.assertEqual(self.mail[0]["subject"], "P revision B is released: 1 supplier holds an earlier revision")
+
     def test_a_change_order_release_tells_controllers(self):
         eco = Row(affected_items=[Row(item_revision_to="P-B"), Row(item_revision_to=None)])
         self.notifications.tell_reshare_after_eco(eco)

@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Hybrowlabs and contributors
 # License: AGPL-3.0-or-later. See LICENSE.
 """The reads behind the PLM Manager screens."""
+import datetime
 import unittest
 
 from tests.fake_frappe import NOW
@@ -71,6 +72,10 @@ class TestManagerApi(ECOControllerCase):
         self.frappe.tables["ToDo"] = [
             {"name": "T", "reference_type": "PLM ECO", "reference_name": "ECO-1", "status": "Open",
              "allocated_to": "asha", "description": "Stock decision needed: ECO-1"}]
+        # Somebody who is no longer a planner cannot answer, so the manager can ask again.
+        self.assertEqual(stock(self.preview(state="Approved")), (False, False, True))
+        self.frappe.tables["User"] = [{"name": "asha", "enabled": 1}]
+        self.frappe.tables["Has Role"] = [{"role": "PLM Planner", "parenttype": "User", "parent": "asha"}]
         self.assertEqual(stock(self.preview(state="Approved")), (False, True, False))
 
     def test_a_new_part_needs_no_stock_decision(self):
@@ -142,6 +147,20 @@ class TestManagerApi(ECOControllerCase):
         self.assertEqual(rows[0]["approvers"],
                          [{"eco": "E1", "row": "E1-r", "user": "meera", "full_name": "Meera"}])
 
+    def test_an_approval_waits_from_the_day_its_stage_was_asked(self):
+        old = NOW - datetime.timedelta(days=30)
+        self.frappe.tables["PLM ECO"] = [
+            {"name": name, "title": name, "state": "In Approval", "submitted_on": old, "modified": old,
+             "owner": "asha", "requested_by": "asha"} for name in ("E1", "E2", "E3")]
+        self.frappe.tables["PLM ECO Approval"] = [
+            {"name": "%s-%d" % (eco, stage), "parent": eco, "parenttype": "PLM ECO", "stage": stage,
+             "approver_role": "Design Lead", "decision": "Pending" if days is None else "Approved",
+             "decided_on": None if days is None else NOW - datetime.timedelta(days=days)}
+            for eco, stage, days in (("E1", 1, None), ("E1", 2, None), ("E2", 1, 1), ("E2", 2, None),
+                                     ("E3", 1, 8), ("E3", 2, None))]
+        self.assertEqual([(r["row"], r["days_waiting"]) for r in self.api.get_pending_approvals()],
+                         [("E1-1", 30), ("E3-2", 8)])
+
     def test_approvers_must_hold_the_role_be_able_to_decide_and_not_be_the_author(self):
         self.frappe.tables["Has Role"] = [
             {"role": role, "parent": user, "parenttype": "User"} for role, user in
@@ -208,6 +227,13 @@ class TestManagerApi(ECOControllerCase):
         self.assertEqual(shown("365"), ["open", "draft", "old", "touched", *near[2:]])
         self.assertEqual(shown("0"), shown("365"))
         self.assertEqual(shown("5"), ["open", "draft", "later"])
+
+    def test_a_period_that_is_not_a_number_is_refused_with_the_reason(self):
+        for call in (self.api.get_schedule, self.api.get_stuck_ecos):
+            for value in ("soon", ["5"], None):
+                with self.subTest(call=call.__name__, value=value), \
+                        self.assertRaisesRegex(self.frappe.ValidationError, "whole number"):
+                    call(value)
 
     def test_schedule_words_its_dates_the_way_the_other_lists_do(self):
         self.frappe.tables["PLM ECO"] = [

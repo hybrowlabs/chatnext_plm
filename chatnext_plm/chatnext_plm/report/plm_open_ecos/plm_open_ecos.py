@@ -22,6 +22,6 @@ def execute(filters=None):
 		{"fieldname": "state", "label": _("State"), "fieldtype": "Data", "width": 110},
 		{"fieldname": "priority", "label": _("Priority"), "fieldtype": "Data", "width": 90},
 		{"fieldname": "requested_by", "label": _("Requested By"), "fieldtype": "Link", "options": "User", "width": 160},
-		{"fieldname": "age_days", "label": _("Days Since Update"), "fieldtype": "Int", "width": 110},
+		{"fieldname": "age_days", "label": _("Days Waiting"), "fieldtype": "Int", "width": 110},
 	]
 	return columns, data

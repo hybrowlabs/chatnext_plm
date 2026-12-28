@@ -91,6 +91,10 @@ td a{color:var(--ink9);font-weight:500}
 .steps li{display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:99px;border:1px solid var(--g4);color:var(--ink5);font-size:12px}
 .steps li.done{background:var(--g2);border-color:var(--g2);color:var(--ink9)}
 .steps svg.i{width:13px;height:13px}
+.steps.setup a{display:flex;align-items:center;gap:6px}
+.steps li.on{border-color:var(--ink9);color:var(--ink9)}
+.choice{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px;margin-bottom:8px;border:1px solid var(--g4);border-radius:10px}
+.choice.on{border-color:var(--ink9)}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .seg{display:inline-flex;gap:2px;padding:2px;border-radius:10px;background:var(--g2)}
 .seg a{display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:8px;color:var(--ink6)}
@@ -135,6 +139,7 @@ button.line .tag{justify-self:start}
 .detail{padding:8px 12px 12px;background:var(--g1);display:flex;flex-wrap:wrap;gap:16px;color:var(--ink5)}
 .detail b{display:block}
 @media (max-width:720px){
+ .steps.setup li:not(.on) span{display:none}
  body{font-size:14px}
  .app{display:block;padding-bottom:128px}
  nav{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;background:var(--white);border:0;border-top:1px solid var(--g4);padding:0;gap:0;z-index:3}
@@ -243,6 +248,9 @@ const to=(t,u)=>`<a href="#${u}">${t}</a>`;
 const field=(l,v,i="")=>`<label class="field"><span>${l}</span><div>${i?icon(i):""}${v}</div></label>`;
 const note=(t,k="")=>`<div class="note ${k}">${icon(k==="ok"?"check":"alert")}<div>${t}</div></div>`;
 const steps=(n)=>`<ol class="steps">${["Draft","In approval","Approved","Released"].map((s,i)=>`<li class="${i<n?"done":""}">${i<n?icon("check"):""}${s}</li>`).join("")}</ol>`;
+const SETUP=[["Check the site","setup-site"],["Choose a setup","setup-profile"],["Bring in data","setup-data"],["Invite people","setup-people"],["Finish","setup-finish"]];
+const setupStep=(n,done,title,body,next,skip)=>page(title,"",`<ol class="steps setup">${SETUP.map(([t,k],i)=>`<li class="${i===n?"on":done.includes(i)?"done":""}"><a href="#admin/${k}">${done.includes(i)&&i!==n?icon("check"):i+1} <span>${t}</span></a></li>`).join("")}</ol>${body}`,{crumbs:[["Admin","admin/home"]],actions:[...(skip?[["Skip this step","admin/"+SETUP[n+1][1],""]]:[]),[next,"admin/"+(n<4?SETUP[n+1][1]:"home"),"main"]]});
+const choice=(title,sub,right,on="")=>`<div class="choice ${on}"><div><b>${title}</b><div class="mute">${sub}</div></div>${right}</div>`;
 const two=(a,b)=>`<div class="cols"><div>${a}</div><div>${b}</div></div>`;
 const page=(title,sub,body,opt={})=>({title,sub,body,...opt});
 
@@ -391,6 +399,26 @@ supplier:{name:"Supplier (external)",nav:[["My parts","home"]],screens:{
  home:["Supplier home","12",()=>page("Shared with you","Confirm once you have the current files",table(["Part","Rev","State","Shared"],[[to("PN-00042 Mounting bracket","supplier/part"),"C, replaces B",tag("Confirm","warn"),"today"],[to("PN-00057 Bracket spacer","supplier/part"),"A",tag("Confirmed","ok"),"2 Dec"]]),{actions:[["Open PN-00042","supplier/part","main"]]})],
  part:["Part","12",()=>page("PN-00042 rev C","Mounting bracket",note("Rev C replaces rev B. Stop using rev B files.")+viewer("C","bracket-c.step")+list(item("Bracket drawing","PDF, 214 KB",btn("Download","supplier/part")),item("Bracket model","STEP, 1.2 MB",btn("Download","supplier/part"))),{crumbs:[["My parts","supplier/home"]],actions:[["Confirm I have rev C","supplier/done","main"]]})],
  done:["Confirmed","12",()=>page("Confirmed","You are up to date",note("Rev C confirmed. The person who shared it is mailed.","ok"),{crumbs:[["My parts","supplier/home"]],actions:[["Next: look it up","viewer/home","main"]]})]}},
+admin:{name:"Administrator",nav:[["Admin","home"]],screens:{
+ home:["Admin home","-",()=>page("Admin","",note("Setup is not finished. 3 steps are left.")+figs([0,"Failed item syncs"],[0,"Failed BOM syncs"])+h("Failed syncs")+list(item("Nothing failed","Released parts and BOMs are up to date in ERPNext")),{actions:[["Dismiss setup","admin/home",""],["Continue setup","admin/setup-data","main"]]})],
+ "setup-site":["Setup 1: check the site","-",()=>setupStep(0,[],"Check the site",list(
+  item("Background jobs","Not running. Ask your hosting provider to start the scheduler and the workers.",tag("Fix this","bad")),
+  item("Outgoing email","No account yet. Reminders and invitations are not mailed until you add one.",tag("Check","warn")),
+  item("Frappe and ERPNext versions","",tag("Ready","ok")),item("Company","",tag("Ready","ok")),item("Item groups and units","",tag("Ready","ok")),item("Sync to ERPNext","",tag("Ready","ok")))+acts(btn("Check again","admin/setup-site")),"Next: choose a setup")],
+ "setup-profile":["Setup 2: choose a setup","-",()=>setupStep(1,[],"Choose a setup",h("How do you approve changes?")
+  +choice("Small team","One change type. A PLM Manager approves.",btn("Choose","admin/setup-profile"))
+  +choice("Standard","Design changes and document changes. A PLM Approver approves.",tag("Chosen","ok"),"on")
+  +choice("Regulated","Adds quality changes. A PLM Approver and a PLM Quality Manager approve.",btn("Choose","admin/setup-profile"))
+  +h("Part numbers")+field("Part number series","PN-.#####")+`<p class="mute">The next part gets PN-00001.</p>`,"Save and continue",true)],
+ "setup-data":["Setup 3: bring in data","-",()=>setupStep(2,[1],"Bring in data",
+  choice("Use the Items in ERPNext","1,240 Items can become parts. You see the list before anything changes.",btn("See the list","admin/setup-data"))
+  +choice("Load sample data","A few made-up parts and one change. You can remove them later.",btn("Load samples","admin/setup-data"))
+  +choice("Start empty","Engineers create parts themselves.",btn("Start empty","admin/setup-people")),"Next: invite people")],
+ "setup-people":["Setup 4: invite people","-",()=>setupStep(3,[1],"Invite people",note("You need an engineer and a second person who approves. Nobody can approve their own change.")
+  +table(["Email","What they do"],[["a.rao@example.com","Design parts"],["r.menon@example.com","Approve changes"]])+acts(btn("Add a person","admin/setup-people")),"Invite and continue",true)],
+ "setup-finish":["Setup 5: finish","-",()=>setupStep(4,[1,3],"Finish",list(
+  item("Check the site","1 thing to fix: background jobs",btn("Open","admin/setup-site")),item("Choose a setup","Standard, parts numbered PN-.#####",tag("Done","ok")),
+  item("Bring in data","Skipped",btn("Open","admin/setup-data")),item("Invite people","1 engineer, 1 approver",tag("Done","ok")))+acts(btn("Try a first change","admin/home")),"Finish setup")]}},
 viewer:{name:"Read-only stakeholder",nav:[["Search","home"]],screens:{
  home:["Search","13",()=>page("Released parts","Drafts and change orders are not shown",field("Search","bracket","search")+table(PARTCOLS,partRows("viewer/part")))],
  part:["Part","13",()=>partPage("viewer")]}}
@@ -406,11 +434,11 @@ const libFor=(r)=>({
  "lib-docs":["Library: documents","-",()=>page("Documents",libSub,tabs("lib-docs",r)+table(["Document","Version","State","Checked out by"],[["Bracket drawing","4",tag("Released","ok"),"Nobody"],["Cover drawing","2",tag("Draft"),"A. Rao"],["Label artwork","1",tag("Released","ok"),"Nobody"]]))]});
 const INTERNAL=["engineer","reviewer","manager","controller","planner"];
 INTERNAL.forEach(r=>Object.assign(ROLES[r].screens,libFor(r)));
-const WHO={engineer:["A. Rao","AR"],reviewer:["R. Menon","RM"],manager:["P. Shah","PS"],controller:["L. Dias","LD"],planner:["N. Paul","NP"],supplier:["Metalworks Ltd","ML"],viewer:["T. Sen","TS"]};
-const NAVICON={"My work":"home","Parts":"cube","Changes":"change","To review":"check","Decided":"clock","Today":"home","Stuck":"alert","Schedule":"calendar","Sync":"sync","Documents":"file","Shares":"share","Check-outs":"lock","Work Orders":"gear","Upcoming":"calendar","My parts":"cube","Search":"search"};
+const WHO={engineer:["A. Rao","AR"],reviewer:["R. Menon","RM"],manager:["P. Shah","PS"],controller:["L. Dias","LD"],planner:["N. Paul","NP"],supplier:["Metalworks Ltd","ML"],viewer:["T. Sen","TS"],admin:["K. Bose","KB"]};
+const NAVICON={"My work":"home","Parts":"cube","Changes":"change","To review":"check","Decided":"clock","Today":"home","Stuck":"alert","Schedule":"calendar","Sync":"sync","Documents":"file","Shares":"share","Check-outs":"lock","Work Orders":"gear","Upcoming":"calendar","Admin":"gear","My parts":"cube","Search":"search"};
 const COUNTS={"engineer/home":1,"reviewer/home":2,"manager/home":1,"manager/stuck":2,"controller/home":1,"controller/checkouts":1,"planner/home":1,"planner/orders":2,"supplier/home":1};
 // Detail screens light up the section they belong to.
-const PARENT={engineer:{parts:"lib-parts",part:"lib-parts",bom:"lib-parts",compare:"lib-parts","lib-part":"lib-parts",document:"lib-docs",change:"lib-changes","change-status":"lib-changes"},
+const PARENT={admin:Object.fromEntries(SETUP.map(([,k])=>[k,"home"])),engineer:{parts:"lib-parts",part:"lib-parts",bom:"lib-parts",compare:"lib-parts","lib-part":"lib-parts",document:"lib-docs",change:"lib-changes","change-status":"lib-changes"},
  reviewer:{review:"home",reject:"home","lib-part":"lib-parts"},manager:{release:"home",reassign:"stuck","lib-part":"lib-parts"},controller:{release:"home",share:"home","lib-part":"lib-parts"},planner:{impact:"home","lib-part":"lib-parts"},supplier:{part:"home",done:"home"},viewer:{part:"home"}};
 // The choice is remembered between visits where the browser allows it.
 let mini=false;
@@ -451,7 +479,7 @@ function render(keep){
  document.getElementById("nav").innerHTML=sidebar(r,s);
  document.getElementById("nav").className=role.nav.length<2&&!INTERNAL.includes(r)?"one":"";
  document.getElementById("top").innerHTML=header(r,p);
- document.getElementById("main").innerHTML=`<p class="sub">${p.sub}</p>${p.body}`;
+ document.getElementById("main").innerHTML=(p.sub?`<p class="sub">${p.sub}</p>`:"")+p.body;
  if(keep!==true) window.scrollTo(0,0);
 }
 document.getElementById("role").onchange=e=>location.hash=`${e.target.value}/home`;

@@ -54,8 +54,10 @@ class TestCompareWithPrevious(unittest.TestCase):
         self.assertNotIn("No changes", message)
 
     def test_field_changes_alone(self):
-        message = self.compare(fields=[{"field": "title", "old": "a", "new": "b"}])
-        self.assertIn("<td>title</td><td>a</td><td>b</td>", message)
+        message = self.compare(fields=[{"field": "title", "label": "Title", "old": "a", "new": "b"},
+                                       {"field": "class_attributes", "label": "Coated", "old": 1, "new": 0}])
+        self.assertIn("<td>Title</td><td>a</td><td>b</td>", message)
+        self.assertIn("<td>Coated</td><td>1</td><td>0</td>", message)
 
     def test_identical_revisions(self):
         self.assertEqual(self.compare(), "No changes.")

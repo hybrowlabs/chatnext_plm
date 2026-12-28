@@ -1,0 +1,59 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 10:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "property_name",
+  "target",
+  "direction",
+  "applies_to"
+ ],
+ "fields": [
+  {
+   "fieldname": "property_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "SolidWorks Property",
+   "reqd": 1
+  },
+  {
+   "description": "A part revision field, or class_attributes. and the name of a class attribute.",
+   "fieldname": "target",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "PLM Field",
+   "reqd": 1
+  },
+  {
+   "default": "CAD to PLM",
+   "fieldname": "direction",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Direction",
+   "options": "CAD to PLM\nPLM to CAD",
+   "reqd": 1
+  },
+  {
+   "default": "All",
+   "fieldname": "applies_to",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Applies To",
+   "options": "All\nPart\nAssembly\nDrawing",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-26 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Chatnext PLM",
+ "name": "PLM CAD Property Map",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

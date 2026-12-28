@@ -104,6 +104,10 @@ def record_route(roles, doctype, name, state=None):
         return page("shares") if controls else page("supplier")
     if doctype == "PLM Document" and not name:
         return page("doccontrol") if controls else None
+    if doctype == "PLM ECO" and not name:  # a message about several changes that are due
+        return page("schedule") if has_any_role(roles, ("PLM Manager",)) else None
+    if doctype == "PLM Sync Log":  # a message about several failed syncs
+        return page("sync") if has_any_role(roles, SUPERVISORS) else None
     if not name or not reads_parts:
         return None
     if doctype == "PLM ECO":
@@ -125,6 +129,8 @@ def record_route(roles, doctype, name, state=None):
 def navigation(roles, desk_doctypes):
     """The app menu: the pages the roles give, then the lists in desk_doctypes."""
     own = sorted((BY_ROLE[r] for r in set(roles) if r in BY_ROLE), key=lambda p: (p.priority, p.key))
+    if not own and "System Manager" in roles:  # who installed the app has no PLM role yet
+        own = [BY_KEY["admin"]]
     items = []
     for p in own:
         label = HOME_LABELS.get(p.key) if len(own) == 1 else None
@@ -215,9 +221,9 @@ def pending_rows_for(rows, user, roles):
 def validate_decision(decision, comment):
     """Raise ValueError for an invalid decision; rejection needs a comment."""
     if decision not in DECISIONS:
-        raise ValueError("decision must be one of %s" % ", ".join(DECISIONS))
+        raise ValueError("The decision must be one of: %s" % ", ".join(DECISIONS))
     if decision == "Rejected" and not (comment or "").strip():
-        raise ValueError("a comment is required when rejecting")
+        raise ValueError("Enter a comment to reject this change")
 
 
 def apply_decision(rows, user, roles, decision, comment, now):
@@ -225,7 +231,7 @@ def apply_decision(rows, user, roles, decision, comment, now):
     validate_decision(decision, comment)
     idx = pending_rows_for(rows, user, roles)
     if not idx:
-        raise PermissionError("no pending approval for this user")
+        raise PermissionError("No approval of this change is waiting for you")
     new = [dict(r) for r in rows]
     row = new[idx[0]]
     row.update(decision=decision, comment=comment or "", decided_on=now, user=user)
@@ -299,7 +305,7 @@ DISPOSITIONS = ("Use as is", "Rework", "Scrap")
 
 def validate_disposition(value):
     if value not in DISPOSITIONS:
-        raise ValueError("disposition must be one of %s" % ", ".join(DISPOSITIONS))
+        raise ValueError("Choose a stock decision: %s or %s" % (", ".join(DISPOSITIONS[:-1]), DISPOSITIONS[-1]))
 
 
 # ---- supplier sharing ----------------------------------------------------
@@ -349,6 +355,13 @@ class _Text(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag in self.BLOCKS:
             self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        # What follows a block or a cell must not run into its last word.
+        if tag in self.BLOCKS:
+            self.parts.append("\n")
+        elif tag in ("td", "th"):
+            self.parts.append(" ")
 
     def handle_data(self, data):
         self.parts.append(data)

@@ -37,13 +37,14 @@ class TestECOGuards(unittest.TestCase):
         self.saved = {name: sys.modules.pop(name, None) for name in STUBBED}
         frappe = types.ModuleType("frappe")
         frappe._ = lambda s: s
+        frappe.PermissionError = _Throw
         frappe.flags = {}
 
         class _Flags(dict):
             __setattr__ = dict.__setitem__
 
         frappe.flags = _Flags()
-        frappe.db = types.SimpleNamespace(get_value=lambda *a, **k: None)
+        frappe.db = types.SimpleNamespace(get_value=lambda *a, **k: None, get_single_value=lambda *a, **k: None)
         frappe.get_all = lambda *a, **k: []
         # ``from package import impact`` would otherwise reuse one bound to another stub.
         package = sys.modules.get("chatnext_plm.chatnext_plm")
@@ -154,6 +155,14 @@ class TestECOGuards(unittest.TestCase):
         self.assertEqual(self._decide(two, "Approved")["state"], "In Approval")
         self.assertFalse(self.frappe.flags.get("plm_approvals_by_server"))
 
+    def test_the_api_says_why_it_refuses_a_decision(self):
+        doc = self._eco()
+        for decision, comment, reason in (("Rejected", " ", "Enter a comment"),
+                                          ("Maybe", "x", "must be one of")):
+            with self.assertRaisesRegex(_Throw, reason):
+                self._decide(doc, decision, comment)
+        self.assertEqual(doc.approvals[0].decision, "Pending")
+
     def test_a_decision_needs_an_eco_in_approval(self):
         for state in ("Submitted", "Approved", "Released"):
             doc = self._eco(state)
@@ -261,6 +270,13 @@ class TestECOGuards(unittest.TestCase):
             self.assertEqual(len(doc.approvals), 1)
             self.assertIn(("Draft", doc.state), allowed)
 
+    def test_an_impossible_state_is_refused_with_the_reason(self):
+        for state in ("Released", "Bogus"):
+            doc = self._eco("Draft")
+            doc.state = state
+            with self.subTest(state), self.assertRaisesRegex(_Throw, "cannot move from Draft to " + state):
+                doc.validate()
+
     def test_a_change_type_without_approver_roles_cannot_be_submitted(self):
         doc = self._eco("Draft", approvers=())
         doc.state = "In Approval"
@@ -285,7 +301,7 @@ class TestECOGuards(unittest.TestCase):
         doc = self._eco(approvers=("PLM Quality Manager", "PLM Approver"))
         doc.approvals[0]["stage"], doc.approvals[1]["stage"] = 1, 2
         doc._before = copy.deepcopy(doc)
-        with self.assertRaises(PermissionError):
+        with self.assertRaisesRegex(_Throw, "No approval of this change is waiting for you"):
             self._decide(doc, "Approved")
 
     def test_a_draft_with_an_incomplete_effectivity_is_refused(self):
