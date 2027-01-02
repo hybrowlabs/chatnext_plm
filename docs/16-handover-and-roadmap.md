@@ -33,7 +33,7 @@ Use the existing Gitea repositories. Do not copy private source or private speci
 | Private `chatnext-plm/chatnext_plm_cad`, `main` | `e35fbc7746ea6caa18a8a8f6150a9ee6a7855841` | Historical private server repository |
 | Private `chatnext-plm/chatnext-plm-solidworks`, `main` | `88de3d7efa6e486a4efae2d86f4950ec34c50948` | Private add-in specification and plan |
 | Private `chatnext-plm/chatnext-plm-solidworks`, `feat/test-addin` | `5ea83ad1d997d8a64546209f2b86d69e599d559f` | Open PR 6, unproved Windows prototype |
-| Private `chatnext-plm/chatnext_plm_cad`, `wip/worker2-closeout-tools` | `4e9a879303731974f8b71048a177f13e8aac094c` | Untested, sanitized local helper archive, not product code |
+| Private `chatnext-plm/chatnext_plm_cad`, `wip/worker2-closeout-tools` | `b29deaae9dcf54641b2c71596d31804a03facf93` | Untested, sanitized local helper archive, not product code |
 
 The server implementation moved into public main with the owner's permission. The private server repository remains historical evidence. Do not merge its old branches into the public app.
 
@@ -150,7 +150,7 @@ The following branches were pushed to public main and verified with `git ls-remo
 | `bundle-scratch` | `0cb180011b804f962d8f96b537a49694e6a49187` |
 | `bundle-trial-keep` | `f02252e1eb230bf84bbdcc17e670fdb888e07d5f` |
 
-The private helper archive contains 473 sanitized helper files plus a README and manifest. Its manifest records original paths and hashes. Read it before using a helper. It is not tested product code.
+The private helper archive contains 484 sanitized helper files plus a README and manifest. Its manifest records original paths and hashes. Read it before using a helper. It is not tested product code.
 
 Local-only files remain in these categories:
 
