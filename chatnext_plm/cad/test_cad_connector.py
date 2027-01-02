@@ -40,6 +40,18 @@ def allow_new_parts():
     settings.save()
 
 
+def submitted_change(revision, title):
+    """A change that waits to release this part. Return its name; the user is Administrator afterwards."""
+    frappe.set_user("Administrator")
+    kind = frappe.get_doc({"doctype": "PLM ECO Type", "type_name": title,
+                           "approver_roles": [{"role": "PLM Approver"}]}).insert().name
+    change = frappe.get_doc({
+        "doctype": "PLM ECO", "title": title, "eco_type": kind, "reason": "Test",
+        "affected_items": [{"item_revision_to": revision, "change_description": "New"}]}).insert()
+    frappe.db.set_value("PLM ECO", change.name, "state", "Submitted")
+    return change.name
+
+
 def check_in(answer, content):
     """One new version, the way the browser makes it."""
     file = frappe.get_doc({"doctype": "File", "file_name": frappe.generate_hash() + ".txt", "is_private": 1,
@@ -236,14 +248,7 @@ class TestConnector(IntegrationTestCase):
     def test_a_drawing_of_a_part_on_a_submitted_change_is_added_without_the_link(self):
         (model,) = self.add(part(self.name("A.sldprt")))
         revision = model["configurations"][0]["item_revision"]
-        frappe.set_user("Administrator")
-        kind = frappe.get_doc({"doctype": "PLM ECO Type", "type_name": self.prefix,
-                               "approver_roles": [{"role": "PLM Approver"}]}).insert().name
-        change = frappe.get_doc({
-            "doctype": "PLM ECO", "title": self.prefix, "eco_type": kind, "reason": "Test",
-            "affected_items": [{"item_revision_to": revision, "change_description": "New"}]}).insert()
-        frappe.db.set_value("PLM ECO", change.name, "state", "Submitted")
-        self.assertIn(change.name, self.warning_of_a_drawing(model, self.mia))
+        self.assertIn(submitted_change(revision, self.prefix), self.warning_of_a_drawing(model, self.mia))
         self.assertEqual(len(frappe.get_doc(REVISION, revision).documents), 1)
 
     def test_the_holder_is_notified_once(self):

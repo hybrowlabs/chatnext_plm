@@ -27,6 +27,13 @@ All are in `chatnext_plm.cad.api.connector`. [openapi.json](openapi.json) lists 
 | `register_files` | gives new files a part number, a PLM Document and a check-out. All files, or none. |
 | `check_out`, `undo_check_out` | work on each file alone, so one refusal does not stop the others. |
 | `request_checkin` | asks the person who has a file to check it in, once per person and check-out. |
+| `plan_checkin` | says what a check-in would do with each file, what stands in its way, and which properties the file must get. Writes nothing. |
+| `commit_checkin` | queues one check-in of files that are already uploaded as private files. |
+| `get_checkin` | gives the status, the new versions and the warnings of a check-in, to the person who sent it. |
+| `create_manufacturing_bom` | copies the Engineering BOM of a part into a Draft Manufacturing BOM, once. ERPNext only builds from a Manufacturing BOM. |
+| `search` | finds files by file name, title or part number, 50 at a time. |
+| `get_structure` | lists a file and every file it needs, with document, version and SHA-256. |
+| `download` | sends the original bytes of one version, and writes the download log. |
 
 - **One lock:** the check-out is the one of the PLM Document, so the browser and SolidWorks respect each other. PLM CAD
   Checkout only adds the computer and folder.
@@ -34,3 +41,52 @@ All are in `chatnext_plm.cad.api.connector`. [openapi.json](openapi.json) lists 
 - **Drawings:** a drawing is linked to the part of its model. When that part is not a Draft, waits on a submitted or approved
   change, or is closed to the user, the drawing is added without the link, and the answer has a warning.
 - **Hidden files:** a file whose document a user may not read answers `readable: false`, and nothing else about it.
+
+## Check-in
+
+A check-in is one PLM CAD Check-in record and one background job.
+
+- **All or nothing:** new versions, links and part properties are stored together. After any refusal or error nothing has
+  changed, every file is still checked out, and `error` says why.
+- **Safe to repeat:** the add-in chooses a request id. The same id again returns the first check-in, also after a lost
+  connection.
+- **Checked first:** each file must be checked out by the sender, start from the latest version, and arrive undamaged
+  (SHA-256). A component that is not in PLM stops the check-in; it is never left out silently.
+- **Links** are kept for each version: which version of an assembly or drawing uses which version of another file.
+- **Properties** follow the map in PLM CAD Settings. PLM owns the part number and the revision, so a different value in the
+  file gives a warning. A property that is empty leaves PLM as it is. A released part is never
+  changed. Neither is a part on a submitted change, or one the user may only read: the check-in goes on, with a warning.
+
+## The BOM of an assembly
+
+A check-in with `update_bom` writes the Draft BOM of the part that the assembly stands for. PLM CAD Settings says which type;
+the default is Engineering.
+
+- **Lines from SolidWorks:** one per component file and configuration, with the instances counted. When the model changes, the
+  revision and quantity follow it, and the find number, scrap and notes stay. A component that left the model leaves the BOM.
+- **Lines added by hand** are never changed or removed. This includes a copy of a SolidWorks line. If the same component is
+  on the BOM both ways, the check-in warns.
+- **No line:** a component marked "Exclude from bill of materials".
+- **Not Draft, on a submitted change, or not yours to change:** the BOM stays as it is and the check-in warns.
+- **Empty model:** PLM refuses a BOM without lines. The old lines then stay, and the check-in warns that they are out of date.
+
+A part cannot be released while one of its SolidWorks files, or a drawing linked to it, is checked out.
+
+## Open from PLM
+
+`get_structure` lists what the add-in must have before it opens an assembly or a drawing. It downloads only the files whose
+SHA-256 differs from its local copy.
+
+- **`latest`:** the newest version of every file.
+- **`as_saved`:** the versions that were stored together with one version of the top file. `document` and `version` choose
+  that version; without them it is the latest.
+- **Two versions of one file:** SolidWorks cannot open both, so the newer one is listed, with a warning.
+- **Left out, with a warning:** a component that the user may not read (counted, not named), and one that was never checked in.
+- **Unknown components, with a warning:** a check-in from the browser does not say which files an assembly or a drawing uses.
+  The answer then has only the file itself, until somebody checks it in from SolidWorks.
+- **Not followed:** an external reference. A part made inside an assembly opens without that assembly.
+- **Library parts** are listed without a version. They come from the library folder.
+
+`download` follows the rules of the PLM Document. An earlier version also needs write access, as in the browser. If the site
+changes files on download, for example with a watermark, the add-in gets a refusal and no file: a changed SolidWorks file
+could be damaged. The size limit of the browser viewer does not count here.
