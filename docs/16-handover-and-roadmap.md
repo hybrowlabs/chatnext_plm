@@ -149,6 +149,9 @@ The following branches were pushed to public main and verified with `git ls-remo
 | `bundle-rev527` | `07b16e378c89442273b7f0ecc651c971ee411255` |
 | `bundle-scratch` | `0cb180011b804f962d8f96b537a49694e6a49187` |
 | `bundle-trial-keep` | `f02252e1eb230bf84bbdcc17e670fdb888e07d5f` |
+| `unreachable-review-history` | `0277f3b52454a8caffda213a8a8813b1eece83da` |
+
+The last branch retains 209 abandoned Git commits through 78 parent tips. Its tree equals the delivered main tree. Do not merge it.
 
 The private helper archive contains 484 sanitized helper files plus a README and manifest. Its manifest records original paths and hashes. Read it before using a helper. It is not tested product code.
 
