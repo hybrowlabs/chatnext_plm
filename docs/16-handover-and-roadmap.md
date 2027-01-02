@@ -139,9 +139,11 @@ Worker4 inspected 60 worktrees or clones in 18 Git stores. Their preservation ev
 - Another 89 abandoned rehearsal, stash and rebase tips are verified under `wip/archive-worker4-orphan-20270102/<hash>`.
 - Private CAD model WIP and four private orphan tips remain in the private repository.
 - Private CAD draft PR 11 preserves recovery notes, 16 helpers, five framework patches and manifests.
-- Its branch is `wip/archive-worker4-closeout-20270102`, verified head `babc3bae7e1ab4ebe483b61cedf6e9bead439b62`.
+- Its branch is `wip/archive-worker4-closeout-20270102`, verified head `743097b9648fd51e1bafa8c83e52213c3ec15aa0`.
 - Worker4 reports its checks passed: 49 tests and 92% coverage. These tests do not certify the Windows add-in.
-- Their public loose-probe archive still requires completed checks, push and remote verification. Their VM is not ready for archive yet.
+- Public probes are preserved on `wip/archive-worker4-probes-20270102`, head `1ef1f28193ae5dd6ad2c888dde20a22367ebb056`, draft PR 1015.
+- Their public archive tests and the combined handover review remain pending. Source preservation alone does not certify archive readiness.
+- An empty private add-in access-check commit is preserved on a private orphan WIP branch.
 
 Runtime credentials, databases, dependencies, generated responses and caches are excluded. The private recovery supplement lists those exclusions and the restoration limits. Do not copy it into public main.
 
