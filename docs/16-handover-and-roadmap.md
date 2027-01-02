@@ -131,6 +131,20 @@ An administrator must inspect the protected deployment credential and rerun the 
 
 A Git checkout is not a database backup. No database or secret backup is included in these repositories. This closeout did not perform a restore drill.
 
+## Worker4 preservation inventory
+
+Worker4 inspected 60 worktrees or clones in 18 Git stores. Their preservation evidence is in [issue 1013](https://git.hybrowlabs.com/chatnext-plm/main/issues/1013#issuecomment-36212).
+
+- Nine historical public branch heads are verified under `wip/archive-worker4-20270102/*`.
+- Another 89 abandoned rehearsal, stash and rebase tips are verified under `wip/archive-worker4-orphan-20270102/<hash>`.
+- Private CAD model WIP and four private orphan tips remain in the private repository.
+- Private CAD draft PR 11 preserves recovery notes, 16 helpers, five framework patches and manifests.
+- Its branch is `wip/archive-worker4-closeout-20270102`, verified head `babc3bae7e1ab4ebe483b61cedf6e9bead439b62`.
+- Worker4 reports its checks passed: 49 tests and 92% coverage. These tests do not certify the Windows add-in.
+- Their public loose-probe archive still requires completed checks, push and remote verification. Their VM is not ready for archive yet.
+
+Runtime credentials, databases, dependencies, generated responses and caches are excluded. The private recovery supplement lists those exclusions and the restoration limits. Do not copy it into public main.
+
 ## Worker2 preservation inventory
 
 Worker2 inspected 23 existing Git worktrees across `/work`, `/tmp` and home. All were clean except an abandoned integration review in `/work/w824`. No ordinary branch commits were missing from fetched remote refs. Additional detached and bundle-only review commits needed preservation.
