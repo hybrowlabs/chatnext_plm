@@ -143,7 +143,14 @@ Worker4 inspected 60 worktrees or clones in 18 Git stores. Their preservation ev
 - Worker4 reports its checks passed: 49 tests and 92% coverage. These tests do not certify the Windows add-in.
 - Public probes are preserved on `wip/archive-worker4-probes-20270102`, head `1ef1f28193ae5dd6ad2c888dde20a22367ebb056`, draft PR 1015.
 - Their public archive tests and the combined handover review remain pending. Source preservation alone does not certify archive readiness.
-- An empty private add-in access-check commit is preserved on a private orphan WIP branch.
+- An empty private add-in access-check commit `719432c5d441248a9bca7dcbd2fdeb808d7b1d3c` is preserved on a private orphan WIP branch.
+
+Public archive index at the preserved commit:
+
+- [README and exclusions](https://git.hybrowlabs.com/chatnext-plm/main/src/commit/1ef1f28193ae5dd6ad2c888dde20a22367ebb056/archive/worker4-20270102/README.md)
+- [Named branch heads](https://git.hybrowlabs.com/chatnext-plm/main/src/commit/1ef1f28193ae5dd6ad2c888dde20a22367ebb056/archive/worker4-20270102/preserved-heads.json)
+- [Orphan commit heads](https://git.hybrowlabs.com/chatnext-plm/main/src/commit/1ef1f28193ae5dd6ad2c888dde20a22367ebb056/archive/worker4-20270102/orphan-heads.json)
+- [Loose-file manifest](https://git.hybrowlabs.com/chatnext-plm/main/src/commit/1ef1f28193ae5dd6ad2c888dde20a22367ebb056/archive/worker4-20270102/files.json)
 
 Runtime credentials, databases, dependencies, generated responses and caches are excluded. The private recovery supplement lists those exclusions and the restoration limits. Do not copy it into public main.
 
