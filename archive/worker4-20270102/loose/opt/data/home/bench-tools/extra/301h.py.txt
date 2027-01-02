@@ -1,0 +1,8 @@
+import sys; sys.path.insert(0,'/opt/data/home/bench-tools/extra')
+from lib import user
+e=open('/tmp/g301').read()
+for k in ("manager","engineer"):
+    c=user(k)
+    for m,a in (("get_today",{}),("get_stuck_ecos",{"min_days":0}),("get_schedule",{}),("get_release_sync",{}),("get_release_preview",{"eco":e}),("card_aging_ecos",{})):
+        try: r=c("chatnext_plm.api.manager."+m, **a); print("EXTRA",k,m,str(r)[:420])
+        except Exception as x: print("EXTRA",k,m,"ERR",str(x)[:150])

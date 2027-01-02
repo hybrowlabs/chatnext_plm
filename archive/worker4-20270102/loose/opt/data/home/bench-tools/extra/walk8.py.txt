@@ -1,0 +1,22 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/655c/"
+def P(b,r,w=390,h=844): x=W(b,r,w,h); x.p.set_default_timeout(8000); x.r=r+str(w); return x
+T=lambda x,t: x.p.get_by_text(t).locator("visible=true").first
+def main(b):
+    m=P(b,"manager"); m.go("/plm/request/ECR-2026-00035"); print("buttons",[(x.inner_text() or x.get_attribute("aria-label")) for x in m.p.locator("button:visible").all()])
+    m.step("dots",lambda:m.p.get_by_role("button",name=re.compile("more|action",re.I)).locator("visible=true").first.click(),800); print([x.inner_text() for x in m.p.get_by_role("menuitem").all()])
+    m.step("Return to Draft",lambda:m.p.get_by_role("menuitem",name="Return to Draft").click(),2500); m.see(300)
+    m.go("/plm/stuck"); m.btn("Give to someone else").click(); m.p.wait_for_timeout(1000)
+    m.step("pick person",lambda:T(m,"w4ev").click(),2500); m.see(500)
+    q=P(b,"quality"); q.go("/plm/quality"); q.step("Library",lambda:T(q,"Library").click(),2000); q.see(300)
+    q.step("Changes",lambda:T(q,"Changes").click(),2000); q.step("request A",lambda:T(q,"Guide request A").click(),2500); q.step("Approve",lambda:q.btn("Approve").click(),2500); q.see(300)
+    M=P(b,"manager",1440,900); M.go("/desk/plm-ecr/ECR-2026-00033"); M.p.wait_for_timeout(2500); print("desk",[x.inner_text().strip() for x in M.p.locator(".page-actions button:visible, .custom-actions button:visible").all()])
+    M.step("Create Change Order",lambda:M.p.get_by_role("button",name="Create Change Order").locator("visible=true").first.click(),4000)
+    d=P(b,"doccontrol"); d.go("/plm/checkouts"); d.see(300); d.step("Release lock",lambda:d.btn("Release lock").click(),2500); d.see(400)
+    for x in d.p.get_by_role("dialog").locator("visible=true").all(): d.step("confirm lock",lambda:x.get_by_role("button",name="Release lock").click(),2500); d.see(300)
+    v=P(b,"viewer"); v.go("/plm/viewer"); v.step("search",lambda:v.p.locator("input:visible").first.fill("Guide loop"),2500); v.see(400); v.step("open",lambda:T(v,"Guide loop plate").click(),2500); v.see(400)
+    a=P(b,"admin"); a.go("/plm/admin"); a.see(400); a.step("Retry",lambda:a.btn("Retry").click(),2500); a.step("Open sync log",lambda:a.p.get_by_role("button",name="Open sync log").or_(a.p.get_by_text("Open sync log")).locator("visible=true").first.click(),2500); a.see(300)
+    for r in ("PLM Outdated Supplier Shares","PLM Superseded Components","PLM Superseded BOM Work Orders","PLM Open ECOs","PLM Aging Approvals","PLM ECO History","PLM Where Used","PLM BOM Compare"):
+        M.go("/desk/query-report/"+r.replace(" ","%20")); M.p.wait_for_timeout(1500); t=M.text(); print("REPORT",r,"| rows",M.p.locator(".dt-row[data-row-index]").count(),"| empty" if "Nothing to show" in t else "","| filters?" if "set filters" in t.lower() else "","|",[x for x in M.err if "socket" not in x]); M.err.clear()
+run(main)

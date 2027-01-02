@@ -1,0 +1,37 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from upl import up; from post import call
+S="/opt/data/home/bench-tools/extra/shots/"
+RESULT=sys.argv[1]
+body='''An administrator can load sample data from **PLM Settings > Sample Data** and remove it again. Part of #792.
+
+**Merge order:** after `Release.1.0.1`, #800 and #804. This branch contains both, so the diff shows their files until they merge.
+
+## What changes
+- **Mark:** five DocTypes get a read-only `is_sample` field. Only the loader can set it. A save that changes it is refused, also through the API.
+- **Names:** sample records are called `SAMPLE-...`, so they use no number from the company series. The load stops if a company record already has one of these names.
+- **Load:** adds only the missing records. Released samples then sync to ERPNext.
+- **Remove:** shows a preview, then deletes the marked records and the ERPNext Items and BOMs that the sync made from them.
+- **What stays:** a sample that a company record uses, a sample Item with stock or orders, and a record with a file that a person added. The dialog gives the reason.
+- **Badge:** part, BOM, document and change pages show "Sample".
+- **Reminders:** the daily reminders leave out sample records.
+- **Access:** all four methods in `api/samples.py` need PLM Administrator or System Manager.
+
+## Please review closely
+- `chatnext_plm/samples.py`: `_uses` finds the records that keep a sample, and `remove` deletes with `force`. An error in `_uses` could lose company data.
+- `protect_mark` and its `doc_events` entry in `hooks.py`.
+
+## Checks
+- `scripts/check.sh` at this head: '''+RESULT+'''
+- On a local v16 site with 3,103 other parts: load, sync, preview and removal. The preview and the result had the same counts. All sample records were gone, and the 3,103 parts were still there.
+- **Not run:** the full bench check on a clean site. It needs a new site, and disk space is too low now. I will run it before the merge.
+
+## Not in this PR
+The button in the setup wizard. It needs the page from #805, so #792 stays open until then.
+
+## Pictures
+The PLM Settings pictures come from the #793 branch, which contains this one.
+'''
+pics=[("Load, 1440","793-load"),("Remove, 1440","793-remove"),("Remove, 390","793-remove-phone"),("Part, 1440","792-part"),("BOM, 390","792-bom-phone"),("Document, 1440","792-document"),("Change, 390","792-change-phone")]
+pr=call("pulls",title="Load and remove sample data in PLM Settings (#792)",head="feat/792-sample-data",base="main",body=body+"\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
+n=pr["number"]; print(n,pr["head"]["sha"])
+call("issues/%d/comments"%n,body="\n\n".join("**%s**\n\n%s"%(t,up(n,S+f+".png",f+".png")) for t,f in pics))

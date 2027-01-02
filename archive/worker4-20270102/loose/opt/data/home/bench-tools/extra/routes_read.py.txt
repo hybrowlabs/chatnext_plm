@@ -1,0 +1,57 @@
+import sys, json, urllib.parse as q
+sys.path.insert(0, "/opt/data/home/bench-tools/extra")
+from httpu import U, msg
+J = json.load(open("/opt/data/home/bench-tools/extra/routes.json")); D, R = J["draft"].encode(), J["rel"].encode()
+T = {"PLM Item Revision": J["part"], "PLM BOM": J["bom"], "PLM Document": J["doc"], "PLM ECO": J["eco"], "PLM ECR": J["ecr"]}
+KIDS = {"PLM BOM Line": "PLM BOM", "PLM ECO Item": "PLM ECO", "PLM ECO Approval": "PLM ECO", "PLM Document Version": "PLM Document", "PLM Document Link": "PLM Item Revision"}
+REPORTS = {"PLM Aging Approvals": {}, "PLM BOM Compare": {"bom_a": J["bom"], "bom_b": J["relbom"]}, "PLM ECO History": {}, "PLM Open ECOs": {}, "PLM Outdated Supplier Shares": {}, "PLM Superseded BOM Work Orders": {}, "PLM Superseded Components": {}, "PLM Where Used": {"component": J["comp"], "item_revision": J["comp"], "part": J["comp"]}}
+def calls():
+    for dt, n in T.items():
+        e, m = q.quote(dt), q.quote(n)
+        yield "resource " + dt, "GET", "/api/resource/%s/%s" % (e, m), None
+        yield "v2 " + dt, "GET", "/api/v2/document/%s/%s" % (e, m), None
+        yield "v2 list " + dt, "GET", '/api/v2/document/%s?fields=["*"]' % e, None
+        yield "list " + dt, "GET", '/api/resource/%s?limit_page_length=0&fields=["*"]' % e, None
+        yield "printview " + dt, "GET", "/printview?doctype=%s&name=%s" % (e, m), None
+        yield "pdf " + dt, "GET", "/api/method/frappe.utils.print_format.download_pdf?doctype=%s&name=%s" % (e, m), None
+        for meth, a in {
+            "frappe.client.get": dict(doctype=dt, name=n), "frappe.client.get_value": dict(doctype=dt, filters=json.dumps({"name": n}), fieldname='["*"]' if 0 else ('["title"]' if dt != "PLM BOM" else '["name","item_revision","state"]')),
+            "frappe.client.get_list": dict(doctype=dt, fields='["*"]', limit_page_length=0),
+            "frappe.client.validate_link": dict(doctype=dt, docname=n, fields='["*"]'),
+            "frappe.desk.form.load.getdoc": dict(doctype=dt, name=n), "frappe.desk.form.load.get_docinfo": dict(doctype=dt, name=n),
+            "frappe.desk.form.load.get_communications": dict(doctype=dt, name=n),
+            "frappe.desk.reportview.get": dict(doctype=dt, fields='["*"]', start=0, page_length=500),
+            "frappe.desk.reportview.get_list": dict(doctype=dt, fields='["*"]', limit_page_length=500),
+            "frappe.desk.reportview.export_query": dict(doctype=dt, fields='["`tab%s`.`name`","`tab%s`.`%s`"]' % (dt, dt, "title" if dt != "PLM BOM" else "item_revision"), file_format_type="CSV", title="x"),
+            "frappe.desk.search.search_link": dict(doctype=dt, txt="", page_length=500),
+            "frappe.desk.search.search_link ": dict(doctype=dt, txt="ZQD", page_length=500, ignore_user_permissions=1),
+            "frappe.desk.search.get_link_title": dict(doctype=dt, docname=n),
+            "frappe.desk.link_preview.get_preview_data": dict(doctype=dt, docname=n),
+            "frappe.desk.form.linked_with.get": dict(doctype=dt, docname=n),
+            "frappe.desk.form.linked_with.get_submitted_linked_docs": dict(doctype=dt, name=n),
+            "frappe.www.printview.get_html_and_style": dict(doc=dt, name=n),
+            "frappe.model.workflow.get_transitions": dict(doc=json.dumps(dict(doctype=dt, name=n))),
+            "frappe.desk.form.utils.get_next": dict(doctype=dt, value=n, prev=0),
+            "frappe.desk.notifications.get_open_count": dict(doctype=dt, name=n, items="[]"),
+            "frappe.desk.form.document_follow.get_follow_users": dict(doctype=dt, doc_name=n),
+        }.items(): yield meth.strip().split("frappe.")[1] + " " + dt, "POST", meth.strip(), a
+    for k, p in KIDS.items():
+        yield "child list " + k, "POST", "frappe.client.get_list", dict(doctype=k, parent=p, fields='["*"]', limit_page_length=0)
+        yield "child no parent " + k, "GET", '/api/resource/%s?limit_page_length=0&fields=["*"]' % q.quote(k), None
+        yield "child reportview " + k, "POST", "frappe.desk.reportview.get", dict(doctype=k, parent_doctype=p, parent=p, fields='["*"]', start=0, page_length=500)
+    for k in ("Version", "Comment", "File", "ToDo", "Notification Log", "DocShare", "Workflow Action", "Activity Log", "Communication", "Deleted Document", "PLM Sync Log", "PLM Supplier Share", "Error Log", "Email Queue", "Item", "BOM"):
+        yield "list " + k, "GET", '/api/resource/%s?limit_page_length=0&fields=["*"]' % q.quote(k), None
+    for r, f in REPORTS.items():
+        yield "report " + r, "POST", "frappe.desk.query_report.run", dict(report_name=r, filters=json.dumps(f), ignore_prepared_report=1)
+        yield "report export " + r, "POST", "frappe.desk.query_report.export_query", dict(report_name=r, filters=json.dumps(f), file_format_type="CSV", visible_idx="[]")
+    yield "global search", "POST", "frappe.utils.global_search.search", dict(text="ZQDRAFT", limit=100)
+    yield "web search", "POST", "frappe.utils.global_search.web_search", dict(text="ZQDRAFT", limit=100)
+for k in sys.argv[1:]:
+    u = U(k); print("==", k); bad = {}
+    for label, how, where, args in calls():
+        c, b = u.go(where.replace('"', "%22").replace(" ", "%20")) if how == "GET" else u.api(where, **args)
+        hit = ("DRAFT " if D in b else "") + ("REL" if R in b else "")
+        bad.setdefault(c, []).append(label)
+        if hit.strip() and (D in b or k == "supplier"): print("  LEAK", c, label, "|", hit)
+        if c >= 500 or c == 404 and "print" not in label: print("  odd", c, label, "|", msg(b) or b[:80])
+    print("  codes", {c: len(v) for c, v in bad.items()}); print("  200:", [x for x in bad.get(200, [])] if k == "supplier" else "")

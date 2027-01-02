@@ -1,0 +1,2 @@
+frappe.delete_doc("PLM BOM", "BOM-PN-0001-C", force=1); frappe.db.commit()
+print(frappe.db.get_value("PLM Item Revision", "PN-0001-C", ["state", "previous_revision"]), [(l.component, l.qty) for l in frappe.get_doc("PLM BOM", "BOM-PN-0001-B").lines])

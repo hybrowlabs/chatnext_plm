@@ -1,0 +1,13 @@
+import sys,os
+sys.path.insert(0,"/tmp/hour/scripts")
+import first_hour_check as h
+from playwright.sync_api import sync_playwright
+B,new=sys.argv[1:3]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.environ["CHROMIUM"]); a=h.Walk(b,B,"Administrator",os.environ["ADMIN_PASSWORD"]); g=a.page
+    a.open("/app/plm-item-revision/"+new); g.wait_for_timeout(6000)
+    x=g.get_by_role("button",name="Compare with Previous").locator("visible=true")
+    if not x.count(): print("menu buttons",[t for t in g.locator("button:visible").all_inner_texts() if t.strip()][:30])
+    x.first.click(); g.wait_for_timeout(2500)
+    print("DIALOG",g.locator(".modal.show").last.inner_text()); print("bold tags in cells",g.locator(".modal.show td b").count())
+    g.screenshot(path="/opt/data/home/bench-tools/extra/shots/875-dialog.png"); b.close()

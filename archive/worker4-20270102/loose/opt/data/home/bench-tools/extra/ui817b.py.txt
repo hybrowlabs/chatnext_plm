@@ -1,0 +1,10 @@
+src=open("/opt/data/home/bench-tools/extra/ui817.py").read().split("  try:\n")[0]
+exec(src.replace("\n  ","\n  ")+"""
+  try:
+    g=who("sys"); go(g,"/plm/setup?step=data"); btn(g,"Next: invite people").first.click(); g.wait_for_timeout(2500); print("before reload:",btn(g,"Invite and continue").count(),g.url); g.reload(); g.wait_for_timeout(5000); ok("reload keeps the people step",btn(g,"Invite and continue").count()==1,g.url)
+    go(g,"/plm/setup?step=data"); btn(g,"Load samples").first.click(); g.wait_for_selector("[role=dialog]"); g.get_by_role("dialog").get_by_role("button",name="Load samples").click(); btn(g,"Remove samples").first.wait_for(timeout=120000)
+    r=g.request.get("http://127.0.0.1:8017/api/method/chatnext_plm.api.invites.get_invite_options"); print("warnings with samples only:",[w["kind"] for w in r.json()["message"]["warnings"]])
+    s=g.request.get("http://127.0.0.1:8017/api/method/chatnext_plm.api.setup.get_setup").json()["message"]["steps"]; print([(x["key"],x["done"],x["note"]) for x in s])
+  except Exception as e: print("STOP",str(e)[:500])
+  b.close()
+""")

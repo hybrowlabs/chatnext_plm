@@ -1,0 +1,2 @@
+frappe.set_user("plm-engineer@example.com")
+d = frappe.get_doc({"doctype":"PLM Item Revision","title":"gate change part","stock_uom":"Nos","item_group":"Products"}).insert(); print("EXTRA draft", d.name); frappe.db.commit(); frappe.set_user("Administrator")

@@ -1,0 +1,17 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from frappe.model.workflow import apply_workflow
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+a = frappe.get_doc({"doctype": "Email Account", "email_account_name": "syn", "email_id": "plm@example.com", "enable_outgoing": 1,
+    "default_outgoing": 1, "smtp_server": "127.0.0.1", "smtp_port": 2525, "no_smtp_authentication": 1}); a.set_new_name(); a.db_insert()
+n = frappe.get_all("PLM ECO", pluck="name", order_by="name")[0]
+d = frappe.get_doc("PLM ECO", n); d.reason = "synthetic"; d.save()
+apply_workflow(frappe.get_doc("PLM ECO", n), "Submit for Approval"); frappe.db.commit()
+from chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco import decide
+frappe.set_user("plm-approver@example.com"); decide(n, "Approved", "ok"); frappe.db.commit(); frappe.set_user("Administrator")
+print("ECO", n, frappe.db.get_value("PLM ECO", n, "state"), frappe.db.get_value("PLM ECO Type", frappe.db.get_value("PLM ECO", n, "eco_type"), "auto_release"))
+import email
+for q in frappe.get_all("Email Queue", filters={"reference_name": n}, fields=["name", "message"]):
+    m = email.message_from_string(q.message)
+    print("MAIL", sorted(frappe.get_all("Email Queue Recipient", filters={"parent": q.name}, pluck="recipient")), str(m["Subject"]).replace("\n", ""))

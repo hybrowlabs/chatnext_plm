@@ -1,0 +1,19 @@
+from frappe.model.workflow import apply_workflow
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+b = frappe.get_all("PLM BOM", filters={"state": "Draft"}, pluck="name", order_by="name")[0]
+doc = frappe.get_doc("PLM BOM", b); rev = doc.item_revision; lines = [{"component_type": l.component_type, "component": l.component, "qty": l.qty, "uom": l.uom} for l in doc.lines]
+def act(u, fn):
+    frappe.set_user(u)
+    try: fn(); frappe.db.commit(); print(u.split("@")[0], "ok")
+    except Exception as e: frappe.db.rollback(); print(u.split("@")[0], "refused", type(e).__name__, str(e)[:100])
+    finally: frappe.set_user("Administrator")
+print("bom", b, rev)
+def cancel():
+    d = frappe.get_doc("PLM BOM", b); d.state = "Cancelled"; d.save()
+act("plm-engineer@example.com", cancel)
+print(frappe.db.get_value("PLM BOM", b, "state"))
+act("plm-manager@example.com", lambda: frappe.delete_doc("PLM BOM", b))
+print("exists", frappe.db.exists("PLM BOM", b))
+def new():
+    print(frappe.get_doc({"doctype": "PLM BOM", "item_revision": rev, "lines": lines}).insert().name)
+act("plm-engineer@example.com", new)

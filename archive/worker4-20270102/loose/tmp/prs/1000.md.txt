@@ -1,0 +1,13 @@
+On `/plm/stuck`, the list of approvals that can go to somebody else ignored approval stages. It showed people of a later stage as "waiting on" although nobody had asked them yet, and counted the days from the submission of the change.
+
+Closes #1000.
+
+- The list now holds only approvals that can be decided now, if their stage was asked at least 5 days ago.
+- The days count from the day that stage was asked. The approver's queue already works this way (#413).
+- A manager can still reassign an approval of a later stage on the change order itself.
+
+**Tests:** one new test in `tests/test_manager_api.py` with three changes in different stages. `scripts/check.sh` at `8e22817c` (with the latest `main`): 2689 passed, 1 skipped. This has not run on a site.
+
+**Docs:** personas, API description, release notes.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

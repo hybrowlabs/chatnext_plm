@@ -1,0 +1,21 @@
+**Baseline of today's setup**, on `main` at `cec2f23a` (after #803). It started from the site that #814 makes: 500 Items, 50 BOMs, no Chatnext PLM. Local v16 bench.
+
+| Step | Machine time | How it is done today | Needs a terminal |
+|---|---|---|---|
+| Install the app | 9 s | `bench install-app` | Yes |
+| Build the assets | 14 s | `bench build` | Yes |
+| Choose a setup | 1 s | `bench execute ... apply_profile`, or calling the API by hand; no screen | Yes |
+| Adopt 500 parts and 50 BOMs, 0 skipped | 9 s | **PLM Settings > Adopt ERPNext Items** | No |
+| Create two users with PLM roles | under 2 s, with the change | The User form in the desk | No |
+| First change: new revision, submit, approve, release | 2 s, with the users | Engineer, approver and manager pages | No |
+| Send it to ERPNext | 5 s | By itself, if the workers run | No |
+
+The Item `CAT-SCREW` ended at revision B, and both sync attempts succeeded.
+
+**What this shows:** the machine needs under a minute, so the hour goes to people finding their way. The step without a screen is the setup profile; #805 adds one. Installing without a terminal is #795.
+
+**Not measured:** a person's minutes and clicks. I ran these steps with commands and server calls, not in a browser. The clicks come with the browser test.
+
+**What the browser test waits for:** #805 (setup pages), #810 and #811 (sample data and the guided change), and worker2's setup steps for data and people (#787).
+
+**Still needed at the end:** a person who has not worked on the app, for the final check.

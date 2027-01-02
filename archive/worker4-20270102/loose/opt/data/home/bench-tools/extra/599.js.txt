@@ -1,0 +1,22 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,170))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+
+fs.mkdirSync('extra/out/599',{recursive:true});
+const canv=p=>p.evaluate(()=>[...document.querySelectorAll('canvas,iframe')].map(c=>{const r=c.getBoundingClientRect();return [c.tagName,Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]}));
+for(const w of [1440,390]) for(const k of ['approver','supplier']){
+ const p=await open(k,w,k=='approver'?'review/ECO-2026-00001':'supplier');
+ if(k=='supplier'){ await p.locator('button').filter({hasText:'Assembly Shaft'}).first().click({timeout:8000}); await p.waitForTimeout(7000);}
+ await show(p,w+' '+k); console.log('EXTRA canvas',JSON.stringify(await canv(p)));
+ await p.screenshot({path:`extra/out/599/${w}-${k}.png`});
+ const c=p.locator('canvas').first(); if(await c.count()){ await c.scrollIntoViewIfNeeded(); await p.waitForTimeout(800); await p.screenshot({path:`extra/out/599/${w}-${k}-model.png`}); }
+ await p.context().close(); }
+await b.close(); })();

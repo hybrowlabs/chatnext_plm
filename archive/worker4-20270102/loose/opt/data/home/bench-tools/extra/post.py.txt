@@ -1,0 +1,4 @@
+import json,os,sys,urllib.request
+def call(path,**d):
+    r=urllib.request.Request("https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/"+path,data=json.dumps(d).encode(),headers={"Authorization":"token "+os.environ["GITEA_TOKEN"],"Content-Type":"application/json"})
+    return json.load(urllib.request.urlopen(r))

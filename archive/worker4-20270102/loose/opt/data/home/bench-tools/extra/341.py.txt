@@ -1,0 +1,18 @@
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")(); frappe.db.commit()
+frappe.db.set_single_value("PLM Settings","enable_release_sync",0); frappe.db.commit()
+def part(t): return frappe.get_doc({"doctype":"PLM Item Revision","title":t,"stock_uom":"Nos","item_group":"Products"}).insert().name
+p=part("offsync")
+from frappe.model.workflow import apply_workflow
+for u,a in (("Administrator","Submit for Review"),("plm-manager@example.com","Release")):
+    frappe.set_user(u); apply_workflow(frappe.get_doc("PLM Item Revision",p),a); frappe.db.commit()
+frappe.set_user("Administrator")
+r=lambda: frappe.db.get_value("PLM Item Revision",p,["state","sync_status","erpnext_item"])
+print("EXTRA released off", r())
+frappe.db.set_single_value("PLM Settings","enable_release_sync",1); frappe.db.commit()
+from chatnext_plm.sync_jobs import retry_sync
+frappe.set_user("plm-engineer@example.com")
+try: retry_sync("PLM Item Revision", p); print("EXTRA engineer allowed")
+except Exception as e: print("EXTRA engineer refused", str(e)[:80])
+frappe.db.rollback()
+frappe.set_user("plm-manager@example.com"); print("EXTRA manager", retry_sync("PLM Item Revision", p)); frappe.db.commit(); frappe.set_user("Administrator")
+open("/tmp/g341","w").write(p)

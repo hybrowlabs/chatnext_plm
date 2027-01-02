@@ -1,0 +1,7 @@
+import sys,re,requests
+B,pwf=sys.argv[1:3]; pw=open(pwf).read().strip()
+T=lambda t:(re.search(r'csrf_token\s*[=:]\s*"([^"]+)"',t) or [0,None])[1]
+s=requests.Session(); print(s.post(B+"/api/method/login",data=dict(usr="Administrator",pwd=pw)).status_code)
+for p in sys.argv[3:]:
+    r=s.get(B+p); t=T(r.text); print(p,r.status_code,r.url,str(t)[:10])
+    if t: q=s.post(B+"/api/method/frappe.client.get_count",data=dict(doctype="User"),headers={"X-Frappe-CSRF-Token":t}); print("   post",q.status_code)

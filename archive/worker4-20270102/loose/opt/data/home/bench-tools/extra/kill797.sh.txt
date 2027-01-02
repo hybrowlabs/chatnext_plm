@@ -1,0 +1,5 @@
+cd /opt/data/home/bench-tools; . ./env.sh; cd bench16
+date -u; setsid bench worker --queue long > ../extra/w1.log 2>&1 &
+W=$!
+while :; do s=$(sh ../extra/st797.sh status | head -1); p=$(echo "$s" | sed -E "s/.*'progress': ([0-9]+).*/\1/"); [ "${p:-0}" -ge 40 ] && break; sleep 5; done
+date -u; echo "$s"; kill -9 -- -$W; pkill -9 -f "[f]rappe worker --queue long"; sleep 2; sh ../extra/st797.sh status

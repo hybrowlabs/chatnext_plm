@@ -1,0 +1,19 @@
+import sys,frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); g=frappe.get_all; R="PLM Item Revision"
+from chatnext_plm import bench_check, sync_jobs; from chatnext_plm.demo import synthetic
+if len(sys.argv)<3: bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit()
+rel=g(R,filters={"state":"Released"},pluck="name",order_by="name")
+for n in rel: sync_jobs.run_one(R,n)
+frappe.db.commit(); n=[x for x in rel if frappe.db.get_value(R,x,"sync_status")=="Synced"][0]; item=frappe.db.get_value(R,n,"erpnext_item")
+st=lambda: (frappe.db.get_value(R,n,["sync_status","sync_attempts"]),frappe.db.get_value("Item",item,"item_name"))
+def sw(v): d=frappe.get_doc("PLM Settings"); d.enable_release_sync=v; d.save(); frappe.db.commit()
+print("start",n,st()); sw(0)
+frappe.db.set_value("Item",item,"item_name","Changed in ERPNext"); frappe.db.commit()
+sync_jobs.daily_drift_check(); print("off, daily check",st())
+frappe.db.set_value(R,n,"last_sync_attempt",None); frappe.db.commit()
+sync_jobs.retry_due_syncs(); print("off, hourly retry",st())
+if len(sys.argv)<3:
+    sw(1); sync_jobs.retry_due_syncs(); print("on, hourly retry",st())
+    sw(0); frappe.db.set_value("Item",item,"item_name","Changed again"); frappe.db.commit(); sync_jobs.daily_drift_check(); print("off, daily check",st())
+    sync_jobs.retry_sync(R,n); sync_jobs.run_one(R,n); frappe.db.commit(); print("off, manual retry",st())
+sw(1)

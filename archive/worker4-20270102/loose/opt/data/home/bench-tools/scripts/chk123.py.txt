@@ -1,0 +1,17 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+def make(pn, rev, **kw):
+    d = frappe.get_doc(dict(doctype="PLM Item Revision", part_number=pn, title="Synthetic " + pn, item_group="Products", stock_uom="Nos")).insert()
+    frappe.db.set_value("PLM Item Revision", d.name, {"state": "Released", "released_on": frappe.utils.add_days(frappe.utils.now_datetime(), {"A": -5, "B": 0}[rev])})
+    return d.name
+def share(n):
+    frappe.get_doc({"doctype": "PLM Supplier Share", "user": "plm-supplier@example.com", "item_revision": n}).insert(); frappe.db.commit()
+import sys
+if sys.argv[1] == "1":
+    share(make("SUP-1", "A")); share(make("SUP-2", "A"))
+else:
+    n = frappe.get_doc({"doctype": "PLM Item Revision", "part_number": "SUP-1", "revision": "B", "title": "Synthetic SUP-1", "item_group": "Products", "stock_uom": "Nos"}).insert().name
+    frappe.db.set_value("PLM Item Revision", "SUP-1-A", "state", "Obsolete")
+    frappe.db.set_value("PLM Item Revision", n, {"state": "Released", "released_on": frappe.utils.now_datetime()}); share(n)
+    print("shared", n)

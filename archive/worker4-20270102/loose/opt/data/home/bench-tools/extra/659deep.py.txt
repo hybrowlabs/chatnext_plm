@@ -1,0 +1,13 @@
+import frappe,sys
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+if sys.argv[-1]=="clean":
+    n=frappe.get_all("PLM Item Revision",{"part_number":["like","L659D-%"]},pluck="name"); b=frappe.get_all("PLM BOM",{"item_revision":["in",n]},pluck="name"); print(len(n),len(b))
+    frappe.db.delete("PLM BOM Line",{"parent":["in",b]}); frappe.db.delete("PLM BOM",{"name":["in",b]}); frappe.db.delete("PLM Item Revision",{"name":["in",n]}); frappe.db.commit(); sys.exit()
+eng="plm-engineer@example.com"; below=None
+for i in range(52,-1,-1):
+    p=frappe.get_doc(doctype="PLM Item Revision",part_number="L659D-%02d"%i,title="Deep test part %d"%i,stock_uom="Nos",item_group="Products",revision="A").insert().name
+    if below:
+        b=frappe.get_doc(doctype="PLM BOM",item_revision=p,quantity=1,bom_type="Manufacturing",lines=[dict(component_type="PLM Item Revision",component=below,uom="Nos",qty=1)]).insert().name
+        frappe.db.set_value("PLM BOM",b,{"state":"Released" if i>2 else "Draft","owner":eng})
+    frappe.db.set_value("PLM Item Revision",p,{"state":"Released" if i>2 else "Draft","owner":eng}); below=p
+frappe.db.commit(); print(p,b)

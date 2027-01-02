@@ -1,0 +1,11 @@
+import frappe,sys,json
+frappe.init(site=sys.argv[1]); frappe.connect(); e=json.load(open("/opt/data/home/bench-tools/extra/813.json"))["eco"]
+from chatnext_plm.api import planner
+frappe.set_user("w4-plan@example.com")
+try: print(str(planner.get_impact(e))[:500])
+except Exception as x: print(type(x).__name__, x)
+frappe.set_user("Administrator"); from frappe.model.workflow import get_transitions
+print(e, frappe.db.get_value("PLM ECO",e,"state"), [t.action for t in get_transitions(frappe.get_doc("PLM ECO",e))])
+from frappe.model.workflow import apply_workflow
+if len(sys.argv)>2:
+    d=apply_workflow(frappe.get_doc("PLM ECO",e),"Submit for Approval"); frappe.db.commit(); print("now",d.state)

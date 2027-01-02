@@ -1,0 +1,23 @@
+import sys,time; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/659/"
+def main(b):
+    for w,h in ((1440,900),(390,844)):
+        e=W(b,"engineer",w,h); p=e.p; e.r="e%d"%w
+        e.go("/plm/bom/BULK-00000-A"); t=time.time()
+        def op(): e.btn("Show all levels").click(); p.get_by_text("Some levels are left out").first.wait_for()
+        e.step("Show all levels",op,500); print("open s",round(time.time()-t,1))
+        d=p.get_by_role("dialog").last; print("rows",d.locator("text=/^BULK-|BULK-0/").count()); print(d.inner_text()[:200].replace("\n"," / "))
+        last=d.get_by_text("BULK-").last; t=time.time(); last.scroll_into_view_if_needed(); p.wait_for_timeout(400); print("last in view",last.is_visible(), last.bounding_box()); e.shot("end")
+        print("overflow",p.evaluate("document.documentElement.scrollWidth-innerWidth"))
+        x=d.get_by_role("button",name=re.compile("close",re.I)); print("close buttons",x.count(), x.first.bounding_box() if x.count() else None)
+        p.keyboard.press("Escape"); p.wait_for_timeout(800); print("dialogs after Esc",p.get_by_role("dialog").count())
+        e.go("/desk/plm-bom/BOM-BULK-00000-A-MBOM"); p.wait_for_timeout(3000)
+        def ex():
+            m=p.get_by_role("button",name="Explode").locator("visible=true")
+            if m.count(): m.first.click()
+            else: p.locator(".menu-btn-group button, .actions-btn-group button, .inner-group-button button").locator("visible=true").first.click(); p.wait_for_timeout(500); p.get_by_text("Explode").locator("visible=true").first.click()
+        t=time.time(); e.step("Explode",ex,6000)
+        for i,m in enumerate(p.locator(".modal.show").all()): print("modal",i,m.evaluate("e=>getComputedStyle(e).zIndex"),m.inner_text()[:260].replace("\n"," / "),"| tr",m.locator("tr").count())
+        e.shot("explode-top")
+run(main)

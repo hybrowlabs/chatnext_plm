@@ -1,0 +1,42 @@
+import sys,frappe,email
+from frappe.utils import nowdate, add_days
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); R="PLM Item Revision"
+from chatnext_plm import bench_check; from chatnext_plm.integration import triggers
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+from chatnext_plm.chatnext_plm.doctype.plm_eco import plm_eco
+bench_check.setup_site(); G="Gate Company"
+frappe.get_doc({"doctype":"Email Account","name":"Out","email_account_name":"Out","email_id":"out@example.com","enable_outgoing":1,"default_outgoing":1,"smtp_server":"localhost","password":"x"}).db_insert()
+frappe.local.outgoing_email_account={}
+u=frappe.get_doc({"doctype":"User","email":"buyer1@example.com","first_name":"b","send_welcome_email":0,"roles":[{"role":"Purchase User"}]}).insert().name
+sup=frappe.get_doc({"doctype":"Supplier","supplier_name":"Sup","supplier_group":frappe.db.get_value("Supplier Group",{"is_group":0})}).insert().name
+wh=frappe.db.get_value("Warehouse",{"company":G,"is_group":0,"warehouse_name":"Stores"}); whs=frappe.get_doc({"doctype":"Warehouse","warehouse_name":"SupWh","company":G}).insert().name
+def clear(): frappe.db.delete("Email Queue"); frappe.db.delete("Email Queue Recipient"); frappe.db.commit()
+def mails(tag):
+    frappe.db.commit(); print("##",tag)
+    for q in frappe.get_all("Email Queue",fields=["name","message"]):
+        m=email.message_from_string(q.message)
+        for x in m.walk():
+            if x.get_content_type()=="text/plain":
+                for l in x.get_payload(decode=True).decode().split("\n"):
+                    if "still to receive" in l or "is replaced" in l: print("   ",l[:140])
+    print("  errors",frappe.get_all("Error Log",pluck="method")); clear()
+d=bench_check._release_part(bench_check._part("Plate")); frappe.db.commit(); triggers.run_release_batch(items=[d.name]); frappe.db.commit(); d.reload(); F=d.erpnext_item
+frappe.db.set_value("Item",F,"is_sub_contracted_item",1)
+raw=frappe.get_doc({"doctype":"Item","item_code":"RAW","item_group":"Products","stock_uom":"Nos","valuation_rate":1}).insert().name
+svc=frappe.get_doc({"doctype":"Item","item_code":"SVC","item_group":"Products","stock_uom":"Nos","is_stock_item":0}).insert().name
+bom=frappe.get_doc({"doctype":"BOM","item":F,"company":G,"currency":"USD","quantity":1,"items":[{"item_code":raw,"qty":1,"uom":"Nos"}]}); bom.insert(); bom.submit(); frappe.db.set_value("Item",F,"default_bom",bom.name)
+p=frappe.get_doc({"doctype":"Purchase Order","supplier":sup,"company":G,"is_subcontracted":1,"supplier_warehouse":whs,"schedule_date":add_days(nowdate(),5),"items":[{"item_code":svc,"qty":5,"rate":5,"fg_item":F,"fg_item_qty":10,"warehouse":wh,"schedule_date":add_days(nowdate(),5)}]}).insert(); p.submit()
+frappe.db.set_value("Purchase Order",p.name,"owner",u); clear()
+cur=[d.name]
+def nxt():
+    r=bench_check._release_part(frappe.get_doc(R,new_revision(cur[0]))); cur[0]=r.name
+def st(): print("   PO",frappe.db.get_value("Purchase Order",p.name,["status","per_received"]),frappe.get_all("Purchase Order Item",filters={"parent":p.name},fields=["qty","received_qty","subcontracted_qty","fg_item_qty"]),"SCO",frappe.get_all("Subcontracting Order Item",fields=["parent","qty","received_qty","docstatus"]),frappe.get_all("Subcontracting Order",pluck="status"))
+nxt(); st(); mails("1 nothing subcontracted yet: PO 10")
+from erpnext.buying.doctype.purchase_order.purchase_order import make_subcontracting_order
+from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
+s=make_subcontracting_order(p.name); s.supplier_warehouse=whs
+s.service_items[0].qty=2; s.items[0].qty=4; s.service_items[0].fg_item_qty=4; s.insert(); s.submit(); frappe.db.set_value("Subcontracting Order",s.name,"owner",u); clear(); nxt(); st(); mails("2 a Subcontracting Order for 4: SC 4, PO 6")
+make_stock_entry(item_code=raw,qty=20,to_warehouse=whs,rate=1,company=G)
+from erpnext.subcontracting.doctype.subcontracting_order.subcontracting_order import make_subcontracting_receipt
+r=make_subcontracting_receipt(s.name); r.insert(); r.submit(); clear(); nxt(); st(); mails("3 those 4 received: PO 6")
+r.reload(); r.cancel(); s.reload(); s.cancel(); clear(); nxt(); st(); mails("4 cancelled: PO 10")

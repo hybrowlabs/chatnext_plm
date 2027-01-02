@@ -1,0 +1,10 @@
+import sys,frappe
+frappe.init(sys.argv[1]);frappe.connect();frappe.set_user("Administrator")
+if sys.argv[2]=="seed":
+    frappe.db.sql("set foreign_key_checks=0")
+    for n,u,p,a,c in (("SH-1","s","P-A",0,"2026-01-01"),("SH-2","s","P-A",1,"2026-01-02"),("SH-4","s","P-B",0,"2026-01-04"),("SH-3","s","P-B",0,"2026-01-03"),("SH-5","t","P-A",0,"2026-01-05")):
+        frappe.db.sql("insert into `tabPLM Supplier Share`(name,user,item_revision,acknowledged,creation,modified) values(%s,%s,%s,%s,%s,%s)",(n,u,p,a,c,c))
+    frappe.db.commit()
+print(sys.argv[2],frappe.get_all("PLM Supplier Share",pluck="name",order_by="name"),"deleted",frappe.get_all("Deleted Document",filters={"deleted_doctype":"PLM Supplier Share"},pluck="deleted_name"))
+print([tuple(r) for r in frappe.db.sql("select index_name,column_name,non_unique from information_schema.statistics where table_schema=database() and table_name='tabPLM Supplier Share'")])
+print("part autoname:",repr(frappe.get_meta("PLM Item Revision").autoname))

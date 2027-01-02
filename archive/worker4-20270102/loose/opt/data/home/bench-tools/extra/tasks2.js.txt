@@ -1,0 +1,29 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+const dump=async(p,l)=>{ console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,350),'DIALOG:',(await p.locator('[role=dialog]').allInnerTexts()).join('|').replace(/\s+/g,' ').slice(0,200),JSON.stringify(p.errs.slice(0,4))); await p.screenshot({path:`/tmp/w4_task_${l}.png`}); };
+require('fs').writeFileSync('/tmp/w4_drawing.txt','sample drawing');
+for(const [w,doc,part] of [[1440,'PLMDOC-00007','PN-00005-A'],[390,'PLMDOC-00008','PN-00006-A']]){
+ const p=await open('engineer',w,'document/'+doc);
+ await p.getByRole('button',{name:'Check out'}).click(); await p.waitForTimeout(5000); await dump(p,'out'+w);
+ const ci=p.getByRole('button',{name:/check in|upload/i});
+ if(await ci.count()){ await ci.first().click(); await p.waitForTimeout(3000);
+  const f=p.locator('input[type=file]'); console.log('EXTRA fileinputs',await f.count());
+  if(await f.count()){ await f.first().setInputFiles('/tmp/w4_drawing.txt'); await p.waitForTimeout(3000); }
+  await dump(p,'dlg'+w);
+  const go=p.locator('[role=dialog]').getByRole('button',{name:/check in|upload|save/i}); if(await go.count()){ await go.last().click(); await p.waitForTimeout(6000); }
+  await dump(p,'in'+w); }
+ await p.goto('http://127.0.0.1:8016/plm/part/'+part,{waitUntil:'networkidle'}); await p.waitForTimeout(4000);
+ await p.getByRole('button',{name:'Submit for Review'}).click(); await p.waitForTimeout(3000); await dump(p,'submitdlg'+w);
+ const y=p.locator('[role=dialog]').getByRole('button',{name:/submit|confirm|yes/i}); if(await y.count()){ await y.last().click(); }
+ await p.waitForTimeout(5000); await dump(p,'submitted'+w);
+ await p.context().close(); }
+await b.close(); })();

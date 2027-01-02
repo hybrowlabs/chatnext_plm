@@ -1,0 +1,7 @@
+import requests
+B = "http://127.0.0.1:8016"
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+s = requests.Session(); s.trust_env = False
+s.post(B + "/api/method/login", data={"usr": "plm-quality@example.com", "pwd": pw}).raise_for_status()
+for m in ("card_open_quality_ecos", "get_summary"):
+    r = s.get(B + "/api/method/chatnext_plm.api.quality." + m); print(m, r.status_code, str(r.json().get("message"))[:600], str(r.json().get("exception") or "")[:200])

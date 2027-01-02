@@ -1,0 +1,22 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/663/"
+S="/opt/data/home/bench-tools/extra/shots/walk/"
+def main(b):
+    for w,h in ((1440,900),(390,844)):
+        e=W(b,"engineer",w,h); p=e.p; e.r="e%d"%w
+        up=[]; p.on("request",lambda q:up.append(q.post_data_buffer or b"") if "upload_file" in q.url else None)
+        e.go("/plm/new-part"); p.get_by_label("Title").first.fill("Upload error check"); e.btn("Create part").click(); p.wait_for_timeout(4000); part=p.url.split("/")[-1]
+        e.go("/plm/add-document/"+part); p.get_by_label("Title").first.fill("Upload retry drawing"); e.btn("Add and upload a file").click(); p.wait_for_timeout(4000); print(p.url)
+        if e.btn("Check out").count(): e.btn("Check out").click(); p.wait_for_timeout(3000)
+        def choose(f):
+            with p.expect_file_chooser() as c: e.btn("Upload file and check in").click()
+            c.value.set_files(S+f)
+        e.step("bad file",lambda:choose("drawing.pdf"),4000); e.see(900)
+        print("fields sent", [k for k in (b'PLM Document',b'PLMDOC-') if up and k in up[-1]])
+        import json
+        body=json.dumps({"exc_type":"ValidationError","_server_messages":json.dumps([json.dumps({"message":"<b>.exe</b> files are not allowed"})])})
+        p.route("**/api/method/upload_file",lambda r:r.fulfill(status=417,content_type="application/json",body=body))
+        e.step("refused with a reason",lambda:choose("ok.pdf"),3000); e.see(900); p.unroute("**/api/method/upload_file")
+        e.step("good file",lambda:choose("ok.pdf"),6000); e.see(900)
+run(main)

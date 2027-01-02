@@ -1,0 +1,4 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.db.set_value("PLM ECO","ECO-2026-00002","effective_date",frappe.utils.add_days(None,30)); frappe.db.commit()

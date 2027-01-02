@@ -1,0 +1,4 @@
+import os,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("plm-planner@example.com")
+print(frappe.get_all("Notification Log",{"for_user":"plm-planner@example.com"},["subject","type","link","document_name"]))
+from chatnext_plm.api import common; print(common.get_notifications())

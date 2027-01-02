@@ -1,0 +1,18 @@
+from live import *
+F="/opt/data/home/bench-tools/extra/shots/live/w4-drawing.pdf"; open(F,"wb").write(b"%PDF-1.4\n% synthetic\n%%EOF\n")
+def main(b):
+    e=L(b,"engineer"); p=e.p
+    e.go("/plm/new-part"); e.see(); p.get_by_label("Title").first.fill("TEST W4 live review bracket")
+    e.step("Create part",lambda:e.btn("Create part").click(),5000); part=p.url.split("/")[-1]; print("PART",part); e.see(400)
+    e.go("/plm/bom/"+part)
+    def add():
+        e.btn("Add component").click(); p.locator("input[type=number]").first.fill("3"); p.get_by_placeholder("Search parts to add").fill("CP-1007"); p.wait_for_timeout(3500); e.see(500); e.btn("Add").click()
+    e.step("Add component",add); e.see()
+    e.go("/plm/add-document/"+part); p.get_by_label("Title").first.fill("TEST W4 live review drawing")
+    e.step("Add and upload a file",lambda:e.btn("Add and upload a file").click(),5000); doc=p.url.split("/")[-1]; print("DOC",doc); e.see()
+    if e.btn("Check out").count(): e.step("Check out",lambda:e.btn("Check out").click())
+    e.step("choose file",lambda:p.locator("input[type=file]").first.set_input_files(F))
+    e.step("what changed",lambda:p.get_by_label("What changed").or_(p.locator("textarea")).first.fill("First version"))
+    e.step("Upload file and check in",lambda:e.btn("Upload file and check in").click(),6000); e.see()
+    e.go("/plm/part/"+part); e.see(900)
+run(main)

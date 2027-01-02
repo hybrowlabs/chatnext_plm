@@ -1,0 +1,5 @@
+import os,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.get_doc("User","plm-planner@example.com").add_roles("Manufacturing User"); frappe.db.commit(); frappe.clear_cache()
+from chatnext_plm.api import planner
+frappe.set_user("plm-planner@example.com"); r=planner.get_old_bom_work_orders(); print(r["can_read_work_orders"],[(x["title"],x["starts_on"],x["lands_on"],x["theme"],x["planned"]) for x in r["rows"]])

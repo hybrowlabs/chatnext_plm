@@ -1,0 +1,17 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+print("accounts", frappe.db.count("Email Account", {"enable_outgoing": 1}))
+rows = frappe.get_all("BOM", filters={"plm_bom": ["is", "set"], "docstatus": 1}, fields=["name", "plm_bom"], order_by="creation desc")
+print(len(rows))
+# pick one nothing else links to
+for r in rows:
+    frappe.db.set_value("PLM BOM", r.plm_bom, "owner", "plm-engineer@example.com", update_modified=False); frappe.db.commit()
+    frappe.local.message_log = []
+    try:
+        frappe.get_doc("BOM", r.name).cancel(); frappe.db.commit()
+    except Exception as e:
+        frappe.db.rollback(); print("skip", r.name, type(e).__name__, str(e)[:100]); continue
+    print("cancelled", r.name, "messages", frappe.local.message_log)
+    print(frappe.db.get_value("PLM BOM", r.plm_bom, ["sync_status", "sync_error", "sync_attempts"]), frappe.db.count("Email Queue", {"reference_name": r.plm_bom}))
+    break

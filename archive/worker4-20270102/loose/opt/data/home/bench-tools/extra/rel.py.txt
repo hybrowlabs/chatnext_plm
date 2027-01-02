@@ -1,0 +1,73 @@
+import sys,frappe
+S=sys.argv[1]
+frappe.init(site=S,force=True); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import bench_check; from chatnext_plm.demo import synthetic
+bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit()
+from chatnext_plm.chatnext_plm.doctype.plm_eco import plm_eco as E
+R="PLM Item Revision"; n=[0]; main=frappe.local.db
+def state(d,x): return frappe.db.get_value(d,x,"state")
+def two():
+    frappe.connect(); frappe.set_user("Administrator"); b=frappe.local.db; assert b is not main
+    b.sql("set innodb_lock_wait_timeout=3"); return b
+def on(db): frappe.local.db=db; frappe.clear_messages(); frappe.local.document_cache={}
+def make():
+    n[0]+=1; part="RACE-%02d"%n[0]; kw={}
+    src=frappe.get_doc(R,frappe.get_all(R,filters={"state":"Released"},pluck="name")[0])
+    names=[]
+    for rev,st in (("A","Released"),("B","Draft")):
+        d=frappe.copy_doc(src); d.part_number=part; d.revision=rev; d.state="Draft"; d.eco=None; d.flags.plm_internal=True; d.insert(ignore_permissions=True)
+        if st!="Draft": frappe.db.set_value(R,d.name,"state",st)
+        names.append(d.name)
+    t=frappe.get_all("PLM ECO Type",pluck="name")[0]
+    e=frappe.get_doc({"doctype":"PLM ECO","title":"race","eco_type":t,"reason":"race","impact_summary":"none","affected_items":[{"item_revision_from":names[0],"item_revision_to":names[1]}]}).insert(ignore_permissions=True)
+    frappe.db.delete("PLM ECO Approval",{"parent":e.name})
+    frappe.get_doc({"doctype":"PLM ECO Approval","parent":e.name,"parenttype":"PLM ECO","parentfield":"approvals","idx":1,"approver_role":"PLM Approver","stage":1,"decision":"Approved","user":"Administrator"}).db_insert()
+    frappe.db.set_value("PLM ECO",e.name,"state","Approved"); frappe.db.commit()
+    return e.name,names
+def cancel(rev):
+    d=frappe.get_doc(R,rev); d.state="Cancelled"; d.save()
+def attempt(f):
+    try: f(); return "done"
+    except Exception as x: return "refused: %s %s"%(type(x).__name__,str(x)[:110])
+def show(tag,eco,revs,*out):
+    on(main); main.rollback(); print("##",tag,"| ECO",state("PLM ECO",eco),"|",[state(R,r) for r in revs],"|",*out,flush=True)
+
+eco,revs=make(); a=attempt(lambda:E.release(eco)); main.commit(); show("plain release",eco,revs,"A",a)
+
+eco,revs=make(); main.sql("select count(*) from tabUser"); b=two(); y=attempt(lambda:cancel(revs[1])); b.commit(); b.close()
+on(main); a=attempt(lambda:E.release(eco)); main.rollback() if a!="done" else main.commit()
+show("B cancels after A's reads began",eco,revs,"B",y,"| A",a)
+
+eco,revs=make(); plan,held=E.PLMECO._release_plan,{}
+def slow(self,*k,**kw):
+    r=plan(self,*k,**kw)
+    if not held:
+        held["b"]=two(); held["y"]=attempt(lambda:cancel(revs[1])); held["b"].commit() if held["y"]=="done" else held["b"].rollback(); held["b"].close(); on(main)
+    return r
+E.PLMECO._release_plan=slow; a=attempt(lambda:E.release(eco)); E.PLMECO._release_plan=plan
+main.rollback() if a!="done" else main.commit()
+show("B cancels while A is between plan and write",eco,revs,"B",held["y"],"| A",a)
+
+eco,revs=make(); b=two(); d=frappe.get_doc(R,revs[1]); on(main); a=attempt(lambda:E.release(eco)); main.commit()
+on(b); d.state="Cancelled"; y=attempt(d.save); b.rollback(); b.close()
+show("B opened the revision, A released, B cancels",eco,revs,"A",a,"| B",y)
+
+eco,revs=make(); b=two(); 
+from chatnext_plm.api import manager
+frappe.db.set_value(R,revs[1],"modified_by","Administrator"); on(main)
+p=attempt(lambda:manager.get_release_preview(eco)); on(b); b.rollback(); b.close(); show("preview while B holds the revision",eco,revs,"A",p)
+
+for tag,to in (("B released it","Released"),("B cancelled it","Cancelled"),("really blocked",None)):
+    eco,revs=make(); c0=frappe.db.count("Error Log"); save=E.PLMECO.save
+    if to is None: frappe.db.set_value(R,revs[1],"state","Cancelled"); frappe.db.commit()
+    def late(self,*k,**kw):
+        E.PLMECO.save=save
+        if to:
+            b=two()
+            if to=="Released": E.release(eco)
+            else: x=frappe.get_doc("PLM ECO",eco); x.state="Cancelled"; x.save()
+            b.commit(); b.close(); on(main)
+        return self.save(*k,**kw)
+    E.PLMECO.save=late; a=attempt(lambda:E.auto_release(eco)); E.PLMECO.save=save; main.commit()
+    notes=frappe.get_all("Comment",filters={"reference_doctype":"PLM ECO","reference_name":eco,"comment_type":"Comment"},pluck="content")
+    show("automatic release, "+tag,eco,revs,"job",a,"| failure comments",len([x for x in notes if "utomatic release failed" in x]),"| new errors",frappe.db.count("Error Log")-c0)

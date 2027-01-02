@@ -1,0 +1,15 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from frappe.model.workflow import apply_workflow
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+for u in ("plm-engineer@example.com",):
+    frappe.get_doc("User", u).add_roles("PLM Approver")
+n = frappe.get_all("PLM ECO", pluck="name", order_by="name")[0]
+d = frappe.get_doc("PLM ECO", n); d.reason = "synthetic"; d.save()
+frappe.db.set_value("PLM ECO", n, "owner", "plm-engineer@example.com"); frappe.db.commit()
+frappe.set_user("plm-engineer@example.com"); apply_workflow(frappe.get_doc("PLM ECO", n), "Submit for Approval"); frappe.db.commit(); frappe.set_user("Administrator")
+print("ECO", n, frappe.db.get_value("PLM ECO", n, ["state", "owner", "requested_by"]) if frappe.get_meta("PLM ECO").has_field("requested_by") else "")
+print("holders", [u for u in frappe.get_all("Has Role", filters={"role": "PLM Approver", "parenttype": "User"}, pluck="parent")])
+print("todo", frappe.get_all("ToDo", filters={"reference_name": n}, fields=["allocated_to", "status"]))
+print("mail", frappe.get_all("Email Queue Recipient", filters={"parent": ["in", frappe.get_all("Email Queue", filters={"reference_name": n}, pluck="name") or [""]]}, pluck="recipient"))

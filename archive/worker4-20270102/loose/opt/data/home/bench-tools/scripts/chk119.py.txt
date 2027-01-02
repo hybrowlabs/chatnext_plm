@@ -1,0 +1,42 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from frappe.model.workflow import apply_workflow
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+eco = frappe.get_all("PLM ECO", pluck="name", order_by="name")[0]
+row = frappe.get_doc("PLM ECO", eco).affected_items[0]
+old, new = row.item_revision_from, row.item_revision_to
+src = frappe.get_doc("PLM Item Revision", new)
+other = frappe.get_doc({"doctype": "PLM Item Revision", "part_number": src.part_number, "revision": "D", "title": src.title,
+    "item_group": src.item_group, "stock_uom": src.stock_uom}).insert(); frappe.db.commit()
+def attempt(label, fn):
+    try:
+        fn(); frappe.db.commit(); print(label, "OK")
+    except Exception as e:
+        frappe.db.rollback(); print(label, "REFUSED", type(e).__name__, str(e)[:200])
+def two(existing):
+    d = frappe.get_doc("PLM ECO", eco) if existing else frappe.get_doc({"doctype": "PLM ECO", "title": "Two revisions", "eco_type": "Design Change",
+        "affected_items": [{"item_revision_from": old, "item_revision_to": new}]})
+    d.append("affected_items", {"item_revision_to": other.name, "item_revision_from": old})
+    d.save() if existing else d.insert()
+def two_no_from():
+    frappe.get_doc({"doctype": "PLM ECO", "title": "Two targets", "eco_type": "Design Change",
+        "affected_items": [{"item_revision_to": new}, {"item_revision_to": other.name}]}).insert()
+attempt("new ECO, two revisions of one part", lambda: two(False))
+attempt("existing Draft, add second revision", lambda: two(True))
+attempt("two targets without from", two_no_from)
+def edit():
+    d = frappe.get_doc("PLM ECO", eco); d.reason = "Synthetic reason"; d.save()
+attempt("normal ECO save", edit)
+def act(user, fn):
+    def run():
+        frappe.set_user(user)
+        try: fn()
+        finally: frappe.set_user("Administrator")
+    return run
+call = lambda m, **kw: frappe.get_attr(m)(**kw)
+attempt("refresh impact", act("plm-manager@example.com", lambda: call("chatnext_plm.chatnext_plm.impact.refresh_impact", name=eco)))
+attempt("submit", act("plm-engineer@example.com", lambda: apply_workflow(frappe.get_doc("PLM ECO", eco), "Submit for Approval")))
+attempt("approve", act("plm-approver@example.com", lambda: call("chatnext_plm.api.approver.decide", eco=eco, decision="Approved", comment="ok")))
+attempt("release", act("plm-manager@example.com", lambda: apply_workflow(frappe.get_doc("PLM ECO", eco), "Release")))
+print(eco, frappe.db.get_value("PLM ECO", eco, "state"), [(n, frappe.db.get_value("PLM Item Revision", n, "state")) for n in (old, new, other.name)])

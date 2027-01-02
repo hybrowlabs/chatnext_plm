@@ -1,0 +1,44 @@
+import sys,time
+from playwright.sync_api import sync_playwright
+CH="/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell"
+X="/opt/data/home/bench-tools/extra/"; H=sys.argv[1]; B="http://%s:8017"%H; pw=open(X+"solo.pw").read().strip(); S=X+"shots/817-"
+def ok(n,c,x=""): print("OK  " if c else "BAD ",n,x)
+with sync_playwright() as p:
+  b=p.chromium.launch(executable_path=CH,args=["--no-sandbox","--host-resolver-rules=MAP *.localhost 127.0.0.1"])
+  def who(u):
+    c=b.new_context(viewport=dict(width=1440,height=900)); g=c.new_page(); g.set_default_timeout(20000)
+    g.on("pageerror",lambda e:print("ERR",u,str(e)[:200])); g.on("response",lambda r:r.status>=400 and print("HTTP",u,r.status,r.url.split("?")[0][-70:]))
+    r=c.request.post("http://127.0.0.1:8017/api/method/login",form=dict(usr="w4-%s@example.com"%u,pwd=pw)); assert r.ok,r.text()[:200]
+    c.add_cookies([dict(k,domain=H) for k in c.cookies()]); return g
+  shot=lambda g,n:(g.wait_for_timeout(1200),g.screenshot(path=S+n+".png"))
+  def phone(g,n): g.set_viewport_size(dict(width=390,height=844)); shot(g,n+"-phone"); g.set_viewport_size(dict(width=1440,height=900)); g.wait_for_timeout(500)
+  btn=lambda g,t,**k:g.get_by_role("button",name=t,**k).locator("visible=true")
+  T=lambda g:g.inner_text("body")
+  def go(g,u): g.goto(B+u); g.wait_for_timeout(5000)
+  try:
+    g=who("sys"); go(g,"/plm/admin"); ok("Getting started on home","Getting started" in T(g)); shot(g,"home"); phone(g,"home")
+    row=g.get_by_text("Parts are brought in or created").first.locator("xpath=ancestor::*[.//button][1]"); row.get_by_role("button",name="Open").first.click(); g.wait_for_timeout(5000); ok("list opens the data step","step=data" in g.url and btn(g,"See what is added").count()==1,g.url); shot(g,"data"); phone(g,"data")
+    btn(g,"See what is added").first.click(); g.wait_for_selector("[role=dialog]"); shot(g,"adopt-ask"); d=g.get_by_role("dialog").inner_text(); ok("counts 3 parts and 1 BOM","Parts to add: 3" in d and "BOMs to add: 1" in d,d.replace("\n"," | "))
+    btn(g,"Create them").first.click(); g.wait_for_timeout(3000); shot(g,"adopting"); print([l for l in T(g).split("\n") if "background" in l or "Latest run" in l])
+    for _ in range(20):
+        if btn(g,"Refresh").count(): btn(g,"Refresh").first.click()
+        g.wait_for_timeout(2000)
+        if "parts added: 3, BOMs added: 1" in T(g): break
+    ok("run finished on the page","parts added: 3, BOMs added: 1" in T(g),[l for l in T(g).split("\n") if "Latest run" in l or "Creating" in l]); shot(g,"adopted")
+    btn(g,"Load samples").first.click(); g.wait_for_selector("[role=dialog]"); print("load asks:",g.get_by_role("dialog").inner_text().replace("\n"," | ")); g.get_by_role("dialog").get_by_role("button",name="Load samples").click()
+    btn(g,"Remove samples").first.wait_for(timeout=120000); g.wait_for_timeout(2500); print([l for l in T(g).split("\n") if "ample record" in l]); shot(g,"samples"); phone(g,"samples")
+    btn(g,"Remove samples").first.click(); g.wait_for_selector("[role=dialog]"); g.wait_for_timeout(600); print("remove asks:",g.get_by_role("dialog").inner_text().replace("\n"," | ")); shot(g,"remove-ask"); btn(g,"Delete samples").first.click()
+    btn(g,"Load samples").first.wait_for(timeout=120000); ok("samples gone",True); g.wait_for_timeout(1500); shot(g,"removed")
+    btn(g,"Next: invite people").first.click(); g.wait_for_timeout(2500); ok("people step","Email" in T(g),g.url); shot(g,"people"); phone(g,"people")
+    def add(n,e,r):
+        box=g.locator("input:visible"); box.nth(0).fill(n); box.nth(1).fill(e); g.get_by_role("combobox").locator("visible=true").first.click(); g.wait_for_timeout(500)
+        o=[x for x in g.get_by_role("option").all() if x.inner_text().startswith(r)]; o[0].click(); btn(g,"Add a person").first.click(); g.wait_for_timeout(1500)
+    add("New Engineer","new.eng@example.com","Engineer" if g.get_by_role("option").count() else "PLM Engineer"); add("W4 old","w4-old@example.com","PLM Manager"); add("Nobody","broken@","PLM Approver"); add("New Approver","new.app@example.com","PLM Approver"); shot(g,"people-list")
+    btn(g,"Invite and continue").first.click(); g.wait_for_timeout(8000); t=T(g); ok("refused person stays with a reason","Not added:" in t,[l for l in t.split("\n") if "Not added" in l]); ok("the others left the list","new.eng@example.com" not in t); shot(g,"people-refused"); phone(g,"people-refused")
+    btn(g,"Remove",exact=True).first.click(); g.wait_for_timeout(800); btn(g,"Skip").first.click() if btn(g,"Skip").count() else print("no Skip:",[x.inner_text() for x in g.get_by_role("button").all() if x.is_visible()]); g.wait_for_timeout(3000); shot(g,"finish"); print(T(g)[-700:])
+    btn(g,"Finish setup").first.click(); g.wait_for_timeout(5000); ok("home after finish",g.url.endswith("/admin")); shot(g,"home-after")
+    a=who("adm"); go(a,"/plm/setup?step=people"); ok("PLM Administrator is told whom to ask","Only a System Manager" in T(a),[l for l in T(a).split("\n") if "System Manager" in l]); ok("no form for them",a.locator("input:visible").count()==0 and btn(a,"Invite and continue").count()==0); shot(a,"people-ask")
+    go(a,"/plm/setup?step=data"); ok("data step for PLM Administrator",btn(a,"See what is added").count()==1); btn(a,"Open the run").first.click(); a.wait_for_timeout(5000); print("run:",a.url,"permission" in T(a).lower())
+  except Exception as e:
+    print("STOP",str(e)[:600]); [pg.screenshot(path=S+"stop%d.png"%i) for i,c in enumerate(b.contexts) for pg in c.pages]
+  b.close()

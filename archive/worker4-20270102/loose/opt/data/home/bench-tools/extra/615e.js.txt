@@ -1,0 +1,11 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
+ for(const w of [1440,820]){ const p=await (await b.newContext({viewport:{width:w,height:900}})).newPage();
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:'plm-planner@example.com',pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/work-orders',{waitUntil:'networkidle'}); await p.getByText('Gantt',{exact:true}).filter({visible:true}).first().click(); await p.waitForTimeout(1500);
+  console.log(w,JSON.stringify(await p.evaluate(()=>[...document.querySelectorAll('*')].filter(e=>e.scrollWidth>e.clientWidth+20&&/auto|scroll/.test(getComputedStyle(e).overflowX)).map(e=>[e.className.toString().slice(0,60),e.clientWidth,e.scrollWidth]))));
+  const h=p.getByText('MFG-WO-GT-00001').filter({visible:true}).first(); const bx=await h.boundingBox(); await p.mouse.move(bx.x+(w>1000?500:300),bx.y+5); await p.mouse.wheel(2000,0); await p.waitForTimeout(700);
+  const t=p.getByText('23 Feb 2027 to 10 Mar 2027').filter({visible:true}).first(); console.log(w,'after wheel, last bar at',JSON.stringify(await t.boundingBox()));
+  await p.screenshot({path:`extra/out/615/scrolled-${w}.png`}); await p.context().close(); }
+ await b.close(); })();

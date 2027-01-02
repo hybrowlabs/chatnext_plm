@@ -1,0 +1,14 @@
+src=open("/opt/data/home/bench-tools/extra/rep755.py").read()
+head,_=src.split('    print("== 756")'); head=head.replace('try:\n','from chatnext_plm.integration import service as SV, bom_drift as D\nreal_u=SV.unit_conversion\ntry:\n    SV.unit_conversion=lambda u,i:(1.0,None) if u=="Box" else real_u(u,i)  # as before 758\n',1)
+tail='''
+    SV.unit_conversion=real_u
+    f=lambda: [x for x in D.find() if x[0]==b]
+    allf=dict(D.find()); print("all drift now",len(allf),"of",frappe.db.count("PLM BOM",{"state":"Released","sync_status":"Synced"}))
+    for k,v in allf.items(): print("  ",k,v)
+    it=frappe.get_doc("Item",ic); it.append("uoms",{"uom":"Box","conversion_factor":12}); it.save(); print("Box=12 on the Item:",f())
+    from chatnext_plm.integration import bom_drift
+    print([n for n in dir(bom_drift) if not n.startswith("_")])
+    erp=frappe.get_doc("BOM",e); frappe.db.set_value("PLM BOM",b,"sync_status","Failed"); erp.cancel(); print("after cancel",frappe.db.get_value("PLM BOM",b,["sync_status","erpnext_bom"]),"retry",S.run_one("PLM BOM",b))
+    e2=frappe.db.get_value("PLM BOM",b,"erpnext_bom"); print(e2,[(i.qty,i.uom,i.conversion_factor,i.stock_qty) for i in frappe.get_doc("BOM",e2).items],frappe.db.get_value("BOM",e2,["docstatus","is_active","is_default"]),"drift",f())
+'''
+exec(compile(head+tail+src[src.index("except Exception"):],"rep766","exec"))

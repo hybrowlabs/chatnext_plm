@@ -1,0 +1,8 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+w=frappe.get_doc("Work Order","MFG-WO-2026-00001")
+for r in w.required_items: r.source_warehouse="Stores - EW"
+w.submit()
+frappe.db.set_value("PLM ECO","ECO-2026-00001",{"state":"Draft","impact_summary":None,"submitted_on":None}); frappe.db.delete("PLM ECO Approval",{"parent":"ECO-2026-00001"}); frappe.db.commit()
+print(w.name, w.docstatus, w.status)

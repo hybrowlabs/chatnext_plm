@@ -1,0 +1,11 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib as L; from walklib import *
+L.OUT="/opt/data/home/bench-tools/extra/shots/671/"
+def go(b):
+    for w,h in((1440,900),(390,844)):
+        x=W(b,"doccontrol",w,h); x.r="doc%d"%w
+        x.step("home",lambda:x.go("/plm/document-controller"),2500) if False else x.step("home",lambda:x.go("/plm"),3000)
+        print(x.text()[:500].replace("\n"," / ")); print([l for l in x.text().split("\n") if l.startswith("To release")])
+        print("overflow",x.p.evaluate("[document.documentElement.scrollWidth,innerWidth]"))
+        x.step("checkouts",lambda:x.go("/plm/checkouts"),1500); x.see(300)
+run(go)

@@ -1,0 +1,14 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+part=sys.argv[1]
+def main(b):
+    e=W(b,"engineer"); p=e.p; m=W(b,"manager"); a=W(b,"approver"); l=W(b,"planner"); q=W(b,"quality")
+    e.go("/plm/part/"+part); e.step("New revision",lambda:e.btn("New revision").click(),4000); e.see(); new=p.url.split("/")[-1]
+    e.step("Raise change",lambda:e.btn("Raise change").click(),3000); e.see(900)
+    print("   labels",p.evaluate("[...document.querySelectorAll('label,input,select,textarea,[role=combobox]')].filter(x=>x.offsetParent).map(i=>i.tagName+':'+(i.innerText||i.placeholder||i.value||'').slice(0,40))"))
+    e.step("title",lambda:p.get_by_label("Title").first.fill("E2E v1 change"))
+    e.step("reason",lambda:p.get_by_label("Reason").first.fill("Hole moved"))
+    e.step("open change type",lambda:p.get_by_role("combobox").first.click(),1500); e.see(1200)
+    e.step("choose type",lambda:p.get_by_role("option").first.click())
+    e.step("Submit for approval",lambda:e.btn("Submit for approval").click(),5000); e.see(900); print("CHANGE",p.url,"NEW",new)
+run(main)

@@ -1,0 +1,33 @@
+# argument: control|fix. Uses the four real triggers; the queue is drained by a real worker outside.
+import os,sys,json,frappe
+from frappe.model.workflow import apply_workflow
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("plm-manager@example.com")
+from chatnext_plm import bench_check as b
+step,tag=sys.argv[1],sys.argv[2]; S="/tmp/645-%s.json"%tag
+def show(l): 
+    st=json.load(open(S)); frappe.set_user("Administrator")
+    for d,n,t in (("PLM Item Revision",st["asm"],"erpnext_item"),("PLM BOM",st["bom"],"erpnext_bom")): print(tag,l,n,frappe.db.get_value(d,n,["state","sync_status","sync_attempts",t,"sync_error"]))
+    e=frappe.db.get_value("PLM BOM",st["bom"],"erpnext_bom"); print("   ERPNext BOM",e and frappe.db.get_value("BOM",e,["name","docstatus","is_active","is_default","item"]), "count",frappe.db.count("BOM",{"plm_bom":st["bom"]}))
+if step=="make":
+    frappe.set_user("Administrator")
+    comp=b._release_part(b._part("S645 comp "+tag)); asm=b._part("S645 asm "+tag); 
+    bom=frappe.get_doc({"doctype":"PLM BOM","item_revision":asm.name,"lines":[{"component_type":"PLM Item Revision","component":comp.name,"qty":2,"uom":"Nos"}]}).insert(); frappe.db.commit()
+    frappe.set_user("plm-manager@example.com"); bom=frappe.get_doc("PLM BOM",bom.name)
+    for s in ("In Review","Released"): bom.state=s; bom.save()
+    json.dump({"asm":asm.name,"bom":bom.name},open(S,"w")); frappe.db.commit(); show("BOM released, part still Draft")
+elif step=="spent":
+    show("after the worker"); st=json.load(open(S)); frappe.db.set_value("PLM BOM",st["bom"],{"sync_attempts":5,"sync_status":"Failed"}); frappe.db.commit(); show("retries used up")
+elif step=="release":
+    st=json.load(open(S)); frappe.set_user("Administrator"); b._release_part(frappe.get_doc("PLM Item Revision",st["asm"])); frappe.db.commit(); show("part released, before worker")
+elif step=="show": show("part released, after worker")
+elif step=="retire":
+    # An open Work Order blocks retiring the ERPNext BOM; the record had used up its retries.
+    st=json.load(open(S)); frappe.set_user("Administrator"); e=frappe.db.get_value("PLM BOM",st["bom"],"erpnext_bom")
+    if not e: from chatnext_plm import sync_jobs; frappe.db.set_value("PLM BOM",st["bom"],{"sync_attempts":0}); print("sync by hand:",sync_jobs.run_one("PLM BOM",st["bom"])); e=frappe.db.get_value("PLM BOM",st["bom"],"erpnext_bom")
+    bo=frappe.get_doc("BOM",e); w=frappe.new_doc("Work Order"); w.update(dict(name="S645-WO-"+tag,production_item=bo.item,bom_no=e,company=bo.company,status="In Process",docstatus=1,qty=1,planned_start_date=frappe.utils.now())); w.db_insert()
+    frappe.db.set_value("PLM BOM",st["bom"],{"sync_attempts":5,"sync_status":"Failed"}); frappe.set_user("plm-manager@example.com")
+    d=frappe.get_doc("PLM BOM",st["bom"]); d.state="Obsolete"; d.save(); frappe.db.commit(); show("retired, before worker")
+elif step=="unblock":
+    show("retired with an open Work Order, after worker"); frappe.db.set_value("Work Order","S645-WO-"+tag,"status","Completed"); st=json.load(open(S))
+    frappe.db.set_value("PLM BOM",st["bom"],"last_sync_attempt","2026-01-01 00:00:00"); frappe.db.commit()
+    from chatnext_plm import sync_jobs; sync_jobs.retry_due_syncs(); frappe.db.commit(); show("Work Order closed, after the hourly retry")

@@ -1,0 +1,11 @@
+import frappe
+frappe.init(site="adopt.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import bench_check as bc
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+from chatnext_plm.integration import triggers, adopt, adoption_run as ar
+r=frappe.db.get_value("PLM Item Revision",{"erpnext_item":"CAT-T-RED"},["name","variant_of","attribute_values","state","adopted"],as_dict=True); print(r)
+t=frappe.db.get_value("PLM Item Revision",{"erpnext_item":"CAT-T"},["name","is_template","attributes","state"],as_dict=True); print(t)
+n=bc._release_part(frappe.get_doc("PLM Item Revision",new_revision(r.name))); triggers.run_release_batch(items=[n.name],boms=[]); frappe.db.commit()
+print(frappe.db.get_value("PLM Item Revision",n.name,["name","state","sync_status","erpnext_item","sync_error"] if frappe.get_meta("PLM Item Revision").has_field("sync_error") else ["name","state","sync_status","erpnext_item"]), frappe.db.get_value("Item","CAT-T-RED",["variant_of","item_name","plm_revision"] if frappe.db.has_column("Item","plm_revision") else ["variant_of","item_name"]))
+print(frappe.get_all("Item Variant Attribute",filters={"parent":"CAT-T-RED"},fields=["attribute","attribute_value"]), frappe.db.count("Item"))
+p=ar.preview('["PLM Test Catalogue","PLM Test Templates"]',1); print(p)

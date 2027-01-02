@@ -1,0 +1,4 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+m=frappe.get_meta("PLM Settings"); print("EXTRA fields", [f.fieldname for f in m.fields]); d=frappe.get_single("PLM Settings"); d.save(); frappe.db.commit(); print("EXTRA saved", d.get("scrap_sync_mode"), d.get("cad_max_file_mb"))

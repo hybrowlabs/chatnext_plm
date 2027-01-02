@@ -1,0 +1,7 @@
+**Gate PASS at `0fbfda6f`.** Stacked on #507: merge order #506, #507, #508.
+
+Fresh site: `install-app`, `migrate`, build, records and page check pass. Every persona page at 1440 and 390: no browser errors, no sideways scroll. Merged with `main` `80590770`: 1151 tests OK, 0 quality findings, name scan 0.
+
+With a seeded sample failure (PN-00001-A): the table and the phone card render, and Retry clears the row (screenshot).
+
+Seen, not from this PR's table: a record marked Failed with no sync log row is counted ("1 Failed item syncs") while the list says "No failed syncs".

@@ -1,0 +1,24 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+require('fs').mkdirSync('extra/out/480',{recursive:true});
+for(const k of ['admin','manager','approver','engineer','doccontrol','planner','quality','viewer','supplier']) for(const w of [1440,390]){
+ const p=await open(k,w,k);
+ const link=p.getByText('Parts',{exact:true}).filter({visible:true});
+ const n=await link.count(); let url='no Parts link', t='';
+ if(n){ await link.first().click(); await p.waitForTimeout(5000); url=p.url().split('8016')[1]; t=(await txt(p)).split('Search by number or title.').pop().slice(0,230);
+   await p.screenshot({path:`extra/out/480/${w}-${k}-parts.png`});
+   const row=p.locator('a[href*="/plm/part/"], .text-ink-blue-link, [class*=link]').filter({hasText:/PN-/}).first();
+   const any=p.getByText(/^PN-\S+ /).first();
+   if(await any.count()){ await any.click(); await p.waitForTimeout(5000); t+=' || opened '+p.url().split('8016')[1]; } }
+ console.log('EXTRA',k,w,n,url,t,JSON.stringify(p.errs.slice(0,3)));
+  await p.context().close(); }
+await b.close(); })();

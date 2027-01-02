@@ -1,0 +1,15 @@
+import sys,os; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+O=walklib.OUT="/opt/data/home/bench-tools/extra/shots/504/"; os.makedirs(O,exist_ok=True)
+JS="""()=>{const out=[];for(const e of document.querySelectorAll('*')){const s=getComputedStyle(e),r=e.getBoundingClientRect();if(!r.width)continue;
+if(/(auto|scroll)/.test(s.overflowY)&&e.scrollHeight>e.clientHeight+1)out.push(['y',e.tagName,Math.round(r.left),Math.round(r.width),e.scrollHeight-e.clientHeight]);
+if(/(auto|scroll)/.test(s.overflowX)&&e.scrollWidth>e.clientWidth+1)out.push(['x',e.tagName,Math.round(r.left),Math.round(r.width),e.scrollWidth-e.clientWidth])}return out}"""
+def main(b):
+    for role in("doccontrol","supplier","admin"):
+        e=W(b,role,1440,900);p=e.p;e.r=role+"-1440"
+        e.go("/plm/checkouts" if role=="doccontrol" else "/plm/supplier" if role=="supplier" else "/plm/admin")
+        e.shot("open");print(role,"open scrollers",p.evaluate(JS),e.err)
+        e.step("collapse",lambda:p.get_by_text("Collapse",exact=True).locator("visible=true").first.click(),1200)
+        print(" collapsed scrollers",p.evaluate(JS),"labels visible",[t for t in("Shares","Parts","Library","Sign out") if p.get_by_text(t,exact=True).locator("visible=true").count()])
+        q=W(b,role,390,844);q.r=role+"-390";q.go(p.url[21:]);q.shot("open");print(" phone scrollers",q.p.evaluate(JS),q.err)
+run(main)

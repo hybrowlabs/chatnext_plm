@@ -1,0 +1,19 @@
+import frappe
+def part(n,t):
+    if frappe.db.exists("PLM Item Revision",{"part_number":n}): return frappe.db.get_value("PLM Item Revision",{"part_number":n})
+    return frappe.get_doc(doctype="PLM Item Revision",part_number=n,title=t,stock_uom="Nos",item_group="Products",revision="A").insert().name
+def bom(p,lines,q=1):
+    if frappe.db.exists("PLM BOM",{"item_revision":p}): return frappe.db.get_value("PLM BOM",{"item_revision":p})
+    return frappe.get_doc(doctype="PLM BOM",item_revision=p,quantity=q,bom_type="Manufacturing",lines=[dict(component_type="PLM Item Revision",uom="Nos",**l) for l in lines]).insert().name
+leaf,sub,ph,top=part("L695-LEAF","Test screw"),part("L695-SUB","Test bracket"),part("L695-KIT","Test kit"),part("L695-TOP","Test assembly")
+for x in(leaf,): frappe.db.set_value("PLM Item Revision",x,"state","Released")
+a=bom(sub,[dict(component=leaf,qty=8)],q=2)
+for x in(sub,): frappe.db.set_value("PLM Item Revision",x,"state","Released")
+b=bom(ph,[dict(component=leaf,qty=5)])
+frappe.db.set_value("PLM Item Revision",ph,"state","Released")
+for x in(a,b): frappe.db.set_value("PLM BOM",x,"state","Released")
+frappe.db.set_value("PLM BOM",a,"state","Released")
+t=bom(top,[dict(component=sub,qty=2,scrap_percent=10),dict(component=ph,qty=1,is_phantom=1),dict(component=leaf,qty=3)])
+eng=frappe.db.get_value("User",{"email":["like","plm-engineer%"]})
+frappe.db.set_value("PLM Item Revision",top,"owner",eng); frappe.db.set_value("PLM BOM",t,"owner",eng)
+frappe.db.commit(); print(leaf,sub,ph,top,a,b,t,eng)

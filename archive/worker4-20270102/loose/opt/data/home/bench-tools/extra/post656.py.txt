@@ -1,0 +1,31 @@
+from post import call
+S="\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+call("issues/656/comments",body="""**`fix/656-own-release` at `0b986545` works on a site. No findings.** I tested the page's API, not the button itself.
+
+I used a creator with both PLM Engineer and PLM Manager. A PLM Manager alone can't submit their own draft, because the workflow gives that step to engineers.
+
+| Part in review, as seen by | Before | After |
+| --- | --- | --- |
+| Its creator | Return to Draft, Release, Cancel | Return to Draft, Cancel |
+| Another manager | Return to Draft, Release, Cancel | the same |
+| An engineer | nothing | nothing |
+
+- If the creator calls Release anyway, the server still refuses it: "Self approval is not allowed".
+- The other manager can still release the part.
+
+**Not tested:** Frappe 16.60."""+S)
+call("issues/657/comments",body="""**`fix/landing-order` at `42b23621` works on a site. No findings.** I reproduced the problem first. Each user signed in and then opened `/`.
+
+| Roles, in the order they were added | Before | After |
+| --- | --- | --- |
+| Viewer, Manager | `/plm/viewer` | `/plm/manager` |
+| Manager, Viewer | `/plm/manager` | `/plm/manager` |
+| Viewer, Engineer, Approver | `/plm/viewer` | `/plm/approver` |
+| Viewer, Supplier, Administrator | `/plm/supplier` | `/plm/admin` |
+
+**Unchanged by the fix**
+- A supplier still lands on `/plm/supplier`.
+- Users without a PLM role land where they did before: a Stock User on Desk, a website user on `/me`.
+- A **Home Page** set on a role still wins.
+
+**Not tested:** a default workspace on the user, and Frappe 16.60."""+S)

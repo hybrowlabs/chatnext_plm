@@ -1,0 +1,39 @@
+import os, json, importlib.util, sys, time
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+import frappe
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.api import supplier, planner, counts
+def old(m):
+    s=importlib.util.spec_from_file_location("old_"+m,"/opt/data/home/bench-tools/run/old662/%s.py"%m); x=importlib.util.module_from_spec(s); s.loader.exec_module(x); return x
+osup, opl = old("supplier"), old("planner")
+S="plm-supplier@example.com"
+docs=frappe.get_all("PLM Document",{"state":"Released","file":["is","set"]},pluck="name",limit=3)
+print("released docs with files",docs)
+for d in docs: frappe.db.set_value("PLM Document",d,"external_visible",1,update_modified=False)
+for i in range(40):
+    r="BULK-%05d-A"%(2100+i)
+    for j,d in enumerate(docs[:i%4]):
+        if not frappe.db.exists("PLM Document Link",{"parent":r,"document":d}):
+            frappe.db.bulk_insert("PLM Document Link",["name","parent","parenttype","parentfield","idx","document","creation","modified","owner","modified_by","docstatus"],[[frappe.generate_hash(length=12),r,"PLM Item Revision","documents",j+1,d,frappe.utils.now(),frappe.utils.now(),"Administrator","Administrator",0]])
+    if not frappe.db.exists("PLM Supplier Share",{"item_revision":r}):
+        frappe.get_doc(dict(doctype="PLM Supplier Share",item_revision=r,supplier=S,shared_with=S,supplier_user=S,user=S)).insert(ignore_permissions=True)
+frappe.db.commit()
+n=[0]; real=frappe.db.sql
+def sql(*a,**k): n[0]+=1; return real(*a,**k)
+frappe.db.sql=sql
+def run(f):
+    n[0]=0; t=time.time()
+    try: r=f()
+    except Exception as e: r=type(e).__name__+str(e)
+    return json.dumps(r,default=str,sort_keys=True), n[0], round(time.time()-t,3)
+def cmp(label,a,b):
+    x,y=run(a),run(b); print(label,"| same" if x[0]==y[0] else "| DIFFERENT","| rows",len(json.loads(x[0])) ,"| queries",x[1],"->",y[1],"| s",x[2],"->",y[2])
+    if x[0]!=y[0]: print(x[0][:600]); print(y[0][:600])
+frappe.set_user(S)
+cmp("get_shared_parts",osup.get_shared_parts,supplier.get_shared_parts)
+for d in docs+["PLMDOC-NOPE"]: cmp("_shared_document "+d,lambda:osup._shared_document(d),lambda:supplier._shared_document(d))
+frappe.set_user("plm-supplier2@example.com" if frappe.db.exists("User","plm-supplier2@example.com") else "Guest")
+for d in docs[:1]: cmp("other user",lambda:osup._shared_document(d),lambda:supplier._shared_document(d))
+frappe.set_user("plm-planner@example.com")
+cmp("planner home",opl.get_planner_home,planner.get_planner_home)
+cmp("_impact",opl._impact,planner._impact)

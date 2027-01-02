@@ -1,0 +1,25 @@
+import re, json, requests
+B = "http://127.0.0.1:8016"
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+def user(email):
+    s = requests.Session(); s.trust_env = False
+    s.post(B + "/api/method/login", data={"usr": email, "pwd": pw}).raise_for_status()
+    m = re.search(r'csrf_token["\']?\s*[=:]\s*["\']([0-9a-f]{20,})', s.get(B + "/desk").text)
+    if m: s.headers["X-Frappe-CSRF-Token"] = m.group(1)
+    return s
+def show(label, r):
+    j = r.json() if "json" in r.headers.get("content-type", "") else {}
+    d = j.get("data") or j.get("message")
+    print(label, r.status_code, str(j.get("exception") or "")[:200], {k: d.get(k) for k in ("name","part_number","revision","state")} if isinstance(d, dict) else d)
+    return d
+e = user("plm-engineer@example.com")
+U = B + "/api/resource/PLM Item Revision"
+new = show("empty part number", e.post(U, json={"title": "Gate new part", "stock_uom": "Nos"}))
+rel = e.get(U, params={"filters": '[["state","=","Released"]]', "fields": '["name","part_number"]'}).json()["data"][0]
+show("typed existing released " + rel["part_number"], e.post(U, json={"title": "Sneak", "stock_uom": "Nos", "part_number": rel["part_number"]}))
+show("typed existing draft", e.post(U, json={"title": "Sneak2", "stock_uom": "Nos", "part_number": new["part_number"]}))
+show("typed unused", e.post(U, json={"title": "Typed", "stock_uom": "Nos", "part_number": "GATE-TYPED-1"}))
+for r in e.get(U, params={"filters": '[["state","=","Released"]]', "fields": '["name"]', "limit_page_length": 0}).json()["data"]:
+    x = e.post(B + "/api/method/chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision.new_revision", data={"source": r["name"]})
+    show("new_revision " + r["name"], x)
+    if x.status_code == 200: break

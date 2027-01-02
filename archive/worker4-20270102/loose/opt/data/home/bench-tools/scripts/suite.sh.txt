@@ -1,0 +1,9 @@
+#!/bin/sh
+# usage: suite.sh <worktree> : wait for a running suite, then run check.sh; the log names the commit it tested
+cd "$1" || exit 2
+exec 9> /tmp/suite.lock; flock 9
+[ -z "$(git status --porcelain)" ] || { echo "worktree is not clean"; exit 3; }
+H=$(git rev-parse HEAD); L=/tmp/check-$(git rev-parse --short=8 HEAD).log
+PATH=/opt/data/home/bench-tools/checkvenv/bin:$PATH PYTHON=/opt/data/home/bench-tools/checkvenv/bin/python sh scripts/check.sh > "$L" 2>&1; rc=$?
+[ "$(git rev-parse HEAD)" = "$H" ] && [ -z "$(git status --porcelain)" ] || echo "WARNING: the worktree changed during the run"
+echo "commit $H rc=$rc"; grep -E "[0-9]+ passed|^FAILED|^ERROR" "$L"

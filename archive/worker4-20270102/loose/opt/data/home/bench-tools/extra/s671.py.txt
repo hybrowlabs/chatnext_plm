@@ -1,0 +1,9 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+def f(b):
+    for w,h in((1440,900),(390,844)):
+        s=W(b,"doccontrol",w,h); s.go("/plm/doccontrol"); print(s.p.url,s.err)
+        api=lambda m:s.c.request.get(B+"/api/method/chatnext_plm.api.doccontrol."+m).json()["message"]
+        print("count",api("card_documents_to_release"),"list",len(api("get_documents_to_release")),"unlinked",len(api("get_unlinked_documents")),"checkouts",len(api("get_checkouts")))
+        s.see(500); print("overflow",s.p.evaluate("document.documentElement.scrollWidth")); s.p.screenshot(path="/opt/data/home/bench-tools/extra/shots/671-%d.png"%w)
+run(f)

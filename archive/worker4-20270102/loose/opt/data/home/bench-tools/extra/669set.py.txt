@@ -1,0 +1,10 @@
+import frappe, os, sys
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init("gate.local"); frappe.connect()
+print(frappe.db.get_value("PLM BOM","BOM-PN-00088-A-MBOM",["state","sync_status","erpnext_bom"]))
+r=frappe.get_all("PLM ECO Item",filters={"parent":"ECO-2026-00004"},fields=["name","bom_from","bom_to"])[0]; print(r)
+if sys.argv[1]=="set":
+    b=[x.name for x in frappe.get_all("PLM BOM",filters={"state":"Released"},order_by="name") if frappe.db.count("PLM BOM Line",{"parent":x.name})]
+    print(b[:12]); frappe.db.set_value("PLM ECO Item",r.name,{"bom_from":b[0],"bom_to":b[1]},update_modified=False)
+else: frappe.db.set_value("PLM ECO Item",r.name,{"bom_from":None,"bom_to":None},update_modified=False)
+frappe.db.commit()

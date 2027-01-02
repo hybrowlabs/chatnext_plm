@@ -1,0 +1,26 @@
+# Draft, released and shared records with marker text. Prints JSON of their names.
+import os, json
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+import frappe
+from chatnext_plm import bench_check as b
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+S = frappe.generate_hash(length=5); D, R = "ZQDRAFT" + S, "ZQREL" + S
+def rev(title): return frappe.get_doc(dict(doctype="PLM Item Revision", title=title, stock_uom="Nos", description=title)).insert()
+out = dict(draft=D, rel=R)
+c = b._release_part(R + " comp") if 0 else rev(R + " comp")
+def release(doc):
+    for s in ("In Review", "Released"): doc.reload(); doc.state = s; doc.save()
+release(c)
+p = rev(D + " part")
+bom = frappe.get_doc(dict(doctype="PLM BOM", item_revision=p.name, quantity=1, lines=[dict(component_type="PLM Item Revision", component=c.name, qty=1, uom="Nos", notes=D)])).insert()
+doc = frappe.get_doc(dict(doctype="PLM Document", title=D + " doc", doc_type="Drawing", description=D)).insert()
+rp = rev(R + " asm")
+rb = frappe.get_doc(dict(doctype="PLM BOM", item_revision=rp.name, quantity=1, lines=[dict(component_type="PLM Item Revision", component=c.name, qty=1, uom="Nos", notes=R)])).insert()
+for s in ("In Review", "Released"): rb.reload(); rb.state = s; rb.save()
+release(rp)
+et = frappe.get_all("PLM ECO Type", pluck="name", limit=1)[0]
+eco = frappe.get_doc(dict(doctype="PLM ECO", title=D + " eco", eco_type=et, reason=D, affected_items=[dict(item_revision_to=p.name, bom_to=bom.name, change_description=D)])).insert()
+ecr = frappe.get_doc(dict(doctype="PLM ECR", title=D + " ecr", source_type="Quality", problem_statement=D)).insert()
+for d in (p, bom, doc, eco, ecr): d.add_comment("Comment", D + " comment")
+out.update(part=p.name, bom=bom.name, doc=doc.name, eco=eco.name, ecr=ecr.name, comp=c.name, relpart=rp.name, relbom=rb.name)
+frappe.db.commit(); print("JSON" + json.dumps(out))

@@ -1,0 +1,15 @@
+import frappe
+frappe.init(site="gate.local"); frappe.connect()
+from frappe.utils.password import update_password
+from chatnext_plm.api import first_change as fc, samples as sapi, engineer
+from chatnext_plm.integration import triggers
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+pw=open("/opt/data/home/bench-tools/extra/solo.pw").read().strip(); A="appr-w4@example.com"; S="solo-w4@example.com"
+if not frappe.db.exists("User",A):
+    d=frappe.get_doc({"doctype":"User","email":A,"first_name":"Second Approver","send_welcome_email":0,"roles":[{"role":"PLM Approver"}]}); d.flags.no_welcome_mail=1; d.insert(ignore_permissions=True)
+u=frappe.get_doc("User",S) if frappe.db.exists("User",S) else frappe.get_doc({"doctype":"User","email":S,"first_name":"Sam Solo","send_welcome_email":0}).insert(ignore_permissions=True); u.enabled=1; u.add_roles("System Manager","PLM Administrator","PLM Engineer","PLM Approver","PLM Manager"); update_password(A,pw); update_password(S,pw); print(frappe.get_all("Has Role",filters={"parent":S,"parenttype":"User"},pluck="role"))
+if not fc.get_guide()["loaded"]:
+    sapi.load_sample_data(); triggers.run_release_batch(items=frappe.get_all("PLM Item Revision",filters={"is_sample":1,"state":"Released"},pluck="name"),boms=frappe.get_all("PLM BOM",filters={"is_sample":1,"state":"Released"},pluck="name")); frappe.set_user("Administrator")
+frappe.set_user(S); fc.set_practice_mode(False)
+r=new_revision("SAMPLE-0002-A"); r=r if isinstance(r,str) else r.get("name"); e=engineer.create_change(r,"Two people","Sample change","Practice off",submit=1); frappe.db.commit(); print("ECO",e)
+open("/opt/data/home/bench-tools/extra/811.eco","w").write(e); frappe.destroy()

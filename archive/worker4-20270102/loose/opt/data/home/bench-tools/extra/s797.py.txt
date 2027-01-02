@@ -1,0 +1,41 @@
+"""snap <file> | cmp <file> | start [user] | status | refuse"""
+import sys,json,hashlib,frappe
+frappe.init(site="adopt.local"); frappe.connect()
+from chatnext_plm.integration import adoption_run as ar, adopt
+def snap():
+    out={}
+    for t in ("Item","BOM","BOM Item","BOM Explosion Item","Item Default","UOM Conversion Detail","Item Reorder","Item Supplier","Item Tax"):
+        cols=[c for c in frappe.db.get_table_columns(t) if not c.startswith("plm_")]
+        out[t]={r[0]: {c:hashlib.md5(repr(v).encode()).hexdigest()[:8] for c,v in zip(cols,r)} for r in frappe.db.sql("select name,%s from `tab%s`"%(",".join("`%s`"%c for c in cols),t)) for r in [ (r[0],)+tuple(r[1:]) ]}
+    return out
+cmd=sys.argv[1]
+if cmd=="snap": json.dump(snap(),open(sys.argv[2],"w")); print({k:len(v) for k,v in snap().items()})
+if cmd=="cmp":
+    a=json.load(open(sys.argv[2])); b=json.loads(json.dumps(snap())); 
+    for t in a:
+        cols={}
+        for n,row in a[t].items():
+            for c,v in row.items():
+                if b[t].get(n,{}).get(c)!=v: cols[c]=cols.get(c,0)+1
+        print(t,"rows",len(a[t]),len(b[t]),"changed columns",cols)
+if cmd=="start":
+    frappe.set_user(sys.argv[2] if len(sys.argv)>2 else "Administrator"); import time; t=time.time()
+    p=ar.preview(json.dumps(["PLM Test Catalogue"]),1); print("preview",round(time.time()-t,1),"s",str(p)[:400])
+    print(ar.start(json.dumps(["PLM Test Catalogue"]),1)); frappe.db.commit()
+if cmd=="status":
+    for r in frappe.get_all("PLM Adoption Run",fields=["name","status","progress","parts_total","parts_adopted","boms_total","boms_adopted","skipped","started_on","finished_on","message"],order_by="creation"): print(dict(r))
+    print("revs",frappe.db.count("PLM Item Revision"),"boms",frappe.db.count("PLM BOM"), "dup items", frappe.db.sql("select count(*) from (select erpnext_item from `tabPLM Item Revision` where erpnext_item is not null and erpnext_item!='' group by erpnext_item having count(*)>1) x"),"dup boms", frappe.db.sql("select count(*) from (select erpnext_bom from `tabPLM BOM` where erpnext_bom is not null and erpnext_bom!='' group by erpnext_bom having count(*)>1) x"))
+if cmd=="refuse":
+    for role in ("PLM Engineer","PLM Viewer","PLM Supplier","PLM Document Controller"):
+        u=role.lower().replace(" ",".")+"@example.com"
+        if not frappe.db.exists("User",u): frappe.get_doc({"doctype":"User","email":u,"first_name":role,"send_welcome_email":0,"roles":[{"role":role}]}).insert(ignore_permissions=True)
+        frappe.set_user(u)
+        for f in ("preview","start"):
+            try: getattr(ar,f)(); print("BAD",role,f)
+            except frappe.PermissionError: print("refused",role,f)
+        print("reads runs:",frappe.has_permission("PLM Adoption Run","read")); frappe.set_user("Administrator")
+    frappe.db.rollback()
+frappe.destroy()
+if cmd=="mgr":
+    frappe.init(site="adopt.local"); frappe.connect()
+    frappe.get_doc({"doctype":"User","email":"mgr@example.com","first_name":"Mgr","send_welcome_email":0,"roles":[{"role":"PLM Manager"}]}).insert(ignore_permissions=True); frappe.db.commit(); print("ok")

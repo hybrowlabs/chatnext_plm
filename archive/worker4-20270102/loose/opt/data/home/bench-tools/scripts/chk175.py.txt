@@ -1,0 +1,10 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.db.delete("PLM Sync Log")
+def log(src, msg, ts):
+    d=frappe.get_doc({"doctype":"PLM Sync Log","object_type":"Item","source_doctype":"PLM Item Revision","source":src,"result":"Failed","message":msg,"timestamp":ts}); d.flags.ignore_mandatory=True; d.insert()
+log("PN-0001-B","old attempt","2026-12-20 10:00:00"); log("PN-0001-B","latest attempt","2026-12-23 10:00:00"); log("PN-0002-A","since succeeded","2026-12-23 11:00:00")
+frappe.db.set_value("PLM Item Revision","PN-0001-B","sync_status","Failed"); frappe.db.set_value("PLM Item Revision","PN-0002-A","sync_status","Synced")
+frappe.db.commit()
+print(frappe.get_all("PLM Item Revision",filters={"sync_status":"Failed"},pluck="name"), frappe.get_all("PLM BOM",filters={"sync_status":"Failed"},pluck="name"))

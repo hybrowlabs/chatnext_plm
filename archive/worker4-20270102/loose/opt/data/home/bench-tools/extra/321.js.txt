@@ -1,0 +1,26 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+ for (const [k,w] of [['engineer',1300],['engineer',390],['viewer',1300],['supplier',1300]]) {
+  const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); const errs=[];
+  p.on('pageerror',e=>errs.push('pageerror '+String(e).slice(0,150)));
+  p.on('console',m=>{if(m.type()==='error') errs.push('console '+m.text().slice(0,150))});
+  p.on('response',r=>{if(r.status()>=400) errs.push(r.status()+' '+r.url().replace('http://127.0.0.1:8016','').slice(0,110))});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/part/PN-0001-B',{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000);
+  const tab=p.getByRole('radio',{name:'Documents'});
+  if(!(await tab.count())){console.log('EXTRA',k,w,'no Documents tab',(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ').slice(0,200),JSON.stringify(errs.slice(0,4)));continue}
+  await tab.click({force:true}); await p.waitForTimeout(2500); await p.screenshot({path:`/tmp/c321-${k}-${w}.png`,fullPage:true});
+  for (const t of ['Gate model','Gate drawing','Gate broken']) {
+   const btn=p.getByRole('button',{name:'View '+t});
+   if(!(await btn.count())){console.log('EXTRA',k,w,t,'no button');continue}
+   await btn.first().click(); await p.waitForTimeout(5000);
+   const info=await p.evaluate(()=>({sw:document.documentElement.scrollWidth,canvas:[...document.querySelectorAll('canvas')].map(c=>c.width+'x'+c.height),svg:[...document.querySelectorAll('svg')].filter(s=>s.getBoundingClientRect().width>100).length,text:(document.body.innerText.match(/(could not|not be|does not|strong|malformed|No |error|Loading|limit|invalid)[^\n]{0,80}/ig)||[]).slice(0,3)}));
+   console.log('EXTRA',k,w,t,JSON.stringify(info));
+   await p.screenshot({path:`/tmp/c321-${k}-${w}-${t.split(' ')[1]}.png`,fullPage:true});
+  }
+  console.log('EXTRA',k,w,'errs',JSON.stringify(errs.slice(0,6)));
+ }
+ await b.close();
+})();

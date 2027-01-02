@@ -1,0 +1,22 @@
+**Batch render of `preview/ui-batch` `79efccd` (screenshots only, not a gate verdict).**
+
+Fresh site: `install-app`, `migrate`, build, records and page check pass. 65 renders (all personas, 1440×900 and 390×844, sample data): no browser errors, no failed calls, no sideways clipping. #476's "Save with Part class None" 500 is gone.
+
+Each sheet below is mock-up left, render right.
+
+**Fix first (seen on phone)**
+1. Tab bar is transparent: list text runs through the labels (last sheet). Pages also need bottom padding.
+2. Header overflows on manager and controller home: "Sign out" and the title are pushed off the top, buttons cover the subtitle.
+
+**Shared gaps against the mock-ups (shell and list builder, w3)**
+- Side bar lacks Search, Notifications and counts; home is "Design"/"Manage" where mock-ups say "My work"/"Today".
+- Phone: no avatar, no bottom primary button (actions sit in the header), tabs differ (BOMs, no badges).
+- A plain "Back" button plus an intro sentence where mock-ups use breadcrumbs: stuck, schedule, sync, request, release, impact, work orders, review, compare, BOM editor, share, document release.
+- Phone cards print a label with no value: "Change order", "Released or effective", "Message".
+
+**Screen gaps (by owner)**
+- Part page: no Details fields, Next step or model panel. BOM editor: no breadcrumb, Save or compare column. (w2)
+- Review: no side column (Impact, Approvals) or BOM diff list. Release: stacked cards where the mock-up has tables. Planner impact: stock decision is below, not beside. (w1/w5)
+- Planner impact and work orders say the role cannot read Work Orders. My planner test user has no ERPNext manufacturing role, so this is set-up, not a page bug.
+
+Not checked: collapsed side bar (done on #506), dialogs, table row and calendar clicks.

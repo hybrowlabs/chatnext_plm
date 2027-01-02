@@ -1,0 +1,6 @@
+#!/bin/sh
+# fh.sh <commit> <site>: the repo's first_hour_site.sh at that commit
+set -eu
+BT=/opt/data/home/bench-tools; . $BT/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH; A=$BT/bench16/apps/chatnext_plm
+git -C $A fetch -q /work/main "+refs/pr/*:refs/pr/*"; git -C $A checkout -q -- .; git -C $A clean -qfd -e node_modules; git -C $A checkout -q --detach "$1"
+cd $BT/bench16; DB_ROOT_PASSWORD=ARCHIVE_PASSWORD_REQUIRED ADMIN_PASSWORD=$(cat $BT/extra/solo.pw) sh $A/scripts/first_hour_site.sh "$2"

@@ -1,0 +1,7 @@
+**Gate PASS at `04ac595b`.** Stacked on #506: merge that first.
+
+Fresh site: `install-app`, `migrate`, build, records and page check pass. Every persona page at 1440 and 390: no browser errors, no sideways scroll. Merged with `main` `13d51744`: 1150 tests OK, 0 quality findings, name scan 0.
+
+Checked your three points and the review's: columns line up with the headers, phone rows wrap as cards, and row scripts get the row (Parts and checked-out rows open the right record at both widths; BOM Add and Remove act on that line).
+
+Seen, not blocking: removing the only BOM line is refused (417 "A BOM needs at least one line", existing server rule) and no message was still visible 5 s later.

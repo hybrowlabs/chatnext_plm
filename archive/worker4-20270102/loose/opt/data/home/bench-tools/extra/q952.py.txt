@@ -1,0 +1,32 @@
+import sys,types,frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); R="PLM Item Revision"
+from chatnext_plm import bench_check; from chatnext_plm.integration import triggers,item_files
+bench_check.setup_site()
+print("types",repr(frappe.get_meta("PLM Document").get_field("doc_type").options)); print("page has type",'CAD Model' in str(frappe.get_all("Studio Page",filters={"name":["like","%add%document%"]},fields=["*"])))
+def f(n): 
+    return frappe.get_doc({"doctype":"File","file_name":n,"content":("content of "+n).encode(),"is_private":1}).insert()
+def document(t,kind,n):
+    from chatnext_plm.chatnext_plm.doctype.plm_document import plm_document as m
+    d=frappe.get_doc({"doctype":"PLM Document","title":t,"doc_type":kind}).insert(); d.check_out(); x=f(n); d.reload(); d.check_in(x.file_url,"first"); d.reload(); return d
+a=document("Lid drawing","Drawing","lid-drawing.txt"); b=document("Lid model","CAD Model","lid.step")
+p=bench_check._part("Lid"); 
+for d in(a,b): p.append("documents",{"document":d.name,"usage":"Reference"})
+p.save()
+for d in(a,b): d=frappe.get_doc("PLM Document",d.name); d.release()
+p.reload(); p=bench_check._release_part(p); frappe.db.commit(); triggers.run_release_batch(items=[p.name]); frappe.db.commit(); p.reload(); I=p.erpnext_item
+def show(tag): print("##",tag,[(x.file_name,x.attached_to_field) for x in frappe.get_all("File",filters={"attached_to_doctype":"Item","attached_to_name":I},fields=["file_name","attached_to_field"],order_by="file_name")],"| sync",frappe.db.get_value(R,p.name,["sync_status","sync_error"]),"| documents still have files",[frappe.db.exists("File",{"file_url":frappe.db.get_value("PLM Document",d.name,"file"),"attached_to_doctype":["!=","Item"]}) is not None for d in(a,b)])
+show("1 no filter: both files")
+m=types.ModuleType("probe_addin"); mode={"v":"refuse"}; seen=[]
+def filt(doc,item):
+    seen.append((doc.doctype,doc.doc_type,item))
+    if mode["v"]=="fail": raise RuntimeError("filter broke")
+    return doc.doc_type!="CAD Model" if mode["v"]=="refuse" else None
+m.filt=filt; sys.modules["chatnext_plm.probe_addin"]=m; import chatnext_plm; chatnext_plm.probe_addin=m; old=frappe.get_hooks
+frappe.get_hooks=lambda hook=None,*x,**k: ["chatnext_plm.probe_addin.filt"] if hook=="plm_item_file_filters" else old(hook,*x,**k)
+item_files.refresh(I); frappe.db.commit(); show("2 filter refuses the CAD Model, refresh"); print(seen)
+print("stored file still readable",frappe.get_doc("File",{"file_url":frappe.db.get_value("PLM Document",b.name,"file")}).get_content()[:30])
+def again(): frappe.db.set_value(R,p.name,"sync_status","Queued"); frappe.db.commit(); triggers.run_release_batch(items=[p.name]); frappe.db.commit()
+again(); show("3 full sync with the filter")
+mode["v"]="allow"; again(); show("4 filter answers nothing: both files")
+mode["v"]="fail"; again(); show("5 filter raises: files unchanged, sync Failed"); mode["v"]="refuse"; again(); show("6 filter works again")
+print("errors",frappe.get_all("Error Log",pluck="method"))

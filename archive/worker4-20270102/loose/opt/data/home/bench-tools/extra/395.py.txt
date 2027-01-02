@@ -1,0 +1,31 @@
+def step(dt, name, user, s):
+    frappe.set_user(user); d=frappe.get_doc(dt,name); d.state=s; d.save(); frappe.db.commit(); frappe.set_user("Administrator")
+def t(label, user, fn):
+    frappe.set_user(user)
+    try:
+        r = fn(); frappe.db.commit(); print("EXTRA", label, "OK", r or "")
+    except Exception as e:
+        frappe.db.rollback(); print("EXTRA", label, "refused:", type(e).__name__, str(e)[:120])
+    frappe.clear_messages(); frappe.set_user("Administrator")
+def cls(name, parent=None, attrs=(), group=0):
+    return frappe.get_doc({"doctype":"PLM Part Class","class_name":name,"parent_plm_part_class":parent,"is_group":group,"attributes":list(attrs)}).insert().name
+t("manager makes tree", "plm-manager@example.com", lambda: (cls("Gate Fasteners", attrs=[{"attribute_name":"thread","attribute_type":"Data","reqd":1}], group=1), cls("Gate Screws","Gate Fasteners",[{"attribute_name":"length_mm","attribute_type":"Float"}])))
+t("engineer creates class", "plm-engineer@example.com", lambda: cls("Gate Nope"))
+def part(v):
+    return frappe.get_doc({"doctype":"PLM Item Revision","title":"gate screw","stock_uom":"Nos","item_group":"Products","part_class":"Gate Screws","class_attributes":v}).insert().name
+t("bad type", "plm-engineer@example.com", lambda: part('{"length_mm":"long"}'))
+t("unknown attr", "plm-engineer@example.com", lambda: part('{"<b>x</b>":1}'))
+t("not object", "plm-engineer@example.com", lambda: part('[1]'))
+box = {}
+t("engineer part missing required", "plm-engineer@example.com", lambda: box.setdefault("p", part('{"length_mm":5}')))
+def rel():
+    p = box["p"]
+    step("PLM Item Revision",p,"Administrator","In Review"); step("PLM Item Revision",p,"plm-manager@example.com","Released")
+t("release missing", "Administrator", rel)
+def fill():
+    d=frappe.get_doc("PLM Item Revision",box["p"]); 
+    if d.state=="In Review": step("PLM Item Revision",d.name,"Administrator","Draft"); d.reload()
+    d.class_attributes='{"thread":"M4","length_mm":5}'; d.save(); rel(); return frappe.db.get_value("PLM Item Revision",d.name,"state")
+t("fill and release", "Administrator", fill)
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+t("next revision", "Administrator", lambda: frappe.db.get_value("PLM Item Revision", new_revision(box["p"]), ["part_class","class_attributes"]))

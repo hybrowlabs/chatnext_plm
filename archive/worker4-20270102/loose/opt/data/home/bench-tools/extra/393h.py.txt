@@ -1,0 +1,6 @@
+import json, urllib.request, urllib.parse, http.cookiejar
+exec(open('/opt/data/home/bench-tools/extra/lib.py').read())
+sup=user('supplier'); r=sup('chatnext_plm.api.supplier.get_shared_parts'); d=[x for p in r[1] for x in p['documents']][0]
+op=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+op.open(BASE+'/api/method/login', urllib.parse.urlencode({'usr':'plm-supplier@example.com','pwd':PWD}).encode())
+print('EXTRA doc',d); x=op.open(BASE+'/api/method/chatnext_plm.api.supplier.download?document='+(d.get('name') or d.get('document') or 'PLMDOC-00004')); print('EXTRA download',x.status,x.read())

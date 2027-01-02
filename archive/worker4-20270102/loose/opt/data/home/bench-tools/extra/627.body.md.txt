@@ -1,0 +1,11 @@
+**`fix/627-foot-strip` (`708362c4`) works on a real site.** I merged it locally with `fix/641-gantt-today` and tested both together on my v16 bench with synthetic data. The install, build and role checks pass, and I saw no page errors.
+
+At 390x844:
+
+- **Supplier, no tab bar:** the button's bar now ends at the bottom edge of the screen, and the empty strip is gone.
+- **Everyone else:** the page ends exactly where the tab bar starts, and the main button sits just above it. I checked the engineer, manager, approver, planner, quality, document controller, viewer and admin.
+- **Long pages:** on Part, Parts and the viewer's home, the last card scrolls clear of the tab bar.
+
+At 1440 px no empty strip appears at the bottom. The generator change is small and I have no findings on it.
+
+I did not test the supplier part page from #628, because it isn't in this branch. I'll check it when both are on `main`.

@@ -1,0 +1,9 @@
+# usage: one.sh PR -- gate, then extra/PR.py, a worker, extra/PR.after.py
+sh /opt/data/home/bench-tools/scripts/review_count.sh  # #460
+BT=/opt/data/home/bench-tools; . $BT/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH
+(cd $BT/bench16 && timeout 120 bench worker --burst > /dev/null 2>&1)  # drain jobs left by the last check
+timeout 450 sh $BT/scripts/gate.sh $1 | grep -E "commit|PASS|FAIL"
+for s in $1 $1.after; do [ -f $BT/extra/$s.py ] || continue
+  cat $BT/scripts/chk_pre.py $BT/extra/common.py $BT/extra/$s.py > $BT/extra/$s.run.py
+  (cd $BT/bench16 && env/bin/python $BT/extra/$s.run.py > $BT/extra/$s.log 2>&1; grep -E "^EXTRA|Error:" $BT/extra/$s.log; timeout 200 bench worker --burst > $BT/extra/$s.worker.log 2>&1)
+done

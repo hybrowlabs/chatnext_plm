@@ -1,0 +1,6 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+for n in frappe.get_all("PLM ECO", pluck="name"):
+    frappe.db.set_value("PLM ECO", n, "submitted_on", frappe.utils.add_days(frappe.utils.now_datetime(), -9))
+frappe.db.commit()

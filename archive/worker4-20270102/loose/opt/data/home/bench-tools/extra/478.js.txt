@@ -1,0 +1,31 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+ const d=JSON.parse(fs.readFileSync('/tmp/w4_478.json'));
+ const click=async(p,n,ms=7000)=>{const c=p.getByRole('button',{name:n,exact:true}); if(!await c.count()){console.log('EXTRA no button',n); return false;} await c.first().click(); await p.waitForTimeout(ms); return true;};
+ const shot=async(p,n)=>{await show(p,n); await p.screenshot({path:`/opt/data/home/bench-tools/extra/478-${n.replace(/ /g,'-')}.png`,fullPage:true});};
+ for(const w of [1440,390]){
+  let p=await open('manager',w,'request/'+d.a); await shot(p,'req '+w);
+  if(w==1440){ const bs=await p.locator('button').allInnerTexts(); for(const n of ['Approve','Start Review','Accept']) if(bs.map(x=>x.trim()).includes(n)){ await click(p,n); await shot(p,'after '+n); } }
+  p=await open('manager',w,'request/'+d.b); if(w==1440){ await click(p,'Reject',3000); await shot(p,'noreason'); await p.locator('textarea, input[type=text]').last().fill('Not needed'); await click(p,'Reject'); await shot(p,'rejected'); }
+  p=await open('doccontrol',w,'document-release/'+d.doc); await shot(p,'docrel '+w); if(w==390){ await click(p,'Release'); console.log('EXTRA url',p.url().slice(21)); await shot(p,'dc home'); }
+  p=await open('doccontrol',w,'share'); await shot(p,'share '+w);
+  const boxes=p.locator('button[role=combobox], input[role=combobox], select'); console.log('EXTRA combos',await boxes.count());
+  if(await boxes.count()){ await boxes.first().click(); await p.waitForTimeout(1500); const o=p.getByRole('option'); console.log('EXTRA opts',JSON.stringify((await o.allInnerTexts()).slice(0,4))); await o.filter({hasText:'gate released'}).first().click(); await p.waitForTimeout(5000); await shot(p,'share picked '+w);
+   await boxes.nth(1).click(); await p.waitForTimeout(1500); await p.getByRole('option').filter({hasText:'plm-supplier'}).first().click(); await p.waitForTimeout(2000); await click(p,'Share'); await shot(p,'shared '+w); }
+  p=await open('doccontrol',w,'checkouts'); await shot(p,'checkouts '+w);
+  p=await open('planner',w,'impact/'+d.eco); await shot(p,'impact '+w);
+  p=await open('planner',w,'work-orders'); await shot(p,'wo '+w);
+  p=await open('planner',w,'planner'); await shot(p,'planner home '+w);
+  p=await open('manager',w,'manager'); await shot(p,'manager home '+w);
+ }
+ const v=await open('viewer',1440,'request/'+d.a); await show(v,'viewer request');
+ await b.close(); })();

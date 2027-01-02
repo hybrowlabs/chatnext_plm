@@ -1,0 +1,7 @@
+import requests
+B = "http://127.0.0.1:8016"
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+s = requests.Session(); s.trust_env = False
+s.post(B + "/api/method/login", data={"usr": "plm-engineer@example.com", "pwd": pw}).raise_for_status()
+r = s.get(B + "/api/method/chatnext_plm.api.engineer.get_workbench")
+print(r.status_code, [(e["name"], e["state"]) for e in r.json()["message"]["ecos"]])

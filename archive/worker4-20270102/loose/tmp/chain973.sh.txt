@@ -1,0 +1,6 @@
+while pgrep -f 'cadsite[.]sh' >/dev/null; do sleep 5; done
+. /opt/data/home/bench-tools/env.sh; cd $BT/bench16; S=w4-q973.localhost; A=apps/chatnext_plm
+for r in main:726c782e branch:942ba6cad25fa9ed9321b1511edc8c9e610ec73f; do t=${r%%:*}; h=${r#*:}
+git -C $A cat-file -e $h^{commit} 2>/dev/null || git -C $A fetch -q /opt/data/home/wt/cad-model refs/remotes/origin/fix/971-impact-subcontracting
+git -C $A checkout -q --detach $h || exit 1; echo "=== $(git -C $A rev-parse --short HEAD)"
+(cd sites; ../env/bin/python $BT/extra/q973.py $S $t) 2>&1 | grep -v 'RuntimeW\|Updating' | tail -40; done

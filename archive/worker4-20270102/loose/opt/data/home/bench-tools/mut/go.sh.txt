@@ -1,0 +1,4 @@
+cd ~/bench-tools/mut; P=~/bench-tools/checkvenv/bin/python
+$P mut.py /tmp/w853 out5b.txt $(tr ' ' '\n' < files856 | sed -n '/logic\/cad.py/,$p') > run5b.log 2>&1
+export ONLY=out5a.txt NEW=test_item_revision_saves,test_impact_loader,test_ecr,test_registry_and_part_class,test_reports,test_extension_hooks,test_adopt_api,test_adoption_run,test_bom_drift_job,test_item_files,test_replaced_boms,test_cad,test_superseded_components
+$P mut.py /tmp/w856 out6.txt $(grep SURVIVED out5a.txt | grep -o 'chatnext_plm/[^:]*\.py' | sort -u) > run6.log 2>&1

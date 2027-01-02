@@ -1,0 +1,14 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+ let p=await open('engineer',1440,'bom/PN-00002-A'); p.on('response',async r=>{ if(r.url().includes('save_bom')) console.log('EXTRA save_bom',r.status(),r.request().postData()?.slice(0,200),(await r.text()).match(/_server_messages.{0,200}|exception.{0,150}/)?.[0]); });
+ await p.getByText('Remove',{exact:true}).first().click(); await p.waitForTimeout(5000); console.log('EXTRA after remove',(await txt(p)).split('Collapse')[1]?.slice(0,300)); await p.screenshot({path:'/tmp/w4_7bom2.png'});
+ await b.close(); })();

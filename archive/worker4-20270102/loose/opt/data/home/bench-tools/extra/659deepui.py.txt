@@ -1,0 +1,23 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/659/"
+def main(b):
+    for w,h in ((1440,900),(390,844)):
+        e=W(b,"engineer",w,h); p=e.p; e.r="d%d"%w
+        for part,what in(("L659D-51-A","flat"),("L659D-02-A","50 levels"),("L659D-01-A","51 levels"),("BULK-00000-A","long")):
+            e.go("/plm/bom/"+part); m=e.btn("Show all levels"); print("==",part,what,"| button visible",m.count())
+            if not m.count(): e.shot(what.replace(" ","_")); continue
+            e.step("open "+what,m.click,3500)
+            d=p.get_by_role("dialog"); print("dialogs",d.count())
+            if d.count(): t=d.last.inner_text(); print(len(t),repr(t[:260]),"...",repr(t[-160:]))
+            print("toast/other:",[x.inner_text()[:200] for x in p.locator("[data-sonner-toast], [role=alert], [role=status], .toast").all()])
+            c=d.last.get_by_role("button",name="Close",exact=True)
+            print("close",[ (x.inner_text(),x.bounding_box()) for x in c.all()])
+            def cl(): x=[y for y in c.all() if y.inner_text().strip()=="Close"][-1]; x.scroll_into_view_if_needed(); p.wait_for_timeout(300); e.shot("end-"+what.replace(" ","_")); x.click()
+            e.step("close "+what,cl,900); print("dialogs after",p.get_by_role("dialog").count(),"overflow",p.evaluate("document.documentElement.scrollWidth-innerWidth"))
+        if w==1440:
+            for n in("L659D-51","L659D-02","L659D-01","L659D-00"):
+                e.go("/desk/plm-bom/BOM-%s-A-MBOM"%n)
+                r=p.evaluate("n=>frappe.xcall('chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom.explode',{name:n}).then(r=>'rows '+r.length,x=>'refused')","BOM-%s-A-MBOM"%n); p.wait_for_timeout(1200)
+                print("desk",n,r,[m.inner_text()[:160] for m in p.locator(".modal.show").all()],e.err); e.err.clear()
+run(main)

@@ -1,0 +1,15 @@
+import subprocess as sp, itertools
+H=dict(p.split(":") for p in """809:678b6716 805:2d098e86 812:fd4a2fc8 813:79532f57 810:ecc27f25 811:f8d30560 808:c68023f1 817:4ea58dcd 819:71e13a94 824:6f93f76a 825:417ea12e 827:81a4f787 828:aa3cb192 829:d3476846""".split())
+g=lambda *a: sp.run(["git",*a],capture_output=True,text=True)
+for n,h in H.items():
+    print(n,"contains",[m for m,k in H.items() if m!=n and g("merge-base","--is-ancestor",k,h).returncode==0])
+def run(order):
+    cur=g("rev-parse","origin/main").stdout.strip(); out=[]
+    for n in order:
+        h=g("rev-parse",H[n]).stdout.strip()
+        if g("merge-base","--is-ancestor",h,cur).returncode==0: out.append(n+" already in"); continue
+        r=g("merge-tree","--write-tree","--name-only",cur,h)
+        if r.returncode: out.append(n+" CONFLICT "+",".join(r.stdout.split("\n\n")[0].split("\n")[1:])); continue
+        tree=r.stdout.split()[0]; cur=g("commit-tree",tree,"-p",cur,"-p",h,"-m",n).stdout.strip(); out.append(n+" ok")
+    print("\n",order,*out,cur,sep="\n  ")
+for o in ('809 812 813 817 819 824 825 827 828 829',): run(o.split())

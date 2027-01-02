@@ -1,0 +1,21 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+ const click=async(p,n,ms=8000)=>{await p.getByRole('button',{name:n,exact:true}).first().click(); await p.waitForTimeout(ms);};
+ const run=async(k,w,path)=>{const p=await open(k,w,path); await show(p,k); return p;};
+ let e=await run('engineer',1440,'part/ED-1-A'); await click(e,'Submit for Review'); await show(e,'submitted');
+ let m=await run('manager',390,'part/ED-1-A');
+ for(const n of ['Release','Submit for Release','Approve']){ if(await m.getByRole('button',{name:n,exact:true}).count()){ await click(m,n); await show(m,'after '+n); } }
+ e=await run('engineer',390,'part/ED-1-A');
+ if(await e.getByRole('button',{name:'New revision',exact:true}).count()){ await click(e,'New revision'); console.log('EXTRA rev url',e.url().slice(21)); await show(e,'rev B');
+  await click(e,'Edit BOM'); await show(e,'bom B'); if(await e.getByRole('button',{name:'Copy previous BOM',exact:true}).count()){ await click(e,'Copy previous BOM'); await show(e,'copied'); } }
+ let o=await run('engineer',1440,'part/ED-2-A'); await click(o,'Cancel'); await show(o,'cancelled');
+ await b.close(); })();

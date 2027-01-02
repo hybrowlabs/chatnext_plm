@@ -1,0 +1,10 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await (await b.newContext({viewport:{width:390,height:800}})).newPage();
+ await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:'plm-engineer@example.com',pwd}});
+ await p.goto('http://127.0.0.1:8016/plm/engineer',{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(5000);
+ console.log(await p.evaluate(()=>[...document.querySelectorAll('*')].filter(e=>e.textContent.trim()==='Documents'&&!e.children.length).map(e=>{let q=e;while(q&&q.scrollWidth<=q.clientWidth)q=q.parentElement;const r=e.getBoundingClientRect();return JSON.stringify([r.x,r.width,q&&q.scrollWidth,q&&q.clientWidth,q&&getComputedStyle(q).overflowX])})));
+ await b.close();
+})();

@@ -1,0 +1,8 @@
+import frappe,sys
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); pw=open("/opt/data/home/bench-tools/extra/solo.pw").read().strip()
+from frappe.utils.password import update_password
+for k,rs in dict(sys=["System Manager"],adm=["PLM Administrator"],old=["Stock User"]).items():
+    e="w4-%s@example.com"%k; frappe.get_doc(dict(doctype="User",email=e,first_name="W4 "+k,send_welcome_email=0,roles=[dict(role=r) for r in rs])).insert(); update_password(e,pw)
+for i in range(3): frappe.get_doc(dict(doctype="Item",item_code="W817-%d"%i,item_name="W817 part %d"%i,item_group="Products",stock_uom="Nos",is_stock_item=1)).insert()
+b=frappe.get_doc(dict(doctype="BOM",item="W817-0",company=frappe.get_all("Company",pluck="name")[0],quantity=1,items=[dict(item_code="W817-%d"%i,qty=2,uom="Nos") for i in (1,2)])); b.insert(); b.submit()
+frappe.db.commit(); print("seeded",frappe.db.count("Item"),frappe.db.count("BOM"))

@@ -1,0 +1,9 @@
+import json,os,sys,time,urllib.request
+R="https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/actions/runs?limit=10"
+def runs(): return json.load(urllib.request.urlopen(urllib.request.Request(R,headers={"Authorization":"token "+os.environ["GITEA_TOKEN"]}),timeout=30))["workflow_runs"]
+for _ in range(80):
+    try: r=[x for x in runs() if x["id"]>1313 and x["head_sha"].startswith(sys.argv[1])]
+    except Exception as e: r=[]
+    if r and r[0]["status"]=="completed": break
+    time.sleep(15)
+print([(x["id"],x["status"],x.get("conclusion"),x.get("started_at"),x.get("completed_at")) for x in r])

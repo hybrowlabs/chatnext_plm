@@ -1,0 +1,7 @@
+import frappe,sys
+frappe.init(site=sys.argv[1]); frappe.connect()
+f=[x.fieldname for x in frappe.get_meta("Item").fields if x.fieldname.startswith("plm_") and x.fieldtype in ("Link","Data","Check","Select")]; print(f)
+for i in frappe.get_all("Item",filters={"item_code":["like","SAMPLE%"]},fields=["name","creation","owner",*f]): print(dict(i))
+print(frappe.get_all("BOM",fields=["name","item","creation","docstatus"]))
+print(frappe.get_all("PLM Sync Log",fields=["source","result","timestamp","message"],order_by="timestamp"))
+print(frappe.get_all("PLM Item Revision",fields=["name","creation"]))

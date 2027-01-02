@@ -1,0 +1,3 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read())
+frappe.db.set_value("PLM Item Revision","PN-0001-A","description","<div class=\"ql-editor read-mode\"><p>Gate <strong>described</strong> part</p></div>"); frappe.db.commit()
+print("EXTRA boms", frappe.get_all("PLM BOM",fields=["name","item_revision","state"],limit=12))

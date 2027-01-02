@@ -1,0 +1,14 @@
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")(); frappe.db.commit()
+d=frappe.get_doc({"doctype":"PLM Document","title":"supplier drawing","doc_type":"Drawing","external_visible":1}).insert()
+d.check_out(); d.reload()
+f=frappe.get_doc({"doctype":"File","file_name":"sup.dwg","content":b"AC1027 synthetic\xff\x00","is_private":1}).insert()
+d.check_in(file_url=f.file_url, comment="gate"); d.release(); frappe.db.commit()
+rev=frappe.get_all("PLM Item Revision", filters={"state":"Released"}, pluck="name")[0]
+r=frappe.get_doc("PLM Item Revision", rev); r.append("documents", {"document": d.name}); r.flags.ignore_validate_update_after_submit=True
+try:
+    r.save()
+except Exception as e:
+    print("EXTRA link save failed", str(e)[:150]); frappe.db.rollback()
+    frappe.get_doc({"doctype":"PLM Document Link","parent":rev,"parenttype":"PLM Item Revision","parentfield":"documents","document":d.name,"idx":9}).db_insert()
+frappe.get_doc({"doctype":"PLM Supplier Share","user":"plm-supplier@example.com","item_revision":rev}).insert(); frappe.db.commit()
+print("EXTRA seeded", d.name, rev)

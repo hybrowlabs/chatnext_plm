@@ -1,0 +1,24 @@
+import sys,time,json
+sys.path.insert(0,"/opt/data/home/bench-tools/wt775")
+import frappe
+frappe.init("gate.local",sites_path="."); frappe.connect()
+import chatnext_plm; print(chatnext_plm.__file__)
+from chatnext_plm.api import readiness as setup
+for u in sys.argv[1:]:
+    frappe.set_user(u); print("==",u, frappe.db.count("Item"),"items",frappe.db.count("PLM Item Revision"),"revisions")
+    t=time.time()
+    try: r=setup.get_readiness()
+    except Exception as e: print("refused",type(e).__name__); continue
+    print(round(time.time()-t,3),"s","")
+    for c in r: print(" ",c["status"],"|",c["label"],"|",c["fix"],"|",c["route"])
+frappe.db.rollback()
+frappe.set_user("Administrator")
+cols=[c for c in frappe.db.get_table_columns("PLM Item Revision") if c!="name"]
+for i in range(4): frappe.db.sql("insert into `tabPLM Item Revision` (name,%s) select concat(name,'-x%d'),%s from `tabPLM Item Revision` where name not like '%%-x%%'"%(",".join("`%s`"%c for c in cols),i,",".join("`%s`"%c for c in cols)))
+cols=[c for c in frappe.db.get_table_columns("Item") if c not in ("name","item_code")]
+for i in range(4): frappe.db.sql("insert into `tabItem` (name,item_code,%s) select concat(name,'-x%d'),concat(name,'-x%d'),%s from `tabItem` where name not like '%%-x%%'"%(",".join("`%s`"%c for c in cols),i,i,",".join("`%s`"%c for c in cols)))
+t=time.time(); r=setup.get_readiness(); print("big",frappe.db.count("Item"),frappe.db.count("PLM Item Revision"),round(time.time()-t,3))
+from frappe.utils import background_jobs as b
+b._redis_queue_conn=None; frappe.local.conf.redis_queue="redis://127.0.0.1:1"
+t=time.time(); r=setup.get_readiness(); print("redis down",round(time.time()-t,3),[c for c in r if c["key"]=="workers"])
+frappe.db.rollback()

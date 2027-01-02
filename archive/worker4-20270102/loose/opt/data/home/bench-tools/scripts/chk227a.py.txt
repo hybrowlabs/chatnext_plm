@@ -1,0 +1,22 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+def part(**kw):
+    frappe.set_user("plm-engineer@example.com")
+    try:
+        d = frappe.get_doc(dict({"doctype": "PLM Item Revision", "title": "synthetic series", "item_group": frappe.db.get_value("PLM Item Revision", {}, "item_group"), "stock_uom": "Nos"}, **kw)).insert(); frappe.db.commit()
+        print("made", d.name, d.part_number); return d.part_number
+    except Exception as e:
+        print("ERR", type(e).__name__, str(e)[:200])
+    finally:
+        frappe.set_user("Administrator")
+a = part()
+nxt = a[:-1] + str(int(a[-1]) + 1)
+part(part_number=nxt); b = part(); print("typed", nxt, "then got", b)
+for bad in (".{nofield}.-.###", "{title}.-.###", "ASM-.YY.-.####", "X-.MM..DD.-.###", "PN-.#####"):
+    s = frappe.get_doc("PLM Settings"); s.part_number_series = bad
+    try:
+        s.save(); frappe.db.commit(); print("series", repr(bad), "saved"); part()
+    except Exception as e:
+        frappe.db.rollback(); print("series", repr(bad), "refused:", str(e)[:150])

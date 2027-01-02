@@ -1,0 +1,31 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+import json
+T="E2E v1 plate"; DOC="PLMDOC-00492"
+def main(b):
+    d=W(b,"doccontrol"); d.go("/app/plm-document/"+DOC); d.p.wait_for_timeout(3000)
+    d.step("tick visible",lambda:d.p.locator("[data-fieldname=external_visible] input[type=checkbox]").first.click())
+    d.step("save",lambda:d.p.keyboard.press("Control+s"),4000)
+    print("saved",d.c.request.get(B+"/api/resource/PLM Document/"+DOC).json()["data"].get("external_visible"))
+    d.go("/plm/share")
+    def find():
+        d.p.get_by_text("Search by part number or title").first.click(); d.p.wait_for_timeout(800)
+        d.p.keyboard.type("PN-00091",delay=40); d.p.wait_for_timeout(2500)
+    d.step("search part",find)
+    d.step("pick part",lambda:d.p.get_by_role("option",name=re.compile("PN-00091")).first.click())
+    d.step("supplier",lambda:(d.p.get_by_text("Select option").first.click(),d.p.wait_for_timeout(1000),d.p.get_by_role("option",name=re.compile("supplier")).first.click())); d.see(600)
+    d.step("Share",lambda:d.btn("Share").click(),2500); d.see(900)
+    if d.p.get_by_role("dialog").count(): d.step("confirm",lambda:d.p.get_by_role("dialog").get_by_role("button",name="Share").last.click(),4000); d.see(500)
+    d.go("/plm/shares"); d.see(500); d.shot("shares")
+    s=W(b,"supplier"); s.go("/plm/supplier"); s.see(500); print("listed", T in s.text())
+    s.step("open part",lambda:s.p.get_by_text(re.compile("PN-00091")).first.click(),3000); s.see(900)
+    def dl():
+        with s.c.expect_page(timeout=8000) as pg: s.btn(re.compile("Open|Download|View"),False).click()
+        print("   opened",pg.value.url[21:])
+    s.step("open file",dl)
+    r=s.c.request.get(B+"/private/files/ok.pdf"); print("direct file",r.status,r.headers.get("content-type"),r.body()[:5])
+    s.step("Confirm",lambda:s.btn(re.compile("Confirm I have"),False).click(),4000); s.see(700)
+    s.go("/plm/shared-part/PN-00091-A"); s.see(300)
+    q=W(b,"supplier",390,844); q.go("/plm/shared-part/PN-00091-B"); q.shot("390"); print("overflow",q.p.evaluate("document.documentElement.scrollWidth"))
+    d.go("/plm/shares"); d.see(500)
+run(main)

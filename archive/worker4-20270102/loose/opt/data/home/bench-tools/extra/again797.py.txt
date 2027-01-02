@@ -1,0 +1,13 @@
+import sys
+from playwright.sync_api import sync_playwright
+CH="/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell"
+B="http://127.0.0.1:8016"; pw=open("/opt/data/home/bench-tools/extra/adopt.pw").read().strip()
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=CH,args=["--no-sandbox"]); c=b.new_context(viewport=dict(width=1440,height=900)); g=c.new_page()
+    g.on("requestfailed",lambda r:print("REQF",r.url[:120],r.failure)); g.on("console",lambda m: print("CON",m.text[:160]) if m.type=="error" else None)
+    assert c.request.post(B+"/api/method/login",form=dict(usr="Administrator",pwd=pw)).ok
+    g.goto(B+"/desk/plm-adoption-run/ADOPT-00001"); g.wait_for_timeout(7000)
+    print(g.evaluate("()=>[document.querySelector('.form-message')?.innerText,frappe.realtime.socket?.connected,frappe.realtime.socket?.io?.uri]"))
+    g.screenshot(path="/opt/data/home/bench-tools/extra/shots/797-stopped.png")
+    g.get_by_role("button",name="Start Again").click(); g.wait_for_timeout(6000); print(g.url, g.evaluate("()=>[cur_frm.doc.status,cur_frm.doc.progress]"))
+    b.close()

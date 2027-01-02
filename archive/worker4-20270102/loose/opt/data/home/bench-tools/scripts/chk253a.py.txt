@@ -1,0 +1,23 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+from frappe.model.workflow import apply_workflow
+from frappe.desk.query_report import run
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+open_parts = frappe.get_all("PLM Item Revision", filters={"state": ["in", ["Draft", "In Review"]]}, pluck="part_number")
+for line in frappe.get_all("PLM BOM Line", filters={"component_type": "PLM Item Revision"}, fields=["component", "parent"], order_by="parent, idx"):
+    r = frappe.db.get_value("PLM Item Revision", line.component, ["state", "part_number"], as_dict=True)
+    if r.state == "Released" and r.part_number not in open_parts and frappe.db.get_value("PLM BOM", line.parent, "state") == "Released":
+        break
+frappe.set_user("plm-engineer@example.com")
+print("before", len(run("PLM Superseded Components")["result"]))
+n = new_revision(line.component); apply_workflow(frappe.get_doc("PLM Item Revision", n), "Submit for Review")
+frappe.set_user("plm-manager@example.com"); apply_workflow(frappe.get_doc("PLM Item Revision", n), "Release"); frappe.db.commit()
+print("released", n, "superseding", line.component, "used in", line.parent)
+for u in ("plm-engineer@example.com", "plm-manager@example.com", "plm-quality@example.com", "plm-supplier@example.com"):
+    frappe.set_user(u)
+    try:
+        res = run("PLM Superseded Components")["result"]; print(u, [ (x["bom"], x["component"], x["current_revision"]) for x in res if isinstance(x, dict)][:4])
+    except Exception as e:
+        print(u, "REFUSED", type(e).__name__)

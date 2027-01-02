@@ -1,0 +1,6 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+def main(b):
+    x=W(b,"supplier",390,844); s=x.c.request.get(B+"/api/method/chatnext_plm.api.supplier.get_shared_parts").json()["message"]
+    from collections import Counter; print(Counter((q["acknowledged"],q["to_confirm"],q["state"],len(q["documents"])) for q in s)); print([q["name"] for q in s if q["to_confirm"]][:5])
+run(main)

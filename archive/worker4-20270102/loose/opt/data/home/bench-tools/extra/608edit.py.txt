@@ -1,0 +1,104 @@
+import re,sys
+p="chatnext_plm/logic/studio_pages.py"; s=open(p).read()
+def r(a,b,n=1):
+    global s
+    assert s.count(a)==n,(s.count(a),a); s=s.replace(a,b)
+i=s.index("def _supplier_part():"); j=s.index("def _table(source"); s=s[:i]+s[j:]
+r("buttons=(), extra=None, note=None):","buttons=(), extra=None):")
+r("extra=extra, note=note)","extra=extra)")
+r('''        if spec["note"]:
+            text, condition, color = spec["note"]
+            parts.append(self.text(text, "text-sm", color, visibilityCondition=condition))
+''','')
+r('''        if extra and extra[0] == "files":
+            parts.append(self.files())
+        if extra and extra[0] == "part":
+            parts.extend(self.part())
+''','')
+r('''ACKNOWLEDGE = _call("supplier.acknowledge", "{share: dataItem.share}", "Receipt acknowledged",
+                    ("parts",))
+''','''# The one part of the supplier's list that the shared part page is about.
+SHARED_PART = "parts.data?.find((p) => p.name === route.params.name)"
+ACKNOWLEDGE = _call("supplier.acknowledge", "{share: %s.share}" % SHARED_PART, "Confirmed",
+                    ("parts",))
+''')
+i=s.index('REPLACED = ("New revision'); j=s.index("# What waits on the page a menu"); s=s[:i]+s[j:]
+s=s.replace('"picked.value = dataItem.name")]),\n         ("Rev"','_page_url("shared-part", "dataItem.name"))]),\n         ("Rev"')
+r('''        variables=[("picked", "String", "")],
+        detail=_supplier_part(),
+''','')
+r('''"picked.value = %s.name" % TO_CONFIRM, "!picked && %s" % TO_CONFIRM)],''','''_page_url("shared-part", TO_CONFIRM + ".name"), TO_CONFIRM)],''')
+i=s.index("        if spec.get(\"detail\"):"); j=s.index("        elif spec.get(\"aside\"):",i); s=s[:i]+"        if spec.get(\"aside\"):"+s[j+len("        elif spec.get(\"aside\"):"):]
+i=s.index("    def part(self):\n"); j=s.index("    def model(self, documents"); s=s[:i]+'''    def shared_part_header(self):
+        """Breadcrumbs back to the supplier's list, and the confirmation while it is due."""
+        crumbs = self.crumbs(("'My parts'", "'/supplier'"), (
+            "%s ? %s.part_number + ' rev ' + %s.revision : ''" % ((SHARED_PART,) * 3),
+            "'/shared-part/' + route.params.name"))
+        confirm = self.button("Confirm I have rev {{ %s?.revision }}" % SHARED_PART, "solid",
+                              ACKNOWLEDGE, visibilityCondition="%s?.to_confirm" % SHARED_PART)
+        confirm["componentProps"]["iconLeft"] = "lucide-check"
+        return crumbs, [confirm]
+
+    def shared_part_body(self):
+        """What the part is, whether it replaces another revision, its model and its files."""
+        documents = SHARED_PART + "?.documents"
+        return [
+            self.block("Spinner", styles={"width": "16px", "height": "16px", "color": FAINT},
+                       visibilityCondition="parts.loading && !parts.fetched"),
+            self.load_error("parts", "Could not load this part."),
+            self.empty_state("This part is not shared with you, or no longer is.",
+                             "parts.fetched && !%s" % SHARED_PART),
+            self.box([
+                self.text("{{ %s?.title }}" % SHARED_PART, color=MUTED),
+                self.alert(
+                    "Rev {{ %s?.revision }} replaces rev {{ %s?.previous_revision }}. "
+                    "Stop using rev {{ %s?.previous_revision }} files." % ((SHARED_PART,) * 3),
+                    "yellow", "%s?.previous_revision" % SHARED_PART),
+                self.model("(%s || []).map((d) => "
+                           "({ name: d.document, title: d.title, file: d.file_name }))" % documents,
+                           preview="chatnext_plm.api.supplier.get_preview"),
+                self.shared_files(documents + "?.filter((d) => d.file)"),
+                self.text("There is no file for this revision yet.", color=MUTED,
+                          visibilityCondition="!%s?.some((d) => d.file)" % documents),
+                self.text("Confirmed on {{ %s?.confirmed_on }}. You are up to date." % SHARED_PART,
+                          "text-sm", MUTED, visibilityCondition="%s?.acknowledged" % SHARED_PART),
+            ], gap="16px", extra={"visibilityCondition": SHARED_PART}),
+        ]
+
+    def shared_files(self, files):
+        """One row per file: what it is on the left, its download on the right."""
+        icon = self.block("Icon", {"icon": "{{ /\\\\.pdf$/i.test(dataItem.file_name) "
+                                           "? 'lucide-file-text' : 'lucide-box' }}"},
+                          {"width": "20px", "height": "20px", "flexShrink": 0, "color": MUTED})
+        name = self.box([self.text("{{ dataItem.title }}", styles={"fontWeight": "500"}),
+                         self.text("{{ dataItem.info }}", "text-sm", MUTED,
+                                   visibilityCondition="dataItem.info")],
+                        gap="2px", flex="1 1 0", minWidth="0px", width="auto")
+        download = self.button("Download", "subtle",
+                               "window.open(encodeURI(dataItem.file).replaceAll('#', '%23'))",
+                               baseStyles={"flexShrink": 0})
+        download["componentProps"]["iconLeft"] = "lucide-download"
+        row = self.box([icon, name, download], direction="row", gap="12px", alignItems="center",
+                       padding="12px 0px", borderStyle="solid", borderWidth="0px 0px 1px 0px",
+                       borderColor="var(--outline-gray-1)")
+        # An empty Repeater prints "No data", so hide it when there is nothing to download.
+        rows = self.repeater(files, "document", row, visibilityCondition="%s?.length" % files)
+        rows["baseStyles"]["gap"] = "0px"
+        return rows
+
+'''+s[j:]
+r('''def _part_record():
+''','''def _shared_part_record():
+    """The supplier's own part page: only what is shared with the signed-in contact."""
+    page = _Page()
+    crumbs, actions = page.shared_part_header()
+    blocks = page.shell("supplier", "Shared part", page.shared_part_body(), actions, crumbs)
+    return _record("Shared part", "plm-shared-part", "/shared-part/:name", blocks,
+                   {"parts": ("supplier.get_shared_parts", None)}, [])
+
+
+def _part_record():
+''')
+r("            _part_record(), _release_record()","            _part_record(), _shared_part_record(), _release_record()")
+open(p,"w").write(s)
+p="scripts/ui_known_failures.json"; open(p,"w").write("{}\n")

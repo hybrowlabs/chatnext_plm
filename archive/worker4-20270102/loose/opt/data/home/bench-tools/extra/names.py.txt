@@ -1,0 +1,3 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect()
+print("ECO", frappe.get_all("PLM ECO", fields=["name","state","eco_type"], order_by="name")); print("BOM", frappe.get_all("PLM BOM", fields=["name","item_revision","state"])); print("SH", frappe.get_all("PLM Supplier Share", fields=["*"], limit=2) if frappe.db.exists("DocType","PLM Supplier Share") else "")

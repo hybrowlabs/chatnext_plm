@@ -1,0 +1,35 @@
+import json, sys, time, requests
+B = "http://127.0.0.1:8016"
+def user(key):
+    s = requests.Session(); s.headers["Host"] = "rc.local"
+    r = s.post(B + "/api/method/login", data={"usr": "plm-%s@example.com" % key, "pwd": "ARCHIVE_PASSWORD_REQUIRED"})
+    r.raise_for_status()
+    page = s.get(B + "/desk").text
+    import re
+    m = re.search(r'csrf_token\s*=\s*"([0-9a-f]+)"', page)
+    if m: s.headers["X-Frappe-CSRF-Token"] = m.group(1)
+    return s
+def call(s, method, **args):
+    r = s.post(B + "/api/method/" + method, json=args)
+    if r.status_code != 200:
+        j = r.json() if "json" in r.headers.get("content-type", "") else {}
+        print("  !!", method, r.status_code, str(j.get("exception") or j.get("_server_messages") or r.text)[:600]); return None
+    return r.json().get("message", r.json())
+def get(s, dt, name):
+    r = s.get(B + "/api/resource/%s/%s" % (dt, name)); 
+    return r.json().get("data") if r.status_code == 200 else r.status_code
+def flow(eco):
+    eng, app, mgr = user("engineer"), user("approver"), user("manager")
+    d = get(eng, "PLM ECO", eco); print(eco, d["state"], d["eco_type"], [(a["item_revision_from"], a["item_revision_to"], a.get("bom_from"), a.get("bom_to")) for a in d["affected_items"]])
+    res = call(eng, "chatnext_plm.chatnext_plm.impact.refresh_impact", name=eco); print("impact:", res and res["summary"])
+    r = call(eng, "frappe.model.workflow.apply_workflow", doc=get(eng, "PLM ECO", eco), action="Submit for Approval"); print("submit ->", r and r["state"])
+    print("queue:", call(app, "chatnext_plm.api.approver.get_queue"))
+    print("review keys:", list((call(app, "chatnext_plm.api.approver.get_eco_review", eco=eco) or {})))
+    print("decide ->", call(app, "chatnext_plm.api.approver.decide", eco=eco, decision="Approved", comment="ok"))
+    r = call(mgr, "frappe.model.workflow.apply_workflow", doc=get(mgr, "PLM ECO", eco), action="Release"); print("release ->", r and r["state"])
+    d = get(mgr, "PLM ECO", eco)
+    for a in d["affected_items"]:
+        for dt, k in (("PLM Item Revision", "item_revision_from"), ("PLM Item Revision", "item_revision_to"), ("PLM BOM", "bom_from"), ("PLM BOM", "bom_to")):
+            if a.get(k):
+                x = get(mgr, dt, a[k]); print(" ", k, a[k], x.get("state"), x.get("erpnext_item") or x.get("erpnext_bom"), x.get("sync_status"), x.get("sync_error"))
+flow(sys.argv[1])

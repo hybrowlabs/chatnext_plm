@@ -1,0 +1,31 @@
+import sys,frappe,json
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); g=frappe.get_all; R="PLM Item Revision"; S="PLM Supplier Share"; again=len(sys.argv)>2
+from chatnext_plm import bench_check; from chatnext_plm.demo import synthetic
+from chatnext_plm.api import doccontrol
+from frappe.client import insert,set_value
+from frappe.model.workflow import apply_workflow
+U={"dc@example.com":"PLM Document Controller","sup@example.com":"PLM Supplier","sup2@example.com":"PLM Supplier"}
+if not again:
+    bench_check.setup_site(); synthetic.load(frappe)
+    for u,r in U.items(): frappe.get_doc({"doctype":"User","email":u,"first_name":u[:3],"send_welcome_email":0,"roles":[{"role":r}]}).insert()
+    frappe.db.commit()
+def t(who,label,f):
+    frappe.set_user(who)
+    try: r=f(); frappe.db.commit(); print("  OK  ",label,"->",str(r)[:120]); return r
+    except Exception as e: frappe.db.rollback(); print("  NO  ",label,type(e).__name__,str(e)[:160])
+    finally: frappe.clear_messages(); frappe.set_user("Administrator")
+def told(): return sorted((n.for_user,n.subject) for n in g("Notification Log",filters={"for_user":["in",list(U)]},fields=["for_user","subject"]))
+frappe.flags.in_test=False
+D="dc@example.com"
+part=bench_check._part("Probe share "+("m" if again else "b")); frappe.db.commit(); done=g(R,filters={"state":"Released"},pluck="name",order_by="name")[0]
+frappe.db.delete("Notification Log"); frappe.db.commit()
+s=t(D,"desk/REST insert, Draft revision",lambda: insert({"doctype":S,"user":"sup@example.com","item_revision":part.name})["name"])
+t(D,"page, Draft revision",lambda: doccontrol.share(part.name,"sup@example.com"))
+ok=t(D,"insert, Released revision",lambda: insert({"doctype":S,"user":"sup2@example.com" if again else "sup@example.com","item_revision":done})["name"])
+if ok: t(D,"move that share to the Draft",lambda: set_value(S,ok,"item_revision",part.name).get("item_revision"))
+frappe.db.delete("Notification Log"); frappe.db.commit()
+bench_check._release_part(part); frappe.db.commit(); print("released",frappe.db.get_value(R,part.name,"state"),"| told at release:",told())
+if ok:
+    frappe.db.set_value(S,ok,"item_revision",done); frappe.db.set_value(R,done,"state","Obsolete"); frappe.db.commit()
+    t(D,"edit the note, revision Obsolete",lambda: set_value(S,ok,"notes","kept").get("notes")); frappe.db.set_value(R,done,"state","Released"); frappe.db.commit()
+print("form filter:",frappe.get_meta(S).get_field("item_revision").get("link_filters"))

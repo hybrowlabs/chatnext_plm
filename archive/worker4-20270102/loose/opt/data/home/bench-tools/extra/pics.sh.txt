@@ -1,0 +1,3 @@
+cd /opt/data/home/bench-tools; . ./env.sh; cd bench16
+PICS_SECRET=$PWD/../run/pics PATH=$PWD/../node24/node_modules/.bin:$PATH FONTCONFIG_FILE=$PWD/../browser/fonts.conf DB_ROOT_PASSWORD=ARCHIVE_PASSWORD_REQUIRED BROWSER_CHECKS=1 BROWSER_PYTHON=$PWD/../pwvenv/bin/python CHROMIUM=$(cd ../browser; timeout 60 node exe.js | cut -d" " -f1) SCREENSHOTS_DIR=$PWD/../extra/shots/pics sh ../extra/pics_check.sh > ../extra/pics.log 2>&1
+echo rc=$?; tail -25 ../extra/pics.log; ls -la ../extra/shots/pics

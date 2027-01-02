@@ -1,0 +1,13 @@
+#!/bin/sh
+. /opt/data/home/bench-tools/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH; cd $BT/bench16; S=w4-821.localhost; A=apps/chatnext_plm
+export PEOPLE_PASSWORD="hour-$(od -An -N12 -tx1 /dev/urandom | tr -d " \n")" ADMIN_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n') DB_ROOT_PASSWORD=ARCHIVE_PASSWORD_REQUIRED FONTCONFIG_FILE=$BT/browser/fonts.conf CHROMIUM=/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell
+git -C $A fetch -q /tmp/w821 HEAD; NEW=$(git -C $A rev-parse FETCH_HEAD)
+co() { git -C $A checkout -q -- .; git -C $A clean -qfd -e node_modules; git -C $A checkout -q --detach $1; }
+co $NEW~1; redis-cli -p 11000 flushdb >/dev/null; redis-cli -p 13000 flushdb >/dev/null; { sh $A/scripts/first_hour_site.sh $S && bench --site $S install-app chatnext_plm && bench build --app chatnext_plm; } > $BT/gate/shot821.log 2>&1 || { tail -5 $BT/gate/shot821.log; exit 1; }
+bench worker --queue short,default,long >> $BT/gate/shot821.log 2>&1 & W=$!
+for t in before after; do
+ [ $t = after ] && { co $NEW; bench --site $S migrate >> $BT/gate/shot821.log 2>&1; bench build --app chatnext_plm >> $BT/gate/shot821.log 2>&1; }
+ [ $t = before ] && PT=8018 || PT=8019; CI=1 bench --site $S serve --port $PT --noreload >> $BT/gate/shot821.log 2>&1 & P=$!; sleep 8
+ $BT/pwvenv/bin/python $BT/extra/shot821.py http://127.0.0.1:$PT $t 2>&1; rc=$?; kill $P; sleep 1; [ $rc = 0 ] || { echo "STOP $t rc=$rc"; break; }
+done
+kill $W; bench drop-site $S --force --no-backup --db-root-password ARCHIVE_PASSWORD_REQUIRED >/dev/null 2>&1; rm -rf archived/sites/$S*; ls sites archived/sites | grep 821 || echo dropped

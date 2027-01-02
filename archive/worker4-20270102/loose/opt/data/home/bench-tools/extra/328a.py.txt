@@ -1,0 +1,3 @@
+state("upgraded PN-0001", "PN-0001")
+eng = new_bom("PN-0001-B", "Engineering", [{"component": "PN-0002-A"}]); print("EXTRA eng name", eng); release(eng)
+only = new_bom("PN-0002-A", "Engineering", [{"component": "PN-0003-A"}]); print("EXTRA eng-only name", only); release(only)

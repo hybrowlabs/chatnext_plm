@@ -1,0 +1,27 @@
+import sys
+import frappe
+frappe.init(site=sys.argv[1]); frappe.connect()
+from chatnext_plm.api import engineer
+bad = 0
+def ok(n, c, x=""):
+    global bad; bad += not c; print("OK  " if c else "BAD ", n, x)
+def user(mail, *roles):
+    d = frappe.get_doc({"doctype": "User", "email": mail, "first_name": mail.split("@")[0], "send_welcome_email": 0,
+                        "roles": [{"role": r} for r in roles]}).insert(); return d.name
+def etype(name, *roles):
+    return frappe.get_doc({"doctype": "PLM ECO Type", "type_name": name, "approver_roles": [{"role": r} for r in roles]}).insert()
+print("types before", frappe.get_all("PLM ECO Type", pluck="name"))
+print([(f.fieldname, f.options) for f in frappe.get_meta("PLM ECO Type").fields if f.reqd or f.fieldtype.startswith("Table")])
+eng = user("eng823@example.com", "PLM Engineer", "PLM Approver"); user("doc823@example.com", "PLM Document Controller", "PLM Quality Manager")
+etype("AA alone", "PLM Approver"); etype("ZZ covered", "PLM Document Controller")
+rev = frappe.get_doc({"doctype": "PLM Item Revision", "part_number": "T823-1", "revision": "A", "title": "T", "item_group": "Products", "stock_uom": "Nos"}).insert()
+frappe.set_user(eng)
+def opts(): return {t["value"]: t["label"] for t in engineer.get_change_options(rev.name)["types"]}
+o = opts(); print(o)
+ok("own role only: says so", "nobody else" in o["AA alone"], o["AA alone"])
+ok("covered type is plain", o["ZZ covered"] == "ZZ covered")
+ok("unapprovable last", list(o).index("AA alone") > list(o).index("ZZ covered"))
+r = engineer.create_change(rev.name, "t", "AA alone", "r", submit=1); print("submitted", r)
+frappe.set_user("Administrator"); user("app823@example.com", "PLM Approver"); frappe.set_user(eng)
+o = opts(); ok("second approver: plain again", o["AA alone"] == "AA alone", o["AA alone"])
+frappe.db.rollback(); print("BAD count", bad)

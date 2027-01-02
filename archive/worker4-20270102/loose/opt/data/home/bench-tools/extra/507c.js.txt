@@ -1,0 +1,20 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+ for (const w of [1440,390]) {
+  let p=await open('engineer',w,'parts'); await p.getByText('PN-00001 gate released').first().click(); await p.waitForTimeout(5000); console.log('EXTRA row parts',w,'->',p.url().slice(21),JSON.stringify(p.errs));
+  p=await open('engineer',w,'engineer'); await p.getByText('gate locked').first().click(); await p.waitForTimeout(5000); console.log('EXTRA row held',w,'->',p.url().slice(21),JSON.stringify(p.errs));
+ }
+ let p=await open('engineer',1440,'bom/PN-00002-A'); await p.getByText('Add',{exact:true}).first().click(); await p.waitForTimeout(5000); console.log('EXTRA bom add',JSON.stringify(p.errs),(await txt(p)).split('Components')[1]?.slice(0,200));
+ await p.screenshot({path:'/tmp/w4_7bom.png'});
+ await p.getByText('Remove',{exact:true}).first().click(); await p.waitForTimeout(5000); console.log('EXTRA bom remove',JSON.stringify(p.errs),(await txt(p)).split('Components')[1]?.slice(0,100));
+ p=await open('engineer',1440,'documents'); await p.getByText('Open',{exact:true}).first().click(); await p.waitForTimeout(5000); console.log('EXTRA doc open ->',p.url().slice(21),JSON.stringify(p.errs));
+ await b.close(); })();

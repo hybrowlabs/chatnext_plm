@@ -1,0 +1,9 @@
+exec(open("/tmp/ins.py").read().split('before("tests/test_impact_loader.py"')[0])
+before("tests/test_adopt_api.py", "    def test_draft_boms_and_boms_of_other_groups_are_not_adopted(self):", '''
+    def test_a_bom_that_is_not_active_is_adopted_as_obsolete(self):
+        for active, state in ((1, "Released"), (0, "Obsolete")):
+            tables = erp_tables()
+            tables["BOM"][0]["is_active"] = active
+            self.run_adopt(fake_frappe(tables), dry_run=0)
+            self.assertEqual([row["state"] for row in tables["PLM BOM"]], [state])
+''')

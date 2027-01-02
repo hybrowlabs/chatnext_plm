@@ -1,0 +1,61 @@
+import sys,os,json,re,io,requests
+B,F=sys.argv[1:3]; f=json.load(open(F)); PW=os.environ["USER_PASSWORD"]; A="/api/method/chatnext_plm.api."
+S={}
+for k,u in f["users"].items():
+    s=requests.Session(); r=s.post(B+"/api/method/login",data=dict(usr=u,pwd=PW)); assert r.ok,r.text
+    m=re.search(r'csrf_token\s*=\s*"([^"]+)"',s.get(B+"/app").text) or re.search(r'csrf_token\s*=\s*"([^"]+)"',s.get(B+"/plm/supplier").text)
+    if m: s.headers["X-Frappe-CSRF-Token"]=m.group(1)
+    S[k]=s
+def j(r):
+    try: return r.json()
+    except Exception: return "<%d bytes>"%len(r.content)
+def say(t,r,n=160): print("%-46s %s %s"%(t,r.status_code,re.sub(r"\s+"," ",str((j(r).get("message",j(r).get("data")) if r.ok and isinstance(j(r),dict) else (j(r).get("_server_messages") or j(r).get("exception")) if isinstance(j(r),dict) else j(r))))[:n]))
+PA,PB,PC=f["parts"]
+def secrets(k): # words of the other one that must never show up
+    o="b" if k=="a" else "a"; op=PB if k=="a" else PA
+    return [f["users"][o],"private note for "+o,"Person "+o,op,f["shares"]["%s:%s"%(o,op)],f["shares"]["%s:%s"%(o,PC)]]+[x for d in f["files"][op] for x in d if x]
+def leak(k,t,r):
+    if r.status_code==200:
+        L=[w for w in secrets(k) if w in r.text]
+        if L: print("   LEAK to",k,t,L)
+for k,o in (("a","b"),("b","a")):
+    s=S[k]; op=PB if k=="a" else PA; print("\n=== supplier",k)
+    r=s.get(B+A+"supplier.get_shared_parts"); print("sees",[(p["name"],p["share"],[d["document"] for d in p["documents"]]) for p in r.json()["message"]]); leak(k,"shared parts",r)
+    for p,own in ((f["own"][k][0],1),(op,0)):
+        for d,u in f["files"][p]:
+            for t,a in (("download",A+"supplier.download?document="+d),("preview",A+"supplier.get_preview?document="+d),("raw file",u)):
+                r=s.get(B+a); say(("own " if own else "OTHER ")+t+" "+d,r,60)
+    for sh in (f["shares"][o+":"+op],f["shares"][o+":"+PC]):
+        say("OTHER acknowledge "+sh,s.post(B+A+"supplier.acknowledge",data=dict(share=sh)))
+        say("OTHER share record",s.get(B+"/api/resource/PLM Supplier Share/"+sh))
+        for d in ("PUT","DELETE"): say(d+" OTHER share",s.request(d,B+"/api/resource/PLM Supplier Share/"+sh,json={"notes":"x"}))
+    say("PUT own share",s.put(B+"/api/resource/PLM Supplier Share/"+f["shares"][k+":"+PC],json={"notes":"x","item_revision":op,"acknowledged":1}))
+    say("POST new share",s.post(B+"/api/resource/PLM Supplier Share",json={"user":f["users"][k],"item_revision":op}))
+    for t in ("PLM Supplier Share","PLM Item Revision","PLM Document","PLM Document Version","PLM Document Link","PLM BOM","PLM ECO","PLM ECR","File","Version","Comment","Communication","Notification Log","ToDo","User","PLM Sync Log","Deleted Document","Access Log","Activity Log","Item","BOM","Report","Tag Link","Email Queue","DocShare","Contact"):
+        r=s.get(B+"/api/resource/"+t,params=dict(limit_page_length=0,fields='["*"]')); n=len(j(r).get("data") or []) if r.ok else ""
+        print("  list %-22s %s %s"%(t,r.status_code,n)); leak(k,"list "+t,r)
+        r=s.get(B+"/api/method/frappe.client.get_count",params=dict(doctype=t));
+        if r.ok and r.json()["message"] and n!=r.json()["message"]: print("     count says",r.json()["message"])
+        r=s.get(B+"/api/method/frappe.desk.search.search_link",params=dict(doctype=t,txt="",page_length=500)); leak(k,"search_link "+t,r)
+    for m,a in (("frappe.desk.form.load.getdoc",dict(doctype="PLM Supplier Share",name=f["shares"][k+":"+PC])),("frappe.desk.form.load.get_docinfo",dict(doctype="PLM Supplier Share",name=f["shares"][k+":"+PC])),("frappe.desk.form.load.getdoc",dict(doctype="PLM Item Revision",name=PC)),("frappe.utils.global_search.search",dict(text="private")),("frappe.desk.reportview.get",dict(doctype="PLM Supplier Share",fields='["*"]')),("frappe.desk.query_report.run",dict(report_name="PLM Outdated Supplier Shares")),("chatnext_plm.api.supplier.supplier_users",dict(doctype="User",txt="",searchfield="name",start=0,page_len=50,filters="{}")),("frappe.client.get_value",dict(doctype="PLM Supplier Share",fieldname="notes",filters=json.dumps({"user":f["users"][o]}))),("frappe.client.get_list",dict(doctype="PLM Supplier Share",fields='["user","notes"]',or_filters=json.dumps([["user","like","%"]])))):
+        r=s.post(B+"/api/method/"+m,data=a); say(m,r,110); leak(k,m,r)
+    # writing on records of others
+    d,u=f["files"][op][0]
+    for dt,n in (("PLM Document",d),("PLM Item Revision",op),("PLM Supplier Share",f["shares"][o+":"+op]),("PLM Supplier Share",f["shares"][k+":"+PC])):
+        say("upload to %s %s"%(dt,n),s.post(B+"/api/method/upload_file",data=dict(doctype=dt,docname=n,is_private=1),files=dict(file=("x.txt",io.BytesIO(b"hello"+k.encode())))),200)
+        say("comment on %s %s"%(dt,n),s.post(B+"/api/method/frappe.desk.form.utils.add_comment",data=dict(reference_doctype=dt,reference_name=n,content="hi",comment_email=f["users"][k],comment_by="x")),120)
+    say("attach OTHER file by url",s.post(B+"/api/method/upload_file",data=dict(file_url=u,is_private=1,file_name="mine")),200)
+    r=s.get(B+u); say("  then raw file",r,60)
+    r=s.post(B+"/api/resource/File",json=dict(file_url=u,is_private=1,file_name="mine2")); say("File record with OTHER url",r,120); say("  then raw file",s.get(B+u),60)
+print("\n=== internal texts on the own share, supplier a")
+n=f["shares"]["a:"+PC]
+for m,a in (("frappe.desk.form.load.getdoc",dict(doctype="PLM Supplier Share",name=n)),("frappe.desk.form.load.get_docinfo",dict(doctype="PLM Supplier Share",name=n)),("frappe.client.get_list",dict(doctype="PLM Supplier Share",fields='["*"]')),("frappe.client.get",dict(doctype="PLM Supplier Share",name=n)),("frappe.desk.reportview.get",dict(doctype="PLM Supplier Share",fields='["*"]')),("frappe.client.get_value",dict(doctype="PLM Supplier Share",fieldname="notes",filters=json.dumps({"name":n})))):
+    r=S["a"].post(B+"/api/method/"+m,data=a); print(" ",m,r.status_code,[w for w in ("private note for a","second private note","staff only remark") if w in r.text])
+r=S["a"].get(B+A+"common.get_notifications"); print("  notifications",r.status_code,len(j(r)["message"]) if r.ok else r.text[:200]); print("  page",S["a"].get(B+"/plm/supplier").status_code,"navigation",S["a"].get(B+A+"common.get_navigation").text[:300])
+print("\n=== after unsharing")
+d,u=f["files"][PC][0]; sh=f["shares"]["a:"+PC]
+for t in ("before","after"):
+    say(t+" a download",S["a"].get(B+A+"supplier.download?document="+d),60); say(t+" a raw",S["a"].get(B+u),60); say(t+" b download",S["b"].get(B+A+"supplier.download?document="+d),60)
+    if t=="before": say("dc deletes share",S["dc"].delete(B+"/api/resource/PLM Supplier Share/"+sh))
+say("a acknowledges the deleted share",S["a"].post(B+A+"supplier.acknowledge",data=dict(share=sh)))
+say("b acknowledges own",S["b"].post(B+A+"supplier.acknowledge",data=dict(share=f["shares"]["b:"+PC])))

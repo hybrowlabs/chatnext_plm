@@ -1,0 +1,27 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+ const click=async(p,n,ms=5000)=>{await p.getByRole('button',{name:n,exact:true}).first().click(); await p.waitForTimeout(ms);};
+ let p=await open('engineer',1440,'part/ED-1-A'); await show(p,'part');
+ await click(p,'Edit details'); await show(p,'editform'); console.log('EXTRA at',p.url().slice(21));
+ await p.getByLabel('Title').fill('Edited title'); await click(p,'Save',8000); console.log('EXTRA after save',p.url().slice(21)); await show(p,'saved');
+ await click(p,'Add document'); await p.getByPlaceholder('Title').fill('New drawing');
+ p.on('response',async r=>{if(r.url().includes('add_document'))console.log('EXTRA add_document resp',r.status(),(await r.text().catch(()=>'')).slice(-700))});
+ await p.getByRole('button',{name:'Add and upload a file',exact:true}).dblclick(); await p.waitForTimeout(8000); console.log('EXTRA after add',p.url().slice(21)); await show(p,'newdoc');
+ const m=await open('engineer',390,'edit-part/ED-1-A'); await show(m,'edit390'); await m.screenshot({path:'/opt/data/home/bench-tools/extra/471-edit390.png',fullPage:true});
+ const ma=await open('engineer',390,'add-document/ED-1-A'); await show(ma,'add390');
+ const mg=await open('manager',1440,'part/ED-1-A'); await show(mg,'mgr part');
+ for(const n of ['Submit for Review','Submit for Release','Release','Approve','Send for Review']) { const c=mg.getByRole('button',{name:n,exact:true}); if(await c.count()){ await click(mg,n,8000); await show(mg,'after '+n);} }
+ for(let i=0;i<2;i++){ const c=mg.getByRole('button',{name:'Release',exact:true}); if(await c.count()){ await click(mg,'Release',8000); await show(mg,'released');} }
+ const r=mg.getByRole('button',{name:'New revision',exact:true});
+ if(await r.count()){ await click(mg,'New revision',8000); console.log('EXTRA rev url',mg.url().slice(21)); await show(mg,'rev B');
+   await click(mg,'Edit BOM',6000); await show(mg,'bom B'); const c=mg.getByRole('button',{name:'Copy previous BOM',exact:true}); if(await c.count()){ await click(mg,'Copy previous BOM',8000); await show(mg,'copied'); } }
+ await b.close(); })();

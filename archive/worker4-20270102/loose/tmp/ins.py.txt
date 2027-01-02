@@ -1,0 +1,282 @@
+import sys, re
+def before(path, anchor, text):
+    s = open(path).read()
+    assert s.count(anchor) == 1, (path, anchor, s.count(anchor))
+    open(path, "w").write(s.replace(anchor, text.strip("\n") + "\n\n" + anchor))
+
+before("tests/test_impact_loader.py", "    def test_a_closed_eco_keeps_its_summary(self):", '''
+    def test_records_that_the_change_does_not_touch_are_left_out(self):
+        alone = self.impact.refresh_impact("ECO-1")
+        tables = self.frappe.tables
+        order = tables["Work Order"][0]
+        tables["Work Order"] += [dict(order, name="WO-DRAFT", docstatus=0), dict(order, name="WO-DONE", status="Completed"),
+                                 dict(order, name="WO-OTHER", production_item="X", bom_no="BOM-X")]
+        bom = tables["BOM"][0]
+        tables["BOM"][:0] = [dict(bom, name="BOM-OLD", is_default=0), dict(bom, name="BOM-DRAFT", docstatus=0),
+                             dict(bom, name="BOM-X", item="X")]
+        tables["BOM Item"] += [{"parent": name, "item_code": "X"} for name in ("BOM-OLD", "BOM-DRAFT", "BOM-X")]
+        tables["Bin"].append({"item_code": "X", "warehouse": "Stores", "actual_qty": 99})
+        self.assertEqual(self.impact.refresh_impact("ECO-1"), alone)
+
+    def test_a_work_order_on_a_replaced_bom_counts_whatever_it_makes(self):
+        self.frappe.tables["PLM BOM"] = [{"name": "PB-1", "erpnext_bom": "BOM-X"}, {"name": "PB-2"}]
+        self.eco.affected_items[0].update(bom_from="PB-1", bom_to="PB-2")
+        self.frappe.tables["Work Order"].append(
+            {"name": "WO-X", "production_item": "X", "bom_no": "BOM-X", "status": "Not Started", "docstatus": 1, "qty": 1})
+        found = self.impact.refresh_impact("ECO-1")["open_work_orders"]
+        self.assertEqual(sorted(order["name"] for order in found), ["WO-1", "WO-X"])
+
+    def test_a_recorded_impact_is_fixed_once_the_eco_is_in_approval(self):
+        for state in ("Draft", "Submitted"):
+            self.eco.update(state=state, impact_summary="earlier")
+            self.impact.refresh_impact("ECO-1")
+            self.assertNotEqual(self.eco.impact_summary, "earlier", state)
+        for state in ("In Approval", "Approved"):
+            self.eco.update(state=state, impact_summary="earlier")
+            with self.assertRaisesRegex(self.frappe.ValidationError, "recorded when"):
+                self.impact.refresh_impact("ECO-1")
+            self.assertEqual(self.eco.impact_summary, "earlier", state)
+            self.eco.impact_summary = None  # none was recorded at the submission
+            self.impact.refresh_impact("ECO-1")
+            self.assertTrue(self.eco.impact_summary, state)
+''')
+before("tests/test_impact_loader.py", "    def test_stock_in_several_warehouses_names_each_with_its_share(self):", '''
+    def test_draft_order_lines_and_lines_of_other_items_are_not_on_the_way(self):
+        alone = self.impact.refresh_impact("ECO-1")
+        for doctype in ("Purchase Order Item", "Sales Order Item"):
+            line = self.frappe.tables[doctype][0]
+            self.frappe.tables[doctype] += [dict(line, docstatus=0), dict(line, item_code="X")]
+        self.frappe.tables["Item"].append({"name": "X", "item_name": "Other", "stock_uom": "Kg"})
+        self.assertEqual(self.impact.refresh_impact("ECO-1"), alone)
+''')
+
+before("tests/test_ecr.py", "    def test_what_was_reviewed_cannot_be_changed(self):", '''
+    def test_only_a_request_with_a_change_order_must_wait_for_its_cancellation(self):
+        doc = self.saved(state="Approved")
+        doc.state = "Cancelled"
+        doc.validate()
+        doc = self.saved(state="Approved", linked_eco="ECO-1")
+        doc.validate()
+        doc.state = "Cancelled"
+        with self.assertRaisesRegex(self.frappe.ValidationError, "ECO-1"):
+            doc.validate()
+''')
+
+before("tests/test_registry_and_part_class.py", "    def test_a_webhook_url_must_be_https_without_a_user_name(self):", '''
+    def test_saving_does_not_keep_a_status_that_was_typed_in(self):
+        self.frappe.get_installed_apps = lambda: ["frappe"]
+        self.frappe.get_attr = {"gone.__version__": "9.9"}.__getitem__  # left on the disk, not on this site
+        doc = self.registry(extensions=[Row(app_name="gone", status="Installed", version="1.0")])
+        doc.validate()
+        self.assertEqual((doc.extensions[0].status, doc.extensions[0].version), ("Not Installed", None))
+''')
+
+before("tests/test_reports.py", "    def test_open_ecos(self):", '''
+    def test_bom_compare_needs_two_boms(self):
+        self._boms()
+        for chosen in (None, {"bom_a": "B1"}, {"bom_b": "B2"}):
+            with self.assertRaisesRegex(self.frappe.ValidationError, "two BOMs"):
+                self.report("plm_bom_compare").execute(chosen)
+
+    def test_each_report_needs_read_access_to_what_it_shows(self):
+        self._boms()
+        for name, doctype, filters in (
+                ("plm_open_ecos", "PLM ECO", None),
+                ("plm_superseded_bom_work_orders", "Work Order", None),
+                ("plm_superseded_bom_work_orders", "PLM BOM", None),
+                ("plm_superseded_components", "PLM BOM", None),
+                ("plm_where_used", "PLM BOM", {"component": "PART"})):
+            with self.subTest(report=name, doctype=doctype):
+                self.frappe.denied = set()
+                self.report(name).execute(filters)
+                self.frappe.denied = {(doctype, "read")}
+                with self.assertRaises(self.frappe.PermissionError):
+                    self.report(name).execute(filters)
+
+    def test_where_used_can_be_limited_to_released_boms(self):
+        self._boms()
+        self.frappe.tables["PLM BOM"][0]["state"] = "Draft"
+        for released_only, parents in ((0, ["SUB", "TOP"]), (1, ["SUB"])):
+            _, data, _ = self.report("plm_where_used").execute(
+                {"component": "PART", "multi_level": 1, "released_only": released_only})
+            self.assertEqual([r["parent"] for r in data], parents)
+
+    def test_eco_history_shows_the_approvals_of_each_listed_eco(self):
+        self.frappe.tables["PLM ECO"] = [{"name": "E1", "state": "Released"}, {"name": "E2", "state": "Draft"}]
+        self.frappe.tables["PLM ECO Approval"] = [
+            {"parent": eco, "parenttype": "PLM ECO", "approver_role": "PLM Approver", "user": user, "decision": "Approved"}
+            for eco, user in (("E1", "one@example.com"), ("E2", "two@example.com"))]
+        _, data = self.report("plm_eco_history").execute({"state": "Released"})
+        self.assertEqual([(r["eco"], r["user"]) for r in data], [("E1", "one@example.com")])
+''')
+
+before("tests/test_extension_hooks.py", "    def test_approval_gates_run_when_a_decision_becomes_approved(self):", '''
+    def test_each_hook_runs_for_its_own_doctype(self):
+        approvals = dict(approvals=[Row(decision="Approved")])
+        for doctype in ("PLM Item Revision", "PLM Document", "PLM ECO", "PLM BOM"):
+            self.ext.validate_document(Saved(Row(state="Draft", approvals=[Row(decision="Pending")]),
+                                             doctype=doctype, name=doctype, state="Draft", **approvals))
+        self.assertEqual(calls("bom_validator"), [("PLM BOM",)])
+        self.assertEqual(calls("approval_gate"), [("PLM ECO", "me@example.com")])
+        self.ext.validate_document(Saved(None, doctype="PLM ECO", name="NEW", state="Draft", **approvals))
+        self.assertEqual(len(calls("approval_gate")), 1)
+
+    def test_one_reason_given_as_text_is_not_split_into_letters(self):
+        handlers.answers["bom_validator"] = "Too many lines"
+        with self.assertRaises(self.frappe.ValidationError) as refused:
+            self.ext.validate_document(Saved(None, doctype="PLM BOM", name="B", state="Draft"))
+        self.assertEqual(str(refused.exception), "Too many lines")
+
+    def test_a_first_save_is_announced_but_an_adoption_is_not(self):
+        doc = Saved(None, doctype="PLM Item Revision", name="P-A", state="Draft")
+        self.frappe.flags["plm_adopting"] = True
+        self.ext.on_update(doc)
+        self.assertEqual((calls("lifecycle"), self.frappe.enqueued), ([], []))
+        self.frappe.flags["plm_adopting"] = False
+        self.ext.on_update(doc)
+        self.assertEqual(calls("lifecycle"), [("PLM Item Revision", "P-A", None, "Draft")])
+
+    def test_a_handler_with_nothing_to_show_adds_no_block(self):
+        self.frappe.tables["PLM Item Revision"] = [{"name": "P-A"}]
+        self.frappe.get_attr = lambda path: lambda *args: None
+        self.assertEqual(self.ext.impact_sections(Row(name="ECO-1")), [])
+        self.assertEqual(self.ext.get_form_sections("PLM Item Revision", "P-A"), [])
+''')
+
+before("tests/test_adopt_api.py", "    def test_revisions_are_inserted_in_the_first_workflow_state(self):", '''
+    def test_only_a_released_revision_gets_a_release_time(self):
+        frappe = fake_frappe(erp_tables())
+        self.run_adopt(frappe, dry_run=0)
+        written = {name: values for doctype, name, values in frappe.updates if doctype == "PLM Item Revision"}
+        self.assertEqual(sorted((values["state"], "released_on" in values) for values in written.values()),
+                         [("Obsolete", False), ("Released", True)])
+
+    def test_draft_boms_and_boms_of_other_groups_are_not_adopted(self):
+        tables = erp_tables()
+        bom = tables["BOM"][0]
+        tables["Item"].append({"item_code": "OTHER", "item_group": "Raw", "stock_uom": "Nos", "disabled": 0})
+        tables["BOM"][:0] = [dict(bom, name="ERP-DRAFT", docstatus=0), dict(bom, name="ERP-OTHER", item="OTHER")]
+        line = tables["BOM Item"][0]
+        tables["BOM Item"] += [dict(line, parent=name) for name in ("ERP-DRAFT", "ERP-OTHER")]
+        frappe = fake_frappe(tables)
+        result = self.run_adopt(frappe, dry_run=0, item_group="Products")
+        self.assertEqual(result["skipped_rows"], [])
+        self.assertEqual([(row["erpnext_bom"], len(row["lines"])) for row in tables["PLM BOM"]], [("ERP-BOM-1", 1)])
+''')
+
+before("tests/test_adoption_run.py", "    def test_the_preview_counts_each_reason_and_writes_nothing(self):", '''
+    def test_the_job_adopts_only_the_selected_groups(self):
+        run = self.run_job(item_groups=["Made"])
+        self.assertEqual((run["parts_total"], self.adopted()), (1, ["FG-A"]))
+
+    def test_the_run_is_shown_as_running_before_the_first_batch(self):
+        run = self.run_job()
+        self.assertEqual(run["saves"][0], {"status": "Running", "started_on": "2026-01-01 00:00:00"})
+
+    def test_a_failure_undoes_the_batch_and_is_logged(self):
+        steps = []
+        self.frappe.db.rollback = lambda save_point=None: steps.append("rollback")
+        self.frappe.log_error = lambda **kw: steps.append(kw["reference_name"])
+        self.api.adopt.make_plan = lambda groups: 1 / 0
+        with self.assertRaises(ZeroDivisionError):
+            self.run_job()
+        self.assertEqual(steps, ["rollback", "ADOPT-1"])
+        self.assertEqual(self.tables[RUN][0]["status"], "Stopped")
+
+    def test_a_new_run_leaves_finished_runs_as_they_were(self):
+        self.run_job()
+        self.run_job()
+        self.assertEqual([run["status"] for run in self.tables[RUN]], ["Completed", "Completed"])
+
+    def test_a_run_that_skipped_nothing_has_no_file(self):
+        self.assertIsNone(self.run_job()["skipped_file"])
+        self.assertEqual(self.files, [])
+''')
+
+before("tests/test_bom_drift_job.py", "    def test_an_adopted_bom_need_not_be_the_default(self):", '''
+    def test_only_a_later_submitted_bom_of_the_same_item_takes_over_the_flags(self):
+        self.erp["is_default"] = 0
+        self.frappe.tables[BOM].append(Row(self.plm, name="BOM-P-B", state="Draft", erpnext_bom=None))
+        later = dict(self.erp, name="BOM-P-002", plm_bom="BOM-P-B", creation="2026-02-01")
+        for changed in ({"docstatus": 0}, {"docstatus": 2}, {"item": "Q"}):
+            self.frappe.tables["BOM"][1:] = [dict(later, **changed)]
+            self.plm["sync_status"] = "Synced"
+            self.logs.clear()
+            self.assertIn("is_default", self.check(), changed)
+
+    def test_a_replacement_excuses_the_flags_and_nothing_else(self):
+        self.erp.update(is_default=0, quantity=1)
+        self.frappe.tables[BOM].append(Row(self.plm, name="BOM-P-B", state="Obsolete"))
+        self.frappe.tables["BOM"].append(dict(self.erp, name="BOM-P-002", plm_bom="BOM-P-B", creation="2026-02-01"))
+        message = self.check()
+        self.assertIn("quantity", message)
+        self.assertNotIn("is_default", message)
+
+    def test_a_cancelled_bom_counts_as_gone(self):
+        self.erp["docstatus"] = 2
+        self.assertIn("no longer exists", self.check())
+
+    def test_the_lines_of_another_bom_are_not_compared(self):
+        self.frappe.tables["BOM Item"].append(dict(self.line, parent="BOM-X", item_code="X"))
+        self.assertEqual(self.check(), "")
+
+    def test_a_bom_the_sync_could_not_build_is_left_alone(self):
+        self.frappe.tables["PLM Item Revision"][1]["erpnext_item"] = None
+        self.erp["quantity"] = 1
+        self.assertEqual(self.check(), "")
+
+    def test_unset_settings_mean_three_decimals_and_scrap_for_reference(self):
+        self.settings.clear()
+        self.line["qty"] = 3.0004
+        self.assertEqual(self.check(), "")
+        self.line["qty"] = 3.01
+        self.assertIn("qty", self.check())
+
+    def test_the_precision_of_the_site_decides_what_is_rounding(self):
+        self.settings["float_precision"] = 5
+        self.line["qty"] = 3.0004
+        self.assertIn("qty", self.check())
+''')
+s = open("tests/test_bom_drift_job.py").read()
+s = s.replace('''        for change in (lambda: self.plm.update(state="Obsolete"),
+''', '''        for change in (lambda: self.plm.update(state="Obsolete"),
+                       lambda: self.plm.update(sync_status="Not Synced"),
+                       lambda: self.plm.update(erpnext_bom=None),
+''').replace('''            self.plm.update(state="Released", sync_status="Synced")
+            self.erp["is_active"] = 0''', '''            self.plm.update(state="Released", sync_status="Synced", erpnext_bom="BOM-P-001")
+            self.erp["is_active"] = 0''')
+open("tests/test_bom_drift_job.py", "w").write(s)
+
+before("tests/test_item_files.py", "    def test_a_failed_attachment_is_logged_not_raised(self):", '''
+    def test_files_and_links_of_other_records_do_not_count(self):
+        tables = self.frappe.tables
+        tables["PLM Item Revision"].append({"name": "Q-A", "erpnext_item": "Q", "state": "Released"})
+        tables["PLM Document Link"].append({"parent": "Q-A", "parenttype": "PLM Item Revision", "document": "OTHER"})
+        tables["PLM Document"] += [{"name": "OTHER", "state": "Released", "file": "/private/files/other.pdf"},
+                                   {"name": "EMPTY", "state": "Released", "file": None}]
+        tables["PLM Document Link"].append({"parent": "P-B", "parenttype": "PLM Item Revision", "document": "EMPTY"})
+        # The same file on another Item, put there by PLM too, and on a record of another kind.
+        tables["File"] += [{"name": "F2", "file_url": "/private/files/drw.pdf", "attached_to_doctype": doctype,
+                            "attached_to_name": name, "attached_to_field": MARKER}
+                           for doctype, name in (("Item", "Q"), ("Task", "P"))]
+        tables["File"].append({"name": "F3", "file_url": "/private/files/old.pdf", "attached_to_doctype": "Item",
+                               "attached_to_name": "Q", "attached_to_field": MARKER})
+        self.files.refresh("P")
+        mine = [r["file_url"] for r in tables["File"] if (r["attached_to_doctype"], r["attached_to_name"]) == ("Item", "P")]
+        self.assertEqual(mine, ["/private/files/drw.pdf"])
+        self.assertIn("F3", [r["name"] for r in tables["File"]])
+        self.assertEqual(self.logged, [])
+
+    def test_a_file_attached_elsewhere_is_used_and_a_missing_one_is_passed_over(self):
+        self.frappe.tables["File"][0]["attached_to_name"] = "ANOTHER"
+        self.files.refresh("P")
+        self.assertEqual(self.on_item(), ["drw.pdf"])
+        self.frappe.tables["File"] = []
+        self.files.refresh("P")
+        self.assertEqual((self.on_item(), self.logged), ([], []))
+
+    def test_a_released_part_without_an_item_queues_nothing(self):
+        self.frappe.tables["PLM Item Revision"][1]["erpnext_item"] = None
+        self.files.queue_for_document("DRW")
+        self.assertEqual(self.frappe.enqueued, [])
+''')

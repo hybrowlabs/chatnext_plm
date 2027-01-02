@@ -1,0 +1,8 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
+ for(const [k,path] of [['manager','schedule'],['planner','upcoming']]){ const p=await (await b.newContext({viewport:{width:820,height:900}})).newPage();
+ await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+ await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle'}); await p.getByText('Gantt',{exact:true}).filter({visible:true}).first().click(); await p.waitForTimeout(1000);
+ await p.evaluate(()=>{document.querySelector('.chart .scroll').scrollLeft=9999}); await p.locator('.chart a.name').first().click({timeout:5000}); await p.waitForTimeout(2500); console.log(path,'opened',p.url()); }
+ await b.close(); })();

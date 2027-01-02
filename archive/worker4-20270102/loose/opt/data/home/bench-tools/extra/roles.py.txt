@@ -1,0 +1,83 @@
+"""What each single role reaches over HTTP. argv: base url, facts json, openapi json, tests dir."""
+import collections,json,os,re,sys,requests
+B,F,O,T=sys.argv[1:5]; f=json.load(open(F)); api=json.load(open(O))["paths"]; pw=os.environ["USER_PASSWORD"]
+sys.path.insert(0,T)
+from tests.test_http_methods import READING
+rec=f["records"]; hidden={k:set(v) for k,v in f["hidden"].items()}
+KIND=dict(eco="PLM ECO",document="PLM Document",item_revision="PLM Item Revision",old="PLM Item Revision",new="PLM Item Revision",bom_a="PLM BOM",bom_b="PLM BOM",source="PLM Item Revision",chosen="PLM Item Revision")
+ALL=[n for v in rec.values() for n in v]
+def login(u):
+    s=requests.Session(); s.headers["Host"]=f["site"]
+    r=s.post(B+"/api/method/login",data={"usr":u,"pwd":pw}); assert r.ok,(u,r.text[:200])
+    m=re.search(r'csrf_token\s*[=:]\s*"([^"]+)"',s.get(B+"/app").text) or re.search(r'csrf_token\s*[=:]\s*"([^"]+)"',s.get(B+"/plm").text)
+    if m: s.headers["X-Frappe-CSRF-Token"]=m.group(1)
+    else: print("no csrf token for",u)
+    return s
+S={r:login(u) for r,u in f["users"].items()}
+code=collections.defaultdict(dict); leaks=collections.defaultdict(set)
+def note(who,what,r,asked):
+    body=r.text
+    for n in hidden.get(who,()):
+        if n not in asked and re.search(r'(?<![\w-])%s(?![\w-])'%re.escape(n),body) and r.status_code==200: leaks[(who,what)].add(n)
+        if n in asked and r.status_code==200: 
+            m=r.json().get("message") if "json" in r.headers.get("content-type","") else "FILE"
+            if m not in (None,[],{},"",{"rows":[],"note":""}): leaks[(who,what)].add("asked "+n+" -> "+json.dumps(m)[:140])
+seen=set()
+def props(p):
+    sc=api[p]["post"].get("requestBody",{}).get("content",{}).get("application/json",{}).get("schema",{})
+    return list(sc.get("properties",{})),sc.get("required",[])
+paths=sorted(api); R=[p for p in paths if p.split("/")[-1] in READING]; W=[p for p in paths if p not in R]
+print("reads",len(R),"writes",len(W))
+for who,s in S.items():
+    for p in R:
+        pr,_=props(p); m=p.split("/")[-1].replace("chatnext_plm.","")
+        key=[a for a in pr if a in KIND or a in("name","part_number")]; key.sort(key=lambda a:(a in("new","bom_b","chosen")))
+        tries=[{}]
+        if key:
+            tries=[]
+            for n in (rec.get(KIND.get(key[0]),ALL) if key[0]!="part_number" else f["part_numbers"]):
+                a={key[0]:n}
+                if key[1:] and key[1] in ("new","bom_b"): a[key[1]]=n if key[1]=="bom_b" else next((x for x in rec["PLM Item Revision"] if x!=n and x.rsplit("-",1)[0]==n.rsplit("-",1)[0]),n)
+                if "doctype" in pr: a["doctype"]=next(k for k,v in rec.items() if n in v)
+                if "approval_row" in pr: a["approval_row"]=f["approval_rows"].get(n,"nope")
+                tries.append(a)
+        elif "text" in pr: tries=[{},{"text":"a"}]
+        elif "txt" in pr: tries=[dict(doctype="User",txt="",searchfield="name",start=0,page_len=50,filters={})]
+        elif "files" in pr: tries=[{"files":json.dumps([n])} for n in f["files"]]
+        elif "part_class" in pr: tries=[{"part_class":c} for c in f["classes"] or ["nope"]]
+        elif "item_groups" in pr: tries=[{"item_groups":"[]","include_subgroups":0}]
+        elif "people" in pr: tries=[{"people":"[]"}]
+        c=collections.Counter()
+        for a in tries:
+            r=s.post(B+p,json=a,timeout=120); c[r.status_code]+=1; note(who,m,r,[str(v) for v in a.values()])
+            if r.status_code>=500 and (m,) not in seen: seen.add((m,)); print("500",who,m,a,r.text[:300])
+        code[m][who]="/".join("%s"%k for k in sorted(c))
+    for d,ns in f["doctypes"].items():
+        r=s.get(B+"/api/resource/"+d,params={"limit_page_length":0,"fields":'["*"]'}); note(who,"REST list "+d,r,[])
+        code["~"+d][who]=("%d of %d"%(len(r.json()["data"]),ns["n"])) if r.ok else str(r.status_code)
+        for n in ns["names"]:
+            r=s.get(B+"/api/resource/%s/%s"%(d,n)); note(who,"REST get "+d,r,[n] if n in ALL else [])
+    for d in f["children"]:
+        for par in f["parents"]:
+            r=s.post(B+"/api/method/frappe.client.get_list",json={"doctype":d,"parent":par,"fields":["*"],"limit_page_length":0}); note(who,"child list "+d,r,[])
+            if r.ok: code["^%s of %s"%(d,par)][who]=str(len(r.json().get("message") or []))
+    for d in f["doctypes"]:
+        r=s.post(B+"/api/method/frappe.desk.search.search_link",json={"doctype":d,"txt":"","page_length":100}); note(who,"search_link "+d,r,[]); code["?"+d][who]=str(r.status_code)
+        r=s.post(B+"/api/method/frappe.desk.reportview.get",json={"doctype":d,"fields":["`tab%s`.`name`"%d],"start":0,"page_length":500}); note(who,"reportview "+d,r,[])
+    for q,fl in f["reports"].items():
+        r=s.post(B+"/api/method/frappe.desk.query_report.run",json={"report_name":q,"filters":fl}); note(who,"report "+q,r,[]); code["report "+q][who]=str(r.status_code)
+        if r.status_code>=500: print("500 report",who,q,r.text[:300])
+    r=s.post(B+"/api/method/frappe.utils.global_search.search",json={"text":"SAMPLE","limit":200}); note(who,"global search",r,[]); code["global search"][who]=str(r.status_code)
+    for u,label in f["urls"]:
+        r=s.get(B+u); code["file "+label][who]=str(r.status_code)
+        if r.ok and label in f["no_file"].get(who,()): leaks[(who,"file")].add(label)
+for p in W:
+    m=p.split("/")[-1].replace("chatnext_plm.",""); pr,req=props(p)
+    for who,s in S.items():
+        a={x:"nope" for x in req}
+        r=s.post(B+p,json=a,timeout=120); t=r.text
+        code["w "+m][who]=str(r.status_code)
+who=list(S); print("%-58s"%""," ".join(w[:9].rjust(9) for w in who))
+for m in sorted(code): print("%-58s"%m[:58]," ".join(str(code[m].get(w,"")).rjust(9)[:9] for w in who))
+print("\n=== records a role must not see"); 
+for (w,m),v in sorted(leaks.items()): print(w,"|",m,"|",len(v),sorted(v)[:4])

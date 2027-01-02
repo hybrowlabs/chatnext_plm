@@ -1,0 +1,2 @@
+a = frappe.get_doc({"doctype": "Email Account", "email_account_name": "syn", "email_id": "plm@example.com", "enable_outgoing": 1,
+    "default_outgoing": 1, "smtp_server": "127.0.0.1", "smtp_port": 2525, "no_smtp_authentication": 1}); a.set_new_name(); a.db_insert(); frappe.db.commit()

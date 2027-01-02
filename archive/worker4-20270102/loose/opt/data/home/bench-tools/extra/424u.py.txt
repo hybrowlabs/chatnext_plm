@@ -1,0 +1,34 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read())
+import traceback
+from chatnext_plm.sync_jobs import run_one
+def t(label, user, fn):
+    frappe.set_user(user)
+    try:
+        r = fn(); frappe.db.commit(); print("EXTRA", label, "OK", r if r is not None else "")
+    except Exception as e:
+        frappe.db.rollback(); print("EXTRA", label, "refused:", type(e).__name__, str(e)[:160])
+    frappe.clear_messages(); frappe.set_user("Administrator")
+def mass():
+    p=frappe.get_doc({"doctype":"PLM Item Revision","title":"heavy part","stock_uom":"Nos","item_group":"Products","mass_kg":1.25}).insert().name
+    step(p,"Administrator","In Review"); step(p,"plm-manager@example.com","Released")
+    frappe.set_user("Administrator"); run_one("PLM Item Revision",p); frappe.db.commit()
+    item,s,err=frappe.db.get_value("PLM Item Revision",p,["erpnext_item","sync_status","sync_error"])
+    return (p,s,err,item and frappe.db.get_value("Item",item,["weight_per_unit","weight_uom"]))
+def step(p,u,s):
+    frappe.set_user(u); d=frappe.get_doc("PLM Item Revision",p); d.state=s; d.save(); frappe.db.commit(); frappe.set_user("Administrator")
+t("mass sync","Administrator",mass)
+for name in frappe.get_all("Report",filters={"module":"Chatnext PLM"},pluck="name"):
+    def rep(name=name):
+        from frappe.desk.query_report import run
+        return len(run(name, filters={}, ignore_prepared_report=True).get("result") or [])
+    t("report "+name, "plm-manager@example.com", rep)
+hooks=frappe.get_hooks("scheduler_events", app_name="chatnext_plm")
+def walk(v):
+    if isinstance(v,str): yield v
+    elif isinstance(v,dict):
+        for x in v.values(): yield from walk(x)
+    else:
+        for x in v: yield from walk(x)
+for m in walk(hooks):
+    if "." in m: t("job "+m.split(".",1)[1], "Administrator", lambda m=m: frappe.get_attr(m)() and None)
+print("EXTRA errorlog", frappe.get_all("Error Log", fields=["method"], limit=8, order_by="creation desc"))

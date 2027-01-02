@@ -1,0 +1,17 @@
+import json, urllib.request, urllib.parse, http.cookiejar
+PWD = open('/opt/data/home/bench-tools/run/gate.secret').read().strip()
+BASE = 'http://127.0.0.1:8016'
+def user(k):
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    op.open(BASE + '/api/method/login', urllib.parse.urlencode({'usr': 'Administrator' if k == 'Administrator' else 'plm-%s@example.com' % k, 'pwd': PWD}).encode(), timeout=60)
+    def call(method, /, **args):
+        data = urllib.parse.urlencode({a: v if isinstance(v, str) else json.dumps(v) for a, v in args.items()}).encode()
+        try:
+            r = op.open(BASE + '/api/method/' + method, data, timeout=90); return 200, json.load(r).get('message')
+        except urllib.error.HTTPError as e:
+            body = e.read().decode()
+            try: j = json.loads(body); err = (j.get('_server_messages') or j.get('exception') or '')[:300]
+            except Exception: err = body[:300]
+            return e.code, err
+    return call
+def show(label, res): print('EXTRA', label, res[0], json.dumps(res[1], default=str)[:350])

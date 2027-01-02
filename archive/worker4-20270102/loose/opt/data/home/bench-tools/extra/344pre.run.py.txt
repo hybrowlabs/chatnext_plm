@@ -1,0 +1,25 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+def release(name):
+    for user, s in (("Administrator", "In Review"), ("plm-manager@example.com", "Released")):
+        frappe.set_user(user); d = frappe.get_doc("PLM BOM", name); d.state = s; d.save(); frappe.db.commit()
+    frappe.set_user("Administrator")
+def new_bom(rev, bom_type, lines):
+    d = frappe.get_doc({"doctype": "PLM BOM", "item_revision": rev, "bom_type": bom_type, "quantity": 1,
+        "lines": [dict({"component_type": "PLM Item Revision", "uom": "Nos", "qty": 2}, **l) for l in lines]}); d.insert(); frappe.db.commit(); return d.name
+def state(label, item):
+    print("EXTRA", label, "default=", frappe.db.get_value("Item", item, "default_bom"), [(b.name, b.plm_bom, b.is_default, b.is_active) for b in frappe.get_all("BOM", filters={"item": item, "docstatus": 1}, fields=["name","plm_bom","is_default","is_active"], order_by="name")])
+# state an older version left: a synced Engineering BOM that is the Item default
+boms=frappe.get_all("BOM", filters={"plm_bom":["is","set"],"docstatus":1}, fields=["name","item","plm_bom","is_default"])
+print("EXTRA synced", len(boms), sorted({frappe.db.get_value("PLM BOM", b.plm_bom, "bom_type") for b in boms}))
+n=new_bom("PN-0002-A","Engineering",[{"component":"PN-0003-A"}]); release(n); frappe.db.commit()
+from chatnext_plm.sync_jobs import run_one
+print("EXTRA sync", n, run_one("PLM BOM", n)); frappe.db.commit()
+e=frappe.db.get_value("BOM", {"plm_bom":n}, ["name","item","is_default"], as_dict=True)
+frappe.db.set_value("BOM", {"item":e.item}, "is_default", 0); frappe.db.set_value("BOM", e.name, "is_default", 1)
+frappe.db.set_value("Item", e.item, "default_bom", e.name); frappe.db.commit()
+m=frappe.db.get_value("BOM", {"is_default":1,"docstatus":1,"item":["!=",e.item],"plm_bom":["is","set"]}, ["name","item","plm_bom"], as_dict=True)
+import json; open("/tmp/g344","w").write(json.dumps([e.name,e.item,m and m.name,m and m.item]))
+print("EXTRA eng default", e.name, "other", m and (m.name, frappe.db.get_value("PLM BOM", m.plm_bom, "bom_type")))

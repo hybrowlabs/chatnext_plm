@@ -1,0 +1,3 @@
+T=$(sed -nE 's#^https?://[^:]+:([^@]+)@git.hybrowlabs.com.*#\1#p' ~/.git-credentials | head -1)
+curl -sS -H "Authorization: token $T" "https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/issues/$1/comments" | python3 -I -c 'import sys,json
+for c in json.load(sys.stdin)[-int(sys.argv[1]):]: print("---",c["user"]["login"][:22],c["created_at"]);print(c["body"][:3500])' $2

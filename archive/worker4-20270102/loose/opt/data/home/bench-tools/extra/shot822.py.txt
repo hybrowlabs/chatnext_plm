@@ -1,0 +1,18 @@
+import sys,os
+sys.path.insert(0,"/tmp/hour/scripts")
+import first_hour_check as h
+from playwright.sync_api import sync_playwright
+B,tag=sys.argv[1:3]; S="/opt/data/home/bench-tools/extra/shots/822-%s-"%tag
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.environ["CHROMIUM"])
+    a=h.Walk(b,B,"Administrator",os.environ["ADMIN_PASSWORD"]); g=a.page
+    for step in ("people","finish"):
+        for n,w,ht in (("desktop",1440,900),("phone",390,844)):
+            g.set_viewport_size(dict(width=w,height=ht)); a.open("/plm/setup?step="+step); g.wait_for_timeout(4000); g.screenshot(path=S+step+"-"+n+".png")
+            btn=g.get_by_role("button",name="Open the user list").locator("visible=true"); print(tag,step,n,"buttons",btn.count(),"sideways scroll",g.evaluate("document.documentElement.scrollWidth>innerWidth"))
+    if tag=="after":
+        g.set_viewport_size(dict(width=1440,height=900)); a.open("/plm/setup?step=people"); g.wait_for_timeout(3000)
+        a.fill("Name","Typed In")
+        with g.context.expect_page() as np: g.get_by_role("button",name="Open the user list").locator("visible=true").first.click()
+        t=np.value; t.wait_for_load_state(); t.wait_for_timeout(5000); print("new tab",t.url,"| title",t.title()); print("typed name kept:",g.get_by_label("Name",exact=True).locator("visible=true").first.input_value())
+    b.close()

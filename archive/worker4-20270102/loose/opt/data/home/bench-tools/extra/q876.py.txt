@@ -1,0 +1,64 @@
+import sys,frappe,json
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); g=frappe.get_all; R="PLM Item Revision"; again=len(sys.argv)>2
+from chatnext_plm import bench_check; from chatnext_plm.demo import synthetic
+from chatnext_plm.api import engineer as en, doccontrol
+from chatnext_plm.chatnext_plm.doctype.plm_eco import plm_eco as eco
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+from chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom import copy_previous
+from frappe.model.workflow import apply_workflow
+U={"eng@example.com":"PLM Engineer","ap@example.com":"PLM Approver","qm@example.com":"PLM Quality Manager","mg@example.com":"PLM Manager","dc@example.com":"PLM Document Controller"}
+if not again:
+    bench_check.setup_site(); synthetic.load(frappe)
+    for u,r in U.items(): frappe.get_doc({"doctype":"User","email":u,"first_name":r,"send_welcome_email":0,"roles":[{"role":r}]}).insert()
+    frappe.db.commit()
+def t(who,label,f):
+    frappe.set_user(who)
+    try: r=f(); frappe.db.commit(); print("  OK  ",label,"->",str(r)[:150]); return r
+    except Exception as e: frappe.db.rollback(); print("  NO  ",label,type(e).__name__,str(e)[:260])
+    finally: frappe.clear_messages(); frappe.set_user("Administrator")
+E,A,Q,M,D=U
+used=set(g("PLM ECO Item",pluck="item_revision_from"))|set(g("PLM ECO Item",pluck="item_revision_to"))
+src=[]
+for n in g(R,filters={"state":"Released"},fields=["name","part_number"],order_by="name"):
+    if len(g(R,filters={"part_number":n.part_number,"state":["in",["Draft","In Review"]]}))==0 and g("PLM BOM",filters={"item_revision":n.name,"state":"Released"}): src.append(n.name)
+if not src: src=[x for x in g(R,filters={"state":"Released"},pluck="name",order_by="name") if not g(R,filters={"previous_revision":x,"state":["in",["Draft","In Review"]]})]
+s=src[0]; print("released part",s)
+new=t(E,"new revision",lambda: new_revision(s)); comp=[x for x in g(R,filters={"state":"Released","name":["!=",s],"is_template":0},pluck="name",order_by="name") if not g("PLM BOM",filters={"item_revision":x})][0]; bom=t(E,"new BOM",lambda: en.save_bom(new,[{"component_type":R,"component":comp,"qty":2,"uom":"Nos"}],1))
+typ=t(E,"types",lambda: [x["value"] for x in en._change_types()])
+ec=t(E,"raise and submit",lambda: en.create_change(new,"Freeze",g("PLM ECO Type",pluck="name",order_by="name")[0],"x",submit=1))
+def edits(tag):
+    print("##",tag,frappe.db.get_value("PLM ECO",ec,"state"),"| part",frappe.db.get_value(R,new,"state"))
+    p=en.get_part.__wrapped__ if False else None
+    t(E,"part page",lambda: {k:v for k,v in en.get_part(new).items() if k in ("can_raise_change","next_step","actions")})
+    t(E,"save_part material",lambda: en.save_part({"material_spec":tag},new))
+    t(E,"form save, nothing changed",lambda: frappe.get_doc(R,new).save().name)
+    t(E,"form JSON save, nothing changed",lambda: frappe.get_doc(json.loads(frappe.as_json(frappe.get_doc(R,new)))).save().name)
+    t(E,"add document",lambda: en.add_document(new,"Drawing "+tag,"Drawing"))
+    if g("PLM Document",filters={"state":["!=","Obsolete"]}): t(D,"controller links document",lambda: doccontrol.link_document(g("PLM Document",filters={"state":["!=","Obsolete"],"name":["not in",g("PLM Document Link",filters={"parent":new},pluck="document") or [""]]},pluck="name")[0],new))
+    def b():
+        x=en.get_bom(new); l=x["lines"]
+        for r in l: r.pop("title",None); r.pop("compared",None)
+        l[0]["qty"]+=1; return en.save_bom(new,l,x["quantity"])
+    if bom: t(E,"save_bom qty+1",b); t(E,"BOM unchanged save",lambda: frappe.get_doc("PLM BOM",bom).save().name)
+    t(M,"manager edits the mass",lambda: en.frappe.get_doc(R,new).update({"mass_kg":len(tag)+(tag=="approved")}).save().name)
+edits("submitted")
+t(E,"part to In Review",lambda: apply_workflow(frappe.get_doc(R,new),"Submit for Review").state)
+for w in ("Release","Cancel"): t(M,w+" part alone",lambda: apply_workflow(frappe.get_doc(R,new),w).state) if again is False else None
+t(E,"BOM to In Review",lambda: frappe.get_doc("PLM BOM",bom).update({"state":"In Review"}).save().state)
+t(M,"release BOM alone",lambda: frappe.get_doc("PLM BOM",bom).update({"state":"Cancelled"}).save().state) if again is False else None
+t(M,"manager page",lambda: en.get_part(new)["actions"]); t(M,"BOM to Draft",lambda: frappe.get_doc("PLM BOM",bom).update({"state":"Draft"}).save().state)
+t(M,"part back to Draft",lambda: apply_workflow(frappe.get_doc(R,new),"Return to Draft").state)
+def decide(d,c):
+    for u in (A,Q,M):
+        if frappe.db.get_value("PLM ECO",ec,"state")=="In Approval": t(u,d,lambda: eco.decide(ec,d,c))
+decide("Rejected","wrong"); edits("rejected")
+t(E,"reopen",lambda: apply_workflow(frappe.get_doc("PLM ECO",ec),"Reopen").state); t(E,"edit in Draft",lambda: en.save_part({"material_spec":"Steel"},new))
+t(E,"submit",lambda: en.submit_change(ec)); decide("Approved",None); edits("approved")
+t(M,"release",lambda: eco.release(ec)); print(frappe.db.get_value("PLM ECO",ec,"state"),frappe.db.get_value(R,new,["state","material_spec","mass_kg"]),frappe.db.get_value("PLM BOM",bom,["state","eco"]),g("PLM BOM Line",filters={"parent":bom},pluck="qty"),"row",g("PLM ECO Item",filters={"parent":ec},fields=["item_revision_to","bom_to"]))
+print("")
+
+s2=s if False else new; frappe.set_user("Administrator")
+n2=t(E,"next revision",lambda: new_revision(new)); e2=t(E,"raise",lambda: en.create_change(n2,"Alone",g("PLM ECO Type",pluck="name",order_by="name")[0],"x",submit=1))
+t(E,"to In Review",lambda: apply_workflow(frappe.get_doc(R,n2),"Submit for Review").state)
+t(M,"Release part alone, change waiting",lambda: apply_workflow(frappe.get_doc(R,n2),"Release").state)
+print(frappe.db.get_value(R,n2,"state"),frappe.db.get_value("PLM ECO",e2,"state"))

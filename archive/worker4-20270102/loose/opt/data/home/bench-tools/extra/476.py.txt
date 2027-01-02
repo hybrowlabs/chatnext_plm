@@ -1,0 +1,17 @@
+from chatnext_plm.api import engineer
+frappe.get_doc({"doctype":"PLM Part Class","class_name":"Fastener","is_group":1,"attributes":[{"attribute_name":"Material","attribute_type":"Select","options":"Steel\nBrass","reqd":1}]}).insert()
+frappe.get_doc({"doctype":"PLM Part Class","class_name":"Bolt <M>","parent_plm_part_class":"Fastener","attributes":[]}) if False else None
+frappe.get_doc({"doctype":"PLM Part Class","class_name":"Bolt","parent_plm_part_class":"Fastener","attributes":[
+ {"attribute_name":"Length","attribute_type":"Float","uom":"Nos"},{"attribute_name":"Threads","attribute_type":"Int"},{"attribute_name":"Coated","attribute_type":"Check"},{"attribute_name":"Note","attribute_type":"Data"}]}).insert()
+frappe.db.commit()
+frappe.set_user("plm-engineer@example.com")
+part = engineer.save_part({"part_number": "PC-1", "title": "Class part", "stock_uom": "Nos"}); frappe.db.commit()
+for k in ("engineer","manager","supplier","viewer","planner","doccontrol"):
+    frappe.set_user("plm-%s@example.com"%k); frappe.local.message_log=[]
+    try: print("EXTRA attrs",k,[a["attribute_name"] for a in engineer.get_class_attributes("Bolt")])
+    except Exception as e: print("EXTRA attrs",k,type(e).__name__)
+frappe.set_user("plm-engineer@example.com")
+for label,arg in (("filter",{"name":["like","%"]}),("missing","NOPE")):
+    try: print("EXTRA",label,engineer.get_class_attributes(arg))
+    except Exception as e: print("EXTRA",label,type(e).__name__,str(e)[:80])
+frappe.set_user("Administrator")

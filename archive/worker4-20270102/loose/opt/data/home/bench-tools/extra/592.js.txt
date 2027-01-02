@@ -1,0 +1,14 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const dir='/opt/data/home/bench-tools/extra/out/592r'; fs.mkdirSync(dir,{recursive:true});
+ const pages=JSON.parse(process.argv[2]);
+ for(const [k,path] of pages) for(const w of [1440,390]) for(let i=0;i<(+process.argv[3]||1);i++){ const c=await b.newContext({viewport:{width:w,height:850}}); const p=await c.newPage(); const errs=[];
+  p.on('pageerror',e=>errs.push(String(e).slice(0,150))); p.on('response',async r=>{if(r.status()>=400&&r.url().includes('/api/'))errs.push(r.status()+' '+r.url().slice(21,110)+' '+(await r.text().catch(()=>'')).slice(0,200))});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); const t0=(await p.evaluate(()=>document.body.innerText)).length; await p.waitForTimeout(5000);
+  const t=(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+  const bad=t.match(/undefined|\[object Object\]|NaN|\{\{|Could not load[^.]*/g)||[];
+  const off=await p.evaluate(()=>[...document.querySelectorAll('button,a,input')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+1}).map(e=>e.innerText.slice(0,30)));
+  await p.screenshot({path:`${dir}/${w}-${k}-${path.split('/')[0]}.png`}); console.log(k,path,w,'idle',t0,'after',t.length,'bad',JSON.stringify(bad),'off',JSON.stringify(off),JSON.stringify(errs)); await c.close(); }
+ await b.close(); })();

@@ -1,0 +1,22 @@
+from chatnext_plm.api import engineer
+def call(label,user,fn):
+    frappe.set_user(user); frappe.local.message_log=[]
+    try: print("EXTRA",label,user.split("@")[0],"OK",fn()); frappe.db.commit()
+    except Exception as e: print("EXTRA",label,user.split("@")[0],type(e).__name__,str(e)[:150]); frappe.db.rollback()
+    frappe.set_user("Administrator")
+a="GA-1-A"; eng="plm-engineer@example.com"
+bom=lambda: engineer.get_bom(a)
+frappe.set_user(eng); g=engineer.get_bom(a); frappe.set_user("Administrator")
+print("EXTRA bom now",g["name"],g["state"],g["quantity"],[(l["component"],l["qty"],l["uom"]) for l in g["lines"]],g["modified"])
+L=g["lines"]
+call("stale",eng,lambda: engineer.save_bom(a,[],modified="2020-01-01 00:00:00.000000"))
+call("stale-none",eng,lambda: engineer.save_bom(a,[],modified=""))
+for k in ("viewer","supplier","planner","doccontrol"):
+    call("save","plm-%s@example.com"%k,lambda: engineer.save_bom(a,[],modified=g["modified"]))
+call("quantity kept",eng,lambda: (engineer.save_bom(a,L,modified=g["modified"]) and None, [(l["component"],l["qty"],l["find_number"] if "find_number" in l else None) for l in engineer.get_bom(a)["lines"]]))
+d=frappe.get_doc("PLM BOM",g["name"]); d.quantity=5; d.save(); frappe.db.commit()
+call("qty5 kept",eng,lambda: (engineer.save_bom(a,engineer.get_bom(a)["lines"],modified=engineer.get_bom(a)["modified"]) and None, engineer.get_bom(a)["quantity"]))
+for u,s in (("Administrator","In Review"),("plm-manager@example.com","Released")):
+    frappe.set_user(u); d=frappe.get_doc("PLM BOM",g["name"]); d.state=s; d.save(); frappe.db.commit()
+frappe.set_user("Administrator")
+call("released",eng,lambda: engineer.save_bom(a,[],modified=engineer.get_bom(a)["modified"]))

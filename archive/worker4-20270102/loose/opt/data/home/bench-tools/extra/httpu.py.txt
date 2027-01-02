@@ -1,0 +1,20 @@
+# HTTP test of a document's earlier files, as each role.
+import os,sys,json,io,zipfile,urllib.request,urllib.parse,http.cookiejar,mimetypes,uuid
+B="http://127.0.0.1:8016"; pwd=open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+class U:
+    def __init__(s,k):
+        s.o=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())); s.k=k
+        c,_=s.go("/api/method/login",dict(usr="plm-%s@example.com"%k,pwd=pwd)); assert c==200,(k,c)
+        s.tok=""; 
+    def go(s,p,d=None,h=None,raw=None):
+        r=urllib.request.Request(B+p,data=raw if raw is not None else (urllib.parse.urlencode(d).encode() if d is not None else None),headers=h or {})
+        try: x=s.o.open(r,timeout=60); return x.status,x.read()
+        except urllib.error.HTTPError as e: return e.code,e.read()
+    def api(s,m,**d): c,b=s.go("/api/method/"+m,d,{"X-Frappe-CSRF-Token":s.tok}); return c,b
+def up(u,name,content,doc):
+    bd=uuid.uuid4().hex; f=dict(is_private="1",doctype="PLM Document",docname=doc); b=b"".join(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n"%(bd,k,v)).encode() for k,v in f.items())
+    b+=("--%s\r\nContent-Disposition: form-data; name=\"file\"; filename=\"%s\"\r\nContent-Type: application/pdf\r\n\r\n"%(bd,name)).encode()+content+("\r\n--%s--\r\n"%bd).encode()
+    c,r=u.go("/api/method/upload_file",raw=b,h={"Content-Type":"multipart/form-data; boundary="+bd}); return json.loads(r)["message"]["file_url"] if c==200 else (c,r[:300])
+def msg(b):
+    try: j=json.loads(b); return (json.loads(json.loads(j["_server_messages"])[0])["message"] if j.get("_server_messages") else j.get("exception",""))[:110]
+    except Exception: return ""

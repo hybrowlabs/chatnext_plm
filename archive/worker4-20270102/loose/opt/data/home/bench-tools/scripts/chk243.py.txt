@@ -1,0 +1,5 @@
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+n = frappe.get_all("PLM Item Revision", filters={"state": "Released"}, pluck="name", order_by="name")[0]
+frappe.set_user("plm-doccontrol@example.com")
+s = frappe.get_doc({"doctype": "PLM Supplier Share", "user": "plm-supplier@example.com", "item_revision": n}).insert(); frappe.db.commit()
+print("SHARE", s.name, n)

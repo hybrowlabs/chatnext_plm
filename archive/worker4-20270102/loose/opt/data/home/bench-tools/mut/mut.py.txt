@@ -1,0 +1,85 @@
+"""usage: mut.py <worktree> <out> <file>... : break one condition at a time and run the tests that execute that line."""
+import ast, os, re, shutil, sqlite3, subprocess, sys, json
+from concurrent.futures import ThreadPoolExecutor
+from queue import Queue
+H=os.path.dirname(os.path.abspath(__file__)); wt,out,files=sys.argv[1],sys.argv[2],sys.argv[3:]; N=7
+import coverage
+data=coverage.CoverageData(H+"/data"); data.read()
+tests={}
+for root,_,fs in os.walk(wt+"/tests"):
+    for f in fs:
+        if f.startswith("test_") and f.endswith(".py"): tests[f[:-3]]=os.path.relpath(os.path.join(root,f),wt)
+SLOW={"test_phone_shell","test_studio_app","test_navigation","test_notifications_page"}
+def mutants(path):
+    src=open(path).read(); b=src.encode(); tree=ast.parse(src); starts=[0]
+    for l in b.splitlines(True): starts.append(starts[-1]+len(l))
+    pos=lambda n:(starts[n.lineno-1]+n.col_offset, starts[n.end_lineno-1]+n.end_col_offset)
+    seen=set()
+    def add(n,new,what):
+        s,e=pos(n); k=(s,e,new)
+        if k in seen or b[s:e].decode()==new: return
+        seen.add(k); return_.append((n.lineno,n.end_lineno,s,e,new,what,b[s:e].decode()))
+    return_=[]
+    for n in ast.walk(tree):
+        if isinstance(n,(ast.If,ast.IfExp,ast.While)):
+            add(n.test,"True","test"); add(n.test,"False","test")
+        if isinstance(n,ast.comprehension):
+            for t in n.ifs: add(t,"True","filter")
+        if isinstance(n,ast.BoolOp):
+            for v in n.values: add(v,"True" if isinstance(n.op,ast.And) else "False","operand")
+        if isinstance(n,ast.Compare) and len(n.ops)==1:
+            sw={ast.Lt:"<=",ast.LtE:"<",ast.Gt:">=",ast.GtE:">"}.get(type(n.ops[0]))
+            if sw:
+                l,r=(b[slice(*pos(x))].decode() for x in (n.left,n.comparators[0])); add(n,"(%s) %s (%s)"%(l,sw,r),"edge")
+        if isinstance(n,ast.Expr) and isinstance(n.value,ast.Call): add(n,"None","call")
+        if isinstance(n,ast.Call):
+            for k in n.keywords:
+                if k.arg=="filters" and isinstance(k.value,ast.Dict) and len(k.value.keys)>0:
+                    for key,v in zip(k.value.keys,k.value.values):
+                        if key is None: continue
+                        s=pos(key)[0]; e=pos(v)[1]; m=re.match(rb"\s*,",b[e:]); e2=e+(m.end() if m else 0)
+                        return_.append((key.lineno,v.end_lineno,s,e2,"","dbfilter",b[s:e2].decode()))
+                if k.arg in("limit","ignore_permissions","order_by","distinct"):
+                    pass
+    return b,return_
+jobs=[]
+for f in files:
+    p=os.path.join(wt,f); b,ms=mutants(p); ctx=data.contexts_by_lineno(p)
+    for m in ms:
+        names=set()
+        for ln in range(m[0],m[1]+1): names|=set(ctx.get(ln,()))
+        mods={x for c in names for x in c.split(".") if x in tests}
+        jobs.append((f,b,m,mods))
+only=os.environ.get("ONLY")  # "out1.txt,out2.txt": only the breaks listed there, with the tests in NEW too
+if only:
+    was={l.split(" | ")[0] for o in only.split(",") for l in open(o) if l.startswith(("SURVIVED","NOT RUN"))}
+    label=lambda j:"%s:%d [%s] %s -> %s"%(j[0],j[2][0],j[2][5]," ".join(j[2][6].split())[:110],j[2][4][:60] or "(gone)")
+    was={w.split(" ",1)[1] if w.startswith("SURVIVED") else w.split(" ",2)[2] for w in was}
+    jobs=[(f,b,m,set(os.environ["NEW"].split(","))) for f,b,m,_ in jobs if label((f,b,m))in was]
+print(len(jobs),"breaks",flush=True)
+q=Queue()
+for i in range(N):
+    d="%s/copy-%s-%d"%(H,os.path.basename(out),i); shutil.rmtree(d,ignore_errors=True); shutil.copytree(wt,d,ignore=shutil.ignore_patterns(".git","node_modules","__pycache__")); q.put(d)
+env=dict(os.environ,PYTHONDONTWRITEBYTECODE="1")
+def run(job):
+    f,b,m,mods=job; d=q.get(); p=os.path.join(d,f)
+    try:
+        if not mods: return job,"NOT RUN"
+        new=b[:m[2]]+m[4].encode()+b[m[3]:]
+        try: ast.parse(new)
+        except SyntaxError: return job,"syntax"
+        open(p,"wb").write(new)
+        use=(mods-SLOW) or mods
+        try: r=subprocess.run([sys.executable,"-m","pytest","-x","-q","-p","no:cacheprovider"]+sorted(tests[x] for x in use),cwd=d,env=env,capture_output=True,text=True,timeout=150)
+        except subprocess.TimeoutExpired: return job,"timeout"
+        return job,"SURVIVED" if r.returncode==0 else "caught"
+    finally:
+        open(p,"wb").write(b); q.put(d)
+n={}; o=open(out,"w")
+with ThreadPoolExecutor(N) as ex:
+    for job,res in ex.map(run,jobs):
+        n[res]=n.get(res,0)+1
+        if res in("SURVIVED","NOT RUN","timeout"):
+            f,b,m,mods=job; line=b.decode().splitlines()[m[0]-1].strip()
+            o.write("%s %s:%d [%s] %s -> %s | %s\n"%(res,f,m[0],m[5]," ".join(m[6].split())[:110],m[4][:60] or "(gone)",line[:130])); o.flush()
+o.write("DONE %s\n"%n); print(n)

@@ -1,0 +1,6 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read())
+def t(label, q, **line):
+    try:
+        d=frappe.get_doc({"doctype":"PLM BOM","item_revision":"PN-0001-A","bom_type":"Engineering","quantity":q,"lines":[dict({"component_type":"PLM Item Revision","component":"PN-0003-A","uom":"Nos","qty":2},**line)]}); d.insert(); print("EXTRA",label,"saved",d.name,d.quantity); frappe.db.rollback()
+    except Exception as e: frappe.db.rollback(); print("EXTRA",label,"refused:",str(e)[:100])
+t("qty0",0); t("qty-1",-1); t("scrap-1",1,scrap_percent=-1); t("ok",1,scrap_percent=5)

@@ -1,0 +1,7 @@
+import json,os,subprocess,sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from post import call
+R="https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/"
+def up(n,f,name):
+    o=subprocess.run(["curl","-sS","--fail-with-body","-K","-","-F","attachment=@"+f,R+"issues/%d/assets?name=%s"%(n,name)],input='header = "Authorization: token %s"\n'%os.environ["GITEA_TOKEN"],capture_output=True,text=True)
+    return "![%s](/attachments/%s)"%(name,json.loads(o.stdout)["uuid"])
+S="/opt/data/home/bench-tools/extra/shots/659/"

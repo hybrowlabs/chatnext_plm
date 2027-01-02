@@ -1,0 +1,7 @@
+import frappe
+frappe.init(site="adopt.local"); frappe.connect()
+from frappe.utils.background_jobs import get_job, get_redis_conn, get_queue
+j=get_job("plm_adopt_catalogue"); q=get_queue("long")
+import time
+print(j and (j.get_status(), j.last_heartbeat, j.timeout), "started registry", [(i, s-time.time()) for i,s in get_redis_conn().zrange(q.started_job_registry.key,0,-1,withscores=True)])
+d=frappe.get_doc("PLM Adoption Run","ADOPT-00001"); d.onload(); print("can_start_again", d.get("__onload"))

@@ -1,0 +1,10 @@
+import frappe, os
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init("gate.local"); frappe.connect()
+meta=[f.fieldname for f in frappe.get_meta("PLM BOM").fields]
+want=["name","item_revision"]+[f for f in meta if f in("workflow_state","state","status","sync_status","erpnext_bom")]
+for r in ("PN-00088-A","PN-00079-A"):
+    print(frappe.get_all("PLM BOM",filters={"item_revision":r},fields=[f for f in want if f=="name" or f in meta]))
+print("orders", frappe.get_all("PLM ECO",fields=["name","title"],limit=20))
+print([f for f in frappe.get_meta("PLM Settings").fields and [x.fieldname for x in frappe.get_meta("PLM Settings").fields] if "adopt" in f])
+print(frappe.get_all("BOM",filters={"item":["like","L672%"]},fields=["name","item","docstatus"]))

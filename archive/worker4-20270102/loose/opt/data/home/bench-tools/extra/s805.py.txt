@@ -1,0 +1,73 @@
+"""Rollback-only try-out of #805 and #812 on gate.local. Run from bench16/sites with ../env/bin/python."""
+import frappe
+import sys; frappe.init(site=sys.argv[1]); frappe.connect()
+from chatnext_plm.api import setup, profiles, planner
+from chatnext_plm.chatnext_plm import part_numbers
+from chatnext_plm.patches import close_setup_on_used_sites as patch
+frappe.db.commit = lambda *a, **k: None
+def ok(name, cond, note=""): print("ok  " if cond else "BAD ", name, note)
+def refused(name, f, exc=Exception):
+    try: r = f()
+    except exc as e: print("ok  ", name, "->", type(e).__name__, str(e)[:110])
+    else: print("BAD ", name, "was allowed:", r)
+def user(email, *roles):
+    d = frappe.get_doc(dict(doctype="User", email=email, first_name=email.split("@")[0], send_welcome_email=0,
+                            roles=[dict(role=r) for r in roles])).insert(ignore_permissions=True)
+    return d.name
+try:
+    frappe.set_user("Administrator")
+    sysm = user("s805.sys@example.com", "System Manager"); mgr = user("s805.mgr@example.com", "PLM Manager")
+    eng = user("s805.eng@example.com", "PLM Engineer"); plan = user("s805.plan@example.com", "PLM Planner")
+    ok("no parts yet", not frappe.db.count("PLM Item Revision"))
+    patch.execute(); ok("patch leaves empty site open", not frappe.db.get_single_value("PLM Settings", "setup_closed"))
+    frappe.set_user(sysm)
+    s = setup.get_setup(); ok("starts at first step", s["step"] == "site", [(x["key"], x["done"], x["note"]) for x in s["steps"]])
+    print("     checks", [(c["key"], c["status"]) for c in s["checks"]])
+    ok("banner for system manager", setup.get_open_setup() is not None, setup.get_open_setup())
+    refused("unknown step", lambda: setup.save_step("people")); refused("list as step", lambda: setup.save_step(["site"]))
+    setup.save_step("profile"); ok("step remembered", setup.get_setup()["step"] == "profile")
+    refused("bad series", lambda: setup.get_next_part_number("AB{x}.###"))
+    n = [setup.get_next_part_number("ZZ-.####")["number"] for _ in range(3)]; ok("looking takes none", len(set(n)) == 1, n)
+    r = profiles.apply_profile("standard", "ZZ-.####"); ok("standard applied", len(r["created"]) == 2, r)
+    ok("again keeps", profiles.apply_profile("standard")["created"] == [])
+    ok("profile done", setup.get_setup()["steps"][1]["done"], setup.get_setup()["steps"][1]["note"])
+    for f, nm in ((setup.get_setup, "setup"), (setup.close_setup, "close"), (profiles.get_profiles, "profiles"), (setup.get_next_part_number, "number")):
+        for u in (mgr, eng):
+            frappe.set_user(u); refused("%s as %s" % (nm, u), f, frappe.PermissionError)
+    frappe.set_user(mgr); ok("no banner for manager", setup.get_open_setup() is None)
+    frappe.set_user(eng); refused("banner as engineer", setup.get_open_setup, frappe.PermissionError)
+    frappe.set_user("Administrator")
+    parts = []
+    for i in range(3):
+        want = part_numbers.preview()
+        d = frappe.get_doc(dict(doctype="PLM Item Revision", title="S805 %d" % i, revision="A", item_group="Products", stock_uom="Nos")).insert(); parts.append(d)
+        ok("next number is right", d.part_number == want, d.part_number)
+    frappe.set_user(sysm); setup.close_setup(); ok("closed", setup.get_open_setup() is None)
+    frappe.set_user("Administrator"); frappe.db.set_single_value("PLM Settings", "setup_closed", 0)
+    patch.execute(); ok("patch closes used site", frappe.db.get_single_value("PLM Settings", "setup_closed"))
+    # 812
+    nxt = []
+    for p in parts[:2]:
+        frappe.db.set_value("PLM Item Revision", p.name, "state", "Released")
+        nxt.append(frappe.get_doc("PLM Item Revision", frappe.get_attr("chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision.new_revision")(p.name)))
+    eco = frappe.get_doc(dict(doctype="PLM ECO", title="S805 change", eco_type="Design Change", reason="try",
+        affected_items=[dict(item_revision_from=p.name, item_revision_to=n.name) for p, n in zip(parts, nxt)])).insert()
+    rows = [r.name for r in eco.affected_items]
+    opts = [o for o in frappe.get_meta("PLM ECO Item").get_field("disposition_of_stock").options.split("\n") if o]
+    print("     options", opts)
+    frappe.set_user(plan)
+    def vals(): return frappe.get_all("PLM ECO Item", filters={"parent": eco.name}, pluck="disposition_of_stock", order_by="idx")
+    planner.save_dispositions(eco.name, [dict(row=r, disposition=o) for r, o in zip(rows, opts)]); ok("two saved", vals() == opts[:2], vals())
+    before = vals()
+    refused("one bad line", lambda: planner.save_dispositions(eco.name, [dict(row=rows[0], disposition=opts[-1]), dict(row="nope", disposition=opts[0])]))
+    refused("one bad value", lambda: planner.save_dispositions(eco.name, [dict(row=rows[0], disposition=opts[-1]), dict(row=rows[1], disposition="burn")]))
+    ok("nothing half saved", vals() == before)
+    frappe.set_user("Administrator"); c0 = frappe.db.count("Comment", {"reference_name": eco.name}); eco.title = "stale"
+    refused("form opened earlier", eco.save, frappe.TimestampMismatchError)
+    for st in ("Released", "Cancelled"):
+        frappe.db.set_value("PLM ECO", eco.name, "state", st); frappe.set_user(plan)
+        refused("closed: " + st, lambda: planner.save_dispositions(eco.name, [dict(row=rows[0], disposition=opts[-1])])); frappe.set_user("Administrator")
+    frappe.set_user(eng); refused("engineer", lambda: planner.save_dispositions(eco.name, [dict(row=rows[0], disposition=opts[0])]), frappe.PermissionError)
+    print("     comments", c0)
+finally:
+    frappe.set_user("Administrator"); frappe.db.rollback(); frappe.clear_cache(); frappe.destroy()

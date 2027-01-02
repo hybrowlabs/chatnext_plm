@@ -1,0 +1,6 @@
+exec(open('/opt/data/home/bench-tools/extra/lib.py').read())
+e = user('engineer'); P = 'chatnext_plm.api.engineer.'
+T = open('/tmp/ecotype').read()
+c = e(P + 'create_change', item_revision='PN-9001-A', title='synthetic change', eco_type=T, reason='synthetic', submit=1); show('create_change', c)
+n = c[1] if isinstance(c[1], str) else (c[1] or {}).get('name') or (c[1] or {}).get('eco')
+show('get_change', e(P + 'get_change', eco=n))

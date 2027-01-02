@@ -1,0 +1,24 @@
+import sys
+from post import call
+S="\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+call("issues/658/comments",body="""The fix is on `fix/658-where-used-once` (`%s`), one commit on top of `fix/bom-walk` (#652). The PR follows after #652.
+
+- **Part page:** each assembly once, at its nearest level.
+- **PLM Where Used report:** still one row per path, up to 5,000 rows, the nearest levels first. If it leaves rows out, a line above the table says so.
+
+**On a site,** as an engineer, with the data from the issue:
+
+| Part | Rows before | Rows now | "Used in" tab |
+| --- | --- | --- | --- |
+| Level 3 | 128 | 98 | opens |
+| Level 4 | 2,025 (tab crashed) | 355 | opens |
+| Level 5 | 32,939 | 807 | opens, after about 8 s |
+
+The report stopped at 5,000 rows for the level 5 part and showed the line. For the level 3 part it showed all 128, without the line.
+
+**Tests:** the new ones fail without the change. `scripts/check.sh` passes: 1516 tests, 4 skipped.
+
+**Still open:** 807 rows are slow to draw because the page shows them all at once. "Show all levels" on a BOM also has a row per path, which its tree needs; the top part of this data gives 168,420 rows. I haven't opened that page with it.
+
+`docs/08-user-guide.md` changes one line here, so expect a conflict with #655."""%sys.argv[1][:8]+S)
+call("issues/650/comments",body="""The BOM case works too. I ran the full release check on the merged queue (`check/queue-merged-2`, `6c74c46d`) with this fix on top, and it passes. In its picture of the Sync page, "In ERPNext" names both the Item and the BOM."""+S)

@@ -1,0 +1,14 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+T="E2E v1 plate"
+def main(b):
+    d=W(b,"doccontrol"); d.go("/plm/share")
+    def find():
+        d.p.get_by_text("Search by part number or title").first.click(); d.p.wait_for_timeout(800)
+        d.p.keyboard.type("PN-00091",delay=40); d.p.wait_for_timeout(2500)
+    d.step("search part",find)
+    print("options",d.p.get_by_role("option").all_inner_texts()[:8])
+    d.step("pick part",lambda:d.p.get_by_role("option",name=re.compile("PN-00091")).first.click()); d.see(500)
+    d.step("Share",lambda:d.btn("Share").click()); d.see(1200)
+    if d.p.get_by_role("dialog").count(): d.step("confirm",lambda:d.p.get_by_role("dialog").get_by_role("button",name="Share").last.click(),4000); d.see(500)
+run(main)

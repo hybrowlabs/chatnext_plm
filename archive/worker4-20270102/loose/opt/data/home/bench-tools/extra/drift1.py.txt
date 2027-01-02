@@ -1,0 +1,40 @@
+import sys,frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); g=frappe.get_all; R="PLM Item Revision"
+from chatnext_plm import bench_check, sync_jobs; from chatnext_plm.demo import synthetic
+from chatnext_plm.integration import service
+bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit()
+for n in g(R,filters={"state":"Released"},pluck="name",order_by="name"): sync_jobs.run_one(R,n)
+for _ in (1,2):
+    for n in g("PLM BOM",filters={"state":"Released","sync_status":["!=","Synced"]},pluck="name"): sync_jobs.run_one("PLM BOM",n)
+frappe.db.commit()
+st=lambda n: frappe.db.get_value("PLM BOM",n,["sync_status","sync_attempts","sync_error","erpnext_bom"])
+b=g("PLM BOM",filters={"state":"Released","sync_status":"Synced"},pluck="name",order_by="name")[0]; e=st(b)[3]
+print("clean check:"); sync_jobs.daily_drift_check(); print([(n,st(n)) for n in g("PLM BOM",filters={"sync_status":"Failed"},pluck="name")])
+line=g("BOM Item",filters={"parent":e},fields=["name","item_code","qty"])[0]
+frappe.db.set_value("BOM Item",line.name,"qty",line.qty+7); frappe.db.commit()
+sync_jobs.daily_drift_check(); print("after daily check",st(b))
+print("messages about it",g("Notification Log",filters={"document_name":b},fields=["for_user","subject"]),g("Email Queue",filters={"reference_name":b},pluck="name"))
+print("retry ->",sync_jobs.retry_sync("PLM BOM",b) if hasattr(sync_jobs,"retry_sync") else sync_jobs.run_one("PLM BOM",b)); frappe.db.commit()
+sync_jobs.run_one("PLM BOM",b); frappe.db.commit()
+print("after Retry",st(b),"ERPNext qty",frappe.db.get_value("BOM Item",line.name,"qty"),"PLM wants",line.qty)
+frappe.db.set_value("BOM Item",line.name,"qty",line.qty); frappe.db.commit(); sync_jobs.run_one("PLM BOM",b); frappe.db.commit(); print("corrected, retry",st(b))
+frappe.db.set_value("BOM Item",line.name,"qty",line.qty+7); frappe.db.commit()
+for n in g("PLM BOM",filters={"state":"Released","name":["!=",b]},pluck="name"): print("other BOM, sync again",n,sync_jobs.run_one("PLM BOM",n),st(n))
+sync_jobs.daily_drift_check(); print("next day",st(b))
+try:
+    frappe.get_doc("BOM",e).cancel(); frappe.db.commit(); print("cancelled",st(b)); sync_jobs.run_one("PLM BOM",b); frappe.db.commit(); print("retry",st(b), g("BOM Item",filters={"parent":st(b)[3]},fields=["item_code","qty"],as_list=True))
+except Exception as x: frappe.db.rollback(); print("cancel refused",type(x).__name__,str(x)[:300])
+# message on the Notifications page
+from chatnext_plm.chatnext_plm import notifications
+from chatnext_plm.api import common
+from frappe.desk.doctype.notification_log import notification_log as nl
+u="man@example.com"; frappe.get_doc({"doctype":"User","email":u,"first_name":"Man","send_welcome_email":0,"roles":[{"role":"PLM Manager"}]}).insert(ignore_permissions=True)
+real=frappe.enqueue
+def now(method,*a,**k):
+    f=frappe.get_attr(method) if isinstance(method,str) else method
+    for d in ("queue","timeout","now","enqueue_after_commit","is_async","at_front","job_id","deduplicate","job_name","event"): k.pop(d,None)
+    return f(*a,**k)
+frappe.enqueue=now; nl.frappe.enqueue=now
+two=g("PLM BOM",pluck="name",limit=2); sync_jobs._notify_gave_up([("PLM BOM",n,"some <b> error") for n in two]); frappe.db.commit()
+print("LOG",g("Notification Log",filters={"for_user":u},fields=["subject","document_type","document_name"],as_list=True))
+frappe.set_user(u); print("PAGE",common.get_notifications())

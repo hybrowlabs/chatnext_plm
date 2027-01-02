@@ -1,0 +1,18 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+const p=await open('supplier',1440,'supplier'); const logs=[]; p.on('console',m=>logs.push(m.type()+' '+m.text().slice(0,200)));
+for(const name of ['PN-00003 gate comp','Open PN-00001','PN-00001 gate released']){
+ await p.getByRole('button',{name}).filter({visible:true}).first().click(); await p.waitForTimeout(3000);
+ console.log('EXTRA',name,p.url().split('8016')[1],(await txt(p)).split('Sign out').pop().slice(0,400));
+ const back=p.getByRole('button',{name:/Back|All parts|Your parts/}).filter({visible:true}); if(await back.count()) await back.first().click(); else await p.reload({waitUntil:'networkidle'}); await p.waitForTimeout(3000);}
+console.log('EXTRA logs',JSON.stringify(logs.slice(0,8)),JSON.stringify(p.errs));
+await b.close(); })();

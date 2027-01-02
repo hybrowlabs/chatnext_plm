@@ -1,0 +1,10 @@
+state("after MFG sync PN-0002", "PN-0002")
+d = frappe.get_doc("BOM", frappe.db.get_value("BOM", {"plm_bom": "BOM-PN-0002-A-MFG", "docstatus": 1})); d.cancel(); frappe.db.commit()
+state("after cancelling MFG ERPNext BOM", "PN-0002")
+e = frappe.get_doc("BOM", frappe.db.get_value("BOM", {"plm_bom": "BOM-PN-0002-A-ENG", "docstatus": 1})); e.is_default = 1
+try:
+    e.save(); frappe.db.commit()
+except Exception as x:
+    frappe.db.rollback(); print("EXTRA manual default raised", x)
+state("after ticking default on ENG", "PN-0002")
+print("EXTRA errors", [x.method for x in frappe.get_all("Error Log", fields=["method"], limit=5)])

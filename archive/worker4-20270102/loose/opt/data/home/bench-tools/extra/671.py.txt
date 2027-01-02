@@ -1,0 +1,17 @@
+import frappe,time
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+n=frappe.db.count("PLM Document"); print("documents",n)
+have=frappe.db.count("PLM Document",{"title":["like","L671 %"]})
+for i in range(have,400):
+    d=frappe.get_doc(doctype="PLM Document",title="L671 drawing %d"%i,doc_type="Drawing").insert()
+    d.db_set({"version":1},update_modified=False)
+    frappe.get_doc(doctype="PLM Document Version",parent=d.name,parenttype="PLM Document",parentfield="versions",version=1,checked_in_by="plm-engineer@example.com",checked_in_on=frappe.utils.now(),idx=1).db_insert()
+frappe.db.commit()
+u=frappe.get_all("Has Role",filters={"role":"PLM Document Controller","parenttype":"User","parent":["like","plm-%"]},pluck="parent"); print(u)
+frappe.set_user(u[0])
+from chatnext_plm.api import doccontrol as d
+for f in("card_documents_to_release","get_documents_to_release","get_checkouts","get_unlinked_documents"):
+    q=[]; real=frappe.db.sql
+    def s(*a,**k): q.append(1); return real(*a,**k)
+    frappe.db.sql=s; t=time.time(); r=getattr(d,f)(); frappe.db.sql=real
+    print(f,len(r) if isinstance(r,list) else r,len(q),"queries %.2fs"%(time.time()-t), dict(list(r[0].items())[:12]) if isinstance(r,list) and r else "")

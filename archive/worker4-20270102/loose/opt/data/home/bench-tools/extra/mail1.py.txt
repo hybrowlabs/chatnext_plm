@@ -1,0 +1,6 @@
+import frappe
+frappe.init("gate.local",sites_path="."); frappe.connect()
+from frappe.email.doctype.email_account.email_account import EmailAccount
+print("conf mute",frappe.conf.mute_emails)
+print(frappe.get_all("Email Account",fields=["name","enable_outgoing","default_outgoing"]))
+print(EmailAccount.find_default_outgoing())

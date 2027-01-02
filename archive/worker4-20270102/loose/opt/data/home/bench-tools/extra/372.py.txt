@@ -1,0 +1,9 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read())
+item=frappe.get_doc({"doctype":"Item","item_code":"GATE-BOLT","item_name":"Gate test bolt","item_group":"Products","stock_uom":"Nos"}).insert().name
+new_bom("PN-0001-A","Engineering",[{"component_type":"Item","component":item},{"component":"PN-0003-A"}])
+from chatnext_plm.api.engineer import get_bom
+for u in ("plm-engineer@example.com",):
+    frappe.set_user(u); print("EXTRA", u, [(l["component"],l.get("title")) for l in get_bom("PN-0001-A")["lines"]])
+frappe.set_user("Administrator")
+print("EXTRA engineer roles", sorted(r for r in frappe.get_roles("plm-engineer@example.com")), "item read", frappe.has_permission("Item","read",user="plm-engineer@example.com"))
+frappe.set_user("Administrator"); print("EXTRA admin", [(l["component"],l.get("title")) for l in get_bom("PN-0001-A")["lines"]])

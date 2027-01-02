@@ -1,0 +1,33 @@
+import sys,os,re
+sys.path.insert(0,"/tmp/hour/scripts")
+import first_hour_check as h
+from playwright.sync_api import sync_playwright
+B=sys.argv[1]
+def T(w): return re.sub(r"\n+"," | ",w.page.inner_text("body"))
+def at(w):
+    w.page.wait_for_timeout(3000); t=T(w)
+    for k,mark in (("site","Next: choose a setup"),("profile","Save and continue"),("data","Next: invite people"),("people","Invite and continue"),("finish","Finish setup")):
+        if mark in t: return k
+    return "?"
+bad=0
+def ok(n,c,x=""):
+    global bad; bad+=not c; print("OK  " if c else "BAD ",n,x)
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.environ["CHROMIUM"])
+    a=h.Walk(b,B,"Administrator",os.environ["ADMIN_PASSWORD"])
+    a.open("/plm/setup?step=data"); ok("address opens the data step",at(a)=="data")
+    a.click("Next: invite people"); ok("next goes to people",at(a)=="people",a.page.url)
+    a.page.reload(); ok("reload stays on people",at(a)=="people",a.page.url)
+    a.open("/plm/setup"); ok("the step is remembered without the address",at(a)=="people",a.page.url)
+    a.open("/plm/setup?step=nonsense"); print("unknown step shows",at(a))
+    # samples only: the sample type must not count as a change type
+    a.open("/plm/setup?step=data"); at(a); a.click("Load samples"); a.page.wait_for_timeout(800)
+    a.page.get_by_role("dialog").get_by_role("button",name="Load samples").click(); a.page.wait_for_timeout(9000)
+    a.open("/plm/setup?step=people"); at(a); t=T(a); ok("samples only: still says there is no change type","There are no change types yet" in t)
+    a.open("/plm/setup?step=profile"); at(a); h.choose_setup.__call__  # the normal step from here
+    a.page.get_by_role("button",name="Choose",exact=True).first.click(); a.click("Save and continue"); a.page.wait_for_timeout(4000)
+    print("after saving the setup:",at(a)); a.click("Next: invite people"); at(a); t=T(a)
+    print("stale warning without a reload:","There are no change types yet" in t)
+    a.page.reload(); at(a); t=T(a); ok("after a reload the warning is gone","There are no change types yet" not in t)
+    i=t.find("5 Finish"); print(t[i:i+700]); b.close()
+print("BAD count",bad)

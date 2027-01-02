@@ -1,0 +1,5 @@
+exec(open("/opt/data/home/bench-tools/scripts/chk_pre.py").read())
+print(frappe.get_hooks("page_renderer"))
+frappe.set_user("plm-supplier@example.com")
+from frappe.website.utils import get_home_page
+print(repr(get_home_page()))

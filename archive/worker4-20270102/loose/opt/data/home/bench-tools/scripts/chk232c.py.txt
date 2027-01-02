@@ -1,0 +1,10 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+n = open("/tmp/c232").read().split("DOC ")[1].split()[0]
+import email
+print(frappe.db.get_value("PLM Document", n, ["checked_out_by", "state"]))
+for q in frappe.get_all("Email Queue", filters={"reference_name": n}, fields=["name", "message"]):
+    m = email.message_from_string(q.message)
+    print(frappe.get_all("Email Queue Recipient", filters={"parent": q.name}, pluck="recipient"), m["Subject"])
+    print("".join((p.get_payload(decode=True) or b"").decode() for p in m.walk() if p.get_content_type() == "text/plain")[:400])

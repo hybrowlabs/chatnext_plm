@@ -1,0 +1,23 @@
+# 3000 released revisions, each with a BOM of 20 lines; direct inserts, synthetic.
+import os, random
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+import frappe
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+N, L = 3000, 20; random.seed(1); now = frappe.utils.now(); base = dict(creation=now, modified=now, owner="Administrator", modified_by="Administrator", docstatus=0, idx=0)
+def cols(dt): return set(frappe.db.get_table_columns(dt))
+def ins(dt, rows):
+    f = list(rows[0]); frappe.db.bulk_insert(dt, f, [[r[k] for k in f] for r in rows], chunk_size=5000)
+R = lambda i: "BULK-%05d-A" % i
+for t in ("PLM BOM Line", "PLM BOM", "PLM Item Revision"): frappe.db.sql("delete from `tab%s` where %s like %%s" % (t, "parent" if t.endswith("Line") else "name"), "%BULK-%")
+print("already" if frappe.db.exists("PLM Item Revision", R(0)) else "load")
+if not frappe.db.exists("PLM Item Revision", R(0)):
+    ins("PLM Item Revision", [dict(base, name=R(i), part_number="BULK-%05d" % i, revision="A", title="Bulk part %d" % i, state="Released", stock_uom="Nos", item_group="Products", sync_status="Not Synced") for i in range(N)])
+    ins("PLM BOM", [dict(base, name="BOM-%s-MBOM" % R(i), item_revision=R(i), bom_type="Manufacturing", quantity=1, state="Released", sync_status="Not Synced") for i in range(2000)])
+    # five levels; an assembly takes 20 parts of the next level
+    size = [200, 400, 600, 800, 1000]; start = [0, 200, 600, 1200, 2000]
+    rows = []
+    for lv in range(4):
+        for i in range(start[lv], start[lv] + size[lv]):
+            for x, c in enumerate(random.sample(range(start[lv + 1], start[lv + 1] + size[lv + 1]), L)):
+                rows.append(dict(base, name=frappe.generate_hash(length=12), parent="BOM-%s-MBOM" % R(i), parenttype="PLM BOM", parentfield="lines", idx=x + 1, component_type="PLM Item Revision", component=R(c), qty=1, uom="Nos", bom_line_id=frappe.generate_hash(length=8)))
+    ins("PLM BOM Line", rows); frappe.db.commit(); print(len(rows), "lines")

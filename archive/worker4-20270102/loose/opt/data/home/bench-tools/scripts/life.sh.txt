@@ -1,0 +1,19 @@
+#!/bin/bash
+# usage: life.sh <worktree> : rename/merge users, uninstall, use ERPNext, reinstall.
+. /opt/data/home/bench-tools/env.sh; cd $BT/bench16; S=w4-life.localhost; L=$BT/gate/life.log
+export USER_PASSWORD=Rq7-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+P=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+py(){ (cd sites; ../env/bin/python $BT/extra/$1 $S "${@:2}") 2>&1 | grep -v "RuntimeW\|Updating"; }
+git -C apps/chatnext_plm fetch -q $1 HEAD && git -C apps/chatnext_plm checkout -q --detach FETCH_HEAD || exit 1
+git -C apps/chatnext_plm log -1 --format=%H
+{ bench new-site $S --db-root-password ARCHIVE_PASSWORD_REQUIRED --admin-password "$P" && bench --site $S set-config allow_tests true && bench --site $S install-app erpnext && bench --site $S install-app chatnext_plm; } > $L 2>&1 || { tail -c 2000 $L; exit 1; }
+py sup_seed.py $BT/gate/life.json | cut -c1-200
+echo "== merge"; py life.py merge
+echo "== before uninstall"; py life.py state
+echo "== uninstall"; bench --site $S uninstall-app chatnext_plm --yes --no-backup --force >> $L 2>&1; echo rc=$?; tail -5 $L | cut -c1-400
+echo "== after uninstall"; py life.py erpnext
+echo "== migrate without the app"; bench --site $S migrate >> $L 2>&1; echo rc=$?
+echo "== reinstall"; bench --site $S install-app chatnext_plm >> $L 2>&1; echo rc=$?; py life.py re
+echo "== migrate"; bench --site $S migrate >> $L 2>&1; echo rc=$?; grep -n "Traceback\|Error" $L | tail
+bench drop-site $S --force --no-backup --db-root-password ARCHIVE_PASSWORD_REQUIRED >/dev/null 2>&1; rm -rf archived/sites/$S*; ls sites | grep -c w4-life
+env/bin/python $BT/scripts/clear_jobs.py

@@ -1,0 +1,6 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read()); exec(open('/opt/data/home/bench-tools/extra/ecolib.py').read())
+p,b,n,e=mk_eco(); step("PLM ECO",e,"plm-engineer@example.com","In Approval")
+from frappe.model.workflow import apply_workflow
+frappe.set_user("plm-approver@example.com"); apply_workflow(frappe.get_doc("PLM ECO",e),"Approve"); frappe.db.commit(); frappe.set_user("Administrator")
+print("EXTRA eco", e, frappe.db.get_value("PLM ECO",e,"state"), n)
+open("/tmp/g313","w").write(e+" "+n)

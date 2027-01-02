@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stop the local web server, redis and the database cleanly. Start redis and the database again with
+# start-services.sh.
+T=/opt/data/home/bench-tools
+. $T/env.sh
+pids() { ps -eo pid,args | grep -E "$1" | awk '{print $1}'; }
+for p in $(pids "[g]ate.local serve") $(pids "[b]ench16/env/bin/flow serve"); do kill "$p"; done
+sleep 2
+for port in 13000 11000; do $T/root/usr/bin/redis-cli -p $port shutdown save; done
+for p in $(pids "[r]oot/usr/sbin/mariadbd"); do
+    kill -TERM "$p"
+    while kill -0 "$p" 2>/dev/null; do sleep 1; done
+done
+echo stopped

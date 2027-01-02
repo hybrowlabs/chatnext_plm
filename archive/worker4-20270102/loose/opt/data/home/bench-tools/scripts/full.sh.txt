@@ -1,0 +1,12 @@
+#!/bin/sh
+# usage: full.sh <commit> : the repository's own bench_check.sh, on a new site that it deletes again.
+set -eu
+BT=/opt/data/home/bench-tools; . $BT/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH
+APP=$BT/bench16/apps/chatnext_plm; SHA=$(git -C $APP rev-parse "$1^{commit}")
+git -C $APP checkout -q -- .; git -C $APP clean -qfd -e node_modules; git -C $APP checkout -q --detach $SHA
+cd $BT/bench16; OUT=$BT/gate/full-$SHA; mkdir -p $OUT/pages
+redis-cli -p 11000 flushdb >/dev/null; redis-cli -p 13000 flushdb >/dev/null
+export FONTCONFIG_FILE=$BT/browser/fonts.conf DB_ROOT_PASSWORD=ARCHIVE_PASSWORD_REQUIRED BROWSER_CHECKS=1 BROWSER_PYTHON=$BT/pwvenv/bin/python
+export CHROMIUM=/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell PAGE_SHOTS_DIR=$OUT/pages
+rc=0; sh $APP/scripts/bench_check.sh > $OUT/check.log 2>&1 || rc=$?
+echo "rc=$rc $SHA"; tail -4 $OUT/check.log

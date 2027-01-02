@@ -1,0 +1,39 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from upl import up; from post import call
+S="/opt/data/home/bench-tools/extra/shots/"
+RESULT=sys.argv[1]
+body='''A guide at `/plm/first-change` leads through a first change on a sample part, from the next revision to the updated Item in ERPNext. Practice mode lets one person do every step. Closes #793.
+
+**Merge order:** after #800, #804 and #810. This branch contains them, so the diff shows their files until they merge. For this change alone, compare with `feat/792-sample-data`.
+
+## What changes
+- **Guide:** six steps. Each step opens its normal page, so the normal rules apply. The page shows whose turn it is, and only that person gets the button.
+- **Practice mode:** a setting in PLM Settings, off by default. Only PLM Administrator and System Manager can turn it on. The guide shows it while it is on.
+- **Approval by the author:** possible only when practice mode is on and every record in the change is sample data.
+- **History:** the approval row records "Practice Mode". The change and review pages show a "Practice" badge.
+- **Release:** a change approved in practice mode is released only while it still meets both conditions.
+
+## Please review the permission change
+#793 asks for a second review of it.
+- `chatnext_plm/chatnext_plm/practice.py` holds the whole exception. It reads stored records, not the request.
+- `only_samples` also checks the other revisions of the part, their BOMs and documents, and any company BOM that uses the part.
+- `protect_mark` in `samples.py` now also marks a new revision, BOM or change that a person makes only from samples, while practice mode is on.
+
+`tests/test_practice.py` shows that approval by the author is refused for a real change, a mixed change, a forged mark, and when practice mode is off.
+
+## Checks
+- `scripts/check.sh` at this head: '''+RESULT+'''
+- In the browser, on a local v16 site, before the last merge of #810 into this branch: one person did all six steps with practice mode on, and the ERPNext sync finished. After practice mode was turned off, the samples were removed.
+- **Not run:** the same journey with two people in the browser. Unit tests cover whose turn it is.
+- **Not run:** the full bench check on a clean site. It needs a new site, and disk space is too low now. I will run it before the merge.
+
+## Known limit
+The **Approve** action on the desk form still refuses the author. Practice approval works on the PLM review page, and the guide opens that page.
+
+## Pictures
+There is no mock-up for this page. Only the two "Finished" pictures show the current "Who can do it" column. The review picture was taken before the "Sample" badge was added.
+'''
+pics=[("Start, 1440","793-1-start"),("Start, 390","793-1-start-phone"),("Practice mode on, 1440","793-2-on"),("Approve step, 390","793-5-approve-phone"),("Review page, 1440","793-review"),("Finished, 1440","793-8-done"),("Finished, 390","793-8-done-phone")]
+pr=call("pulls",title="Guided first change with a practice mode (#793)",head="feat/793-first-change",base="main",body=body+"\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
+n=pr["number"]; print(n,pr["head"]["sha"])
+call("issues/%d/comments"%n,body="\n\n".join("**%s**\n\n%s"%(t,up(n,S+f+".png",f+".png")) for t,f in pics))

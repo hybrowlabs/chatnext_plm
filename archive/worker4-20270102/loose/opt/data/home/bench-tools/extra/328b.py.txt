@@ -1,0 +1,4 @@
+state("after ENG sync PN-0001", "PN-0001"); state("ENG-only PN-0002", "PN-0002")
+for n in ("BOM-PN-0001-B-ENG", "BOM-PN-0002-A-ENG"):
+    print("EXTRA", n, frappe.db.get_value("PLM BOM", n, ["state", "erpnext_bom", "sync_status"]))
+m = new_bom("PN-0002-A", "Manufacturing", [{"component": "PN-0004-A"}]); print("EXTRA mfg", m); release(m)

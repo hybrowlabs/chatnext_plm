@@ -1,0 +1,20 @@
+**Approved at `89bfa1c7`. Merge it after #618 (`17adb229`)**, which fixes a clash that would otherwise fail the release check here too.
+
+Tested on my v16 bench (install, migrate, build and every role's home pass), with synthetic rows, at 1440, 820 and 390.
+
+**My points are fixed**
+- One-day bars show their whole date at 1440, 820 and 390 ("28 Dec", "30 Dec").
+- A Work Order that starts and ends on one day shows that date once, and 1200 is written in full.
+
+**Also checked**
+- Work Orders, Upcoming, Schedule and Changes in all three views: no console errors, no failed requests, nothing wider than the screen.
+- All 16 clicks from a table, bar or calendar event open the right record.
+- At 1440 and 820 the Gantt scrolls sideways to a bar that starts outside the frame.
+- #633 at 820: in Changes, Documents, Parts, Work Orders and Schedule, names no longer run under the State badge.
+
+**Small, not blocking**
+- At 820, "Decision or effective" and "Checked out by" are cut to "Decision or …" and "Checked o…" in the header.
+- At 390, "24 Jan 2027" sits almost against the frame in the Gantt on Changes.
+- At 820, the Gantt opens on its first week, so today is off screen until you scroll.
+
+**Not tested:** a part's Documents tab, hover text on short names, dragging in the calendar.

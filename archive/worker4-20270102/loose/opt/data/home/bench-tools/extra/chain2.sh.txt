@@ -1,0 +1,9 @@
+cd /opt/data/home/bench-tools; . ./env.sh; A=$PWD/bench16/apps/chatnext_plm; export PATH=$PWD/node24/node_modules/.bin:$PATH
+while pgrep -f "^sh extra/chain.sh" >/dev/null; do sleep 5; done
+python3 extra/649.py before > extra/649.before 2>&1
+git -C $A fetch -q $PWD/wt572 refs/tmp/fix649 && git -C $A -c user.name=w4 -c user.email=w4@example.com merge -q -m trial FETCH_HEAD && git -C $A log --oneline -2
+for p in $(pgrep -f '^../env/bin/python -m frappe.utils.bench_helper frappe --site'); do kill $p; done; sleep 2
+cd bench16; bench --site gate.local migrate > ../extra/649.migrate 2>&1; echo migrate rc=$?; cd sites
+CI=1 setsid nohup ../env/bin/python -m frappe.utils.bench_helper frappe --site gate.local serve --port 8016 --noreload > ../../extra/649.serve 2>&1 < /dev/null &
+for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:8016/api/method/ping && break; sleep 1; done
+cd /opt/data/home/bench-tools; python3 extra/649.py after > extra/649.after 2>&1; echo done2

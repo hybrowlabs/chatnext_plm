@@ -1,0 +1,22 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from frappe.model.workflow import apply_workflow
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+n = frappe.get_all("PLM Item Revision", filters={"state": "Draft"}, pluck="name", order_by="name")[0]
+b = frappe.get_all("PLM BOM", filters={"state": "Draft"}, pluck="name", order_by="name")[0]
+def submit(dt, name):
+    frappe.local.message_log = []
+    frappe.set_user("plm-engineer@example.com")
+    try:
+        d = frappe.get_doc(dt, name); d.state = "In Review"; d.save(); frappe.db.commit(); print("SUB", name, "ok popups", len(frappe.local.message_log), [m.get("message", "")[:80] for m in frappe.local.message_log])
+    except Exception as e:
+        frappe.db.rollback(); print("SUB", name, "ERR", str(e)[:150])
+    frappe.set_user("Administrator")
+    print("MAIL", [(sorted(frappe.get_all("Email Queue Recipient", filters={"parent": q}, pluck="recipient"))) for q in frappe.get_all("Email Queue", filters={"reference_name": name}, pluck="name")])
+submit("PLM Item Revision", n)
+a = frappe.get_doc({"doctype": "Email Account", "email_account_name": "syn", "email_id": "plm@example.com", "enable_outgoing": 1,
+    "default_outgoing": 1, "smtp_server": "127.0.0.1", "smtp_port": 2525, "no_smtp_authentication": 1}); a.set_new_name(); a.db_insert(); frappe.db.commit(); frappe.clear_cache()
+submit("PLM BOM", b)
+other = frappe.get_all("PLM Item Revision", filters={"state": "Draft"}, pluck="name", order_by="name")
+if other: submit("PLM Item Revision", other[0])

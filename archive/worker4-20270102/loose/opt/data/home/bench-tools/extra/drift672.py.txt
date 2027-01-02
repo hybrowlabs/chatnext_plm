@@ -1,0 +1,7 @@
+import frappe, os
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init("gate.local"); frappe.connect(); frappe.db.commit=lambda *a,**k:None
+from chatnext_plm import sync_jobs as s
+s._flag=lambda n,d,m,**k: print("FLAG",n,m)
+s._check_items()
+for x in "ABC": print(frappe.db.get_value("Item","L672-"+x,["item_name","description","item_group","stock_uom","plm_revision","plm_state"] if frappe.db.has_column("Item","plm_state") else ["item_name","description","item_group"]), frappe.db.get_value("PLM Item Revision","L672-%s-A"%x,["title","description","item_group","stock_uom","revision","state","adopted"]))

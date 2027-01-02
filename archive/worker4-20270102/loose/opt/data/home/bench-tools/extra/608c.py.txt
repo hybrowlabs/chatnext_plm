@@ -1,0 +1,30 @@
+import json
+def ed(p,*prs):
+    s=open(p).read()
+    for a,b in prs:
+        assert s.count(a)==1,(p,s.count(a),a); s=s.replace(a,b)
+    open(p,"w").write(s)
+ed("tests/test_persona_guards.py",("/plm/(part|review","/plm/(part|shared-part|review"))
+ed("tests/test_studio_app.py",('{"plm-part", "plm-release"','{"plm-part", "plm-shared-part", "plm-release"'))
+ed("tests/test_navigation.py",('"impact": "planner", "sync-log": "admin"})','"impact": "planner", "sync-log": "admin",\n                                "shared-part": "supplier"})'))
+ed("tests/test_model_view.py",('''(persona.BY_KEY["supplier"].home_page,
+                                                     "chatnext_plm''','''("plm-shared-part",
+                                                     "chatnext_plm'''))
+ed("tests/test_portal_pages.py",
+ ('" ".join(scripts(page_of("supplier"))))\n        self.assertIn("Sign out", labels(page_of("supplier")))','" ".join(scripts(named_page("plm-shared-part"))))\n        for page in (page_of("supplier"), named_page("plm-shared-part")):\n            self.assertIn("Sign out", labels(page))'),
+ ("        found = scripts(page)\n        self.assertIn(\"'/plm/shared","        found = \" \".join(scripts(page))\n        self.assertIn(\"'/plm/shared"),
+ ('''        foot = next(b for b in blocks(self.page) if b.get("blockName") == "foot")
+        self.assertEqual(len(self.confirm_buttons({"blocks": [foot]})), 1)
+        self.assertEqual(len(self.confirm_buttons(self.page)), 2)
+''','''        self.assertEqual(len(self.confirm_buttons(self.page)), 1)
+        # test_phone_shell holds the copies at the foot to the header's buttons
+        self.assertTrue([b for b in blocks(self.page) if b.get("blockName") == "foot"])
+'''))
+ed("scripts/page_shots.py",('("part", "bom", "compare",','("part", "shared-part", "bom", "compare",'))
+ed("docs/10-supplier-home-design.md",('''| Part screen (opens in place of the lists, with "Back to all parts") | built, not yet checked on a site |''','''| Part page (`/plm/shared-part/<revision>`): breadcrumbs, Confirm in the header (at the foot on phones), one row per file | built |'''))
+p="docs/images/screens.json"; s=open(p).read()
+import re
+d=json.loads(s); new="studio/plm/studio_page/shared_part/shared_part.json"
+d["not_pictured"]=sorted(set(d["not_pictured"])|{new}) if d["not_pictured"]==sorted(d["not_pictured"]) else d["not_pictured"]+[new]
+open(p,"w").write(json.dumps(d,indent=1 if '\n "' in s else 2,ensure_ascii=False)+("\n" if s.endswith("\n") else ""))
+open("docs/progress/608.md","w").write("M6: the supplier opens a part on a page of its own, with breadcrumbs, one row per file and the Confirm button in the header (at the foot on phones), as in the mock-up (#608).\n")

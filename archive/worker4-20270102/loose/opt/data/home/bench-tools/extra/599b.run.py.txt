@@ -1,0 +1,4 @@
+import os,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("plm-engineer@example.com")
+from frappe.model.workflow import apply_workflow
+apply_workflow(frappe.get_doc("PLM ECO","ECO-2026-00002"),"Submit for Approval"); frappe.db.commit()

@@ -1,0 +1,33 @@
+from chatnext_plm.api import engineer
+from frappe.utils.file_manager import save_file
+frappe.set_user("plm-engineer@example.com")
+part = engineer.save_part({"part_number": "CK-1", "title": "Check-in part", "stock_uom": "Nos"})
+def mkdoc(title):
+    d = frappe.get_doc({"doctype": "PLM Document", "title": title, "doc_type": "Drawing"}); d.insert(); return d.name
+doc, other = mkdoc("Bracket drawing"), mkdoc("Other drawing")
+rev = frappe.get_doc("PLM Item Revision", part); rev.append("documents", {"document": doc, "usage": "Reference"}); rev.save(); frappe.db.commit()
+print("EXTRA part", part, "doc", doc, "other", other)
+def tryit(label, user, fn):
+    frappe.set_user(user); frappe.local.message_log = []
+    try: print("EXTRA", label, "OK", fn())
+    except Exception as e: frappe.db.rollback(); print("EXTRA", label, type(e).__name__, str(e)[:110])
+    else: frappe.db.commit()
+for k in ("supplier", "viewer", "planner", "quality", "doccontrol", "approver"):
+    u = "plm-%s@example.com" % k
+    tryit("get " + k, u, lambda: engineer.get_document(doc)["can_check_out"])
+    tryit("checkout " + k, u, lambda: engineer.check_out(doc))
+E = "plm-engineer@example.com"
+tryit("filter name", E, lambda: engineer.get_document({"title": ["like", "%"]}))
+tryit("filter checkout", E, lambda: engineer.check_out({"title": "Bracket drawing"}))
+tryit("checkin no checkout", E, lambda: engineer.check_in(doc, "/private/files/x.pdf"))
+tryit("manager holds", "plm-manager@example.com", lambda: engineer.check_out(other))
+tryit("eng checkout held", E, lambda: engineer.check_out(other))
+tryit("eng undo held", E, lambda: engineer.undo_check_out(other))
+frappe.set_user("Administrator")
+foreign = save_file("foreign.txt", b"secret of other doc", "PLM Document", other, is_private=1).file_url; frappe.db.commit()
+tryit("eng checkout", E, lambda: engineer.check_out(doc))
+tryit("checkin foreign file", E, lambda: engineer.check_in(doc, foreign))
+tryit("checkin external url", E, lambda: engineer.check_in(doc, "https://example.com/a.pdf"))
+tryit("checkin no file", E, lambda: engineer.check_in(doc, ""))
+tryit("eng undo", E, lambda: engineer.undo_check_out(doc))
+frappe.set_user("Administrator")

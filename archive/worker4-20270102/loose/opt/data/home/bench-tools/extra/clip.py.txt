@@ -1,0 +1,18 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra"); sys.path.insert(0,"/opt/data/home/bench-tools/wt764")
+from walklib import *
+import json,pathlib
+J="""()=>[...document.querySelectorAll('body *')].filter(e=>{const c=getComputedStyle(e),r=e.getBoundingClientRect();
+ return r.width&&r.height&&c.visibility!='hidden'&&c.overflowY!='visible'&&c.overflowY!='auto'&&[...e.childNodes].some(n=>n.nodeType==3&&n.data.trim())&&e.clientHeight<1.25*parseFloat(c.fontSize)}).map(e=>e.textContent.trim().slice(0,30)+' | '+e.className+' | '+e.clientHeight+'/'+getComputedStyle(e).fontSize)"""
+routes=sorted({json.loads(p.read_text())["route"] for p in pathlib.Path("/opt/data/home/bench-tools/wt764/studio/plm/studio_page").glob("*/*.json")})
+def f(b):
+    allf={}
+    for w,h in((1440,900),(390,844)):
+        for role in ("engineer","manager","approver","planner","quality","doccontrol","viewer","supplier","admin"):
+            s=W(b,role,w,h)
+            for r in [""]+[r for r in routes if ":" not in r]:
+                try: s.p.goto(B+"/plm"+r); s.p.wait_for_timeout(900)
+                except Exception as e: print("?",role,r,str(e)[:60]); continue
+                for x in s.p.evaluate(J): allf.setdefault(x,set()).add((w,r))
+            s.c.close()
+    print(len(allf),"clipped texts"); [print(k,"|",sorted(v)[:2],len(v)) for k,v in allf.items()]
+run(f)

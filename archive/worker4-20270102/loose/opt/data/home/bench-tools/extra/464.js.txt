@@ -1,0 +1,32 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+ for (const w of [1440,390]) { const p=await open('engineer',w,'engineer');
+  await p.getByRole('button',{name:'New part',exact:true}).click(); await p.waitForTimeout(5000); console.log('EXTRA',w,'url',p.url().slice(21),(await txt(p)).slice(0,600));
+  await p.screenshot({path:`/tmp/c464-new-${w}.png`,fullPage:true});
+  const create=p.getByRole('button',{name:'Create part',exact:true});
+  await create.click(); await p.waitForTimeout(3000); console.log('EXTRA',w,'empty',p.url().slice(21),(await txt(p)).slice(-200));
+  const inputs=p.locator('input:visible'); console.log('EXTRA inputs',await inputs.count(), await p.locator('textarea:visible').count());
+  await inputs.nth(0).fill('gate flange '+w); await inputs.nth(1).fill('GF-'+w); await p.locator('textarea:visible').first().fill('gate <b>desc</b>');
+  await p.waitForTimeout(1000); await create.click(); await p.waitForTimeout(7000); console.log('EXTRA',w,'created',p.url().slice(21),(await txt(p)).slice(0,400));
+  await p.goto('http://127.0.0.1:8016/plm/new-part',{waitUntil:'networkidle'}); await p.waitForTimeout(5000);
+  await inputs.nth(0).fill('gate dup'); await inputs.nth(1).fill('GF-'+w); await p.waitForTimeout(1000); await create.click(); await p.waitForTimeout(4000); console.log('EXTRA',w,'dup',p.url().slice(21),(await txt(p)).slice(-250));
+  await p.goto('http://127.0.0.1:8016/plm/engineer',{waitUntil:'networkidle'}); await p.waitForTimeout(5000);
+  await p.getByRole('button',{name:'Find a part',exact:true}).click(); await p.waitForTimeout(5000); console.log('EXTRA',w,'find',p.url().slice(21),(await txt(p)).slice(0,600));
+  await p.locator('input:visible').first().fill('GF-'+w); await p.waitForTimeout(4000); console.log('EXTRA',w,'search',(await txt(p)).split('drafts included.').pop().slice(0,300));
+  await p.screenshot({path:`/tmp/c464-parts-${w}.png`,fullPage:true});
+  await p.locator('input:visible').first().fill('zzzz'); await p.waitForTimeout(4000); console.log('EXTRA',w,'none',(await txt(p)).split('drafts included.').pop().slice(0,100));
+  await p.locator('input:visible').first().fill('GF-'+w); await p.waitForTimeout(4000); await p.getByRole('button',{name:'GF-'+w+' gate flange '+w}).first().click(); await p.waitForTimeout(5000); console.log('EXTRA',w,'opened',p.url().slice(21));
+  console.log('EXTRA',w,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),JSON.stringify(p.errs.filter(e=>!e.includes('socket.io')).slice(0,6)));
+ }
+ for (const k of ['viewer','supplier']) { const p=await open(k,390,'new-part'); console.log('EXTRA',k,p.url().slice(21),(await txt(p)).slice(0,300)); }
+ await b.close();
+})();

@@ -1,0 +1,25 @@
+import os,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from frappe.utils.file_manager import save_file
+from chatnext_plm.demo.model import bracket_glb
+from chatnext_plm.api import doccontrol, approver, supplier
+from frappe.model.workflow import apply_workflow
+eco="ECO-2026-00001"; frappe.set_user("plm-engineer@example.com")
+d=frappe.get_doc({"doctype":"PLM Document","title":"PN-0001-C model","doc_type":"Drawing","external_visible":0}).insert()
+f=save_file("pn-0001-c.glb",bracket_glb("PN-0001-C"),"PLM Document",d.name,is_private=1); d.check_out(); d.check_in(file_url=f.file_url,comment="new"); 
+r=frappe.get_doc("PLM Item Revision","PN-0001-C"); r.append("documents",{"document":d.name,"usage":"Reference"}); r.save(); frappe.db.commit()
+print("transitions",[t.action for t in frappe.model.workflow.get_transitions(frappe.get_doc("PLM ECO",eco))])
+apply_workflow(frappe.get_doc("PLM ECO",eco),"Submit for Approval"); frappe.db.commit()
+print("eco",frappe.db.get_value("PLM ECO",eco,"state"))
+frappe.set_user("plm-approver@example.com"); v=approver.get_eco_review(eco); print("review docs",v["documents"])
+print("empty eco docs (no CAD on new revision)", approver._models([{"item_revision_to":"PN-0006-C","item_revision_from":"PN-0006-B"}]))
+frappe.set_user("plm-doccontrol@example.com"); doccontrol.share("PN-0001-B","plm-supplier@example.com"); frappe.db.commit()
+def t(u,fn,*a):
+    frappe.set_user(u)
+    try: r=fn(*a); print(u.split("@")[0],fn.__name__,a,"OK",str(r)[:140])
+    except Exception as e: print(u.split("@")[0],fn.__name__,a,type(e).__name__,str(e)[:80]); frappe.db.rollback()
+s="plm-supplier@example.com"
+t(s,supplier.get_shared_parts)
+for x in ("PLMDOC-00004","PLMDOC-00005",d.name): t(s,supplier.get_preview,x)
+for u in ("viewer","engineer","approver"): t("plm-%s@example.com"%u,supplier.get_preview,"PLMDOC-00004")
+t(s,approver.get_eco_review,eco)

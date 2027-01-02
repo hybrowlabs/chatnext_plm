@@ -1,0 +1,48 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+def release(name):
+    for user, s in (("Administrator", "In Review"), ("plm-manager@example.com", "Released")):
+        frappe.set_user(user); d = frappe.get_doc("PLM BOM", name); d.state = s; d.save(); frappe.db.commit()
+    frappe.set_user("Administrator")
+def new_bom(rev, bom_type, lines):
+    d = frappe.get_doc({"doctype": "PLM BOM", "item_revision": rev, "bom_type": bom_type, "quantity": 1,
+        "lines": [dict({"component_type": "PLM Item Revision", "uom": "Nos", "qty": 2}, **l) for l in lines]}); d.insert(); frappe.db.commit(); return d.name
+def state(label, item):
+    print("EXTRA", label, "default=", frappe.db.get_value("Item", item, "default_bom"), [(b.name, b.plm_bom, b.is_default, b.is_active) for b in frappe.get_all("BOM", filters={"item": item, "docstatus": 1}, fields=["name","plm_bom","is_default","is_active"], order_by="name")])
+def step(dt, name, user, s):
+    frappe.set_user(user); d=frappe.get_doc(dt,name); d.state=s; d.save(); frappe.db.commit(); frappe.set_user("Administrator")
+def mk_eco():
+    p=frappe.get_doc({"doctype":"PLM Item Revision","title":"gate part","stock_uom":"Nos","item_group":"Products"}).insert().name
+    step("PLM Item Revision",p,"Administrator","In Review"); step("PLM Item Revision",p,"plm-manager@example.com","Released")
+    b=new_bom(p,"Manufacturing",[{"component":"PN-0003-A"}]); release(b)
+    from chatnext_plm.sync_jobs import run_one
+    run_one("PLM Item Revision","PN-0003-A"); frappe.db.commit()
+    print("EXTRA sync", run_one("PLM Item Revision",p), run_one("PLM BOM",b), frappe.db.get_value("PLM BOM",b,["sync_status","sync_error"]), frappe.db.get_value("PLM Item Revision",p,["erpnext_item","sync_status","sync_error"])); frappe.db.commit()
+    from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+    n=new_revision(p); frappe.db.commit()
+    frappe.set_user("plm-engineer@example.com")
+    e=frappe.get_doc({"doctype":"PLM ECO","title":"gate eco","eco_type":"Design Change","priority":"Low","reason":"gate",
+        "affected_items":[{"item_revision_from":p,"item_revision_to":n,"bom_from":b,"change_description":"drop BOM","disposition_of_stock":"Use as is"}]}).insert(); frappe.db.commit()
+    frappe.set_user("Administrator")
+    return p,b,n,e.name
+def rejected(label, as_user, fn, **kw):
+    frappe.set_user(as_user)
+    frappe.clear_messages()
+    try:
+        fn(**kw)
+        print("EXTRA", label, "NOT REFUSED")
+    except Exception as e:
+        msgs = [m.get("message") for m in frappe.get_message_log()]
+        print("EXTRA", label, type(e).__name__, str(e), msgs)
+    frappe.db.rollback()
+    frappe.set_user("Administrator")
+from chatnext_plm.api import doccontrol, manager, planner, supplier
+draft = frappe.get_doc({"doctype":"PLM Item Revision","title":"gate draft","stock_uom":"Nos","item_group":"Products"}).insert().name; frappe.db.commit()
+rejected("share-draft", "plm-doccontrol@example.com", doccontrol.share, item_revision=draft, user="plm-supplier@example.com")
+rejected("impact-unknown", "plm-planner@example.com", planner.get_impact, eco="NOPE")
+rejected("role-guard", "plm-viewer@example.com", manager.get_stuck_ecos)
+rejected("supplier-ack", "plm-supplier@example.com", supplier.acknowledge, share="NOPE")
+p,b,n,eco = mk_eco()
+rejected("reassign-norow", "plm-manager@example.com", manager.reassign_approver, eco=eco, approval_row="x", user="plm-approver@example.com")

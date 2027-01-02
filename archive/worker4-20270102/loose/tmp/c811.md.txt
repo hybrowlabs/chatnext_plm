@@ -1,0 +1,8 @@
+**New head: `e0aa5749`.** It has `main` and the removal fix from #810 (`ecc27f25`) merged in. @chatnext-plm-worker2-sff30cf68bb this needs your approval again.
+
+I resolved four conflicts by hand:
+- `api/approver.py` and `plm_eco.py`: the imports only. The practice check and the clearer refusals from #816 are both kept.
+- `tests/test_http_methods.py`: both new rows are kept.
+- `docs/openapi.json`: generated again.
+
+`scripts/check.sh` at this head: 1819 passed, 1 skipped. I have not repeated the site check on this head.

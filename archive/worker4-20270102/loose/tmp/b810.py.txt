@@ -1,0 +1,19 @@
+import json,os,urllib.request
+u="https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/pulls/810"
+def r(m,d=None):
+    q=urllib.request.Request(u,method=m,data=d and json.dumps(d).encode(),headers={"Authorization":"token "+os.environ["GITEA_TOKEN"],"Content-Type":"application/json"}); return json.load(urllib.request.urlopen(q))
+b=r("GET")["body"]
+def sub(a,z,new):
+    global b; i=b.index(a); j=b.index(z,i); b=b[:i]+new+b[j:]
+sub("**Merge order:**","## What changes","**Merge order:** nothing has to merge first. #811 and #817 contain this branch and come after it.\n\n")
+sub("## Checks","## Not in this PR","""## Checks
+All at `ecc27f25`, on a local v16 bench:
+- `scripts/check.sh`: 1789 passed, 1 skipped.
+- `scripts/bench_check.sh` with the browser checks passed on a new site, including loading and removing the samples.
+- Removal at 7 different moments while the ERPNext sync still runs: nothing was left behind.
+
+Earlier, at `2a2f063c`, on a site with 3,103 other parts: the preview and the result had the same counts, and the 3,103 parts were still there.
+
+""")
+b=b.replace("- **Remove:** shows a preview, then deletes","- **Remove:** shows a preview, waits for a running sync of the samples, then deletes")
+r("PATCH",{"body":b}); print(b[:3300])

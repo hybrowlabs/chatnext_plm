@@ -1,0 +1,4 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")(); frappe.db.commit()

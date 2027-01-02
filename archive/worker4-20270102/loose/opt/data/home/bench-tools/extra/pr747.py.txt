@@ -1,0 +1,38 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from upl import up; from post import call
+W="/opt/data/home/bench-tools/extra/shots/walk/"
+a=up(747,W+"engineer-newpart.png","new-part-1440.png"); b=up(747,W+"engineer-newpart390.png","new-part-390.png"); c=up(747,W+"engineer-01-Submit_without_group.png","submit-refused.png")
+body=f"""A part created without an item group could be released but never reached ERPNext: the sync failed with "Missing field(s): item_group", and a released part refused the missing group. This PR asks for the group before review and lets a manager repair parts that are already stuck.
+
+Closes #747
+
+## What changes
+- **Submit for Review and release** refuse a part without an item group and say what to do. The release check runs for a manual release and for a change order, before anything is changed.
+- **Released parts:** a PLM Manager can fill in an *empty* item group. A group that is already set stays locked.
+- **New part** labels the field "Item group (needed before review)" instead of "(optional)". A draft can still be saved without one.
+- **Desk forms, a second bug found on the way:** the form sends dates as text, so an untouched "Released On" counted as edited. Every desk save of a released part, and of a checked-out document, was refused. All three controllers now share one comparison, `changed_fields` in `logic/revision.py`. The BOM controller already compared this way, so BOMs behave as before.
+
+## Please look hardest at
+Who may edit a released part (`_guard` in `plm_item_revision.py`): managers only, and only the lifecycle phase and an empty item group.
+
+## Tested
+On a local Frappe 16 site with ERPNext, by clicking:
+- An engineer's submit without a group is refused; with a group it works.
+- A manager filled the group on a released part. Retry Sync then created the Item, and a retry on `/plm/sync` created the submitted, default ERPNext BOM.
+- The lifecycle phase of a released part and a checked-out document save in the desk.
+
+The 465 related tests pass. The full `scripts/check.sh` run on this commit is still going; I'll post the result here before merging.
+
+## Pictures
+The page keeps its layout; only the label changes. It uses the same `Select` field as before.
+
+| 1440 | 390 |
+|---|---|
+| {a} | {b} |
+
+Submit without a group:
+
+{c}
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)"""
+r=call("pulls",title="Ask for a part's item group before review and release (#747)",head="fix/747-item-group",base="main",body=body); print(r["number"],r["head"]["sha"])

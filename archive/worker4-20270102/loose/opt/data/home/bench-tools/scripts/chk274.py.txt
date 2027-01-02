@@ -1,0 +1,7 @@
+from frappe.model.workflow import apply_workflow
+from chatnext_plm.integration import triggers
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+a = frappe.get_doc({"doctype": "Email Account", "email_account_name": "syn", "email_id": "plm@example.com", "enable_outgoing": 1,
+    "default_outgoing": 1, "smtp_server": "127.0.0.1", "smtp_port": 2525, "no_smtp_authentication": 1}); a.set_new_name(); a.db_insert()
+triggers.queue_release_sync(items=frappe.get_all("PLM Item Revision", filters={"state": "Released"}, pluck="name"),
+    boms=frappe.get_all("PLM BOM", filters={"state": "Released"}, pluck="name")); frappe.db.commit()

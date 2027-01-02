@@ -1,0 +1,5 @@
+import json
+for n in json.load(open("/tmp/c210")):
+    print(n, frappe.db.get_value("Version", n, "data"))
+print("patchlog", frappe.get_all("Patch Log", filters={"patch": ["like", "chatnext_plm%"]}, pluck="patch"))
+print("any left", frappe.db.count("Version", {"ref_doctype": "PLM ECO", "data": ["like", "%secret%"]}))

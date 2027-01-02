@@ -1,0 +1,33 @@
+import sys
+import frappe
+from frappe.model.workflow import apply_workflow, get_transitions
+frappe.init(site=sys.argv[1]); frappe.connect()
+from chatnext_plm.api import samples, engineer, first_change as fc
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+from chatnext_plm.integration import triggers
+def user(mail, *roles):
+    return frappe.get_doc({"doctype": "User", "email": mail, "first_name": mail.split("@")[0], "send_welcome_email": 0,
+                           "roles": [{"role": r} for r in roles]}).insert().name
+samples.load_sample_data(); frappe.set_user("Administrator")
+eng, man = user("eng796@example.com", "PLM Engineer"), user("man796@example.com", "PLM Manager")
+frappe.get_doc({"doctype": "PLM ECO Type", "type_name": "Design Change", "approver_roles": [{"role": "PLM Manager"}]}).insert()
+frappe.db.commit()
+R = "PLM Item Revision"
+triggers.run_release_batch(items=frappe.get_all(R, filters={"is_sample": 1, "state": "Released"}, pluck="name"),
+    boms=frappe.get_all("PLM BOM", filters={"is_sample": 1, "state": "Released"}, pluck="name")); frappe.db.commit()
+frappe.set_user(eng); rev = new_revision(frappe.get_all(R, filters={"part_number": "SAMPLE-0002"}, pluck="name")[0]); rev = rev if isinstance(rev, str) else rev["name"]
+eco = engineer.create_change(rev, "First", "Design Change", "why", submit=1); eco = eco if isinstance(eco, str) else eco["name"]; frappe.db.commit()
+frappe.set_user(man)
+for _ in range(4):
+    d = frappe.get_doc("PLM ECO", eco); acts = [t["action"] for t in get_transitions(d)]; print(d.state, acts)
+    go = next((a for a in acts if a in ("Start Approval", "Approve", "Release")), None)
+    if not go: break
+    apply_workflow(d, go)
+frappe.db.commit(); frappe.set_user("Administrator")
+triggers.run_release_batch(items=[rev], boms=[]); frappe.set_user("Administrator"); frappe.db.commit()
+print("Item revision", frappe.db.get_value("Item", "SAMPLE-0002", "plm_revision_label"))
+p = samples.preview_removal(); print("preview removed", p["removed"]); r = samples.remove_sample_data(); frappe.db.commit()
+print("removed", r["removed"])
+for k in r["kept"]: print("  kept", k["doctype"], k["name"], "-", k["reason"])
+print("left", frappe.get_all(R, fields=["name", "state", "is_sample"]), frappe.get_all("PLM ECO", pluck="name"), frappe.get_all("Item", pluck="name"))
+g = fc.get_guide(); print("guide after", g["loaded"], g.get("finished"))

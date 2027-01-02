@@ -1,0 +1,10 @@
+from live import *
+PAGES={"quality":["/plm/parts","/plm/changes","/plm/documents","/plm/decided","/plm/schedule"],"approver":["/plm/changes","/plm/schedule","/plm/documents"],"admin":["/plm/sync-log","/plm/sync","/plm/changes","/plm/documents","/plm/stuck","/plm/parts"]}
+def main(b):
+    for w,h in ((1440,900),(390,844)):
+        for role,ps in PAGES.items():
+            s=L(b,role,w,h)
+            for r in ps:
+                s.go(r); s.shot("pg-"+r[5:]); t=s.text(); i=t.find("Collapse")
+                print("==",role,w,r,"->",s.p.url[len(B):],"ov",s.wide(),s.errs(), ("\n   "+t[i+8:i+350].replace("\n"," / ")) if w==1440 else "")
+run(main)

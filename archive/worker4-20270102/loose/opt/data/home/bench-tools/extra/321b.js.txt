@@ -1,0 +1,11 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await (await b.newContext({viewport:{width:1300,height:850}})).newPage();
+ await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-engineer@example.com`,pwd}});
+ await p.goto('http://127.0.0.1:8016/plm/part/PN-0001-B',{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(8000);
+ console.log(p.url(),(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ').slice(0,600));
+ console.log(await p.evaluate(()=>[...document.querySelectorAll('button,[role=tab],[role=radio]')].map(e=>(e.getAttribute('role')||e.tagName)+':'+e.innerText.trim()).join(' | ')));
+ await p.screenshot({path:'/tmp/c321b.png'}); await b.close();
+})();

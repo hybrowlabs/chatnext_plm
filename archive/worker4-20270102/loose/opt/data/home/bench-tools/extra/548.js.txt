@@ -1,0 +1,16 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+require('fs').mkdirSync('extra/out/548',{recursive:true});
+for(const k of ['doccontrol','quality']) for(const w of [1440,390]){ const p=await open(k,w,'documents'); await show(p,k+w);
+ const hits=await p.evaluate(()=>{const r=[...document.querySelectorAll('button,a')].filter(e=>e.offsetParent&&e.innerText.trim()).map(e=>[e.innerText.trim().slice(0,25),e.getBoundingClientRect(),e]);const o=[];for(let i=0;i<r.length;i++)for(let j=i+1;j<r.length;j++){const a=r[i][1],c=r[j][1];if(r[i][2].contains(r[j][2])||r[j][2].contains(r[i][2]))continue;if(getComputedStyle(r[i][2]).position==='fixed')continue;if(Math.min(a.right,c.right)-Math.max(a.left,c.left)>1&&Math.min(a.bottom,c.bottom)-Math.max(a.top,c.top)>1)o.push(r[i][0]+' x '+r[j][0])}return o.concat(r.filter(x=>x[1].right>innerWidth+1).map(x=>'off right: '+x[0]))});
+ console.log('EXTRA overlaps',k,w,JSON.stringify(hits)); await p.screenshot({path:`extra/out/548/${w}-${k}.png`}); await p.context().close(); }
+await b.close(); })();

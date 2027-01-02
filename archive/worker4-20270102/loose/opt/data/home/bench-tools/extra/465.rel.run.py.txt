@@ -1,0 +1,23 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+def release(name):
+    for user, s in (("Administrator", "In Review"), ("plm-manager@example.com", "Released")):
+        frappe.set_user(user); d = frappe.get_doc("PLM BOM", name); d.state = s; d.save(); frappe.db.commit()
+    frappe.set_user("Administrator")
+def new_bom(rev, bom_type, lines):
+    d = frappe.get_doc({"doctype": "PLM BOM", "item_revision": rev, "bom_type": bom_type, "quantity": 1,
+        "lines": [dict({"component_type": "PLM Item Revision", "uom": "Nos", "qty": 2}, **l) for l in lines]}); d.insert(); frappe.db.commit(); return d.name
+def state(label, item):
+    print("EXTRA", label, "default=", frappe.db.get_value("Item", item, "default_bom"), [(b.name, b.plm_bom, b.is_default, b.is_active) for b in frappe.get_all("BOM", filters={"item": item, "docstatus": 1}, fields=["name","plm_bom","is_default","is_active"], order_by="name")])
+for n in ("GB-1-A","GC-1-A","GA-1-A"):
+    for u,s in (("Administrator","In Review"),("plm-manager@example.com","Released")):
+        frappe.set_user(u); d=frappe.get_doc("PLM Item Revision",n); d.state=s; d.save(); frappe.db.commit()
+frappe.set_user("Administrator")
+release(frappe.db.get_value("PLM BOM",{"item_revision":"GA-1-A"}))
+from chatnext_plm.api import engineer
+frappe.set_user("plm-engineer@example.com")
+g=engineer.get_bom("GA-1-A")
+try: engineer.save_bom("GA-1-A",g["lines"][:1],modified=g["modified"]); print("EXTRA released SAVED")
+except Exception as e: print("EXTRA released",g["state"],type(e).__name__,str(e)[:150])

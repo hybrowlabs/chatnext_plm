@@ -1,0 +1,21 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+F="/opt/data/home/bench-tools/extra/shots/walk/ok.pdf"
+def main(b):
+    e=W(b,"engineer"); p=e.p; m=W(b,"manager"); d=W(b,"doccontrol")
+    e.go("/plm/new-part"); p.get_by_label("Title").first.fill("Guide loop plate"); e.btn("Create part").click(); p.wait_for_timeout(4000); part=p.url.split("/")[-1]; print("PART",part)
+    e.go("/plm/bom/"+part); e.btn("Add component").click(); p.locator("input[type=number]").first.fill("3"); p.get_by_placeholder("Search parts to add").fill("S649 part before"); p.wait_for_timeout(2500); e.btn("Add").click(); p.wait_for_timeout(2500)
+    e.go("/plm/add-document/"+part); p.get_by_label("Title").first.fill("Guide loop drawing"); e.btn("Add and upload a file").click(); p.wait_for_timeout(4000); doc=p.url.split("/")[-1]
+    e.step("Check out",lambda:e.btn("Check out").click(),3000); e.see()
+    e.step("choose file",lambda:p.locator("input[type=file]").first.set_input_files(F)); 
+    e.step("say what changed",lambda:p.get_by_label("What changed").or_(p.locator("textarea")).first.fill("First version"))
+    e.step("Upload file and check in",lambda:e.btn("Upload file and check in").click(),5000); e.see()
+    d.go("/plm/doccontrol"); d.step("click under To release",lambda:d.p.get_by_text("Guide loop drawing").first.click(),3000); d.see()
+    d.step("Open file",lambda:d.btn("Open file").click()); d.go("/plm/document-release/"+doc)
+    d.step("Release",lambda:d.btn("Release").click()); d.see(900); print("dialogs",d.p.get_by_role("dialog").count(),d.p.get_by_role("alertdialog").count())
+    d.step("confirm",lambda:d.p.get_by_role("dialog").get_by_role("button",name="Release").last.click(),3000); d.see()
+    e.go("/plm/part/"+part); e.step("Submit for Review",lambda:e.btn("Submit for Review").click(),4000)
+    m.go("/plm/manager"); m.see(); m.step("open part from Today",lambda:m.p.get_by_text("Guide loop plate").first.click(),3000)
+    m.step("Release part",lambda:m.btn("Release").click(),3000); m.see()
+    print("PART",part,"DOC",doc)
+run(main)

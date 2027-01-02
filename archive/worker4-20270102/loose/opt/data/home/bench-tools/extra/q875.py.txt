@@ -1,0 +1,34 @@
+import sys,frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); g=frappe.get_all; R="PLM Item Revision"
+from chatnext_plm import bench_check; from chatnext_plm.demo import synthetic
+from chatnext_plm.api import approver
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import compare_revisions
+first=len(sys.argv)<3
+if first: bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit()
+new,old=[(r.name,r.previous_revision) for r in g(R,filters={"previous_revision":["is","set"],"state":"Draft"},fields=["name","previous_revision"],order_by="name")][0]
+def cmp(l):
+    try: print(" ",l,[tuple(c.values()) for c in compare_revisions(old,new)["fields"]])
+    except Exception as e: print(" ",l,"FAIL",type(e).__name__,str(e)[:200])
+print("pair",old,new)
+if first:
+    open("/tmp/q875.new","w").write(new); cmp("untouched")
+    frappe.db.set_value(R,old,{"material_spec":"Steel <b>S235</b>","mass_kg":1.5,"class_attributes":'{"Thread": "M4", "Coated": 1}'})
+    d=frappe.get_doc(R,new); d.update({"material_spec":"Aluminium 6061","finish":"Anodised","mass_kg":0,"metadata_json":'{"tags": ["a"]}'}); d.save()
+    frappe.db.set_value(R,new,"class_attributes",'{"Thread": "M5", "Coated": 0}'); frappe.db.commit()
+    for u,r in (("ap@example.com","PLM Approver"),("qm@example.com","PLM Quality Manager")):
+        frappe.get_doc({"doctype":"User","email":u,"first_name":r,"send_welcome_email":0,"roles":[{"role":r}]}).insert()
+    e=frappe.get_doc({"doctype":"PLM ECO","title":"Material change","eco_type":g("PLM ECO Type",pluck="name")[0],"reason":"x","affected_items":[{"item_revision_from":old,"item_revision_to":new,"change_description":"Lighter"}]})
+    e.insert(ignore_mandatory=True)
+    frappe.db.delete("PLM ECO Approval",{"parent":e.name})
+    for i,r in enumerate(("PLM Approver","PLM Quality Manager")):
+        frappe.get_doc({"doctype":"PLM ECO Approval","parent":e.name,"parenttype":"PLM ECO","parentfield":"approvals","idx":i+1,"approver_role":r,"decision":"Pending","stage":1}).db_insert()
+    frappe.db.set_value("PLM ECO",e.name,{"state":"In Approval","submitted_on":frappe.utils.now()}); frappe.db.commit()
+cmp("changed")
+for u in ("ap@example.com","qm@example.com"):
+    frappe.set_user(u)
+    for st in ("Draft","In Review"):
+        frappe.db.set_value(R,new,"state",st)
+        try: print(u,st,[(q["name"],q["changes"]) for q in approver.get_queue() if q["title"]=="Material change"])
+        except Exception as x: print(u,"FAIL",type(x).__name__,str(x)[:300])
+    frappe.set_user("Administrator")
+frappe.db.rollback()

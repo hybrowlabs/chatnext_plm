@@ -1,0 +1,13 @@
+"""stamps.py head...: pages changed since main whose stamp is not newer than on main."""
+import json,subprocess,sys
+def git(*a): return subprocess.run(["git",*a],capture_output=True,text=True).stdout
+for h in sys.argv[1:]:
+    base=git("merge-base",h,"refs/remotes/origin/main").strip(); bad=[]; n=0
+    for p in git("diff","--name-only",base,h,"--","studio/*.json").split():
+        a,b=git("show",base+":"+p),git("show",h+":"+p)
+        if not a or not b: continue
+        a,b=json.loads(a),json.loads(b)
+        if dict(a,modified=0)!=dict(b,modified=0):
+            n+=1
+            if b["modified"]<=a["modified"]: bad.append(p)
+    print(h[:12],n,"changed; stale:",bad)

@@ -1,0 +1,6 @@
+import requests
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip(); B = "http://127.0.0.1:8016"
+for who in ("manager", "doccontrol", "admin", "engineer", "viewer", "supplier"):
+    s = requests.Session(); s.post(B + "/api/method/login", data={"usr": f"plm-{who}@example.com", "pwd": pw})
+    r = s.get(B + "/api/method/frappe.desk.query_report.run", params={"report_name": "PLM Outdated Supplier Shares"})
+    print(who, r.status_code, r.json().get("message", {}).get("result") if r.ok else "")

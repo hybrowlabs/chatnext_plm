@@ -1,0 +1,7 @@
+import frappe, sys
+def run():
+    frappe.set_user("plm-manager@example.com")
+    d=frappe.get_doc("PLM Item Revision","PN-00091-B"); b=d.as_dict(); d.item_group="Products"
+    try: d.save(); print("saved")
+    except Exception as e: print(type(e),e)
+    frappe.db.rollback()

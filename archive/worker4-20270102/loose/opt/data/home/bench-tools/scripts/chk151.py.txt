@@ -1,0 +1,8 @@
+import json, requests
+B = "http://127.0.0.1:8016"
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+s = requests.Session(); s.trust_env = False
+s.post(B + "/api/method/login", data={"usr": "plm-engineer@example.com", "pwd": pw}).raise_for_status()
+for c in ("PN-0001-B", "PN-0002-A"):
+    r = s.get(B + "/api/method/frappe.desk.query_report.run", params={"report_name": "PLM Where Used", "filters": json.dumps({"component": c, "multi_level": 1, "released_only": 1})})
+    print(c, r.status_code, str((r.json().get("message") or {}).get("result"))[:300])

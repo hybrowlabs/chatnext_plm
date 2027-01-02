@@ -1,0 +1,27 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+def release(name):
+    for user, s in (("Administrator", "In Review"), ("plm-manager@example.com", "Released")):
+        frappe.set_user(user); d = frappe.get_doc("PLM BOM", name); d.state = s; d.save(); frappe.db.commit()
+    frappe.set_user("Administrator")
+def new_bom(rev, bom_type, lines):
+    d = frappe.get_doc({"doctype": "PLM BOM", "item_revision": rev, "bom_type": bom_type, "quantity": 1,
+        "lines": [dict({"component_type": "PLM Item Revision", "uom": "Nos", "qty": 2}, **l) for l in lines]}); d.insert(); frappe.db.commit(); return d.name
+def state(label, item):
+    print("EXTRA", label, "default=", frappe.db.get_value("Item", item, "default_bom"), [(b.name, b.plm_bom, b.is_default, b.is_active) for b in frappe.get_all("BOM", filters={"item": item, "docstatus": 1}, fields=["name","plm_bom","is_default","is_active"], order_by="name")])
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read()); exec(open('/opt/data/home/bench-tools/extra/ecolib.py').read())
+p,b,n,e=mk_eco(); step("PLM ECO",e,"plm-engineer@example.com","In Approval")
+from chatnext_plm.api.manager import reassign_approver
+row=frappe.get_all("PLM ECO Approval",filters={"parent":e,"decision":"Pending"},fields=["name","approver_role"])[0]
+users=[u for u in frappe.get_all("Has Role",filters={"role":row.approver_role,"parenttype":"User"},pluck="parent") if u.startswith("plm-")]
+print("EXTRA role",row.approver_role,users)
+def t(label,u):
+    frappe.set_user("plm-manager@example.com")
+    try: reassign_approver(e,row.name,u); print("EXTRA",label,u,"accepted")
+    except Exception as x: print("EXTRA",label,u,"refused",str(x)[:120])
+    frappe.db.rollback(); frappe.set_user("Administrator")
+t("enabled",users[0]); frappe.db.set_value("User",users[0],"enabled",0); frappe.db.commit(); t("disabled",users[0])
+frappe.db.set_value("User",users[0],"enabled",1)
+frappe.db.set_value("PLM ECO Approval",row.name,"approver_role","PLM Engineer"); frappe.db.commit(); row.approver_role="PLM Engineer"; frappe.get_doc("User","plm-doccontrol@example.com").add_roles("PLM Engineer"); frappe.db.commit(); t("no decider role","plm-doccontrol@example.com")

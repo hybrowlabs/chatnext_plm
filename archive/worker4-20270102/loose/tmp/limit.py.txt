@@ -1,0 +1,3 @@
+import frappe
+frappe.init("v16.local", sites_path="."); frappe.connect(); frappe.set_user("Administrator")
+d=frappe.get_doc("System Settings"); d.max_file_size=100; d.language=d.language or "en"; d.time_zone=d.time_zone or "Asia/Kolkata"; d.save(); frappe.db.commit(); print("limit", d.max_file_size)

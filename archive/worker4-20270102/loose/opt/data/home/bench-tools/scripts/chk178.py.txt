@@ -1,0 +1,5 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+for w in frappe.get_all("Workflow", filters={"document_type":["like","PLM%"]}, fields=["name","document_type","is_active"]):
+    d=frappe.get_doc("Workflow",w.name); print(w, [(t.state,t.action,t.next_state,t.allowed) for t in d.transitions if "Approver" in t.allowed or "Draft"==t.next_state])

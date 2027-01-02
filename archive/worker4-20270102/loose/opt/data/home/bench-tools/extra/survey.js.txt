@@ -1,0 +1,18 @@
+const tag=process.argv[2], d=JSON.parse(fs.readFileSync('/tmp/w4_478.json'));
+ const dir=`/opt/data/home/bench-tools/extra/shots/${tag}`; fs.mkdirSync(dir,{recursive:true});
+ const pages={engineer:['engineer','parts','part/'+d.rel,'changes','document/'+d.lock,'bom/'+d.rel],
+  manager:['manager','stuck','schedule','sync','request/'+d.a], doccontrol:['doccontrol','checkouts','share','document-release/'+d.doc],
+  planner:['planner','impact/'+d.eco,'work-orders'], approver:['approver','review/'+d.eco], quality:['quality'], viewer:['viewer'], supplier:['supplier'], admin:['admin','sync-log']};
+ for(const [k,paths] of Object.entries(pages)) for(const w of [1440,390]) for(const path of paths){
+  const p=await open(k,w,path); const t=await txt(p); const sw=await p.evaluate(()=>document.documentElement.scrollWidth);
+  const n=`${k}-${path.split('/')[0]}-${w}`; await p.screenshot({path:`${dir}/${n}.png`});
+  const bad=(t.match(/undefined|\[object Object\]|NaN|\{\{|Could not load[^.]*/g)||[]).slice(0,3);
+  console.log('EXTRA',n,'len',t.length,'scroll',sw,bad.length?JSON.stringify(bad):'',p.errs.length?JSON.stringify(p.errs.slice(0,3)):'');
+  if(k==='engineer'&&path==='engineer'){
+   if(w===1440){ const c=p.getByRole('button',{name:/Collapse/}); if(await c.count()){ await c.first().click(); await p.waitForTimeout(1500); await p.screenshot({path:`${dir}/${n}-collapsed.png`}); console.log('EXTRA collapsed ok'); } else console.log('EXTRA no collapse button');
+     const l=p.getByText('Parts',{exact:true}).first(); await p.goto(p.url(),{waitUntil:'networkidle'}); await p.waitForTimeout(3000); const q=p.getByRole('button',{name:'Parts'}).or(p.getByRole('link',{name:'Parts'})); if(await q.count()){ await q.first().click(); await p.waitForTimeout(4000); console.log('EXTRA nav Parts ->',p.url().slice(21)); } else console.log('EXTRA no Parts nav control'); }
+   else { const q=p.getByRole('button',{name:'Parts'}); if(await q.count()){ await q.last().click(); await p.waitForTimeout(4000); console.log('EXTRA tab Parts ->',p.url().slice(21)); } else console.log('EXTRA no phone Parts tab'); }
+  }
+  await p.context().close();
+ }
+ await b.close(); })();

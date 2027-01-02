@@ -1,0 +1,3 @@
+# waitci.sh sha...: ends when one of them is no longer pending
+cd /opt/data/home/bench-tools; . ./env.sh
+while :; do for s in "$@"; do st=$(curl -s -m 30 -H "Authorization: token $GITEA_TOKEN" "https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/commits/$s/status" | python3 -c 'import sys,json;print(json.load(sys.stdin)["state"])' 2>/dev/null); case "$st" in success|failure|error) echo "$s $st"; f=1;; esac; done; [ "$f" ] && exit; sleep 30; done

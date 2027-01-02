@@ -1,0 +1,1 @@
+for p in $(ls /proc | grep -E '^[0-9]+$'); do d=$(readlink /proc/$p/cwd 2>/dev/null); [ "$d" = /opt/data/home/wt/cad-revise ] && [ $p != $$ ] && { tr '\0' ' ' </proc/$p/cmdline | cut -c1-90; echo " <- $p"; kill $p; }; done

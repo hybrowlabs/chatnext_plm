@@ -1,0 +1,5 @@
+cd /opt/data/home/bench-tools; . ./env.sh; A=$PWD/bench16/apps/chatnext_plm
+while pgrep -f "^sh extra/chain3.sh" >/dev/null; do sleep 5; done
+bench16/env/bin/python -W ignore extra/648.py before > extra/648.before 2>&1
+git -C $A fetch -q $PWD/wt572 refs/tmp/fix648 && git -C $A -c user.name=w4 -c user.email=w4@example.com merge -q -m trial FETCH_HEAD && git -C $A log --oneline -2
+bench16/env/bin/python -W ignore extra/648.py after > extra/648.after 2>&1; echo done4

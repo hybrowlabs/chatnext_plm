@@ -1,0 +1,43 @@
+"""Pictures for the Design Lead on one site."""
+import os,sys,re,traceback
+sys.path.insert(0,"/tmp/hour/scripts")
+import first_hour_check as h
+from playwright.sync_api import sync_playwright
+B=sys.argv[1]; S="/opt/data/home/bench-tools/extra/shots/dl/"
+SIZES=(("desktop",1440,900),("phone",390,844))
+def text(g): return re.sub(r"\s*\n\s*"," | ",g.inner_text("body"))
+def shots(g,name,wait=2500):
+    for n,w,ht in SIZES:
+        g.set_viewport_size(dict(width=w,height=ht)); g.wait_for_timeout(wait); g.screenshot(path=S+name+"-"+n+".png")
+        print("shot",name,n,"scroll",g.evaluate("document.documentElement.scrollWidth>innerWidth"))
+    g.set_viewport_size(dict(width=1440,height=900))
+def part(name,fn):
+    try: fn(); print("DONE",name)
+    except Exception: traceback.print_exc(limit=3); g.screenshot(path=S+"FAILED-"+name+".png"); print("FAILED",name,g.url,text(g)[:600])
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.environ["CHROMIUM"],args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+    a=h.Walk(b,B,"Administrator",os.environ["ADMIN_PASSWORD"]); g=a.page; g.set_default_timeout(40000)
+    def setup():
+        a.open("/plm/setup?step=profile"); h.choose_setup(a); g.wait_for_timeout(3000)
+        a.open("/plm/setup?step=data"); a.click("Load samples"); a.confirm("Load samples","samples.load_sample_data"); g.wait_for_timeout(3000)
+    def people():
+        a.open("/plm/setup?step=people"); g.wait_for_timeout(5000); shots(g,"825-people")
+        print("button:",[x for x in ("Create users and continue","Invite and continue") if x in text(g)],"warning before:","Add a PLM Engineer" in text(g))
+        a.fill("Name","Asha Example"); a.fill("Email","asha@example.com"); a.choose("What they do","PLM Engineer"); a.click("Add a person"); a.sees("asha@example.com")
+        print("warning after:","Add a PLM Engineer" in text(g)); shots(g,"817-people-added")
+    def viewer():
+        a.open("/plm/parts"); g.wait_for_timeout(3000)
+        rev=g.request.get(B+"/api/resource/PLM Document?filters=[[\"name\",\"like\",\"SAMPLE-CAD-%\"]]&limit_page_length=1").json()["data"][0]["name"].replace("SAMPLE-CAD-","SAMPLE-")
+        a.open("/plm/part/"+rev); g.locator("canvas").first.wait_for(); g.wait_for_timeout(5000); print("part",rev,"missing:","Component Missing" in text(g)); shots(g,"812-part",3000)
+    def tip():
+        a.open("/plm/first-change"); g.wait_for_timeout(5000); print("step1:",text(g)[-900:]); shots(g,"811-first-step")
+        a.click("Open the part"); g.wait_for_timeout(4000); a.click("New revision","new_revision"); g.wait_for_timeout(4000)
+        a.open("/plm/first-change"); g.wait_for_timeout(5000); print("step2:",text(g)[-900:]); shots(g,"811-later-step")
+    def removal():
+        a.open("/desk/plm-settings"); g.wait_for_timeout(8000)
+        btn=g.get_by_role("button",name=re.compile("Sample Data")).locator("visible=true").first; btn.click(); g.wait_for_timeout(800); g.screenshot(path=S+"810-menu.png")
+        g.get_by_text("Remove",exact=False).locator("visible=true").first.click()
+        g.get_by_text("Remove sample data?").locator("visible=true").first.wait_for(); shots(g,"810-dialog",1500)
+        print("dialog:",re.sub(r"\s*\n\s*"," | ",g.locator(".modal.show").last.inner_text()))
+    for n,f in (("setup",setup),("people",people),("viewer",viewer),("tip",tip),("removal",removal)): part(n,f)
+    b.close()

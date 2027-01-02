@@ -1,0 +1,18 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+open_parts = frappe.get_all("PLM Item Revision", filters={"state":["in",["Draft","In Review"]]}, pluck="part_number")
+rev = frappe.get_all("PLM Item Revision", filters={"state":"Released","part_number":["not in",open_parts or [""]]}, pluck="name", order_by="name")[0]
+def doc(t): return frappe.get_doc({"doctype":"PLM Document","title":t,"doc_type":"Drawing"}).insert().name
+a, b, c = doc("kept"), doc("removed one"), doc("added one")
+r = frappe.get_doc("PLM Item Revision", rev)
+r.documents = []
+for n in (a,b): r.append("documents", {"document": n})
+r.db_update_all()
+nr = new_revision(rev)
+d = frappe.get_doc("PLM Item Revision", nr)
+d.documents = [x for x in d.documents if x.document != b]
+d.append("documents", {"document": c}); d.save()
+frappe.db.commit(); print("NR", nr, "removed", b, "added", c)

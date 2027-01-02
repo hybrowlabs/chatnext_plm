@@ -1,0 +1,5 @@
+cd /opt/data/home/bench-tools; . ./env.sh; export PATH=$PWD/node24/node_modules/.bin:$PATH; A=$PWD/bench16/apps/chatnext_plm
+while pgrep -f "^sh extra/chain6.sh" >/dev/null; do sleep 3; done
+. extra/serve.fn; TIP=$(git -C $A rev-parse HEAD)
+git -C $A checkout -q --detach 115f47ca; serve; python3 extra/649c.py main > extra/649c.main 2>&1
+git -C $A checkout -q --detach $TIP; serve; python3 extra/649c.py fix > extra/649c.fix 2>&1; echo done7

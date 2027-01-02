@@ -1,0 +1,12 @@
+from live import *
+R={"quality":["Search","Notifications","To review","Decided","Parts","BOMs","Changes","Documents"],"approver":["Search","Notifications","To review","Decided","Parts","BOMs","Changes","Documents"],"admin":["Search","Notifications","Admin","Parts","BOMs","Changes","Documents"]}
+def main(b):
+    for role,names in R.items():
+        s=L(b,role); s.go("/plm")
+        for n in names:
+            try:
+                s.p.get_by_text(re.compile("^"+n+"$")).locator("visible=true").first.click(); s.p.wait_for_timeout(3000)
+            except Exception as e: print("FAIL",role,n,str(e)[:100]); continue
+            t=s.text(); i=t.find("Collapse"); s.shot("nav-"+n.replace(" ","_"))
+            print("==",role,n,s.p.url[len(B):],"ov",s.wide(),s.errs(),"\n   ",t[i+8:i+420].replace("\n"," / "))
+run(main)

@@ -1,0 +1,18 @@
+src=open("/opt/data/home/bench-tools/extra/rep755.py").read()
+head,_=src.split('    print("== 756")'); tail='''
+    def show(b):
+        e=frappe.db.get_value("PLM BOM",b,"erpnext_bom")
+        print("  ",frappe.db.get_value("PLM BOM",b,["sync_status","sync_error"]),[(i.qty,i.uom,i.conversion_factor,i.stock_qty,i.stock_uom) for i in frappe.get_doc("BOM",e).items] if e else None)
+    print("count of ERPNext BOMs after refusal",frappe.db.count("BOM",{"item":p[:-2]}))
+    it=frappe.get_doc("Item",ic); it.append("uoms",{"uom":"Box","conversion_factor":12}); it.save(); print("retry with Box=12",S.run_one("PLM BOM",b)); show(b)
+    print("again",S.run_one("PLM BOM",b),frappe.db.count("BOM",{"item":p[:-2]}))
+    p2=part("R758 gen"); b2=E.save_bom(p2,[line(c,2,"Dozen" if frappe.db.exists("UOM","Dozen") else "Pair")]); rel(p2); bomstate(b2,("engineer","In Review"),("manager","Released")); u("A")
+    from chatnext_plm.integration.service import unit_conversion as U
+    print("general",[(x.from_uom,x.to_uom,x.value) for x in frappe.get_all("UOM Conversion Factor",{"to_uom":"Nos"},["from_uom","to_uom","value"])],U("Kg",ic),U("Box",ic),U("Nos",ic),U("Box","NO-SUCH"))
+    from erpnext.stock.get_item_details import get_conversion_factor as G
+    for m in ("Kg","Box","Nos","Pair","Dozen","Gram"): print("  compare",m,U(m,ic),G(ic,m))
+    kg=frappe.get_doc(dict(doctype="Item",item_code="R758-KG",item_group="Products",stock_uom="Kg")).insert(); print("  Gram->Kg",U("Gram","R758-KG"),G("R758-KG","Gram"))
+    ns=frappe.get_doc(dict(doctype="Item",item_code="R758-NS",item_group="Products",stock_uom="Nos",is_stock_item=0)).insert(); print("  non-stock",U("Box","R758-NS"),G("R758-NS","Box"))
+    S.run_one("PLM Item Revision",p2); print("Dozen/Pair",S.run_one("PLM BOM",b2)); show(b2)
+'''
+exec(compile(head+tail+src[src.index("except Exception"):],"rep758","exec"))

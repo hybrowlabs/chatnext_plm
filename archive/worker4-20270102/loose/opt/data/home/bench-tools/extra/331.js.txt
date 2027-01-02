@@ -1,0 +1,21 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const docs=fs.readFileSync('/opt/data/home/bench-tools/extra/331.seed.log','utf8').split('\n').filter(l=>l.startsWith('EXTRA seeded')).map(l=>l.split(' ').slice(2,4));
+ for (const k of ['viewer','engineer']) {
+  const p=await (await b.newContext({viewport:{width:1300,height:1000}})).newPage();
+  p.on('pageerror',e=>console.log('EXTRA pageerror',String(e).slice(0,200)));
+  p.on('response',r=>{if(r.status()>=400)console.log('EXTRA HTTP',r.status(),r.url().slice(0,160))});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  for (const [name,fname] of docs.slice(0,k==='viewer'?5:1)) {
+   await p.goto('http://127.0.0.1:8016/desk/plm-document/'+name,{waitUntil:'load',timeout:90000});
+   const ok=await p.getByRole('button',{name:'View CAD'}).click({timeout:30000}).then(()=>true,()=>false);
+   await p.waitForTimeout(7000);
+   const t=await p.evaluate(()=>{const d=document.querySelector('.modal.show');return d?[d.querySelectorAll('canvas').length,d.innerText.replace(/\s+/g,' ').slice(0,100)]:null});
+   await p.screenshot({path:`/tmp/c331-${k}-${name}.png`});
+   console.log('EXTRA ui',k,name,ok,JSON.stringify(t));
+  }
+ }
+ await b.close();
+})();

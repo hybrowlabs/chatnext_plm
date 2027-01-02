@@ -1,0 +1,6 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+old = frappe.get_all("PLM Item Revision", filters={"state":"Obsolete"}, fields=["name","part_number"], order_by="name")
+print("obsolete", old[:3])
+frappe.get_doc({"doctype":"PLM Supplier Share","user":"plm-supplier@example.com","item_revision":old[-1].name}).insert(); frappe.db.commit()

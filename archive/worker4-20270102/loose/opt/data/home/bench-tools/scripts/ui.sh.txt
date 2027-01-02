@@ -1,0 +1,3 @@
+# usage: ui.sh PR -- gate with extra/PR.py, then extra/PR.js against the served site
+BT=/opt/data/home/bench-tools; sh $BT/scripts/one.sh $1
+. $BT/env.sh; export PATH=/usr/bin:$PATH; export FONTCONFIG_FILE=$BT/browser/fonts.conf; export CHROME=$(cd $BT/browser; timeout 60 node exe.js | cut -d" " -f1); REV=$REV node $BT/extra/$1.js

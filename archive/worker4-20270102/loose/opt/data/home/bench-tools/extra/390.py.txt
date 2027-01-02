@@ -1,0 +1,17 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read()); exec(open('/opt/data/home/bench-tools/extra/ecolib.py').read())
+p,b,n,e=mk_eco()
+frappe.get_doc({"doctype":"PLM ECO Type","type_name":"Gate staged","requires_impact_analysis":1,"approver_roles":[{"role":"PLM Approver","stage":1},{"role":"PLM Quality Manager","stage":2}]}).insert(); frappe.db.commit()
+d=frappe.get_doc("PLM ECO",e); d.eco_type="Gate staged"; d.change_class="Major"; d.effectivity_mode="Serial"; d.serial_from="SN-1"; d.save(); frappe.db.commit()
+try: d.effective_from="2027-01-01"; d.save()
+except Exception as x: print("EXTRA wrong range refused", str(x)[:80])
+frappe.db.rollback()
+step("PLM ECO",e,"plm-engineer@example.com","In Approval")
+rows=lambda: [(r.approver_role,r.stage,r.decision) for r in frappe.get_all("PLM ECO Approval",filters={"parent":e},fields=["approver_role","stage","decision"],order_by="idx")]
+print("EXTRA submitted", rows(), "impact_json", len(frappe.db.get_value("PLM ECO",e,"impact_json") or ""))
+from frappe.model.workflow import apply_workflow
+def act(u,a="Approve"):
+    frappe.set_user(u)
+    try: apply_workflow(frappe.get_doc("PLM ECO",e),a); frappe.db.commit(); print("EXTRA",u,a,"ok")
+    except Exception as x: frappe.db.rollback(); print("EXTRA",u,a,"refused",str(x)[:100])
+    frappe.set_user("Administrator"); print("EXTRA now", frappe.db.get_value("PLM ECO",e,"state"), rows())
+act("plm-quality@example.com"); act("plm-approver@example.com"); act("plm-quality@example.com")

@@ -1,0 +1,123 @@
+import re,pathlib
+def ed(f,*prs):
+    p=pathlib.Path("chatnext_plm")/f; s=p.read_text()
+    for a,b in prs:
+        assert s.count(a)==1,(f,a,s.count(a)); s=s.replace(a,b)
+    p.write_text(s)
+ed("api/guard.py",('''def whole_number(value):''','''def plain_text(value):
+    """What a caller typed, empty if left out. A request can send a list where text is expected."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        import frappe
+
+        frappe.throw(frappe._("Expected text"))
+    return value
+
+
+def whole_number(value):'''),
+('is expected, and a write would follow it."""','is expected, and Frappe would follow it."""'))
+ed("api/approver.py",('''    require_roles(*ROLES)
+    doc = frappe.get_doc("PLM ECO", eco)
+    doc.check_permission("read")
+    items =''','''    require_roles(*ROLES)
+    require_names(eco)
+    doc = frappe.get_doc("PLM ECO", eco)
+    doc.check_permission("read")
+    items ='''))
+ed("api/cad.py",("import require_roles\n","import require_names, require_roles\n"),
+('''def _version(document, version):
+''','''def _version(document, version):
+    require_names(document)
+'''))
+ed("api/doccontrol.py",('''    if not item_revision:
+        return None
+    require_names''','''    if item_revision in (None, ""):
+        return None
+    require_names'''))
+ed("api/planner.py",('''    require_roles(*ROLES)
+    found = frappe.get_list(
+        "PLM ECO", filters={"name": eco,''','''    require_roles(*ROLES)
+    require_names(eco)
+    found = frappe.get_list(
+        "PLM ECO", filters={"name": eco,'''))
+ed("api/viewer.py",("import require_roles, with","import plain_text, require_roles, with"),
+('''    like =''','''    text = plain_text(text)
+    like ='''))
+ed("api/supplier.py",('(txt or "").lower()','plain_text(txt).lower()'),
+("import now, require_names, require_roles, session_user, whole_number","import (\n    now, plain_text, require_names, require_roles, session_user, whole_number)"))
+ed("api/engineer.py",('''    like = ["like", "%" + (text or "") + "%"]
+    return {"part''','''    like = ["like", "%" + plain_text(text) + "%"]
+    return {"part'''),
+('''    if not item_revision:
+        return {"rows": [], "note": ""}''','''    if item_revision in (None, ""):
+        return {"rows": [], "note": ""}'''),
+('''    values = json_object(values)
+    if name:
+        require_names(name)
+''','''    values = json_object(values)
+    if name not in (None, ""):
+        require_names(name)
+'''),
+('''    """What can go on a BOM line: live part revisions, then ERPNext Items if readable."""
+    require_roles(*ROLES)
+''','''    """What can go on a BOM line: live part revisions, then ERPNext Items if readable."""
+    require_roles(*ROLES)
+    text = plain_text(text)
+    if item_revision not in (None, ""):
+        require_names(item_revision)
+'''),
+('''        like = ["like", "%" + (text or "") + "%"]
+        items''','''        like = ["like", "%" + text + "%"]
+        items'''),
+("document.title, document.doc_type = title, doc_type","document.title, document.doc_type = plain_text(title), plain_text(doc_type)"),
+('"usage": usage})','"usage": plain_text(usage)})'))
+ed("api/manager.py",('''    doc = frappe.get_doc("PLM ECR", name)
+    doc.check_permission("read")
+    own''','''    require_names(name)
+    doc = frappe.get_doc("PLM ECR", name)
+    doc.check_permission("read")
+    own'''),
+('''    doc = frappe.get_doc("PLM ECO", eco)
+    doc.check_permission("read")
+    rows, plan''','''    require_names(eco)
+    doc = frappe.get_doc("PLM ECO", eco)
+    doc.check_permission("read")
+    rows, plan'''),
+('''    doc = frappe.get_doc("PLM ECO", eco)
+    doc.check_permission("read")
+    row =''','''    require_names(eco, approval_row)
+    doc = frappe.get_doc("PLM ECO", eco)
+    doc.check_permission("read")
+    row ='''),
+('''    filters = {"eco": eco} if eco else {"sync_status": "Failed"}
+''','''    filters = {"sync_status": "Failed"}
+    if eco not in (None, ""):
+        require_names(eco)
+        filters = {"eco": eco}
+'''))
+ed("chatnext_plm/doctype/plm_bom/plm_bom.py",('''(permission checked)."""
+''','''(permission checked)."""
+	require_names(name)
+'''))
+ed("chatnext_plm/doctype/plm_item_revision/plm_item_revision.py",('''    rows = frappe.get_list(
+        "PLM Item Revision", filters={"part_number": part_number},''','''    require_names(part_number)
+    rows = frappe.get_list(
+        "PLM Item Revision", filters={"part_number": part_number},'''),
+('''    a = frappe.get_doc("PLM Item Revision", old)''','''    require_names(old, new)
+    a = frappe.get_doc("PLM Item Revision", old)'''))
+ed("chatnext_plm/report/plm_bom_compare/plm_bom_compare.py",("from chatnext_plm.chatnext_plm import bom_data","from chatnext_plm.api.guard import require_names\nfrom chatnext_plm.chatnext_plm import bom_data"),
+('''def compare(bom_a, bom_b):
+''','''def compare(bom_a, bom_b):
+	require_names(bom_a, bom_b)
+'''))
+ed("extensions.py",('''from frappe import _
+
+''','''from frappe import _
+
+from chatnext_plm.api.guard import require_names
+
+'''),('''        frappe.throw(_("Not a PLM record"))
+''','''        frappe.throw(_("Not a PLM record"))
+    require_names(name)
+'''))

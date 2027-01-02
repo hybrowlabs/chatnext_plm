@@ -1,0 +1,5 @@
+rows=frappe.get_all("PLM BOM",filters={"state":"Released"},fields=["name","bom_type","plant","sync_status"])
+print("EXTRA after upgrade", [(r.name,r.bom_type,r.plant,r.sync_status) for r in rows])
+from chatnext_plm.sync_jobs import daily_drift_check, run_one
+daily_drift_check(); frappe.db.commit(); print("EXTRA flagged", frappe.get_all("PLM BOM",filters={"sync_status":"Failed"},pluck="name"))
+r=rows[0]; print("EXTRA resync", r.name, run_one("PLM BOM",r.name), frappe.db.count("BOM",{"plm_bom":r.name,"docstatus":1}))

@@ -1,0 +1,11 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+pw=open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+from frappe.utils.password import update_password
+for key in ():
+    u=frappe.get_doc({"doctype":"User","email":"plm-%s@example.com"%key,"first_name":key,"send_welcome_email":0,"roles":[{"role":"PLM Approver"}]}).insert()
+    update_password(u.name,pw)
+
+
+d=frappe.get_doc("PLM ECO","ECO-2026-00001"); print(d.owner,d.requested_by,[(r.approver_role,r.user,r.decision) for r in d.approvals])

@@ -1,0 +1,17 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+n = frappe.get_all("PLM ECO", pluck="name", order_by="name")[0]
+src = frappe.get_doc("PLM ECO", n)
+print("rows", [(r.item_revision_from, r.item_revision_to) for r in src.affected_items])
+def tryit(label, **row):
+    try:
+        d = frappe.get_doc({"doctype":"PLM ECO","title":"synthetic "+label,"eco_type":src.eco_type,"reason":"x","affected_items":[row]}).insert(); print(label,"ACCEPTED",d.name); frappe.db.commit()
+    except Exception as e: print(label,"refused:",str(e)[:140]); frappe.db.rollback()
+rel = frappe.get_all("PLM Item Revision", filters={"state":"Released"}, pluck="name", order_by="name")[0]
+dr = frappe.get_all("PLM Item Revision", filters={"state":"Draft"}, pluck="name", order_by="name")[0]
+other = rel
+ct = src.affected_items[0].get("change_type")
+tryit("released-as-target", item_revision_to=rel, change_type=ct)
+tryit("draft-as-source", item_revision_from=frappe.db.get_value("PLM Item Revision",{"name":["like","PN-0006-%"],"state":"Draft"}), item_revision_to=frappe.db.get_value("PLM Item Revision",{"name":["like","PN-0006-%"],"state":"Draft"}), change_type=ct)
+tryit("new-draft-target", item_revision_to=dr, change_type=ct)

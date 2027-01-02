@@ -1,0 +1,40 @@
+"""Local site only; nothing is committed."""
+import frappe
+frappe.init(site="gate.local", sites_path="."); frappe.connect()
+real=frappe.db.commit; frappe.db.commit=lambda *a,**k:None; frappe.enqueue=lambda *a,**k:None
+from chatnext_plm.api import engineer as E
+from chatnext_plm.chatnext_plm.doctype.plm_eco import plm_eco as ECO
+from chatnext_plm import sync_jobs as S
+def u(r): frappe.set_user("Administrator" if r=="A" else "plm-%s@example.com"%r)
+def part(t):
+    u("engineer"); return E.save_part({"title":t,"item_group":"Products","stock_uom":"Nos"})
+def rel(p):
+    u("engineer"); E.apply_part_action(p,"Submit for Review"); u("manager"); E.apply_part_action(p,"Release")
+def bomstate(b,*states):
+    for r,s in states: u(r); d=frappe.get_doc("PLM BOM",b); d.state=s; d.save()
+def line(c,q,uom): return {"component":c,"qty":q,"uom":uom,"component_type":"Part"} if 0 else {"component":c,"qty":q,"uom":uom}
+try:
+    print("== 755; frappe",frappe.__version__,"erpnext",__import__("erpnext").__version__)
+    c=part("R755 comp"); rel(c); u("A"); print("sync comp",S.run_one("PLM Item Revision",c))
+    ic=c[:-2]; print("conversions Box->Nos",frappe.get_all("UOM Conversion Factor",{"from_uom":"Box","to_uom":"Nos"}),[(x.uom,x.conversion_factor) for x in frappe.get_doc("Item",ic).uoms])
+    p=part("R755 parent"); b=E.save_bom(p,[line(c,2,"Box")]); rel(p); bomstate(b,("engineer","In Review"),("manager","Released"))
+    u("A"); print("sync",S.run_one("PLM Item Revision",p),S.run_one("PLM BOM",b),frappe.db.get_value("PLM BOM",b,["sync_status","sync_error","erpnext_bom"]))
+    e=frappe.db.get_value("PLM BOM",b,"erpnext_bom")
+    if e: print("ERPNext lines",[(i.item_code,i.qty,i.uom,i.conversion_factor,i.stock_qty,i.stock_uom) for i in frappe.get_doc("BOM",e).items])
+    print("== 756")
+    q=part("R756"); b1=E.save_bom(q,[line(c,2,"Nos")]); rel(q); bomstate(b1,("engineer","In Review"),("manager","Released"))
+    u("A"); print("sync A",S.run_one("PLM Item Revision",q),S.run_one("PLM BOM",b1))
+    u("engineer"); from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+    q2=new_revision(q); q2=getattr(q2,"name",q2); q2=q2["name"] if isinstance(q2,dict) else q2; print("rev",q2)
+    et=frappe.get_all("PLM ECO Type",{"name":["like","S649%"]},pluck="name")[0]
+    eco=E.create_change(q2,"R756 change",et,"why",submit=1); print([(r.bom_from,r.bom_to) for r in frappe.get_doc("PLM ECO",eco).affected_items])
+    b2=E.save_bom(q2,[line(c,3,"Nos")]); bomstate(b2,("engineer","In Review"),("manager","Released")); print("new BOM Released before its revision",frappe.db.get_value("PLM BOM",b2,"state"),frappe.db.get_value("PLM Item Revision",q2,"state"))
+    u("approver"); ECO.decide(eco,"Approved"); u("manager"); ECO.release(eco)
+    print("revisions",[frappe.db.get_value("PLM Item Revision",x,"state") for x in (q,q2)],"boms old/new",[frappe.db.get_value("PLM BOM",x,"state") for x in (b1,b2)])
+    u("A")
+    for d,n in (("PLM Item Revision",q2),("PLM BOM",b2),("PLM Item Revision",q)): print("sync",n,S.run_one(d,n))
+    print("ERPNext",frappe.get_all("BOM",{"item":q[:-2]},["name","is_active","is_default","docstatus"]))
+    print("old BOM synced again",S.run_one("PLM BOM",b1),frappe.get_all("BOM",{"item":q[:-2]},["name","is_active","is_default"]))
+    from chatnext_plm.api import engineer; print("lines",[(x.parent,x.qty) for x in frappe.get_all("BOM Item",[["parent","like","BOM-"+q[:-2]+"%"]],["parent","qty"])])
+except Exception: import traceback; traceback.print_exc()
+finally: frappe.db.rollback(); frappe.destroy()

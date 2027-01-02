@@ -1,0 +1,6 @@
+import sys; sys.path.insert(0,'/tmp'); from res import hunks
+hunks('chatnext_plm/cad/api/connector.py',lambda o,t:o.rstrip('\n')+'\n\n\n'+t)
+def f(o,t):
+    if 'boms' not in o: raise SystemExit('unexpected')
+    return ''.join(o.splitlines(1)[:2])+t.replace('approvals.__name__: approvals})','approvals.__name__: approvals, boms.__name__: boms})')
+hunks('tests/cad/site.py',f)

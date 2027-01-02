@@ -1,0 +1,20 @@
+import sys,time; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/661/"
+def main(b):
+    for w,h,q1,q2 in ((1440,900,"BULK-02777","Bulk part 2888"),(390,844,"BULK-02778","Bulk part 2889")):
+        e=W(b,"doccontrol",w,h); p=e.p; e.r="d%d"%w
+        e.go("/plm/share")
+        trig=p.get_by_text("Search by part number or title").locator("visible=true").first
+        def opts(): return p.get_by_role("option").locator("visible=true").all_inner_texts()
+        e.step("open picker",lambda:trig.click(),1500); o=opts(); print(len(o),o[:2])
+        box=lambda:p.locator("input:visible").last
+        e.step("type number",lambda:box().type(q1,delay=40),2000); print(opts())
+        e.step("pick it",lambda:p.get_by_role("option").locator("visible=true").first.click(),2000); e.see(500)
+        e.step("open again",lambda:p.get_by_text(q1+" rev A").locator("visible=true").first.click(),1500); o=opts(); print(len(o),o[:2])
+        e.step("other title",lambda:box().fill(q2),2000); print(opts())
+        e.step("no match",lambda:box().fill("zz%_nothing"),2000); print(opts(), "No released part matches" in e.text())
+        e.step("title again",lambda:box().fill(q2),2000)
+        e.step("pick other",lambda:p.get_by_role("option").locator("visible=true").last.click(),2000); e.see(500)
+        print("overflow",p.evaluate("document.documentElement.scrollWidth-innerWidth"))
+run(main)

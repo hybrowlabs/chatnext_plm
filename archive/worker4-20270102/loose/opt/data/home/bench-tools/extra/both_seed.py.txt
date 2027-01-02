@@ -1,0 +1,12 @@
+import sys, os, json, frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import bench_check
+from frappe.utils.password import update_password
+bench_check.setup_site(); frappe.db.commit()
+users={}
+for k,role in [("eng%d"%i,"PLM Engineer") for i in range(6)]+[("app%d"%i,"PLM Approver") for i in range(3)]+[("man%d"%i,"PLM Manager") for i in range(3)]+[("doc%d"%i,"PLM Document Controller") for i in range(3)]+[("sup","PLM Supplier")]:
+    u=k+"@example.com"; x=frappe.get_doc({"doctype":"User","email":u,"first_name":k,"send_welcome_email":0,"user_type":"Website User" if k=="sup" else "System User"}); x.flags.no_welcome_mail=True; x.insert(); x.add_roles(role); update_password(u,os.environ["USER_PASSWORD"]); users[k]=u
+frappe.get_doc({"doctype":"PLM ECO Type","type_name":"Both","approver_roles":[{"role":"PLM Approver"}]}).insert()
+types=["Both"]
+g=frappe.get_all("Item Group",filters={"is_group":0},pluck="name")[0]
+frappe.db.commit(); json.dump(dict(site=sys.argv[1],users=users,types=types,group=g),open(sys.argv[2],"w")); print(users.keys(),types,g)

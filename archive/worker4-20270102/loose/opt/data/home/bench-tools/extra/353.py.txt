@@ -1,0 +1,7 @@
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")(); frappe.db.commit()
+from chatnext_plm.sync_jobs import retry_due_syncs
+revs=frappe.get_all("PLM Item Revision", filters={"state":"Released"}, pluck="name")[:2]
+frappe.db.set_value("PLM Item Revision", revs[0], {"sync_status":"Failed","sync_attempts":99,"last_sync_attempt":"2000-01-01"})
+frappe.db.set_value("PLM Item Revision", revs[1], {"sync_status":"Failed","sync_attempts":1,"last_sync_attempt":"2000-01-01"}); frappe.db.commit()
+retry_due_syncs(); frappe.db.commit()
+for r in revs: print("EXTRA", r, frappe.db.get_value("PLM Item Revision", r, ["sync_status","sync_attempts","erpnext_item","sync_error"]))

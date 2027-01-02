@@ -1,0 +1,5 @@
+r="PN-00001-B"
+print("EXTRA", r, frappe.db.get_value("PLM Item Revision", r, ["state","sync_status","sync_error","sync_attempts"]))
+m=frappe.get_meta("PLM Sync Log"); cols=[f.fieldname for f in m.fields]; print("EXTRA cols",cols)
+for l in frappe.get_all("PLM Sync Log", fields=cols+["creation"], order_by="creation"):
+    if r in str(l): print("EXTRA log", dict(l))

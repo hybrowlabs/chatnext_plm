@@ -1,0 +1,8 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+rev = open("/tmp/c218").read().split()[1]
+r = frappe.db.get_value("PLM Item Revision", rev, ["state", "sync_status", "sync_error", "erpnext_item"], as_dict=True)
+print(r)
+print(frappe.get_all("File", filters={"attached_to_doctype": "Item", "attached_to_name": r.erpnext_item or "-"}, fields=["name", "file_url", "attached_to_field"]))
+open("/tmp/c218item", "w").write(r.erpnext_item or "")

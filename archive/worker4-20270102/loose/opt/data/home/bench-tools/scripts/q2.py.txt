@@ -1,0 +1,13 @@
+print("RESULT item uom", frappe.db.get_value("Item", "PN-0001", "stock_uom"))
+d = frappe.get_doc("PLM Item Revision", "PN-0001-C"); old = d.uom if hasattr(d, "uom") else None
+f = [x.fieldname for x in d.meta.fields if "uom" in x.fieldname][0]; print("RESULT field", f, d.get(f), d.state)
+new = "Kg" if d.get(f) != "Kg" else "Meter"
+frappe.set_user("plm-engineer@example.com")
+try:
+    d.set(f, new); d.save(); print("RESULT saved", new)
+except Exception as e:
+    frappe.db.rollback(); print("RESULT refused:", e)
+try:
+    d = frappe.get_doc("PLM Item Revision", "PN-0001-C"); d.title = "synthetic retitle"; d.save(); print("RESULT other edit ok")
+except Exception as e:
+    print("RESULT other edit failed:", e)

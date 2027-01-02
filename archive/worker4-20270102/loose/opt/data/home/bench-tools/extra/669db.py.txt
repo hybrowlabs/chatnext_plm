@@ -1,0 +1,7 @@
+import frappe, os
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init("gate.local"); frappe.connect()
+from chatnext_plm.api import approver
+n=frappe.get_all("PLM ECO",fields=["name","state","owner"])
+c=approver._changes_by_eco([x.name for x in n])
+for x in n: print(x.name,x.state,x.owner,repr(c.get(x.name)))

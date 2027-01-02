@@ -1,0 +1,55 @@
+import sys,json,os,frappe,traceback
+site,step=sys.argv[1:3]; frappe.init(site=site); frappe.connect(); frappe.set_user("Administrator"); g=frappe.get_all
+def t(label,f):
+    try: r=f(); frappe.db.commit(); print("OK  ",label,"->",str(r)[:900])
+    except Exception as e: frappe.db.rollback(); print("FAIL",label,type(e).__name__,str(e)[:400] or traceback.format_exc()[-300:])
+def left():
+    for dt,f in (("DocType",{"name":["like","PLM %"]}),("Role",{"name":["like","PLM %"]}),("Workflow",{"name":["like","PLM %"]}),("Custom Field",{"fieldname":["like","plm%"]}),("Property Setter",{"module":"Chatnext PLM"}),("Report",{"name":["like","PLM %"]}),("Number Card",{"document_type":["like","PLM %"]}),("Dashboard Chart",{"document_type":["like","PLM %"]}),("Workspace",{"name":["like","%PLM%"]}),("Workspace Sidebar",{"name":["like","%PLM%"]}),("Desktop Icon",{"label":["like","%PLM%"]}),("Dashboard",{"name":["like","%PLM%"]}),("Notification",{"document_type":["like","PLM %"]}),("ToDo",{"reference_type":["like","PLM %"]}),("ToDo",{"reference_type":["like","PLM %"],"status":"Open"}),("File",{"attached_to_doctype":["like","PLM %"]}),("Scheduled Job Type",{"method":["like","chatnext%"]}),("Studio App",{}),("Studio Page",{}),("Module Def",{"app_name":"chatnext_plm"}),("Notification Log",{"document_type":["like","PLM %"]}),("Workflow Action",{"reference_doctype":["like","PLM %"]}),("DocShare",{"share_doctype":["like","PLM %"]}),("Version",{"ref_doctype":["like","PLM %"]}),("Comment",{"reference_doctype":["like","PLM %"]}),("User",{"default_workspace":["like","%PLM%"]}),("Patch Log",{"patch":["like","chatnext%"]})):
+        if frappe.db.table_exists(dt):
+            n=frappe.db.count(dt,f); 
+            if n: print("   left",dt,"(open)" if "status" in f else "",n)
+    print("   Items",frappe.db.count("Item"),"BOMs",frappe.db.count("BOM"),"home",[ (u,__import__("frappe.website.utils",fromlist=["x"]).get_home_page()) for u in ["Administrator"]])
+R="PLM Item Revision"
+if step=="merge":
+    a,b="sup-a@example.com","sup-b@example.com"
+    show=lambda: [tuple(x.values()) for x in g("PLM Supplier Share",fields=["name","user","item_revision"],order_by="user")]
+    print(show()); t("merge sup-a into sup-b",lambda: frappe.rename_doc("User",a,b,merge=True)); print(show()); print("sup-a exists",frappe.db.exists("User",a))
+    from chatnext_plm.integration import service
+    for n in g(R,filters={"state":"Released"},pluck="name"): t("sync "+n,lambda: service.sync_item_revision(n)["action"])
+    for n in g("PLM BOM",filters={"state":"Released"},pluck="name"): t("sync "+n,lambda: str(service.sync_bom(n))[:150])
+    t("save every Item",lambda: [frappe.get_doc("Item",i).save().name for i in g("Item",pluck="name")])
+    t("rename engineer",lambda: frappe.rename_doc("User","sup-dc@example.com","dc2@example.com"))
+    r=g(R,filters={"state":"Released"},pluck="name")[0]
+    t("rename a released revision",lambda: frappe.rename_doc(R,r,"XX-1")); t("rename an ECO",lambda: frappe.rename_doc("PLM ECO",g("PLM ECO",pluck="name")[0],"E-1")); t("rename a document",lambda: frappe.rename_doc("PLM Document",g("PLM Document",pluck="name")[0],"D-1"))
+    t("delete user with shares",lambda: frappe.delete_doc("User",b))
+if step=="state":
+    left()
+if step=="re":
+    left(); print([tuple(x.values()) for x in g("Item",fields=["name","plm_item_revision","plm_lifecycle_state"],limit=5)])
+    for i in g("Item",pluck="name")[:4]:
+        t("save Item "+i,lambda: frappe.get_doc("Item",i).save().name)
+        t("edit Item "+i,lambda: frappe.get_doc("Item",i).update({"item_name":"Changed "+i}).save().item_name)
+    for i in g("BOM",filters={"docstatus":1},pluck="name")[:2]: t("save BOM "+i,lambda: frappe.get_doc("BOM",i).save().name); t("cancel BOM "+i,lambda: frappe.get_doc("BOM",i).cancel())
+    t("delete an Item",lambda: frappe.delete_doc("Item",g("Item",pluck="name")[-1]))
+    from chatnext_plm.integration.adopt import adopt_existing
+    t("adopt",lambda: str(adopt_existing(dry_run=0))[:900])
+    print(frappe.db.count(R),"parts",frappe.db.count("PLM BOM"),"BOMs",[tuple(x.values()) for x in g("Item",fields=["name","plm_item_revision","plm_lifecycle_state"],limit=5)])
+    n=g(R,pluck="name")[0]; print("old history on",n,frappe.db.count("Version",{"docname":n}),frappe.db.count("Comment",{"reference_name":n}),frappe.db.count("File",{"attached_to_name":n}))
+    left()
+if step=="erpnext":
+    left(); it=g("Item",pluck="name")
+    t("save every Item",lambda: [frappe.get_doc("Item",i).save().name for i in it])
+    t("new Item",lambda: frappe.get_doc({"doctype":"Item","item_code":"AFTER-"+frappe.generate_hash(length=5),"item_group":"All Item Groups","stock_uom":"Nos"}).insert().name)
+    b=g("BOM",filters={"docstatus":1},pluck="name"); print("submitted BOMs",b)
+    if b: t("cancel BOM",lambda: frappe.get_doc("BOM",b[0]).cancel()); t("set default BOM",lambda: [setattr(d:=frappe.get_doc("BOM",b[-1]),"is_default",1),d.save()][1].is_default)
+    t("upload a file",lambda: frappe.get_doc({"doctype":"File","file_name":"a.txt","content":"x"}).insert().name)
+    for u in g("User",filters={"enabled":1,"name":["not in",["Guest"]]},pluck="name"):
+        def f():
+            frappe.set_user(u); from frappe import boot
+            frappe.local.session.data=frappe._dict(); frappe.local.request=None
+            return len(boot.get_bootinfo())
+        t("desk boot as "+u,f); frappe.set_user("Administrator")
+    for x in g("ToDo",filters={"reference_type":["like","PLM %"]},pluck="name")[:1]: t("close a ToDo",lambda: [setattr(d:=frappe.get_doc("ToDo",x),"status","Closed"),d.save()][1].name)
+    for x in g("File",filters={"attached_to_doctype":["like","PLM %"]},pluck="name")[:1]: t("delete a leftover file",lambda: frappe.delete_doc("File",x))
+    t("rename a user",lambda: frappe.rename_doc("User","sup-p0@example.com","p9@example.com"))
+    t("global search",lambda: __import__("frappe.utils.global_search",fromlist=["x"]).search("SAMPLE"))

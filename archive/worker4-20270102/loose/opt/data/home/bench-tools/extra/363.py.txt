@@ -1,0 +1,7 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read())
+from chatnext_plm.chatnext_plm.report.plm_bom_compare.plm_bom_compare import compare
+L=lambda r2: [{"component":"PN-0003-A","reference_designator":"R1","find_number":"10"},{"component":"PN-0003-A","reference_designator":r2,"find_number":"10","scrap_percent":0}]
+a=new_bom("PN-0001-A","Engineering",L("R2"))
+b=new_bom("PN-0002-A","Engineering",L("R9"))
+print("EXTRA second line refdes", compare(a,b))
+print("EXTRA self", compare(a,a))

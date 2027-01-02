@@ -1,0 +1,41 @@
+import json,sys
+from playwright.sync_api import sync_playwright
+CH="/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell"
+X="/opt/data/home/bench-tools/extra/"; B="http://%s:8017"%sys.argv[1]; pw=open(X+"solo.pw").read().strip(); S=X+"shots/813-"
+def run(what):
+  with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=CH,args=["--no-sandbox","--host-resolver-rules=MAP *.localhost 127.0.0.1"])
+    def who(u):
+        c=b.new_context(viewport=dict(width=1440,height=900)); g=c.new_page(); g.set_default_timeout(20000); g.on("pageerror",lambda e:print("ERR",u,str(e)[:200]))
+        r=c.request.post("http://127.0.0.1:8017/api/method/login",form=dict(usr="w4-%s@example.com"%u,pwd=pw)); assert r.ok,r.text()[:200]
+        c.add_cookies([dict(k,domain=sys.argv[1]) for k in c.cookies()]); return g
+    def shot(g,n):
+        g.wait_for_timeout(1200); g.screenshot(path=S+n+".png"); g.set_viewport_size(dict(width=390,height=844)); g.wait_for_timeout(1200); g.screenshot(path=S+n+"-phone.png"); g.set_viewport_size(dict(width=1440,height=900)); g.wait_for_timeout(500)
+    def btn(g,t,**k): return g.get_by_role("button",name=t,**k).locator("visible=true")
+    def go(g,u): g.goto(B+u); g.wait_for_timeout(5000)
+    try:
+        if what=="setup":
+            g=who("sys"); go(g,"/plm"); print("sys /plm ->",g.url); shot(g,"admin-home")
+            btn(g,"Continue setup").first.click(); g.wait_for_timeout(5000); print(g.url); shot(g,"setup-site")
+            btn(g,"Next: choose a setup").first.click(); g.wait_for_timeout(1500); btn(g,"Choose",exact=True).nth(1).click()
+            f=g.locator("input:visible").first; f.fill("AB{x}.##"); g.wait_for_timeout(2500); print("bad series:",[t for t in g.inner_text("body").split("\n") if "eries" in t]); f.fill("ACME-.#####"); g.wait_for_timeout(2500); print([t for t in g.inner_text("body").split("\n") if "next part" in t.lower()]); shot(g,"setup-profile")
+            btn(g,"Save and continue").first.click(); g.wait_for_timeout(4000); shot(g,"setup-finish"); print(g.inner_text("body")[-400:])
+            g.reload(); g.wait_for_timeout(5000); print("reload stays at finish:",btn(g,"Finish setup").count()==1)
+            btn(g,"Finish setup").first.click(); g.wait_for_timeout(5000); print(g.url,"banner gone:",btn(g,"Continue setup").count()==0)
+            m=who("mgr"); go(m,"/plm/setup"); print("mgr:",m.inner_text("body")[-300:]); shot(m,"setup-refused")
+        else:
+            D=json.load(open(X+"813.json"))
+            g=who("plan"); go(g,"/plm/impact/"+D["eco"]); print("selects",g.get_by_role("combobox").count(),"save disabled",btn(g,"Save decision").first.is_disabled()); shot(g,"impact")
+            for i in (0,1):
+                g.get_by_role("combobox").locator("visible=true").nth(i).click(); g.wait_for_timeout(500); o=g.get_by_role("option").all(); print([x.inner_text() for x in o]); o[i+1 if len(o)>i+1 else -1].click(); g.wait_for_timeout(500)
+            btn(g,"Save decision").first.click(); g.wait_for_timeout(3500); shot(g,"impact-saved")
+            m=who("eng"); go(m,"/plm/part/"+D["part"]); shot(m,"part"); m.set_viewport_size(dict(width=390,height=844)); m.wait_for_timeout(800); print("phone next step:",m.get_by_text("Next step",exact=True).locator("visible=true").count(),"BOM at",m.get_by_text("BOM",exact=True).locator("visible=true").first.bounding_box(),"next at",m.get_by_text("Next step",exact=True).locator("visible=true").first.bounding_box())
+            d=who("doc"); go(d,"/plm/checkouts"); shot(d,"checkouts"); btn(d,"Release lock").first.click(); d.wait_for_timeout(1200); d.screenshot(path=S+"unlock.png"); print("dialog:",[x.inner_text() for x in d.get_by_role("dialog").all()]); print("still locked:",btn(d,"Release lock").count())
+            d.screenshot(path=S+"sidebar.png",clip=dict(x=0,y=0,width=220,height=600))
+            for u,k in (("/plm/doc-home","dc"),): pass
+            for k,u in (("mgr","/plm/release/"+D["eco"]),("mgr","/plm/parts"),("doc","/plm"),("mgr","/plm")):
+                h=who(k); go(h,u); shot(h,k+u.replace("/","-")[:14])
+            y=who("sys"); go(y,"/plm/sync-log"); shot(y,"sync-log")
+    except Exception as e: print("STOP",what,str(e)[:500]); [pg.screenshot(path=S+"stop%d.png"%i) for i,c in enumerate(b.contexts) for pg in c.pages]
+    b.close()
+run(sys.argv[2])

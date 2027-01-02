@@ -1,0 +1,5 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+for r in frappe.get_all("PLM Document Download Log", fields=["document","version","user","file_size"], order_by="creation"):
+    print("EXTRA log", r.document, r.version, r.user, r.file_size)

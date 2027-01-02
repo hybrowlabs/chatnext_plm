@@ -1,0 +1,19 @@
+import struct
+C='/opt/data/home/bench-tools/cadfiles/'
+frappe.conf.max_file_size = 60*1024*1024
+frappe.db.set_single_value("PLM Settings", "cad_max_file_mb", 50)
+n=600000
+big=b'\0'*80+struct.pack('<I',n)+b''.join(struct.pack('<12fH',0,0,1, i%100,0,0, i%100+1,0,0, i%100,1,0, 0) for i in range(n))
+files=[('box.stl',open(C+'box.stl','rb').read()),('cube.step',open(C+'cube.step','rb').read()),('box.glb',open(C+'box.glb','rb').read()),
+       ('plate.dxf',open(C+'plate.dxf','rb').read()),('部品-ü.stl',b'u'+open(C+'box.stl','rb').read()[1:]),('big.stl',big)]
+for fname, content in files:
+    d=frappe.get_doc({"doctype":"PLM Document","title":"cad "+fname,"doc_type":"Drawing"}).insert()
+    d.check_out(); d.reload()
+    f=frappe.get_doc({"doctype":"File","file_name":fname,"content":content,"is_private":1}).insert()
+    d.check_in(file_url=f.file_url, comment="gate"); frappe.db.commit()
+    try:
+        frappe.set_user("plm-manager@example.com"); frappe.get_doc("PLM Document",d.name).release(); frappe.db.commit()
+    except Exception as e:
+        print("EXTRA release failed", type(e).__name__, str(e)[:200])
+    frappe.set_user("Administrator")
+    print("EXTRA seeded", d.name, fname, len(content), frappe.db.get_value("PLM Document",d.name,"state"), f.file_url)

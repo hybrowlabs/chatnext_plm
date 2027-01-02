@@ -1,0 +1,13 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+import time, sys
+from chatnext_plm.sync_jobs import run_one
+n=open("/tmp/g335").read()
+frappe.db.commit()
+frappe.db.get_value("PLM BOM", n, "sync_status")  # opens a transaction snapshot, as a queued job would
+while time.time() < float(os.environ["GO"]): time.sleep(0.01)
+try:
+    r=run_one("PLM BOM", n); frappe.db.commit(); print("EXTRA run", r)
+except Exception as e:
+    print("EXTRA run raised", type(e).__name__, str(e)[:120])

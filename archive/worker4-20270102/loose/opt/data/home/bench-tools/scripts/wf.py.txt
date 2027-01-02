@@ -1,0 +1,21 @@
+from frappe.model.workflow import apply_workflow
+def attempt(user, name, action):
+    frappe.set_user(user)
+    try:
+        d = apply_workflow(frappe.get_doc("PLM Item Revision", name), action); print(action, "by", user, "-> OK", d.state)
+    except Exception as e:
+        print(action, "by", user, "-> REFUSED", type(e).__name__, str(e)[:120])
+    frappe.set_user("Administrator")
+if not frappe.db.count("PLM Item Revision"):
+    frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+for n in frappe.get_all("PLM Item Revision", filters={"state": "Draft"}, pluck="name", order_by="name")[:2]:
+    attempt("plm-engineer@example.com", n, "Submit for Review")
+    print(n, frappe.db.get_value("PLM Item Revision", n, "state"))
+    attempt("plm-manager@example.com", n, "Release")
+    for a in ("Reject", "Send Back", "Request Changes"):
+        if a in [t.action for t in frappe.get_doc("Workflow", frappe.db.get_value("Workflow", {"document_type":"PLM Item Revision"})).transitions if t.state=="In Review"]:
+            attempt("plm-manager@example.com", n, a)
+n = frappe.get_all("PLM Item Revision", filters={"state": "Released"}, pluck="name")
+if n: attempt("plm-manager@example.com", n[0], "Obsolete")
+print(sorted({(t.state, t.action, t.next_state, t.allowed) for t in frappe.get_doc("Workflow", frappe.db.get_value("Workflow", {"document_type":"PLM Item Revision"})).transitions}))
+frappe.db.rollback()

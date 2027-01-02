@@ -1,0 +1,45 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read())
+from frappe.model.workflow import apply_workflow, get_transitions
+def t(label, user, fn):
+    frappe.set_user(user)
+    try:
+        r = fn(); frappe.db.commit(); print("EXTRA", label, "OK", r if r is not None else "")
+    except Exception as e:
+        frappe.db.rollback(); print("EXTRA", label, "refused:", type(e).__name__, str(e)[:100])
+    frappe.clear_messages(); frappe.set_user("Administrator")
+box={}
+def new(**kw):
+    d=frappe.get_doc(dict({"doctype":"PLM ECR","title":"gate request","severity":"Low","problem_statement":"gate problem"},**kw)).insert(); return d
+def mk():
+    d=new(state="Approved"); box["r"]=d.name; return (d.name,d.state,d.linked_eco)
+def go(a, name=None):
+    return lambda: apply_workflow(frappe.get_doc("PLM ECR",name or box["r"]),a).state
+def setv(**kw):
+    def f():
+        d=frappe.get_doc("PLM ECR",box["r"]); d.update(kw); d.save(); return d.state
+    return f
+E,M,Q,V="plm-engineer@example.com","plm-manager@example.com","plm-quality@example.com","plm-viewer@example.com"
+t("engineer creates", E, mk)
+t("viewer creates", V, lambda: new().name)
+def eco(title="gate eco"):
+    return lambda: frappe.get_doc({"doctype":"PLM ECO","title":title,"eco_type":"Design Change","priority":"Low","reason":"gate","source_ecr":box["r"],"affected_items":[{"item_revision_from":"PN-0001-B","item_revision_to":"PN-0001-C","change_description":"gate","disposition_of_stock":"Use as is"}]}).insert().name
+t("eco before approval", E, eco())
+t("submit", E, go("Submit for Review"))
+t("edit after draft", M, setv(problem_statement="changed"))
+t("engineer approves", E, go("Approve"))
+t("engineer sets state", E, setv(state="Approved"))
+t("manager approves", M, go("Approve"))
+def e1():
+    box["e"]=eco()(); return (box["e"], frappe.db.get_value("PLM ECR",box["r"],"linked_eco"))
+t("eco after approval", E, e1)
+t("second eco", E, eco("two"))
+t("cancel request with eco", M, go("Cancel"))
+t("delete eco frees", "Administrator", lambda: (frappe.delete_doc("PLM ECO",box["e"]), frappe.db.get_value("PLM ECR",box["r"],"linked_eco"))[1] or "freed")
+t("delete approved request", M, lambda: frappe.delete_doc("PLM ECR",box["r"]))
+def own():
+    d=new(); apply_workflow(d,"Submit for Review"); d.reload(); return apply_workflow(d,"Approve").state
+t("manager approves own", M, own)
+t("planner transitions on submitted", "plm-planner@example.com", lambda: [x.action for x in get_transitions(frappe.get_doc("PLM ECR",new().name))])
+def btn():
+    d=new(title="button request"); apply_workflow(d,"Submit for Review"); frappe.set_user(M); d.reload(); apply_workflow(d,"Approve"); return d.name
+t("button ecr", E, btn)

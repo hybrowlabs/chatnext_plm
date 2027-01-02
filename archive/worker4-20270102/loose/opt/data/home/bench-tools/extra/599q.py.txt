@@ -1,0 +1,7 @@
+import os,sys,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+for d in frappe.get_all("PLM Document",fields=["name","title","state","file","version","external_visible"]):
+    l=[(x.parent,frappe.db.get_value("PLM Item Revision",x.parent,"state")) for x in frappe.get_all("PLM Document Link",filters={"document":d.name,"parenttype":"PLM Item Revision"},fields=["parent"])]
+    print(dict(d),l)
+print(frappe.get_all("PLM ECO",fields=["name","state","eco_type"])); print(frappe.get_all("PLM ECO Type",pluck="name"))
+print(frappe.get_all("PLM ECO Item",fields=["parent","item_revision_from","item_revision_to"]) if frappe.db.exists("DocType","PLM ECO Item") else "")

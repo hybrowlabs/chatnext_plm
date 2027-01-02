@@ -1,0 +1,5 @@
+cd ~/bench-tools/mut; P=~/bench-tools/checkvenv/bin/python
+until grep -q "^{\|Error" run8.log; do sleep 10; done
+ONLY=out6.txt NEW=test_file_rules $P mut.py /tmp/w856b out9.txt chatnext_plm/integration/version_files.py chatnext_plm/integration/item_files.py chatnext_plm/logic/adoption.py > run9.log 2>&1
+ONLY=out7.txt NEW=test_cad_formats,test_logic_rules $P mut.py /tmp/w856b out10.txt chatnext_plm/logic/cad.py chatnext_plm/logic/impact.py > run10.log 2>&1
+tail -1 run8.log run9.log run10.log

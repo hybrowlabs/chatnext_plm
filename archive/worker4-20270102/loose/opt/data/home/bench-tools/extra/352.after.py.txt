@@ -1,0 +1,9 @@
+def ren(old,new,merge=False):
+    try:
+        frappe.rename_doc("Item", old, new, merge=merge); frappe.db.commit(); print("EXTRA rename", old, new, merge, "DONE")
+    except Exception as e:
+        frappe.db.rollback(); print("EXTRA rename", old, new, merge, "refused:", str(e)[:100])
+print("EXTRA managed", frappe.db.get_value("Item","PN-0001","plm_item_revision"))
+for n in ("GATE-X","GATE-Y"):
+    frappe.get_doc({"doctype":"Item","item_code":n,"item_group":"Products","stock_uom":"Nos"}).insert(); frappe.db.commit()
+ren("PN-0001","PN-0001-NEW"); ren("PN-0001","GATE-X",True); ren("GATE-X","GATE-Z"); ren("GATE-Y","PN-0002",True)

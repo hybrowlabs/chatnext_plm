@@ -1,0 +1,5 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+for dt,n in (("PLM Item Revision","PN-0002-A"),("PLM BOM","BOM-PN-0001-B")):
+    print(n, frappe.db.get_value(dt,n,["sync_status","sync_error","sync_attempts"]))

@@ -1,0 +1,9 @@
+import frappe, os, types
+W="/opt/data/home/bench-tools/wt679/chatnext_plm/sync_jobs.py"
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init("gate.local"); frappe.connect(); frappe.db.commit=lambda *a,**k:None
+m=types.ModuleType("t679"); exec(compile(open(W).read(),W,"exec"),m.__dict__)
+got=[]; m._flag=lambda n,d,msg,**k: got.append((n,msg))
+m._check_items(); print("flagged",got)
+frappe.db.set_value("Item","L672-A","description","Other text",update_modified=False); got.clear()
+m._check_items(); print("after an edit in ERPNext",got); frappe.db.rollback()

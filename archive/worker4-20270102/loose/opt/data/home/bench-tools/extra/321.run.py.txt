@@ -1,0 +1,29 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+def release(name):
+    for user, s in (("Administrator", "In Review"), ("plm-manager@example.com", "Released")):
+        frappe.set_user(user); d = frappe.get_doc("PLM BOM", name); d.state = s; d.save(); frappe.db.commit()
+    frappe.set_user("Administrator")
+def new_bom(rev, bom_type, lines):
+    d = frappe.get_doc({"doctype": "PLM BOM", "item_revision": rev, "bom_type": bom_type, "quantity": 1,
+        "lines": [dict({"component_type": "PLM Item Revision", "uom": "Nos", "qty": 2}, **l) for l in lines]}); d.insert(); frappe.db.commit(); return d.name
+def state(label, item):
+    print("EXTRA", label, "default=", frappe.db.get_value("Item", item, "default_bom"), [(b.name, b.plm_bom, b.is_default, b.is_active) for b in frappe.get_all("BOM", filters={"item": item, "docstatus": 1}, fields=["name","plm_bom","is_default","is_active"], order_by="name")])
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read())
+from frappe.utils.file_manager import save_file
+def tri(a,b,c): return "facet normal 0 0 0\nouter loop\n"+"".join("vertex %s %s %s\n"%v for v in (a,b,c))+"endloop\nendfacet\n"
+o,x,y,z=(0,0,0),(40,0,0),(0,30,0),(0,0,20)
+stl="solid g\n"+tri(o,y,x)+tri(o,x,z)+tri(o,z,y)+tri(x,y,z)+"endsolid g\n"
+dxf="".join("0\nLINE\n8\n0\n10\n%s\n20\n%s\n11\n%s\n21\n%s\n"%l for l in [(0,0,100,0),(100,0,100,60),(100,60,0,60),(0,60,0,0),(0,0,100,60)])
+dxf="0\nSECTION\n2\nENTITIES\n"+dxf+"0\nENDSEC\n0\nEOF\n"
+idx=10
+for title,fn,content in (("Gate model","gate.stl",stl),("Gate drawing","gate.dxf",dxf),("Gate broken","bad.glb","nonsense")):
+    frappe.set_user("plm-doccontrol@example.com")
+    d=frappe.get_doc({"doctype":"PLM Document","title":title,"doc_type":"Drawing"}).insert()
+    f=save_file(fn,content.encode(),"PLM Document",d.name,is_private=1)
+    d.check_out(); d.check_in(file_url=f.file_url,comment="gate"); d.reload(); d.release(); frappe.db.commit()
+    frappe.set_user("Administrator"); idx+=1
+    frappe.get_doc({"doctype":"PLM Document Link","parent":"PN-0001-B","parenttype":"PLM Item Revision","parentfield":"documents","document":d.name,"usage":"Model","idx":idx}).db_insert()
+    frappe.db.commit(); print("EXTRA doc",d.name,title,frappe.db.get_value("PLM Document",d.name,["state","file"]))

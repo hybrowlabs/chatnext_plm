@@ -1,0 +1,24 @@
+#!/bin/bash
+# HTTP probe of the merged #815 + #826 on a fresh site, dropped afterwards.
+. /opt/data/home/bench-tools/env.sh; cd $BT/bench16; S=w4-815p.localhost; L=$BT/gate/probe815.log
+export ADMIN_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+git -C apps/chatnext_plm fetch -q /tmp/w815 HEAD && git -C apps/chatnext_plm checkout -q --detach d3476846372151d36894a9b0c59b5cad63d4f479 || exit 1
+{ bench new-site $S --db-root-password ARCHIVE_PASSWORD_REQUIRED --admin-password "$ADMIN_PASSWORD" && bench --site $S set-config allow_tests true && bench --site $S install-app erpnext && bench --site $S install-app chatnext_plm; } > $L 2>&1 || { tail -15 $L; exit 1; }
+(cd sites; ../env/bin/python - $S $BT/gate/815.json <<'P'
+import sys, json, frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import bench_check; from chatnext_plm.demo import synthetic
+bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit()
+g=frappe.get_all; R="PLM Item Revision"
+eco=g("PLM ECO",filters={"state":"Draft"},pluck="name")[0]
+row=frappe.get_doc("PLM ECO",eco).affected_items[0].name
+bom=[b for b in g("PLM BOM",filters={"state":"Draft"},fields=["name","item_revision"]) if frappe.db.get_value(R,b.item_revision,"state")=="Draft"][0]
+open_=g(R,filters={"state":["in",["Draft","In Review"]]},pluck="part_number"); odd=g(R,filters={"state":"Released","part_number":["not in",open_]},pluck="name")[0]; frappe.db.set_value(R,odd,"revision","A-1"); frappe.db.commit()
+json.dump({"site":sys.argv[1],"eco":eco,"row":row,"bom":bom.name,"rev":bom.item_revision,"odd":odd},open(sys.argv[2],"w"))
+P
+) || exit 1
+cat $BT/gate/815.json; echo
+CI=1 bench --site $S serve --port 8019 --noreload >> $L 2>&1 & A=$!
+for i in $(seq 40); do curl -s -o /dev/null http://127.0.0.1:8019/login && break; sleep 1; done
+env/bin/python $BT/extra/probe815.py http://127.0.0.1:8019 $BT/gate/815.json; kill $A
+bench drop-site $S --force --no-backup --db-root-password ARCHIVE_PASSWORD_REQUIRED >/dev/null 2>&1; rm -rf archived/sites/$S*; ls sites | grep -c 815p

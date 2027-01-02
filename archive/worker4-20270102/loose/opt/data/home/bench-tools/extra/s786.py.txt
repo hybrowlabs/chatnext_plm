@@ -1,0 +1,15 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/wt775")
+import frappe, time
+frappe.init(site="gate.local"); frappe.connect()
+from chatnext_plm.api.readiness import get_readiness
+t=time.time()
+for c in get_readiness(): print(c["status"],c["key"],"|",c["fix"],"|",c["route"])
+print(round(time.time()-t,2),"s")
+for role in("PLM Manager","PLM Engineer","PLM Supplier"):
+    u=frappe.get_doc(dict(doctype="User",email=role.replace(" ",".").lower()+"@r.example.com",first_name="x",send_welcome_email=0,roles=[dict(role=role)])).insert(); frappe.set_user(u.name)
+    try: get_readiness(); print("BAD",role)
+    except frappe.PermissionError: print("refused",role)
+    frappe.set_user("Administrator")
+u=frappe.get_doc(dict(doctype="User",email="pa@r.example.com",first_name="x",send_welcome_email=0,roles=[dict(role="PLM Administrator")])).insert(); frappe.set_user(u.name)
+print("PLM Administrator",[(c["key"],c["route"]) for c in get_readiness()])
+frappe.set_user("Administrator"); frappe.db.rollback(); frappe.clear_cache(); frappe.destroy()

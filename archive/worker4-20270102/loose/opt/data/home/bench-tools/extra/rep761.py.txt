@@ -1,0 +1,17 @@
+src=open("/opt/data/home/bench-tools/extra/rep755.py").read()
+i=src.index('    print("== 755'); j=src.index('    print("== 756")'); k=src.index("except Exception")
+case2='''
+    print("== case 2: two BOM types, both released early")
+    def typed(rev,t,q):
+        u("engineer"); d=frappe.new_doc("PLM BOM"); d.item_revision=rev; d.bom_type=t; d.append("lines",line(c,q,"Nos")); d.insert(); bomstate(d.name,("engineer","In Review"),("manager","Released")); return d.name
+    q=part("R761 two"); rel(q); old=[typed(q,"Manufacturing",2),typed(q,"Engineering",5)]
+    third=typed(q,"Service",1) if "Service" in (frappe.get_meta("PLM BOM").get_field("bom_type").options or "") else None
+    u("engineer"); r=new_revision(q); r=r["name"] if isinstance(r,dict) else getattr(r,"name",r)
+    eco=E.create_change(r,"R761",et,"why",submit=1); new=[typed(r,"Manufacturing",3),typed(r,"Engineering",6)]
+    u("approver"); ECO.decide(eco,"Approved"); u("manager"); ECO.release(eco)
+    st=lambda x:frappe.db.get_value("PLM BOM",x,"state") if x else None
+    print("old",[st(x) for x in old],"new",[st(x) for x in new],"type without replacement",frappe.get_meta("PLM BOM").get_field("bom_type").options.split("\\n"),st(third))
+    u("A"); print("part",S.run_one("PLM Item Revision",r)); print("sync",[S.run_one("PLM BOM",x) if x else 0 for x in old+new]); print(frappe.get_all("BOM",{"item":q[:-2]},["name","is_active","is_default","docstatus"]))
+    print([frappe.db.get_value("PLM BOM",x,["sync_status","sync_error"]) for x in new])
+'''
+exec(compile(src[:i]+'    c=part("R761 comp"); rel(c); u("A"); S.run_one("PLM Item Revision",c)\n'+src[j:k]+case2+src[k:],"rep761","exec"))

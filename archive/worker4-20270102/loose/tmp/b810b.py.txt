@@ -1,0 +1,9 @@
+import json,os,urllib.request
+u="https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/pulls/810"
+def r(m,d=None):
+    q=urllib.request.Request(u,method=m,data=d and json.dumps(d).encode(),headers={"Authorization":"token "+os.environ["GITEA_TOKEN"],"Content-Type":"application/json"}); return json.load(urllib.request.urlopen(q))
+b=r("GET")["body"]
+def sub(a,z,new):
+    global b; i=b.index(a); j=b.index(z,i); b=b[:i]+new+b[j:]
+b=b.replace("- Removal at 7 different moments while the ERPNext sync still runs: nothing was left behind.\n","").replace("were still there.\n\n## Not","were still there.\n\nWith this fix on top of #817 (`3462256b`): removal at 7 different moments while the ERPNext sync still runs left nothing behind.\n\n## Not")
+r("PATCH",{"body":b}); print("on top of #817" in b)

@@ -1,0 +1,8 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read()); exec(open('/opt/data/home/bench-tools/extra/ecolib.py').read())
+p,b,n,e=mk_eco(); step("PLM ECO",e,"plm-engineer@example.com","In Approval")
+for who,date in (("plm-engineer@example.com","2027-02-01"),("plm-manager@example.com","2027-03-01")):
+    frappe.set_user(who)
+    try: d=frappe.get_doc("PLM ECO",e); d.effective_date=date; d.save(); frappe.db.commit(); print("EXTRA",who,"saved",date)
+    except Exception as x: frappe.db.rollback(); print("EXTRA",who,"refused",str(x)[:110])
+    frappe.set_user("Administrator")
+frappe.set_user("plm-engineer@example.com"); d=frappe.get_doc("PLM ECO",e); d.save(); print("EXTRA engineer unchanged date saves", d.effective_date)

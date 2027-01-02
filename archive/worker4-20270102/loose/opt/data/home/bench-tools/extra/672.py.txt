@@ -1,0 +1,17 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/665/"
+def main(b):
+    m=W(b,"manager"); m.go("/plm/part/PN-00088-A")
+    m.step("Release BOM",lambda:m.btn("Release BOM").click(),1500)
+    d=m.p.get_by_role("dialog").locator("visible=true").last
+    m.step("confirm",lambda:d.get_by_role("button",name="Release",exact=True).click(),4000); m.see(600,300)
+    m.go("/desk/plm-settings"); m.p.wait_for_timeout(3000)
+    m.step("Adopt",lambda:m.p.get_by_text("Adopt ERPNext Items").locator("visible=true").first.click(),1500)
+    f=m.p.locator(".modal.show [data-fieldname=item_group] input").last
+    m.step("group",lambda:(f.fill("Loop Group 672"),m.p.wait_for_timeout(1500),f.press("Tab")),1000)
+    m.step("preview",lambda:m.p.locator(".modal.show .btn-primary").locator("visible=true").last.click(),4000)
+    print("PREVIEW:",m.p.locator(".modal.show").last.inner_text().replace("\n"," / ")[:1200])
+    m.step("confirm",lambda:m.p.locator(".modal.show .btn-primary").locator("visible=true").last.click(),6000)
+    print("DONE:",m.p.locator(".modal.show").last.inner_text().replace("\n"," / ")[:1500])
+run(main)

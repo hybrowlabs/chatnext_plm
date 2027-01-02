@@ -1,0 +1,40 @@
+# HTTP check against the served gate site, as the engineer
+import re, requests
+B = "http://127.0.0.1:8016"
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+def user(email, pwd):
+    s = requests.Session(); s.trust_env = False
+    s.post(B + "/api/method/login", data={"usr": email, "pwd": pwd}).raise_for_status()
+    m = re.search(r'csrf_token["\']?\s*[=:]\s*["\']([0-9a-f]{20,})', s.get(B + "/desk").text)
+    if m: s.headers["X-Frappe-CSRF-Token"] = m.group(1)
+    else: print("no csrf token for", email)
+    return s
+def show(label, r):
+    j = r.json() if "json" in r.headers.get("content-type", "") else {}
+    print(label, r.status_code, str(j.get("exception") or "")[:150])
+    return j.get("data") or j.get("message")
+e = user("plm-engineer@example.com", pw)
+def upload(doc, name, content):
+    return show("upload " + name, e.post(B + "/api/method/upload_file", data={"doctype": "PLM Document", "docname": doc, "is_private": 1}, files={"file": (name, content)}))
+def doc_method(doc, method, **args):
+    return show(method, e.post(B + "/api/method/run_doc_method", data=dict(dt="PLM Document", dn=doc, method=method, args=__import__("json").dumps(args))))
+def new_doc(title):
+    return show("new " + title, e.post(B + "/api/resource/PLM Document", json={"title": title, "doc_type": "Drawing"}))["name"]
+d = new_doc("Gate file check")
+doc_method(d, "check_out"); f1 = upload(d, "v1.txt", b"synthetic one"); doc_method(d, "check_in", file_url=f1["file_url"], comment="one")
+url = B + "/api/resource/File/" + f1["name"]
+show("DELETE version file", e.delete(url))
+show("make public", e.put(url, json={"is_private": 0}))
+show("repoint file_url", e.put(url, json={"file_url": "/private/files/other.txt"}))
+show("detach", e.put(url, json={"attached_to_doctype": None, "attached_to_name": None}))
+show("desk remove_attach", e.post(B + "/api/method/frappe.desk.form.utils.remove_attach", data={"fid": f1["name"], "dt": "PLM Document", "dn": d}))
+x = upload(d, "note.txt", b"synthetic unrelated")
+show("delete unrelated attachment", e.delete(B + "/api/resource/File/" + x["name"]))
+doc_method(d, "check_out"); f2 = upload(d, "v2.txt", b"synthetic two"); doc_method(d, "check_in", file_url=f2["file_url"], comment="two")
+got = e.get(B + f1["file_url"]); print("v1 still readable", got.status_code, got.content == b"synthetic one")
+# deleting a whole document that has versions
+a = user("Administrator", pw)
+d2 = new_doc("Gate delete check")
+doc_method(d2, "check_out"); f3 = upload(d2, "v3.txt", b"synthetic three"); doc_method(d2, "check_in", file_url=f3["file_url"], comment="one")
+show("admin delete whole document", a.delete(B + "/api/resource/PLM Document/" + d2))
+show("document after", a.get(B + "/api/resource/PLM Document/" + d2))

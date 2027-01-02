@@ -1,0 +1,8 @@
+#!/bin/sh
+. /opt/data/home/bench-tools/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH; cd $BT/bench16; S=w4-817p.localhost
+export ADMIN_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n') DB_ROOT_PASSWORD=ARCHIVE_PASSWORD_REQUIRED FONTCONFIG_FILE=$BT/browser/fonts.conf CHROMIUM=/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell
+{ sh apps/chatnext_plm/scripts/first_hour_site.sh $S && bench --site $S install-app chatnext_plm && bench build --app chatnext_plm; } > $BT/gate/probe817p.log 2>&1 || { tail -5 $BT/gate/probe817p.log; exit 1; }
+CI=1 bench --site $S serve --port 8018 --noreload >> $BT/gate/probe817p.log 2>&1 & A=$!
+bench worker --queue short,default,long >> $BT/gate/probe817p.log 2>&1 & W=$!
+$BT/pwvenv/bin/python $BT/extra/probe817.py http://127.0.0.1:8018 2>&1; kill $A $W
+bench drop-site $S --force --no-backup --db-root-password ARCHIVE_PASSWORD_REQUIRED >/dev/null 2>&1; rm -rf archived/sites/$S* archived/sites/plm-hour-* ; echo dropped; ls sites archived/sites | grep -E "817p|hour"

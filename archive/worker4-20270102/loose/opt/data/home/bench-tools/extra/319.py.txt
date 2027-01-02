@@ -1,0 +1,7 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read()); exec(open('/opt/data/home/bench-tools/extra/ecolib.py').read())
+p,b,n,e=mk_eco(); step("PLM ECO",e,"plm-engineer@example.com","In Approval")
+frappe.db.set_value("PLM ECO",e,"submitted_on","2026-12-01 10:00:00")
+frappe.db.set_value("PLM Item Revision","PN-0001-B",{"sync_status":"Failed","sync_error":"gate failure","sync_attempts":1})
+frappe.get_doc("User","plm-manager@example.com")
+u=frappe.get_doc({"doctype":"User","email":"plm-approver2@example.com","first_name":"Second Approver","send_welcome_email":0,"roles":[{"role":"PLM Approver"}]}).insert(ignore_permissions=True)
+frappe.db.commit(); open("/tmp/g319","w").write(e)

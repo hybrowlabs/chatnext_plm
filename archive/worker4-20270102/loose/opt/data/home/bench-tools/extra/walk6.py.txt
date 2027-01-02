@@ -1,0 +1,17 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+def main(b):
+    d=W(b,"doccontrol"); d.go("/desk/plm-document/PLMDOC-00041"); d.p.wait_for_timeout(3000)
+    d.step("tick Visible to Suppliers",lambda:d.p.locator("[data-fieldname=external_visible] input[type=checkbox]").first.click()); d.step("Save",lambda:d.btn("Save").click(),3000)
+    s=W(b,"supplier"); s.go("/plm/shared-part/PN-00080-B"); s.see(500)
+    s.step("Download",lambda:s.btn("Download").click()); s.step("Confirm",lambda:s.btn("Confirm I have rev",False).click(),4000); s.see(400)
+    e=W(b,"engineer"); p=e.p; e.go("/plm/new-part"); p.get_by_label("Title").first.fill("First by change"); e.btn("Create part").click(); p.wait_for_timeout(4000); part=p.url.split("/")[-1]
+    e.go("/plm/bom/"+part); e.btn("Add component").click(); p.locator("input[type=number]").first.fill("2"); p.get_by_placeholder("Search parts to add").fill("PN-00080"); p.wait_for_timeout(2500); e.see(600,60); e.btn("Add").click(); p.wait_for_timeout(2500)
+    e.go("/plm/new-change/"+part); p.get_by_label("Title").first.fill("First release"); p.get_by_label("Reason").first.fill("New"); p.get_by_role("combobox").first.click(); p.wait_for_timeout(800); p.get_by_role("option").first.click()
+    e.step("Submit first-revision change",lambda:e.btn("Submit for approval").click(),5000); e.see(600); eco=p.url.split("/")[-1]
+    a=W(b,"approver"); a.go("/plm/review/"+eco); a.step("Approve",lambda:a.btn("Approve").click(),4000)
+    m=W(b,"manager"); m.go("/plm/release/"+eco); m.see(900); m.btn("Release now").click(); m.p.wait_for_timeout(1500)
+    m.step("Release",lambda:m.p.get_by_role("dialog").get_by_role("button",name="Release").last.click(),8000); m.see(600); print(part,eco)
+    # a request, by the quality manager
+    q=W(b,"quality"); q.go("/plm/changes"); q.see(200); q.step("open request",lambda:q.p.get_by_text("S649",exact=False).last.click(),3000); q.see(500)
+run(main)

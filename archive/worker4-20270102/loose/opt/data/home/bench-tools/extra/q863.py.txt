@@ -1,0 +1,68 @@
+import sys,frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); g=frappe.get_all; R="PLM Item Revision"
+from chatnext_plm import bench_check, sync_jobs; from chatnext_plm.demo import synthetic
+from chatnext_plm.integration import service
+from chatnext_plm.api import engineer
+from chatnext_plm.chatnext_plm.report.plm_where_used import plm_where_used as w
+bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit()
+def t(label,f):
+    try: r=f(); frappe.db.commit(); print("OK  ",label,"->",str(r)[:700])
+    except Exception as e: frappe.db.rollback(); print("FAIL",label,type(e).__name__,str(e)[:400])
+rel=g(R,filters={"state":"Released"},pluck="name",order_by="name")
+for n in rel: service.sync_item_revision(n)
+frappe.db.commit()
+used=set(g("PLM BOM Line",filters={"component_type":R},pluck="component"))
+x=[n for n in rel if n in used and frappe.db.get_value(R,n,"erpnext_item")][0]
+print("revision",x,"its Item",frappe.db.get_value(R,x,"erpnext_item"))
+if not frappe.db.exists("Item",x):
+    frappe.get_doc({"doctype":"Item","item_code":x,"item_name":"Other thing","item_group":"Products","stock_uom":"Nos"}).insert(set_name=x)
+have=set(g("PLM BOM",filters={"state":["in",["Draft","In Review","Released"]]},pluck="item_revision"))
+def mk(top,rows):
+    b=frappe.get_doc({"doctype":"PLM BOM","item_revision":top,"bom_type":"Manufacturing","quantity":1,"lines":[{"component_type":k,"component":c,"qty":q,"uom":"Nos"} for k,c,q in rows]}).insert(); return b
+free=[n for n in rel if n not in have and n!=x]
+b=mk(free[0],[("Item",x,2)]); print("BOM",b.name,"holds the Item",x)
+both=mk(free[1],[("Item",x,2),(R,x,3)])
+for d in (b,both): frappe.db.set_value("PLM BOM",d.name,"state","Released")
+frappe.db.commit()
+t("where used, revision",lambda:[(r["parent"],r["path"]) for r in w.execute({"component":x,"multi_level":1})[1]])
+t("where used, item",lambda:[(r["parent"],r["path"]) for r in w.execute({"item":x,"multi_level":1})[1]])
+for d in (b,both):
+    t("sync "+d.name,lambda: service.sync_bom(d.name)["action"])
+    e=frappe.db.get_value("PLM BOM",d.name,"erpnext_bom")
+    print("   PLM lines   ",[(l.component_type,l.component,l.qty) for l in d.lines]); print("   ERPNext BOM ",e,g("BOM Item",filters={"parent":e},fields=["item_code","qty"],order_by="idx",as_list=True))
+from chatnext_plm.integration import bom_drift
+import inspect; print("drift functions",[n for n,f in inspect.getmembers(bom_drift,inspect.isfunction) if f.__module__==bom_drift.__name__])
+seen=[]; 
+def drift(label):
+    n0=frappe.db.count("PLM Sync Log"); fn=[f for n,f in inspect.getmembers(bom_drift,inspect.isfunction) if f.__module__==bom_drift.__name__ and not n.startswith("_")]
+    for f in fn:
+        try: print("DRIFT",label,f.__name__,list(f()))
+        except TypeError as e: print("  needs arguments",f.__name__,inspect.signature(f))
+        except Exception as e: print("  FAIL",f.__name__,type(e).__name__,str(e)[:300])
+    print("  new log rows",[tuple(q.values()) for q in g("PLM Sync Log",fields=["*"],order_by="creation desc",limit=frappe.db.count("PLM Sync Log")-n0)][:3] if frappe.db.count("PLM Sync Log")>n0 else 0)
+    frappe.db.commit()
+drift("correct BOMs")
+e=frappe.db.get_value("PLM BOM",b.name,"erpnext_bom"); frappe.db.sql("update `tabBOM Item` set item_code=%s where parent=%s",(frappe.db.get_value(R,x,"erpnext_item"),e)); frappe.db.commit()
+drift("a BOM the old sync wrote")
+# #864
+eng=[]
+for u,role in (("eng@example.com","PLM Engineer"),("man@example.com","PLM Manager")):
+    if not frappe.db.exists("User",u): frappe.get_doc({"doctype":"User","email":u,"first_name":u[:3],"send_welcome_email":0,"roles":[{"role":role}]}).insert(ignore_permissions=True)
+frappe.db.sql("update `tabPLM Item Revision` set sync_status='Synced'"); frappe.db.sql("update `tabPLM BOM` set sync_status='Synced'")
+parts=[n for n in rel if not n==x][:4]
+for i,n in enumerate(parts):
+    frappe.db.set_value(R,n,{"owner":"Administrator" if i==3 else "eng@example.com","sync_status":"Failed","sync_attempts":4,"last_sync_attempt":None,"item_group":"No such group","erpnext_item":None})
+    
+for n in parts: 
+    c=frappe.db.get_value(R,n,"part_number")
+    frappe.db.set_value("Item",c,{"plm_item_revision":None,"plm_lifecycle_state":None}) if frappe.db.exists("Item",c) else None
+frappe.db.commit(); before=frappe.db.count("Notification Log"); frappe.flags.in_test=True
+sent=[]; real=frappe.sendmail; frappe.sendmail=lambda **k: sent.append(k)
+t("hourly retry",sync_jobs.retry_due_syncs)
+for m in sent: print("MAIL",m["recipients"],"|",m["subject"],"|",m["message"][:420])
+print([tuple(z.values()) for z in g(R,filters={"name":["in",parts]},fields=["name","sync_status","sync_attempts","sync_error"])])
+print("LOG",g("Notification Log",filters={"subject":["like","%ERPNext sync failed%"]},fields=["for_user","subject","document_type","document_name"],as_list=True))
+sent.clear(); t("next hour",sync_jobs.retry_due_syncs); print("mails in the next run",len(sent))
+from chatnext_plm.api import common
+for u in ("eng@example.com","man@example.com"):
+    frappe.set_user(u); t("notifications page "+u,lambda: [(v.get("subject"),v.get("route")) for v in (lambda r: r.get("rows") or r.get("notifications") or [r] if isinstance(r,dict) else r)(common.get_notifications())][:4])

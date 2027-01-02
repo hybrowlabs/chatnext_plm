@@ -1,0 +1,4 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+open("/tmp/ecotype","w").write(frappe.get_all("PLM ECO Type", pluck="name")[0]); print(frappe.get_all("PLM ECO Type", pluck="name"))

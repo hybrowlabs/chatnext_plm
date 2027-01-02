@@ -1,0 +1,10 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+import email
+for q in frappe.get_all("Email Queue", fields=["name", "message"], order_by="creation"):
+    m = email.message_from_string(q.message)
+    s = str(m["Subject"]).replace("\n", "")
+    if "confirm" in s.lower():
+        print("MAIL", frappe.get_all("Email Queue Recipient", filters={"parent": q.name}, pluck="recipient"), s)
+print("SHARES", frappe.get_all("PLM Supplier Share", fields=["item_revision", "acknowledged"]))

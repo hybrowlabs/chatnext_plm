@@ -1,0 +1,5 @@
+import frappe, os
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init("gate.local"); frappe.connect()
+print(frappe.get_all("PLM Item Revision",filters={"name":["like","L672%"]},fields=["name","state","sync_status"]))
+print(frappe.get_all("PLM BOM",filters={"item_revision":["like","L672%"]},fields=["name","state","erpnext_bom","sync_status"]))

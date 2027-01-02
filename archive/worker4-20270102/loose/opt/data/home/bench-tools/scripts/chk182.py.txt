@@ -1,0 +1,18 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import sync_jobs
+frappe.db.set_value("PLM Item Revision","PN-0001-B",{"owner":"plm-engineer@example.com","sync_attempts":0,"item_group":"No Such Group","erpnext_item":None,"sync_status":"Queued"})
+
+if not frappe.db.exists("Email Account",{"default_outgoing":1}):
+    d=frappe.get_doc({"doctype":"Email Account","email_account_name":"Gate","email_id":"plm@example.com","enable_outgoing":1,"default_outgoing":1,"smtp_server":"127.0.0.1","smtp_port":2525,"no_smtp_authentication":1})
+    d.name="Gate"; d.db_insert(); frappe.db.commit(); frappe.clear_cache()
+frappe.db.delete("Email Queue"); frappe.db.delete("Email Queue Recipient"); frappe.db.commit()
+for i in range(1,6):
+    s=sync_jobs.run_one("PLM Item Revision","PN-0001-B"); frappe.db.commit()
+    print(i,s,frappe.db.get_value("PLM Item Revision","PN-0001-B","sync_attempts"),
+      "mail",frappe.db.count("Email Queue",{"reference_name":"PN-0001-B"}),"notif",frappe.db.count("Notification Log",{"document_name":"PN-0001-B"}))
+for q in frappe.get_all("Email Queue",filters={"reference_name":"PN-0001-B"},fields=["name","message"],limit=1):
+    print([r.recipient for r in frappe.get_all("Email Queue Recipient",filters={"parent":q.name},fields=["recipient"])])
+for e in frappe.get_all("Error Log",fields=["method","error"],limit=8,order_by="creation desc"):
+    if "notif" in e.error.lower() or "mail" in e.method.lower(): print(e.method, e.error[-500:])

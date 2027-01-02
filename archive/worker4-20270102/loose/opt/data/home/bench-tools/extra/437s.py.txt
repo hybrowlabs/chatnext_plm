@@ -1,0 +1,9 @@
+sent = []
+frappe.sendmail = lambda **kw: sent.append(kw)
+from chatnext_plm.chatnext_plm.doctype.plm_ecr.plm_ecr import reject
+frappe.set_user("plm-engineer@example.com")
+d = frappe.get_doc({"doctype":"PLM ECR","title":"gate mail","severity":"High","source_type":"Internal","problem_statement":"gate"}).insert(); d.state="Submitted"; d.save()
+frappe.set_user("plm-manager@example.com")
+print("EXTRA state", reject(d.name, "no <b>budget</b>\nsecond line"))
+print("EXTRA mail", [(m["recipients"], m["subject"], m["message"].split("</a>")[1]) for m in sent if "Rejected" in m["subject"]])
+frappe.db.rollback()

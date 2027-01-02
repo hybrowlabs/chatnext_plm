@@ -1,0 +1,21 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const [eco,rev]=fs.readFileSync('/tmp/g313','utf8').split(' ');
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).slice(0,600)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),JSON.stringify(p.errs.slice(0,5)))};
+ let p=await open('manager',390,'manager'); await show(p,'today390'); await p.screenshot({path:'/tmp/c313-today390.png'});
+ p=await open('manager',1300,'manager'); await show(p,'today'); await p.screenshot({path:'/tmp/c313-today.png'});
+ await p.getByRole('button',{name:'Check and release'}).first().click().catch(e=>console.log('EXTRA no check button')); await p.waitForTimeout(5000);
+ console.log('EXTRA url',p.url()); await show(p,'release'); await p.screenshot({path:'/tmp/c313-release.png'});
+ await p.getByRole('button',{name:/^Release/}).last().click().catch(e=>console.log('EXTRA no release button')); await p.waitForTimeout(7000);
+ await show(p,'after'); await p.screenshot({path:'/tmp/c313-after.png'});
+ p=await open('engineer',1300,'release/'+eco); await show(p,'engineer');
+ await b.close();
+})();

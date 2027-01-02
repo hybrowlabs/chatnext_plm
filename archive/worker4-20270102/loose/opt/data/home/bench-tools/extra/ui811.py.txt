@@ -1,0 +1,22 @@
+from playwright.sync_api import sync_playwright
+CH="/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell"
+X="/opt/data/home/bench-tools/extra/"; B="http://127.0.0.1:8016"; pw=open(X+"solo.pw").read().strip(); E=open(X+"811.eco").read().strip(); S=X+"shots/811-"
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=CH,args=["--no-sandbox"])
+    def who(u):
+        c=b.new_context(viewport=dict(width=1440,height=900)); g=c.new_page(); g.set_default_timeout(20000); g.on("pageerror",lambda e:print("ERR",str(e)[:200]))
+        assert c.request.post(B+"/api/method/login",form=dict(usr=u,pwd=pw)).ok; return c,g
+    def shot(g,n):
+        g.wait_for_timeout(1000); g.screenshot(path=S+n+".png"); g.set_viewport_size(dict(width=390,height=844)); g.wait_for_timeout(1000); g.screenshot(path=S+n+"-phone.png"); g.set_viewport_size(dict(width=1440,height=900))
+    def n(g,t): return g.get_by_role("button",name=t,exact=True).locator("visible=true").count()
+    c,g=who("solo-w4@example.com"); g.goto(B+"/plm/review/"+E); g.wait_for_timeout(6000)
+    print("author buttons approve/reject:",n(g,"Approve"),n(g,"Reject")); shot(g,"off-author")
+    g.goto(B+"/plm/first-change"); g.wait_for_timeout(3500); shot(g,"off-guide")
+    g.goto(B+"/desk/plm-eco/"+E); g.wait_for_timeout(7000); g.get_by_role("button",name="Actions").locator("visible=true").first.click(); g.wait_for_timeout(800); print("desk actions:",g.locator(".actions-btn-group .dropdown-menu:visible").all_inner_texts()); g.screenshot(path=S+"off-desk.png")
+    tok=g.evaluate("frappe.csrf_token")
+    r=c.request.post(B+"/api/method/chatnext_plm.api.approver.decide",form=dict(eco=E,decision="Approved"),headers={"X-Frappe-CSRF-Token":tok}); print("author API",r.status,r.text()[-300:])
+    c2,h=who("appr-w4@example.com"); h.goto(B+"/plm/review/"+E); h.wait_for_timeout(6000); print("approver buttons:",n(h,"Approve"),n(h,"Reject")); shot(h,"off-approver")
+    h.get_by_role("button",name="Approve",exact=True).locator("visible=true").first.click(); h.wait_for_timeout(1500); d=h.get_by_role("dialog")
+    if d.count(): d.get_by_role("button",name="Approve").click()
+    h.wait_for_timeout(4000); print("approver at",h.url); shot(h,"off-approved")
+    g.goto(B+"/plm/first-change"); g.wait_for_timeout(3500); print("guide:",g.inner_text("body")[-700:]); shot(g,"off-release"); b.close()

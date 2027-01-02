@@ -1,0 +1,11 @@
+Tested the planner request at `83bc326f` on my v16 bench, with real Frappe assignments and synthetic data. It works.
+
+- **Asking:** the manager clicks "Ask planner first". The planner gets one open assignment and a notification that opens `/plm/impact/ECO-2026-00001`. The button goes away and the check says "The planner has been asked".
+- **Asking twice:** still one assignment.
+- **Deciding:** when the planner sets the last stock decision, the assignment closes and the check turns OK.
+- **Other roles:** viewer, engineer and planner are refused (`PermissionError`).
+- **At 1440 and 390:** both buttons fit, with no console errors or failed requests.
+
+The notification is sent by a background worker, so a site without one won't show it.
+
+**Not tested:** worker1's open finding (Frappe skips a planner who already has an open assignment on that change), several planners, and closing on release or cancellation. This head is also from before #609 and #629, so it needs a rebuild on `main`.

@@ -1,0 +1,16 @@
+#!/bin/sh
+# gate each PR, then run its optional extra check against the served head
+BT=/opt/data/home/bench-tools; . $BT/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH
+for n in "$@"; do
+  echo "== $n"
+  sh $BT/scripts/gate.sh $n | grep -E "commit|PASS|FAIL" > $BT/extra/$n.gate; cat $BT/extra/$n.gate
+  grep -q "PASS pages" $BT/extra/$n.gate || continue
+  if [ -f $BT/extra/$n.py ]; then
+    cat $BT/scripts/chk_pre.py $BT/extra/seed.py > $BT/extra/$n.seed.run.py
+    (cd $BT/bench16 && env/bin/python $BT/extra/$n.seed.run.py > $BT/extra/$n.seed.log 2>&1; env/bin/python -I $BT/extra/$n.py 2>&1 | grep -E "^EXTRA|Error")
+  fi
+  if [ -f $BT/extra/$n.js ]; then
+    (cd $BT/browser; export FONTCONFIG_FILE=$PWD/fonts.conf CHROME=$(timeout 60 node exe.js | cut -d' ' -f1); PATH=/usr/bin:$PATH timeout 200 node $BT/extra/$n.js 2>&1 | grep -E "^EXTRA|Error")
+  fi
+done
+echo BATCH DONE

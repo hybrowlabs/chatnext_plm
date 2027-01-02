@@ -1,0 +1,26 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+def release(name):
+    for user, s in (("Administrator", "In Review"), ("plm-manager@example.com", "Released")):
+        frappe.set_user(user); d = frappe.get_doc("PLM BOM", name); d.state = s; d.save(); frappe.db.commit()
+    frappe.set_user("Administrator")
+def new_bom(rev, bom_type, lines):
+    d = frappe.get_doc({"doctype": "PLM BOM", "item_revision": rev, "bom_type": bom_type, "quantity": 1,
+        "lines": [dict({"component_type": "PLM Item Revision", "uom": "Nos", "qty": 2}, **l) for l in lines]}); d.insert(); frappe.db.commit(); return d.name
+def state(label, item):
+    print("EXTRA", label, "default=", frappe.db.get_value("Item", item, "default_bom"), [(b.name, b.plm_bom, b.is_default, b.is_active) for b in frappe.get_all("BOM", filters={"item": item, "docstatus": 1}, fields=["name","plm_bom","is_default","is_active"], order_by="name")])
+exec(open('/opt/data/home/bench-tools/extra/321.py').read().replace('PN-0001-A','PN-0001-B'))
+exec(open('/opt/data/home/bench-tools/extra/ecolib.py').read())
+p,b,n,e=mk_eco(); step("PLM ECO",e,"plm-engineer@example.com","In Approval"); open("/tmp/g319","w").write(e)
+print("EXTRA eco", e, p, n)
+item=frappe.get_doc({"doctype":"Item","item_code":"GATE-BOLT","item_name":"Gate test bolt","item_group":"Products","stock_uom":"Nos"}).insert().name
+p2=frappe.get_doc({"doctype":"PLM Item Revision","title":"bom title part","stock_uom":"Nos","item_group":"Products"}).insert().name
+new_bom(p2,"Engineering",[{"component_type":"Item","component":item},{"component":"PN-0003-A"}]); open("/tmp/g372","w").write(p2)
+from chatnext_plm.api.engineer import get_bom
+frappe.set_user("plm-engineer@example.com"); print("EXTRA bom titles", [(l["component"],l.get("title")) for l in get_bom(p2)["lines"]]); frappe.set_user("Administrator")
+from frappe.model.workflow import apply_workflow
+frappe.set_user("plm-engineer@example.com")
+d=frappe.get_doc({"doctype":"PLM ECR","title":"button request","severity":"Low","problem_statement":"gate problem"}).insert(); apply_workflow(d,"Submit for Review")
+frappe.set_user("plm-manager@example.com"); d.reload(); apply_workflow(d,"Approve"); frappe.db.commit(); frappe.set_user("Administrator"); print("EXTRA ecr", d.name)

@@ -1,0 +1,10 @@
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")(); frappe.db.commit()
+def part(t):
+    d=frappe.get_doc({"doctype":"PLM Item Revision","title":t,"stock_uom":"Nos","item_group":"Products"}).insert(); return d.name
+def bom(rev, qty, lines):
+    d=frappe.get_doc({"doctype":"PLM BOM","item_revision":rev,"bom_type":"Manufacturing","quantity":qty,"lines":[{"component_type":"PLM Item Revision","component":c,"uom":"Nos","qty":q} for c,q in lines]}).insert(); return d.name
+top,sub,leaf=part("top"),part("sub"),part("leaf")
+s=bom(sub,5,[(leaf,20)]); t=bom(top,10,[(sub,30)]); frappe.db.commit()
+ex=frappe.get_attr("chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom.explode")
+for q in (1,10):
+    print("EXTRA explode qty",q,[(r["component"]==sub and "sub" or "leaf", r["qty"]) for r in ex(t,q)])

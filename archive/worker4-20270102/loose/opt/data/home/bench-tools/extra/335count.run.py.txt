@@ -1,0 +1,5 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+n=open("/tmp/g335").read()
+print("EXTRA ERPNext BOMs", frappe.get_all("BOM", filters={"plm_bom":n}, fields=["name","docstatus"]))

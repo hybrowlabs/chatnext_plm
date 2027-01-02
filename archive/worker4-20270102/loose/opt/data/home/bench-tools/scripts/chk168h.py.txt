@@ -1,0 +1,12 @@
+import re, json, requests
+B = "http://127.0.0.1:8016"
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+s = requests.Session(); s.trust_env = False
+s.post(B + "/api/method/login", data={"usr": "plm-engineer@example.com", "pwd": pw}).raise_for_status()
+m = re.search(r'csrf_token["\']?\s*[=:]\s*["\']([0-9a-f]{20,})', s.get(B + "/desk").text)
+if m: s.headers["X-Frappe-CSRF-Token"] = m.group(1)
+d = s.get(B + "/api/resource/PLM ECO/ECO-2026-00001").json()["data"]
+r = s.post(B + "/api/method/frappe.model.workflow.apply_workflow", data={"doc": json.dumps(d), "action": "Submit for Approval"})
+print("submit", r.status_code, str(r.json().get("exception") or "")[:300])
+d = s.get(B + "/api/resource/PLM ECO/ECO-2026-00001").json()["data"]
+print(d["state"], repr(d["impact_summary"]))

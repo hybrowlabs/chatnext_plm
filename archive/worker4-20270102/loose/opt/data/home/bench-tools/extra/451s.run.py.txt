@@ -1,0 +1,6 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+print("EXTRA after", [(s.user, s.acknowledged) for s in frappe.get_all("PLM Supplier Share", fields=["user","acknowledged"])])
+
+

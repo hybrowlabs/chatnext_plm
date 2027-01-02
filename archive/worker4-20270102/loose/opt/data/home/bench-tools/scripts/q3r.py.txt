@@ -1,0 +1,5 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+def show(t): print(t, frappe.db.get_value("PLM BOM","BOM-PN-0001-B","state"), frappe.get_all("BOM", filters={"plm_bom": "BOM-PN-0001-B"}, fields=["name","docstatus","is_active","is_default"]), frappe.db.get_value("Item","PN-0001","default_bom"))
+show("after")

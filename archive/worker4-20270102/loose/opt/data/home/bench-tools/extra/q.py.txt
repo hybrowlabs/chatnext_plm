@@ -1,0 +1,9 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect()
+from chatnext_plm.api import engineer
+import traceback
+frappe.set_user("plm-engineer@example.com")
+for v in ({'item_group':'','part_class':'','class_attributes':''},{'part_class':'','class_attributes':''},{'class_attributes':''},{'title':'T2'}):
+    try: engineer.save_part(dict(v),'PC-1-A'); print("R ok",v)
+    except Exception as e: print("R",v,type(e).__name__,str(e)[:300]); traceback.print_exc()
+    frappe.db.rollback()

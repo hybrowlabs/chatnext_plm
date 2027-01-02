@@ -1,0 +1,17 @@
+# usage: attach.py PR body.md img...  -- post a PR comment with the images embedded
+import os, sys, json, subprocess
+pr, body, imgs = sys.argv[1], open(sys.argv[2]).read(), sys.argv[3:]
+api = "https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/issues"
+auth = "header = \"Authorization: token %s\"\n" % os.environ["GITEA_TOKEN"]
+def curl(*args):
+    out = subprocess.run(["curl", "-sS", "--fail-with-body", "-K", "-", *args], input=auth,
+                         capture_output=True, text=True, check=True).stdout
+    return json.loads(out)
+def send(method, url, data):
+    return curl("-X", method, "-H", "Content-Type: application/json", "-d", json.dumps(data), url)
+c = send("POST", f"{api}/{pr}/comments", {"body": body})
+for path in imgs:
+    a = curl("-F", f"attachment=@{path}", f"{api}/comments/{c['id']}/assets")
+    body += f"\n\n**{os.path.basename(path)[:-4]}**\n\n![{os.path.basename(path)}](/attachments/{a['uuid']})"
+send("PATCH", f"{api}/comments/{c['id']}", {"body": body})
+print("posted", c["id"], len(imgs), "images")

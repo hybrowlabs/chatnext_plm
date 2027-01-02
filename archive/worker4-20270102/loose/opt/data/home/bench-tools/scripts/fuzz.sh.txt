@@ -1,0 +1,33 @@
+#!/bin/bash
+# usage: fuzz.sh <worktree> : wrong input to every API method on a fresh site, dropped afterwards.
+. /opt/data/home/bench-tools/env.sh; cd $BT/bench16; S=w4-fuzz.localhost; L=$BT/gate/fuzz.log
+export ADMIN_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+git -C apps/chatnext_plm fetch -q $1 HEAD && git -C apps/chatnext_plm checkout -q --detach FETCH_HEAD || exit 1
+git -C apps/chatnext_plm log -1 --format=%H
+{ bench new-site $S --db-root-password ARCHIVE_PASSWORD_REQUIRED --admin-password "$ADMIN_PASSWORD" && bench --site $S set-config allow_tests true && bench --site $S install-app erpnext && bench --site $S install-app chatnext_plm; } > $L 2>&1 || { tail -15 $L; exit 1; }
+(cd sites; ../env/bin/python - $S $BT/gate/fuzz.json <<'P'
+import sys, json, frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import bench_check; from chatnext_plm.demo import synthetic
+bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit()
+g=frappe.get_all; R="PLM Item Revision"; one=lambda d,**f: (g(d,filters=f,pluck="name") or ["nope"])[0]
+frappe.get_doc("User","Administrator").add_roles("PLM Administrator","PLM Manager","PLM Engineer","PLM Approver","PLM Quality Manager","PLM Planner","PLM Document Controller","PLM Viewer")
+eco=one("PLM ECO",state="Draft"); row=frappe.get_doc("PLM ECO",eco).affected_items[0].name
+bom=one("PLM BOM",state="Draft"); rev=frappe.db.get_value("PLM BOM",bom,"item_revision"); rel=g(R,filters={"state":"Released"},pluck="name")
+doc=one("PLM Document"); boms=g("PLM BOM",pluck="name")
+args=dict(eco=eco,row=row,disposition="Rework",item_revision=rev,document=doc,name=rev,source=rel[0],old=rel[0],new=rev,bom_a=boms[0],bom_b=boms[-1],part_number=rev.rsplit("-",1)[0],
+ decision="Approved",reason="probe",title="Probe",doc_type="Drawing",doctype=R,decisions=[{"row":row,"disposition":"Rework"}],lines=[],values={"title":"Probe"},people=[],user="Administrator",
+ eco_type=one("PLM ECO Type"),filters={},page_len=5,start=0,txt="",searchfield="name",files="[]",on=False,part_class="nope",step="data")
+by={}
+for m in ("chatnext_plm.doctype.plm_eco.plm_eco.decide","chatnext_plm.doctype.plm_eco.plm_eco.release","impact.refresh_impact"): by[m]={"name":eco}
+by["chatnext_plm.doctype.plm_bom.plm_bom.explode"]={"name":bom}
+for m in ("check_in","check_out","undo_check_out","get_document"):
+    for a in ("document_controller","engineer","common","documents","document"): by["api.%s.%s"%(a,m)]={"name":doc}
+by["api.engineer.apply_bom_action"]={"name":bom}
+frappe.db.commit(); json.dump({"site":sys.argv[1],"args":args,"by_method":by},open(sys.argv[2],"w"))
+P
+) 2>&1 | grep -v "RuntimeW\|Updating"
+CI=1 bench --site $S serve --port 8019 --noreload >> $L 2>&1 & A=$!
+for i in $(seq 40); do curl -s -o /dev/null http://127.0.0.1:8019/login && break; sleep 1; done
+env/bin/python $BT/extra/fuzz.py http://127.0.0.1:8019 $BT/gate/fuzz.json apps/chatnext_plm/docs/openapi.json > $BT/gate/fuzz.out 2>&1; kill $A
+bench drop-site $S --force --no-backup --db-root-password ARCHIVE_PASSWORD_REQUIRED >/dev/null 2>&1; rm -rf archived/sites/$S*; ls sites | grep -c fuzz

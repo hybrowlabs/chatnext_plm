@@ -1,0 +1,8 @@
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+open_parts = frappe.get_all("PLM Item Revision", filters={"state": ["in", ["Draft", "In Review"]]}, pluck="part_number")
+for b in frappe.get_all("PLM BOM", fields=["name", "item_revision"], order_by="name"):
+    r = frappe.db.get_value("PLM Item Revision", b.item_revision, ["state", "part_number"], as_dict=True)
+    if r.state == "Released" and r.part_number not in open_parts:
+        nr = new_revision(b.item_revision); frappe.db.commit()
+        print("NR", nr); print("SRC", b.name, [(l.component, l.qty) for l in frappe.get_doc("PLM BOM", b.name).lines]); break

@@ -1,0 +1,10 @@
+# chatnext-plm/main #460: a live review of the dev site is due at 239, 284, 329, ... merged PRs.
+n=0; p=1
+while :; do
+  r=$(curl -sf -H "Authorization: token $GITEA_TOKEN" "https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/pulls?state=closed&limit=50&page=$p") || { echo "REVIEW count failed"; exit 1; }
+  [ "$(printf %s "$r" | jq length)" = 0 ] && break
+  n=$((n + $(printf %s "$r" | jq '[.[]|select(.merged)]|length'))); p=$((p+1))
+done
+done_=$(curl -sf -H "Authorization: token $GITEA_TOKEN" "https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/issues/460/comments" | jq -r '.[].body' | grep -oE '^Live review at [0-9]+' | awk '{print $4}' | sort -n | tail -1)
+due=239; while [ -n "$done_" ] && [ $due -le $done_ ]; do due=$((due+45)); done
+echo "REVIEW merged=$n next_due=$due$([ $n -ge $due ] && echo ' DUE: post "Live review at <count>" on #460')"

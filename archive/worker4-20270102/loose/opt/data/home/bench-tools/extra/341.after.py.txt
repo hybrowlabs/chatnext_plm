@@ -1,0 +1,2 @@
+p=open("/tmp/g341").read()
+print("EXTRA after worker", frappe.db.get_value("PLM Item Revision",p,["state","sync_status","erpnext_item","sync_error"]))

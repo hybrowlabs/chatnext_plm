@@ -1,0 +1,4 @@
+cd /opt/data/home/bench-tools; . ./env.sh; . extra/serve.fn
+export PATH=$PWD/node24/node_modules/.bin:$PATH
+(cd bench16; bench --site gate.local migrate 2>&1 | tail -3; bench build --app chatnext_plm 2>&1 | tail -4)
+serve; echo served

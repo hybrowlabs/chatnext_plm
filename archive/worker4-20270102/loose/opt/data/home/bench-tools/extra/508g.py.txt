@@ -1,0 +1,1 @@
+frappe.get_doc({"doctype":"PLM Sync Log","object_type":"Item","source_doctype":"PLM Item Revision","source":"PN-00001-A","result":"Failed","message":"Gate sample: Item Group not found in ERPNext","timestamp":frappe.utils.now()}).insert(ignore_permissions=True); frappe.db.commit(); print("EXTRA log ok")

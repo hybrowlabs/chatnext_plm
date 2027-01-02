@@ -1,0 +1,1 @@
+for p in $(pgrep -f 'coverage run'); do [ "$(readlink /proc/$p/cwd)" = /opt/data/home/wt/cad-connector ] && [ "$(cat /proc/$p/comm)" != bash ] && kill $p; done

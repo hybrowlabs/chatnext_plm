@@ -1,0 +1,2 @@
+T=$(sed -nE 's#^https?://[^:]+:([^@]+)@git.hybrowlabs.com.*#\1#p' ~/.git-credentials | head -1)
+python3 -I -c 'import json,sys; print(json.dumps({"event":"APPROVED","commit_id":sys.argv[1],"body":sys.argv[2]}))' "$2" "$3" | curl -sS -X POST -H "Authorization: token $T" -H 'Content-Type: application/json' -d @- "https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/pulls/$1/reviews" | python3 -I -c 'import sys,json;r=json.load(sys.stdin);print(r.get("id"),r.get("state"),r.get("commit_id"),r.get("message",""))'

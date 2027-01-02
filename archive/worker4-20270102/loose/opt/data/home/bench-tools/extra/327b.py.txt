@@ -1,0 +1,8 @@
+def rows(item):
+    for n in frappe.get_all("BOM", filters={"item": item, "docstatus": 1, "is_default": 1}, pluck="name"):
+        for r in frappe.get_all("BOM Item", filters={"parent": n}, fields=["idx","item_code","qty","plm_find_number","plm_reference_designator","plm_is_phantom","plm_notes","plm_scrap_percent","plm_bom_line_id"], order_by="idx"):
+            print("EXTRA", n, dict(r))
+rows("PN-0002")
+frappe.db.set_single_value("PLM Settings", "scrap_sync_mode", "Adjust Qty"); frappe.db.commit()
+L = [{"component": "PN-0004-A", "sequence": 10, "scrap_percent": 10, "qty": 4}]
+n = new_bom("PN-0003-A", "Manufacturing", L); print("EXTRA bom", n); release(n)

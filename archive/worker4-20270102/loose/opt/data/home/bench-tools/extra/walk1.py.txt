@@ -1,0 +1,24 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+open("/opt/data/home/bench-tools/extra/shots/walk/drawing.pdf","wb").write(b"%PDF-1.4\n% synthetic\n%%EOF\n")
+def main(b):
+    e=W(b,"engineer"); p=e.p
+    e.go("/plm/new-part"); p.get_by_label("Title").first.fill("Guide walk bracket")
+    e.step("Create part",lambda:e.btn("Create part").click(),4000); part=p.url.split("/")[-1]
+    e.go("/plm/bom/"+part)
+    def add(q,qty):
+        e.btn("Add component").click(); p.get_by_label("Quantity to add").or_(p.locator("input[type=number]")).first.fill(qty); i=p.get_by_placeholder("Search parts to add"); i.fill(q); p.wait_for_timeout(2500); e.see(500,40); e.btn("Add").click()
+    e.step("Add component",lambda:add("PN-0000","3"),3000); e.see()
+    e.step("Edit qty",lambda:e.btn("Edit qty").click()); 
+    e.step("Save quantity",lambda:(p.locator("input[type=number]").first.fill("5"),e.btn("Save quantity").click()),3000); e.see()
+    e.step("Show all levels",lambda:e.btn("Show all levels").click(timeout=3000)); e.see()
+    e.go("/plm/part/"+part); e.step("Documents tab",lambda:p.get_by_text("Documents",exact=True).last.click())
+    e.step("Add document",lambda:e.btn("Add document").click(),3000)
+    e.step("title, Add and upload a file",lambda:(p.get_by_label("Title").or_(p.locator("input")).first.fill("Guide walk drawing"),e.btn("Add and upload a file").click()),4000); e.see()
+    e.step("choose file",lambda:p.locator("input[type=file]").first.set_input_files("/opt/data/home/bench-tools/extra/shots/walk/drawing.pdf")); e.see()
+    e.step("say what changed",lambda:p.locator("textarea,input[type=text]").last.fill("First version"))
+    e.step("Upload file and check in",lambda:e.btn("Upload file and check in").click(),5000); e.see()
+    e.go("/plm/part/"+part); e.see(900)
+    e.step("Submit for Review",lambda:e.btn("Submit for Review").click(),4000); e.see()
+    print("PART",part)
+run(main)

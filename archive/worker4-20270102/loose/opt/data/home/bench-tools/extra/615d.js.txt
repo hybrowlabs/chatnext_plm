@@ -1,0 +1,19 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+const O='extra/out/615/'; fs.mkdirSync(O,{recursive:true});
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
+ for(const [k,path] of [['planner','work-orders'],['planner','upcoming'],['planner','planner'],['manager','schedule'],['engineer','changes'],['viewer','changes'],['doccontrol','documents'],['engineer','parts'],['engineer','boms']])
+ for(const w of [1440,820,390]){
+  const p=await (await b.newContext({viewport:{width:w,height:w>800?900:844}})).newPage(); const errs=[];
+  p.on('pageerror',e=>errs.push(String(e).slice(0,200))); p.on('response',r=>{if(r.status()>=400)errs.push(r.status()+' '+r.url().slice(21,150))});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(2500);
+  for(const v of ['planner','documents','parts','boms'].includes(path)?['Table']:['Table','Gantt','Calendar']){
+   const t=p.getByText(v,{exact:true}).filter({visible:true}).first();
+   if(!['planner','documents','parts','boms'].includes(path)){ if(!await t.count()){console.log(k,path,w,'NO TAB',v);} else {await t.click(); await p.waitForTimeout(1800);} }
+   await p.screenshot({path:`${O}${k}-${path}-${v}-${w}.png`});
+   console.log(k,path,w,v,'scrollW',await p.evaluate(()=>document.documentElement.scrollWidth),(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ').slice(-260),JSON.stringify(errs));
+  }
+  await p.context().close(); }
+ await b.close(); })();

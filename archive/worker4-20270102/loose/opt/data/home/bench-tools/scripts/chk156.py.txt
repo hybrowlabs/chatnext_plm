@@ -1,0 +1,30 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+def make(**kw):
+    d = frappe.get_doc(dict(doctype="PLM Item Revision", item_group="Products", stock_uom="Nos", **kw)).insert()
+    return d
+def release(n): frappe.db.set_value("PLM Item Revision", n, "state", "Released"); frappe.db.commit()
+def attempt(label, fn):
+    try:
+        v = fn(); frappe.db.commit(); print(label, "OK", v or "")
+    except Exception as e:
+        frappe.db.rollback(); print(label, "REFUSED", str(e)[:160])
+t = make(title="Synthetic template", is_template=1, attributes="Colour"); release(t.name)
+v = make(title="Red variant", variant_of=t.part_number, attribute_values='{"Colour": "Red"}'); release(v.name)
+print("template", t.name, "variant", v.name)
+def state(n, s): frappe.db.set_value("PLM Item Revision", n, "state", s); frappe.db.commit()
+def save_state(n, s):
+    d = frappe.get_doc("PLM Item Revision", n); d.state = s; d.flags.plm_internal = True; d.save()
+def draft_blue():
+    d = make(title="Blue", variant_of=t.part_number, attribute_values='{"Colour": "Blue"}'); return d.name
+b = draft_blue(); frappe.db.commit(); print("blue", b)
+attempt("duplicate while blue is Draft", lambda: make(title="Blue2", variant_of=t.part_number, attribute_values='{"Colour": "blue"}').name)
+attempt("cancel blue", lambda: save_state(b, "Cancelled"))
+attempt("same combination after cancel", lambda: make(title="Blue3", variant_of=t.part_number, attribute_values='{"Colour": "Blue"}').name)
+state(t.name, "Obsolete")
+attempt("retire variant after template retired", lambda: save_state(v.name, "Obsolete"))
+print(v.name, frappe.db.get_value("PLM Item Revision", v.name, "state"))
+attempt("new variant of retired template", lambda: make(title="Green", variant_of=t.part_number, attribute_values='{"Colour": "Green"}').name)
+attempt("new variant claiming Obsolete", lambda: make(title="Green2", variant_of=t.part_number, attribute_values='{"Colour": "Green"}', state="Obsolete").name)

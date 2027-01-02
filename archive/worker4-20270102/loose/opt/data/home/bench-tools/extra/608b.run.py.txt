@@ -1,0 +1,13 @@
+import os,io,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from frappe.utils.file_manager import save_file
+from pypdf import PdfWriter
+from chatnext_plm.api import supplier
+w=PdfWriter(); w.add_blank_page(300,300); o=io.BytesIO(); w.write(o)
+f=save_file("bracket-drawing.pdf",o.getvalue(),"PLM Document","PLMDOC-00004",is_private=1)
+ins=lambda dt,src,**k: (lambda n:(n.update({a:b for a,b in src.items() if a not in("name","creation","modified")}),n.update(k),setattr(n,"name",k["name"]),n.db_insert()))(frappe.new_doc(dt))
+ins("PLM Document",frappe.get_all("PLM Document",{"name":"PLMDOC-00004"},["*"])[0],name="PLMDOC-L608",title="PN-0001-B drawing",doc_number="CAD-L608",file=f.file_url)
+frappe.db.set_value("File",f.name,"attached_to_name","PLMDOC-L608")
+ins("PLM Document Link",frappe.get_all("PLM Document Link",{"parent":"PN-0001-B"},["*"])[0],name="l608",document="PLMDOC-L608",idx=9)
+for s in frappe.get_all("PLM Supplier Share",{"item_revision":"PN-0001-B"},pluck="name"): frappe.db.set_value("PLM Supplier Share",s,{"acknowledged":0,"acknowledged_on":None})
+frappe.db.commit(); frappe.set_user("plm-supplier@example.com"); print(supplier.get_shared_parts()[0]["documents"])

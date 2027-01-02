@@ -1,0 +1,23 @@
+import frappe,time
+frappe.init("gate.local",sites_path="."); frappe.connect()
+from chatnext_plm import sync_jobs as s
+from chatnext_plm.integration import bom_drift
+print("job type",frappe.get_all("Scheduled Job Type",{"method":["like","%drift%"]},["method","frequency"]))
+rs=frappe.get_all("PLM Item Revision",{"state":"Released","sync_status":"Synced","erpnext_item":["is","set"]},["name","erpnext_item"])
+bs=frappe.get_all("PLM BOM",{"state":"Released","sync_status":"Synced","erpnext_bom":["is","set"]},["name","erpnext_bom"])
+print("synced",len(rs),len(bs))
+t=time.time(); before=list(bom_drift.find()); print("clean BOM scan",before,round(time.time()-t,2),"s")
+r=rs[0]; b=[x for x in bs if x.name not in dict(before)][0]
+old=frappe.db.get_value("Item",r.erpnext_item,"description")
+l=frappe.get_all("BOM Item",{"parent":b.erpnext_bom},["name","qty","stock_qty"])[0]
+frappe.db.set_value("Item",r.erpnext_item,"description","changed in ERPNext",update_modified=False)
+frappe.db.set_value("BOM Item",l.name,{"qty":l.qty+1},update_modified=False); frappe.db.commit()
+n0=frappe.db.count("PLM Sync Log")
+t=time.time(); s.daily_drift_check(); print("run",round(time.time()-t,2),"s"); frappe.db.rollback()
+for dt,n in (("PLM Item Revision",r.name),("PLM BOM",b.name)): print(frappe.db.get_value(dt,n,["name","sync_status","sync_error","sync_attempts"]))
+print("logs +",frappe.db.count("PLM Sync Log")-n0)
+s.daily_drift_check(); print("second run logs +",frappe.db.count("PLM Sync Log")-n0)
+frappe.db.set_value("Item",r.erpnext_item,"description",old,update_modified=False)
+frappe.db.set_value("BOM Item",l.name,"qty",l.qty,update_modified=False)
+frappe.db.commit(); frappe.set_user("Administrator")
+for dt,n in (("PLM Item Revision",r.name),("PLM BOM",b.name)): s.run_one(dt,n); frappe.db.commit(); print("retry",frappe.db.get_value(dt,n,["name","sync_status","sync_error","erpnext_bom" if dt=="PLM BOM" else "erpnext_item"]),b.erpnext_bom)

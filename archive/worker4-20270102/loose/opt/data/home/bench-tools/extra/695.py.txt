@@ -1,0 +1,17 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib as L; from walklib import *
+L.OUT="/opt/data/home/bench-tools/extra/shots/695/"
+def go(b):
+    for w,h in((1440,900),(390,844)):
+        x=W(b,"engineer",w,h); x.r="engineer%d"%w
+        x.step("open",lambda:x.go("/plm/bom/L695-TOP-A"),1500)
+        x.step("show",lambda:x.btn("Show all levels").click(),3000)
+        d=x.p.get_by_role("dialog"); print(d.inner_text().replace("\n"," / ")[:600])
+        print("overflow",x.p.evaluate("[document.documentElement.scrollWidth,innerWidth]"))
+        x.step("close",lambda:x.p.keyboard.press("Escape"),1000); print("dialogs",d.count())
+        x.step("reopen",lambda:x.btn("Show all levels").click(),2000); print(len(d.inner_text()))
+        x.step("bulk",lambda:x.go("/plm/bom/BULK-00872-A"),1500)
+        x.step("bulkshow",lambda:x.btn("Show all levels").click(),5000)
+        print("rows",d.inner_text().count("BULK-"), d.evaluate("e=>[e.scrollHeight,e.clientHeight,e.getBoundingClientRect().height]"))
+        x.step("leaf",lambda:x.go("/plm/bom/L695-SUB-A"),1500); print("button on a flat BOM:",x.p.get_by_role("button",name="Show all levels").locator("visible=true").count())
+run(go)

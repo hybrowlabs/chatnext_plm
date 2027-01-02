@@ -1,0 +1,18 @@
+sent = []
+frappe.sendmail = lambda **kw: sent.append(kw)
+def mk(t):
+    frappe.set_user("plm-engineer@example.com"); n = frappe.get_doc({"doctype":"PLM Item Revision","title":t,"stock_uom":"Nos","item_group":"Products"}).insert().name; frappe.db.commit(); return n
+def rel(n, mgr="plm-manager@example.com"):
+    for u, s in (("plm-engineer@example.com", "In Review"), (mgr, "Released")):
+        frappe.set_user(u); d = frappe.get_doc("PLM Item Revision", n); d.state = s; d.save(); frappe.db.commit()
+a = mk("gate mail part"); rel(a)
+print("EXTRA released by manager", [(m["recipients"], m["subject"]) for m in sent if "released by" in m["subject"]])
+sent.clear(); d = frappe.get_doc("PLM Item Revision", a); d.save(); frappe.db.commit()
+print("EXTRA resave", [m["subject"] for m in sent if "released by" in m["subject"]])
+frappe.set_user("Administrator")
+frappe.db.set_value("User", "plm-engineer@example.com", "enabled", 0); b = frappe.get_doc({"doctype":"PLM Item Revision","title":"gate disabled","stock_uom":"Nos","item_group":"Products","owner":"plm-engineer@example.com"}).insert(); frappe.db.set_value("PLM Item Revision", b.name, "owner", "plm-engineer@example.com"); frappe.db.commit()
+sent.clear()
+for s in ("In Review", "Released"):
+    frappe.set_user("plm-manager@example.com" if s == "Released" else "Administrator"); x = frappe.get_doc("PLM Item Revision", b.name); x.state = s; x.save(); frappe.db.commit()
+print("EXTRA disabled owner", [m["subject"] for m in sent if "released by" in m["subject"]])
+frappe.set_user("Administrator"); frappe.db.set_value("User", "plm-engineer@example.com", "enabled", 1); frappe.db.commit()

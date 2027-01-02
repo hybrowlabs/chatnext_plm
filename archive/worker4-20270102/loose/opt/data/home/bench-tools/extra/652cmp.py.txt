@@ -1,0 +1,7 @@
+import os, sys, json; os.chdir("/opt/data/home/bench-tools/bench16/sites")
+import frappe; frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.api import engineer
+from chatnext_plm.chatnext_plm.report.plm_where_used import plm_where_used as wu
+out = {p: json.loads(frappe.as_json(engineer.get_part(p))) for p in ("BULK-01500-A", "BULK-02500-A", "BULK-00700-A")}
+for p in list(out): out[p + "/report"] = wu.execute(frappe._dict(component=p, multi_level=1))[1]
+json.dump(out, open(sys.argv[1], "w"), default=str)

@@ -1,0 +1,6 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+print(frappe.get_roles("plm-planner@example.com"))
+print(frappe.get_all("PLM ECO Item", fields=["parent","name","disposition_of_stock"], filters={"parent":["like","ECO-%"]}))
+for c in frappe.get_all("Comment", filters={"reference_doctype":"PLM ECO","comment_type":"Info"}, fields=["reference_name","content","owner"]): print("INFO", c)

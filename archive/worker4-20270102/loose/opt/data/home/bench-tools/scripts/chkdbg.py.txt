@@ -1,0 +1,14 @@
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+from frappe.model.workflow import apply_workflow
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision import plm_item_revision as m
+o = m.PLMItemRevision._guard
+def g(self, before):
+    ch = [(f.fieldname, before.get(f.fieldname), self.get(f.fieldname)) for f in self.meta.fields if f.fieldtype not in ("Table","Section Break","Column Break") and f.fieldname not in m.SYNC_FIELDS and (before.get(f.fieldname) or None) != (self.get(f.fieldname) or None)]
+    print("state", before.state, "->", self.state, "changed", ch, "links", m._document_links(before), m._document_links(self))
+    return o(self, before)
+m.PLMItemRevision._guard = g
+for rev in frappe.get_all("PLM Item Revision", filters={"state": "Draft"}, pluck="name", order_by="name")[:1]:
+    for a in ("Submit for Review", "Release"):
+        try: apply_workflow(frappe.get_doc("PLM Item Revision", rev), a); print(a, "ok")
+        except Exception as e: print(a, "ERR", e)
+frappe.db.rollback()

@@ -1,0 +1,12 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+import json
+print("patchlog", frappe.get_all("Patch Log", filters={"patch": ["like", "chatnext_plm%"]}, pluck="patch"))
+def v(name, data):
+    d = frappe.get_doc({"doctype": "Version", "ref_doctype": "PLM ECO", "docname": name, "data": json.dumps(data)}); d.db_insert(); return d.name
+a = v("SYN-1", {"changed": [["title", "a", "b"], ["impact_summary", "secret1", "secret2"]]})
+b = v("SYN-2", {"changed": [["impact_summary", None, "secret3"]]})
+c = v("SYN-3", {"changed": [["title", "c", "d"]], "added": [], "removed": []})
+frappe.db.delete("Patch Log", {"patch": ["like", "chatnext_plm%"]}); frappe.db.commit()
+open("/tmp/c210", "w").write(json.dumps([a, b, c]))

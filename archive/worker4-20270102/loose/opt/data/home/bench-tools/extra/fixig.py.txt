@@ -1,0 +1,6 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+def main(b):
+    for r in ("engineer","manager","admin"):
+        w=W(b,r); w.go("/desk/plm-item-revision/PN-00091-B"); w.p.wait_for_timeout(3500); w.shot("rev"); print(r,w.p.url,w.p.evaluate("(()=>{try{return JSON.stringify({ro:cur_frm.fields_dict.item_group.disp_status,read_only:cur_frm.read_only,save:cur_frm.perm[0]&&cur_frm.perm[0].write})}catch(e){return String(e)}})()"))
+run(main)

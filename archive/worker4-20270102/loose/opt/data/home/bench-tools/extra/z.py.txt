@@ -1,0 +1,8 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+def f(b):
+    s=W(b,"engineer"); s.go("/plm/changes")
+    print(s.p.evaluate("""()=>[...document.querySelectorAll('span,div')].filter(e=>e.children.length==0&&['Changes','Sign out'].includes(e.textContent.trim())).map(e=>{const c=getComputedStyle(e);return [e.textContent.trim(),e.className,c.fontSize,c.lineHeight,c.overflow,e.clientHeight,e.scrollHeight,e.parentElement.className]})"""))
+    c=b.new_context(viewport=dict(width=1440,height=900),device_scale_factor=4,storage_state=s.c.storage_state()); p=c.new_page(); p.goto(B+"/plm/changes"); p.wait_for_timeout(3000)
+    p.screenshot(path="extra/shots/zoom.png",clip=dict(x=0,y=270,width=220,height=100))
+run(f)

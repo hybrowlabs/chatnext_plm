@@ -1,0 +1,36 @@
+import sys,frappe
+from frappe.utils import nowdate, add_days
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); T=sys.argv[2]
+from chatnext_plm import bench_check; from chatnext_plm.integration import triggers
+from erpnext.buying.doctype.purchase_order.purchase_order import make_subcontracting_order
+from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
+from erpnext.subcontracting.doctype.subcontracting_order.subcontracting_order import make_subcontracting_receipt
+G="Gate Company"
+def once(dt,name,/,**k): return name if frappe.db.exists(dt,name) else frappe.get_doc({"doctype":dt,**k}).insert().name
+if T=="main": bench_check.setup_site()
+frappe.db.set_single_value("Manufacturing Settings","enable_operations_and_job_cards",1)
+once("Workstation","Bench 1",workstation_name="Bench 1",hour_rate=60); once("Operation","Weld",name="Weld",workstation="Bench 1")
+sup=once("Supplier","Sup",supplier_name="Sup",supplier_group=frappe.db.get_value("Supplier Group",{"is_group":0}))
+svc=once("Item","SVC",item_code="SVC",item_group="Products",stock_uom="Nos",is_stock_item=0)
+ab=frappe.db.get_value("Company",G,"abbr"); whs=once("Warehouse","SupWh - "+ab,warehouse_name="SupWh",company=G)
+wh=frappe.db.get_value("Warehouse",{"company":G,"is_group":0,"warehouse_name":"Stores"})
+from chatnext_plm.chatnext_plm.impact import refresh_impact
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+raw=bench_check._release_part(bench_check._part(f"Raw {T}")); top=bench_check._release_part(bench_check._part(f"Top {T}"))
+b=frappe.get_doc({"doctype":"PLM BOM","item_revision":top.name,"quantity":1,"lines":[{"component_type":"PLM Item Revision","component":raw.name,"qty":1,"uom":"Nos"}]}).insert()
+for s in ("In Review","Released"): b.state=s; b.save()
+frappe.db.commit(); triggers.run_release_batch(items=[raw.name,top.name],boms=[b.name]); frappe.db.commit(); b.reload(); top.reload(); raw.reload()
+F=top.erpnext_item; frappe.db.set_value("Item",F,"is_sub_contracted_item",1)
+once("PLM ECO Type","Design Change",type_name="Design Change",approver_roles=[{"role":"PLM Approver"}])
+eco=frappe.get_doc({"doctype":"PLM ECO","title":"Change "+T,"eco_type":"Design Change","reason":"x","affected_items":[{"item_revision_from":top.name,"item_revision_to":new_revision(top.name),"change_description":"x"}]}).insert(); frappe.db.commit()
+def show(tag):
+    r=refresh_impact(eco.name); frappe.db.commit(); print(T,tag,[tuple(x["purchase"]) for x in r["rows"] if x["item"]==F]); return r["summary"]
+print("before",show("no orders"))
+p=frappe.get_doc({"doctype":"Purchase Order","supplier":sup,"company":G,"is_subcontracted":1,"supplier_warehouse":whs,"schedule_date":add_days(nowdate(),5),"items":[{"item_code":svc,"qty":100,"rate":5,"fg_item":F,"fg_item_qty":100,"warehouse":wh,"schedule_date":add_days(nowdate(),5)}]}).insert(); p.submit()
+show("PO 100")
+s=make_subcontracting_order(p.name); s.supplier_warehouse=whs; s.service_items[0].qty=60; s.service_items[0].fg_item_qty=60; s.items[0].qty=60; s.insert(); s.submit()
+print(show("SCO 60"))
+make_stock_entry(item_code=raw.erpnext_item,qty=200,to_warehouse=whs,rate=1,company=G); r=make_subcontracting_receipt(s.name); r.items[0].qty=20; r.insert(); r.submit(); show("20 received")
+from erpnext.subcontracting.doctype.subcontracting_order.subcontracting_order import update_subcontracting_order_status
+update_subcontracting_order_status(s.name,"Closed"); frappe.db.commit(); print("  statuses",frappe.db.get_value("Subcontracting Order",s.name,"status"),frappe.db.get_value("Purchase Order",p.name,"status")); show("SCO closed")
+print("errors",frappe.get_all("Error Log",pluck="method"))

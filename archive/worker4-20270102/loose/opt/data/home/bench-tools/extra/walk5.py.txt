@@ -1,0 +1,22 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+part,eco=sys.argv[1:3]
+def main(b):
+    e=W(b,"engineer")
+    e.step("Reopen",lambda:(e.go("/desk/plm-eco/"+eco),e.p.wait_for_timeout(3000),e.btn("Actions",False).click(),e.p.wait_for_timeout(800),e.p.get_by_text("Reopen",exact=True).locator("visible=true").first.click()),4000)
+    e.go("/plm/change/"+eco); e.see(200); e.step("Submit again",lambda:e.btn("Submit for approval").click(),4000); e.see(300)
+    a=W(b,"approver"); a.go("/plm/review/"+eco); a.step("Approve",lambda:a.btn("Approve").click(),4000); a.see(300)
+    m=W(b,"manager"); m.go("/plm/manager"); m.see(300); m.step("click ready",lambda:m.p.get_by_text("Guide loop change").first.click(),3500); m.see(1200)
+    m.step("Release now",lambda:m.btn("Release now").click(),2000); m.see(300,900)
+    m.step("confirm",lambda:m.p.get_by_role("dialog").get_by_role("button",name="Release").last.click(),8000); m.see(1200)
+    d=W(b,"doccontrol"); d.go("/plm/doccontrol")
+    d.step("More actions",lambda:d.p.get_by_role("button",name="More actions").first.click(),1000); d.shot("menu")
+    d.step("Share a part",lambda:d.p.get_by_text("Share a part").locator("visible=true").first.click(),3000); d.see(400)
+    d.step("part list",lambda:d.p.get_by_role("combobox").first.click()); d.see(700)
+    d.step("part",lambda:d.p.get_by_role("option",name="Guide loop plate").first.click()); 
+    d.step("supplier list",lambda:d.p.get_by_role("combobox").nth(1).click()); d.step("supplier",lambda:d.p.get_by_role("option",name="supplier").first.click()); d.see(700)
+    d.step("Share",lambda:d.btn("Share").click()); d.see(900); 
+    d.step("confirm",lambda:d.p.get_by_role("dialog").get_by_role("button",name="Share").last.click(),4000); d.see(500); d.go("/plm/shares"); d.see(400)
+    s=W(b,"supplier"); s.go("/plm/supplier"); s.see(400); s.step("open part",lambda:s.p.get_by_text("Guide loop plate").first.click(),3000); s.see(600)
+    s.step("Download",lambda:s.btn("Download").click()); s.step("Confirm",lambda:s.btn("Confirm I have rev",False).click(),4000); s.see(500)
+run(main)

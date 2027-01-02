@@ -1,0 +1,29 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:w>500?900:844}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+const d=JSON.parse(fs.readFileSync('/tmp/w4_478.json'));
+ const dir='/opt/data/home/bench-tools/extra/shots/preview'; fs.mkdirSync(dir,{recursive:true});
+ const R=d.rel, D=d.draft, E=d.eco;
+ const pages={engineer:['compare/'+R,'documents'], quality:['quality'], viewer:['viewer'], supplier:['supplier'], admin:['admin','sync-log']};
+ for(const [k,paths] of Object.entries(pages)) for(const w of [1440,390]) for(const path of paths){
+  const n=`${w>500?'desktop':'phone'}-${k}-${path.split('/')[0]}`;
+  let p; try { p=await open(k,w,path); } catch(e) { console.log('EXTRA',n,'LOAD FAIL',String(e).slice(0,100)); continue; }
+  const m=await p.evaluate(()=>{ let extra=0; const wide=[]; for(const el of document.querySelectorAll('body *')){ const cs=getComputedStyle(el), r=el.getBoundingClientRect();
+      if(/auto|scroll|hidden/.test(cs.overflowY) && el.clientHeight>200) extra=Math.max(extra,el.scrollHeight-el.clientHeight);
+      if(r.width>0&&r.height>0&&r.right>innerWidth+2&&cs.visibility!=='hidden'){ let a=el.parentElement, sc=false; while(a){ if(/auto|scroll/.test(getComputedStyle(a).overflowX)){sc=true;break;} a=a.parentElement;} const t=(el.innerText||'').trim(); if(!sc&&t&&el.children.length===0) wide.push(t.slice(0,30)); } }
+    return {extra,wide:wide.slice(0,3),len:document.body.innerText.length,head:(()=>{const h=document.querySelector('header'); return h?h.scrollHeight-h.clientHeight:0})()}; });
+  await p.screenshot({path:`${dir}/${n}.png`});
+  if(m.extra>20){ await p.setViewportSize({width:w,height:(w>500?900:844)+Math.min(m.extra,2500)}); await p.waitForTimeout(800); await p.screenshot({path:`${dir}/${n}-full.png`}); }
+  const t=await txt(p); const bad=(t.match(/undefined|\[object Object\]|NaN|\{\{|Could not load[^.]*|Page not found|not permitted/gi)||[]).slice(0,3);
+  console.log('EXTRA',n,'len',m.len,m.extra>20?'below-fold '+m.extra:'',m.wide.length?'CLIPPED '+JSON.stringify(m.wide):'',m.head>2?'header-overflow '+m.head:'',bad.length?JSON.stringify(bad):'',p.errs.length?JSON.stringify(p.errs.slice(0,3)):'');
+  await p.context().close();
+ }
+ await b.close(); })();

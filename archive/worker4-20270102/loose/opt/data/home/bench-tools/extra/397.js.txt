@@ -1,0 +1,16 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await (await b.newContext({viewport:{width:1300,height:850}})).newPage(); const errs=[];
+ p.on('pageerror',e=>errs.push(String(e).slice(0,120)));
+ await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:'plm-engineer@example.com',pwd}});
+ const r=await (await p.request.get('http://127.0.0.1:8016/api/resource/PLM%20ECR?filters=[["title","=","button request"]]')).json();
+ await p.goto('http://127.0.0.1:8016/desk/plm-ecr/'+r.data[0].name,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(5000);
+ const btn=p.getByRole('button',{name:'Create Change Order'});
+ console.log('EXTRA button',await btn.count());
+ if(await btn.count()){await btn.first().click(); await p.waitForTimeout(5000);
+  console.log('EXTRA new',p.url().replace('http://127.0.0.1:8016',''),await p.evaluate(()=>[window.cur_frm&&cur_frm.doc.source_ecr,window.cur_frm&&cur_frm.doc.title,window.cur_frm&&cur_frm.doc.reason]));}
+ console.log('EXTRA errs',JSON.stringify(errs.slice(0,4)));
+ await p.screenshot({path:'/tmp/c397.png'}); await b.close();
+})();

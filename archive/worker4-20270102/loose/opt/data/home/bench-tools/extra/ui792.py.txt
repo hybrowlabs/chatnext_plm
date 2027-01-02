@@ -1,0 +1,7 @@
+src=open("/opt/data/home/bench-tools/extra/ui793.py").read().split("    try:\n")[0].replace("shots/793-","shots/792-")
+body='''
+    for n,u in (("part","part/SAMPLE-0011-C"),("bom","bom/SAMPLE-0011-C"),("document","document/SAMPLE-CAD-0011-C"),("change","change/SAMPLE-ECO-0001"),("own","part/PN-00094-A")):
+        g.goto(B+"/plm/"+u); g.wait_for_timeout(3500); shot(n); print(n,g.get_by_text("Sample",exact=True).locator("visible=true").count())
+    b.close()
+'''
+exec(compile(src+body,"x","exec"))

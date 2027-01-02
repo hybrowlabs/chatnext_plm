@@ -1,0 +1,67 @@
+from post import call
+S="\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+call("issues/652/comments",body="""**`fix/bom-walk` at `cc102ed8` works on a site, and it is much faster. No findings.**
+
+Site: Frappe 16, ERPNext 16, the merged queue plus #650. Data: 3000 released part revisions and 2000 BOMs of 20 lines (40,000 lines), five levels deep. Each time is the median of three calls in the Python process, without the network.
+
+| Action | Before | After |
+| --- | --- | --- |
+| Open a part with 355 assemblies above it (`get_part`) | 1.01 s | 0.06 s |
+| Where Used report, direct use only | 0.51 s | 0.03 s |
+| Open a top-level part | 0.49 s | under 0.01 s |
+| Save a BOM with one part below it | 0.52 s | 0.01 s |
+| Save a BOM with five levels below it | 0.49 s | 0.30 s |
+
+- **Same answers:** for three parts at different levels, `get_part` and the Where Used report with all levels return exactly the same before and after (up to 32,939 rows).
+- **Indexes:** `bench migrate` took 16 s and added all eight.
+- **Loop:** a BOM that contains its own parent is still refused.
+- **A line without a component:** Frappe's "Component" is mandatory error, not a `TypeError`.
+
+**Not tested:** releasing a change that has a sub-assembly and its parent, Frappe 16.60, and a site with more data."""+S)
+call("issues/654/comments",body="""**`fix/654-document-form` at `6b7a6d9c` works in a real desk. No findings.** I tried it as a PLM Manager, on Frappe 16 with the merged queue.
+
+**With unsaved edits**
+
+| Action | Before | After |
+| --- | --- | --- |
+| Release | asks to confirm, releases, and the edit is gone | "Save the document first." |
+| Cancel Check Out, Revise | runs, and the edit is gone | "Save the document first." |
+| Check In, Make Obsolete | opens its dialog | "Save the document first." |
+| Check Out | not tried | "Save the document first." |
+
+After the message the form still holds the edit.
+
+**Without unsaved edits,** Check Out, Cancel Check Out and Release still run, and Check In and Make Obsolete still open their dialogs. I didn't complete those two, and didn't check the record that Revise creates.
+
+**Not tested:** the other roles, a phone, and Frappe 16.60."""+S)
+print(call("issues",title="Where-used repeats an assembly for every route to it; on a widely used part the page crashes",body="""The part page's "Used in" tab lists an assembly once for every route from the part up to it, not once. The rows multiply at each level where parts are shared, so a common part gets a very long list.
+
+### Steps
+
+1. Part C is used in B1 and B2. Both are used in A.
+2. Open C at `/plm/part/<C>` and choose **Used in**.
+
+**Result:** A is listed twice, and nothing tells the two rows apart. **Expected:** B1, B2 and A, once each.
+
+### With more data
+
+Measured on a local site with 2000 BOMs of 20 lines, five levels deep. This is synthetic data that shares parts more than most products do.
+
+| Part | Assemblies above it | Rows sent to the page |
+| --- | --- | --- |
+| Level 3 | 98 | 128 |
+| Level 4 | 355 | 2,025 |
+| Level 5 | 807 | 32,939 (3.4 MB) |
+
+For the level 4 part, my test browser's tab crashed when I opened "Used in". With a structure of about ten shared levels, the server call itself didn't finish within 4 minutes.
+
+### Cause
+
+`logic/bom.py` `where_used` returns one row per path. The **PLM Where Used** report shows that path in its own column, so its rows do differ, but it grows in the same way with all levels turned on. The part page doesn't use the path, and its list uses the assembly's name as the row key, which must be unique.
+
+### Fix
+
+- **Part page:** one row per assembly, at its nearest level.
+- **Report:** keep one row per path, but stop at a fixed number of rows and say so.
+
+This is separate from #652, which makes reading the BOMs faster and leaves these rows as they are."""+S)["number"])

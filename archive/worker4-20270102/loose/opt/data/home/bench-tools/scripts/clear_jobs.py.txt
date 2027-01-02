@@ -1,0 +1,8 @@
+"""Remove queued jobs of my dropped w4- and cad-test sites. Run in the bench directory."""
+import json,os,redis,pickle,zlib
+r=redis.from_url(json.load(open("sites/common_site_config.json"))["redis_queue"]); n=0
+for q in r.keys("rq:queue:*"):
+    for j in r.lrange(q,0,-1):
+        k=b"rq:job:"+j; site=pickle.loads(zlib.decompress(r.hget(k,b"data")))[3].get("site") or ""
+        if site.startswith(("w4-","cad-test")) and not os.path.isdir("sites/"+site): r.lrem(q,0,j); r.delete(k); n+=1
+print("removed",n,"jobs")

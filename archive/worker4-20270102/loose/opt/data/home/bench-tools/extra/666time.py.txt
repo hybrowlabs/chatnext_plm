@@ -1,0 +1,25 @@
+import frappe, os, time, types, subprocess
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init("gate.local"); frappe.connect()
+A="/opt/data/home/bench-tools/bench16/apps/chatnext_plm"
+def load(rev,path):
+    src=subprocess.run(["git","-C",A,"show",rev+":chatnext_plm/"+path],capture_output=True,text=True,check=True).stdout
+    m=types.ModuleType("t_"+rev); m.__dict__["__name__"]="t_"+rev; exec(compile(src,rev+path,"exec"),m.__dict__); return m
+def run(label,f):
+    n=[0]; o=frappe.db.sql
+    def c(*a,**k): n[0]+=1; return o(*a,**k)
+    frappe.db.sql=c; t=time.time()
+    try: r=f()
+    finally: frappe.db.sql=o
+    print(label,round(time.time()-t,1),"s",n[0],"queries","found",len(r) if r is not None else "-",flush=True); return r
+frappe.db.commit=lambda *a,**k:None
+bad=[]
+print("synced boms",frappe.db.count("PLM BOM",{"sync_status":"Synced","state":"Released"}),"items",frappe.db.count("PLM Item Revision",{"sync_status":"Synced","state":"Released"}))
+for rnd in (1,2):
+  for name,rev in (("before","115f47ca"),("after","d71b39f1")):
+    b=load(rev,"integration/bom_drift.py"); s=load(rev,"sync_jobs.py")
+    flagged=[]; s.__dict__["_flag"]=lambda n,*a,**k: flagged.append(n)
+    run(name+" items",s._check_items)
+    r=run(name+" boms",lambda:list(b.find())); bad.append((sorted(flagged),sorted(r)))
+    frappe.db.rollback()
+print("same findings",all(x==bad[0] for x in bad),bad[0][0][:3],bad[0][1][:3])

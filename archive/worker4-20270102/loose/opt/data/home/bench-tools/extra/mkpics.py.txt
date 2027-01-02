@@ -1,0 +1,8 @@
+s=open("bench16/apps/chatnext_plm/scripts/bench_check.sh").read()
+a,b=s.split('    ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/viewer_check.py')
+b=b.split("downloads_logged\n",1)[1].split('    ADMIN_PASSWORD="$ADMIN_PASSWORD" "$BROWSER_PYTHON" apps/chatnext_plm/scripts/page_shots.py')[0]
+s=a+"    sleep 8\n"+b+"fi\n"
+s=s.replace('SITE="plm-gate-$$.localhost"','SITE="plm-gate-pics.localhost"').replace("trap cleanup EXIT",'trap \'[ -z "$SERVER" ] || pkill -P "$SERVER"; kill "$SERVER"\' EXIT')
+# keep the made-up passwords for a second try on this throwaway site
+s=s.replace("cleanup() {",'umask 077; printf %s "$ADMIN_PASSWORD" > "$PICS_SECRET.a"\ncleanup() {',1).replace("        export SCREENSHOT_PASSWORD\n",'        printf %s "$SCREENSHOT_PASSWORD" > "$PICS_SECRET.s"\n        export SCREENSHOT_PASSWORD\n')
+open("extra/pics_check.sh","w").write(s)

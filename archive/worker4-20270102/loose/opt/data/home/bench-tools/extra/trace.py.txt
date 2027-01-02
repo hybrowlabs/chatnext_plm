@@ -1,0 +1,9 @@
+import traceback, frappe.permissions as P
+class L(list):
+    def append(s,m):
+        print("EXTRA TRACE"); [print("EXTRA  ",f.filename.split("apps/")[-1],f.lineno,f.name,f.line) for f in traceback.extract_stack()[-14:-1]]; super().append(m)
+frappe.local.message_log=L()
+frappe.set_user("plm-engineer@example.com")
+from chatnext_plm.api.cad import get_preview
+get_preview("PLMDOC-00004")
+print("EXTRA log", [m.get("message","")[:80] for m in frappe.local.message_log])

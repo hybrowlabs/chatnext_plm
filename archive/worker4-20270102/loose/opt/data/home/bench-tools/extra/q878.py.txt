@@ -1,0 +1,38 @@
+import sys,frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); g=frappe.get_all; again=len(sys.argv)>2
+from chatnext_plm import bench_check; from chatnext_plm.demo import synthetic
+from chatnext_plm.chatnext_plm import impact
+from erpnext.accounts.doctype.payment_request.payment_request import make_payment_request
+from erpnext.buying.doctype.purchase_order.purchase_order import make_purchase_receipt
+from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
+if not again:
+    bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit()
+eco=frappe.get_doc("PLM ECO",g("PLM ECO",filters={"state":"Draft"},pluck="name",order_by="name")[0]) if g("PLM ECO",filters={"state":"Draft"}) else None
+if not eco:
+    rev=g("PLM Item Revision",filters={"state":"Released"},pluck="name",order_by="name")[0]
+    eco=frappe.get_doc({"doctype":"PLM ECO","title":"Probe","eco_type":g("PLM ECO Type",pluck="name")[0],"affected_items":[{"item_revision_from":rev}]}).insert()
+item="Q878-PART"
+if not frappe.db.exists("Item",item):
+    frappe.get_doc({"doctype":"Item","item_code":item,"item_name":"Probe part","item_group":"Products","stock_uom":"Nos","valuation_rate":5}).insert()
+r=eco.affected_items[0]; rev=r.item_revision_to or r.item_revision_from; frappe.db.set_value("PLM Item Revision",rev,"erpnext_item",item)
+for f in ("item_revision_from","item_revision_to"):
+    if r.get(f): frappe.db.set_value("PLM Item Revision",r.get(f),"erpnext_item",item)
+co=g("Company",pluck="name")[0]; wh=g("Warehouse",filters={"company":co,"is_group":0,"warehouse_name":"Stores"},pluck="name")[0]; day=frappe.utils.add_days(frappe.utils.today(),7)
+if not frappe.db.exists("Supplier","Probe Supplier"): frappe.get_doc({"doctype":"Supplier","supplier_name":"Probe Supplier","supplier_group":g("Supplier Group",filters={"is_group":0},pluck="name")[0]}).insert()
+if not frappe.db.exists("Customer","Probe Customer"): frappe.get_doc({"doctype":"Customer","customer_name":"Probe Customer","customer_group":g("Customer Group",filters={"is_group":0},pluck="name")[0],"territory":g("Territory",filters={"is_group":0},pluck="name")[0]}).insert()
+def show(label):
+    d=impact.collect_impact(frappe.get_doc("PLM ECO",eco.name)); row=[x for x in d["rows"] if x["item"]==item][0]
+    print(f"{label:46} PO",g("Purchase Order",filters={"docstatus":1},pluck="status"),"SO",g("Sales Order",filters={"docstatus":1},pluck="status"),"| purchase",row["purchase"],"sales",row["sales"])
+frappe.db.savepoint("s"); show("no orders")
+po=frappe.get_doc({"doctype":"Purchase Order","supplier":"Probe Supplier","company":co,"schedule_date":day,"items":[{"item_code":item,"qty":10,"rate":5,"warehouse":wh,"schedule_date":day}]}).insert(); po.submit()
+so=frappe.get_doc({"doctype":"Sales Order","customer":"Probe Customer","company":co,"delivery_date":day,"items":[{"item_code":item,"qty":4,"rate":9,"warehouse":wh,"delivery_date":day}]}).insert(); so.submit()
+show("submitted")
+for d in (po,so):
+    try:
+        make_payment_request(dt=d.doctype,dn=d.name,party_type="Supplier" if d is po else "Customer",party=d.get("supplier") or d.get("customer"),recipient_id="probe@example.com",submit_doc=1,mute_email=1,return_doc=1,payment_request_type="Outward" if d is po else "Inward")
+    except Exception as e: print("PAYMENT REQUEST FAILED",d.doctype,type(e).__name__,str(e)[:300])
+show("advance requested")
+pr=make_purchase_receipt(po.name); pr.items[0].qty=6; pr.insert(); pr.submit(); show("6 of 10 received")
+dn=make_delivery_note(so.name); dn.items[0].qty=1; dn.insert(); dn.submit(); show("1 of 4 delivered")
+pr=make_purchase_receipt(po.name); pr.insert(); pr.submit(); dn=make_delivery_note(so.name); dn.insert(); dn.submit(); show("all received and delivered")
+frappe.db.rollback()

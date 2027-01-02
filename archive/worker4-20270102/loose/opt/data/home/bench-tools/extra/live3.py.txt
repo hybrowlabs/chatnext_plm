@@ -1,0 +1,11 @@
+from live import *
+def main(b):
+    for role in ("admin","manager","engineer"):
+        s=L(b,role)
+        def cap(x):
+            if "reportview.get" in x.url: print("  REQ",x.status,(x.request.post_data or "")[:900]); print("  RES",x.text()[:900] if x.status>=400 else "ok")
+        s.p.on("response",cap)
+        print("==",role); s.go("/desk/plm-bom",6000); s.shot("desk-bom"); print(s.errs())
+        r=s.c.request.get(B+"/api/resource/PLM BOM?limit_page_length=2"); print(" resource",r.status,r.text()[:300])
+        r=s.c.request.get(B+"/api/method/frappe.utils.change_log.get_versions"); print(" ver",r.status,r.text()[:400])
+run(main)

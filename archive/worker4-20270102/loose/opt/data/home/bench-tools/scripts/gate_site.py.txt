@@ -1,0 +1,32 @@
+import glob, json, os, frappe
+BT = "/opt/data/home/bench-tools"
+os.chdir(BT + "/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+app = BT + "/bench16/apps/chatnext_plm/chatnext_plm"
+missing = []
+for f in glob.glob(app + "/**/*.json", recursive=True):
+    if "/node_modules/" in f or "/public/" in f:
+        continue
+    d = json.load(open(f))
+    for r in d if isinstance(d, list) else [d]:
+        if not isinstance(r, dict):
+            continue
+        dt, name = r.get("doctype"), r.get("name") or r.get("role_name")
+        if not dt:
+            continue
+        if not frappe.db.exists("DocType", dt) or (name and not frappe.db.exists(dt, name)):
+            missing.append((dt, name, f[len(app):]))
+for m in missing:
+    print("MISSING", m)
+from chatnext_plm.logic import persona as p
+from frappe.utils.password import update_password
+pw = open(BT + "/run/gate.secret").read().strip()
+for who in p.PERSONAS:
+    email = "plm-" + who.key + "@example.com"
+    if not frappe.db.exists("User", email):
+        u = frappe.get_doc({"doctype": "User", "email": email, "first_name": who.key, "send_welcome_email": 0}).insert()
+        u.add_roles(who.role)
+    update_password(email, pw)
+frappe.db.commit()
+print("missing", len(missing))
+raise SystemExit(1 if missing else 0)

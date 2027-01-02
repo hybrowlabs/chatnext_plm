@@ -1,0 +1,17 @@
+import frappe, os, time
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init("gate.local"); frappe.connect(); frappe.flags.mute_emails=True
+from chatnext_plm.integration import triggers
+rev=frappe.get_all("PLM Item Revision",filters={"name":["like","BULK-%"]},fields=["name","state","sync_status","item_group","stock_uom"],order_by="name")
+bom=frappe.get_all("PLM BOM",filters={"name":["like","BOM-BULK%"]},fields=["name","state","sync_status"],order_by="name")
+from collections import Counter
+print(Counter((r.state,r.sync_status,r.item_group) for r in rev),Counter((r.state,r.sync_status) for r in bom), frappe.db.count("PLM BOM Line",{"parent":["like","BOM-BULK%"]}))
+t=time.time()
+for dt,rows,k in (("items",rev,"items"),("boms",list(reversed(bom)),"boms")):
+    todo=[r.name for r in rows if r.state=="Released" and r.sync_status!="Synced"]
+    for i in range(0,len(todo),50):
+        a=dict(items=[],boms=[],obsolete=[]); a[k]=todo[i:i+50]
+        triggers.run_release_batch(**a); frappe.db.commit()
+        if i%500==0: print(dt,i,round(time.time()-t),flush=True)
+        if time.time()-t>1500: break
+print("done",round(time.time()-t),frappe.db.count("PLM BOM",{"sync_status":"Synced"}),frappe.db.count("PLM Item Revision",{"sync_status":"Synced"}))

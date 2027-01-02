@@ -1,0 +1,29 @@
+import sys,frappe
+S=sys.argv[1]
+def conn():
+    frappe.init(site=S,force=True); frappe.connect(); frappe.set_user("Administrator")
+conn()
+from chatnext_plm import bench_check; from chatnext_plm.demo import synthetic
+bench_check.setup_site(); synthetic.load(frappe)
+frappe.get_doc("User","Administrator").add_roles("PLM Planner"); 
+from chatnext_plm.api import planner
+from chatnext_plm.chatnext_plm import notifications as N
+R="PLM Item Revision"
+def case(tag,race,first="Scrap",mine="Scrap",same=False):
+    eco=frappe.get_doc("PLM ECO",frappe.get_all("PLM ECO",pluck="name")[0]).name
+    rel=frappe.get_all(R,filters={"state":"Released"},pluck="name",limit=2)
+    frappe.db.set_value("PLM ECO",eco,"state","Approved")
+    frappe.db.delete("PLM ECO Item",{"parent":eco}); rows=[]; start="Rework" if same else None
+    for i,r in enumerate(rel):
+        d=frappe.get_doc({"doctype":"PLM ECO Item","parent":eco,"parenttype":"PLM ECO","parentfield":"affected_items","idx":i+1,"item_revision_from":r,"disposition_of_stock":start}); d.db_insert(); rows.append(d.name)
+    frappe.db.delete("ToDo",{"reference_name":eco})
+    import inspect; prefix=N.notify.STOCK_PREFIX
+    frappe.get_doc({"doctype":"ToDo","allocated_to":"Administrator","description":prefix+" x","reference_type":"PLM ECO","reference_name":eco,"status":"Open"}).insert(); frappe.db.commit()
+    a=frappe.local.db
+    if race: a.sql("select count(*) from `tabUser`")          # A's request has started
+    frappe.connect(); frappe.set_user("Administrator"); b=frappe.local.db; assert b is not a
+    planner.set_disposition(eco,rows[0] if same else rows[1],first); b.commit(); b.close()
+    frappe.local.db=a; planner.set_disposition(eco,rows[0],mine); a.commit()
+    print(tag,frappe.get_all("PLM ECO Item",filters={"parent":eco},pluck="disposition_of_stock",order_by="idx"),"todo:",frappe.get_all("ToDo",filters={"reference_name":eco},pluck="status"))
+case("one after the other",False); case("same moment",True)
+case("same line: was Rework, B sets Scrap, A then Rework",True,"Scrap","Rework",True)

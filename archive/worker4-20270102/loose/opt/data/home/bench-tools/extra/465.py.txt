@@ -1,0 +1,6 @@
+frappe.set_user("plm-engineer@example.com")
+from chatnext_plm.api import engineer
+def mk(t,pn): return engineer.save_part({"part_number":pn,"title":t,"stock_uom":"Nos","item_group":"Products"})
+a=mk("gate assembly","GA-1"); b=mk("gate bolt","GB-1"); c=mk("gate cap","GC-1"); frappe.db.commit()
+print("EXTRA parts",a,b,c)
+frappe.set_user("Administrator")

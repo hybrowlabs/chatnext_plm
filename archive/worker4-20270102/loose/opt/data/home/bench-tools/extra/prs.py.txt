@@ -1,0 +1,9 @@
+import json,re,subprocess,sys,os
+T=re.search(r"://[^:]+:([^@]+)@git\.hybrowlabs\.com",open(os.path.expanduser("~/.git-credentials")).read()).group(1)
+R="https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/"
+def get(u): return json.loads(subprocess.run(["curl","-sS","-K","-",R+u],input='header = "Authorization: token %s"'%T,capture_output=True,text=True).stdout)
+for n in sys.argv[1:]:
+    p=get("pulls/"+n); h=p["head"]["sha"]; s=get("commits/%s/status"%h)
+    print(n,h[:8],"mergeable",p["mergeable"],s.get("state"),[(x["context"],x["status"]) for x in s.get("statuses") or []])
+    for r in get("pulls/%s/reviews"%n): print("   review",r["user"]["login"],r["state"],r["commit_id"][:8],"stale" if r["stale"] else "",r["body"][:150].replace("\n"," "))
+    for c in get("issues/%s/comments"%n)[-3:]: print("   comment",c["user"]["login"],c["created_at"],c["body"][:200].replace("\n"," "))

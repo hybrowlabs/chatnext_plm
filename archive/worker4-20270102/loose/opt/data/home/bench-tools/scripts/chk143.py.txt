@@ -1,0 +1,11 @@
+import datetime, json, requests
+B = "http://127.0.0.1:8016"
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+s = requests.Session(); s.trust_env = False
+s.post(B + "/api/method/login", data={"usr": "plm-manager@example.com", "pwd": pw}).raise_for_status()
+t = datetime.date.today()
+past, fut = str(t - datetime.timedelta(30)), str(t + datetime.timedelta(30))
+for f in ({}, {"from_date": past}, {"from_date": fut}, {"to_date": fut}, {"to_date": past}, {"from_date": past, "to_date": fut}):
+    r = s.get(B + "/api/method/frappe.desk.query_report.run", params={"report_name": "PLM ECO History", "filters": json.dumps(f)})
+    m = r.json().get("message") or {}
+    print(f, r.status_code, len(m.get("result") or []), str(r.json().get("exception") or "")[:200])

@@ -1,0 +1,16 @@
+import json, urllib.request, urllib.parse, http.cookiejar, pathlib
+pwd = pathlib.Path("/opt/data/home/bench-tools/run/gate.secret").read_text().strip()
+B = "http://127.0.0.1:8016"
+def session(u):
+    o = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    o.open(B + "/api/method/login", urllib.parse.urlencode({"usr": u, "pwd": pwd}).encode(), timeout=60)
+    return o
+def call(o, method, body):
+    try:
+        r = o.open(urllib.request.Request(B + "/api/method/" + method, json.dumps(body).encode(), {"Content-Type": "application/json"}), timeout=60)
+        return r.status, r.read()[:90].decode()
+    except urllib.error.HTTPError as e:
+        d = json.loads(e.read() or b"{}"); return e.code, d.get("exc_type"), str(d.get("_server_messages", ""))[:90]
+s = session("plm-supplier@example.com")
+for label, v in (("filter", {"name": ["like", "%"]}), ("list", ["like", "%"]), ("empty", "")):
+    print("EXTRA ack", label, call(s, "chatnext_plm.api.supplier.acknowledge", {"share": v}))

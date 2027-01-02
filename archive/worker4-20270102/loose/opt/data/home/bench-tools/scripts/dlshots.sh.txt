@@ -1,0 +1,10 @@
+#!/bin/sh
+. /opt/data/home/bench-tools/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH; cd $BT/bench16; S=w4-dl.localhost; A=apps/chatnext_plm; L=$BT/gate/dlshots.log
+export ADMIN_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n') DB_ROOT_PASSWORD=ARCHIVE_PASSWORD_REQUIRED FONTCONFIG_FILE=$BT/browser/fonts.conf CHROMIUM=/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell
+git -C $A fetch -q /tmp/w822 HEAD; N=$(git -C $A rev-parse FETCH_HEAD); echo "head $N"
+git -C $A checkout -q -- .; git -C $A clean -qfd -e node_modules; git -C $A checkout -q --detach $N
+{ sh $A/scripts/first_hour_site.sh $S && bench --site $S install-app chatnext_plm && bench build --app chatnext_plm; } > $L 2>&1 || { tail -5 $L; echo FINISHED; exit 1; }
+CI=1 bench --site $S serve --port 8021 --noreload >> $L 2>&1 & P=$!; sleep 6
+$BT/pwvenv/bin/python $BT/extra/dlshots.py http://127.0.0.1:8021 2>&1; kill $P; sleep 1
+bench drop-site $S --force --no-backup --db-root-password ARCHIVE_PASSWORD_REQUIRED >/dev/null 2>&1; rm -rf archived/sites/$S*; ls sites archived/sites | grep w4-dl || echo dropped
+echo FINISHED

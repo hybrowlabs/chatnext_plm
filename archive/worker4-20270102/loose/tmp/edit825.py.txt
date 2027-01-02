@@ -1,0 +1,7 @@
+import json,re,subprocess,os
+T=re.search(r"://[^:]+:([^@]+)@git\.hybrowlabs\.com",open(os.path.expanduser("~/.git-credentials")).read()).group(1)
+R="https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/pulls/825"
+def call(*a): return json.loads(subprocess.run(["curl","-sS","-K","-",*a],input='header = "Authorization: token %s"'%T,capture_output=True,text=True).stdout)
+b=call(R)["body"]; old="A unit test covers the condition."; assert old in b
+json.dump({"body":b.replace(old,"A unit test only checks that both notices carry the condition, not its result.")},open("/tmp/e.json","w"))
+r=call("-X","PATCH","-H","Content-Type: application/json","-d","@/tmp/e.json",R); print([l for l in r["body"].splitlines() if "Not tried" in l])

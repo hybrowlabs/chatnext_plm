@@ -1,0 +1,10 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+b = frappe.get_all("PLM BOM", fields=["name","item_revision","state"], order_by="name")
+have = {x.item_revision for x in b}
+for x in b:
+    p = frappe.db.get_value("PLM Item Revision", x.item_revision, "previous_revision")
+    if p in have: print("SECOND", x.name); break
+else: print("NONE", b[:5])
+print("FIRST", [x.name for x in b if x.item_revision.endswith("-A")][0])

@@ -1,0 +1,12 @@
+import subprocess,sys
+from playwright.sync_api import sync_playwright
+src=open("/opt/data/home/bench-tools/extra/ui793.py").read()
+head=src.split("    try:\n")[0]
+body='''    try:
+        guide("8-done"); print(g.inner_text("body")[-900:]); click("Open the part"); g.wait_for_timeout(5000); print(g.url); g.screenshot(path=S+"item.png")
+        g.goto(B+"/plm/change/ECO-2026-00015"); g.wait_for_timeout(3000); shot("released")
+    except Exception as e:
+        print("STOP",str(e)[:400],g.url); g.screenshot(path=S+"stop.png")
+    b.close()
+'''
+exec(compile(head+body,"x","exec"))

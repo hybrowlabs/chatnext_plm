@@ -1,0 +1,30 @@
+from chatnext_plm.api import engineer
+E="plm-engineer@example.com"; M="plm-manager@example.com"
+frappe.set_user(E)
+part = engineer.save_part({"part_number": "ED-1", "title": "Edit part", "stock_uom": "Nos"})
+kid = engineer.save_part({"part_number": "ED-2", "title": "Child", "stock_uom": "Nos"})
+d=frappe.get_doc("PLM Item Revision", part); d.description='<div><p><b>Bold</b> intro</p><ul><li>one</li></ul></div>'; d.save(); frappe.db.commit()
+new_bom(part,"Engineering",[{"component": kid}])
+print("EXTRA part", part, kid)
+def tryit(label, user, fn):
+    frappe.set_user(user); frappe.local.message_log = []
+    try: print("EXTRA", label, "OK", fn())
+    except Exception as e: frappe.db.rollback(); print("EXTRA", label, type(e).__name__, str(e)[:110])
+    else: frappe.db.commit()
+for k in ("supplier", "viewer", "planner", "quality", "doccontrol", "approver"):
+    u = "plm-%s@example.com" % k
+    tryit("add " + k, u, lambda: engineer.add_document(part, "x", "Drawing"))
+    tryit("action " + k, u, lambda: engineer.apply_part_action(part, "Submit for Review"))
+    tryit("edit " + k, u, lambda: engineer.save_part({"title": "hack"}, part))
+    tryit("actions seen " + k, u, lambda: engineer.get_part(part)["actions"])
+tryit("actions eng", E, lambda: (engineer.get_part(part)["actions"], engineer.get_part(part)["can_revise"]))
+tryit("eng release", E, lambda: engineer.apply_part_action(part, "Release"))
+tryit("bad action", E, lambda: engineer.apply_part_action(part, "Nope"))
+tryit("filter rev", E, lambda: engineer.add_document({"part_number": "ED-1"}, "x", "Drawing"))
+tryit("filter action", E, lambda: engineer.apply_part_action({"part_number": "ED-1"}, "Release"))
+tryit("edit state via save_part", E, lambda: engineer.save_part({"state": "Released", "title": "Edit part"}, part) and frappe.db.get_value("PLM Item Revision", part, "state"))
+n0 = lambda: frappe.db.count("PLM Document")
+before = n0()
+tryit("add bad usage", E, lambda: engineer.add_document(part, "x", "Drawing", "Junk")); frappe.db.rollback()
+print("EXTRA orphan docs", n0() - before)
+frappe.set_user("Administrator")

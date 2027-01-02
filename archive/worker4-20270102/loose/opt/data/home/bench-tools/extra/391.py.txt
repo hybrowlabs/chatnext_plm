@@ -1,0 +1,10 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read())
+from chatnext_plm.sync_jobs import run_one
+wh=frappe.get_all("Warehouse",filters={"is_group":0},pluck="name")[0]
+for r in ("PN-0003-A","PN-0002-A"): run_one("PLM Item Revision",r); frappe.db.commit()
+def mk(bt,plant=None):
+    d=frappe.get_doc({"doctype":"PLM BOM","item_revision":"PN-0002-A","bom_type":bt,"plant":plant,"quantity":1,"lines":[{"component_type":"PLM Item Revision","component":"PN-0003-A","uom":"Nos","qty":2}]}).insert(); frappe.db.commit(); release(d.name); print("EXTRA",bt,plant,d.name,run_one("PLM BOM",d.name)); frappe.db.commit(); return d.name
+a=mk("Manufacturing"); b=mk("Manufacturing",wh); c=mk("Service")
+item=frappe.db.get_value("PLM Item Revision","PN-0002-A","erpnext_item"); state("three boms",item)
+try: mk("Manufacturing",wh)
+except Exception as x: frappe.db.rollback(); print("EXTRA duplicate refused",str(x)[:110])

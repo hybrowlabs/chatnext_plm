@@ -1,0 +1,8 @@
+import os,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect()
+from chatnext_plm.api import supplier,doccontrol
+frappe.set_user("plm-doccontrol@example.com")
+rel=frappe.get_all("PLM Item Revision",{"state":"Released"},pluck="name")
+for n in rel[:2]: doccontrol.share(n,"plm-supplier@example.com","Synthetic")
+frappe.db.commit(); print(rel)
+frappe.set_user("plm-supplier@example.com"); print([(r["name"],r.get("acknowledged")) for r in supplier.get_shared_parts()])

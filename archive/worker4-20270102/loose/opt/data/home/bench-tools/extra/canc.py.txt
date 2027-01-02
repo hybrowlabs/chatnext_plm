@@ -1,0 +1,19 @@
+import frappe
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator"); frappe.flags.in_test=True
+from frappe.model.document import Document
+frappe.db.commit=lambda *a,**k:None
+co=frappe.get_all("Company",pluck="name")[0]; g=frappe.get_all("Item Group",filters={"is_group":0},pluck="name")[0]
+def item(c): return frappe.get_doc(dict(doctype="Item",item_code=c,item_group=g,stock_uom="Nos",is_stock_item=1)).insert().name
+def bom(i,c,b=None): 
+    d=frappe.get_doc(dict(doctype="BOM",item=i,company=co,quantity=1,items=[dict(item_code=c,qty=1,uom="Nos",bom_no=b)])).insert(); d.submit(); return d
+a,b,c=item("ZZ-A"),item("ZZ-B"),item("ZZ-C")
+sub=bom(b,c); top=bom(a,b,sub.name)
+def tryc(d):
+    frappe.db.savepoint("s")
+    try: frappe.get_doc("BOM",d.name).cancel(); print("cancelled")
+    except Exception as e: print("REFUSED",type(e).__name__,frappe.utils.strip_html(str(e))[:150])
+    frappe.db.rollback(save_point="s")
+print("used in another BOM:"); tryc(sub)
+wh=frappe.get_all("Warehouse",filters={"company":co,"is_group":0},pluck="name")
+wo=frappe.get_doc(dict(doctype="Work Order",production_item=a,bom_no=top.name,qty=1,company=co,wip_warehouse=wh[0],fg_warehouse=wh[1],source_warehouse=wh[0],planned_start_date=frappe.utils.now())); wo.insert(); wo.submit()
+print("used by a Work Order:"); tryc(top); frappe.db.rollback()

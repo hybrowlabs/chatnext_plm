@@ -1,0 +1,7 @@
+from PIL import Image
+S="/opt/data/home/bench-tools/extra/shots/live/"
+for o,n in (("live_a",["quality-home-1440","approver-home-1440","admin-home-1440","admin-pg-sync-1440"]),("live_b",["quality-home-390","approver-home-390","admin-home-390","admin-pg-sync-390"])):
+    im=[Image.open(S+x+".png").convert("RGB") for x in n]; w,h=im[0].size; h=min(h,900)
+    c=2 if w>1000 else 4; m=Image.new("RGB",(w*c+20*(c-1),(h+20)*(len(im)//c)),"#888")
+    for i,x in enumerate(im): m.paste(x.crop((0,0,w,h)),((i%c)*(w+20),(i//c)*(h+20)))
+    m.save(S+o+".png")

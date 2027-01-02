@@ -1,0 +1,214 @@
+import re
+def sub(p,a,b,n=1):
+    s=open(p).read(); assert s.count(a)>=1,(p,a); open(p,'w').write(s.replace(a,b,n))
+N='chatnext_plm/chatnext_plm/notifications.py'
+sub(N,'''	before = doc.get_doc_before_save()
+	_sync_assignments(doc, before)
+''','''	before = doc.get_doc_before_save()
+	_sync_assignments(doc, before)
+	_tell_task_holders(doc, before)
+''')
+sub(N,'''def on_review_update(doc''','''def _can_open_changes(user):
+	return bool(frappe.db.get_value("User", user, "enabled") and frappe.has_permission("PLM ECO", "read", user=user))
+
+
+def _tell_task_holders(doc, before):
+	"""Tell people about the open tasks this save gives them.
+
+	Not a ToDo: Frappe keeps one for each person and record, so a task could hide an approval request.
+	"""
+	unreachable = []
+	for user, subjects in notify.new_tasks(doc, before).items():
+		if user in (frappe.session.user, "Administrator"):
+			continue
+		if not _can_open_changes(user):
+			unreachable.append(_person(user))
+			continue
+		_send(
+			recipients=[user],
+			subject=notify.tasks_subject(doc.name, doc.title, len(subjects)),
+			message="<br>".join([*map(escape, subjects), linked("", doc.doctype, doc.name)]),
+			reference_doctype=doc.doctype,
+			reference_name=doc.name,
+		)
+	if unreachable:
+		frappe.msgprint(_("Not told about their task, because they cannot open change orders: {0}").format(
+			escape(", ".join(unreachable))), alert=True)
+
+
+def on_review_update(doc''')
+sub(N,'''def tell_release_failed(eco):''','''def remind_due_tasks():
+	"""Daily scheduler job: one mail to each person about their open tasks that are due or late.
+
+	The PLM Managers get those of a person who can no longer act on them.
+	"""
+	tasks = frappe.get_all("PLM ECO Task", filters={
+		"parenttype": "PLM ECO", "status": "Open", "assigned_to": ["is", "set"],
+		"due_date": ["<=", frappe.utils.nowdate()]},
+		fields=["parent", "subject", "assigned_to", "due_date"], order_by="due_date")
+	ecos = {e["name"]: e for e in frappe.get_all(
+		"PLM ECO", filters={"name": ["in", [t["parent"] for t in tasks] or [""]],
+			"state": ["not in", list(notify.STATES_WITHOUT_TASKS)]}, fields=["name", "title"])}
+	lines = {}
+	for task in tasks:
+		if task["parent"] not in ecos:
+			continue
+		user = task["assigned_to"]
+		text = "%s: %s, due %s" % (ecos[task["parent"]]["title"], task["subject"],
+			frappe.utils.formatdate(task["due_date"]))
+		recipients = user_or_managers(user)
+		if recipients == [user] and not _can_open_changes(user):
+			recipients = users_by_role(["PLM Manager"])["PLM Manager"]
+		if recipients != [user]:
+			text += ", assigned to %s" % _person(user)
+		for recipient in recipients:
+			lines.setdefault(recipient, []).append(linked(text, "PLM ECO", task["parent"]))
+	for recipient, texts in lines.items():
+		_send(
+			about="PLM ECO",
+			recipients=[recipient],
+			subject=notify.due_tasks_subject(len(texts)),
+			message="<br>".join(texts),
+		)
+
+
+def tell_release_failed(eco):''')
+sub(N,'import frappe\nfrom frappe.utils','import frappe\nfrom frappe import _\nfrom frappe.utils')
+sub('chatnext_plm/logic/notify.py','''def due_releases_subject''','''#: The work of these changes has stopped, so nobody is asked to do its tasks.
+STATES_WITHOUT_TASKS = ("Rejected", "Cancelled")
+
+
+def _open_tasks(eco):
+    """[(user, subject)] of the open tasks somebody holds."""
+    if not eco or eco.get("state") in STATES_WITHOUT_TASKS:
+        return []
+    return [(t.get("assigned_to"), t.get("subject") or "") for t in eco.get("tasks") or []
+            if t.get("assigned_to") and t.get("status") == "Open"]
+
+
+def new_tasks(eco, before):
+    """{user: [subject]} of the open tasks that ``before`` did not give them."""
+    had, out = _open_tasks(before), {}
+    for user, subject in _open_tasks(eco):
+        if (user, subject) not in had:
+            out.setdefault(user, []).append(subject)
+    return out
+
+
+def tasks_subject(eco_name, title, count):
+    return "%s for you: %s - %s" % ("Task" if count == 1 else "%d tasks" % count, eco_name, title)
+
+
+def due_tasks_subject(count):
+    return "Reminder: %d change order task%s due" % (count, " is" if count == 1 else "s are")
+
+
+def due_releases_subject''')
+sub('chatnext_plm/hooks.py','''        "chatnext_plm.chatnext_plm.notifications.remind_waiting_requests",
+''','''        "chatnext_plm.chatnext_plm.notifications.remind_waiting_requests",
+        "chatnext_plm.chatnext_plm.notifications.remind_due_tasks",
+''')
+sub('docs/02-data-model.md','Open tasks do not block release. |','Open tasks do not block release. The person is told when they get a task, and `remind_due_tasks` reminds them daily from the due date. |')
+sub('docs/08-user-guide.md','''### Approvals
+
+- Only''','''- A person gets a message when you give them a task. From the **Due Date** they get a daily mail until the task is
+  Done or Cancelled, also after the release. If they cannot open change orders, or their account is disabled, the PLM
+  Managers get that mail. A task of a rejected or cancelled change sends no mail. An open task does not stop the release.
+
+### Approvals
+
+- Only''')
+J='docs/11-journeys.md'
+sub(J,'| Raise the change order and submit it |','''| Raise a change request, if your process starts with one | Design engineer | Change request form | PLM Managers and PLM Quality Managers are told, and reminded daily when it waits too long |
+| Approve or reject the request | PLM manager, quality manager | Change request form | whoever raised it is told |
+| Raise the change order and submit it |''')
+sub(J,'`/plm/planner` | looks |','`/plm/planner` | the PLM manager asks from the release page, which assigns every planner. Before that, planners look |')
+sub(J,'| Release | PLM manager, or automatic','''| Do the tasks on the change order | Whoever the task names | ECO form | they are told when they get the task, and reminded daily from its due date |
+| Release | PLM manager, or automatic''')
+open('docs/progress/917.md','w').write('M5: a person who gets a task on a change order is told, and reminded once it is due (#917)\n')
+T='tests/test_notification_rules.py'
+sub(T,'''class TestReview(NotificationCase):''','''class TestTasks(NotificationCase):
+    def setUp(self):
+        super().setUp()
+        self.give("PLM Manager", MANAGER)
+        self.frappe.utils.formatdate = str
+        self.said = []
+        self.frappe.msgprint = lambda message, **kwargs: self.said.append(message)
+
+    def save(self, *tasks, had=None, state="Draft"):
+        """Save a change with these (user, subject, status) tasks; ``had`` are those saved before."""
+        rows = [[Row(assigned_to=u, subject=s, status=status) for u, s, status in group] for group in (tasks, had or ())]
+        doc = record("PLM ECO", state, before=None if had is None else state, title="Lid <b>", tasks=rows[0])
+        if had is not None:
+            doc.get_doc_before_save()["tasks"] = rows[1]
+        self.api._tell_task_holders(doc, doc.get_doc_before_save())
+        return self.told()
+
+    def test_a_person_is_told_of_the_tasks_they_get_in_one_message(self):
+        messages = []
+        self.frappe.sendmail = lambda **message: (messages.append(message), self.mail.append(message))
+        self.assertEqual(self.save((SECOND, "Draw <i>", "Open"), (SECOND, "Test", "Open")), [[SECOND]])
+        self.assertEqual(messages[0]["subject"], "2 tasks for you: X-1 - Lid <b>")
+        self.assertIn("Draw &lt;i&gt;<br>Test<br>", messages[0]["message"])
+
+    def test_only_a_new_open_task_of_somebody_else_is_told(self):
+        draw = (SECOND, "Draw", "Open")
+        for tasks, had, told in (
+                ([draw], [draw], []),
+                ([draw, (SECOND, "Test", "Open")], [draw], [[SECOND]]),
+                ([draw], [(MANAGER, "Draw", "Open")], [[SECOND]]),
+                ([draw], [(SECOND, "Draw", "Done")], [[SECOND]]),
+                ([(SECOND, "Draw", "Done")], [draw], []),
+                ([(ME, "Draw", "Open"), ("Administrator", "Draw", "Open"), (None, "Draw", "Open")], [], [])):
+            with self.subTest(tasks=tasks, had=had):
+                self.assertEqual(self.save(*tasks, had=had), told)
+        self.assertEqual(self.said, [])
+
+    def test_a_stopped_change_gives_nobody_a_task(self):
+        for state in ("Rejected", "Cancelled"):
+            self.assertEqual(self.save((SECOND, "Draw", "Open"), state=state), [])
+
+    def test_the_author_hears_who_cannot_be_told(self):
+        self.frappe.denied = {("PLM ECO", "read", SECOND)}
+        self.assertEqual(self.save((SECOND, "Draw", "Open"), (GONE, "Test", "Open")), [])
+        self.assertEqual(len(self.said), 1)
+        self.assertIn("%s, %s" % (SECOND, GONE), self.said[0])
+
+    def test_a_save_of_a_change_tells_the_task_holder(self):
+        self.api.on_eco_update(record("PLM ECO", "Draft", before="Draft", title="t", tasks=[
+            Row(assigned_to=SECOND, subject="Draw", status="Open")]))
+        # The record as saved before has the same tasks, so nothing is new.
+        self.assertEqual(self.told(), [])
+        self.api.on_eco_update(record("PLM ECO", "Draft", title="t", tasks=[
+            Row(assigned_to=SECOND, subject="Draw", status="Open")]))
+        self.assertEqual(self.told(), [[SECOND]])
+
+    def due(self, *tasks, state="Released"):
+        """Run the daily job for (user, days until due, status) tasks; {person: number of lines}."""
+        self.frappe.tables["PLM ECO"] = [{"name": "X-1", "title": "Lid", "state": state}]
+        self.frappe.tables["PLM ECO Task"] = [
+            {"parent": "X-1", "parenttype": "PLM ECO", "subject": "Draw", "status": status, "assigned_to": user,
+             "due_date": str(NOW + days * DAY)[:10]} for user, days, status in tasks]
+        self.api.remind_due_tasks()
+        self.texts = [m["message"] for m in self.mail]
+        lines = {m["recipients"][0]: m["message"].count("X-1</a>") for m in self.mail}
+        self.told()
+        return lines
+
+    def test_open_tasks_are_reminded_from_the_due_date_in_one_mail(self):
+        self.assertEqual(self.due((SECOND, 0, "Open"), (SECOND, -9, "Open"), (SECOND, 1, "Open"), (SECOND, -1, "Done"),
+                                  (ME, -1, "Cancelled")), {SECOND: 2})
+        self.assertEqual(self.due((SECOND, 1, "Open")), {})
+
+    def test_a_stopped_change_reminds_nobody(self):
+        for state in ("Rejected", "Cancelled"):
+            self.assertEqual(self.due((SECOND, -1, "Open"), state=state), {})
+
+    def test_the_managers_get_the_tasks_of_people_who_cannot_act(self):
+        self.frappe.denied = {("PLM ECO", "read", SECOND)}
+        self.assertEqual(self.due((GONE, -1, "Open"), (SECOND, -1, "Open")), {MANAGER: 2})
+        self.assertIn("assigned to %s" % GONE, self.texts[0])
+
+
+class TestReview(NotificationCase):''')
+sub(T,'"remind_waiting_requests", "remind_stale','"remind_waiting_requests", "remind_due_tasks", "remind_stale')

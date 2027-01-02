@@ -1,0 +1,34 @@
+import subprocess
+from playwright.sync_api import sync_playwright
+CH="/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell"
+B="http://127.0.0.1:8016"; pw=open("/opt/data/home/bench-tools/extra/adopt.pw").read().strip(); S="/opt/data/home/bench-tools/extra/shots/"
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=CH,args=["--no-sandbox"]); c=b.new_context(viewport=dict(width=1440,height=900),accept_downloads=True); g=c.new_page()
+    g.on("pageerror",lambda e:print("ERR",str(e)[:200])); g.set_default_timeout(20000)
+    assert c.request.post(B+"/api/method/login",form=dict(usr="Administrator",pwd=pw)).ok
+    g.goto(B+"/desk/plm-settings"); g.wait_for_timeout(6000); g.screenshot(path=S+"797-settings.png")
+    btn=g.get_by_role("button",name="Adopt").or_(g.get_by_text("Adopt Existing"))
+    print([x.inner_text() for x in g.locator("button:visible").all() if x.inner_text().strip()])
+    g.locator("button:visible",has_text="Adopt").first.click(); g.wait_for_timeout(1500); g.screenshot(path=S+"797-d1.png")
+    m=g.locator(".modal:visible"); m.locator(".form-control:visible, .multiselect-list:visible, .btn:visible").first.click(); g.wait_for_timeout(1500); g.screenshot(path=S+"797-d2.png")
+    for t in("PLM Test Catalogue","PLM Test Templates"):
+        i=m.locator("input:visible[type=text], input.dropdown-input-wrapper, .dropdown-menu input:visible").first; i.fill("PLM Test"); g.wait_for_timeout(1500)
+        m.locator(".selectable-item:visible",has_text=t).first.click(); g.wait_for_timeout(500)
+    g.keyboard.press("Escape") if False else m.locator(".modal-title").click(); g.wait_for_timeout(500)
+    g.screenshot(path=S+"797-d3.png"); m.get_by_role("button",name="Preview").click(); g.wait_for_timeout(5000); g.screenshot(path=S+"797-preview.png")
+    m=g.locator(".modal:visible").last; print(m.inner_text())
+    with c.expect_page(timeout=5000) if False else g.expect_download(timeout=30000) as d: m.get_by_role("button",name="Download Skipped").click()
+    d.value.save_as("/opt/data/home/bench-tools/extra/dl/skip1.csv"); print(d.value.suggested_filename)
+    m.get_by_role("button",name="Adopt",exact=True).click(); g.wait_for_timeout(5000); print(g.url); name=g.url.split("/")[-1]
+    q="()=>[cur_frm.doc.status,cur_frm.doc.progress,cur_frm.doc.parts_adopted,cur_frm.doc.boms_adopted,document.querySelector('.form-message')?.innerText, frappe.realtime.socket?.connected]"
+    print(g.evaluate(q))
+    subprocess.Popen(["sh","/opt/data/home/bench-tools/extra/w3.sh"]); last=None
+    for i in range(80):
+        v=g.evaluate(q)
+        if v!=last: print(i*.5,v); last=v
+        if v[0]=="Completed": break
+        g.wait_for_timeout(500)
+    g.wait_for_timeout(1500); g.screenshot(path=S+"797-done.png")
+    with g.expect_download(timeout=20000) as d: g.evaluate("()=>{const a=document.createElement('a');a.href=cur_frm.doc.skipped_file;a.download='x.csv';document.body.append(a);a.click()}")
+    d.value.save_as("/opt/data/home/bench-tools/extra/dl/skip2.csv")
+    g.set_viewport_size(dict(width=390,height=844)); g.reload(); g.wait_for_timeout(5000); g.screenshot(path=S+"797-390.png"); b.close()

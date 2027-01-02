@@ -1,0 +1,8 @@
+import sys
+exec(open("/opt/data/home/bench-tools/scripts/e2e.py").read().split("def flow")[0])
+eco = sys.argv[1]
+app, mgr = user("approver"), user("manager")
+print("decide ->", call(app, "chatnext_plm.api.approver.decide", eco=eco, decision="Approved", comment="ok"))
+r = call(mgr, "frappe.model.workflow.apply_workflow", doc=get(mgr, "PLM ECO", eco), action="Release"); print("release ->", r and r["state"])
+for n in [x for a in get(mgr, "PLM ECO", eco)["affected_items"] for x in (a["item_revision_from"], a["item_revision_to"]) if x]:
+    x = get(mgr, "PLM Item Revision", n); print(n, x["state"], x.get("erpnext_item"), x.get("sync_status"), x.get("sync_error"), x.get("eco"), x.get("released_on"))

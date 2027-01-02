@@ -1,0 +1,17 @@
+from frappe.model.workflow import apply_workflow
+eco = open("/tmp/c255e").read().strip()
+frappe.set_user("plm-engineer@example.com"); apply_workflow(frappe.get_doc("PLM ECO", eco), "Submit for Approval"); frappe.db.commit()
+from chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco import decide
+for u in ("plm-approver@example.com", "plm-manager@example.com", "plm-quality@example.com"):
+    if frappe.db.get_value("PLM ECO", eco, "state") != "In Approval": break
+    frappe.set_user(u)
+    try: decide(eco, "Approved", "ok"); frappe.db.commit()
+    except Exception as e: frappe.db.rollback(); print(u, str(e)[:100])
+frappe.set_user("plm-manager@example.com")
+if frappe.db.get_value("PLM ECO", eco, "state") == "Approved":
+    apply_workflow(frappe.get_doc("PLM ECO", eco), "Release"); frappe.db.commit()
+frappe.set_user("Administrator")
+r = frappe.get_doc("PLM ECO", eco); print(eco, r.state)
+for row in r.affected_items:
+    for f in ("bom_from", "bom_to"):
+        print(f, row.get(f), row.get(f) and frappe.db.get_value("PLM BOM", row.get(f), "state"))

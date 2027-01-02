@@ -1,0 +1,13 @@
+frappe.set_user("plm-engineer@example.com")
+d = frappe.get_doc({"doctype":"PLM ECR","title":"gate reject me","severity":"High","source_type":"Internal","problem_statement":"gate"}).insert(); frappe.db.commit()
+d.state="Submitted"; d.save(); frappe.db.commit()
+from chatnext_plm.chatnext_plm.doctype.plm_ecr.plm_ecr import reject
+for label, user, why in (("engineer", "plm-engineer@example.com", "x"), ("blank", "plm-manager@example.com", "  ")):
+    frappe.set_user(user)
+    try:
+        print("EXTRA", label, "ALLOWED", reject(d.name, why))
+    except Exception as e:
+        print("EXTRA", label, "refused", type(e).__name__, str(e)[:120])
+    frappe.db.rollback()
+frappe.set_user("Administrator")
+print("EXTRA ecr", d.name, frappe.db.get_value("PLM ECR", d.name, "state"))

@@ -1,0 +1,12 @@
+import frappe,time,types
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("plm-doccontrol@example.com")
+from chatnext_plm.api import doccontrol as new
+old=types.ModuleType("old"); exec(open("/opt/data/home/bench-tools/extra/671old.py").read(),old.__dict__)
+for label,d in(("old",old),("new",new)):
+  for f in("get_documents_to_release","card_documents_to_release","get_checkouts","get_unlinked_documents"):
+    if not hasattr(d,f): continue
+    getattr(d,f)(); q=[]; real=frappe.db.sql
+    def s(*a,**k): q.append(str(a[0])[:80]); return real(*a,**k)
+    frappe.db.sql=s; t=time.time(); r=getattr(d,f)(); e=time.time()-t; frappe.db.sql=real
+    print(label,f,len(r),len(q),"queries %.3fs"%e)
+a,b=old.get_documents_to_release()[:100],new.get_documents_to_release(); print("same first 100:",[x["name"] for x in a]==[x["name"] for x in b], a==b); print("same others:",old.get_checkouts()==new.get_checkouts(),old.get_unlinked_documents()==new.get_unlinked_documents())

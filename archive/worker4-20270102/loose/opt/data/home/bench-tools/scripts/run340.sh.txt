@@ -1,0 +1,3 @@
+BT=/opt/data/home/bench-tools; . $BT/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH
+timeout 500 sh $BT/scripts/gate.sh ${1:-340} | grep -E "commit|PASS|FAIL"
+(cd $BT/bench16; env/bin/python -I $BT/extra/340.py 2>&1 | grep -E "EXTRA|Error")

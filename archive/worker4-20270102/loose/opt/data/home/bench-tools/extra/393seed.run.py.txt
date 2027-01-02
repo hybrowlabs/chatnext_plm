@@ -1,0 +1,27 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+def release(name):
+    for user, s in (("Administrator", "In Review"), ("plm-manager@example.com", "Released")):
+        frappe.set_user(user); d = frappe.get_doc("PLM BOM", name); d.state = s; d.save(); frappe.db.commit()
+    frappe.set_user("Administrator")
+def new_bom(rev, bom_type, lines):
+    d = frappe.get_doc({"doctype": "PLM BOM", "item_revision": rev, "bom_type": bom_type, "quantity": 1,
+        "lines": [dict({"component_type": "PLM Item Revision", "uom": "Nos", "qty": 2}, **l) for l in lines]}); d.insert(); frappe.db.commit(); return d.name
+def state(label, item):
+    print("EXTRA", label, "default=", frappe.db.get_value("Item", item, "default_bom"), [(b.name, b.plm_bom, b.is_default, b.is_active) for b in frappe.get_all("BOM", filters={"item": item, "docstatus": 1}, fields=["name","plm_bom","is_default","is_active"], order_by="name")])
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")(); frappe.db.commit()
+d=frappe.get_doc({"doctype":"PLM Document","title":"supplier drawing","doc_type":"Drawing","external_visible":1}).insert()
+d.check_out(); d.reload()
+f=frappe.get_doc({"doctype":"File","file_name":"sup.dwg","content":b"AC1027 synthetic\xff\x00","is_private":1}).insert()
+d.check_in(file_url=f.file_url, comment="gate"); d.release(); frappe.db.commit()
+rev=frappe.get_all("PLM Item Revision", filters={"state":"Released"}, pluck="name")[0]
+r=frappe.get_doc("PLM Item Revision", rev); r.append("documents", {"document": d.name}); r.flags.ignore_validate_update_after_submit=True
+try:
+    r.save()
+except Exception as e:
+    print("EXTRA link save failed", str(e)[:150]); frappe.db.rollback()
+    frappe.get_doc({"doctype":"PLM Document Link","parent":rev,"parenttype":"PLM Item Revision","parentfield":"documents","document":d.name,"idx":9}).db_insert()
+frappe.get_doc({"doctype":"PLM Supplier Share","user":"plm-supplier@example.com","item_revision":rev}).insert(); frappe.db.commit()
+print("EXTRA seeded", d.name, rev)

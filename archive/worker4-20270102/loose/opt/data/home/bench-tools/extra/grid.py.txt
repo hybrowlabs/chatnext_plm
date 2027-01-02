@@ -1,0 +1,14 @@
+import sys
+from PIL import Image, ImageDraw
+out, cols, w, *files = sys.argv[1:]; cols, w = int(cols), int(w)
+ims = []
+for f in files:
+    im = Image.open(f).convert("RGB")
+    im = im.resize((w, round(im.height * w / im.width)))
+    ims.append((f.rsplit("-plm-", 1)[-1][:-4], im))
+h = max(i.height for _, i in ims) + 16
+c = Image.new("RGB", (cols * (w + 6), ((len(ims) + cols - 1) // cols) * h), (200, 0, 0))
+for n, (name, im) in enumerate(ims):
+    x, y = n % cols * (w + 6), n // cols * h
+    c.paste((255, 255, 255), (x, y, x + w, y + 16)); ImageDraw.Draw(c).text((x + 4, y + 3), name, fill=(0, 0, 0)); c.paste(im, (x, y + 16))
+c.save(out)

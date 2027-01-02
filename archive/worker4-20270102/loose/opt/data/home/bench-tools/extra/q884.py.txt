@@ -1,0 +1,52 @@
+import sys,frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); R="PLM Item Revision"
+from chatnext_plm import bench_check; from chatnext_plm.integration import triggers, adopt
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+from erpnext.manufacturing.doctype.bom_update_log.bom_update_log import run_replace_bom_job
+bench_check.setup_site(); G="Gate Company"
+frappe.db.set_single_value("Manufacturing Settings","enable_operations_and_job_cards",1)
+def item(c,rate=10): return frappe.get_doc({"doctype":"Item","item_code":c,"item_group":"Products","stock_uom":"Nos","valuation_rate":rate}).insert().name
+frappe.get_doc({"doctype":"Workstation","workstation_name":"Bench 1","hour_rate":60}).insert()
+for o in("Weld","Paint"): frappe.get_doc({"doctype":"Operation","name":o,"workstation":"Bench 1"}).insert()
+frappe.get_doc({"doctype":"Routing","routing_name":"Rout","operations":[{"operation":"Weld","workstation":"Bench 1","time_in_mins":30,"hour_rate":60}]}).insert()
+def bom(i,comp,**k):
+    b=frappe.get_doc(dict({"doctype":"BOM","item":i,"company":G,"currency":"USD","quantity":1,"items":[{"item_code":comp,"qty":2,"uom":"Nos"}]},**k)); b.insert(); b.submit(); return b.name
+OPS=dict(with_operations=1,transfer_material_against="Work Order",operations=[{"operation":"Weld","workstation":"Bench 1","time_in_mins":30,"hour_rate":60}],inspection_required=1)
+item("CHIPS",1); item("RAW"); item("RAW2")
+for s in ("P","Q","S","T"):
+    item(s+"-SUB"); item(s+"-TOP")
+bom("P-SUB","RAW",secondary_items=[{"item_code":"CHIPS","secondary_item_type":"Scrap","qty":1,"uom":"Nos"}],**OPS); bom("P-TOP","P-SUB")
+bom("Q-SUB","RAW",with_operations=1,routing="Rout",transfer_material_against="Work Order"); bom("Q-TOP","Q-SUB")
+bom("S-SUB","RAW"); bom("S-TOP","S-SUB"); bom("T-SUB","RAW")
+frappe.db.commit(); r=adopt.adopt_existing(dry_run=0); print("adopted",r["revisions"],r["boms"],r["skipped_rows"]); frappe.db.commit()
+def show(tag,i):
+    for n in frappe.get_all("BOM",filters={"item":i},order_by="creation",pluck="name"):
+        x=frappe.get_doc("BOM",n); print("   ",tag,n,"docstatus",x.docstatus,"default",x.is_default,"active",x.is_active,"plm",x.plm_bom,"qty",x.quantity,"ops",[(o.operation,o.time_in_mins,o.operating_cost) for o in x.operations],"routing",x.routing,"insp",x.inspection_required,"sec",[(z.item_code,z.qty) for z in x.secondary_items],"cost",x.raw_material_cost,x.operating_cost,x.total_cost)
+def status(b): d=frappe.db.get_value("PLM BOM",b,["name","sync_status","sync_error","erpnext_bom"],as_dict=True); print("  PLM",dict(d)); return d
+def replace_jobs():
+    for l in frappe.get_all("BOM Update Log",filters={"status":"Queued"},pluck="name"):
+        d=frappe.get_doc("BOM Update Log",l); run_replace_bom_job(d,{"current_bom":d.current_bom,"new_bom":d.new_bom}); print("  replace",d.current_bom,d.new_bom,frappe.db.get_value("BOM Update Log",l,"status"))
+def revise(part,qty=1,uses="RAW"):
+    old=frappe.get_doc(R,{"part_number":part,"state":"Released"}); rev=bench_check._release_part(frappe.get_doc(R,new_revision(old.name)))
+    b=frappe.get_doc({"doctype":"PLM BOM","item_revision":rev.name,"quantity":qty,"lines":[{"component_type":R,"component":frappe.db.get_value(R,{"part_number":uses,"state":"Released"}),"qty":3,"uom":"Nos"}]}).insert()
+    for s in ("In Review","Released"): b.state=s; b.save()
+    frappe.db.commit(); triggers.run_release_batch(items=[rev.name],boms=[b.name]); frappe.db.commit(); replace_jobs(); frappe.db.commit(); return b.name
+print("## 1 next revision, BOM quantity 10"); b=revise("P-SUB",10); status(b); show("",  "P-SUB"); print("  comments",frappe.get_all("Comment",filters={"reference_name":b,"comment_type":"Comment"},pluck="content")); b=revise("P-SUB",1); status(b); show("","P-SUB"); print("  comments",frappe.get_all("Comment",filters={"reference_name":b,"comment_type":"Comment"},pluck="content"))
+print("## 2 disabled routing"); frappe.db.set_value("Routing","Rout","disabled",1); b=revise("Q-SUB"); status(b); show("","Q-SUB"); print("  comments",frappe.get_all("Comment",filters={"reference_name":b,"comment_type":"Comment"},pluck="content")); print("  notified",frappe.get_all("Notification Log",filters={"document_name":b},pluck="subject"))
+print("## 3 new version of an in-use sub-assembly BOM, operations added in ERPNext"); b=revise("S-SUB"); d=status(b)
+v=frappe.copy_doc(frappe.get_doc("BOM",d.erpnext_bom)); v.is_default=v.is_active=1; v.update({k:x for k,x in OPS.items() if k!="operations"}); v.append("operations",OPS["operations"][0]); v.insert(); v.submit(); frappe.db.commit()
+print("  queued",frappe.db.get_value("PLM BOM",b,["sync_status","erpnext_bom"])); triggers.run_release_batch(boms=[b]); frappe.db.commit(); replace_jobs(); frappe.db.commit(); status(b); show("","S-SUB")
+print("  S-TOP uses",frappe.get_all("BOM Item",filters={"item_code":"S-SUB","docstatus":1},fields=["parent","bom_no"]))
+print("## 4 next revision after that"); b=revise("S-SUB"); status(b); show("","S-SUB")
+print("## 5 cancel, amend, add an operation"); b=revise("T-SUB"); d=status(b); o=frappe.get_doc("BOM",d.erpnext_bom); o.cancel(); frappe.db.commit(); print("  after cancel",frappe.db.get_value("PLM BOM",b,["sync_status","sync_error"]))
+v=frappe.copy_doc(o); v.amended_from=o.name; v.is_default=v.is_active=1; v.update({k:x for k,x in OPS.items() if k!="operations"}); v.append("operations",OPS["operations"][0]); v.insert(); v.submit(); frappe.db.commit(); triggers.run_release_batch(boms=[b]); frappe.db.commit(); status(b); show("","T-SUB")
+print("## 6 a new version that differs from PLM"); v=frappe.copy_doc(v); v.is_default=v.is_active=1; v.items[0].qty=9; v.insert(); v.submit(); frappe.db.commit(); triggers.run_release_batch(boms=[b]); frappe.db.commit(); d=status(b)
+print("## 7 cancel it and retry"); frappe.get_doc("BOM",d.erpnext_bom).cancel(); frappe.db.commit(); triggers.run_release_batch(boms=[b]); frappe.db.commit(); status(b); show("","T-SUB")
+print("## 8 work order from the new BOM"); from erpnext.manufacturing.doctype.work_order.work_order import make_work_order
+w=make_work_order(frappe.db.get_value("Item","P-SUB","default_bom"),"P-SUB",10); print("  ops",[(o.operation,o.time_in_mins,o.planned_operating_cost) for o in w.operations])
+def top(): print("  S-TOP uses",frappe.get_all("BOM Item",filters={"item_code":"S-SUB","docstatus":1},fields=["parent","bom_no"]))
+print("## 9 a wrong new version of a sub-assembly in use"); b=frappe.get_all("PLM BOM",filters={"erpnext_bom":frappe.db.get_value("Item","S-SUB","default_bom")},pluck="name")[0]; d=status(b); top()
+v=frappe.copy_doc(frappe.get_doc("BOM",d.erpnext_bom)); v.is_default=v.is_active=1; v.items[0].qty=9; v.insert(); v.submit(); frappe.db.commit(); triggers.run_release_batch(boms=[b]); frappe.db.commit(); replace_jobs(); d=status(b); top()
+try: frappe.get_doc("BOM",d.erpnext_bom).cancel(); print("  cancelled",d.erpnext_bom)
+except Exception as e: frappe.db.rollback(); print("  cancel refused",str(e)[:200])
+frappe.db.commit(); triggers.run_release_batch(boms=[b]); frappe.db.commit(); replace_jobs(); frappe.db.commit(); status(b); top(); show("","S-SUB")

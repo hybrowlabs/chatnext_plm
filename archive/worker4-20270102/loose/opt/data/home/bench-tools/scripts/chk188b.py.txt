@@ -1,0 +1,3 @@
+for dt, n in (("PLM Item Revision", "PN-0002-A"), ("PLM BOM", "BOM-PN-0001-B")):
+    frappe.db.set_value(dt, n, {"sync_status": "Failed", "sync_error": """can't link <b>x</b> & "y" """})
+frappe.db.commit(); print("set")

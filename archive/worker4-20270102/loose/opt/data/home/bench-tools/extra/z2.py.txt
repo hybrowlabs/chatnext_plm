@@ -1,0 +1,11 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+def f(b):
+    s=W(b,"engineer")
+    c=b.new_context(viewport=dict(width=1440,height=900),device_scale_factor=2,storage_state=s.c.storage_state()); p=c.new_page(); p.goto(B+"/plm/changes"); p.wait_for_timeout(3000)
+    J="""()=>{const a=document.querySelector('[data-slot=sidebar-item]').parentElement; return [...document.querySelectorAll('.truncate')].filter(e=>e.getBoundingClientRect().left<220).map(e=>{const r=e.getBoundingClientRect(),c=e.closest('[data-slot]');return [e.textContent.trim(),c&&c.dataset.slot,r.top,r.height,getComputedStyle(e).fontFamily.slice(0,20)]})}"""
+    for n,css in(("0",""),("snug",".truncate{line-height:1.375!important}"),("normal",".truncate{line-height:1.5!important}")):
+        if css: p.add_style_tag(content=css); p.wait_for_timeout(300)
+        print(n); [print("  ",r) for r in p.evaluate(J)]
+        p.screenshot(path="extra/shots/side-%s.png"%n,clip=dict(x=0,y=0,width=220,height=350))
+run(f)

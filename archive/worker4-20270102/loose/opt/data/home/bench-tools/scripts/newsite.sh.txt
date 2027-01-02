@@ -1,0 +1,13 @@
+#!/bin/sh
+# usage: newsite.sh <commit> <site> : a new site with ERPNext and the app, no PLM data. Drop it afterwards.
+set -eu
+BT=/opt/data/home/bench-tools; . $BT/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH
+APP=$BT/bench16/apps/chatnext_plm; S=$2
+git -C $APP fetch -q /work/main "+refs/pr/*:refs/pr/*"; git -C $APP checkout -q -- .; git -C $APP clean -qfd -e node_modules; git -C $APP checkout -q --detach "$1"
+cd $BT/bench16; [ ! -e sites/$S ] || { echo "$S exists"; exit 2; }
+bench new-site $S --db-root-password ARCHIVE_PASSWORD_REQUIRED --admin-password "$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+bench --site $S set-config allow_tests true
+bench --site $S install-app erpnext; bench --site $S install-app chatnext_plm
+bench --site $S execute chatnext_plm.bench_check.setup_site
+bench build --app chatnext_plm
+echo "ready $S $(git -C $APP rev-parse --short HEAD)"

@@ -1,0 +1,35 @@
+"""Every API method with one wrong argument at a time; lists the answers >= 500. argv: base url, facts json, openapi json."""
+import collections, json, os, re, sys, requests
+B=sys.argv[1]; f=json.load(open(sys.argv[2])); api=json.load(open(sys.argv[3]))["paths"]
+s=requests.Session(); s.headers["Host"]=f["site"]
+r=s.post(B+"/api/method/login",data={"usr":"Administrator","pwd":os.environ["ADMIN_PASSWORD"]}); assert r.ok
+s.headers["X-Frappe-CSRF-Token"]=re.search(r'csrf_token\s*=\s*"([^"]+)"',s.get(B+"/app").text).group(1)
+good=f["args"]; LAST=("remove_sample","close_setup","load_sample")
+BAD=["","nope","[]","{}","null",'["x"]','[1]',"-1","1.5","x"*200,"2026-99-99",1,-5,[],{},["like","%"],["x"],[None],[{}],{"a":1},True,None]
+found=collections.defaultdict(list); n=0; codes=collections.Counter(); base={}
+took=collections.defaultdict(list); NAMES={'eco','name','item_revision','document','row','user','share','source','old','new','bom_a','bom_b','part_number','approval_row','part_class','eco_type','doctype','profile','decision','disposition'}
+def send(path,a,bad=None):
+    global n; n+=1
+    r=s.post(B+path,json=a,timeout=120); codes[r.status_code]+=1
+    if r.status_code==200 and bad and not isinstance(bad[1],(str,int,type(None))) and bad[0] in NAMES: took[(path.split("/")[-1],bad[0])].append(json.dumps(bad[1])+" -> "+r.text[:110])
+    if r.status_code>=500:
+        try: e=r.json(); t=json.loads(e.get("exc","[]")) if isinstance(e.get("exc"),str) else e.get("exc") or []; t="\n".join(t); x=e.get("exception") or ""
+        except Exception: t=r.text; x=r.text[:200]
+        where=[l.strip() for l in t.splitlines() if "chatnext_plm/" in l and "File " in l]
+        return (x[:160], re.sub(r".*chatnext_plm/chatnext_plm/","",where[-1]) if where else "-")
+for path in sorted(api,key=lambda p:(any(w in p for w in LAST),p)):
+    m=path.split("/")[-1]; sch=api[path]["post"].get("requestBody",{}).get("content",{}).get("application/json",{}).get("schema",{})
+    props=list(sch.get("properties",{})); req=sch.get("required",[])
+    known={**good,**f["by_method"].get(m.replace("chatnext_plm.",""),{})}
+    args={p:known.get(p,"nope") for p in req}
+    e=send(path,args); base[m]=e
+    if e: found[(m,)+e].append("BASE "+json.dumps(args)[:100])
+    for p in props:
+        for v in BAD:
+            e=send(path,{**args,p:v},(p,v))
+            if e: found[(m,)+e].append("%s=%s"%(p,json.dumps(v)[:20]))
+print("requests",n,dict(codes)); print("distinct",len(found))
+for (m,x,w),v in sorted(found.items()): print("\n%s\n   %s\n   at %s\n   %d: %s"%(m,x,w,len(v)," ".join(v[:9])))
+
+print("\n=== ACCEPTED a list or object where a name belongs")
+for (m,p),v in sorted(took.items()): print("\n%s %s"%(m,p),*v,sep="\n    ")

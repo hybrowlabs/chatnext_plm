@@ -1,0 +1,13 @@
+cd /opt/data/home/bench-tools; . ./env.sh; export PATH=$PWD/node24/node_modules/.bin:$PATH; A=$PWD/bench16/apps/chatnext_plm
+while pgrep -f "^sh apps/chatnext_plm/scripts/bench_check.sh" >/dev/null; do sleep 3; done; sleep 5
+git -C $A clean -qfd -e node_modules; git -C $A checkout -q -- .
+git -C $A fetch -q https://git.hybrowlabs.com/chatnext-plm/main.git refs/heads/fix/earlier-versions && git -C $A checkout -q --detach FETCH_HEAD
+. extra/serve.fn
+git -C $A fetch -q https://git.hybrowlabs.com/chatnext-plm/main.git refs/heads/fix/649-own-request
+git -C $A -c user.name=t -c user.email=t@example.com merge -q --no-edit FETCH_HEAD && git -C $A log --format=%H%x20%p -1
+serve
+python3 extra/646b.py final > extra/646b.final 2>&1
+python3 extra/646c.py final > extra/646c.final 2>&1
+python3 extra/649.py final > extra/649.final 2>&1
+python3 extra/649c.py final > extra/649c.final 2>&1
+grep -c "GOT v1" extra/646c.final; wc -l extra/*.final; echo done8

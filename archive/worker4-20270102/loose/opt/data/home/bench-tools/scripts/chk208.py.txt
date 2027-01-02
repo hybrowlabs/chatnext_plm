@@ -1,0 +1,3 @@
+for c in ("SYN-ADOPT-1", "SYN-ADOPT-2"):
+    frappe.get_doc({"doctype":"Item","item_code":c,"item_name":c,"item_group":frappe.get_all("Item Group",filters={"is_group":0},pluck="name",order_by="name")[0],"stock_uom":"Nos"}).insert()
+frappe.db.commit(); print(frappe.db.count("PLM Item Revision"))

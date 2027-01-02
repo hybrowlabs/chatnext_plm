@@ -1,0 +1,9 @@
+import sys, frappe
+frappe.init("gate.local"); frappe.connect()
+if sys.argv[1]=="add":
+    n=frappe.get_all("PLM Document",filters={"state":"Draft","version":[">",0],"checked_out_by":["is","not set"]},pluck="name")[0]
+    for i in range(110):
+        d=frappe.copy_doc(frappe.get_doc("PLM Document",n)); d.name="T671-%03d"%i; d.doc_number=d.name; d.title="Trial drawing %03d"%i
+        d.docstatus=0; d.idx=0; d.version=1; d.creation=d.modified=frappe.utils.now(); d.owner=d.modified_by="Administrator"; d.state="Draft"; d.db_insert()
+else: frappe.db.delete("PLM Document",{"name":["like","T671-%"]})
+frappe.db.commit(); print(frappe.db.count("PLM Document",{"name":["like","T671-%"]}))

@@ -1,0 +1,18 @@
+# Local forwarder so frappectl and the browser reach the Studio dev site on localhost.
+import asyncio
+async def pipe(r, w):
+    try:
+        while d := await r.read(65536):
+            w.write(d); await w.drain()
+    finally:
+        w.close()
+def handle(port):
+    async def h(r, w):
+        R, W = await asyncio.open_connection('studio-dev', port)
+        await asyncio.gather(pipe(r, W), pipe(R, w), return_exceptions=True)
+    return h
+async def main():
+    a = await asyncio.start_server(handle(8000), '127.0.0.1', 18000)
+    b = await asyncio.start_server(handle(8080), '127.0.0.1', 8080)
+    await asyncio.gather(a.serve_forever(), b.serve_forever())
+asyncio.run(main())

@@ -1,0 +1,20 @@
+# Makes the OAuth client and a test engineer on the local v16 site, as the manual says.
+import frappe, sys
+frappe.init("v16.local", sites_path="."); frappe.connect(); frappe.set_user("Administrator")
+print("apps", frappe.get_installed_apps())
+CB = " ".join(f"http://127.0.0.1:{p}/callback" for p in (47821, 47822, 47823))
+name = frappe.db.get_value("OAuth Client", {"client_id": "chatnext-plm-cad"})
+doc = frappe.get_doc("OAuth Client", name) if name else frappe.new_doc("OAuth Client")
+print("existing", name, [f.fieldname for f in doc.meta.fields])
+doc.update({"app_name": "chatnext-plm-cad", "client_id": "chatnext-plm-cad", "grant_type": "Authorization Code",
+            "response_type": "Code", "token_endpoint_auth_method": "None", "scopes": "all", "redirect_uris": CB,
+            "default_redirect_uri": CB.split()[0], "skip_authorization": 0})
+doc.save(); print("client", doc.name, doc.client_id)
+u = "cad.engineer@example.com"
+if not frappe.db.exists("User", u):
+    frappe.get_doc({"doctype": "User", "email": u, "first_name": "Cad", "send_welcome_email": 0}).insert()
+user = frappe.get_doc("User", u); user.add_roles("PLM Engineer")
+from frappe.utils.password import update_password
+update_password(u, sys.stdin.read().strip())
+print("max_file_size", frappe.conf.max_file_size, frappe.db.get_single_value("System Settings", "max_file_size"))
+frappe.db.commit()

@@ -1,0 +1,5 @@
+from PIL import Image
+a=[Image.open('/tmp/c310-engineer-%s.png'%n) for n in ('1300','collapsed','390')]
+c=Image.new('RGB',(1300+1300+390,800),'red')
+c.paste(a[0],(0,0)); c.paste(a[1],(1300,0)); c.paste(a[2],(2600,0))
+c.resize((1495,400)).save('/tmp/m310.png')

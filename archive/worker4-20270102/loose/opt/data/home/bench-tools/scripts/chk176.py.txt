@@ -1,0 +1,12 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+src=frappe.get_doc("PLM BOM","BOM-PN-0001-B")
+print("src", src.erpnext_bom, src.sync_status)
+c=frappe.copy_doc(src, ignore_no_copy=True)  # carries no_copy fields over, as a crafted insert would
+c.item_revision="PN-0001-C"
+for n in frappe.get_all("PLM BOM",filters={"item_revision":"PN-0001-C"},pluck="name"): frappe.delete_doc("PLM BOM",n,force=1)
+print("carried", c.erpnext_bom, c.sync_status)
+c.insert(); frappe.db.commit()
+d=frappe.get_doc("PLM BOM",c.name); print(d.name,d.state,repr(d.erpnext_bom),d.sync_status,repr(d.sync_error),d.sync_attempts)
+s=frappe.get_doc("PLM BOM","BOM-PN-0001-B"); s.save(); print("src after save", s.erpnext_bom, s.sync_status)

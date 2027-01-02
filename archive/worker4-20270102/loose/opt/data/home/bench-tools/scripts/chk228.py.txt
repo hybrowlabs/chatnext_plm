@@ -1,0 +1,22 @@
+from frappe.model.workflow import apply_workflow
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+if not frappe.db.exists("Email Account", {"default_outgoing": 1}):
+    a = frappe.get_doc({"doctype": "Email Account", "email_account_name": "syn", "email_id": "plm@example.com", "enable_outgoing": 1,
+        "default_outgoing": 1, "smtp_server": "127.0.0.1", "smtp_port": 2525, "no_smtp_authentication": 1}); a.set_new_name(); a.db_insert()
+n = frappe.get_all("PLM ECO", pluck="name", order_by="name")[0]
+d = frappe.get_doc("PLM ECO", n); d.reason = "synthetic"; d.save()
+apply_workflow(frappe.get_doc("PLM ECO", n), "Submit for Approval"); frappe.db.commit()
+print(n, [r.as_dict().get("approver_role") for r in frappe.get_doc("PLM ECO", n).approvals], frappe.db.get_value("PLM ECO", n, "owner"))
+frappe.db.set_value("PLM ECO", n, "owner", "plm-engineer@example.com"); frappe.db.set_value("PLM ECO", n, "requested_by", "plm-engineer@example.com") if frappe.get_meta("PLM ECO").has_field("requested_by") else None
+frappe.db.commit()
+frappe.set_user("plm-approver@example.com")
+from chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco import decide
+decide(n, "Rejected", "Synthetic <b>reason</b> & more"); frappe.db.commit(); frappe.set_user("Administrator")
+import email
+for q in frappe.get_all("Email Queue", filters={"reference_name": n}, fields=["name", "message"], order_by="creation"):
+    m = email.message_from_string(q.message)
+    body = "".join((p.get_payload(decode=True) or b"").decode() for p in m.walk() if p.get_content_type() == "text/plain")
+    to = frappe.get_all("Email Queue Recipient", filters={"parent": q.name}, pluck="recipient")
+    if "eject" in m["Subject"]:
+        print(to, m["Subject"]); print(body[:800]); import re
+        h = "".join((p.get_payload(decode=True) or b"").decode() for p in m.walk() if p.get_content_type() == "text/html"); print(re.findall(r'href="([^"]*eco[^"]*)"', h, re.I))

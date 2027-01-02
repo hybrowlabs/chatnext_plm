@@ -1,0 +1,17 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+n = open("/tmp/c185").read()
+from frappe.model.workflow import apply_workflow
+d = frappe.get_doc("PLM ECO", n)
+print([(a.approver_role, a.decision) for a in d.approvals], frappe.get_meta("PLM ECO").track_changes)
+for u in ("plm-manager@example.com","plm-approver@example.com","plm-quality@example.com"):
+    frappe.set_user(u)
+    try: apply_workflow(frappe.get_doc("PLM ECO", n), "Approve"); frappe.db.commit(); print(u,"ok")
+    except Exception as e: print(u, str(e)[:100]); frappe.db.rollback()
+frappe.set_user("Administrator")
+d = frappe.get_doc("PLM ECO", n); print(d.state)
+# a tracked change of the summary, as a refresh would make
+d.load_doc_before_save(); d.impact_summary = "changed figures"; d.title = d.title + " x"; d.save_version(); frappe.db.commit()
+vs = frappe.get_all("Version", filters={"ref_doctype":"PLM ECO","docname":n}, pluck="data")
+print(len(vs), "with impact:", [v[:300] for v in vs if "impact" in v or "figures" in v])

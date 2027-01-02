@@ -1,0 +1,16 @@
+Rendered `bac37781` on a v16 site with the demo data, signed in as an approver and as a supplier, at 1440 and 390.
+
+**Works, at both widths**
+- The model draws on both screens. Iso, Front, Top and Side each change the picture, and Iso returns to the first one. No page errors or failed requests.
+- A change whose new revision has no CAD file shows no viewer and no gap.
+- The site also installs, migrates and builds.
+
+**Access, called as each user**
+- The supplier can preview the model on the shared part. A model on a part that is not shared, and a draft document, are both refused.
+- Viewer, engineer and approver are refused on the supplier's `get_preview`.
+
+**Not tested:** the turn buttons, several CAD files on one part, and STEP or DXF files on these two screens.
+
+**For later, not blocking**
+- The demo's changes go to a revision C without a CAD file, so with demo data alone the approver sees no model. I added one by hand for these shots. Giving each demo revision C a model would show it.
+- The supplier page's header, Confirm button and file rows still differ from the mock-up. That was so before this PR.

@@ -1,0 +1,13 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+def main(b):
+    s=W(b,"supplier"); s.go("/plm/shared-part/PN-00091-B"); urls=[]
+    s.c.on("request",lambda r:urls.append((r.method,r.url)) if "file" in r.url.lower() or "download" in r.url.lower() else None)
+    s.c.on("page",lambda pg:pg.on("download",lambda d:print("download event",d.suggested_filename,d.url,open(d.path(),"rb").read()[:8])))
+    s.p.on("download",lambda d:print("download event same page",d.suggested_filename,d.url,open(d.path(),"rb").read()[:8]))
+    s.btn("Download").click(); s.p.wait_for_timeout(5000); print(urls)
+    for m,u in urls[:3]:
+        r=s.c.request.get(u); print(r.status,r.headers.get("content-type"),r.headers.get("content-disposition"),len(r.body()),r.body()==open(OUT+"ok.pdf","rb").read())
+        v=W(b,"viewer"); print("viewer same url",v.c.request.get(u).status)
+    print(s.err)
+run(main)

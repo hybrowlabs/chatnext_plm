@@ -1,0 +1,16 @@
+import os,time; os.chdir("/opt/data/home/bench-tools/bench16/sites")
+import frappe
+frappe.init("gate.local"); frappe.connect()
+from chatnext_plm.logic import bom as L
+from chatnext_plm.chatnext_plm import bom_data
+from chatnext_plm.api import engineer
+tops=[]
+for b in frappe.get_all("PLM BOM",["name","item_revision","state"],limit=0):
+    d=frappe.get_doc("PLM BOM",b.name)
+    t=time.time(); rows,note=bom_data.explode(d,500)
+    if note or len(rows)>60: tops.append((b.name,b.item_revision,b.state,len(rows),note,round(time.time()-t,2)))
+for t in tops[:12]: print(t)
+if tops:
+    d=frappe.get_doc("PLM BOM",tops[0][0])
+    for lim in (1,5000,10**9):
+        t=time.time(); r,n=bom_data.explode(d,lim); print(lim,len(r),repr(n),round(time.time()-t,2))

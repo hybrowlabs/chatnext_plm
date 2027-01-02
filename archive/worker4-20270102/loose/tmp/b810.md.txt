@@ -1,0 +1,5 @@
+**Design change done** at `cf03b9dd`: the dialog is titled "Remove sample data?", with a red "Delete sample data" button and "Cancel". It uses the desk's own warning dialog (`frappe.warn`). The list uses plain names, such as "Part revisions".
+
+The pictures are from a real v16 site (Frappe 16.68, ERPNext 16.64) with sample data only. The site ran #825, which contains this change. One sample shows under "These stay", because I had made a new revision from it.
+
+This head also contains #805, #812 and #813, so it merges after them. Full check: 2413 passed, 1 skipped.

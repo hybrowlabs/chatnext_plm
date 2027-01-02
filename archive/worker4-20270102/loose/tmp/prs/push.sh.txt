@@ -1,0 +1,4 @@
+# push.sh <worktree> <branch> <pr> <body file>
+T=$(sed -nE 's#^https?://[^:]+:([^@]+)@git.hybrowlabs.com.*#\1#p' ~/.git-credentials | head -1); A=https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main
+cd /opt/data/home/wt/$1; git push -q origin $2 2>/dev/null; git ls-remote origin $2
+python3 -I -c 'import json,sys;print(json.dumps({"body":open(sys.argv[1]).read()}))' $4 | curl -sS -m 60 -X PATCH -H "Authorization: token $T" -H 'Content-Type: application/json' -d @- $A/pulls/$3 | python3 -I -c 'import sys,json;d=json.load(sys.stdin);print(d["head"]["sha"][:8],d["mergeable"]);print([l for l in d["body"].splitlines() if "at the head" in l])'

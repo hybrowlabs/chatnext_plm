@@ -1,0 +1,20 @@
+import sys
+sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from playwright.sync_api import sync_playwright
+CH="/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell"
+B="http://127.0.0.1:8016"; pw=open("/opt/data/home/bench-tools/extra/adopt.pw").read().strip()
+name,mins=sys.argv[1],int(sys.argv[2])
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=CH,args=["--no-sandbox"]); c=b.new_context(viewport=dict(width=1440,height=900)); g=c.new_page()
+    g.on("pageerror",lambda e:print("ERR",str(e)[:200])); 
+    assert c.request.post(B+"/api/method/login",form=dict(usr="Administrator",pwd=pw)).ok
+    g.goto(B+"/desk/plm-adoption-run/"+name); g.wait_for_timeout(8000)
+    last=None
+    for i in range(mins*12):
+        v=g.evaluate("()=>[cur_frm.doc.status,cur_frm.doc.progress,cur_frm.doc.parts_adopted,cur_frm.doc.boms_adopted,document.querySelector('.progress-bar')?.style.width,document.querySelector('.form-message')?.innerText, frappe.realtime.socket?.connected]")
+        if v!=last: print(i*5,v,flush=True); last=v
+        if i==2: g.screenshot(path="/opt/data/home/bench-tools/extra/shots/797-run.png")
+        if v[0] in("Completed","Stopped"): break
+        g.wait_for_timeout(5000)
+    g.screenshot(path="/opt/data/home/bench-tools/extra/shots/797-end.png",full_page=True)
+    print([x.inner_text() for x in g.locator("button:visible").all()][:20]); b.close()

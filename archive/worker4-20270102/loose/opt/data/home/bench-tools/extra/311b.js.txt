@@ -1,0 +1,21 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await (await b.newContext({viewport:{width:1300,height:850}})).newPage(); const errs=[];
+ p.on('pageerror',e=>errs.push(String(e).slice(0,150)));
+ await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-engineer@example.com`,pwd}});
+ const txt=async()=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ for (const rev of ['PN-0001-A','PN-0001-C']) {
+  await p.goto('http://127.0.0.1:8016/plm/part/'+rev,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(5000);
+  console.log('EXTRA',rev,(await txt()).slice(0,450)); await p.screenshot({path:`/tmp/c311-${rev}.png`});
+  for (const tab of ['Changes','Documents','History','Used in']) {
+   await p.locator('button,[role=tab],div,span').filter({hasText:new RegExp('^'+tab+'$')}).last().click({timeout:5000}).catch(e=>console.log('EXTRA click failed',tab));
+   await p.waitForTimeout(1500); console.log('EXTRA tab',tab,(await txt()).split('Used in ').pop().slice(0,220));
+  }
+ }
+ await p.goto('http://127.0.0.1:8016/plm/part/PN-0001-B',{waitUntil:'networkidle'}); await p.waitForTimeout(4000);
+ await p.getByRole('button',{name:'Open',exact:true}).first().click().catch(e=>console.log('EXTRA open failed')); await p.waitForTimeout(4000);
+ console.log('EXTRA after Open',p.url(),(await txt()).slice(150,330));
+ console.log('EXTRA errs',JSON.stringify(errs.slice(0,6))); await b.close();
+})();

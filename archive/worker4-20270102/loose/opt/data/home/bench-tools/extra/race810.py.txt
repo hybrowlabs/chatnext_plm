@@ -1,0 +1,40 @@
+"""Real worker: remove the samples at different moments of their sync, then look for ERPNext records left behind."""
+import sys, time, frappe
+site, delays = sys.argv[1], [float(x) for x in sys.argv[2].split(",")]
+frappe.init(site=site); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import samples
+def fresh(): frappe.db.rollback()
+def left():
+    fresh()
+    return (frappe.get_all("Item", filters={"item_code": ["like", "SAMPLE%"]}, pluck="name"),
+            frappe.get_all("BOM", filters={"item": ["like", "SAMPLE%"]}, fields=["name", "docstatus"], as_list=True))
+def clean():
+    from chatnext_plm.integration.guards import SYNC_FLAG
+    frappe.flags[SYNC_FLAG] = True
+    items, boms = left()
+    for n, d in boms:
+        if d == 1: frappe.get_doc("BOM", n).cancel()
+    for n, d in boms: frappe.delete_doc("BOM", n, force=True)
+    for n in items: frappe.delete_doc("Item", n, force=True)
+    frappe.flags[SYNC_FLAG] = False; frappe.db.commit()
+def idle():
+    from frappe.utils.background_jobs import get_queue
+    q = get_queue("default")
+    end = time.time() + 60
+    while time.time() < end and (q.count or q.started_job_registry.count): time.sleep(.3)
+if samples.status()["sample_records"]: samples.remove(); frappe.db.commit()
+clean(); bad = 0
+for delay in delays:
+    errors = frappe.db.count("Error Log")
+    samples.load(); frappe.db.commit(); end = time.time() + 60
+    while time.time() < end and sum(map(len, left())) < delay: time.sleep(.01)
+    before = sum(map(len, left())); t = time.time()
+    try: r = samples.remove(); frappe.db.commit(); out = r["removed"], "kept %d" % len(r["kept"])
+    except Exception as e: frappe.db.rollback(); out = repr(e)[:200]
+    took = time.time() - t; idle(); items, boms = left()
+    new = frappe.db.count("Error Log") - errors
+    bad += bool(items or boms)
+    print("at %4.1f records at start %2d took %4.1fs left: %d Items %d BOMs, plm %d, new errors %d" % (delay, before, took, len(items), len(boms), samples.status()["sample_records"], new), out, flush=True)
+    clean()
+    if samples.status()["sample_records"]: samples.remove(); frappe.db.commit()
+print("BAD runs", bad)

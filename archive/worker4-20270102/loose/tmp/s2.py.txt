@@ -1,0 +1,9 @@
+import json,subprocess,sys
+def g(*a): return subprocess.run(["git",*a],capture_output=True,text=True).stdout
+for base,head in [("pr/812","HEAD")]:
+    bad=[];n=0
+    for f in [x for x in g("diff","--name-only","--diff-filter=M",base,head,"--","studio/plm/studio_page").split() if x.endswith(".json")]:
+        a,b=(json.loads(g("show",f"{r}:{f}")) for r in (base,head)); n+=1
+        ma,mb=a.pop("modified"),b.pop("modified")
+        if a!=b and mb<=ma: bad.append((f.split("/")[-1],ma,mb))
+    print(base,"->",head,n,"changed pages, not newer:",bad)

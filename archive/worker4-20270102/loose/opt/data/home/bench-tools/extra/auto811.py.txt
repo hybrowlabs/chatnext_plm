@@ -1,0 +1,31 @@
+"""Rollback-only: practice approval, then practice mode off, then the queued auto release."""
+import frappe
+frappe.init(site="gate.local"); frappe.connect()
+from chatnext_plm.api import first_change as fc, samples as sapi, engineer, approver
+from chatnext_plm.integration import triggers
+from chatnext_plm.chatnext_plm.doctype.plm_eco import plm_eco
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+frappe.db.commit=lambda *a,**k: None
+bad=0
+def ok(n,c,x=""):
+    global bad; bad+=not c; print("OK  " if c else "BAD ",n,x)
+def st(e): return frappe.db.get_value("PLM ECO",e,"state")
+real=frappe.db.rollback
+try:
+    U="solo2@example.com"; d=frappe.get_doc({"doctype":"User","email":U,"first_name":"Solo","send_welcome_email":0,"roles":[{"role":r} for r in ("System Manager","PLM Administrator","PLM Engineer","PLM Approver","PLM Manager")]}); d.insert(ignore_permissions=True)
+    frappe.set_user(U)
+    if not fc.get_guide()["loaded"]: sapi.load_sample_data()
+    frappe.set_user(U); fc.set_practice_mode(True)
+    frappe.db.set_value("PLM ECO Type","Sample change","auto_release",1)
+    r=new_revision("SAMPLE-0002-A"); r=r if isinstance(r,str) else r.get("name")
+    e=engineer.create_change(r,"Try","Sample change","To learn",submit=1); approver.decide(e,"Approved"); ok("approved, release queued",st(e)=="Approved",st(e))
+    fc.set_practice_mode(False); real("" ) if False else None
+    frappe.db.savepoint("off"); frappe.db.rollback=lambda *a,**k: real(save_point=k.get("save_point") or "off")
+    try: print("   auto_release returned",plm_eco.auto_release(e))
+    except Exception as x: print("   auto_release raised",type(x).__name__,str(x)[:300])
+    ok("stays Approved",st(e)=="Approved",st(e)); ok("part not released",frappe.db.get_value("PLM Item Revision",r,"state")!="Released")
+    print("   comments",[c for c in frappe.get_all("Comment",filters={"reference_doctype":"PLM ECO","reference_name":e},pluck="content",order_by="creation desc",limit=2)])
+    print("   notes",frappe.get_all("Notification Log",filters={"document_name":e},fields=["for_user","subject"],order_by="creation desc",limit=2))
+    frappe.set_user(U); fc.set_practice_mode(True); plm_eco.auto_release(e); ok("on again: releases",st(e)=="Released",st(e))
+finally:
+    frappe.db.rollback=real; frappe.db.rollback(); frappe.clear_cache(); frappe.destroy(); print("BAD count",bad)

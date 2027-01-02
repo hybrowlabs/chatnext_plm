@@ -1,0 +1,8 @@
+import frappe, os
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init("gate.local"); frappe.connect()
+print(frappe.get_all("PLM Sync Log",filters={"creation":[">","2026-12-25 04:00:00"]},fields=["*"],order_by="creation desc",limit=6))
+print(frappe.db.get_value("PLM Item Revision","PN-00088-A",["state","sync_status"]), frappe.db.exists("Item","PN-00088"))
+b=frappe.get_doc("PLM BOM","BOM-PN-00088-A-MBOM"); print(b.get("sync_error"),[(l.component,l.qty) for l in b.lines])
+print(frappe.db.get_value("PLM Item Revision","PN-00080-B",["state","sync_status"]),frappe.db.exists("Item","PN-00080"))
+print(frappe.get_all("PLM BOM",filters={"item_revision":["like","PN-00080%"]},fields=["name","state","sync_status","erpnext_bom"]))

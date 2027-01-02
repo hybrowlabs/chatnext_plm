@@ -1,0 +1,15 @@
+import os,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+print(frappe.get_all("PLM Item Revision",{"part_number":"PN-0001"},["name","state"]))
+s=frappe.get_all("PLM Supplier Share",fields=["name","item_revision","acknowledged"]); print(s)
+d=frappe.copy_doc(frappe.get_doc("PLM Supplier Share",s[0].name)); d.item_revision="PN-0001-A"; d.name="local-608"; d.acknowledged=1; d.acknowledged_on="2026-12-20 10:00:00"; d.docstatus=0; d.db_insert(); frappe.db.set_value("PLM Supplier Share",s[0].name,{"acknowledged":0,"acknowledged_on":None})
+# a second file: a drawing
+from frappe.utils.file_manager import save_file
+from chatnext_plm.api import supplier
+frappe.db.commit(); frappe.set_user("plm-supplier@example.com"); print(supplier.get_shared_parts())
+frappe.set_user("Administrator")
+f=save_file("bracket-drawing.pdf",b"%PDF-1.4\n%%EOF\n"+b"%"*4000,"PLM Document",None,is_private=1)
+x=frappe.get_all("PLM Document",{"name":"PLMDOC-00004"},["*"])[0]; e=frappe.new_doc("PLM Document"); e.update({k:v for k,v in x.items() if k not in("name","creation","modified")}); e.name="PLMDOC-L608"; e.title="PN-0001-B drawing"; e.file=f.file_url; e.docstatus=x.docstatus; e.db_insert()
+frappe.db.set_value("File",f.name,{"attached_to_name":e.name})
+l=frappe.get_all("PLM Document Link",{"parent":"PN-0001-B"},["*"])[0]; n=frappe.new_doc("PLM Document Link"); n.update({k:v for k,v in l.items() if k!="name"}); n.name="l608"; n.document=e.name; n.idx=9; n.db_insert(); frappe.db.commit()
+frappe.set_user("plm-supplier@example.com"); print(supplier.get_shared_parts()[0]["documents"])

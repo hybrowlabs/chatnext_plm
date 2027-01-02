@@ -1,0 +1,66 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+def release(name):
+    for user, s in (("Administrator", "In Review"), ("plm-manager@example.com", "Released")):
+        frappe.set_user(user); d = frappe.get_doc("PLM BOM", name); d.state = s; d.save(); frappe.db.commit()
+    frappe.set_user("Administrator")
+def new_bom(rev, bom_type, lines):
+    d = frappe.get_doc({"doctype": "PLM BOM", "item_revision": rev, "bom_type": bom_type, "quantity": 1,
+        "lines": [dict({"component_type": "PLM Item Revision", "uom": "Nos", "qty": 2}, **l) for l in lines]}); d.insert(); frappe.db.commit(); return d.name
+def state(label, item):
+    print("EXTRA", label, "default=", frappe.db.get_value("Item", item, "default_bom"), [(b.name, b.plm_bom, b.is_default, b.is_active) for b in frappe.get_all("BOM", filters={"item": item, "docstatus": 1}, fields=["name","plm_bom","is_default","is_active"], order_by="name")])
+from frappe.utils.file_manager import save_file
+from chatnext_plm.api import doccontrol, planner, viewer
+def as_(u): frappe.set_user(u)
+def mkdoc(title, fn, release, ext):
+    d=frappe.get_doc({"doctype":"PLM Document","title":title,"doc_type":"Drawing","external_visible":ext}).insert()
+    f=save_file(fn,("gate "+title).encode(),"PLM Document",d.name,is_private=1)
+    d.check_out(); d.check_in(file_url=f.file_url,comment="gate"); d.reload()
+    if release: d.release()
+    frappe.db.commit(); return d.name
+def mkrev(title, docs):
+    r=frappe.get_doc({"doctype":"PLM Item Revision","title":title,"stock_uom":"Nos","item_group":"Products",
+        "documents":[{"document":x,"usage":"Reference"} for x in docs]}).insert().name
+    frappe.db.commit(); return r
+def call(label, user, fn, *a):
+    frappe.set_user(user); frappe.local.message_log=[]
+    try: print("EXTRA", label, user.split("@")[0], "OK", fn(*a))
+    except Exception as e: print("EXTRA", label, user.split("@")[0], type(e).__name__, str(e)[:120]); frappe.db.rollback()
+    frappe.set_user("Administrator")
+dc="plm-doccontrol@example.com"
+call("to_release(before)", dc, doccontrol.get_documents_to_release)
+ext=mkdoc("gate ext","gate-ext.txt",True,1); internal=mkdoc("gate int","gate-int.txt",True,0); draft=mkdoc("gate draft","gate-draft.txt",False,1)
+rel=mkrev("gate released",[ext,internal,draft]); dr=mkrev("gate draftrev",[draft])
+for u,s in (("Administrator","In Review"),("plm-manager@example.com","Released")):
+    frappe.set_user(u); d=frappe.get_doc("PLM Item Revision",rel); d.state=s; d.save(); frappe.db.commit()
+frappe.set_user(dc); doccontrol.share(rel,"plm-supplier@example.com"); frappe.db.commit(); frappe.set_user("Administrator")
+print("EXTRA made", ext, internal, draft, rel, dr)
+comp=mkrev("gate comp",[])
+def ecr(t):
+    frappe.set_user("plm-engineer@example.com"); e=frappe.get_doc({"doctype":"PLM ECR","title":t,"problem_statement":"It bends","severity":"High"}).insert()
+    from frappe.model.workflow import apply_workflow, get_transitions
+    apply_workflow(e, get_transitions(e)[0]["action"]); frappe.db.commit(); frappe.set_user("Administrator"); print("EXTRA ecr", e.name, e.state); return e.name
+a,b_=ecr("gate ecr approve"),ecr("gate ecr reject")
+src=open("/opt/data/home/bench-tools/extra/ecolib.py").read().replace('"PN-0003-A"',repr(comp))
+exec(src)
+step("PLM Item Revision",comp,"Administrator","In Review"); step("PLM Item Revision",comp,"plm-manager@example.com","Released")
+frappe.get_doc({"doctype":"PLM ECO Type","type_name":"Design Change","approver_roles":[{"role":"PLM Approver","stage":1}]}).insert(); frappe.db.commit()
+p,bm,n,eco=mk_eco(); 
+from frappe.model.workflow import apply_workflow
+frappe.set_user("plm-engineer@example.com"); apply_workflow(frappe.get_doc("PLM ECO",eco),"Submit for Approval"); frappe.db.commit(); frappe.set_user("Administrator")
+dd=mkdoc("gate torelease","gate-tr.txt",False,0); lock=mkdoc("gate locked","gate-lk.txt",False,0)
+frappe.set_user("plm-engineer@example.com"); frappe.get_doc("PLM Document",lock).check_out(); frappe.db.commit(); frappe.set_user("Administrator")
+open("/tmp/w4_478.json","w").write(frappe.as_json({"a":a,"b":b_,"eco":eco,"doc":dd,"lock":lock,"rel":rel}))
+from chatnext_plm.api import manager, planner
+call("request", "plm-manager@example.com", manager.get_request, a)
+call("request filter", "plm-manager@example.com", manager.get_request, {"title":["like","%"]})
+for k in ("supplier","viewer","planner","engineer"):
+    call("request", "plm-%s@example.com"%k, manager.get_request, a)
+    call("impact", "plm-%s@example.com"%k, planner.get_impact, eco)
+    call("shareopts", "plm-%s@example.com"%k, doccontrol.get_share_options)
+call("impact", "plm-planner@example.com", planner.get_impact, eco)
+call("oldbom", "plm-planner@example.com", planner.get_old_bom_work_orders)
+call("shareopts", dc, doccontrol.get_share_options)
+frappe.db.set_value("PLM ECO",eco,"effective_date",frappe.utils.add_days(frappe.utils.today(),2)); frappe.db.commit()

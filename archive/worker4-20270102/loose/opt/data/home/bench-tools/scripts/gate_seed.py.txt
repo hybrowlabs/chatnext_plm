@@ -1,0 +1,34 @@
+# Synthetic data for exercising persona page actions on gate.local
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from frappe.model.workflow import apply_workflow
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+frappe.get_doc({"doctype": "PLM ECO Type", "type_name": "Quality Change",
+                "approver_roles": [{"role": "PLM Quality Manager"}]}).insert()
+ecos = frappe.get_all("PLM ECO", pluck="name", order_by="name")
+frappe.db.set_value("PLM ECO", ecos[2], "eco_type", "Quality Change")
+for n in ecos:
+    d = frappe.get_doc("PLM ECO", n); d.reason = "Synthetic reason for " + n; d.save()
+    try:
+        apply_workflow(frappe.get_doc("PLM ECO", n), "Submit for Approval")
+        print(n, frappe.db.get_value("PLM ECO", n, "state"))
+    except Exception as e:
+        print(n, "ERR", e)
+revs = frappe.get_all("PLM Item Revision", filters={"state": "Released"}, pluck="name", order_by="name")
+def document(title):
+    return frappe.get_doc({"doctype": "PLM Document", "title": title, "doc_type": "Drawing"}).insert()
+def filed(doc):
+    return frappe.get_doc({"doctype": "File", "file_name": doc.name + " part #1.txt", "content": "synthetic " + doc.name,
+        "is_private": 1, "attached_to_doctype": "PLM Document", "attached_to_name": doc.name}).insert().file_url
+s = document("Supplier drawing"); url = filed(s)
+frappe.db.set_value("PLM Document", s.name, {"state": "Released", "external_visible": 1, "file": url})
+r = frappe.get_doc("PLM Item Revision", revs[0]); r.append("documents", {"document": s.name}); r.db_update_all()
+frappe.get_doc({"doctype": "PLM Supplier Share", "user": "plm-supplier@example.com", "item_revision": revs[0]}).insert()
+c = document("Locked drawing")
+frappe.set_user("plm-engineer@example.com"); frappe.get_doc("PLM Document", c.name).check_out(); frappe.set_user("Administrator")
+frappe.db.set_value("PLM Document", c.name, "checked_out_on", frappe.utils.add_days(frappe.utils.now_datetime(), -30))
+frappe.db.set_value("PLM Item Revision", revs[1], {"sync_status": "Failed", "sync_error": "synthetic failure"})
+frappe.get_doc({"doctype": "PLM Sync Log", "object_type": "Item", "source_doctype": "PLM Item Revision", "source": revs[1],
+    "result": "Failed", "message": "synthetic failure", "timestamp": frappe.utils.now_datetime()}).insert(ignore_permissions=True)
+frappe.db.commit(); print("seeded", url)

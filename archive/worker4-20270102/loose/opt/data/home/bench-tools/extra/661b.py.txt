@@ -1,0 +1,14 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/661/"
+def main(b):
+    for w,h,q in ((1440,900,"BULK-02141"),(390,844,"BULK-02142")):
+        e=W(b,"doccontrol",w,h); p=e.p; e.r="s%d"%w; e.go("/plm/share")
+        p.get_by_text("Search by part number or title").locator("visible=true").first.click(); p.wait_for_timeout(1200)
+        box=p.locator("input:visible").last
+        e.step("nothing found",lambda:box.fill("zz nothing"),2000); print("empty text","No released part matches" in e.text())
+        e.step("found",lambda:box.fill(q),2000)
+        p.get_by_role("option").locator("visible=true").first.click(); p.wait_for_timeout(1000)
+        p.get_by_text("Select option").locator("visible=true").first.click(); p.wait_for_timeout(800); p.get_by_role("option").locator("visible=true").first.click(); p.wait_for_timeout(500)
+        e.step("Share",lambda:e.btn("Share").click(),3000); e.step("confirm",lambda:p.get_by_role("dialog").get_by_role("button",name="Share",exact=True).click(),3000); e.see(400)
+run(main)

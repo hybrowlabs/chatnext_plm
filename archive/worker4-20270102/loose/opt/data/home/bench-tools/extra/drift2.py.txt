@@ -1,0 +1,32 @@
+import sys,frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); g=frappe.get_all; R="PLM Item Revision"
+from chatnext_plm import bench_check, sync_jobs; from chatnext_plm.demo import synthetic
+from chatnext_plm.integration import service
+bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit()
+for n in g(R,filters={"state":"Released"},pluck="name",order_by="name"): sync_jobs.run_one(R,n)
+for _ in (1,2):
+    for n in g("PLM BOM",filters={"state":"Released","sync_status":["!=","Synced"]},pluck="name"): sync_jobs.run_one("PLM BOM",n)
+frappe.db.commit()
+st=lambda n: frappe.db.get_value("PLM BOM",n,["sync_status","sync_attempts","sync_error","erpnext_bom"])
+
+from frappe.desk.doctype.notification_log import notification_log as nl
+from chatnext_plm.api import common
+for u,role in (("eng@example.com","PLM Engineer"),("man@example.com","PLM Manager")):
+    frappe.get_doc({"doctype":"User","email":u,"first_name":u[:3],"send_welcome_email":0,"roles":[{"role":role}]}).insert(ignore_permissions=True)
+def now(method,*a,**k):
+    f=frappe.get_attr(method) if isinstance(method,str) else method
+    for d in ("queue","timeout","now","enqueue_after_commit","is_async","at_front","job_id","deduplicate","job_name","event"): k.pop(d,None)
+    return f(*a,**k)
+frappe.enqueue=now; nl.frappe.enqueue=now
+mails=[]; frappe.sendmail=lambda **k: mails.append(k)
+bs=g("PLM BOM",filters={"state":"Released","sync_status":"Synced"},pluck="name",order_by="name"); print("synced",bs)
+for i,b in enumerate(bs[:3]):
+    frappe.db.set_value("PLM BOM",b,"owner","Administrator" if i==2 else "eng@example.com"); e=st(b)[3]; l=g("BOM Item",filters={"parent":e},fields=["name","qty"])[0]; frappe.db.set_value("BOM Item",l.name,"qty",l.qty+7)
+part=g(R,filters={"state":"Released","sync_status":"Synced"},fields=["name","erpnext_item"])[0]; frappe.db.set_value("Item",part.erpnext_item,"item_name","Changed by hand"); frappe.db.commit()
+sync_jobs.daily_drift_check()
+for m in mails: print("MAIL",m["recipients"],"|",m["subject"],"|",m["message"])
+print("Item",frappe.db.get_value(R,part.name,["sync_status","sync_error"]))
+mails.clear(); sync_jobs.daily_drift_check(); print("second check sends",len(mails))
+sync_jobs.retry_due_syncs(); print("after the hourly retry",frappe.db.get_value(R,part.name,["sync_status","sync_error"]),frappe.db.get_value("Item",part.erpnext_item,"item_name"),"mails",len(mails))
+for u in ("eng@example.com","man@example.com"):
+    frappe.set_user(u); print("PAGE",u,[(x["text"],x["route"]) for x in common.get_notifications()])

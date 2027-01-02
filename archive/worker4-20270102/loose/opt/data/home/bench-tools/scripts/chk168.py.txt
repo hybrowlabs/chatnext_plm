@@ -1,0 +1,6 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+d=frappe.get_doc("PLM ECO","ECO-2026-00001"); d.reason="Synthetic"; d.save(); frappe.db.commit()
+print(d.state, repr(d.impact_summary), frappe.db.get_value("Work Order","MFG-WO-2026-00001",["docstatus","status","production_item"]))
+print([p for p in ("Work Order","BOM","Bin","Stock Ledger Entry") if frappe.has_permission(p,"read",user="plm-engineer@example.com")])

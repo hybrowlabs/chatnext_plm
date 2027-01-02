@@ -1,0 +1,14 @@
+import frappe
+frappe.init("gate.local",sites_path="."); frappe.connect(); frappe.set_user("plm-engineer@example.com")
+r=frappe.get_doc(dict(doctype="PLM Item Revision",title="Left behind plate",stock_uom="Nos",item_group="Products")).insert(); 
+b=frappe.get_doc(dict(doctype="PLM BOM",item_revision=r.name,bom_type="Manufacturing",quantity=1,lines=[dict(component_type="PLM Item Revision",component="PN-00080-B",qty=2,uom="Nos")])).insert()
+print("PART",r.name,r.state,b.name,b.state)
+frappe.set_user("Administrator"); g="Loop Group 672"
+if not frappe.db.exists("Item Group",g): frappe.get_doc(dict(doctype="Item Group",item_group_name=g,parent_item_group="All Item Groups")).insert()
+for c in ("L672-A","L672-B","L672-C","L672-RAW"):
+    if not frappe.db.exists("Item",c): frappe.get_doc(dict(doctype="Item",item_code=c,item_name=c,item_group=g,stock_uom="Nos",is_stock_item=1)).insert()
+co=frappe.get_all("Company",pluck="name")[0]
+for p,c in (("L672-A","L672-B"),("L672-B","L672-A"),("L672-C","L672-RAW")):
+    d=frappe.get_doc(dict(doctype="BOM",item=p,company=co,quantity=1,items=[dict(item_code=c,qty=1,uom="Nos",rate=1,do_not_explode=1)]))
+    d.insert(); d.submit(); print(d.name,d.docstatus)
+frappe.db.commit()

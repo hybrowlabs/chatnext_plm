@@ -1,0 +1,72 @@
+import re
+p="chatnext_plm/logic/studio_pages.py"; s=open(p).read()
+s=s.replace('"yellow", "%s?.prev','"amber", "%s?.prev').replace('RELEASED_LINE = "{{ dataItem.title }} · released {{ dataItem.released }}"\n','')
+s=s.replace("""%s.revision : ''" % ((SHARED_PART,) * 3)""","""%s.revision : 'Part'" % ((SHARED_PART,) * 3)""")
+open(p,"w").write(s)
+p="tests/test_portal_pages.py"; s=open(p).read()
+s=s.replace('''        self.assertIn("picked.value = parts.data?.find((p) => p.to_confirm).name", scripts(page))
+''','''        found = scripts(page)
+        self.assertIn("'/plm/shared-part/' + encodeURIComponent(parts.data?.find((p) => p.to_confirm).name)", found)
+        self.assertIn("'/plm/shared-part/' + encodeURIComponent(item.name)", found)
+''')
+i=s.index("class TestSupplierPartScreen"); j=s.index("    def test_file_info(self):")
+s=s[:i]+'''class TestSupplierPartScreen(unittest.TestCase):
+    """#608: a page of its own, as in the mock-up supplier-part."""
+
+    def setUp(self):
+        self.page = named_page("plm-shared-part")
+        self.header = next(b for b in blocks(self.page) if b["componentName"] == "header")
+
+    def confirm_buttons(self, where):
+        return [b for b in named(where, "Button")
+                if "supplier.acknowledge" in b.get("componentEvents", {}).get("click", {}).get("script", "")]
+
+    def texts(self):
+        return [b["componentProps"]["text"] for b in named(self.page, "TextBlock")]
+
+    def test_breadcrumbs_lead_back_to_the_list(self):
+        crumbs, = named({"blocks": [self.header]}, "Breadcrumbs")
+        self.assertIn("{ label: 'My parts', route: '/supplier' }", crumbs["componentProps"]["items"])
+        self.assertFalse([x for x in labels(self.page) if x and x.startswith("Back")])
+
+    def test_confirm_is_in_the_header_and_at_the_foot_on_phones(self):
+        self.assertEqual(len(self.confirm_buttons({"blocks": [self.header]})), 1)
+        foot = next(b for b in blocks(self.page) if b.get("blockName") == "foot")
+        self.assertEqual(len(self.confirm_buttons({"blocks": [foot]})), 1)
+        self.assertEqual(len(self.confirm_buttons(self.page)), 2)
+
+    def test_confirm_names_the_revision_and_shows_only_with_something_to_confirm(self):
+        for button in self.confirm_buttons(self.page):
+            self.assertTrue(button["componentProps"]["label"].startswith("Confirm I have rev {{"))
+            self.assertTrue(button["visibilityCondition"].endswith("?.to_confirm"))
+
+    def test_a_part_with_no_file_says_so(self):
+        self.assertIn("There is no file for this revision yet.", self.texts())
+
+    def test_a_file_row_shows_name_type_and_size_with_a_download(self):
+        rows = next(b for b in named(self.page, "Repeater")
+                    if "documents" in b["componentProps"]["data"])
+        inside = {"blocks": rows["children"]}
+        self.assertEqual([b["componentProps"]["text"] for b in named(inside, "TextBlock")],
+                         ["{{ dataItem.title }}", "{{ dataItem.info }}"])
+        self.assertEqual(labels(inside), ["Download"])
+
+    def test_the_replaced_revision_is_an_alert(self):
+        titles = [b["componentProps"]["title"] for b in named(self.page, "Alert")]
+        self.assertTrue([t for t in titles if "Stop using rev" in t])
+
+    def test_a_failed_load_can_be_retried(self):
+        self.assertIn("Try again", labels(self.page))
+        self.assertIn("parts.reload()", scripts(self.page))
+
+    def test_the_page_reads_only_what_is_shared(self):
+        urls = {r["url"].rsplit("api.", 1)[-1] for r in self.page["resources"]}
+        self.assertEqual({u for u in urls if u.startswith(("engineer", "common.get_part"))}, set())
+        self.assertIn("supplier.get_shared_parts", urls)
+
+'''+s[j:]
+i=s.index("    def test_release_dates_are_shown_without_the_time"); j=s.index("class TestRevisionNotice"); print(s[i-300:j])
+s=s.replace('''        self.assertIn("{{ dataItem.title }} · released {{ dataItem.released }}", shown)
+''','''        self.assertIn("{{ item.shared_on }}", shown)
+''').replace("test_release_dates_are_shown_without_the_time","test_dates_are_shown_without_the_time")
+open(p,"w").write(s)

@@ -1,0 +1,17 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/665/"
+def main(b):
+    for w,h in ((1440,900),(390,844)):
+        a=W(b,"approver",w,h); a.go("/plm/approver"); a.step("Review%s"%w,lambda:a.btn("Review").click(),2500)
+        t=a.text(); i=t.find("Affected items"); print("PANEL:",t[max(0,i-500):i+150].replace("\n"," / "))
+    m=W(b,"manager"); m.go("/plm/stuck"); m.shot("stuck"); print("STUCK:",m.text()[-900:].replace("\n"," / "),m.err); m.err.clear()
+    m.go("/desk/plm-settings"); m.p.wait_for_timeout(3000)
+    m.step("Adopt",lambda:m.p.get_by_text("Adopt ERPNext Items").locator("visible=true").first.click(),1500)
+    f=m.p.locator("[data-fieldname=item_group] input").locator("visible=true").last
+    m.step("group",lambda:(f.fill("Loop Group 672"),m.p.wait_for_timeout(1500),f.press("Tab")),1000)
+    m.step("preview",lambda:m.btn("Preview").click(),5000)
+    print("PREVIEW:",m.text()[-1300:].replace("\n"," / "))
+    m.step("yes",lambda:m.btn("Yes").click(),6000)
+    print("DONE:",m.text()[-1300:].replace("\n"," / "))
+run(main)

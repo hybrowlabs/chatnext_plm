@@ -1,0 +1,11 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+rev,child=sys.argv[1:3]
+def main(b):
+    e=W(b,"engineer"); e.go("/plm/part/"+rev); e.step("Submit BOM for review",lambda:e.btn("Submit BOM for review").click(),4000); e.see(500)
+    m=W(b,"manager"); m.go("/plm/part/"+rev); m.see(400)
+    rel=lambda:m.p.get_by_role("button",name=re.compile("Release")).locator("visible=true").first.click()
+    m.step("Release BOM, child not released",rel,3000); m.see(700)
+    m.go("/plm/part/"+child); m.step("Release child",lambda:m.btn("Release").click(),4000); m.see(300)
+    m.go("/plm/part/"+rev); m.step("Release BOM",rel,4000); m.see(700)
+run(main)

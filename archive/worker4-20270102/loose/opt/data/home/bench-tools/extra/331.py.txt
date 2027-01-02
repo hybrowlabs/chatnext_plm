@@ -1,0 +1,27 @@
+import sys, json, hashlib, urllib.request, urllib.parse, http.cookiejar
+exec(open('/opt/data/home/bench-tools/extra/lib.py').read())
+def client(k):
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    op.open(BASE+'/api/method/login', urllib.parse.urlencode({'usr':'plm-%s@example.com'%k,'pwd':PWD}).encode(), timeout=60)
+    return op
+def get(op, url):
+    try:
+        r=op.open(url if url.startswith('http') else BASE+url, timeout=120); return r.status, r.headers, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, e.read()[:300]
+docs=[l.split()[2:4] for l in open('/opt/data/home/bench-tools/extra/331.seed.log') if l.startswith('EXTRA seeded')]
+for k in ('viewer','engineer','supplier'):
+    op=client(k)
+    for name,fname in docs:
+        s,h,b=get(op,'/api/method/chatnext_plm.api.cad.get_preview?'+urllib.parse.urlencode({'document':name}))
+        model=json.loads(b)['message'].get('model') if s==200 else None
+        dl=None
+        if s==200 and model:
+            s2,h2,b2=get(op,model)
+            dl=(s2,len(b2),h2.get('Content-Length'),h2.get('Content-Disposition'),h2.get('Cache-Control'),hashlib.sha1(b2).hexdigest()[:8])
+        elif s!=200: dl=b[:150]
+        print('EXTRA',k,name,fname.encode('unicode_escape').decode(),'preview',s,dl)
+        if k=='supplier': break
+# guest
+s,h,b=get(urllib.request.build_opener(),'/api/method/chatnext_plm.api.cad.download_model?document='+docs[0][0])
+print('EXTRA guest',s)

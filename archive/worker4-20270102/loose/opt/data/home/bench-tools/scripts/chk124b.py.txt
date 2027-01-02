@@ -1,0 +1,7 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import sync_jobs
+frappe.db.set_value("PLM Item Revision", "PN-00005-A", "last_sync_attempt", frappe.utils.add_days(frappe.utils.now_datetime(), -2))
+frappe.db.commit(); sync_jobs.retry_due_syncs(); frappe.db.commit()
+print(frappe.db.get_value("PLM Item Revision", "PN-00005-A", ["sync_status", "erpnext_item", "sync_attempts"]), frappe.db.get_value("Item", "PN-00005", "variant_of"))

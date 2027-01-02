@@ -1,0 +1,10 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")(); frappe.db.commit()
+from chatnext_plm.integration import triggers
+revs=frappe.get_all("PLM Item Revision",filters={"state":"Released"},pluck="name",order_by="name")
+boms=frappe.get_all("PLM BOM",filters={"state":"Released"},pluck="name")
+obs=frappe.get_all("PLM Item Revision",filters={"state":"Obsolete"},pluck="name")
+triggers.run_release_batch(items=revs,boms=boms,obsolete=obs); frappe.db.commit()
+for b in frappe.get_all("PLM BOM", fields=["name","item_revision","state","erpnext_bom","sync_status"]): print(b)

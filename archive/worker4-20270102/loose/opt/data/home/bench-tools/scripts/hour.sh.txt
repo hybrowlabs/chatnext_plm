@@ -1,0 +1,8 @@
+#!/bin/sh
+# usage: hour.sh [worktree] : the first-hour browser test at that worktree (default /tmp/hour), on a new site that it drops again
+. /opt/data/home/bench-tools/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH; A=$BT/bench16/apps/chatnext_plm
+git -C $A fetch -q ${1:-/tmp/hour} HEAD && git -C $A checkout -q -- . && git -C $A clean -qfd -e node_modules && git -C $A checkout -q --detach FETCH_HEAD || exit 3
+cd $BT/bench16; redis-cli -p 11000 flushdb >/dev/null; redis-cli -p 13000 flushdb >/dev/null; rm -f $BT/gate/hour.png
+export FONTCONFIG_FILE=$BT/browser/fonts.conf BROWSER_PYTHON=$BT/pwvenv/bin/python HOUR_SHOT=$BT/gate/hour.png DB_ROOT_PASSWORD=ARCHIVE_PASSWORD_REQUIRED CHROMIUM=/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell
+rc=0; sh apps/chatnext_plm/scripts/first_hour_check.sh > $BT/gate/hour.log 2>&1 || rc=$?
+echo "rc=$rc $(git -C $A rev-parse --short HEAD)"; tr '\r' '\n' < $BT/gate/hour.log | grep -aE 'STOPPED|^\| |PASS|Installing the app took|Error' | cut -c1-900 | tail -25

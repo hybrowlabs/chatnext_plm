@@ -1,0 +1,7 @@
+import os, sys, runpy
+from playwright.sync_api._generated import BrowserType
+launch = BrowserType.launch
+BrowserType.launch = lambda self, **kw: launch(self, **{**kw, "executable_path": os.environ["CHROME"], "args": ["--no-sandbox", "--disable-dev-shm-usage"]})
+script = sys.argv.pop(1)
+sys.path.insert(0, os.path.dirname(script))
+runpy.run_path(script, run_name="__main__")

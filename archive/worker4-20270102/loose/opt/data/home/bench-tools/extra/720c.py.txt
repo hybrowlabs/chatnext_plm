@@ -1,0 +1,11 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+JS=re.search(r'JS="""(.*?)"""',open("/opt/data/home/bench-tools/extra/720.py").read(),re.S).group(1)
+D="/opt/data/home/bench-tools/extra/shots/p720/"
+def main(b):
+    for w,h,part in((390,844,"BULK-02101-A"),(1440,900,"BULK-02102-A"),(390,844,"BULK-02103-A")):
+        x=W(b,"supplier",w,h); x.r="s720_%d"%w; x.go("/plm/shared-part/"+part); print(w,part,x.p.evaluate(JS),x.err)
+        n=x.p.get_by_role("button",name=re.compile("Confirm")).locator("visible=true"); print("buttons",[n.nth(i).inner_text() for i in range(n.count())],[n.nth(i).bounding_box() for i in range(n.count())])
+        x.p.screenshot(path=D+"part-%d-%s.png"%(w,part))
+        x.step("confirm",lambda:n.first.click(),2500); x.see(300); x.p.screenshot(path=D+"after-%d-%s.png"%(w,part)); print(x.p.evaluate(JS))
+run(main)

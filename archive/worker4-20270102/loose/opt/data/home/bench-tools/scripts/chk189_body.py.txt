@@ -1,0 +1,6 @@
+import json
+s = frappe.get_all("PLM Document", filters={"title":"Supplier drawing"}, fields=["name","file"])[0]
+old = frappe.get_doc({"doctype":"File","file_name":"earlier draft.txt","content":"earlier draft secret","is_private":1,
+  "attached_to_doctype":"PLM Document","attached_to_name":s.name}).insert().file_url
+frappe.db.commit()
+open("/tmp/c189.json","w").write(json.dumps({"doc":s.name,"file":s.file,"old":old,"locked":frappe.get_all("PLM Document",filters={"title":"Locked drawing"},pluck="name")[0]}))

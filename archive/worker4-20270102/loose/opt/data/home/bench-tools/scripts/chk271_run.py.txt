@@ -1,0 +1,9 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+revs = frappe.get_all("PLM Item Revision", filters={"state": "Released"}, pluck="name", order_by="name")
+for i in (0, 1):
+    frappe.set_user("plm-doccontrol@example.com")
+    frappe.get_doc({"doctype": "PLM Supplier Share", "user": "plm-supplier@example.com", "item_revision": revs[i]}).insert(); frappe.db.commit()
+frappe.set_user("Administrator")

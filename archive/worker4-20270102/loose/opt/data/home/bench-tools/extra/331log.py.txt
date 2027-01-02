@@ -1,0 +1,2 @@
+for r in frappe.get_all("PLM Document Download Log", fields=["document","version","user","file_size"], order_by="creation"):
+    print("EXTRA log", r.document, r.version, r.user, r.file_size)

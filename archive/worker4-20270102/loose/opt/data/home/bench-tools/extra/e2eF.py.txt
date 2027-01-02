@@ -1,0 +1,18 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+rev,child=sys.argv[1:3]
+def main(b):
+    m=W(b,"manager"); e=W(b,"engineer")
+    m.go("/plm/part/"+rev); m.step("Return BOM to Draft",lambda:m.btn("Return BOM to Draft").click(),2000)
+    d=m.p.get_by_role("dialog")
+    if d.count(): m.see(1200,300); m.step("confirm return",lambda:d.get_by_role("button",name=re.compile("Return")).last.click(),3000)
+    e.go("/plm/bom/"+rev); e.step("Remove",lambda:e.btn("Remove").click(),2500)
+    d=e.p.get_by_role("dialog")
+    if d.count(): e.step("confirm remove",lambda:d.get_by_role("button",name="Remove").last.click(),3000)
+    e.see(500)
+    e.btn("Add component").click(); e.p.locator("input[type=number]").first.fill("2"); e.p.get_by_placeholder("Search parts to add").fill(child); e.p.wait_for_timeout(2500)
+    e.step("Add",lambda:e.btn("Add").click(),3000); e.see(500)
+    e.go("/plm/part/"+rev); e.step("Submit BOM for review",lambda:e.btn("Submit BOM for review").click(),4000)
+    m.go("/plm/part/"+rev); m.btn("Release BOM").click(); m.p.wait_for_timeout(1000)
+    m.step("Release BOM",lambda:m.p.get_by_role("dialog").get_by_role("button",name="Release").last.click(),6000); m.see(600)
+run(main)

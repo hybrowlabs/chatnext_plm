@@ -1,0 +1,114 @@
+def sub(p,a,b):
+    s=open(p).read(); assert a in s,(p,a); open(p,'w').write(s.replace(a,b,1))
+D='chatnext_plm/chatnext_plm/doctype/plm_eco/plm_eco'
+sub(D+'.py','''@frappe.whitelist(methods=["POST"])
+def release(name):''','''@frappe.whitelist(methods=["POST"])
+def finish_task(name, task):
+	"""Set an open task of a change order to Done: for its holder, or a manager on their behalf.
+
+	The workflow locks the form for most people after Draft, and a holder may only have read access.
+	"""
+	require_names(name, task)
+	doc = frappe.get_doc("PLM ECO", name)
+	doc.check_permission("read")
+	row = next((t for t in doc.get("tasks") or [] if t.name == task and t.status == "Open"), None)
+	if not row:
+		frappe.throw(_("{0} has no such open task").format(name))
+	if row.assigned_to != frappe.session.user and not MANAGER_ROLES.intersection(frappe.get_roles()):
+		frappe.throw(_("Only the person who has this task, or a PLM Manager, can set it to Done"), frappe.PermissionError)
+	row.status = "Done"
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return row.status
+
+
+@frappe.whitelist(methods=["POST"])
+def release(name):''')
+sub(D+'.js','''// The states release accepts;''','''// Works in every state and with read access, because the workflow locks the form after Draft.
+function finish_task(frm, tasks) {
+	// Reloading afterwards would discard edits that were not saved yet.
+	if (frm.is_dirty()) {
+		frappe.msgprint(__("Save the ECO before finishing a task."));
+		return;
+	}
+	frappe.prompt(
+		[
+			{
+				fieldname: "task",
+				fieldtype: "Select",
+				label: __("Task"),
+				reqd: 1,
+				default: tasks[0].name,
+				options: tasks.map((row) => ({ value: row.name, label: row.subject })),
+			},
+		],
+		({ task }) =>
+			frappe
+				.call({
+					method: "chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.finish_task",
+					args: { name: frm.doc.name, task },
+					freeze: true,
+				})
+				.then(() => frm.reload_doc()),
+		__("Finish Task"),
+		__("Set to Done")
+	);
+}
+
+// The states release accepts;''')
+sub(D+'.js','''	refresh(frm) {
+		const pending = (frm.doc.approvals || []).filter((row) => (row.decision || "Pending") === "Pending");
+		if (
+			frm.doc.state === "In Approval" &&
+			pending.length &&
+			frappe.user.has_role(["PLM Manager", "PLM Administrator", "System Manager"])
+		) {
+''','''	refresh(frm) {
+		const manager = frappe.user.has_role(["PLM Manager", "PLM Administrator", "System Manager"]);
+		const tasks = (frm.doc.tasks || []).filter(
+			(row) => row.status === "Open" && (manager || row.assigned_to === frappe.session.user)
+		);
+		if (!frm.is_new() && tasks.length) {
+			frm.add_custom_button(__("Finish Task"), () => finish_task(frm, tasks));
+		}
+		const pending = (frm.doc.approvals || []).filter((row) => (row.decision || "Pending") === "Pending");
+		if (frm.doc.state === "In Approval" && pending.length && manager) {
+''')
+sub('docs/08-user-guide.md','''- Set a task to Done on the desk form of the change order. A PLM Planner, a PLM Viewer and a PLM Document Controller
+  can only read change orders, so somebody else sets it for them.''','''- To close your task, open the change order on the desk and press **Finish Task**. This works in every state, and also if
+  you can only read change orders. A PLM Manager can finish the task of another person.''')
+sub('docs/02-data-model.md','reminds them daily from the due date. |','reminds them daily from the due date. `finish_task` lets the holder or a manager set it to Done in any state. |')
+T='tests/test_eco_form.py'
+sub(T,'roles = [], approvals = [] }','roles = [], approvals = [], tasks = [] }')
+sub(T,'  model: { can_write','  session: { user: "me@example.com" },\n  model: { can_write')
+sub(T,'return done({ approval_row: fields[0].options[0].value,','const value = fields[0].options[0].value;\n                              return done({ approval_row: value, task: value,')
+sub(T,'state, approvals }, perm','state, approvals, tasks }, perm')
+sub(T,'''
+
+if __name__''','''
+    TASKS = [{"name": "t1", "subject": "Draw", "assigned_to": "me@example.com", "status": "Done"},
+             {"name": "t2", "subject": "Test", "assigned_to": "me@example.com", "status": "Open"},
+             {"name": "t3", "subject": "Quote", "assigned_to": "b@example.com", "status": "Open"}]
+
+    def test_the_holder_finishes_their_task_in_any_state_without_write_access(self):
+        for state in ("Draft", "In Approval", "Released"):
+            seen = self.run_form(state=state, write=0, locked=True, tasks=self.TASKS)
+            self.assertEqual(seen["buttons"], ["Finish Task"])
+            self.assertEqual([o["value"] for o in seen["fields"][0]["options"]], ["t2"])
+            self.assertEqual(seen["calls"], [["chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.finish_task",
+                                              {"name": "ECO-1", "task": "t2"}]])
+            self.assertEqual(seen["reloads"], 1)
+
+    def test_a_manager_finishes_the_task_of_another_person(self):
+        seen = self.run_form(state="Released", write=0, roles=["PLM Manager"], tasks=self.TASKS)
+        self.assertEqual([o["value"] for o in seen["fields"][0]["options"]], ["t2", "t3"])
+
+    def test_no_finish_without_an_open_task_or_with_unsaved_changes(self):
+        for scenario in ({"tasks": self.TASKS[:1]}, {"tasks": self.TASKS[2:]}, {"tasks": self.TASKS, "isNew": True}):
+            self.assertEqual(self.run_form(state="Released", write=0, **scenario)["buttons"], [], scenario)
+        seen = self.run_form(state="Released", write=0, dirty=True, tasks=self.TASKS)
+        self.assertEqual((seen["calls"], seen["reloads"]), ([], 0))
+        self.assertIn("Save", seen["messages"][0])
+
+
+if __name__''')

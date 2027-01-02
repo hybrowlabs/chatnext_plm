@@ -1,0 +1,18 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/lvl/"
+import os; os.makedirs(walklib.OUT,exist_ok=True)
+JS="""()=>{const d=[...document.querySelectorAll('[role=dialog]')].pop();const out=[];
+const w=document.createTreeWalker(d,NodeFilter.SHOW_TEXT);let n;
+while(n=w.nextNode()){const m=n.data.match(/Deep test part (\\d+)/);if(!m)continue;
+const r=document.createRange();r.selectNodeContents(n);const b=r.getBoundingClientRect();
+let L=b.left,R=b.right;for(let e=n.parentElement;e&&e!==d.parentElement;e=e.parentElement){if(getComputedStyle(e).overflowX!=='visible'){const c=e.getBoundingClientRect();L=Math.max(L,c.left);R=Math.min(R,c.right)}}
+out.push([+m[1]-2,Math.round(b.width),Math.max(0,Math.round(R-L)),Math.round(b.height)])}return out}"""
+def main(b):
+    for w,h in((1440,900),(390,844)):
+        e=W(b,"engineer",w,h);p=e.p;e.r="d%d"%w
+        e.go("/plm/bom/L659D-02-A");e.btn("Show all levels").click();p.wait_for_timeout(3500)
+        r=p.evaluate(JS);print(w,"rows",len(r),"[level,text w,visible w,height]")
+        print(" clipped from",next((x for x in r if x[2]<x[1]),None),"| gone from",next((x for x in r if x[2]==0),None))
+        print(" ",[x for x in r if x[0] in(1,5,8,10,12,14,16,18,20,24,28,50)])
+run(main)

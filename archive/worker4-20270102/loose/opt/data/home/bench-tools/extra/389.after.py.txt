@@ -1,0 +1,11 @@
+from chatnext_plm.sync_jobs import daily_drift_check
+def flagged():
+    return [(dt,r.name,(r.sync_error or "")[:160]) for dt in ("PLM Item Revision","PLM BOM") for r in frappe.get_all(dt,filters={"sync_status":"Failed"},fields=["name","sync_error"])]
+def synced(): return {dt: frappe.db.count(dt,{"sync_status":"Synced"}) for dt in ("PLM Item Revision","PLM BOM")}
+print("EXTRA synced", synced(), "erp boms", frappe.db.count("BOM",{"plm_bom":["is","set"]}))
+daily_drift_check(); frappe.db.commit(); print("EXTRA clean run flags", flagged())
+b=frappe.get_all("PLM BOM",filters={"state":"Released","sync_status":"Synced"},fields=["name","erpnext_bom"])
+line=frappe.get_all("BOM Item",filters={"parent":b[0].erpnext_bom},fields=["name","qty"])[0]
+frappe.db.set_value("BOM Item",line.name,"qty",line.qty+1); frappe.db.set_value("BOM",b[1].erpnext_bom,"is_default",0)
+item=frappe.db.get_value("BOM",b[2].erpnext_bom,"item"); frappe.db.set_value("Item",item,"item_name","changed by hand"); frappe.db.commit()
+daily_drift_check(); frappe.db.commit(); print("EXTRA tampered flags", flagged())

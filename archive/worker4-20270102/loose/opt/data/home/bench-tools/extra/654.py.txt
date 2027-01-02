@@ -1,0 +1,19 @@
+import sys, os, json
+from playwright.sync_api import sync_playwright
+B = "http://127.0.0.1:8016"; pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip(); label, doc = sys.argv[1], sys.argv[2]
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=sys.argv[3], args=["--no-sandbox"]); c = b.new_context(viewport=dict(width=1440, height=900)); g = c.new_page()
+    c.request.post(B + "/api/method/login", form=dict(usr="plm-manager@example.com", pwd=pw))
+    for act in ("Check Out", "Check In", "Cancel Check Out", "Release", "Make Obsolete", "Revise"):
+        g.goto(B + "/app/plm-document/" + doc); g.wait_for_function("window.cur_frm && cur_frm.doc && cur_frm.doc.name==='%s' && !cur_frm.is_new()" % doc); g.wait_for_timeout(1500)
+        btn = g.locator("button:visible, a.dropdown-item", has_text=act)
+        names = g.evaluate("Object.keys(cur_frm.custom_buttons||{})")
+        if act not in names: print(label, act, "- not offered in", g.evaluate("cur_frm.doc.state")); continue
+        g.evaluate("cur_frm.set_value(cur_frm.doc.state==='Draft'?'description':'external_visible', cur_frm.doc.state==='Draft'?'Typed and not saved':1)"); g.wait_for_timeout(400)
+        g.evaluate("cur_frm.custom_buttons['%s'].trigger('click')" % act); g.wait_for_timeout(1200)
+        t = g.evaluate("[...document.querySelectorAll('.modal.show .modal-body, .modal.show .modal-title, .desk-alert')].map(e=>e.innerText.trim()).filter(Boolean).join(' | ').slice(0,200)")
+        print(label, act, "| dialog:", t, "| still unsaved:", g.evaluate("cur_frm.is_dirty()"))
+        if act == sys.argv[4]:
+            g.keyboard.press("Enter") if not g.locator(".modal.show .btn-primary:visible").count() else g.locator(".modal.show .btn-primary:visible").last.click(); g.wait_for_timeout(2500)
+            print("   confirmed ->", g.evaluate("[cur_frm.doc.state, cur_frm.doc.description, cur_frm.is_dirty()]"))
+    b.close()

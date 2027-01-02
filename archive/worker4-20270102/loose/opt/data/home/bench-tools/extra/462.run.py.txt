@@ -1,0 +1,34 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+def release(name):
+    for user, s in (("Administrator", "In Review"), ("plm-manager@example.com", "Released")):
+        frappe.set_user(user); d = frappe.get_doc("PLM BOM", name); d.state = s; d.save(); frappe.db.commit()
+    frappe.set_user("Administrator")
+def new_bom(rev, bom_type, lines):
+    d = frappe.get_doc({"doctype": "PLM BOM", "item_revision": rev, "bom_type": bom_type, "quantity": 1,
+        "lines": [dict({"component_type": "PLM Item Revision", "uom": "Nos", "qty": 2}, **l) for l in lines]}); d.insert(); frappe.db.commit(); return d.name
+def state(label, item):
+    print("EXTRA", label, "default=", frappe.db.get_value("Item", item, "default_bom"), [(b.name, b.plm_bom, b.is_default, b.is_active) for b in frappe.get_all("BOM", filters={"item": item, "docstatus": 1}, fields=["name","plm_bom","is_default","is_active"], order_by="name")])
+from frappe.utils.file_manager import save_file
+from frappe.utils import add_days, now_datetime
+from chatnext_plm.chatnext_plm import notifications as n
+sent=[]; frappe.sendmail=lambda **kw: sent.append(kw)
+def mk(title, days, release=False, hold=False):
+    d=frappe.get_doc({"doctype":"PLM Document","title":title,"doc_type":"Drawing"}).insert()
+    f=save_file("".join(c for c in title if c.isalnum())+".txt",("g "+title).encode(),"PLM Document",d.name,is_private=1)
+    d.check_out(); d.check_in(file_url=f.file_url,comment="gate"); d.reload()
+    if release: d.release()
+    if hold: d.check_out()
+    frappe.db.set_value("PLM Document Version",{"parent":d.name},"checked_in_on",add_days(now_datetime(),-days),update_modified=False)
+    frappe.db.commit(); return d.name
+def run(label):
+    del sent[:]; n.remind_documents_to_release(); frappe.db.commit()
+    print("EXTRA", label, [(m.get("recipients"), m.get("subject"), m.get("message")) for m in sent])
+run("nothing")
+a=mk("gate yesterday <b>x</b>",1); mk("gate today",0); mk("gate two days",2); mk("gate released",1,release=True); mk("gate held",1,hold=True)
+print("EXTRA expect only", a)
+run("yesterday")
+print("EXTRA job", frappe.get_all("Scheduled Job Type", filters={"method":["like","%remind_documents_to_release"]}, fields=["method","frequency","stopped"]))
+frappe.db.set_value("User","plm-doccontrol@example.com","enabled",0); frappe.clear_cache(); run("controller disabled")

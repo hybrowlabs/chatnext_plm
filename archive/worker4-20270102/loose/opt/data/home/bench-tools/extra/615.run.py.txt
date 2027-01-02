@@ -1,0 +1,25 @@
+import os,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from frappe.utils import add_days, nowdate as d0
+d=lambda n: add_days(d0(),n)
+print(frappe.get_all("PLM ECO",fields=["name","state","submitted_on","effective_date","released_on"]))
+print(frappe.get_all("Work Order",fields=["name","status","bom_no","production_item","planned_start_date","docstatus"]))
+print(frappe.get_all("BOM",fields=["name","item","is_active","docstatus"],limit=20))
+print(frappe.get_all("PLM BOM",fields=["name","state"],limit=20))
+def ins(dt,**k):
+    x=frappe.new_doc(dt); x.update(k); x.db_insert(); return x.name
+if not frappe.db.exists("Item","GT-1"): ins("Item",name="GT-1",item_code="GT-1",item_name="Bracket",stock_uom="Nos",item_group="Products")
+comp=frappe.db.get_value("Company",{},"name")
+frappe.db.set_value("PLM BOM","BOM-PN-0011-B-MBOM","state","Obsolete")
+ins("BOM",name="BOM-GT-1",item="GT-1",company=comp,docstatus=1,is_active=1,plm_bom="BOM-PN-0011-B-MBOM",quantity=1)
+rows=[("In Process",12.5,-10,6),("Not Started",40,3,3),("Not Started",100,14,40),("In Process",7,-30,-12),("Not Started",5,5,None),("Not Started",1200,60,75)]
+for i,(s,q,a,b) in enumerate(rows): ins("Work Order",name="MFG-WO-GT-%05d"%(i+1),production_item="GT-1",bom_no="BOM-GT-1",company=comp,status=s,docstatus=1,qty=q,planned_start_date=d(a)+" 08:00:00",planned_end_date=(d(b)+" 17:00:00") if b is not None else None)
+e=frappe.get_doc("PLM ECO","ECO-2026-00001").as_dict()
+S=[("Submitted",-3,9,"Change the bracket to stainless steel"),("In Approval",-12,20,"Longer fixing screws for the outdoor housing so that it survives the vibration test"),("Approved",-20,2,"New gasket"),("Released",-40,-15,"Thicker base plate"),("Rejected",-9,None,"Paint colour"),("Cancelled",-8,4,"Dropped idea"),("Draft",None,30,"Move hole pattern")]
+for i,(s,a,b,t) in enumerate(S):
+    n="ECO-2026-9%04d"%i
+    x=frappe.new_doc("PLM ECO"); x.update({k:v for k,v in e.items() if k not in("name","creation","modified","doctype","affected_items","approvals")}); x.update(dict(name=n,title=t,state=s,submitted_on=a is not None and d(a)+" 09:00:00" or None,effective_date=b and d(b),released_on=d(-15)+" 10:00:00" if s=="Released" else None)); x.db_insert()
+frappe.db.commit()
+from chatnext_plm.api import planner,manager,common
+for u,f in (("planner",planner.get_old_bom_work_orders),("planner",planner.get_upcoming_releases),("manager",manager.get_schedule),("viewer",common.get_changes)):
+    frappe.set_user("plm-%s@example.com"%u); r=f(); print(u,f.__name__,r if isinstance(r,dict) else [(x["name"],x["starts_on"],x["lands_on"],x["requested_by_name"],x["theme"]) for x in r])

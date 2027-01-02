@@ -1,0 +1,12 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="rc.local"); frappe.connect(); frappe.set_user("Administrator")
+for n in ("box.obj", "box.glb", "box.stl", "cube.step", "plate.dxf"):
+    doc = frappe.get_doc({"doctype": "PLM Document", "title": "UI check " + n, "doc_type": "Drawing"}).insert()
+    try:
+        doc.check_out(); doc.reload()
+        f = frappe.get_doc({"doctype": "File", "file_name": n, "content": open("/opt/data/home/bench-tools/cadfiles/" + n, "rb").read(), "is_private": 1}).insert()
+        doc.check_in(file_url=f.file_url, comment="ui check")
+        frappe.db.commit(); print(n, doc.name)
+    except Exception as e:
+        print(n, "ERR", type(e).__name__, e)

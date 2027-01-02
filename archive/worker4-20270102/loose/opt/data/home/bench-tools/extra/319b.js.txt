@@ -1,0 +1,17 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await (await b.newContext({viewport:{width:1300,height:850}})).newPage(); const errs=[];
+ p.on('pageerror',e=>errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)errs.push(r.status()+' '+r.url().slice(21,130))});
+ p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+ await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:'plm-manager@example.com',pwd}});
+ await p.goto('http://127.0.0.1:8016/plm/stuck',{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(5000);
+ const txt=async()=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ').split('Sign out').pop();
+ await p.getByRole('button',{name:'Give to someone else'}).first().click(); await p.waitForTimeout(3000);
+ console.log('EXTRA open',await txt()); await p.screenshot({path:'/tmp/c319-reassign.png'});
+ const who=p.getByRole('button',{name:/Second Approver|Give to Second/}).first();
+ if (await who.count()) await who.click(); else await p.getByText('Second Approver').first().click().catch(e=>console.log('EXTRA cannot pick'));
+ await p.waitForTimeout(5000); console.log('EXTRA after',await txt(), JSON.stringify(errs)); await p.screenshot({path:'/tmp/c319-after.png'});
+ await b.close();
+})();

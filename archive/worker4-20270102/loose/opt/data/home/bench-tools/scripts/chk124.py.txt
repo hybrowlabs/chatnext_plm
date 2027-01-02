@@ -1,0 +1,36 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+frappe.get_doc({"doctype": "Item Attribute", "attribute_name": "Gate Finish",
+    "item_attribute_values": [{"attribute_value": "Matte", "abbr": "MT"}, {"attribute_value": "Gloss", "abbr": "GL"}]}).insert()
+def make(**kw):
+    d = frappe.get_doc(dict(doctype="PLM Item Revision", item_group="Products", stock_uom="Nos", **kw)).insert()
+    frappe.db.set_value("PLM Item Revision", d.name, "state", "Released"); frappe.db.commit(); return d.name
+def run(items, obsolete=()):
+    triggers.run_release_batch(items=list(items), boms=[], obsolete=list(obsolete)); frappe.db.commit()
+def show(n):
+    r = frappe.db.get_value("PLM Item Revision", n, ["sync_status", "sync_error", "erpnext_item"], as_dict=True)
+    extra = ""
+    if r.erpnext_item:
+        i = frappe.get_doc("Item", r.erpnext_item)
+        extra = "has_variants=%s variant_of=%s attrs=%s name=%r" % (i.has_variants, i.variant_of, [(a.attribute, a.attribute_value) for a in i.attributes], i.item_name)
+    print(n, r.sync_status, r.erpnext_item, (r.sync_error or "")[:160], extra)
+t = make(title="Synthetic template", is_template=1, attributes="Gate Finish")
+part = frappe.db.get_value("PLM Item Revision", t, "part_number")
+v = make(title="Matte variant", variant_of=part, attribute_values='{"Gate Finish": "Matte"}')
+print("-- variant before template"); run([v]); show(v)
+print("-- template then variant"); run([t]); show(t); run([v]); show(v)
+g = make(title="Gloss variant", variant_of=part, attribute_values='{"Gate Finish": "Gloss"}'); run([g]); show(g)
+print("-- template and variant in one batch, variant listed first")
+t2 = make(title="Second template", is_template=1, attributes="Gate Finish")
+v2 = make(title="Second matte", variant_of=frappe.db.get_value("PLM Item Revision", t2, "part_number"), attribute_values='{"Gate Finish": "Matte"}')
+run([v2, t2]); show(t2); show(v2)
+print("-- value not in ERPNext")
+bad = make(title="Satin variant", variant_of=part, attribute_values='{"Gate Finish": "Satin"}'); run([bad]); show(bad)
+print("-- new revisions of template and variant")
+for n in (t, v):
+    m = new_revision(n); d = frappe.get_doc("PLM Item Revision", m); d.title += " mk2"; d.save()
+    frappe.db.set_value("PLM Item Revision", n, "state", "Obsolete"); frappe.db.set_value("PLM Item Revision", m, "state", "Released"); frappe.db.commit()
+    run([m], [n]); show(m)

@@ -1,0 +1,15 @@
+exec(open('/opt/data/home/bench-tools/extra/lib.py').read())
+e, v, d = user('engineer'), user('viewer'), user('doccontrol')
+P = 'chatnext_plm.api.engineer.'
+for m in ('get_workbench',): show(m, e(P + m))
+show('search', e(P + 'search_parts', text='PN-0001'))
+for who, c in (('viewer', v), ('doccontrol', d)):
+    for n in ('PN-0001-B', 'PN-0001-C'):
+        show('%s get_part %s' % (who, n), c(P + 'get_part', name=n)); show('%s get_bom %s' % (who, n), c(P + 'get_bom', item_revision=n))
+s = e(P + 'save_part', values={'part_number': 'PN-9001', 'title': 'synthetic bracket', 'uom': 'Nos', 'stock_uom': 'Nos'}); show('save_part', s)
+name = s[1].get('name') if isinstance(s[1], dict) else s[1]
+show('save_bom', e(P + 'save_bom', item_revision=name, lines=[{'component': 'PN-0002-A', 'item_revision': 'PN-0002-A', 'component_revision': 'PN-0002-A', 'qty': 2, 'quantity': 2, 'uom': 'Nos'}], quantity=1))
+show('get_bom', e(P + 'get_bom', item_revision=name))
+show('create_change', e(P + 'create_change', item_revision=name, title='synthetic change', eco_type='Quality Change', reason='synthetic', submit=1))
+show('create_change std', e(P + 'create_change', item_revision='PN-0001-C', title='synthetic change 2', eco_type='Engineering Change', reason='synthetic', submit=1))
+show('viewer save_part', (v(P + 'save_part', values={'part_number': 'PN-9002', 'title': 'x'})[0], ''))

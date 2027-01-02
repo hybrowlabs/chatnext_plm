@@ -1,0 +1,23 @@
+import sys,frappe,re
+frappe.init(site=sys.argv[1],force=True); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import bench_check, samples
+bench_check.setup_site(); frappe.get_doc("User","Administrator").add_roles("PLM Administrator","PLM Manager","PLM Engineer"); frappe.db.commit()
+D=["PLM Item Revision","PLM BOM","PLM Document","PLM ECO","PLM ECO Type","Item","BOM"]
+n=lambda t: print(t.ljust(16),{d:frappe.db.count(d) for d in D},"synced",frappe.db.count("PLM Item Revision",{"erpnext_item":["is","set"]}))
+import subprocess
+def drain():
+    frappe.db.commit()
+    r=subprocess.run(["bench","worker","--queue","short,default,long","--burst"],cwd="..",capture_output=True,text=True)
+    print("worker rc",r.returncode, r.stderr[-150:] if r.returncode else ""); frappe.db.commit()
+n("start")
+for turn in (1,2):
+    samples.load(); drain(); n("loaded %d"%turn)
+    if turn==1:
+        it=frappe.get_all("PLM Item Revision",filters={"erpnext_item":["is","set"]},pluck="erpnext_item",limit=1)
+        print("control Item",it)
+        for what,f in (("delete",lambda: frappe.delete_doc("Item",it[0])),):
+            try: f(); print(what,"ALLOWED")
+            except Exception as e: print(what,"refused:",type(e).__name__,re.sub("<.*?>","",str(e))[:120])
+            frappe.db.rollback()
+    r=samples.remove(); frappe.db.commit(); print("removed",r["removed"],"kept",r["kept"][:3]); n("removed %d"%turn)
+print("error logs",frappe.get_all("Error Log",pluck="method"))

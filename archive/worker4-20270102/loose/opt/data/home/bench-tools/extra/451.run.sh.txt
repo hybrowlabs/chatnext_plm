@@ -1,0 +1,4 @@
+BT=/opt/data/home/bench-tools; cd $BT
+. $BT/env.sh
+python3 extra/451x.py
+cat scripts/chk_pre.py extra/451s.py > extra/451s.run.py; (cd bench16 && env/bin/python ../extra/451s.run.py 2>&1 | grep -E "^EXTRA|Error")

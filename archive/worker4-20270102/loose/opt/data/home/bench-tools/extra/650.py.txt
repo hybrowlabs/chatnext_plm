@@ -1,0 +1,25 @@
+import sys, os
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+import frappe
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import sync_jobs
+from chatnext_plm.api import manager
+L = sys.argv[1]
+for dt, f in (("PLM Item Revision", "erpnext_item"), ("PLM BOM", "erpnext_bom")):
+    r = frappe.get_all(dt, filters={"state": "Released", "sync_status": "Synced", f: ["is", "set"]}, fields=["name", f], limit=1)
+    if not r: print(L, dt, "none released and synced"); continue
+    print(L, dt, r[0], "->", sync_jobs.run_one(dt, r[0].name))
+    frappe.db.commit()
+    print(L, "  log", frappe.get_all("PLM Sync Log", filters={"source": r[0].name}, fields=["result", "target_doctype", "target"], order_by="creation desc", limit=1))
+print(L, "Sync page:", [(x.source, x.target_doctype, x.target) for x in manager.get_recent_syncs()][:2])
+name = "S650-" + L
+item = frappe.get_doc(dict(doctype="Item", item_code=name, item_group="Products", stock_uom="Nos")).insert()
+src = frappe.get_all("PLM Item Revision", limit=1, pluck="name")[0]
+frappe.get_doc(dict(doctype="PLM Sync Log", object_type="Item", source_doctype="PLM Item Revision", source=src,
+    target_doctype="Item", target=name, attempt=1, result="Success", timestamp=frappe.utils.now_datetime())).insert(ignore_permissions=True)
+try: frappe.delete_doc("Item", name); print(L, "delete the Item the log names: ok")
+except Exception as e: print(L, "delete refused:", type(e).__name__, frappe.utils.strip_html(str(e))[:150])
+rel = frappe.get_all("PLM Item Revision", filters={"state": "Released"}, limit=1, pluck="name")[0]
+try: frappe.delete_doc("PLM Item Revision", rel); print(L, "RELEASED PART DELETED")
+except Exception as e: print(L, "delete a released part refused:", type(e).__name__, str(e)[:120])
+frappe.db.rollback(); frappe.destroy()

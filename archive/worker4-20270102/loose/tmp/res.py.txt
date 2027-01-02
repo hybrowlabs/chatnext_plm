@@ -1,0 +1,6 @@
+import re,sys,subprocess
+"""resolve hunks: function gets (ours, theirs) -> text"""
+def hunks(p,fn):
+    s=open(p).read()
+    s=re.sub(r"<<<<<<< [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n",lambda m:fn(m[1],m[2]),s,flags=re.S)
+    open(p,'w').write(s)

@@ -1,0 +1,10 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const c=await b.newContext({viewport:{width:1280,height:800}}); const p=await c.newPage();
+ await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:'Administrator',pwd}});
+ for(const u of ['bom/PN-0002-A','review/ECO-2026-00001','parts']){ await p.goto('http://127.0.0.1:8016/plm/'+u,{waitUntil:'networkidle'});
+ for(const wait of [0,3000]){ await p.waitForTimeout(wait);
+ console.log(u,wait,JSON.stringify(await p.evaluate(()=>{const tall=[...document.querySelectorAll('body *')].filter(e=>e.clientHeight>=.8*innerHeight&&getComputedStyle(e).overflowX!=='visible');
+ return tall.map(e=>[e.tagName,(e.className+'').slice(0,60),e.clientWidth,e.clientHeight,getComputedStyle(e).overflowY,e.innerText.length])})));}}
+ await b.close(); })();

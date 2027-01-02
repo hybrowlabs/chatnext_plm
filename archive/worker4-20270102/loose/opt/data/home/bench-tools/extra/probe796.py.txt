@@ -1,0 +1,26 @@
+import sys,os,re
+sys.path.insert(0,"/tmp/hour/scripts")
+import first_hour_check as h
+from playwright.sync_api import sync_playwright
+B=sys.argv[1]; S="/opt/data/home/bench-tools/extra/shots/796-"; pw="hour-"+os.urandom(12).hex()
+def T(w): return re.sub(r"\n+"," | ",w.page.inner_text("body"))
+def look(w,route,name):
+    w.open(route); w.page.wait_for_timeout(3500); w.page.screenshot(path=S+name+".png",full_page=True)
+    print("\n##",name,route,"->",w.page.url,"\n",T(w)[:1500])
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.environ["CHROMIUM"])
+    a=h.Walk(b,B,"Administrator",os.environ["ADMIN_PASSWORD"])
+    h.check_site(a); h.choose_setup(a); h.bring_in_data(a); 
+    a.page.wait_for_timeout(1500); a.page.screenshot(path=S+"people.png",full_page=True); print("## people\n",T(a)[:1500])
+    h.invite(a); a.page.wait_for_timeout(3000); a.page.screenshot(path=S+"admin.png",full_page=True); print("## admin after finish\n",T(a)[:1500])
+    h.set_passwords(a,pw)
+    e=h.Walk(b,B,h.ENGINEER,pw); m=h.Walk(b,B,h.MANAGER,pw)
+    look(e,"/","engineer-home"); look(e,"/plm/first-change","engineer-guide"); look(m,"/","manager-home"); look(m,"/plm/first-change","manager-guide")
+    h.guided(e,"Open the part"); e.page.wait_for_timeout(2500); print("\n## part\n",T(e)[:900])
+    e.click("New revision","new_revision"); e.page.wait_for_timeout(3500); e.page.screenshot(path=S+"part-b.png",full_page=True); print("\n## part B\n",T(e)[:900])
+    look(e,"/plm/first-change","guide-raise")
+    e.click("Raise the change"); e.page.wait_for_timeout(2500); e.page.get_by_label("Change type",exact=True).locator("visible=true").first.click(); e.page.wait_for_timeout(500); print("types:",e.page.get_by_role("option").all_inner_texts()); e.page.screenshot(path=S+"types.png"); e.page.keyboard.press("Escape")
+    e.fill("Title","Wrong type"); e.choose("Change type","Sample change"); e.fill("Reason","guess")
+    e.button("Submit for approval").click(); e.page.wait_for_timeout(4000); e.page.screenshot(path=S+"wrong-type.png",full_page=True); print("\n## after Sample change",e.page.url,"\n",T(e)[:900])
+    look(e,"/plm/first-change","guide-wrong"); look(m,"/plm/first-change","guide-wrong-manager")
+    b.close()

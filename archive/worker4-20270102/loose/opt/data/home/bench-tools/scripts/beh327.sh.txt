@@ -1,0 +1,3 @@
+BT=/opt/data/home/bench-tools; . $BT/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH
+run() { cat $BT/scripts/chk_pre.py $BT/extra/common.py $BT/extra/$1.py > $BT/extra/$1.run.py; (cd $BT/bench16 && env/bin/python $BT/extra/$1.run.py > $BT/extra/$1.log 2>&1; grep -E "^EXTRA|Error:" $BT/extra/$1.log; timeout 300 bench worker --burst > $BT/extra/$1.worker.log 2>&1); }
+for s in seedsync 327b 327c; do run $s; done

@@ -1,0 +1,74 @@
+"""The same write from several people at the same moment. argv: base url, facts json."""
+import collections,json,os,re,sys,threading,requests,frappe
+B,F=sys.argv[1:3]; f=json.load(open(F)); pw=os.environ["USER_PASSWORD"]
+frappe.init(site=f["site"]); frappe.connect()
+def login(u):
+    s=requests.Session(); s.headers["Host"]=f["site"]
+    assert s.post(B+"/api/method/login",data={"usr":u,"pwd":pw}).ok,u
+    m=re.search(r'csrf_token\s*[=:]\s*"([^"]+)"',s.get(B+"/app").text) or re.search(r'csrf_token\s*[=:]\s*"([^"]+)"',s.get(B+"/plm").text)
+    if m: s.headers["X-Frappe-CSRF-Token"]=m.group(1)
+    return s
+S={k:login(u) for k,u in f["users"].items()}
+A="chatnext_plm.api."; D="chatnext_plm.chatnext_plm.doctype."
+def call(who,m,**a):
+    r=S[who].post(B+"/api/method/"+m,json=a,timeout=120)
+    if r.ok: return r.status_code,r.json().get("message")
+    try:
+        d=r.json(); t=" / ".join(re.sub("<[^>]+>","",json.loads(x).get("message","")) for x in json.loads(d.get("_server_messages","[]"))) or d.get("exception","")
+    except Exception: t=r.text[:200]
+    return r.status_code,t[:170]
+def one(who,m,**a):
+    c,x=call(who,m,**a); assert c==200,(who,m,a,c,x); return x
+def many(jobs):
+    b=threading.Barrier(len(jobs)); out=[None]*len(jobs)
+    def go(i,j):
+        b.wait(); out[i]=call(j[0],j[1],**j[2])
+    t=[threading.Thread(target=go,args=(i,j)) for i,j in enumerate(jobs)]
+    [x.start() for x in t]; [x.join() for x in t]; return out
+def fresh(): frappe.db.rollback(); frappe.clear_document_cache if 0 else None
+def show(title,out,state):
+    print("\n##",title); [print("  ",n,"x",k[0],k[1]) for k,n in collections.Counter((c,str(x)) for c,x in out).items()]; print("   =>",state)
+n=[0]
+def part(released=False,bom=None):
+    n[0]+=1; name=one("eng0",A+"engineer.save_part",values={"title":"P%d"%n[0],"part_number":"T-%03d"%n[0],"item_group":f["group"],"stock_uom":"Nos"})
+    if bom: one("eng0",A+"engineer.save_bom",item_revision=name,lines=[{"component_type":"PLM Item Revision","component":bom,"qty":1,"uom":"Nos"}])
+    if released:
+        one("eng0",A+"engineer.apply_part_action",name=name,action="Submit for Review"); one("man0",A+"engineer.apply_part_action",name=name,action="Release")
+    return name
+T=f["types"][0]; ENG=["eng%d"%i for i in range(6)]
+g=frappe.get_all
+def change(p,submit=1): return one("eng0",A+"engineer.create_change",item_revision=p,title="c",eco_type=T,reason="r",submit=submit)
+for r in range(4):
+    p=part(); o=many([(e,A+"engineer.create_change",dict(item_revision=p,title="c",eco_type=T,reason="r",submit=r%2)) for e in ENG]); fresh()
+    show("raise a change for one part, submit=%d"%(r%2),o,"open changes on it: %d"%len(g("PLM ECO Item",filters={"item_revision_to":p})))
+for r in range(3):
+    p=part(True); o=many([(e,A+"doccontrol.share",dict(item_revision=p,user=f["users"]["sup"])) for e in("doc0","doc1","doc2")]); fresh()
+    show("share one part",o,"shares: %d"%len(g("PLM Supplier Share",filters={"item_revision":p})))
+p=part(True); o=many([(e,D+"plm_item_revision.plm_item_revision.new_revision",dict(source=p)) for e in ENG]); fresh(); show("new revision of one part",o,g("PLM Item Revision",filters={"part_number":p[:-2]},fields=["name","state"],as_list=True))
+o=many([(e,A+"engineer.save_part",dict(values={"title":"auto","item_group":f["group"],"stock_uom":"Nos"})) for e in ENG]); fresh(); show("automatic part number",o,len(set(x for c,x in o if c==200)))
+o=many([(e,A+"engineer.save_part",dict(values={"title":"same","part_number":"SAME-1","item_group":f["group"],"stock_uom":"Nos"})) for e in ENG]); fresh(); show("same typed part number",o,g("PLM Item Revision",filters={"part_number":"SAME-1"},pluck="name"))
+p,c1,c2=part(),part(True),part(True); L=lambda c:[{"component_type":"PLM Item Revision","component":c,"qty":1,"uom":"Nos"}]
+o=many([(e,A+"engineer.save_bom",dict(item_revision=p,lines=L([c1,c2][i%2]),modified="")) for i,e in enumerate(ENG)]); fresh(); show("first BOM",o,[(b,len(frappe.get_doc("PLM BOM",b).lines)) for b in g("PLM BOM",filters={"item_revision":p},pluck="name")])
+m=str(frappe.db.get_value("PLM BOM",{"item_revision":p},"modified"))
+o=many([(e,A+"engineer.save_bom",dict(item_revision=p,lines=L(c1)*(i+1),modified=m)) for i,e in enumerate(ENG)]); fresh(); show("edit one BOM",o,[(b,len(frappe.get_doc("PLM BOM",b).lines)) for b in g("PLM BOM",filters={"item_revision":p},pluck="name")])
+x,y=part(),part(); o=many([("eng0",A+"engineer.save_bom",dict(item_revision=x,lines=L(y))),("eng1",A+"engineer.save_bom",dict(item_revision=y,lines=L(x)))]); fresh(); show("two BOMs that contain each other",o,"BOMs %d"%len(g("PLM BOM",filters={"item_revision":["in",[x,y]]})))
+p=part(); d=one("eng0",A+"engineer.add_document",item_revision=p,title="d",doc_type=(frappe.get_meta("PLM Document").get_field("doc_type").options or "").split("\n")[0] or "Drawing")
+o=many([(e,A+"engineer.check_out",dict(name=d)) for e in ENG]); fresh(); show("check out one document",o,frappe.db.get_value("PLM Document",d,"checked_out_by"))
+p=part(); o=many([(e,A+"engineer.add_document",dict(item_revision=p,title="d%d"%i,doc_type="Drawing")) for i,e in enumerate(ENG)]); fresh(); show("add documents to one part",o,"linked %d"%len(frappe.get_doc("PLM Item Revision",p).documents))
+for r in range(4):
+    e=frappe.get_doc({"doctype":"PLM ECR","title":"req","reason":"r","description":"d","requested_by":f["users"]["eng0"]}); e.insert(ignore_permissions=True,ignore_mandatory=True); frappe.db.set_value("PLM ECR",e.name,"state","Approved"); frappe.db.commit(); ps=[part() for _ in ENG]
+    def post(w,q):
+        x=S[w].post(B+"/api/resource/PLM ECO",json=dict(title="a",eco_type=T,reason="r",requested_by=f["users"][w],source_ecr=e.name,affected_items=[{"item_revision_to":q}]))
+        return x.status_code,(x.json().get("data") or {}).get("name") or re.sub("<[^>]+>","",(x.json().get("_server_messages") or x.json().get("exception") or ""))[:150]
+    old=call; call=lambda w,m,**a: post(w,a["q"]); o=many([(w,"",{"q":q}) for w,q in zip(ENG,ps)]); call=old; fresh()
+    show("answer one change request",o,"live changes for it: %d"%len(g("PLM ECO",filters={"source_ecr":e.name,"state":["!=","Cancelled"]})))
+for r in range(3):
+    p=part(bom=part(True)); e=change(p); o=many([("app0",A+"approver.decide",dict(eco=e,decision="Approved")),("app1",A+"approver.decide",dict(eco=e,decision="Rejected",comment="no")),("app2",A+"approver.decide",dict(eco=e,decision="Approved"))]); fresh(); q=frappe.get_doc("PLM ECO",e); show("approve and reject",o,(q.state,[(a.get('approver_role') or a.get('role'),a.decision,a.user) for a in q.approvals]))
+    if q.state=="Approved":
+        o=many([("man%d"%i,D+"plm_eco.plm_eco.release",dict(name=e)) for i in range(3)]+[("eng0",A+"engineer.save_part",dict(name=p,values={"title":"late"}))]+[("eng1",A+"engineer.apply_part_action",dict(name=p,action="Cancel"))]); fresh(); show("release three times, with an edit and a cancel",o,(frappe.db.get_value("PLM ECO",e,"state"),frappe.db.get_value("PLM Item Revision",p,["state","title","eco"]),g("PLM BOM",filters={"item_revision":p},fields=["name","state"],as_list=True)))
+print("\nerror log",g("Error Log",fields=["method"],limit=20))
+
+import collections
+c=collections.Counter()
+for r in g("Error Log",fields=["method","error"],limit=0): c[(re.sub(r"[-\w]*\d[-\w]*","N",r.method or "")[:60],(r.error or "").strip().split("\n")[-1][:160])]+=1
+for k,n in c.most_common(): print(n,k)

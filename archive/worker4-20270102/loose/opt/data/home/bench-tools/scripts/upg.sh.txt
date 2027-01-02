@@ -1,0 +1,12 @@
+#!/bin/sh
+# usage: upg.sh PR step...  -- install main, seed, upgrade to PR head, run steps with a worker after each
+BT=/opt/data/home/bench-tools; . $BT/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH
+pr=$1; shift
+sh $BT/scripts/gate.sh main | grep -E "commit|FAIL"
+run() { cat $BT/scripts/chk_pre.py $BT/extra/common.py $BT/extra/$1.py > $BT/extra/$1.run.py; (cd $BT/bench16 && env/bin/python $BT/extra/$1.run.py > $BT/extra/$1.log 2>&1; grep -E "^EXTRA|Error:" $BT/extra/$1.log; timeout 300 bench worker --burst > $BT/extra/$1.worker.log 2>&1); }
+run seedsync; [ -n "$PRE" ] && run $PRE
+APP=$BT/bench16/apps/chatnext_plm
+for p in $(pgrep -f '^../env/bin/python -m frappe.utils.bench_helper frappe --site'); do kill $p; done; sleep 2
+git -C $APP checkout -q -- . && git -C $APP fetch -q https://git.hybrowlabs.com/chatnext-plm/main.git refs/pull/$pr/head && git -C $APP checkout -q --detach FETCH_HEAD && echo "upgrade to $(git -C $APP rev-parse HEAD)"
+(cd $BT/bench16 && bench --site gate.local migrate > $BT/extra/upg$pr.log 2>&1 && echo "PASS upgrade migrate" || { echo FAIL upgrade migrate; tail -20 $BT/extra/upg$pr.log; })
+for s in "$@"; do run $s; done

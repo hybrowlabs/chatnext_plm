@@ -1,0 +1,8 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="v16.local"); frappe.connect()
+for n in frappe.get_all("Installed Application", pluck="name"):
+    frappe.db.set_value("Installed Application", n, "is_setup_complete", 1)
+frappe.db.set_single_value("System Settings", "setup_complete", 1)
+frappe.db.set_single_value("System Settings", "enable_onboarding", 0)
+frappe.db.commit(); frappe.clear_cache()

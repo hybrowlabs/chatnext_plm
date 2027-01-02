@@ -1,0 +1,16 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+d = frappe.get_doc({"doctype": "PLM Document", "title": "Held drawing", "doc_type": "Drawing"}).insert()
+frappe.set_user("plm-engineer@example.com"); frappe.get_doc("PLM Document", d.name).check_out(); frappe.set_user("Administrator")
+frappe.db.set_value("PLM Document", d.name, "checked_out_on", frappe.utils.add_days(frappe.utils.now_datetime(), -3))
+frappe.db.commit()
+for days in (1, 30, 0):
+    frappe.db.set_single_value("PLM Settings", "stale_checkout_days", days)
+    if days == 0:
+        frappe.db.set_value("PLM Document", d.name, "checked_out_on", frappe.utils.add_days(frappe.utils.now_datetime(), -8))
+    frappe.db.commit()
+    frappe.set_user("plm-doccontrol@example.com")
+    print("setting", days, "->", frappe.get_attr("chatnext_plm.api.doccontrol.card_stale_checkouts")()["value"])
+    frappe.set_user("Administrator")
+frappe.db.set_single_value("PLM Settings", "stale_checkout_days", 1); frappe.db.commit()

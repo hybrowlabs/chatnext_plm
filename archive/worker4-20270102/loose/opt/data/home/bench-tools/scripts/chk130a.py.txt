@@ -1,0 +1,19 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from frappe.model.workflow import apply_workflow
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+frappe.get_doc({"doctype": "PLM ECO Type", "type_name": "Gate Auto Impact", "auto_release": 1, "requires_impact_analysis": 1,
+    "approver_roles": [{"role": "PLM Approver"}]}).insert()
+ecos = frappe.get_all("PLM ECO", pluck="name", order_by="name")
+def rev(part):
+    return frappe.get_doc({"doctype": "PLM Item Revision", "part_number": part, "title": "Synthetic " + part, "item_group": "Products", "stock_uom": "Nos"}).insert().name
+future = frappe.get_doc({"doctype": "PLM ECO", "title": "Future dated", "eco_type": "Document Only",
+    "effective_date": frappe.utils.add_days(frappe.utils.today(), 30), "affected_items": [{"item_revision_to": rev("FUT-1")}]}).insert().name
+for name, kind in zip(ecos + [future], ["Document Only", "Gate Auto Impact", "Design Change", "Document Only"]):
+    d = frappe.get_doc("PLM ECO", name); d.eco_type = kind; d.save()
+    frappe.set_user("plm-engineer@example.com")
+    apply_workflow(frappe.get_doc("PLM ECO", name), "Submit for Approval")
+    frappe.set_user("Administrator")
+    print(name, kind, frappe.db.get_value("PLM ECO", name, "state"))
+frappe.db.commit()

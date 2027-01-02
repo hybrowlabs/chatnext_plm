@@ -1,0 +1,26 @@
+import subprocess,sys
+from playwright.sync_api import sync_playwright
+CH="/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell"
+B="http://127.0.0.1:8016"; pw=open("/opt/data/home/bench-tools/extra/solo.pw").read().strip(); S="/opt/data/home/bench-tools/extra/shots/793-"
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=CH,args=["--no-sandbox"]); c=b.new_context(viewport=dict(width=1440,height=900)); g=c.new_page()
+    g.on("pageerror",lambda e:print("ERR",str(e)[:200])); g.set_default_timeout(20000)
+    def shot(n):
+        g.wait_for_timeout(1500); g.screenshot(path=S+n+".png"); g.set_viewport_size(dict(width=390,height=844)); g.wait_for_timeout(1200); g.screenshot(path=S+n+"-phone.png"); g.set_viewport_size(dict(width=1440,height=900)); g.wait_for_timeout(600)
+    def guide(n):
+        g.goto(B+"/plm/first-change"); g.get_by_text("Steps").first.wait_for(); shot(n)
+    def click(t,**k): g.get_by_role("button",name=t,**k).locator("visible=true").first.click()
+    assert c.request.post(B+"/api/method/login",form=dict(usr="solo-w4@example.com",pwd=pw)).ok
+    try:
+        g.goto(B+"/desk/plm-settings"); g.wait_for_timeout(6000); g.locator("button:visible",has_text="Sample Data").first.click(); g.wait_for_timeout(600); g.screenshot(path=S+"menu.png")
+        g.get_by_text("Load",exact=True).locator("visible=true").first.click(); g.wait_for_timeout(2500); g.screenshot(path=S+"load.png"); click("Yes",exact=True); g.wait_for_timeout(9000); g.screenshot(path=S+"loaded.png")
+        subprocess.Popen(["sh","/opt/data/home/bench-tools/extra/w3.sh"])
+        guide("1-start"); print(g.inner_text("body")[-1800:]); click("Turn on practice mode"); g.wait_for_timeout(1200); g.screenshot(path=S+"confirm.png"); click("Turn on",exact=True); g.wait_for_timeout(2500); shot("2-on")
+        click("Open the part"); g.wait_for_timeout(4000); print(g.url); click("New revision"); g.wait_for_timeout(1500); g.screenshot(path=S+"newrev.png")
+        d=g.get_by_role("dialog"); 
+        if d.count(): d.get_by_role("button").last.click()
+        g.wait_for_timeout(4000); print(g.url)
+        guide("3-raise"); click("Raise the change"); g.wait_for_timeout(4000); print(g.url); shot("form")
+    except Exception as e:
+        print("STOP",str(e)[:400],g.url); g.screenshot(path=S+"stop.png")
+    b.close()

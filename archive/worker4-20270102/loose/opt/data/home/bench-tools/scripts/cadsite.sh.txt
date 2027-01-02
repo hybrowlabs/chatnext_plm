@@ -1,0 +1,18 @@
+#!/bin/sh
+# usage: cadsite.sh <worktree of main> <worktree of the branch> <test module>... : new site on main, migrate to the branch, run its site tests, drop
+. /opt/data/home/bench-tools/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH
+A=$BT/bench16/apps/chatnext_plm; S=cad-test.localhost; OLD=$1; NEW=$2; shift 2
+use() { git -C $A fetch -q $1 HEAD && git -C $A checkout -q -- . && git -C $A clean -qfd -e node_modules && git -C $A checkout -q --detach FETCH_HEAD && echo "bench at $(git -C $A rev-parse --short HEAD)"; }
+cd $BT/bench16
+[ -e sites/$S ] && bench drop-site $S --db-root-password ARCHIVE_PASSWORD_REQUIRED --force --no-backup
+use $OLD || exit 3
+bench new-site $S --db-root-password ARCHIVE_PASSWORD_REQUIRED --admin-password ARCHIVE_PASSWORD_REQUIRED || exit 4
+bench --site $S set-config allow_tests true
+bench --site $S install-app erpnext && bench --site $S install-app chatnext_plm || exit 5
+use $NEW || exit 3
+bench --site $S migrate || exit 6
+rc=0
+for m in "$@"; do bench --site $S run-tests --module $m || rc=1; done
+echo "SITE TESTS rc=$rc"
+[ -n "$KEEP" ] || { bench --site $S uninstall-app chatnext_plm --yes --no-backup && echo "UNINSTALLED"; bench drop-site $S --db-root-password ARCHIVE_PASSWORD_REQUIRED --force --no-backup; }
+exit $rc

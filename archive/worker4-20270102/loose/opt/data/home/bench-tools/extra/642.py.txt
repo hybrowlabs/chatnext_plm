@@ -1,0 +1,9 @@
+import os,sys,json,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+E="ECO-2026-00001"; cmd=sys.argv[1]
+if cmd=="seed":
+    row=frappe.get_doc("PLM ECO",E).affected_items[0].name
+    frappe.db.set_value("PLM ECO",E,{"state":"Approved","effective_date":None}); frappe.db.set_value("PLM ECO Item",row,"disposition_of_stock",""); print(row)
+elif cmd=="stamp": frappe.db.set_value("PLM ECO",E,"modified",sys.argv[2],update_modified=False)
+print(json.dumps(frappe.db.get_value("PLM ECO",E,["state","effective_date","modified"]),default=str), frappe.get_all("PLM ECO Item",{"parent":E},["name","disposition_of_stock"]))
+frappe.db.commit()

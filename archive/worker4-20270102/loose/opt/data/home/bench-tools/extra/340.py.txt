@@ -1,0 +1,24 @@
+import sys, json, urllib.request, urllib.parse, http.cookiejar
+exec(open('/opt/data/home/bench-tools/extra/lib.py').read())
+eng=user('engineer'); ctl=user('doccontrol'); adm=user('Administrator')
+get=lambda n: adm('frappe.client.get', doctype='PLM Document', name=n)[1]
+def run(c, name, method, args=None, **forge):
+    d=get(name); d.update(forge)
+    r=c('run_doc_method', docs=d, method=method, **({'args':args} if args else {}))
+    s=get(name)
+    print('EXTRA', method, 'forge=%s'%list(forge) if forge else '', r[0], '' if r[0]==200 else str(r[1])[:140], '| stored', s['state'], 'holder', s.get('checked_out_by'), 'v', s.get('version'), 'supplier', s.get('visible_to_supplier', s.get('supplier_visible')))
+def new(t): return eng('frappe.client.insert', doc={'doctype':'PLM Document','title':t,'doc_type':'Drawing'})[1]['name']
+def upload(n):
+    r=eng('frappe.client.insert', doc={'doctype':'File','file_name':n+'.txt','content':'synthetic '+n,'is_private':1})
+    return r[1]['file_url']
+a=new('forge test')
+run(eng,a,'check_out')
+extra={k:1 for k,v in get(a).items() if 'supplier' in k} 
+print('EXTRA supplier fields', list(extra))
+run(eng,a,'undo_check_out', state='Released', version=9, **extra)
+run(eng,a,'check_out', __islocal=1)
+run(eng,a,'check_in', args={'file_url':upload(a),'comment':'c'}, state='Released', **extra)
+run(ctl,a,'release')
+run(eng,a,'revise', state='Draft')
+run(ctl,a,'make_obsolete')
+b=new('unreleased'); run(eng,b,'revise', state='Released'); run(eng,b,'release')

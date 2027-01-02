@@ -1,0 +1,7 @@
+import sys; sys.argv=["x","w4-813.localhost","none"]
+src=open("/opt/data/home/bench-tools/extra/ui813.py").read().replace('run(sys.argv[2])','')
+src=src.replace('if what=="setup":','''if what=="link":
+            D=json.load(open(X+"813.json")); g=who("sys"); go(g,"/plm/sync-log"); shot(g,"sync-log-row")
+            print(g.evaluate("""t=>[...document.querySelectorAll('*')].filter(e=>e.children.length==0&&e.innerText&&e.innerText.includes(t)&&e.offsetWidth).map(e=>{let s=getComputedStyle(e);return [e.tagName,e.innerText,s.fontSize,s.fontWeight,s.color]})""","ACME-00001"))
+        elif what=="setup":''')
+exec(src); run("link")

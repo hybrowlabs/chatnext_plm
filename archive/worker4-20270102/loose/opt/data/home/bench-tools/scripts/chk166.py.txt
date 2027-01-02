@@ -1,0 +1,11 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+from frappe.model.workflow import apply_workflow
+frappe.get_doc({"doctype":"PLM ECO Type","type_name":"Two Step","approver_roles":[{"role":"PLM Approver"},{"role":"PLM Quality Manager"}]}).insert()
+d=frappe.get_doc("PLM ECO","ECO-2026-00001"); d.eco_type="Two Step"; d.reason="Synthetic"; d.save()
+for r in frappe.get_all("PLM ECO", pluck="name"):
+    x=frappe.get_doc("PLM ECO",r); x.reason="Synthetic"; x.save(); apply_workflow(x,"Submit for Approval")
+frappe.db.commit()
+print(frappe.get_all("PLM ECO", fields=["name","state","submitted_on","eco_type"], order_by="name"))

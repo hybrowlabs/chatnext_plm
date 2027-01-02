@@ -1,0 +1,35 @@
+"""HTTP answers of the refused calls of #815 and #826. argv: base url, facts json."""
+import json, os, sys, requests
+B=sys.argv[1]; f=json.load(open(sys.argv[2])); s=requests.Session(); s.headers["Host"]=f["site"]; bad=0
+r=s.post(B+"/api/method/login",data={"usr":"Administrator","pwd":os.environ["ADMIN_PASSWORD"]}); assert r.ok,r.text[:300]
+boot=s.get(B+"/app").text; import re
+s.headers["X-Frappe-CSRF-Token"]=re.search(r'csrf_token\s*=\s*"([^"]+)"',boot).group(1)
+P="chatnext_plm."; D=P+"chatnext_plm.doctype."
+def call(n,m,want,text="",js=False,**a):
+    global bad
+    r=s.post(B+"/api/method/"+m,**({"json":a} if js else {"data":a}))
+    b=r.text; ok=r.status_code==want and text in b.replace('\\"','"'); bad+=not ok
+    try: msg=[json.loads(x).get("message") for x in json.loads(r.json().get("_server_messages","[]"))]
+    except Exception: msg=b[:200]
+    print("OK " if ok else "BAD",r.status_code,n,msg)
+def bomlines(): return s.get(B+"/api/resource/PLM BOM/"+f["bom"]).json()["data"]["lines"]
+before=len(bomlines())
+call("disposition",P+"api.planner.set_disposition",417,"Use as is, Rework or Scrap",eco=f["eco"],row=f["row"],disposition="Burn")
+call("dispositions",P+"api.planner.save_dispositions",417,"Use as is, Rework or Scrap",eco=f["eco"],decisions=json.dumps([{"row":f["row"],"disposition":"Burn"}]))
+call("dispositions not JSON",P+"api.planner.save_dispositions",417,"",eco=f["eco"],decisions="no")
+call("release a draft",D+"plm_eco.plm_eco.release",417,"",name=f["eco"])
+call("next label",D+"plm_item_revision.plm_item_revision.new_revision",417,"does not fit",source=f["odd"])
+E="Expected a JSON"
+for v in ("{}","null","no"): call("save_bom "+v,P+"api.engineer.save_bom",417,E,item_revision=f["rev"],lines=v)
+call("save_bom body {}",P+"api.engineer.save_bom",417,E,js=True,item_revision=f["rev"],lines={})
+print("lines kept",before,len(bomlines())); bad+=before!=len(bomlines()) or not before
+for v in ("[]","null","no"): call("save_part "+v,P+"api.engineer.save_part",417,E,name=f["rev"],values=v)
+A=P+"integration.adoption_run."
+for v in ("Products",'""','{"a":1}'):
+    call("adopt start "+v,A+"start",417,E,item_groups=v); call("adopt preview "+v,A+"preview",417,E,item_groups=v)
+call("adopt start subgroups",A+"start",417,"whole number",include_subgroups="all")
+call("adopt preview ok",A+"preview",200,"",item_groups='["Products"]')
+call("adopt preview body list",A+"preview",200,"",js=True,item_groups=["Products"],include_subgroups=0)
+call("save_part ok",P+"api.engineer.save_part",200,"",name=f["rev"],values='{"title":"Probe"}')
+call("invite not JSON",P+"api.invites.invite_people",417,"Expected a list",people="no")
+print("runs",s.get(B+"/api/resource/PLM Adoption Run").json()); print("BAD count",bad)

@@ -1,0 +1,72 @@
+"""Rollback-only: one person does the guided change on gate.local."""
+import time,traceback
+import frappe
+frappe.init(site="gate.local"); frappe.connect()
+from chatnext_plm import samples
+from chatnext_plm.api import first_change as fc, samples as sapi, engineer, approver
+from chatnext_plm.integration import triggers
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+from frappe.model.workflow import apply_workflow
+frappe.db.commit=lambda *a,**k: None
+bad=0
+def ok(n,c,x=""):
+    global bad; bad+=not c; print("OK  " if c else "BAD ",n,x)
+def refused(n,f,exc=frappe.ValidationError):
+    frappe.db.savepoint("r")
+    try: f(); ok(n,False,"was allowed")
+    except exc as e: ok(n,True,type(e).__name__+": "+str(e)[:140])
+    except Exception as e: ok(n,False,repr(e)[:200])
+    frappe.db.rollback(save_point="r")
+def person(mail,roles):
+    d=frappe.get_doc({"doctype":"User","email":mail,"first_name":mail[:4],"send_welcome_email":0,"roles":[{"role":r} for r in roles]}); d.flags.no_welcome_mail=1
+    d.insert(ignore_permissions=True)
+def now(): g=fc.get_guide(); n=g.get("now"); return n and (n["number"],n["mine"],n["page"],n["people"],n["missing"],n["note"])
+def start(rev="SAMPLE-0002-A"):
+    r=new_revision(rev); r=r if isinstance(r,str) else r.get("name"); print("   revision",r,frappe.db.get_value("PLM Item Revision",r,"is_sample"),now())
+    e=engineer.create_change(r,"Try","Sample change","To learn"); print("   change",e,frappe.db.get_value("PLM ECO",e,"is_sample"),now())
+    engineer.submit_change(e); print("   submitted",now()); return r,e
+try:
+    U="solo@example.com"; person(U,["System Manager","PLM Administrator","PLM Engineer","PLM Approver","PLM Manager"]); person("two@example.com",["PLM Approver"])
+    frappe.set_user(U)
+    print(fc.get_guide()["loaded"]); sapi.load_sample_data(); print(now())
+    items=frappe.get_all("PLM Item Revision",filters={"is_sample":1,"state":"Released"},pluck="name"); boms=frappe.get_all("PLM BOM",filters={"is_sample":1,"state":"Released"},pluck="name")
+    triggers.run_release_batch(items=items,boms=boms); frappe.set_user(U)
+    frappe.db.savepoint("loaded")
+    r,e=start(); refused("off: author approves",lambda: approver.decide(e,"Approved"))
+    fc.set_practice_mode(True); g=fc.get_guide(); ok("started before practice",g["needs_other"] and not g["now"]["mine"])
+    refused("on, unmarked change",lambda: approver.decide(e,"Approved"))
+    frappe.set_user("two@example.com"); ok("second person's turn",fc.get_guide()["now"]["mine"]); approver.decide(e,"Approved")
+    row=frappe.get_all("PLM ECO Approval",filters={"parent":e},fields=["practice","user","decision"]); ok("normal approval not practice",not row[0].practice,row)
+    frappe.set_user(U); frappe.db.rollback(save_point="loaded")
+    fc.set_practice_mode(True); r,e=start(); ok("mine",fc.get_guide()["now"]["mine"]); ok("review can_decide",approver.get_eco_review(e)["can_decide"] and approver.get_eco_review(e)["practice"])
+    frappe.db.savepoint("asked")
+    # mixed: a real part joins the change in the database
+    own=frappe.get_doc({"doctype":"PLM Item Revision","part_number":"OWN-1","revision":"A","title":"Own","item_group":"Products","stock_uom":"Nos"}).insert(ignore_permissions=True)
+    ok("own part unmarked",not own.is_sample)
+    b=frappe.get_doc({"doctype":"PLM BOM","item_revision":own.name,"bom_type":"Manufacturing","quantity":1,"lines":[{"component":"SAMPLE-0002-A","qty":1,"uom":"Nos","sequence":10}]}).insert(ignore_permissions=True)
+    refused("company BOM uses it",lambda: approver.decide(e,"Approved")); frappe.db.rollback(save_point="asked")
+    fc.set_practice_mode(False); refused("switched off",lambda: approver.decide(e,"Approved")); frappe.db.rollback(save_point="asked")
+    def forge():
+        d=frappe.get_doc("PLM ECO",e); d.approvals[0].practice=1; d.approvals[0].decision="Approved"; d.save()
+    refused("forged approval row",forge)
+    def desk(): apply_workflow(frappe.get_doc("PLM ECO",e),"Approve")
+    try: desk(); print("   desk approve allowed; state",frappe.db.get_value("PLM ECO",e,"state"))
+    except Exception as x: print("   desk approve:",type(x).__name__,str(x)[:150])
+    frappe.db.rollback(save_point="asked")
+    approver.decide(e,"Approved"); print("   approved",now()); row=frappe.get_all("PLM ECO Approval",filters={"parent":e},fields=["practice","user","decision"]); ok("recorded as practice",row[0].practice==1,row)
+    frappe.db.savepoint("approved")
+    fc.set_practice_mode(False); refused("release after switch off",lambda: apply_workflow(frappe.get_doc("PLM ECO",e),"Release")); frappe.db.rollback(save_point="approved")
+    apply_workflow(frappe.get_doc("PLM ECO",e),"Release"); print("   released",now())
+    boms=frappe.get_all("PLM BOM",filters={"item_revision":r},pluck="name")
+    triggers.run_release_batch(items=[r],boms=boms); frappe.set_user(U)
+    g=fc.get_guide(); ok("finished",g["finished"],(g["item"],frappe.db.get_value("PLM Item Revision",r,["state","sync_status","sync_error","erpnext_item"])))
+    pr=sapi.preview_removal(); ok("everything can be removed",not pr["kept"],pr["removed"])
+    print([ (k["doctype"],k["name"],k["reason"]) for k in pr["kept"]][:8])
+    # a real change by the same person while practice mode is on
+    own=frappe.get_doc({"doctype":"PLM Item Revision","part_number":"OWN-2","revision":"A","title":"Own","item_group":"Products","stock_uom":"Nos"}).insert(ignore_permissions=True)
+    x=engineer.create_change(own.name,"Real","Sample change","r",submit=1); refused("real change",lambda: approver.decide(x,"Approved"))
+    refused("forged mark",lambda: frappe.get_doc({"doctype":"PLM Item Revision","part_number":"OWN-3","revision":"A","title":"Own","item_group":"Products","stock_uom":"Nos","is_sample":1}).insert(),frappe.PermissionError)
+    frappe.set_user("two@example.com"); refused("approver cannot switch",lambda: fc.set_practice_mode(True),frappe.PermissionError)
+except Exception: traceback.print_exc(); bad+=1
+finally:
+    frappe.db.rollback(); frappe.destroy(); print("BAD count",bad)

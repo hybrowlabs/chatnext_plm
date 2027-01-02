@@ -1,0 +1,9 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+a = frappe.get_doc({"doctype": "Email Account", "email_account_name": "syn", "email_id": "plm@example.com", "enable_outgoing": 1,
+    "default_outgoing": 1, "smtp_server": "127.0.0.1", "smtp_port": 2525, "no_smtp_authentication": 1}); a.set_new_name(); a.db_insert()
+d = frappe.get_doc({"doctype": "PLM Document", "title": "synthetic lock", "doc_type": "Drawing"}).insert(); frappe.db.commit()
+frappe.set_user("plm-engineer@example.com"); frappe.get_doc("PLM Document", d.name).check_out(); frappe.db.commit()
+print("DOC", d.name)

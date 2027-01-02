@@ -1,0 +1,8 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+for dt,n,s in (("PLM Item Revision","PN-0006-B","Obsolete"),("PLM BOM","BOM-PN-0006-B","Obsolete"),("PLM Item Revision","PN-0006-C","Released"),("PLM BOM","BOM-PN-0006-C","Released")):
+    frappe.db.set_value(dt,n,"state",s)
+triggers.run_release_batch(items=["PN-0006-C"],boms=["BOM-PN-0006-C"],obsolete=["PN-0006-B"]); frappe.db.commit()
+print(frappe.db.get_value("PLM BOM","BOM-PN-0006-C",["erpnext_bom","sync_status","sync_error"]))

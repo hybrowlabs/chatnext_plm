@@ -1,0 +1,14 @@
+frappe.get_doc({"doctype":"PLM ECO Type","type_name":"Gate change","approver_roles":[{"role":"PLM Approver","stage":1}]}).insert()
+frappe.set_user("plm-engineer@example.com")
+r = frappe.get_doc({"doctype":"PLM Item Revision","title":"gate terms part","stock_uom":"Nos","item_group":"Products"}).insert()
+x = frappe.get_doc({"doctype":"PLM ECR","title":"gate source","severity":"High","source_type":"Internal","problem_statement":"gate"}).insert(); x.state="Submitted"; x.save()
+frappe.set_user("plm-manager@example.com"); x = frappe.get_doc("PLM ECR", x.name); x.state="Approved"; x.save()
+frappe.set_user("plm-engineer@example.com")
+e = frappe.get_doc({"doctype":"PLM ECO","title":"gate terms","eco_type":"Gate change","priority":"Low","reason":"gate","change_class":"Major","effectivity_mode":"Date","effective_from":"2027-02-01","source_ecr":x.name,
+  "affected_items":[{"item_revision_to":r.name,"change_description":"new","disposition_of_stock":"Use as is"}]}).insert()
+from frappe.model.workflow import apply_workflow
+apply_workflow(e, "Submit for Approval"); frappe.db.commit()
+from chatnext_plm.api import approver
+frappe.set_user("plm-approver@example.com")
+print("EXTRA queue", [q["terms"] for q in approver.get_queue()]); print("EXTRA review", repr(approver.get_eco_review(e.name)["eco"]["terms"]), e.name)
+frappe.set_user("Administrator")

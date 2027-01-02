@@ -1,0 +1,27 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from upl import up; from post import call
+W="/opt/data/home/bench-tools/extra/shots/walk/doccontrol-"
+f=up(746,W+"01-open_unlinked.png","unlinked-document-1440.png"); c=up(746,W+"03-Link.png","link-confirm-1440.png"); m=up(746,W+"linked390.png","linked-390.png")
+head="**Site check: pass.** I merged #743 (`8944664f`) and #746 (`1e25fa51`) on top of #751 and ran them on a local Frappe 16 site with ERPNext, by clicking as each role's test user."
+print(call("issues/746/comments",body=f"""{head}
+
+- As the document controller I opened a document under "Not linked to a part", searched a Draft part, pressed **Link** and confirmed. The page then showed the part, and the engineer's revision holds exactly that one link.
+- The save works for this role, which only has read on parts.
+- Refused by the server: linking the same document again, linking to a Released part, and the call as a viewer or an engineer.
+- At 390 nothing overflows.
+
+**When you merge this with #743:** they conflict in `api/doccontrol.py`, just above `share`. Git puts the old `@frappe.whitelist()` line of `share` inside the conflict. Keep `methods=["POST"]` there, or `share` accepts GET again.
+
+| Document not linked yet | Confirm | Linked, 390 |
+|---|---|---|
+| {f} | {c} | {m} |""")["id"])
+print(call("issues/743/comments",body=f"""{head}
+
+These actions all saved from the pages:
+- **Engineer:** create a part, edit and copy a BOM, add a document, check out, upload and check in, submit for review, new revision, raise a change and submit it.
+- **Document controller:** release a document, link a document (#746).
+- **Approver:** approve. **Manager:** release a part, release a change order.
+
+A GET to `approver.decide` and `doccontrol.link_document` answers 403.
+
+**Not run with this change:** the supplier's confirm, sharing, sync retry, the planner's stock decision, rejecting a change, Cancel check-out, and the desk form buttons.""")["id"])

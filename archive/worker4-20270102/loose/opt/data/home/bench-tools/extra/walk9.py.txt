@@ -1,0 +1,17 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/655c/"
+def P(b,r,w=390,h=844): x=W(b,r,w,h); x.p.set_default_timeout(8000); x.r="z"+r+str(w); return x
+T=lambda x,t: x.p.get_by_text(t,exact=True).locator("visible=true").first
+def main(b):
+    q=P(b,"quality",1440,900); q.go("/plm/request/ECR-2026-00033"); q.p.wait_for_timeout(2500); print("crumb",[(x.inner_text(),x.get_attribute("href")) for x in q.p.locator("nav a:visible, [aria-label*=readcrumb] a:visible").all()])
+    q.step("crumb Today",lambda:T(q,"Today").click(),3500); q.see(300)
+    e=P(b,"engineer",1440,900); e.go("/plm/request/ECR-2026-00033"); e.step("crumb Today",lambda:T(e,"Today").click(),3500); e.see(200)
+    q.go("/plm/request/ECR-2026-00033"); q.btn("Approve").click(); q.p.wait_for_timeout(1000)
+    q.step("Approve confirm",lambda:q.p.get_by_role("dialog").get_by_role("button",name="Approve",exact=True).click(),2500); q.see(300)
+    M=P(b,"manager",1440,900); M.go("/desk/plm-ecr/ECR-2026-00033"); M.p.wait_for_timeout(2500); print("desk",[x.inner_text().strip() for x in M.p.locator("button:visible").all() if x.inner_text().strip()])
+    M.step("Create Change Order",lambda:M.p.get_by_text("Create Change Order").locator("visible=true").first.click(),4000)
+    M.go("/desk/chatnext-plm"); M.p.wait_for_timeout(2500); print("ws has WO report",M.p.get_by_text("Superseded BOM Work Orders").count(), "other", M.p.get_by_text("Open ECOs").count())
+    M.go("/desk/query-report/PLM%20Where%20Used?component=PN-00080-B"); M.p.wait_for_timeout(2500); print("rows",M.p.locator(".dt-row[data-row-index]").count())
+    M.go("/desk/query-report/PLM%20Superseded%20BOM%20Work%20Orders"); M.p.wait_for_timeout(2000); print(M.text()[-300:].replace("\n"," / "))
+run(main)

@@ -1,0 +1,7 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+n = open("/tmp/c225").read().split("ECO ")[1].split()[0]
+print(n, frappe.db.get_value("PLM ECO", n, ["state", "effective_date"]), frappe.get_all("Comment", filters={"reference_name": n, "comment_type": "Comment"}, pluck="content"))
+for r in frappe.get_doc("PLM ECO", n).affected_items: print(r.item_revision_from if hasattr(r,"item_revision_from") else "", r.as_dict().get("item_revision_to"))
+frappe.db.set_value("PLM ECO", n, "effective_date", frappe.utils.today()); frappe.db.commit()

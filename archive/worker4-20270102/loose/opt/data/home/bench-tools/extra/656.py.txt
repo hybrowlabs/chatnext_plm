@@ -1,0 +1,16 @@
+import sys, time, collections
+from playwright.sync_api import sync_playwright
+B="http://127.0.0.1:8016"; pw=open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=sys.argv[1],args=["--no-sandbox"]); c=b.new_context(viewport=dict(width=1440,height=900)); g=c.new_page(); g.set_default_timeout(100000)
+    c.request.post(B+"/api/method/login",form=dict(usr="plm-engineer@example.com",pwd=pw))
+    for part in ("BULK-00700-A","BULK-01500-A","BULK-02500-A"):
+        g.goto(B+"/plm/part/"+part, wait_until="commit"); g.get_by_text("Bulk part").first.wait_for()
+        tab=g.get_by_role("tab",name="Used in").or_(g.get_by_role("tab",name="Where used")).or_(g.get_by_role("radio",name="Used")).or_(g.get_by_role("button",name="Used")).first
+        try: t0=time.time(); g.wait_for_timeout(1500); tab.click(timeout=90000)
+        except Exception as e: print([x.inner_text() for x in g.locator("[role=tab],[role=radio],button").all()][:20]); break
+        t=time.time(); g.get_by_text("level 2").first.wait_for(); g.evaluate("1")
+        names=g.evaluate("[...document.querySelectorAll('a,button,span')].map(e=>e.children.length?'':e.innerText.trim()).filter(x=>/^BULK-.* · /.test(x))")
+        k=collections.Counter(names); print(part,"tab after",round(time.time()-t0-1.5,1),"s | rows",len(names),"distinct",len(k),"| most repeated",k.most_common(1))
+        g.screenshot(path="/opt/data/home/bench-tools/extra/656-%s-%s.png"%(sys.argv[2],part))
+    b.close()

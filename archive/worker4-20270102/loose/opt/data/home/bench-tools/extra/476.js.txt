@@ -1,0 +1,24 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+ const pick=async(p,label,opt)=>{ await p.getByLabel(label,{exact:false}).first().click(); await p.waitForTimeout(1200); await p.getByRole('option',{name:opt,exact:true}).click(); await p.waitForTimeout(3000); };
+ const save=async p=>{await p.getByRole('button',{name:'Save',exact:true}).click(); await p.waitForTimeout(8000); console.log('EXTRA url',p.url().slice(21));};
+ let p=await open('engineer',1440,'edit-part/PC-1-A'); await show(p,'form');
+ await pick(p,'Part class','Bolt'); await show(p,'bolt');
+ await p.getByLabel('Length',{exact:false}).fill('12.5'); await p.getByLabel('Threads',{exact:false}).fill('8'); await p.getByLabel('Coated',{exact:false}).check(); await p.getByLabel('Note',{exact:false}).fill('<b>x</b>');
+ await pick(p,'Material','Brass'); await save(p); await show(p,'part after');
+ for(const w of [390,1440]){ p=await open('engineer',w,'edit-part/PC-1-A'); await show(p,'reload '+w);
+  console.log('EXTRA values',await p.getByLabel('Length',{exact:false}).inputValue(), await p.getByLabel('Threads',{exact:false}).inputValue(), await p.getByLabel('Coated',{exact:false}).isChecked(), await p.getByLabel('Note',{exact:false}).inputValue());
+  await p.screenshot({path:`/opt/data/home/bench-tools/extra/476-${w}.png`,fullPage:true}); }
+ await p.getByLabel('Threads',{exact:false}).fill('2.5'); await save(p); await show(p,'fraction');
+ p=await open('engineer',1440,'edit-part/PC-1-A'); await p.getByLabel('Threads',{exact:false}).fill(''); await p.getByLabel('Coated',{exact:false}).uncheck(); await save(p);
+ p=await open('engineer',1440,'edit-part/PC-1-A'); await pick(p,'Part class','None'); await show(p,'cleared'); await save(p); await show(p,'part cleared');
+ await b.close(); })();

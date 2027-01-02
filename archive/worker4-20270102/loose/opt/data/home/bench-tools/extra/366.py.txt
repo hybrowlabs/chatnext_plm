@@ -1,0 +1,9 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read())
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+old="PN-0002-A"
+n=new_revision(old); frappe.db.commit()
+for u,s in (("Administrator","In Review"),("plm-manager@example.com","Released")):
+    frappe.set_user(u); d=frappe.get_doc("PLM Item Revision",n); d.state=s; d.save(); frappe.db.commit()
+frappe.set_user("Administrator")
+for dt,name in [("PLM Item Revision",old)]+[("PLM BOM",b) for b in frappe.get_all("PLM BOM",filters={"item_revision":old},pluck="name")]:
+    print("EXTRA",name,frappe.db.get_value(dt,name,"state"),frappe.get_all("Comment",filters={"reference_doctype":dt,"reference_name":name,"comment_type":"Info"},pluck="content"))

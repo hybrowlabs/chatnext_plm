@@ -1,0 +1,7 @@
+cd /opt/data/home/bench-tools; . ./env.sh; export PATH=$PWD/node24/node_modules/.bin:$PATH; A=bench16/apps/chatnext_plm
+w(){ (cd bench16; bench --site gate.local worker --queue default --burst >> ../extra/645.worker.log 2>&1 || bench worker --queue default --burst >> ../extra/645.worker.log 2>&1); }
+r(){ bench16/env/bin/python extra/645.py $1 $2 2>&1 | grep -v Warning | cut -c1-330; }
+for t in control fix; do
+ [ $t = control ] && git -C $A checkout -q 115f47ca -- chatnext_plm/integration/triggers.py || git -C $A checkout -q HEAD -- chatnext_plm/integration/triggers.py
+ r make $t; w; r spent $t; r release $t; w; r show $t; r retire $t; w; r unblock $t; done
+git -C $A status --short | head -3

@@ -1,0 +1,17 @@
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+open_parts = frappe.get_all("PLM Item Revision", filters={"state": ["in", ["Draft", "In Review"]]}, pluck="part_number")
+src = [r for r in frappe.get_all("PLM Item Revision", filters={"state": "Released"}, fields=["name", "part_number"], order_by="name") if r.part_number not in open_parts][0].name
+def put(n, t):
+    return frappe.get_doc({"doctype": "File", "file_name": n + t + ".txt", "content": "synthetic " + t, "is_private": 1, "attached_to_doctype": "PLM Document", "attached_to_name": n}).insert().file_url
+def release(n, t):
+    u = put(n, t); frappe.get_doc("PLM Document", n).check_out(); frappe.get_doc("PLM Document", n).check_in(u); frappe.get_doc("PLM Document", n).release()
+a = frappe.get_doc({"doctype": "PLM Document", "title": "synthetic succ", "doc_type": "Drawing"}).insert().name
+release(a, "a")
+r = frappe.get_doc("PLM Item Revision", src); r.append("documents", {"document": a}); r.db_update_all()
+b = frappe.get_doc("PLM Document", a).revise(); release(b, "b")
+c = frappe.get_doc("PLM Document", b).revise()
+frappe.db.commit()
+frappe.set_user("plm-engineer@example.com")
+n = new_revision(src); frappe.db.commit()
+print("old", a, "released successor", b, "draft", c, "| new rev", n, [d.document for d in frappe.get_doc("PLM Item Revision", n).documents])

@@ -1,0 +1,13 @@
+import subprocess,sys
+from playwright.sync_api import sync_playwright
+src=open("/opt/data/home/bench-tools/extra/ui793.py").read()
+head=src.split("    try:\n")[0]
+body='''    try:
+        g.goto(B+"/desk/plm-settings"); g.wait_for_timeout(5000); g.locator("button:visible",has_text="Sample Data").first.click(); g.wait_for_timeout(500); g.get_by_text("Remove",exact=True).locator("visible=true").first.click(); g.wait_for_timeout(4000); shot("remove")
+        print(g.locator(".modal:visible").first.inner_text()); click("Yes",exact=True); g.wait_for_timeout(15000); shot("removed"); print([m.inner_text() for m in g.locator(".modal:visible, .alert:visible").all()])
+        guide("10-gone")
+    except Exception as e:
+        print("STOP",str(e)[:400],g.url); g.screenshot(path=S+"stop.png")
+    b.close()
+'''
+exec(compile(head+body,"x","exec"))

@@ -1,0 +1,6 @@
+#!/bin/sh
+# start the local database and redis again after the container is recreated
+. /opt/data/home/bench-tools/env.sh
+cd /opt/data/home/bench-tools/db && nohup /opt/data/home/bench-tools/root/usr/sbin/mariadbd --no-defaults --basedir=/opt/data/home/bench-tools/root/usr --lc-messages-dir=/opt/data/home/bench-tools/root/usr/share/mysql --datadir=/opt/data/home/bench-tools/db --socket=/opt/data/home/bench-tools/run/mysql.sock --port=3306 --bind-address=127.0.0.1 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --skip-character-set-client-handshake >/dev/null 2>&1 &
+cd /opt/data/home/bench-tools/redis && nohup /opt/data/home/bench-tools/root/usr/bin/redis-server 127.0.0.1:13000                                                                     >/dev/null 2>&1 &
+cd /opt/data/home/bench-tools/redis && nohup /opt/data/home/bench-tools/root/usr/bin/redis-server 127.0.0.1:11000                                                                     >/dev/null 2>&1 &

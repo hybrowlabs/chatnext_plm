@@ -1,0 +1,36 @@
+# The ERPNext BOM is force-deleted, then the PLM BOM is retired: does run_one still finish?
+import os, sys
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+import frappe
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import sync_jobs
+F = ["state", "sync_status", "erpnext_bom", "sync_attempts", "sync_error"]
+def rev(t): return frappe.get_doc(dict(doctype="PLM Item Revision", title=t, stock_uom="Nos", description=t, item_group="Products")).insert()
+def rel(d):
+    for s in ("In Review", "Released"): d.reload(); d.state = s; d.save()
+    return d
+def show(b): return dict(frappe.db.get_value("PLM BOM", b, F, as_dict=True))
+for order in ("deleted before retiring", "deleted between retiring and the job"):
+    c = rel(rev("Gone part")); p = rev("Gone assembly")
+    b = frappe.get_doc(dict(doctype="PLM BOM", item_revision=p.name, quantity=1, lines=[dict(component_type="PLM Item Revision", component=c.name, qty=1, uom="Nos")])).insert()
+    rel(b); rel(p); frappe.db.commit()
+    for dt, n in (("PLM Item Revision", c.name), ("PLM Item Revision", p.name), ("PLM BOM", b.name)): sync_jobs.run_one(dt, n)
+    frappe.db.commit(); erp = show(b.name)["erpnext_bom"]
+    print("==", order, "|", erp)
+    def gone():
+        d = frappe.get_doc("BOM", erp)
+        try: d.cancel(); frappe.delete_doc("BOM", erp, force=1)
+        except Exception as e:
+            print("   normal cancel/delete refused:", type(e).__name__); frappe.db.rollback(); frappe.db.delete("BOM", erp)
+        frappe.db.commit()
+    def retire():
+        b.reload(); b.state = "Obsolete"
+        try: b.save(); print("   retire saved")
+        except Exception as e: print("   retire refused:", type(e).__name__, str(e)[:120]); frappe.db.rollback(); return
+        frappe.db.commit()
+    for step in ((gone, retire) if "before" in order else (retire, gone)): step()
+    print("   before job", show(b.name))
+    try: print("   run_one ->", sync_jobs.run_one("PLM BOM", b.name)); frappe.db.commit()
+    except Exception as e: print("   run_one RAISED", type(e).__name__, str(e)[:120]); frappe.db.rollback()
+    print("   after job ", show(b.name))
+    print("   last log", frappe.get_all("PLM Sync Log", {"source": b.name}, ["result", "target", "message"], order_by="creation desc", limit=1))

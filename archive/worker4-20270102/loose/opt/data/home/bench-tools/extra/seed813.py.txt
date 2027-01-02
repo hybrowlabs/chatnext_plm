@@ -1,0 +1,25 @@
+import sys, frappe
+frappe.init(site=sys.argv[1]); frappe.connect()
+from frappe.utils.password import update_password
+pw=open("/opt/data/home/bench-tools/extra/solo.pw").read().strip()
+U={"sys":("System Manager",),"mgr":("PLM Manager",),"eng":("PLM Engineer",),"plan":("PLM Planner",),"doc":("PLM Document Controller",)}
+for k,rs in U.items():
+    m="w4-%s@example.com"%k
+    if not frappe.db.exists("User",m):
+        d=frappe.get_doc(dict(doctype="User",email=m,first_name={"sys":"Site Admin","mgr":"Manager","eng":"Engineer","plan":"Planner","doc":"Controller"}[k],send_welcome_email=0,roles=[dict(role=r) for r in rs])); d.flags.no_welcome_mail=1; d.insert()
+    update_password(m,pw)
+frappe.db.commit(); print("users ready")
+if len(sys.argv)>2:
+    R="PLM Item Revision"
+    def part(i): return frappe.get_doc(dict(doctype=R,title="Try part %d"%i,revision="A",item_group="Products",stock_uom="Nos")).insert()
+    a,b=part(1),part(2)
+    def rev(x): frappe.db.set_value(R,x.name,"state","Released"); return frappe.get_doc("PLM Item Revision", frappe.get_attr("chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision.new_revision")(x.name))
+    a2,b2=rev(a),rev(b)
+    e=frappe.get_doc(dict(doctype="PLM ECO",title="Two parts change",eco_type=frappe.get_all("PLM ECO Type",pluck="name")[0],reason="try",affected_items=[dict(item_revision_from=a.name,item_revision_to=a2.name),dict(item_revision_from=b.name,item_revision_to=b2.name)])).insert()
+    bom=frappe.get_doc(dict(doctype="PLM BOM",item_revision=a2.name,bom_type="Manufacturing",quantity=1,lines=[dict(component=b2.name,qty=1,uom="Nos",sequence=10)])).insert()
+    d=frappe.get_doc(dict(doctype="PLM Document",title="Try drawing",doc_type="Drawing")).insert()
+    frappe.set_user("w4-eng@example.com")
+    try: d=frappe.get_doc("PLM Document",d.name); d.check_out() if hasattr(d,"check_out") else print("no check_out"); 
+    except Exception as x: print("checkout:",type(x).__name__,x)
+    frappe.db.commit(); print("ECO",e.name,e.state,"PART",a.name,"DOC",d.name,frappe.db.get_value("PLM Document",d.name,["state","checked_out_by"]))
+    import json; json.dump(dict(eco=e.name,part=a2.name,doc=d.name),open("/opt/data/home/bench-tools/extra/813.json","w"))

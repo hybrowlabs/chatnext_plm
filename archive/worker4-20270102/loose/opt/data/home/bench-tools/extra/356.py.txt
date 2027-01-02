@@ -1,0 +1,13 @@
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")(); frappe.db.commit()
+from chatnext_plm.api.engineer import save_bom
+def part(t): return frappe.get_doc({"doctype":"PLM Item Revision","title":t,"stock_uom":"Nos","item_group":"Products"}).insert().name
+for kind in ("Manufacturing","Engineering"):
+    top, leaf = part("top "+kind), part("leaf "+kind)
+    d=frappe.get_doc({"doctype":"PLM BOM","item_revision":top,"bom_type":kind,"quantity":1,"lines":[{"component_type":"PLM Item Revision","component":leaf,"uom":"Nos","qty":1}]}).insert()
+    d.state="Cancelled"; d.save(); frappe.db.commit()
+    frappe.set_user("plm-engineer@example.com")
+    try:
+        n=save_bom(top, frappe.as_json([{"component_type":"PLM Item Revision","component":leaf,"uom":"Nos","qty":3}])); frappe.db.commit(); print("EXTRA", kind, "cancelled -> saved", n, frappe.db.get_value("PLM BOM",n,["state","bom_type"]))
+    except Exception as e:
+        frappe.db.rollback(); print("EXTRA", kind, "cancelled -> refused:", str(e)[:140])
+    frappe.set_user("Administrator")

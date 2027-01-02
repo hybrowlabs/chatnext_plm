@@ -1,0 +1,12 @@
+from frappe.model.workflow import apply_workflow
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+frappe.get_doc({"doctype": "PLM ECO Type", "type_name": "Synthetic Auto", "auto_release": 1,
+                "approver_roles": [{"role": "PLM Approver"}]}).insert()
+names = frappe.get_all("PLM ECO", pluck="name", order_by="name")[:1]
+n = names[0]
+d = frappe.get_doc("PLM ECO", n); d.reason = "synthetic"; d.eco_type = "Synthetic Auto"; d.effective_date = frappe.utils.add_days(frappe.utils.today(), 3); d.save()
+apply_workflow(frappe.get_doc("PLM ECO", n), "Submit for Approval"); frappe.db.commit()
+frappe.set_user("plm-approver@example.com")
+from chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco import decide
+decide(n, "Approved", "ok"); frappe.db.commit(); frappe.set_user("Administrator")
+print("ECO", n, frappe.db.get_value("PLM ECO", n, "state"))

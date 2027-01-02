@@ -1,0 +1,32 @@
+src=open("/opt/data/home/bench-tools/extra/rep755.py").read()
+i=src.index('    print("== 755'); k=src.index("except Exception")
+body='''
+    from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+    et=frappe.get_all("PLM ECO Type",{"name":["like","S649%"]},pluck="name")[0]
+    def nm(r): return r["name"] if isinstance(r,dict) else getattr(r,"name",r)
+    def made(t,lines):
+        p=part(t); b=E.save_bom(p,lines); rel(p); bomstate(b,("engineer","In Review"),("manager","Released")); u("A"); assert S.run_one("PLM Item Revision",p)=="Synced"; print(t,p,S.run_one("PLM BOM",b),frappe.db.get_value("PLM BOM",b,"erpnext_bom")); return p,b
+    ids={}
+    for n in "XY": ids[n]=part("R767 screw "+n); rel(ids[n]); u("A"); S.run_one("PLM Item Revision",ids[n])
+    s,sb=made("R767 sub",[line(ids["X"],1,"Nos")]); p,pb=made("R767 parent",[line(s,1,"Nos")])
+    u("engineer"); s2=nm(new_revision(s)); sb2=E.save_bom(s2,[line(ids["Y"],1,"Nos")]); eco=E.create_change(s2,"R767",et,"why",submit=1)
+    u("approver"); ECO.decide(eco,"Approved"); u("manager"); ECO.release(eco); u("A"); print("sync sub rev B",S.run_one("PLM Item Revision",s2),S.run_one("PLM BOM",sb2),S.run_one("PLM BOM",sb))
+    I=lambda r:r[:-2]
+    print("X",I(ids["X"]),"Y",I(ids["Y"])); print("sub BOMs",frappe.get_all("BOM",{"item":I(s)},["name","is_active","is_default"]))
+    pe=frappe.db.get_value("PLM BOM",pb,"erpnext_bom")
+    def state(t):
+        d=frappe.get_doc("BOM",pe); print(t,"| parent line",[(x.item_code,x.bom_no) for x in d.items],"exploded",[x.item_code for x in d.exploded_items])
+    state("after sync")
+    co=frappe.get_all("Company",pluck="name")[0]; wh=frappe.get_all("Warehouse",{"company":co,"is_group":0},pluck="name")[:3]
+    def wo(item,bom,t):
+        try:
+            w=frappe.get_doc(dict(doctype="Work Order",production_item=item,bom_no=bom,qty=1,company=co,use_multi_level_bom=1,wip_warehouse=wh[0],fg_warehouse=wh[1],source_warehouse=wh[2],planned_start_date=frappe.utils.now(),stock_uom="Nos")); w.set_work_order_operations(); w.get_items_and_operations_from_bom() if hasattr(w,"get_items_and_operations_from_bom") else w.set_required_items(); w.insert(); print(t,"Work Order needs",[x.item_code for x in w.required_items])
+        except Exception as x: print(t,"refused:",type(x).__name__,str(x)[:200])
+    wo(I(p),pe,"parent"); wo(I(s),frappe.get_doc("BOM",pe).items[0].bom_no,"sub, BOM of the parent's line")
+    print("drift",[x for x in __import__("chatnext_plm.integration.bom_drift",fromlist=["x"]).find() if x[0]==pb])
+    new=frappe.db.get_value("PLM BOM",sb2,"erpnext_bom"); old=frappe.db.get_value("PLM BOM",sb,"erpnext_bom")
+    from erpnext.manufacturing.doctype.bom_update_log.bom_updation_utils import replace_bom
+    try: replace_bom({"current_bom":old,"new_bom":new},"R767-log"); state("after Replace BOM"); wo(I(p),pe,"parent")
+    except Exception as x: import traceback; traceback.print_exc()
+'''
+exec(compile(src[:i]+body+src[k:],"rep767","exec"))

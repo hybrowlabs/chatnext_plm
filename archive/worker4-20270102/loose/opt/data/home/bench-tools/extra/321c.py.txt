@@ -1,0 +1,10 @@
+import json,urllib.request,urllib.parse,http.cookiejar
+pwd=open('/opt/data/home/bench-tools/run/gate.secret').read().strip()
+B='http://127.0.0.1:8016'
+for k in ("engineer","viewer"):
+    op=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    op.open(B+'/api/method/login',urllib.parse.urlencode({"usr":f"plm-{k}@example.com","pwd":pwd}).encode())
+    for d in ("PLMDOC-00006","PLMDOC-00004"):
+        try: r=op.open(B+'/api/method/chatnext_plm.api.cad.get_preview?document='+d); j=json.load(r); print("EXTRA",k,d,r.status,j.get('_server_messages','')[:600])
+        except urllib.error.HTTPError as e:
+            j=json.load(e); print("EXTRA",k,d,e.code,j.get('exc_type'),[json.loads(m).get('message') for m in json.loads(j.get('_server_messages','[]'))])

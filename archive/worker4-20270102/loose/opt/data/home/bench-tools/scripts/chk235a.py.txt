@@ -1,0 +1,12 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+d = frappe.get_doc({"doctype": "PLM Document", "title": "synthetic revise", "doc_type": "Drawing"}).insert()
+def put(n, text):
+    return frappe.get_doc({"doctype": "File", "file_name": n + text + ".txt", "content": "synthetic " + text,
+        "is_private": 1, "attached_to_doctype": "PLM Document", "attached_to_name": n}).insert().file_url
+u = put(d.name, "one"); frappe.db.commit()
+frappe.set_user("plm-doccontrol@example.com")
+x = frappe.get_doc("PLM Document", d.name); x.check_out(); x = frappe.get_doc("PLM Document", d.name); x.check_in(u)
+frappe.get_doc("PLM Document", d.name).release(); frappe.db.commit(); frappe.set_user("Administrator")
+print("DOC", d.name, frappe.db.get_value("PLM Document", d.name, "state"))

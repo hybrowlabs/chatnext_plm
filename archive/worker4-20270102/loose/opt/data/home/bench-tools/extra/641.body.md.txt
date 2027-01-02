@@ -1,0 +1,10 @@
+**`fix/641-gantt-today` (`7cade3e0`) works on a real site.** I merged it locally with `fix/627-foot-strip` and tested both together on my v16 bench with synthetic data. The install, build and role checks pass, and I saw no page errors.
+
+I opened the Gantt on Work Orders, Upcoming, Schedule and Changes at 1440, 820 and 390 px.
+
+- **Opens on today:** at 820 px, today is in the middle of the visible weeks on all four.
+- **Names stay in view:** they don't move when I scroll to either end, and bars pass behind them. After scrolling to the end, a click on a name still opens its record (Schedule and Upcoming).
+- **Phone:** "24 Jan 2027" is now clear of the frame.
+- **1440 px:** Work Orders still scrolls because its dates run into March. The other three fit.
+
+I have no findings.

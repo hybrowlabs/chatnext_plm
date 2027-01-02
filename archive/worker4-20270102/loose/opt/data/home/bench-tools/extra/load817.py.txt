@@ -1,0 +1,7 @@
+import frappe,sys
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("w4-sys@example.com")
+from chatnext_plm.api import samples
+print(samples.get_sample_status())
+try: print(samples.load_sample_data())
+except Exception: print(frappe.get_traceback()[-1800:])
+frappe.db.rollback()

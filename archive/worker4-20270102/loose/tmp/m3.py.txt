@@ -1,0 +1,14 @@
+import sys; sys.path.insert(0,'/tmp'); from res import hunks
+hunks('chatnext_plm/cad/api/connector.py',lambda o,t:o.rstrip('\n')+'\n\n\n'+t)
+def f(o,t):
+    if '_get_list' in o:
+        return (o.replace("self.messages.pop\n","lambda: self.messages and self.messages.pop()\n")
+          .replace("        frappe.local =","        frappe.flags = Row()\n        frappe.local ="))
+    if 'self.hooks = set' in o:
+        return t.replace("self.hidden, self.read_only = set(), set()","self.hidden, self.read_only, self.hooks = set(), set(), {}")
+    return "        frappe.utils = utils\n"+t
+hunks('tests/cad/site.py',f)
+def g(o,t):
+    h,rest=t.split(']\n',1)
+    return o.replace('])\n',']\n')+rest
+hunks('tests/cad/test_connector.py',g)

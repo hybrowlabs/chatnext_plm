@@ -1,0 +1,8 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="rc.local"); frappe.connect(); frappe.set_user("Administrator")
+from frappe.desk.page.setup_wizard.setup_wizard import setup_complete
+r = setup_complete({"language":"English","country":"India","timezone":"Asia/Kolkata","currency":"INR",
+ "company_name":"Example Works","company_abbr":"EW","chart_of_accounts":"Standard","fy_start_date":"2026-04-01","fy_end_date":"2027-03-31",
+ "full_name":"Demo Admin","email":"demo-admin@example.com","password":"ARCHIVE_PASSWORD_REQUIRED"})
+frappe.db.commit(); print("setup", r)

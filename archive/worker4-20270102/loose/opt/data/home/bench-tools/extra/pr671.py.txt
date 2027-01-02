@@ -1,0 +1,36 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from post import call; from upl import up
+X="/opt/data/home/bench-tools/extra/shots/"; M="/opt/data/home/bench-tools/wt671/docs/design/mockups/screens/"
+i=[up(671,f,n) for f,n in((X+"671-1440.png","desktop.png"),(M+"desktop-controller-home.png","desktop-mockup.png"),(X+"671-390.png","phone.png"),(M+"phone-controller-home.png","phone-mockup.png"))]
+i=[x.replace("(/","(https://git.hybrowlabs.com/") for x in i]
+r=call("pulls",title="Limit the document controller's lists and their queries (#671)",head="feat/671-doccontrol-lists",base="main",body="""Closes #671. **Merge after `Release.1.0.0` is pushed.**
+
+The document controller's home loaded every waiting document, and both the home and the check-outs list looked up each person's name with a separate query.
+
+- **To release** lists the 100 documents left untouched longest. When more wait, the heading says so: "To release, the first 100 of 122". The number at the top still counts them all, through the new read-only method `card_documents_to_release`.
+- **Check-outs** and **To release** look up all names in one query, so the number of queries no longer grows with the list.
+- **Documents without a part** reads the details of the 50 it shows, not of every document.
+
+No permissions change: the new method needs the PLM Document Controller role, like the others.
+
+## Tested
+
+- `sh scripts/check.sh`: %s
+- Local site, as the document controller, with 122 documents waiting: 122 counted, 100 listed, no page errors, nothing wider than the screen at 1440 or 390. The 110 extra documents were synthetic and are deleted again.
+- Not tested on the dev site, which refuses our network.
+
+## For whoever merges next
+
+#746, #750 and #757 also change this page or `tests/fake_frappe.py`. In `fake_frappe.py`, keep both #757's `>=` filter and this PR's limit; rebuild `studio/` after merging.
+
+## Screenshots
+
+The page uses the existing Studio table, cards and heading; only the heading text is new.
+
+| | Page | Mock-up |
+| --- | --- | --- |
+| 1440 | %s | %s |
+| 390 | %s | %s |
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)"""%((sys.argv[1],)+tuple(i)))
+print(r["number"],r["head"]["sha"],r["mergeable"])

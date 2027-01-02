@@ -1,0 +1,27 @@
+import re, json, requests
+B = "http://127.0.0.1:8016"
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+def user(email):
+    s = requests.Session(); s.trust_env = False
+    s.post(B + "/api/method/login", data={"usr": email, "pwd": pw}).raise_for_status()
+    r = s.get(B + "/desk"); m = re.search(r'csrf_token["\']?\s*[=:]\s*["\']([0-9a-f]{20,})', r.text)
+    if not m: m = re.search(r'csrf_token["\']?\s*[=:]\s*["\']([0-9a-f]{20,})', s.get(B + "/plm/supplier").text)
+    if m: s.headers["X-Frappe-CSRF-Token"] = m.group(1)
+    else: print("no csrf", email)
+    return s
+sup, man = user("plm-supplier@example.com"), user("plm-manager@example.com")
+U = B + "/api/resource/PLM Supplier Share"
+name = man.get(U, params={"filters": '[["user","=","plm-supplier@example.com"]]'}).json()["data"][0]["name"]
+def get():
+    d = man.get(U + "/" + name).json()["data"]; print("  ", {k: d.get(k) for k in ("item_revision", "acknowledged", "acknowledged_on", "shared_on")}); return d
+def st(label, r): print(label, r.status_code, str(r.json().get("exception") or "")[:120])
+d = get()
+st("manager sets acknowledged by API", man.put(U + "/" + name, json={"acknowledged": 1, "acknowledged_on": "2026-01-01 00:00:00"})); get()
+st("supplier sets by resource API", sup.put(U + "/" + name, json={"acknowledged": 1})); get()
+st("supplier set_value", sup.post(B + "/api/method/frappe.client.set_value", data={"doctype": "PLM Supplier Share", "name": name, "fieldname": "acknowledged", "value": 1})); get()
+st("supplier acknowledge", sup.post(B + "/api/method/chatnext_plm.api.supplier.acknowledge", data={"share": name})); get()
+st("manager unrelated save", man.put(U + "/" + name, json={})); get()
+other = [r["name"] for r in man.get(B + "/api/resource/PLM Item Revision", params={"filters": '[["state","=","Released"]]', "limit_page_length": 0}).json()["data"] if r["name"] != d["item_revision"]][0]
+st("manager changes revision to " + other, man.put(U + "/" + name, json={"item_revision": other})); get()
+st("new share created as acknowledged", r := man.post(U, json={"user": "plm-supplier@example.com", "item_revision": d["item_revision"] if False else "PN-0005-A", "acknowledged": 1}))
+print("  ", {k: r.json().get("data", {}).get(k) for k in ("acknowledged", "acknowledged_on", "shared_on")})

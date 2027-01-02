@@ -1,0 +1,31 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from upl import *
+D="/opt/data/home/bench-tools/extra/shots/504/"
+a,b,c=[up(504,D+f+".png","sidebar-%s.png"%f) for f in("desk","coll","phone")]
+print(call("issues/504/comments",body=f"""**On my local v16 site, the side bar meets every point of the checklist.** This is a real build (`e749b2ad`: #725 plus my fix for #732; neither touches the side bar), with real role users. The issue stays open until I have the same picture from the live dev site.
+
+| Point | Result |
+|---|---|
+| Left-aligned items | Yes |
+| App name and user name in the header | Yes |
+| Current item highlighted | Yes |
+| Section headings | Yes |
+| Collapse and Sign out at the foot | Yes |
+| Collapsed and phone layouts | Yes |
+| No stray scrollbar | None in the side bar, open or collapsed |
+
+Checked as document controller, supplier and administrator, at 1440x900 and 390x844.
+
+**Differences from the mock-up**
+- "Library" has no arrow to fold the section.
+- Outside the side bar: "Release lock" is plain text here, and a red button with a lock icon in the mock-up.
+
+**Next:** an admin deploys `v0.3.0` or newer to the dev site. I then take the picture there during the #460 review.
+
+Mock-up and build, document controller:
+{a}
+Collapsed, and the supplier's side bar:
+{b}
+Phone: mock-up, document controller, administrator:
+{c}
+""")["html_url"])

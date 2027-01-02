@@ -1,0 +1,11 @@
+import json,sys
+b=json.load(sys.stdin)["body"]
+def r(a,c):
+    global b
+    assert a in b,a
+    b=b.replace(a,c)
+r("- Tasks of a rejected","- A **Finish Task** button on the change order lists your own open tasks and sets the chosen one to Done. A PLM Manager sees all open tasks. It works when the form is locked, and for people who can only read the change. The new method is `finish_task`.\n- Tasks of a rejected")
+r("| Change cancelled | none |\n","| Change cancelled | none |\n\n**Finish Task, checked on a v16 site and in Chromium at `f9a028f1`**, on a released change. The one commit after it changes a test list only.\n\n| Case | Result |\n|---|---|\n| Two engineers and a viewer open the change | each sees the button and only their own open tasks. The form stays locked |\n| Manager opens it | all open tasks |\n| Finish a task | the status is Done, the version history names the person, no more reminders |\n| A planner finishes their own task | works |\n| Somebody finishes another person's task | refused |\n| The task is already Done | refused |\n")
+r("`sh scripts/check.sh` at `112a2e04`: 2298 passed","`sh scripts/check.sh` at `a449e75d`: 2312 passed")
+i=b.index("- A PLM Planner, PLM Viewer"); j=b.index("\n",i)+1; b=b[:i]+b[j:]
+print(json.dumps({"body":b}))

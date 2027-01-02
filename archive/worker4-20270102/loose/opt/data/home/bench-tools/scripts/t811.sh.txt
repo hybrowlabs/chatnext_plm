@@ -1,0 +1,5 @@
+#!/bin/sh
+. /opt/data/home/bench-tools/env.sh; S=w4-811.localhost
+sh $BT/scripts/newsite.sh "$1" $S > $BT/gate/t811.log 2>&1; echo "newsite rc=$?"
+cd $BT/bench16/sites && ../env/bin/python $BT/extra/t811.py $S 2>&1 | tail -30
+cd .. && bench drop-site $S --force --no-backup --db-root-password ARCHIVE_PASSWORD_REQUIRED >/dev/null 2>&1; rm -rf archived/sites/$S*; ls sites archived/sites | grep 811 || echo dropped

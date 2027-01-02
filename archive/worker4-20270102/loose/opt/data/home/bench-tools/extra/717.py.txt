@@ -1,0 +1,12 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+import json
+def main(b):
+    c=b.new_context(); 
+    a=W(b,"engineer"); r=a.c.request.get(B+'/api/resource/PLM ECO?limit_page_length=1&fields=["name"]').json()["data"]; eco=r[0]["name"]; print(eco)
+    for role in("quality","approver"):
+        for w,h in((1440,900),(390,844)):
+            x=W(b,role,w,h); x.r="r717%s%d"%(role,w); x.go("/plm/review/"+eco)
+            x.step("crumb",lambda:x.p.get_by_text("To review",exact=True).locator("visible=true").filter(has_not=x.p.locator("nav")).nth(0).evaluate("e=>e.tagName+(e.closest('a')||{}).href") ,300)
+            x.step("click crumb",lambda:x.p.locator("a,button",has_text=re.compile("^\\s*To review\\s*$")).locator("visible=true").evaluate_all("es=>{const e=es.find(e=>e.getBoundingClientRect().y<50); e.click()}"),3000); print(role,w,"->",x.p.url)
+run(main)

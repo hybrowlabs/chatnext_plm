@@ -1,0 +1,21 @@
+import subprocess,sys
+from playwright.sync_api import sync_playwright
+src=open("/opt/data/home/bench-tools/extra/ui793.py").read()
+head=src.split("    try:\n")[0]
+body='''    try:
+        guide("5-approve"); click("Review the change"); g.wait_for_timeout(3500); click("Approve",exact=True); g.wait_for_timeout(1500); g.screenshot(path=S+"approving.png")
+        d=g.get_by_role("dialog")
+        if d.count(): print(d.inner_text()); d.get_by_role("button",name="Approve").click()
+        g.wait_for_timeout(3000); print(g.url); shot("approved")
+        guide("6-release"); click("Open the release"); g.wait_for_timeout(3500); print(g.url); shot("release"); click("Release"); g.wait_for_timeout(1500); g.screenshot(path=S+"releasing.png")
+        d=g.get_by_role("dialog")
+        if d.count(): print(d.inner_text()); d.get_by_role("button",name="Release").click()
+        g.wait_for_timeout(4000); print(g.url); guide("7-sent")
+        subprocess.run(["sh","/opt/data/home/bench-tools/extra/w3.sh"],timeout=100); g.wait_for_timeout(12000)
+        guide("8-done"); print(g.inner_text("body")[-900:]); click("Open the Item"); g.wait_for_timeout(5000); print(g.url); g.screenshot(path=S+"item.png")
+        g.goto(B+"/plm/change/ECO-2026-00015"); g.wait_for_timeout(3000); shot("released")
+    except Exception as e:
+        print("STOP",str(e)[:400],g.url); g.screenshot(path=S+"stop.png")
+    b.close()
+'''
+exec(compile(head+body,"x","exec"))

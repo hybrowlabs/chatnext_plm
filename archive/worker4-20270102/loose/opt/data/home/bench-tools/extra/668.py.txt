@@ -1,0 +1,34 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib,time,urllib.parse; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/668/"
+CONTROL=len(sys.argv)>1
+def main(b):
+    for w,h in ((1440,900),(390,844)):
+        for role,url,opener in (("engineer","/plm/bom/PN-00081-B","Add component"),):
+            e=W(b,role,w,h); p=e.p; e.r="%s%d"%(role,w); log=[]
+            def slow(route):
+                u=urllib.parse.unquote_plus(route.request.url+" "+(route.request.post_data or ""))
+                first="BULK-02141" not in u and "BULK-0214" in u
+                log.append("slow" if first else "fast")
+                if first: 
+                    r=route.fetch(); held.append((route,r))
+                else: route.continue_()
+            held=[]
+            if CONTROL: p.add_init_script("AbortController.prototype.abort=function(){}")
+            p.route("**/api/method/*search*parts*",slow); p.route("**/api/method/*search_component*",slow)
+            e.go(url)
+            try:
+                if opener=="Add": 
+                    e.see(300)
+                if opener: p.get_by_text(opener).locator("visible=true").first.click(); p.wait_for_timeout(1000)
+                if opener=="Add component": e.shot("dlg"); print([(i.get_attribute("placeholder"),i.get_attribute("type")) for i in p.locator("input:visible").all()], [x.inner_text() for x in p.get_by_role("dialog").all()])
+                box=p.locator("input:visible:not([type=number])").last
+                box.fill("BULK-0214"); p.wait_for_timeout(700); box.fill("BULK-02141"); p.wait_for_timeout(2500)
+                for r,x in held:
+                    try: r.fulfill(response=x)
+                    except Exception as ex: log.append("cancelled")
+                p.wait_for_timeout(1500); t=e.text(); e.shot("race-"+url.split("/")[2])
+                print(w,role,url,log,"held",len(held),"has 02141","BULK-02141" in t,"others",[k for k in ("BULK-02140","BULK-02142") if k in t],e.err)
+            except Exception as ex: print(w,role,url,"SCRIPT",str(ex)[:200])
+            e.c.close()
+run(main)

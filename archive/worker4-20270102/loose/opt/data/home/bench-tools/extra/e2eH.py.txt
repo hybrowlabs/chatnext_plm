@@ -1,0 +1,19 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+rev=sys.argv[1]; doc=sys.argv[2]; T="E2E v1 plate"
+def main(b):
+    m=W(b,"manager"); m.go("/plm/release/ECO-2026-00012"); m.see(500)
+    m.go("/desk/item/PN-00091"); m.p.wait_for_timeout(2500); m.shot("item"); m.see(600)
+    l=W(b,"planner"); l.go("/desk/bom?item=PN-00091"); l.p.wait_for_timeout(2500); l.shot("bom"); l.see(500)
+    d=W(b,"doccontrol"); d.go("/plm/document/"+doc); d.see(500)
+    d.go("/plm/doccontrol"); d.step("More actions",lambda:d.p.get_by_role("button",name="More actions").first.click(),1000)
+    d.step("Share a part",lambda:d.p.get_by_text("Share a part").locator("visible=true").first.click(),3000)
+    d.step("part list",lambda:(d.p.get_by_role("combobox").first.click(),d.p.keyboard.type(T))); d.see(500)
+    d.step("part",lambda:d.p.get_by_role("option",name=T).first.click())
+    d.step("supplier",lambda:(d.p.get_by_role("combobox").nth(1).click(),d.p.wait_for_timeout(800),d.p.get_by_role("option",name="supplier").first.click())); d.see(600)
+    d.step("Share",lambda:d.btn("Share").click()); d.see(900)
+    d.step("confirm",lambda:d.p.get_by_role("dialog").get_by_role("button",name="Share").last.click(),4000); d.see(400)
+    s=W(b,"supplier"); s.go("/plm/supplier"); s.see(500); s.step("open part",lambda:s.p.get_by_text(T).first.click(),3000); s.see(700)
+    s.step("Confirm",lambda:s.btn("Confirm I have rev",False).click(),4000); s.see(500)
+    s.go("/plm/part/PN-00091-A"); s.see(300); s.shot("internal")
+run(main)

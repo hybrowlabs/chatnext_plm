@@ -1,0 +1,14 @@
+import frappe
+frappe.init("gate.local", sites_path="."); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import samples
+print("before", samples.status())
+r = samples.remove(); print("removed", r["removed"]); print("kept", r["kept"][:8])
+print("after", samples.status())
+u = "solo-w4@example.com"
+if frappe.db.exists("User", u):
+    try:
+        frappe.delete_doc("User", u, force=True, ignore_permissions=True); print("user deleted")
+    except Exception as e:
+        frappe.db.set_value("User", u, "enabled", 0); print("user disabled:", type(e).__name__, e)
+s = frappe.get_single("PLM Settings"); print({f.fieldname: s.get(f.fieldname) for f in s.meta.fields if "practice" in f.fieldname})
+frappe.db.commit()

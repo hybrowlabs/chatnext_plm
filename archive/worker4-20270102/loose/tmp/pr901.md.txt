@@ -1,0 +1,31 @@
+Closes #901.
+
+**Problem.** PLM Managers get one mail when a change is approved. Nothing is sent when its effective date arrives, which can be weeks later. The change stays Approved and production keeps using the old revision.
+
+**Now.** The daily job that releases dated changes also mails the PLM Managers the approved changes that wait for a person and whose effective date is today or earlier.
+
+- One mail lists them all with links, and one entry on the Notifications page opens the schedule.
+- It repeats each day until the change is released or cancelled, or its date is moved.
+- A change that releases by itself is left out, unless its automatic release failed.
+
+**Files.** `release_due_ecos` in `plm_eco.py` selects the changes. `remind_due_releases` in `notifications.py` writes the mail. `record_route` in `persona.py` opens the schedule. The guide and the data model say so.
+
+**Checked on a temporary ERPNext v16 site** with one PLM Manager. I set the change states in the database and called the daily job directly.
+
+| Approved change | Result |
+|---|---|
+| By hand, date three days ago or today | in the mail |
+| By hand, date tomorrow or no date | not in the mail |
+| Released | not in the mail |
+| Releases by itself, due today | release job queued, not in the mail |
+| Releases by itself, but failed before | in the mail, not queued |
+| After the release, or after the date is moved | gone from the next mail |
+| Only a change that releases by itself is due | no mail |
+
+`sh scripts/check.sh` at `1be15bc8`: 2224 passed, 1 skipped. The site run was at `2aa50a50`. The next commit adds the link to the schedule, which only a unit test covers. The last commit after the full check only takes back a line in docs/11, which conflicted with #899.
+
+**Limits**
+- No setting turns this mail off.
+- An approved change without an effective date gets no reminder.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

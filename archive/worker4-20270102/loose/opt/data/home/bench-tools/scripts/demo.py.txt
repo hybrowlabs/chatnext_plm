@@ -1,0 +1,5 @@
+import os, sys, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator")
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+frappe.db.commit(); print("loaded", {d: frappe.db.count(d) for d in ("PLM Item Revision","PLM BOM","PLM ECO","PLM Document")})

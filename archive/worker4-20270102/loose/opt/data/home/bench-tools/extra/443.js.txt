@@ -1,0 +1,22 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+ for (const path of ['stuck','schedule','sync']) { for (const w of [1300,390]) { const p=await open('manager',w,path); await show(p,path+w); await p.screenshot({path:`/tmp/c319-${path}-${w}.png`}); } }
+ const sec=async(p,l)=>{console.log('EXTRA',l,p.url().slice(21),'|',(await txt(p)).split('Sign out').pop().slice(0,420)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),JSON.stringify(p.errs.slice(0,4))); p.errs.length=0; await p.screenshot({path:`/tmp/c434-${l}.png`,fullPage:true});};
+ const click=async(p,name)=>{await p.getByRole('button',{name,exact:true}).first().click({timeout:15000}); await p.waitForTimeout(6000);};
+ let q=await open('engineer',1300,'new-change/PN-00001-A'); await sec(q,'notype');
+ const fs2=require('child_process'); fs2.execSync('cd /opt/data/home/bench-tools && . ./env.sh && cd bench16 && env/bin/python ../extra/443t.run.py');
+ q=await open('engineer',390,'new-change/PN-00001-A'); await sec(q,'withtype');
+ await q.getByPlaceholder('Title').fill('gate count'); await q.locator('[role=radio]').first().click({force:true}); await q.getByPlaceholder('Why is this change needed?').fill('gate'); await q.waitForTimeout(800);
+ await click(q,'Submit for approval'); await sec(q,'submitted');
+ q=await open('engineer',1300,'change/NOPE'); await sec(q,'missing');
+ await b.close();
+})();

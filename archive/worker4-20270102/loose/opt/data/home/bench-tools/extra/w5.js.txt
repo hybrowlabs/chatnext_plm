@@ -1,0 +1,22 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+const O='extra/out/w5/';
+(async()=>{ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,path,w)=>{ const p=await (await b.newContext({viewport:{width:w,height:w>500?900:844}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,200))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,150))});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(2000); return p; };
+ const gantt=p=>p.evaluate(()=>{ const s=document.querySelector('.chart .scroll'); if(!s) return 'no chart'; const r=s.getBoundingClientRect(), t=[...s.querySelectorAll('.today')].map(e=>e.getBoundingClientRect()).find(q=>q.height), ns=[...s.querySelectorAll('.name')].filter(e=>e.offsetWidth);
+  return {box:[r.left|0,r.right|0],inner:s.clientWidth,wide:s.scrollWidth,left:s.scrollLeft|0,today:t&&(t.left|0),nameLeft:ns.map(n=>n.getBoundingClientRect().left|0).join(','),nameRight:ns[1]&&(ns[1].getBoundingClientRect().right|0),bg:ns.slice(0,2).map(n=>getComputedStyle(n).backgroundColor),headbg:getComputedStyle(ns[0].parentElement).backgroundColor}; });
+ for(const [k,path] of [['planner','work-orders'],['planner','upcoming'],['manager','schedule'],['engineer','changes']]) for(const w of [1440,820,390]){
+  const p=await open(k,path,w); await p.getByText('Gantt',{exact:true}).filter({visible:true}).first().click(); await p.waitForTimeout(1200);
+  console.log(k,path,w,'open',JSON.stringify(await gantt(p))); await p.screenshot({path:`${O}${path}-${w}-open.png`});
+  if(w==820){ for(const [n,x] of [['end',99999],['start',0]]){ await p.evaluate(x=>document.querySelector('.chart .scroll').scrollLeft=x,x); await p.waitForTimeout(300); console.log('   ',n,JSON.stringify(await gantt(p))); await p.screenshot({path:`${O}${path}-${w}-${n}.png`}); }
+   if(path=='work-orders'){ await p.evaluate(()=>document.querySelector('.chart .scroll').scrollLeft=99999); const l=p.locator('.chart .name a').first(); console.log('    link',await l.count()); if(await l.count()){ await l.click(); await p.waitForTimeout(2000); console.log('    opened',p.url()); } } }
+  if(p.errs.length)console.log('   ERR',p.errs); await p.context().close(); }
+ const foot=p=>p.evaluate(()=>{ const vis=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width&&r.height&&c.visibility!='hidden'}; const m=[...document.querySelectorAll('div')].filter(e=>vis(e)&&/auto/.test(getComputedStyle(e).overflowY)&&e.clientHeight>400)[0]; const bar=[...document.querySelectorAll('div')].filter(e=>getComputedStyle(e).position=='fixed'&&vis(e)&&Math.abs(e.getBoundingClientRect().bottom-innerHeight)<2&&e.clientHeight<100)[0];
+  if(m)m.scrollTop=m.scrollHeight; const bs=[...document.querySelectorAll('button')].filter(vis).filter(e=>!bar||!bar.contains(e)).map(e=>[e.innerText.trim().slice(0,24)||e.ariaLabel,e.getBoundingClientRect().bottom|0]).sort((a,b)=>b[1]-a[1]).slice(0,2);
+  return {main:m&&[m.getBoundingClientRect().top|0,m.getBoundingClientRect().bottom|0],bar:bar?bar.getBoundingClientRect().top|0:null,lowButtons:bs,H:innerHeight,docH:document.documentElement.scrollHeight,docW:document.documentElement.scrollWidth}; });
+ const wh=JSON.parse(fs.readFileSync('extra/w5.pages.json'));
+ for(const [k,path] of wh) for(const w of [390,1440]){ const p=await open(k,path,w); console.log('FOOT',k,path,w,p.url().slice(21),JSON.stringify(await foot(p)),p.errs.length?p.errs:''); await p.screenshot({path:`${O}foot-${k}-${path.replace(/\W/g,'_').slice(0,30)}-${w}.png`}); await p.context().close(); }
+ await b.close(); })();

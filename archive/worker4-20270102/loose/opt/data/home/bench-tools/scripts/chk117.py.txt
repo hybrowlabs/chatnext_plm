@@ -1,0 +1,21 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+rev = frappe.get_all("PLM Item Revision", filters={"state": "Released"}, pluck="name", order_by="name")[0]
+triggers.run_release_batch(items=[rev], boms=[], obsolete=[]); frappe.db.commit()
+item = frappe.db.get_value("PLM Item Revision", rev, "erpnext_item")
+print("synced", rev, "->", item, frappe.db.get_value("Item", item, "plm_item_revision"))
+def attempt(label, **changes):
+    d = frappe.get_doc("Item", item)
+    d.update(changes)
+    try:
+        d.save(); print(label, "SAVED; stored link =", frappe.db.get_value("Item", item, "plm_item_revision"))
+    except Exception as e:
+        print(label, "REFUSED", type(e).__name__, str(e)[:160])
+    frappe.db.rollback()
+attempt("clear link only", plm_item_revision="")
+attempt("clear link and rename", plm_item_revision=None, item_name="Changed by hand")
+attempt("rename only", item_name="Changed by hand")
+attempt("unrelated edit", standard_rate=5)

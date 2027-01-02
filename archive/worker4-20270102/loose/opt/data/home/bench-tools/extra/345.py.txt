@@ -1,0 +1,12 @@
+import json, urllib.request, urllib.parse, http.cookiejar
+exec(open('/opt/data/home/bench-tools/extra/lib.py').read())
+sup=user('supplier')
+r=sup('chatnext_plm.api.supplier.get_shared_parts'); print('EXTRA parts', r[0], json.dumps(r[1], default=str)[:250])
+docs=[x for p in (r[1] or []) for x in p['documents']]
+for d in docs:
+    for who in ('supplier','viewer'):
+        op=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        op.open(BASE+'/api/method/login', urllib.parse.urlencode({'usr':'plm-%s@example.com'%who,'pwd':PWD}).encode())
+        try:
+            x=op.open(BASE+d['file']); print('EXTRA', who, 'GET', x.status, x.read()[:30], x.headers.get('Content-Disposition'))
+        except urllib.error.HTTPError as e: print('EXTRA', who, 'GET', e.code)

@@ -1,0 +1,50 @@
+import sys,json,urllib.request,urllib.parse,http.cookiejar,subprocess
+B="http://127.0.0.1:8016"; pwd=open("/opt/data/home/bench-tools/run/gate.secret").read().strip(); L=sys.argv[1]; P=lambda *a:print(L,*a)
+def fr(code,*a):
+    r=subprocess.run(["bench16/env/bin/python","-W","ignore","-c","import os,frappe,sys,json\nos.chdir('/opt/data/home/bench-tools/bench16/sites');frappe.init(site='gate.local');frappe.connect();frappe.set_user('Administrator')\n"+code+"\nfrappe.db.commit()",*a],capture_output=True,text=True); return (r.stdout+r.stderr[-600:]).strip()
+print(fr("""
+from frappe.utils.password import update_password
+e='plm-manager2@example.com'
+if not frappe.db.exists('User',e):
+    frappe.get_doc(dict(doctype='User',email=e,first_name='Second manager',send_welcome_email=0,roles=[dict(role='PLM Manager')])).insert()
+    update_password(e,open('/opt/data/home/bench-tools/run/gate.secret').read().strip())
+"""))
+class U:
+    def __init__(s,k):
+        s.o=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())); s.k=k
+        assert s.go("POST","/api/method/login",dict(usr="plm-%s@example.com"%k,pwd=pwd))[0]==200,k
+    def go(s,m,p,d=None):
+        r=urllib.request.Request(B+urllib.parse.quote(p),data=json.dumps(d).encode() if d is not None else None,method=m,headers={"Content-Type":"application/json"})
+        try: x=s.o.open(r,timeout=60); return x.status,json.loads(x.read())
+        except urllib.error.HTTPError as e:
+            b=json.loads(e.read() or b"{}"); m=b.get("_server_messages"); return e.code,(json.loads(json.loads(m)[-1])["message"] if m else b.get("exception",""))[:130]
+    def new(s,dt,**d): c,b=s.go("POST","/api/resource/"+dt,d); return b["data"]["name"] if c==200 else (c,b)
+    def put(s,dt,n,**d): c,b=s.go("PUT","/api/resource/%s/%s"%(dt,n),d); return c,({k:b["data"].get(k) for k in("state","owner")} if c==200 else b)
+    def act(s,dt,n,a): 
+        d=s.go("GET","/api/resource/%s/%s"%(dt,n))[1]["data"]; c,b=s.go("POST","/api/method/frappe.model.workflow.apply_workflow",{"doc":json.dumps(d),"action":a}); return c,(b["message"]["state"] if c==200 else b)
+q,m,m2,e=U("quality"),U("manager"),U("manager2"),U("engineer"); R="PLM ECR"; I="PLM Item Revision"
+def ecr(u):
+    n=u.new(R,title="S649 "+L,problem_statement="Synthetic",source_type="Internal"); 
+    if isinstance(n,tuple): P("ECR insert",n); return None
+    P(" ",u.k,"created",n,"submit:",u.act(R,n,"Submit for Review")); return n
+a=ecr(q)
+if a:
+    P("button, own request:",q.act(R,a,"Approve")); P("1 PUT Approved on own request:",q.put(R,a,state="Approved"))
+b=ecr(q); P("2 the same with another owner:",q.put(R,b,state="Approved",owner="plm-engineer@example.com")); P("2b owner alone, then Approved:",q.put(R,b,owner="plm-engineer@example.com"),q.put(R,b,state="Approved"))
+def part(u): 
+    n=u.new(I,title="S649 part "+L,stock_uom="Nos",item_group="Products"); 
+    if isinstance(n,tuple): P("part insert",u.k,n); return None
+    r=u.act(I,n,"Submit for Review"); 
+    if r[0]!=200: P("  submit by",u.k,r,"-> by the engineer:",e.act(I,n,"Submit for Review"))
+    return n
+p=part(m)
+if p: P("button, own part:",m.act(I,p,"Release")); P("3 PUT Released on own part:",m.put(I,p,state="Released"))
+P("4 second manager:"); c1,c2=ecr(q),ecr(q); P("  button:",m2.act(R,c1,"Approve")," PUT:",m2.put(R,c2,state="Approved"))
+p1,p2=part(m),part(m); P("  parts, button:",p1 and m2.act(I,p1,"Release")," PUT:",p2 and m2.put(I,p2,state="Released"))
+d=ecr(q); P("5 author returns own to Draft, button:",q.act(R,d,"Return to Draft"),"PUT, after a new submit:",q.act(R,d,"Submit for Review"),q.put(R,d,state="Draft"))
+P("6 insert already Approved / Released:",q.go("POST","/api/resource/"+R,dict(title="S649 ins",problem_statement="x",source_type="Internal",state="Approved")) [0:2] if 0 else [(u.k,dt,(lambda r:(r[0],r[1]["data"]["state"]) if r[0]==200 else r)(u.go("POST","/api/resource/"+dt,v))) for u,dt,v in((q,R,dict(title="S649 ins",problem_statement="x",source_type="Internal",state="Approved")),(m,I,dict(title="S649 ins",stock_uom="Nos",item_group="Products",state="Released")))])
+t=fr("print(frappe.get_all('PLM ECO Type',pluck='name',limit=1)[0])").splitlines()[-1]
+def eco(u):
+    p=part(m); return u.new("PLM ECO",title="S649 eco "+L,eco_type=t,reason="Synthetic",affected_items=[dict(item_revision_to=p,change_description="Synthetic")])
+x=eco(e); P("7 ECO owner by PUT:",x,e.put("PLM ECO",x,owner="plm-viewer@example.com") if isinstance(x,str) else "")
+P("6b inserted as Released:",[(dt,(lambda r:(r[0],r[1]["data"]["state"]) if r[0]==200 else r)(m.go("POST","/api/resource/"+dt,v))) for dt,v in(("PLM Document",dict(title="S649 doc",state="Released")),("PLM BOM",dict(item_revision=p,state="Released",lines=[dict(component_type="PLM Item Revision",component=p1,qty=1,uom="Nos")])))])

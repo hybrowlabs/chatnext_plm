@@ -1,0 +1,16 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ for (const [k,path] of [['engineer','engineer'],['manager','manager']]) for (const w of [1300,390]) {
+  const p=await (await b.newContext({viewport:{width:w,height:800}})).newPage();
+  p.on('pageerror',e=>console.log('EXTRA pageerror',String(e).slice(0,200)));
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000);
+  console.log('EXTRA',k,w,'scrollWidth',await p.evaluate(()=>document.documentElement.scrollWidth));
+  await p.screenshot({path:`/tmp/c310-${k}-${w}.png`});
+  const c=p.getByText('Collapse',{exact:true});
+  if (w>500 && await c.count()) { await c.first().click(); await p.waitForTimeout(1500); await p.screenshot({path:`/tmp/c310-${k}-collapsed.png`}); console.log('EXTRA collapsed',k); }
+ }
+ await b.close();
+})();

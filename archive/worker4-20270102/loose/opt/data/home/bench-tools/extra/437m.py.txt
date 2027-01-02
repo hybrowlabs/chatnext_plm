@@ -1,0 +1,7 @@
+n = frappe.db.get_value("PLM ECR", {"title": "gate reject me"})
+print("EXTRA comments", frappe.get_all("Comment", filters={"reference_name": n, "comment_type": "Comment"}, pluck="content"))
+for q in frappe.get_all("Email Queue", filters={"reference_name": n}, fields=["name", "message"], order_by="creation"):
+    import email, re
+    m = email.message_from_string(q.message)
+    body = " ".join(part.get_payload(decode=True).decode() for part in m.walk() if part.get_content_type() == "text/html")
+    i = body.find("budget"); print("EXTRA mail", m["Subject"], "|", body[i-60:i+60].replace("\n", " ") if i >= 0 else "(no reason)")

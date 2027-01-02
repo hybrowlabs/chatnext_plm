@@ -1,0 +1,57 @@
+"""usage: post725 / file issue with uploaded screenshots."""
+import json,os,subprocess,sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from post import call
+R="https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/"
+def up(n,f,name):
+    o=subprocess.run(["curl","-sS","--fail-with-body","-K","-","-F","attachment=@"+f,R+"issues/%d/assets?name=%s"%(n,name)],input='header = "Authorization: token %s"\n'%os.environ["GITEA_TOKEN"],capture_output=True,text=True)
+    return "![%s](/attachments/%s)"%(name,json.loads(o.stdout)["uuid"])
+S="/opt/data/home/bench-tools/extra/shots/659/"
+i=call("issues",title="Show all levels: part names disappear on deep BOMs",body="x")["number"]
+a=up(i,S+"d390-end-50_levels.png","deep-390.png");b=up(i,S+"d1440-end-50_levels.png","deep-1440.png")
+body=f"""In **Show all levels**, each level moves the part name 20px further right, without a limit. On a deep BOM the name leaves its column, and the row shows only the level, quantity and unit.
+
+**Steps**
+1. Sign in as a design engineer and open the BOM of a part with 50 levels.
+2. Choose **Show all levels** and scroll down.
+
+**What happens**
+
+| Width | Name cut off from | Name gone from |
+|---|---|---|
+| 390 | level 16 | level 18 |
+| 1440 | level 36 | level 38 |
+
+On a phone, level 14 already has only 48px for the name, which wraps to about five lines.
+
+**Expected:** the name can be read at every level. The Level column already gives the exact number.
+
+Measured on a local v16 site on `ddbdd028` (`main` with #725). `main` at `00efe596` has the same indent, so #725 did not cause this.
+
+{a}
+{b}
+"""
+import urllib.request
+q=urllib.request.Request(R+"issues/%d"%i,data=json.dumps({"body":body}).encode(),method="PATCH",headers={"Authorization":"token "+os.environ["GITEA_TOKEN"],"Content-Type":"application/json"});urllib.request.urlopen(q)
+c=up(725,S+"d390-03-open_51_levels.png","levels-51-390.png");d=up(725,S+"d1440-03-open_51_levels.png","levels-51-1440.png");e=up(725,S+"d1440-01-open_50_levels.png","levels-50-1440.png")
+r=call("issues/725/comments",body=f"""**The 50 and 51 level test passes.** Nothing here blocks the merge.
+
+I used a local v16 site, signed in as a design engineer, at 1440 and 390. The build was `ddbdd028`: your `8f16d11b` plus #726, with the same BOM code.
+
+| BOM | Show all levels | Desk explode |
+|---|---|---|
+| 1 level | No button, as intended | 1 row |
+| 50 levels | All 50 rows listed | 50 rows |
+| 51 levels | "BOM deeper than 50 levels", no **Try again** | Refused, same message |
+| Over 500 rows | Stops at level 2 and says so | Not tested |
+
+- **Close** works in every dialog at both widths.
+- The full release check passes on the same build. So does `check.sh`.
+- I did not test a failure for another reason, which should keep **Try again**.
+
+**Separate fault, already on `main`:** on deep BOMs the part names move out of view, from level 18 on a phone and level 38 on a desktop. I filed #{i} and will fix it after this merges.
+
+{e}
+{d}
+{c}
+""")
+print(i,r["html_url"])

@@ -1,0 +1,14 @@
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read()); exec(open('/opt/data/home/bench-tools/extra/ecolib.py').read())
+p,b,n,e=mk_eco(); step("PLM ECO",e,"plm-engineer@example.com","In Approval")
+from chatnext_plm.api.manager import reassign_approver
+row=frappe.get_all("PLM ECO Approval",filters={"parent":e,"decision":"Pending"},fields=["name","approver_role"])[0]
+users=[u for u in frappe.get_all("Has Role",filters={"role":row.approver_role,"parenttype":"User"},pluck="parent") if u.startswith("plm-")]
+print("EXTRA role",row.approver_role,users)
+def t(label,u):
+    frappe.set_user("plm-manager@example.com")
+    try: reassign_approver(e,row.name,u); print("EXTRA",label,u,"accepted")
+    except Exception as x: print("EXTRA",label,u,"refused",str(x)[:120])
+    frappe.db.rollback(); frappe.set_user("Administrator")
+t("enabled",users[0]); frappe.db.set_value("User",users[0],"enabled",0); frappe.db.commit(); t("disabled",users[0])
+frappe.db.set_value("User",users[0],"enabled",1)
+frappe.db.set_value("PLM ECO Approval",row.name,"approver_role","PLM Engineer"); frappe.db.commit(); row.approver_role="PLM Engineer"; frappe.get_doc("User","plm-doccontrol@example.com").add_roles("PLM Engineer"); frappe.db.commit(); t("no decider role","plm-doccontrol@example.com")

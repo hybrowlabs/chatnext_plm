@@ -1,0 +1,14 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+from frappe.model.workflow import apply_workflow
+n = frappe.get_all("PLM ECO", pluck="name", order_by="name")[0]
+d = frappe.get_doc("PLM ECO", n); d.reason = "synthetic reason"; d.save(); frappe.db.commit()
+frappe.set_user("plm-engineer@example.com")
+apply_workflow(frappe.get_doc("PLM ECO", n), "Submit for Approval"); frappe.db.commit()
+frappe.set_user("Administrator")
+d = frappe.get_doc("PLM ECO", n)
+print("ECO", n, d.state, repr(d.impact_summary)[:200])
+print("versions", [v.data[:300] for v in frappe.get_all("Version", filters={"ref_doctype":"PLM ECO","docname":n}, fields=["data"]) if "impact" in v.data])
+open("/tmp/c185","w").write(n)

@@ -1,0 +1,5 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+for b in frappe.get_all("PLM BOM", filters={"item_revision": ["in", ["PN-00004-A","PN-00004-B"]]}, fields=["name","item_revision","bom_type","state"]):
+    print("EXTRA", b.name, b.item_revision, b.bom_type, b.state, [(l.component, l.qty) for l in frappe.get_doc("PLM BOM", b.name).lines])

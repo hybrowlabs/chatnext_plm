@@ -1,0 +1,31 @@
+# Live dev site review helper. Never prints passwords.
+import json, os, re, sys
+from playwright.sync_api import sync_playwright
+D=json.load(open("/opt/data/review/dev-site.json")); B=D["url"].rstrip("/"); OUT="/opt/data/home/bench-tools/extra/shots/live/"; os.makedirs(OUT,exist_ok=True)
+def pw(u):
+    v=D["users"][u]; return v if isinstance(v,str) else v.get("password")
+class L:
+    def __init__(s,b,role,w=1440,h=900):
+        s.r=role; u=role if role=="Administrator" else "review.%s@example.com"%role
+        s.c=b.new_context(viewport=dict(width=w,height=h)); s.w=w; s.err=[]; s.p=s.c.new_page(); s.p.set_default_timeout(20000)
+        s.p.on("pageerror",lambda e:s.err.append("JS "+str(e)[:200])); s.p.on("response",lambda x:s.err.append("%s %s"%(x.status,x.url[len(B):][:130])) if x.status>=400 and "socket.io" not in x.url else None)
+        r=s.c.request.post(B+"/api/method/login",form=dict(usr=u,pwd=pw(u)))
+        assert r.ok,"login %s failed: %s"%(role,r.status)
+    def go(s,r,t=3500): s.p.goto(B+r,wait_until="domcontentloaded",timeout=60000); s.p.wait_for_timeout(t)
+    def shot(s,n): f=OUT+"%s-%s-%d.png"%(s.r,n,s.w); s.p.screenshot(path=f); return f
+    def text(s): return s.p.evaluate("document.body.innerText")
+    def wide(s): return s.p.evaluate("document.documentElement.scrollWidth-innerWidth")
+    def errs(s): e=s.err[:]; s.err.clear(); return e
+def run(fn):
+    with sync_playwright() as p:
+        b=p.chromium.launch(proxy={"server":os.environ["HTTPS_PROXY"]}); fn(b); b.close()
+def btn(s,n): return s.p.get_by_role("button",name=n,exact=True).locator("visible=true").first
+L.btn=btn
+def see(s,n=600):
+    t=s.text(); i=t.find("Collapse"); print("     >",t[i+8 if i>=0 else 0:][:n].replace("\n"," / "))
+L.see=see
+def step(s,label,fn,wait=3500):
+    try: fn(); ok="ok  "; v=""
+    except Exception as e: ok="FAIL"; v=str(e).split("\n")[0][:160]
+    s.p.wait_for_timeout(wait); s.n=getattr(s,"n",0)+1; s.shot("e2e-%02d-%s"%(s.n,re.sub(r"\W+","_",label)[:28])); print(ok,s.r,"|",label,"|",s.p.url[len(B):],"|",v,s.errs() or "",flush=True); return ok=="ok  "
+L.step=step

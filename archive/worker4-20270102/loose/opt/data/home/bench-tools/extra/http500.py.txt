@@ -1,0 +1,10 @@
+import requests
+B="http://127.0.0.1:8018"; pw=open("/opt/data/home/bench-tools/extra/solo.pw").read().strip()
+s=requests.Session(); r=s.post(B+"/api/method/login",data=dict(usr="Administrator",pwd=pw)); print("login",r.status_code)
+def t(n,m,**d):
+    r=s.post(B+"/api/method/"+m,json=d,headers={"X-Frappe-CSRF-Token":tok}); print(r.status_code,n,"|",(r.json().get("exception") or "")[:120],"|",str(r.json().get("_server_messages"))[:160])
+import re
+tok=(re.search(r'csrf_token\s*=\s*"([^"]+)"',s.get(B+"/app").text) or [0,""])[1]
+A="chatnext_plm.api."
+t("reject without comment",A+"approver.decide",eco="X",decision="Rejected"); t("unknown decision",A+"approver.decide",eco="X",decision="Maybe",comment="x")
+t("unknown disposition",A+"planner.set_disposition",eco="X",row="Y",disposition="Burn"); t("retry something that is not failed",A+"admin.retry_sync",doctype="PLM Item Revision",name="CAT-SCREW-A")

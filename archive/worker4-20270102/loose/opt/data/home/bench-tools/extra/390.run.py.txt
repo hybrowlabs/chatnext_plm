@@ -1,0 +1,30 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+def release(name):
+    for user, s in (("Administrator", "In Review"), ("plm-manager@example.com", "Released")):
+        frappe.set_user(user); d = frappe.get_doc("PLM BOM", name); d.state = s; d.save(); frappe.db.commit()
+    frappe.set_user("Administrator")
+def new_bom(rev, bom_type, lines):
+    d = frappe.get_doc({"doctype": "PLM BOM", "item_revision": rev, "bom_type": bom_type, "quantity": 1,
+        "lines": [dict({"component_type": "PLM Item Revision", "uom": "Nos", "qty": 2}, **l) for l in lines]}); d.insert(); frappe.db.commit(); return d.name
+def state(label, item):
+    print("EXTRA", label, "default=", frappe.db.get_value("Item", item, "default_bom"), [(b.name, b.plm_bom, b.is_default, b.is_active) for b in frappe.get_all("BOM", filters={"item": item, "docstatus": 1}, fields=["name","plm_bom","is_default","is_active"], order_by="name")])
+exec(open('/opt/data/home/bench-tools/extra/seedsync.py').read()); exec(open('/opt/data/home/bench-tools/extra/ecolib.py').read())
+p,b,n,e=mk_eco()
+frappe.get_doc({"doctype":"PLM ECO Type","type_name":"Gate staged","requires_impact_analysis":1,"approver_roles":[{"role":"PLM Approver","stage":1},{"role":"PLM Quality Manager","stage":2}]}).insert(); frappe.db.commit()
+d=frappe.get_doc("PLM ECO",e); d.eco_type="Gate staged"; d.change_class="Major"; d.effectivity_mode="Serial"; d.serial_from="SN-1"; d.save(); frappe.db.commit()
+try: d.effective_from="2027-01-01"; d.save()
+except Exception as x: print("EXTRA wrong range refused", str(x)[:80])
+frappe.db.rollback()
+step("PLM ECO",e,"plm-engineer@example.com","In Approval")
+rows=lambda: [(r.approver_role,r.stage,r.decision) for r in frappe.get_all("PLM ECO Approval",filters={"parent":e},fields=["approver_role","stage","decision"],order_by="idx")]
+print("EXTRA submitted", rows(), "impact_json", len(frappe.db.get_value("PLM ECO",e,"impact_json") or ""))
+from frappe.model.workflow import apply_workflow
+def act(u,a="Approve"):
+    frappe.set_user(u)
+    try: apply_workflow(frappe.get_doc("PLM ECO",e),a); frappe.db.commit(); print("EXTRA",u,a,"ok")
+    except Exception as x: frappe.db.rollback(); print("EXTRA",u,a,"refused",str(x)[:100])
+    frappe.set_user("Administrator"); print("EXTRA now", frappe.db.get_value("PLM ECO",e,"state"), rows())
+act("plm-quality@example.com"); act("plm-approver@example.com"); act("plm-quality@example.com")

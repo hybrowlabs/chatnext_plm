@@ -1,0 +1,8 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+n=frappe.get_all("PLM ECO",pluck="name",order_by="name")
+frappe.db.set_value("PLM ECO",n[0],{"state":"Draft","requested_by":"plm-engineer@example.com"})
+frappe.db.set_value("PLM ECO",n[1],{"state":"Approved","requested_by":"plm-engineer@example.com"})
+frappe.db.set_value("PLM ECO",n[2],{"state":"Released","requested_by":"plm-engineer@example.com"})
+frappe.db.commit()

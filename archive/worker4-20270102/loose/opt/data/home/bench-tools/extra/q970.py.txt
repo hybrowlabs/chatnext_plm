@@ -1,0 +1,35 @@
+import sys,frappe
+from frappe.utils import nowdate, add_days
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); T=sys.argv[2]
+from chatnext_plm import bench_check; from chatnext_plm.integration import triggers
+from erpnext.buying.doctype.purchase_order.purchase_order import make_subcontracting_order
+from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
+from erpnext.subcontracting.doctype.subcontracting_order.subcontracting_order import make_subcontracting_receipt
+G="Gate Company"
+def once(dt,name,/,**k): return name if frappe.db.exists(dt,name) else frappe.get_doc({"doctype":dt,**k}).insert().name
+if T=="main": bench_check.setup_site()
+frappe.db.set_single_value("Manufacturing Settings","enable_operations_and_job_cards",1)
+once("Workstation","Bench 1",workstation_name="Bench 1",hour_rate=60); once("Operation","Weld",name="Weld",workstation="Bench 1")
+sup=once("Supplier","Sup",supplier_name="Sup",supplier_group=frappe.db.get_value("Supplier Group",{"is_group":0}))
+svc=once("Item","SVC",item_code="SVC",item_group="Products",stock_uom="Nos",is_stock_item=0)
+ab=frappe.db.get_value("Company",G,"abbr"); whs=once("Warehouse","SupWh - "+ab,warehouse_name="SupWh",company=G)
+wh=frappe.db.get_value("Warehouse",{"company":G,"is_group":0,"warehouse_name":"Stores"})
+def run(tag,order):
+    raw=bench_check._release_part(bench_check._part(f"Raw {T} {tag}")); top=bench_check._release_part(bench_check._part(f"Top {T} {tag}"))
+    b=frappe.get_doc({"doctype":"PLM BOM","item_revision":top.name,"quantity":1,"lines":[{"component_type":"PLM Item Revision","component":raw.name,"qty":1,"uom":"Nos"}]}).insert()
+    for s in ("In Review","Released"): b.state=s; b.save()
+    frappe.db.commit(); triggers.run_release_batch(items=[raw.name,top.name],boms=[b.name]); frappe.db.commit(); b.reload(); top.reload(); raw.reload()
+    F=top.erpnext_item; old=b.erpnext_bom; frappe.db.set_value("Item",F,"is_sub_contracted_item",1); s=None
+    if order:
+        p=frappe.get_doc({"doctype":"Purchase Order","supplier":sup,"company":G,"is_subcontracted":1,"supplier_warehouse":whs,"schedule_date":add_days(nowdate(),5),"items":[{"item_code":svc,"qty":5,"rate":5,"fg_item":F,"fg_item_qty":5,"warehouse":wh,"schedule_date":add_days(nowdate(),5)}]}).insert(); p.submit()
+        s=make_subcontracting_order(p.name); s.supplier_warehouse=whs; s.insert(); s.submit(); assert s.items[0].bom==old,(s.items[0].bom,old)
+        make_stock_entry(item_code=raw.erpnext_item,qty=20,to_warehouse=whs,rate=1,company=G); frappe.db.commit()
+    v=frappe.copy_doc(frappe.get_doc("BOM",old)); v.is_default=v.is_active=1; v.with_operations=1; v.transfer_material_against="Work Order"
+    v.append("operations",{"operation":"Weld","workstation":"Bench 1","time_in_mins":30,"hour_rate":60}); v.insert(); v.submit(); frappe.db.commit()
+    triggers.run_release_batch(boms=[b.name]); frappe.db.commit(); b.reload()
+    print(T,tag,"old active",frappe.db.get_value("BOM",old,"is_active"),"default",frappe.db.get_value("BOM",old,"is_default"),"| PLM points to new",b.erpnext_bom==v.name,b.sync_status)
+    if s:
+        try: r=make_subcontracting_receipt(s.name); r.insert(); r.submit(); print("   receipt submitted",r.docstatus)
+        except Exception as e: frappe.db.rollback(); print("   receipt REFUSED",type(e).__name__,str(e)[:160])
+run("with order",1); run("without order",0)
+print("errors",frappe.get_all("Error Log",pluck="method"))

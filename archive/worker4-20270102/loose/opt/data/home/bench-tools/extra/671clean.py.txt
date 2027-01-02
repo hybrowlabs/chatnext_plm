@@ -1,0 +1,4 @@
+import frappe
+frappe.init("gate.local"); frappe.connect()
+n=frappe.get_all("PLM Document",{"title":["like","L671 %"]},pluck="name"); print(len(n))
+frappe.db.delete("PLM Document Version",{"parent":["in",n]}); frappe.db.delete("PLM Document",{"name":["in",n]}); frappe.db.commit()

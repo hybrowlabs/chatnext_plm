@@ -1,0 +1,10 @@
+import sys; sys.path.insert(0,'.')
+from walklib import *
+def m(b):
+    for w,h in ((1440,900),(1280,800),(390,844)):
+        s=W(b,"engineer",w,h); s.go("/plm/parts"); s.p.wait_for_timeout(1500)
+        r=s.c.request.get(B+"/api/resource/PLM Item Revision?filters=[[\"revision\",\"=\",\"B\"]]&limit_page_length=1").json()["data"][0]["name"]
+        s.go("/plm/part/"+r); s.p.screenshot(path="shots/736-%d.png"%w,full_page=False)
+        print(w,r,s.p.evaluate("""()=>{const h=[...document.querySelectorAll('*')].filter(e=>e.children.length==0&&e.textContent.trim()=='History').pop();let c=h;while(c&&!c.innerText.includes('Revision'))c=c.parentElement;
+          return [...c.querySelectorAll('*')].map(e=>e.getBoundingClientRect()).filter(r=>r.width>150).map(r=>Math.round(r.left)+'-'+Math.round(r.right)).filter((v,i,a)=>a.indexOf(v)==i)}"""),s.err)
+run(m)

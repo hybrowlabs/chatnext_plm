@@ -1,0 +1,10 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+# add one component to the target BOM of ECO 3 so the diff is visible, and name both BOMs on the ECO line
+d=frappe.get_doc("PLM BOM","BOM-PN-0006-C"); print([(f.fieldname,f.fieldtype) for f in d.meta.fields if f.fieldtype=="Table"]); 
+t=d.meta.get_table_fields()[0].fieldname
+d.get(t)[0].qty=d.get(t)[0].qty+3; d.save(); 
+r=frappe.db.get_value("PLM ECO Item",{"parent":"ECO-2026-00002"},"name"); frappe.db.set_value("PLM ECO Item",r,{"bom_from":"BOM-PN-0006-B","bom_to":"BOM-PN-0006-C"})
+frappe.db.set_value("PLM ECO","ECO-2026-00002","eco_type","Design Change"); frappe.db.commit()
+print(frappe.db.get_value("PLM ECO Item",r,["bom_from","bom_to"]))

@@ -1,0 +1,4 @@
+revs = frappe.get_all("PLM Item Revision", filters={"sync_status":"Failed"}, pluck="name")
+boms = frappe.get_all("PLM BOM", pluck="name", order_by="name")
+frappe.db.set_value("PLM BOM", boms[0], {"sync_status":"Failed","sync_error":"synthetic <b>bom</b> failure"})
+frappe.db.commit(); print("REV", revs[0]); print("BOM", boms[0])

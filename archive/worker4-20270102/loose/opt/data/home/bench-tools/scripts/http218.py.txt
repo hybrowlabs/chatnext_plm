@@ -1,0 +1,10 @@
+import urllib.request, urllib.parse, http.cookiejar
+pw=open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+url=open("/tmp/u218").read().strip()
+for user in ("plm-planner@example.com","plm-viewer@example.com","plm-supplier@example.com"):
+    o=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    h={"Host":"gate.local"}
+    o.open(urllib.request.Request("http://127.0.0.1:8016/api/method/login",urllib.parse.urlencode({"usr":user,"pwd":pw}).encode(),h))
+    try:
+        r=o.open(urllib.request.Request("http://127.0.0.1:8016"+url,headers=h)); print(user,r.status,r.read()[:40])
+    except Exception as e: print(user,e)

@@ -1,0 +1,33 @@
+import sys
+import frappe
+from frappe.model.workflow import apply_workflow, get_transitions
+frappe.init(site=sys.argv[1]); frappe.connect()
+from chatnext_plm.api import first_change as fc, samples
+bad = 0
+def ok(n, c, x=""):
+    global bad; bad += not c; print("OK  " if c else "BAD ", n, x)
+def user(mail, *roles):
+    return frappe.get_doc({"doctype": "User", "email": mail, "first_name": mail.split("@")[0], "send_welcome_email": 0,
+                           "roles": [{"role": r} for r in roles]}).insert().name
+samples.load_sample_data(); frappe.set_user("Administrator")
+eng, man = user("eng811@example.com", "PLM Engineer"), user("man811@example.com", "PLM Manager")
+def step(g, n): return g["steps"][n]
+frappe.set_user(eng); g = fc.get_guide(); print("only sample type:", step(g, 3)["role"], "|", step(g, 3)["people"], "|", step(g, 3)["missing"])
+frappe.set_user("Administrator")
+frappe.get_doc({"doctype": "PLM ECO Type", "type_name": "Design Change", "approver_roles": [{"role": "PLM Manager"}]}).insert()
+frappe.set_user(eng); g = fc.get_guide()
+ok("names the role of the own type", step(g, 3)["role"] == "PLM Manager" and "man811" in step(g, 3)["people"], (step(g, 3)["role"], step(g, 3)["people"]))
+frappe.set_user("Administrator")
+src = frappe.get_all("PLM Item Revision", filters={"part_number": "SAMPLE-0002"}, pluck="name")[0]
+frappe.set_user(eng)
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+r = new_revision(src); rev = r if isinstance(r, str) else r.get("name")
+print("made", rev)
+g = fc.get_guide(); ok("raise is next", g["now"]["key"] == 1 and "/new-change/" in g["now"]["page"], g["now"]["page"])
+d = frappe.get_doc("PLM Item Revision", rev); print([t["action"] for t in get_transitions(d)])
+apply_workflow(d, "Submit for Review")
+g = fc.get_guide(); n = g["now"]; ok("engineer: waits for the manager", not n["mine"] and n["role"] == "PLM Manager", (n["role"], n["people"], n["note"]))
+frappe.set_user(man); g = fc.get_guide(); n = g["now"]; ok("manager: own turn, part page", n["mine"] and n["page"].startswith("/plm/part/"), (n["open"], n["page"]))
+apply_workflow(frappe.get_doc("PLM Item Revision", rev), "Return to Draft")
+frappe.set_user(eng); g = fc.get_guide(); n = g["now"]; ok("engineer can raise again", n["mine"] and "/new-change/" in n["page"], n["page"])
+frappe.db.rollback(); print("BAD count", bad)

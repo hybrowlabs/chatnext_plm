@@ -1,0 +1,14 @@
+from live import *
+def main(b):
+    s=L(b,"manager")
+    seen=[]
+    def cap(x):
+        if x.status in (403,) : seen.append((x.url[len(B):][:60],{k:v for k,v in x.headers.items() if k not in("set-cookie",)}, re.sub(r"\s+"," ",re.sub(r"(?s)<style.*?</style>|<[^>]+>"," ",x.text()))[:300]))
+        elif "reportview.get" in x.url and x.status==200: seen.append(("ok",x.url[len(B):][:60],(x.request.post_data or "")[:60]))
+    s.p.on("response",cap)
+    for d in ("plm-item-revision","plm-eco","plm-document","item","bom"):
+        s.go("/desk/"+d,5000); print("==",d); [print("  ",x) for x in seen if "socket" not in str(x[0])][:0]; seen_=[x for x in seen if "socket" not in str(x[0])]; print(*seen_[:3],sep="\n  "); 
+        so=[x for x in seen if "socket" in str(x[0])]
+        if d=="bom" and so: print("SOCKET",so[0])
+        seen.clear()
+run(main)

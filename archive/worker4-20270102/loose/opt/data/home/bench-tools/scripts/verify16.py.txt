@@ -1,0 +1,22 @@
+import json, os, glob, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="v16.local"); frappe.connect(); frappe.set_user("Administrator")
+app = "/opt/data/home/bench-tools/bench16/apps/chatnext_plm/chatnext_plm"
+# every JSON record shipped by the app must exist in the database
+missing = []
+for f in glob.glob(app + "/**/*.json", recursive=True):
+    d = json.load(open(f))
+    for r in d if isinstance(d, list) else [d]:
+        dt, name = r.get("doctype"), r.get("name") or r.get("role_name")
+        if not dt: continue
+        if not frappe.db.exists("DocType", dt): missing.append((dt, name, "doctype not installed", f[len(app):])); continue
+        if name and not frappe.db.exists(dt, name): missing.append((dt, name, "record missing", f[len(app):]))
+for m in missing: print("MISSING", m)
+print("missing", len(missing))
+for r in frappe.get_all("Report", filters={"module": "Chatnext PLM"}, pluck="name"):
+    f = {"plm_where_used": None}
+    filters = {"component": "X"} if "Where" in r else {"bom_a": "X", "bom_b": "Y"} if "Compare" in r else {}
+    try:
+        frappe.get_doc("Report", r).execute_script_report(filters); print("report ok", r)
+    except Exception as e:
+        print("report ERR", r, type(e).__name__, str(e)[:200])

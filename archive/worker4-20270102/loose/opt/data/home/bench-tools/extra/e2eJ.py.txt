@@ -1,0 +1,15 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+stuck="PN-00091-B"
+def main(b):
+    m=W(b,"manager"); m.go("/desk/plm-item-revision/"+stuck); m.p.wait_for_timeout(3500)
+    def val(f): return m.p.evaluate("cur_frm.doc.%s"%f)
+    m.step("fill group",lambda:(m.p.locator("[data-fieldname=item_group] input").first.fill("Products"),m.p.wait_for_timeout(1500),m.p.keyboard.press("Tab")),1500)
+    m.step("Save",lambda:m.btn("Save").click(),4000); print("   dirty",m.p.evaluate("cur_frm.is_dirty()"),val("item_group"))
+    m.step("Retry Sync",lambda:m.btn("Retry Sync",False).click(),4000)
+    m.p.reload(); m.p.wait_for_timeout(4000); m.p.evaluate("cur_frm.set_value('lifecycle_phase', (cur_frm.fields_dict.lifecycle_phase.df.options||'').split('\\n').filter(x=>x&&x!==cur_frm.doc.lifecycle_phase)[0])"); m.p.wait_for_timeout(800)
+    m.step("Save phase",lambda:m.btn("Save").click(),4000); print("   dirty",m.p.evaluate("cur_frm.is_dirty()"),val("lifecycle_phase"))
+    e=W(b,"engineer"); e.go("/plm/document/PLMDOC-00491"); print("doc",e.text()[150:330].replace("\n"," / "))
+    e.go("/desk/plm-document/PLMDOC-00491"); e.p.wait_for_timeout(3500); e.p.evaluate("cur_frm.set_value('title','E2E v1 drawing, renamed')"); e.p.wait_for_timeout(500)
+    print("   out",e.p.evaluate("cur_frm.doc.checked_out_on")); e.step("Save checked-out doc",lambda:e.btn("Save").click(),4000); print("   dirty",e.p.evaluate("cur_frm.is_dirty()"))
+run(main)

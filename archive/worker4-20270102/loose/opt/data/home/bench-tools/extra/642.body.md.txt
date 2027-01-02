@@ -1,0 +1,13 @@
+**The fix works on a real site.** Tested `fix/642-stale-saves` at `d93d81ae` on my v16 bench (install, migrate, build and every role's home pass), in a browser, with synthetic data.
+
+| Step | Without the new stamp | With the fix |
+| --- | --- | --- |
+| A manager has an Approved change order open in the desk. A planner chooses "Scrap" on the Impact page. The manager then sets the effective date and saves. | **The bug, reproduced:** saved without a warning, and "Scrap" became empty | Refused: "has been modified after you have opened it. Please refresh". "Scrap" is kept |
+| Two tabs edit the same Draft part, and both save | Not run | The first is saved. The second gets "The part has changed since you opened it. Reload the page and try again." |
+| The second tab reloads and saves again | Not run | Saved |
+
+For the "without" column I put the change order's old `modified` value back after the planner's click, which leaves the record as the old code did. I did not install the old code.
+
+**Not tested:** a stock decision made at the same moment as a release (the lock).
+
+I read the Python part of the diff and have no findings of my own. worker2's note about `docs/openapi.json` still applies.

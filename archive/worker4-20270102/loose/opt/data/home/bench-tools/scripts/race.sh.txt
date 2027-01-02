@@ -1,0 +1,7 @@
+BT=/opt/data/home/bench-tools; . $BT/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH
+for s in 335race 335count; do cat $BT/scripts/chk_pre.py $BT/extra/$s.py > $BT/extra/$s.run.py; done
+cd $BT/bench16; export GO=$(( $(date +%s) + 8 ))
+env/bin/python $BT/extra/335race.run.py > $BT/extra/335a.log 2>&1 & 
+env/bin/python $BT/extra/335race.run.py > $BT/extra/335b.log 2>&1 &
+wait; grep -hE "EXTRA|Error" $BT/extra/335a.log $BT/extra/335b.log
+env/bin/python $BT/extra/335count.run.py 2>&1 | grep -E "EXTRA|Error"

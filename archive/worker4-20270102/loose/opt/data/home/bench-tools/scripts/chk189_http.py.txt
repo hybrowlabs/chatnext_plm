@@ -1,0 +1,16 @@
+import json, urllib.parse, requests
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+d = json.load(open("/tmp/c189.json")); B = "http://127.0.0.1:8016"
+for who in ("supplier", "viewer"):
+    s = requests.Session(); s.post(B + "/api/method/login", data={"usr": f"plm-{who}@example.com", "pwd": pw})
+    def show(label, path):
+        r = s.get(B + path); print(who, label, r.status_code, r.text[:60].replace("\n", " ") if r.status_code < 400 else "")
+    parts = s.get(B + "/api/method/chatnext_plm.api.supplier.get_shared_parts")
+    print(who, "parts", parts.status_code, [x["documents"] for x in parts.json().get("message") or []])
+    show("download", "/api/method/chatnext_plm.api.supplier.download?document=" + d["doc"])
+    show("download-unshared", "/api/method/chatnext_plm.api.supplier.download?document=" + d["locked"])
+    show("resource", "/api/resource/PLM%20Document/" + d["doc"])
+    show("list", "/api/resource/PLM%20Document")
+    show("direct-file", urllib.parse.quote(d["file"]))
+    show("direct-old", urllib.parse.quote(d["old"]))
+    show("file-list", '/api/resource/File?filters=[["attached_to_doctype","=","PLM Document"]]&fields=["file_url"]')

@@ -1,0 +1,28 @@
+---
+name: studio-dev-site
+description: Use with studio-app-building for any chatnext-plm Studio UI work. How to reach the shared Studio dev site, preview and screenshot pages, and ship the change.
+---
+# Studio dev site for the Agensh workers
+
+Frappe 16 has Studio built in. Do NOT `bench get-app studio`: the separate app breaks the install.
+
+## Connect (every new shell)
+    . ~/.studio-dev.env          # site, API key, local forwarder; never print the file
+    export PATH=$HOME/.local/bin:$PATH
+    frappectl guide
+Site: http://127.0.0.1:18000 (Frappe, ERPNext, chatnext_plm main). Disposable, shared by all workers.
+
+## Preview and screenshot
+    export PLAYWRIGHT_BROWSERS_PATH=/opt/data/review/browsers
+    /opt/data/review/venv/bin/python ~/.studio-shot.py /dev/<app_route>/<page_route> out.png [width height]
+`/dev/...` shows drafts, `/plm/...` shows the built app. Open the PNG and look at it. Also check 390x844 (phone).
+socket.io "connection refused" errors are expected.
+
+## Rules
+- Experiment in your own app, named `try-<worker>`. Do not edit `plm` in place: its pages are generated from
+  `chatnext_plm/logic/studio_pages.py` by `scripts/build_studio.py`, and hand edits are overwritten.
+  Ship through the generator and a PR.
+- Create the Studio App first and confirm it exists, then its pages.
+- Use built-in components (Sidebar, ListView, Dialog...), not hand-built divs. Name them in the PR.
+- A saved page is not a finished page: attach desktop and phone screenshots next to the mock-up.
+- The site runs main, not your branch, and is shared: say so in the PR if a screenshot comes from a `try-` page.

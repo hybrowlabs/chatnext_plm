@@ -1,0 +1,7 @@
+import frappe,time
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+exec(open("/opt/data/home/bench-tools/extra/695seed.py").read())
+from chatnext_plm.api.engineer import get_bom_levels
+for r in(top,"BULK-00872-A","BULK-01176-A"):
+    frappe.set_user(eng); s=time.time(); x=get_bom_levels(r); print(r,len(x),"%.1fs"%(time.time()-s)); 
+    if len(x)<9: [print({k:i.get(k) for k in("level","component","qty","is_phantom")}) for i in x]

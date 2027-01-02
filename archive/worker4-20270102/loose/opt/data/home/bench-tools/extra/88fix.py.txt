@@ -1,0 +1,10 @@
+import frappe, os
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init("gate.local"); frappe.connect()
+frappe.db.set_value("PLM Item Revision","PN-00080-B","item_group","Products"); frappe.db.commit()
+from chatnext_plm.integration import triggers
+triggers.run_release_batch(items=["PN-00080-B"],boms=[],obsolete=[]); frappe.db.commit()
+triggers.run_release_batch(items=[],boms=["BOM-PN-00088-A-MBOM"],obsolete=[]); frappe.db.commit()
+v=frappe.db.get_value("PLM BOM","BOM-PN-00088-A-MBOM",["sync_status","erpnext_bom"]); print(v)
+if v[1]:
+    b=frappe.get_doc("BOM",v[1]); print(b.item,b.docstatus,b.is_active,[(i.item_code,i.qty) for i in b.items])

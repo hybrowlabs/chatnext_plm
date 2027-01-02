@@ -1,0 +1,2 @@
+for dt,n in (("PLM Item Revision","PN-0002-A"),("PLM BOM","BOM-PN-0001-B")):
+    print(n, frappe.db.get_value(dt,n,["sync_status","sync_error","sync_attempts"]))

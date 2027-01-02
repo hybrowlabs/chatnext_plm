@@ -1,0 +1,4 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.db.set_value("PLM BOM","BOM-PN-0001-C","state","Draft"); frappe.db.commit()

@@ -1,0 +1,16 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+stuck="PN-00091-B"
+def main(b):
+    e=W(b,"engineer"); p=e.p
+    e.go("/plm/new-part"); e.shot("newpart"); p.get_by_label("Title").first.fill("No group part"); e.btn("Create part").click(); p.wait_for_timeout(4000); part=p.url.split("/")[-1]; print("PART",part)
+    e.step("Submit without group",lambda:e.btn("Submit for Review").click(),2500); e.see(600); print("   toast?", "Item Group" in e.text())
+    e.go("/plm/edit-part/"+part); e.step("choose group",lambda:(p.get_by_label("Item group").first.click(),p.wait_for_timeout(700),p.get_by_role("option",name="Products").first.click()),1000)
+    e.step("Save",lambda:e.btn("Save",False).click(),3000)
+    e.go("/plm/part/"+part); e.step("Submit with group",lambda:e.btn("Submit for Review").click(),3000); e.see(200)
+    m=W(b,"manager"); m.go("/desk/plm-item-revision/"+stuck); m.p.wait_for_timeout(3500)
+    m.step("fill group",lambda:(m.p.locator("[data-fieldname=item_group] input").first.fill("Products"),m.p.wait_for_timeout(1500),m.p.keyboard.press("Tab")),1500)
+    m.step("Save",lambda:m.btn("Save").click(),4000)
+    m.step("Retry Sync",lambda:m.btn("Retry Sync",False).click(),4000); m.see(200)
+    m.go("/plm/part/"+stuck); m.see(200)
+run(main)

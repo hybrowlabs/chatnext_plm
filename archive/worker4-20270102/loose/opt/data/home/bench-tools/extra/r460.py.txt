@@ -1,0 +1,71 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from upl import up; from post import call
+L="/opt/data/home/bench-tools/extra/shots/live/"; W="/opt/data/home/bench-tools/extra/shots/walk/"
+u=lambda p,n: up(460,p,n)
+q,a,d=(u(L+x+"-home-1440.png",x+"-1440.png") for x in ("quality","approver","admin"))
+a2,d2,q2=(u(L+x,x) for x in ("approver-home-390.png","admin-pg-sync-390.png","quality-home-390.png"))
+s=u(W+"supplier-390.png","supplier-part-390-local.png")
+body=f"""## Live review at 310: incomplete
+
+This is the single report for the first review. **It is not finished: the dev site's hosting has blocked our network since about 08:59 UTC on 25 December.** Most role tasks on the live site are therefore untested. I ran the end-to-end flow on my local site instead.
+
+Deployed version: v0.4.0 (`63e8238a`).
+
+### Dev site
+
+| Role | Result | Not tested |
+|---|---|---|
+| Document controller | Pass: re-shared a revision, released a document | Release lock |
+| Viewer | Pass: pages open, no editing actions | BOMs menu entry (desk) |
+| Supplier | Pass: shared parts open, the other roles' pages show no data | Download, Confirm |
+| Planner, manager | Most desktop pages open without errors | All tasks, most phone pages |
+| Engineer | Home opens | All tasks, every other page |
+| Approver, quality manager, administrator | Pages open at 1440 and 390, nothing overflows | All tasks |
+| End-to-end flow | Not run | All of it |
+| Comparison with the standard ERPNext screens and the mock-ups | Not done | All of it |
+
+Details: [document controller, viewer, supplier](https://git.hybrowlabs.com/chatnext-plm/main/issues/460#issuecomment-7173) and [planner, manager, engineer](https://git.hybrowlabs.com/chatnext-plm/main/issues/460#issuecomment-7197).
+
+### End-to-end flow, on a local site
+
+This ran by clicking, as each role's test user, on Frappe 16 with ERPNext. The code was `main` plus the fixes for #736 and #747. The first run failed at the ERPNext sync (#747). The steps from there on were run with the fix.
+
+| Step | Result |
+|---|---|
+| Create a part, edit its BOM, add and check in a document | Pass |
+| Release the document and the part | Pass |
+| New revision, change order, approval, release | Pass: A became Obsolete, B Released |
+| Release the BOM | Pass: refused until its component is Released, and says which one |
+| ERPNext Item and BOM | **Failed**, passes with #751 |
+| Share with the supplier | Pass |
+| Supplier views, downloads and confirms | Pass: the download is the exact PDF. Revision A and the viewer's request are refused |
+
+### Findings
+
+| Issue | Finding | Fix |
+|---|---|---|
+| #747 | A part without an item group never reaches ERPNext. **Blocks 1.0.0** | #751, in review |
+| #736 | History rows stick out past the header | Merged |
+| #739, #740 | No warning when a share has no file; suppliers shown by email | #750, after 1.0.0 |
+| #741 | An unlinked document opens in the desk | #746, after 1.0.0 |
+| #742 | Planner sees 0 orders without Work Order access | #745, after 1.0.0 |
+| #748 | A manager's own part has no Release button and no reason | After 1.0.0 |
+
+### What is needed
+An admin has to get the block on the dev site lifted. We then finish the table above, one reviewer at a time, to avoid another block.
+
+### Pictures
+
+Dev site, 0.4.0:
+
+| Quality manager | Approver | Administrator |
+|---|---|---|
+| {q} | {a} | {d} |
+| {q2} | {a2} | {d2} |
+
+Local site, the supplier's shared part after confirming:
+
+{s}
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)"""
+print(call("issues/460/comments",body=body)["id"])

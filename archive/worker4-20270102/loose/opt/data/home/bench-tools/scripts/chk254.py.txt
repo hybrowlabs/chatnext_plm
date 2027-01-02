@@ -1,0 +1,3 @@
+from chatnext_plm.integration import triggers
+triggers.queue_release_sync(items=frappe.get_all("PLM Item Revision", filters={"state": "Released"}, pluck="name"),
+    boms=frappe.get_all("PLM BOM", filters={"state": "Released"}, pluck="name")); frappe.db.commit()

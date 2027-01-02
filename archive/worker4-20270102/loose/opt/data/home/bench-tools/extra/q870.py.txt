@@ -1,0 +1,35 @@
+import sys,frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); g=frappe.get_all; R="PLM Item Revision"
+from chatnext_plm import bench_check; from chatnext_plm.demo import synthetic
+from chatnext_plm.api import engineer, approver
+from chatnext_plm.chatnext_plm.report.plm_bom_compare import plm_bom_compare as rep
+if len(sys.argv)<3:
+    bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit()
+pairs=[(r.name,r.previous_revision) for r in g(R,filters={"previous_revision":["is","set"]},fields=["name","previous_revision"],order_by="name")]
+def bom(n):
+    f=g("PLM BOM",filters={"item_revision":n,"bom_type":"Manufacturing"},pluck="name"); return f[0] if f else None
+new,old=[(a,b) for a,b in pairs if bom(a) and bom(b)][0]
+x=g(R,filters={"state":"Released","name":["not in",[new,old]]},pluck="name",order_by="name")[0]
+print("parts",old,new,"component",x,"title",frappe.db.get_value(R,x,"title"))
+if not frappe.db.exists("Item",x):
+    frappe.get_doc({"doctype":"Item","item_code":x,"item_name":"Washer","item_group":"Products","stock_uom":"Nos"}).insert(set_name=x)
+def put(b,rows):
+    d=frappe.get_doc("PLM BOM",b); d.set("lines",[])
+    for k,q in rows: d.append("lines",{"component_type":k,"component":x,"qty":q,"uom":"Nos"})
+    for i,l in enumerate(d.lines): l.idx=i+1; l.name=None
+    frappe.db.delete("PLM BOM Line",{"parent":b,"parenttype":"PLM BOM"})
+    for l in d.lines: l.parent=b; l.db_insert()
+    frappe.db.set_value("PLM BOM",b,"quantity",1); frappe.db.commit()
+def show(label):
+    print("##",label)
+    c=engineer.get_compare(new); print(" compare",[(r["component"],r["title"],r["before"],r["after"],r["status"],r["names"]) for r in c["rows"]],c["missing"])
+    b=engineer.get_bom(new); print(" bom    ",[(l["component_type"],l["title"],l["compared"]) for l in b["lines"]],b["changes"],"removed",b["removed"])
+    print(" levels ",[(r["component"],r["title"],r["qty"]) for r in engineer.get_bom_levels(new)["rows"]][:6])
+    print(" report ",[tuple(r.values()) for r in rep.compare(bom(old),bom(new))])
+    print(" review ",[(r["component"],r["title"],r["before"],r["after"],r["status"]) for r in approver._bom_rows([{"bom_from":bom(old),"bom_to":bom(new)}])])
+I,P="Item",R
+for label,a,b in (("swap",[(I,2),(P,3)],[(I,3),(P,2)]),("item removed",[(I,2),(P,3)],[(P,3)]),("revision removed",[(I,2),(P,3)],[(I,2)]),
+                  ("item replaced by the revision",[(I,2)],[(P,2)]),("same",[(I,2),(P,3)],[(I,2),(P,3)]),("repeated item",[(I,1),(I,1),(P,3)],[(I,2),(P,3)])):
+    put(bom(old),a); put(bom(new),b)
+    try: show(label)
+    except Exception as e: frappe.db.rollback(); print("FAIL",label,type(e).__name__,str(e)[:300])

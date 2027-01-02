@@ -1,0 +1,17 @@
+import subprocess,sys
+from playwright.sync_api import sync_playwright
+src=open("/opt/data/home/bench-tools/extra/ui793.py").read()
+head=src.split("    try:\n")[0]
+body='''    try:
+        guide("3-raise"); click("Raise the change"); g.wait_for_timeout(3500)
+        g.locator("input[type=text]:visible").first.fill("First change of the sample gasket")
+        g.get_by_text("Select option").first.click(); g.wait_for_timeout(800); g.screenshot(path=S+"types.png")
+        print([o.inner_text() for o in g.get_by_role("option").all()])
+        g.get_by_role("option").first.click(); g.locator("textarea").first.fill("Practice"); click("Save as draft"); g.wait_for_timeout(3500); print(g.url)
+        guide("4-submit"); click("Open the change"); g.wait_for_timeout(3500); print(g.url); shot("change"); click("Submit for approval"); g.wait_for_timeout(3500); g.screenshot(path=S+"submitted.png")
+        guide("5-approve"); click("Review the change"); g.wait_for_timeout(3500); print(g.url); shot("review")
+    except Exception as e:
+        print("STOP",str(e)[:400],g.url); g.screenshot(path=S+"stop.png")
+    b.close()
+'''
+exec(compile(head+body,"x","exec"))

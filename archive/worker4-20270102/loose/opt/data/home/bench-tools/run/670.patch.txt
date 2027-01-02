@@ -1,0 +1,73 @@
+diff --git a/chatnext_plm/logic/studio_pages.py b/chatnext_plm/logic/studio_pages.py
+index 6ad6e35b..25bd8fb7 100644
+--- a/chatnext_plm/logic/studio_pages.py
++++ b/chatnext_plm/logic/studio_pages.py
+@@ -2197,9 +2197,9 @@ def _review_record():
+ 
+ def _request_record():
+     page = _Page()
+-    blocks = page.shell("manager", "Change request",
++    blocks = page.shell("plm-eco", "Change request",
+                         page.request_body(), page.request_actions(),
+-                        title=page.crumbs(("'Today'", "'/manager'"), ("'Change request'", "route.path")))
++                        title=page.crumbs(("'Changes'", "'/changes'"), ("'Change request'", "route.path")))
+     return _record(
+         "Request", "plm-request", "/request/:name", blocks,
+         {"request": ("manager.get_request", {"name": "{{ route.params.name }}"})},
+diff --git a/studio/plm/studio_page/request/request.json b/studio/plm/studio_page/request/request.json
+index 9e256c83..e0111822 100644
+--- a/studio/plm/studio_page/request/request.json
++++ b/studio/plm/studio_page/request/request.json
+@@ -157,7 +157,7 @@
+              "componentId": "SidebarItem-46",
+              "componentName": "SidebarItem",
+              "componentProps": {
+-              "active": "{{ dataItem.key === 'manager' }}",
++              "active": "{{ dataItem.key === 'plm-eco' }}",
+               "icon": "{{ dataItem.icon }}",
+               "label": "{{ dataItem.label }}",
+               "suffix": "{{ counts.data?.[dataItem.key] > 99 ? '99+' : String(counts.data?.[dataItem.key] || '') }}"
+@@ -330,7 +330,7 @@
+             },
+             {
+              "baseStyles": {
+-              "color": "{{ dataItem.key === 'manager' || dataItem.covers?.includes('manager') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
++              "color": "{{ dataItem.key === 'plm-eco' || dataItem.covers?.includes('plm-eco') ? 'var(--ink-gray-9)' : 'var(--ink-gray-5)' }}",
+               "whiteSpace": "nowrap"
+              },
+              "componentId": "TextBlock-58",
+@@ -417,7 +417,7 @@
+          "componentId": "Breadcrumbs-22",
+          "componentName": "Breadcrumbs",
+          "componentProps": {
+-          "items": "{{ [{ label: 'Today', route: '/manager' }, { label: 'Change request', route: route.path }] }}"
++          "items": "{{ [{ label: 'Changes', route: '/changes' }, { label: 'Change request', route: route.path }] }}"
+          }
+         },
+         {
+@@ -1072,7 +1072,7 @@
+  "doctype": "Studio Page",
+  "frappe_app": "chatnext_plm",
+  "is_standard": 1,
+- "modified": "2027-02-28 00:00:13.623371",
++ "modified": "2027-02-28 00:00:15.951598",
+  "name": "request",
+  "page_name": "plm-request",
+  "page_title": "Request",
+diff --git a/tests/test_navigation.py b/tests/test_navigation.py
+index 2ae20bd3..7e5c4865 100644
+--- a/tests/test_navigation.py
++++ b/tests/test_navigation.py
+@@ -49,10 +49,10 @@ class TestNavigationOnThePages(unittest.TestCase):
+                 # A record's screen marks the list it belongs to, like its breadcrumb.
+                 current = {k: "plm-item-revision" for k in ("parts", "part", "new-part", "edit-part",
+                                                             "bom", "compare", "add-document")}
+-                current.update({k: "plm-eco" for k in ("changes", "change", "new-change")})
++                current.update({k: "plm-eco" for k in ("changes", "change", "new-change", "request")})
+                 current.update({k: "plm-document" for k in ("documents", "document")})
+                 # A task reached from a persona's home keeps that persona marked.
+-                current.update({"release": "manager", "request": "manager", "review": "approver",
++                current.update({"release": "manager", "review": "approver",
+                                 "document-release": "doccontrol", "share": "doccontrol",
+                                 "impact": "planner", "sync-log": "admin"})
+                 current = current.get(key, key)

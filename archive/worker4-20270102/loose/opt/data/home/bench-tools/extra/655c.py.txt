@@ -1,0 +1,15 @@
+import os; os.chdir("/opt/data/home/bench-tools/bench16/sites")
+import frappe; frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+old=frappe.utils.add_days(frappe.utils.now(),-10); e="ECO-2026-00007"
+m=frappe.get_meta("PLM ECO Approval"); d=[f.fieldname for f in m.fields if f.fieldtype=="Datetime"]; print(d)
+for r in frappe.get_all("PLM ECO Approval",{"parent":e},["name","approver_role","decision",*d]):
+    print(r); frappe.db.set_value("PLM ECO Approval",r.name,{**{f:old for f in d if r[f]},"modified":old,"creation":old},update_modified=False)
+sub=[f.fieldname for f in frappe.get_meta("PLM ECO").fields if f.fieldtype=="Datetime"]; print(sub)
+v=frappe.db.get_value("PLM ECO",e,sub,as_dict=1) if sub else {}
+frappe.db.set_value("PLM ECO",e,{**{f:old for f in sub if v.get(f)},"modified":old},update_modified=False)
+frappe.set_user("plm-engineer@example.com")
+for n in ("Guide request A","Guide request B","Guide request C"):
+    r=frappe.get_doc(dict(doctype="PLM ECR",title=n,source_type="Internal",problem_statement="Synthetic problem")).insert(); 
+    from frappe.model.workflow import apply_workflow; apply_workflow(r,"Submit for Review"); print(r.name,r.state)
+frappe.db.set_value("PLM Item Revision","PN-00047-A","item_group","Products"); 
+frappe.db.commit()

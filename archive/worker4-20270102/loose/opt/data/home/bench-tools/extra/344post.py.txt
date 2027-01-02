@@ -1,0 +1,3 @@
+import json; e,ei,m,mi=json.loads(open("/tmp/g344").read())
+print("EXTRA eng", e, "is_default", frappe.db.get_value("BOM", e, "is_default"), "item default", frappe.db.get_value("Item", ei, "default_bom"))
+if m: print("EXTRA mfg", m, "is_default", frappe.db.get_value("BOM", m, "is_default"), "item default", frappe.db.get_value("Item", mi, "default_bom"))

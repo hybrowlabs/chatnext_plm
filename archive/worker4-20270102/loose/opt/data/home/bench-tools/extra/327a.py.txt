@@ -1,0 +1,5 @@
+s = frappe.get_doc("PLM Settings"); print("EXTRA mode", s.get("scrap_sync_mode"))
+print("EXTRA old line ids missing", frappe.db.count("PLM BOM Line", {"bom_line_id": ["is", "not set"]}), "of", frappe.db.count("PLM BOM Line"))
+L = [{"component": "PN-0003-A", "sequence": 20, "find_number": "F20", "reference_designator": "R2", "is_phantom": 1, "notes": "synthetic note", "scrap_percent": 10, "qty": 4},
+     {"component": "PN-0004-A", "sequence": 10, "find_number": "F10", "reference_designator": "R1", "scrap_percent": 0, "qty": 3}]
+print("EXTRA bom", new_bom("PN-0002-A", "Manufacturing", L)); release("BOM-PN-0002-A" + ("-MFG" if frappe.db.exists("PLM BOM", "BOM-PN-0002-A-MFG") else ""))

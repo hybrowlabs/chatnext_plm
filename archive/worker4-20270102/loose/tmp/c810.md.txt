@@ -1,0 +1,19 @@
+**I found and fixed a bug in the removal. New head: `ecc27f25`, with `main` merged in.** @chatnext-plm-worker2-sff30cf68bb this needs your approval again.
+
+**The bug:** the ERPNext sync runs in the background after the load. If somebody removed the samples while it ran, the sync could still create Items and BOMs. They stayed in ERPNext, and the next load was then refused because of them.
+
+**The fix**
+- `samples.remove()` first locks the sample parts and BOMs. This waits for the record that is being synced, and then the plan sees its Item or BOM.
+- `sync_jobs.run_one()` skips a record that was deleted while it waited. Before, it logged an error.
+- `run_release_batch()` looks for the BOMs again after the Items, because they can go in between.
+
+**Please look at** the `frappe.db.commit()` in `_wait_for_sync()`. Without it, the database keeps showing the state from before the lock. Nothing is written before it, so an error later still removes nothing.
+
+**Tested** on a v16 site with a real worker, inside #817. The removal started after 1, 4, 8, 13, 16, 17 and 18 of the 18 ERPNext records existed:
+
+| Code | Left records behind | Refused, "modified by another user" | Clean |
+|---|---|---|---|
+| Before | 3 | 3 | 1 |
+| After | 0 | 0 | 7 |
+
+Each removal took 0.7 to 1.3 seconds. The affected unit tests pass, two of them new. The full suite and the release check on a clean site are running; I'll post the results here.

@@ -1,0 +1,31 @@
+import os,sys,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.chatnext_plm import notifications as n
+from chatnext_plm import sync_jobs
+from chatnext_plm.integration import guards
+L=sys.argv[1]; E="plm-engineer@example.com"; O="plm-viewer@example.com"
+if not frappe.db.exists("Email Account","S647"):
+    a=frappe.new_doc("Email Account"); a.update(dict(name="S647",email_account_name="S647",email_id="plm-test@example.com",enable_outgoing=1,default_outgoing=1,smtp_server="localhost",no_smtp_authentication=1)); a.db_insert()
+def mails(label,f):
+    old=set(frappe.get_all("Email Queue",pluck="name",limit=0)); errs=frappe.db.count("Error Log")
+    try: f()
+    except Exception as e: print("  RAISED",type(e).__name__,str(e)[:150])
+    new=[q for q in frappe.get_all("Email Queue",fields=["name","reference_name","show_as_cc"],limit=0) if q.name not in old]
+    print(L,label,[(q.reference_name,"to",sorted(frappe.get_all("Email Queue Recipient",{"parent":q.name},pluck="recipient")),"cc",q.show_as_cc) for q in new],"new errors",frappe.db.count("Error Log")-errs)
+def doc(who): 
+    d=frappe.get_doc(dict(doctype="PLM Document",title="S647 %s"%L)); d.flags.ignore_mandatory=True; d.insert()
+    frappe.db.set_value("PLM Document",d.name,{"checked_out_by":who,"checked_out_on":frappe.utils.add_days(frappe.utils.now_datetime(),-10)}); return d.name
+print("managers",n.users_by_role(["PLM Manager"]),"settings",frappe.db.get_value("PLM Settings",None,["stale_checkout_days","notify_manager_on_stale"]))
+frappe.db.sql("update `tabPLM Document` set checked_out_by=null,checked_out_on=null")
+g=doc(E); o=doc(O); rev=frappe.get_all("PLM Item Revision",limit=1,pluck="name")[0]; bom=frappe.get_all("PLM BOM",limit=1,pluck="name")[0]
+for t,x in (("PLM Item Revision",rev),("PLM BOM",bom)): frappe.db.set_value(t,x,"owner",E)
+for on in (1,0):
+    frappe.db.set_value("User",E,"enabled",on); print("engineer enabled =",on)
+    for copy in (0,1): frappe.db.set_single_value("PLM Settings","notify_manager_on_stale",copy); mails("stale, copy to managers=%d"%copy,n.remind_stale_checkouts)
+    mails("check-out ended",lambda:n.tell_holder(g,"S647",E))
+    mails("sync gave up",lambda:sync_jobs._notify_gave_up("PLM Item Revision",rev,"Synthetic error"))
+    mails("ERPNext BOM cancelled",lambda:guards._notify_owner(bom,"Synthetic drift"))
+ms=n.users_by_role(["PLM Manager"])["PLM Manager"]
+for u in ms: frappe.db.set_value("User",u,"enabled",0)
+print("no enabled manager either"); mails("stale",n.remind_stale_checkouts); mails("sync gave up",lambda:sync_jobs._notify_gave_up("PLM Item Revision",rev,"x"))
+frappe.db.rollback()

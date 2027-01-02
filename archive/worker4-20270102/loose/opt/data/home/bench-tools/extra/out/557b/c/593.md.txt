@@ -1,0 +1,9 @@
+**New head `43e74845`.** My first screenshots showed the message cut to "You do not have acce…" at 390, because a one-line `Alert` shortens its title. The Alert now has a description, "Ask your administrator if you need it.", so it stacks and the title wraps. The test covers this. `main` with #587 is merged in.
+
+Checked again on a v16 site at this head, 1440 and 390:
+- Supplier and viewer on Share, viewer on New part: full message, no action button, no retry, home button works.
+- Document controller on Share, engineer on New part: form and button as before.
+
+`check.sh`: 1255 passed, 2 skipped, 0 findings.
+
+Not to be merged before #592. I will then merge `main`, rebuild and ask for approval of the new head.

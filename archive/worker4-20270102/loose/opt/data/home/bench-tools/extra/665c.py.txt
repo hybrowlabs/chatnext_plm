@@ -1,0 +1,19 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/665/"
+N=open("/opt/data/home/bench-tools/extra/665.part").read()
+def yes(w):
+    d=w.p.get_by_role("dialog").locator("visible=true")
+    if d.count(): print("     dialog:",d.last.inner_text().replace("\n"," / ")[:200]); d.last.get_by_role("button").locator("visible=true").first.click(); w.p.wait_for_timeout(2500)
+def act(w,n): w.step(n,lambda:(w.btn(n).click(),w.p.wait_for_timeout(1200),yes(w)),2500)
+def main(b):
+    P="/plm/part/"+N
+    e=W(b,"engineer",390,844); m=W(b,"manager")
+    e.go(P); act(e,"Submit for Review"); act(e,"Submit BOM for review")
+    m.go(P); act(m,"Return to Draft"); m.see(450)
+    e.go(P); print("engineer now:"); e.see(500); e.shot("665-returned")
+    e.go("/plm/bom/"+N); print("engineer BOM page:"); e.see(400)
+    act(m,"Return BOM to Draft"); m.see(450)
+    e.go(P); print("engineer after:"); e.see(450)
+    e.go("/plm/bom/"+N); e.see(300); print(e.err,m.err)
+run(main)

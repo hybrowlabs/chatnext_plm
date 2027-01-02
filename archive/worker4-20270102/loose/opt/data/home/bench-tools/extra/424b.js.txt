@@ -1,0 +1,29 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim(), B='http://127.0.0.1:8016';
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const as=async(k)=>{const c=await b.newContext({viewport:{width:1300,height:850}}); await c.request.post(B+'/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}}); const p=await c.newPage(); p.errs=[]; p.on('pageerror',e=>p.errs.push(String(e).slice(0,100))); return p};
+ const go=async(p,u)=>{await p.goto(B+u,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(5000)};
+ const text=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ let p=await as('engineer');
+ await go(p,'/plm/part/'+fs.readFileSync('/tmp/g372','utf8')); console.log('EXTRA part bom', (await text(p)).match(/Components.{0,200}/)?.[0]);
+ const r=await (await p.request.get(B+'/api/resource/PLM%20ECR?filters=[["title","=","button request"]]')).json(); const ecr=r.data[0].name;
+ await go(p,'/desk/plm-ecr/'+ecr); await p.getByRole('button',{name:'Create Change Order'}).first().click(); await p.waitForTimeout(5000);
+ console.log('EXTRA new eco source', await p.evaluate(()=>cur_frm.doc.source_ecr));
+ const saved=await p.evaluate(async()=>{cur_frm.doc.eco_type='Design Change'; cur_frm.doc.priority='Low'; const d=cur_frm.add_child('affected_items',{item_revision_from:'PN-0006-B',item_revision_to:'PN-0006-C',change_description:'gate',disposition_of_stock:'Use as is'}); cur_frm.refresh_fields(); try{await cur_frm.save()}catch(e){return 'err '+(document.querySelector('.msgprint')||{}).innerText} return [cur_frm.doc.name,cur_frm.doc.source_ecr]});
+ console.log('EXTRA saved eco', JSON.stringify(saved));
+ const l=await (await p.request.get(B+'/api/resource/PLM%20ECR/'+ecr)).json(); console.log('EXTRA ecr linked', l.data.linked_eco); console.log('EXTRA engineer errs', JSON.stringify(p.errs.slice(0,3)));
+ const eco=fs.readFileSync('/tmp/g319','utf8');
+ p=await as('approver'); await go(p,'/plm/approver'); console.log('EXTRA approver home',(await text(p)).slice(0,400));
+ await go(p,'/plm/review/'+eco); console.log('EXTRA review',(await text(p)).slice(0,500));
+ await p.getByRole('button',{name:'Approve',exact:true}).first().click(); await p.waitForTimeout(3000); console.log('EXTRA after approve click',(await text(p)).slice(-300));
+ console.log('EXTRA buttons', await p.evaluate(()=>[...document.querySelectorAll('[role=dialog] button')].map(e=>e.innerText.trim()).join('|')));
+ const dlg=p.locator('[role=dialog]'); if(await dlg.count()){await dlg.getByRole('button',{name:/Approve|Confirm|Yes/}).first().click(); await p.waitForTimeout(4000)}
+ const s=await (await p.request.get(B+'/api/resource/PLM%20ECO/'+eco)).json(); console.log('EXTRA eco state', s.data&&s.data.state, JSON.stringify((s.data&&s.data.approvals||[]).map(a=>[a.decision,a.approver])), JSON.stringify(p.errs.slice(0,3)));
+ p=await as('doccontrol'); await go(p,'/plm/doccontrol'); console.log('EXTRA doccontrol',(await text(p)).slice(0,500), JSON.stringify(p.errs.slice(0,3)));
+ await p.screenshot({path:'/tmp/c424-doccontrol-full.png',fullPage:true});
+ p=await as('planner');
+ for (const m of ['get_planner_home','get_upcoming_releases','get_old_bom_work_orders','get_impact?eco='+eco]) { const x=await p.request.get(B+'/api/method/chatnext_plm.api.planner.'+m); console.log('EXTRA planner',m,x.status(),(await x.text()).slice(0,160)); }
+ p=await as('viewer'); const x=await p.request.get(B+'/api/method/chatnext_plm.api.planner.get_planner_home'); console.log('EXTRA viewer planner', x.status());
+ await b.close();
+})();

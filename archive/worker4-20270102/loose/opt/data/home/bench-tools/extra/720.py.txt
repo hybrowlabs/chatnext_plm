@@ -1,0 +1,27 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+JS="""()=>{const v=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!='hidden'};
+const all=[...document.querySelectorAll('div')].filter(v);
+const tab=all.find(e=>getComputedStyle(e).position=='fixed'&&Math.abs(e.getBoundingClientRect().bottom-innerHeight)<2&&Math.abs(e.getBoundingClientRect().height-56)<3);
+const scs=all.filter(e=>/auto|scroll/.test(getComputedStyle(e).overflowY)&&e.scrollHeight>e.clientHeight+1); scs.forEach(e=>e.scrollTop=1e7); const main=scs.map(e=>[Math.round(e.getBoundingClientRect().bottom),e.scrollHeight-e.clientHeight-Math.round(e.scrollTop)]);
+const lim=tab?tab.getBoundingClientRect().top:innerHeight;
+const bs=[...document.querySelectorAll('button')].filter(v).filter(e=>!(tab&&tab.contains(e))).map(e=>[e.innerText.trim().slice(0,25),Math.round(e.getBoundingClientRect().bottom)]).sort((a,b)=>b[1]-a[1]);
+return {vh:innerHeight,tab:tab?Math.round(tab.getBoundingClientRect().top):null,main,low:bs[0]||null,under:bs.filter(x=>x[1]>lim+1).length,wide:document.documentElement.scrollWidth>innerWidth}}"""
+ROLES="supplier engineer approver manager doccontrol planner viewer quality admin".split()
+def main(b):
+    for role in ROLES:
+        for w,h in((390,844),(1440,900)):
+            try: x=W(b,role,w,h)
+            except AssertionError: print("no login",role); break
+            home=x.c.request.get(B+"/api/method/chatnext_plm.api.common.get_my_home"); 
+            nav=[]
+            x.p.on("response",lambda r:nav.append(r) if "nav" in r.url else None)
+            x.go("/plm"); routes=[x.p.url[21:]]
+            if role=="supplier":
+                s=x.c.request.get(B+"/api/method/chatnext_plm.api.supplier.get_shared_parts").json()["message"]
+                print("shared",len(s),s[0]); routes+=["/plm/shared-part/"+next((q for q in s if not q.get("acknowledged_on") and not q.get("acknowledged")),s[0])["name"]] if s else []
+            elif w==390: routes+=["/plm/notifications","/plm/parts"]
+            for i,r in enumerate(routes):
+                x.go(r); x.p.wait_for_timeout(1000); m=x.p.evaluate(JS); x.p.screenshot(path="/opt/data/home/bench-tools/extra/shots/p720/%s-%d-%d.png"%(role,w,i)); print(role,w,r,m,x.err or ""); x.err.clear()
+            x.c.close()
+run(main)

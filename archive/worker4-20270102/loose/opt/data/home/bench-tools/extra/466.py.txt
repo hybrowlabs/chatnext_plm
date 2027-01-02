@@ -1,0 +1,27 @@
+from chatnext_plm.api import common, admin, engineer
+if not frappe.db.exists("PLM ECO Type","Design Change"):
+    frappe.get_doc({"doctype":"PLM ECO Type","type_name":"Design Change","approver_roles":[{"role":"PLM Approver","stage":1}]}).insert()
+frappe.set_user("plm-engineer@example.com")
+p=engineer.save_part({"part_number":"SL-1","title":"gate sync part","stock_uom":"Nos","item_group":"Products","source_type":"Buy"})
+frappe.set_user("Administrator")
+for u,s in (("Administrator","In Review"),("plm-manager@example.com","Released")):
+    frappe.set_user(u); d=frappe.get_doc("PLM Item Revision",p); d.state=s; d.save(); frappe.db.commit()
+frappe.set_user("Administrator")
+from chatnext_plm.sync_jobs import run_one
+run_one("PLM Item Revision",p); frappe.db.commit()
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+n=new_revision(p); frappe.db.commit()
+frappe.set_user("plm-engineer@example.com")
+e=frappe.get_doc({"doctype":"PLM ECO","title":"gate <i>eco</i>","eco_type":"Design Change","priority":"Low","reason":"gate","affected_items":[{"item_revision_from":p,"item_revision_to":n,"change_description":"x","disposition_of_stock":"Use as is"}]}).insert(); frappe.db.commit()
+frappe.set_user("Administrator")
+def call(label,user,fn):
+    frappe.set_user(user); frappe.local.message_log=[]
+    try: print("EXTRA",label,user.split("@")[0],"OK",fn())
+    except Exception as x: print("EXTRA",label,user.split("@")[0],type(x).__name__,str(x)[:120]); frappe.db.rollback()
+    frappe.set_user("Administrator")
+for k in ("admin","manager","engineer","approver","quality","planner","doccontrol","viewer","supplier"):
+    u="plm-%s@example.com"%k
+    call("changes",u,lambda: [(c["name"],c["state"],c["raised_by"]) for c in common.get_changes()])
+    call("change",u,lambda: (lambda c:(c["eco"]["name"],c["can_submit"]))(engineer.get_change(e.name)))
+    call("nav",u,lambda: [(i["label"],i["route"]) for i in common.get_navigation()])
+call("changes","Guest",common.get_changes)

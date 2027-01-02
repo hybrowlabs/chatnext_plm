@@ -1,0 +1,12 @@
+import os; os.chdir("/opt/data/home/bench-tools/bench16/sites")
+import frappe; frappe.init("gate.local"); frappe.connect()
+for dt in ("PLM Change Request","PLM ECR"):
+    if frappe.db.exists("DocType",dt): m=frappe.get_meta(dt); print(dt,[(f.fieldname,f.fieldtype,f.options,f.reqd) for f in m.fields if f.fieldtype not in("Section Break","Column Break")]); break
+print(frappe.get_all("Workflow",{"document_type":dt},["name"]), [ (t.state,t.action,t.next_state,t.allowed) for w in frappe.get_all("Workflow",{"document_type":dt},pluck="name") for t in frappe.get_doc("Workflow",w).transitions])
+print(frappe.get_all(dt,fields=["name","title","state"] ,limit=8))
+print("ECO",frappe.get_all("PLM ECO",{"state":["not in",["Released","Cancelled"]]},["name","title","state","modified"]))
+print("fail",frappe.get_all("PLM Item Revision",{"sync_status":"Failed"},["name","sync_error"] if frappe.get_meta("PLM Item Revision").has_field("sync_error") else ["name"],limit=5), frappe.get_all("PLM BOM",{"sync_status":"Failed"},["name"],limit=5))
+print("81",frappe.get_all("PLM Item Revision",{"part_number":["in",["PN-00081","PN-00080"]]},["name","state"]))
+print("locked",frappe.get_all("PLM Document",{"checked_out_by":["is","set"]},["name","title","checked_out_by"],limit=5))
+print("reports",frappe.get_all("Report",{"module":"Chatnext PLM"},pluck="name"))
+s=frappe.get_doc("PLM Settings"); print({f.fieldname:s.get(f.fieldname) for f in s.meta.fields if s.get(f.fieldname) is not None and f.fieldtype in("Int","Check","Select")})

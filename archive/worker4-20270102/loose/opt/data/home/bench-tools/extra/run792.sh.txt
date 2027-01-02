@@ -1,0 +1,2 @@
+cd /opt/data/home/bench-tools; . ./env.sh; cp wt792/chatnext_plm/samples.py bench16/apps/chatnext_plm/chatnext_plm/samples.py
+cd bench16/sites; timeout 300 ../env/bin/python -W ignore ../../extra/s792.py $1 2>&1 | grep -v "^$" | cut -c1-420

@@ -1,0 +1,25 @@
+import sys,json,os,frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import bench_check; from chatnext_plm.demo import synthetic
+from frappe.utils.password import update_password
+bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit(); g=frappe.get_all; R="PLM Item Revision"
+frappe.get_doc("User","Administrator").add_roles("PLM Administrator","PLM Manager","PLM Engineer","PLM Document Controller")
+synthetic.attach_models(frappe)
+users={}
+for k,r in (("a","PLM Supplier"),("b","PLM Supplier"),("dc","PLM Document Controller"),("p0","PLM Planner"),("p1","PLM Planner")):
+    u="sup-%s@example.com"%k
+    x=frappe.get_doc({"doctype":"User","email":u,"first_name":"Person "+k,"send_welcome_email":0}); x.flags.no_welcome_mail=True; x.insert(); x.add_roles(r); update_password(u,os.environ["USER_PASSWORD"]); users[k]=u
+for l in g("PLM Document Link",filters={"parenttype":R},fields=["parent","document"]):
+    v=frappe.db.get_value("PLM Document",l.document,["state","file","external_visible"],as_dict=True)
+ok={}
+for l in g("PLM Document Link",filters={"parenttype":R},fields=["parent","document"]):
+    d=frappe.db.get_value("PLM Document",l.document,["state","file"],as_dict=True)
+    if d.file and frappe.db.get_value(R,l.parent,"state")=="Released" and l.document not in [y for x in ok.values() for y in x]:
+        frappe.db.set_value("PLM Document",l.document,{"state":"Released","external_visible":1}); ok.setdefault(l.parent,[]).append(l.document)
+parts=list(ok)[:3]; print("parts",parts,ok)
+own={"a":[parts[0],parts[2]],"b":[parts[1],parts[2]]}; shares={}
+for k,ps in own.items():
+    for p in ps: shares[k+":"+p]=frappe.get_doc({"doctype":"PLM Supplier Share","item_revision":p,"user":users[k],"notes":"private note for "+k}).insert().name
+files={p:[(d,frappe.db.get_value("PLM Document",d,"file")) for d in ok[p]] for p in parts}
+x=frappe.get_doc("PLM Supplier Share",shares["a:"+parts[2]]); x.notes="second private note"; x.save(); x.add_comment("Comment","staff only remark")
+frappe.db.commit(); json.dump(dict(users=users,parts=parts,own=own,shares=shares,files=files,site=sys.argv[1]),open(sys.argv[2],"w"))

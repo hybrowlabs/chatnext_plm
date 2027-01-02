@@ -1,0 +1,6 @@
+import frappe, os
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("plm-engineer@example.com")
+r=frappe.get_doc(dict(doctype="PLM Item Revision",title="Returned part plate",item_group="Products",stock_uom="Nos")).insert()
+b=frappe.get_doc(dict(doctype="PLM BOM",item_revision=r.name,lines=[dict(component_type="PLM Item Revision",component="PN-00080-B",qty=2,uom="Nos")])).insert()
+frappe.db.commit(); open("/opt/data/home/bench-tools/extra/665.part","w").write(r.name); print(r.name,b.name)

@@ -1,0 +1,20 @@
+"""studio-shot.py <path> <out.png> [width height]: screenshot a page on the Studio dev site."""
+import os, sys
+from playwright.sync_api import sync_playwright
+path, out = sys.argv[1], sys.argv[2]
+w, h = (int(sys.argv[3]), int(sys.argv[4])) if len(sys.argv) > 4 else (1280, 800)
+auth = f"token {os.environ['FRAPPE_API_KEY']}:{os.environ['FRAPPE_API_SECRET']}"
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={"width": w, "height": h})
+    # credential only to the dev site, never to third-party assets
+    pg.route("http://127.0.0.1:18000/**", lambda r: r.continue_(headers={**r.request.headers, "authorization": auth}))
+    errors = []
+    pg.on("requestfailed", lambda r: errors.append("FAILED " + r.url[:120]))
+    pg.on("console", lambda m: m.type == "error" and errors.append(m.text[:200]))
+    pg.goto("http://127.0.0.1:18000" + path, wait_until="domcontentloaded")
+    pg.wait_for_function("document.body.innerText.trim().length > 5", timeout=90000)
+    pg.wait_for_timeout(3000)
+    pg.screenshot(path=out)
+    print(pg.url, pg.title(), errors[:5])
+    b.close()

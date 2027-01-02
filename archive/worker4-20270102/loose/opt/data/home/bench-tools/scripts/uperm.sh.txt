@@ -1,0 +1,82 @@
+#!/bin/bash
+# usage: roles.sh <worktree> : what each single role reaches on a fresh site, dropped afterwards.
+. /opt/data/home/bench-tools/env.sh; cd $BT/bench16; S=w4-uperm.localhost; L=$BT/gate/uperm.log
+export USER_PASSWORD=Rq7-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+export ADMIN_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+git -C apps/chatnext_plm fetch -q $1 HEAD && git -C apps/chatnext_plm checkout -q --detach FETCH_HEAD || exit 1
+git -C apps/chatnext_plm log -1 --format=%H
+{ bench new-site $S --db-root-password ARCHIVE_PASSWORD_REQUIRED --admin-password "$ADMIN_PASSWORD" && bench --site $S set-config allow_tests true && bench --site $S install-app erpnext && bench --site $S install-app chatnext_plm; } > $L 2>&1 || { tail -15 $L; exit 1; }
+(cd sites; ../env/bin/python - $S $BT/gate/uperm.json <<'P'
+import sys, json, frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import bench_check; from chatnext_plm.demo import synthetic
+bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit()
+g=frappe.get_all; R="PLM Item Revision"; one=lambda d,**f: (g(d,filters=f,pluck="name") or ["nope"])[0]
+frappe.get_doc("User","Administrator").add_roles("PLM Administrator","PLM Manager","PLM Engineer","PLM Approver","PLM Quality Manager","PLM Planner","PLM Document Controller","PLM Viewer")
+from frappe.utils.password import update_password
+import os
+RL=["PLM Administrator","PLM Manager","PLM Approver","PLM Engineer","PLM Document Controller","PLM Planner","PLM Quality Manager","PLM Viewer","PLM Supplier",""]
+D=["PLM Item Revision","PLM BOM","PLM Document","PLM ECO","PLM ECR"]
+users={}
+for r in RL:
+    k=(r or "No role").replace("PLM ",""); u=k.lower().replace(" ","-")+"@example.com"
+    x=frappe.get_doc({"doctype":"User","email":u,"first_name":k,"send_welcome_email":0,"user_type":"Website User" if "Supplier" in r else "System User"}); x.flags.no_welcome_mail=True; x.insert()
+    if r: x.add_roles(r)
+    update_password(u,os.environ["USER_PASSWORD"]); users[k]=u
+synthetic.attach_models(frappe)
+from chatnext_plm.demo.model import bracket_glb
+def models(state): return [(l.parent,l.document) for l in g("PLM Document Link",filters={"parenttype":R},fields=["parent","document"]) if frappe.db.get_value("PLM Document",l.document,"state")==state and frappe.db.get_value("PLM Document Version",{"parent":l.document},"name")]
+# one Released document with two versions
+for _p,n in models("Draft")[:1]:
+    d=frappe.get_doc("PLM Document",n); x=frappe.get_doc({"doctype":"File","file_name":"second.glb","content":bracket_glb("second",["X"]),"attached_to_doctype":"PLM Document","attached_to_name":n,"is_private":1}).insert()
+    d.check_out(); d.check_in(file_url=x.file_url,comment="second"); frappe.db.set_value("PLM Document",n,"state","Released")
+rel=[p for p,_n in models("Released") if frappe.db.get_value(R,p,"state")=="Released"]; rel+=[n for n in g(R,filters={"state":"Released"},pluck="name") if n not in rel]; st=lambda d:{s:g(d,filters={"state":s},pluck="name") for s in set(g(d,pluck="state"))}
+share=frappe.get_doc({"doctype":"PLM Supplier Share","item_revision":rel[0],"user":users["Supplier"]}).insert()
+records={d:[n for v in st(d).values() for n in v[:3]] for d in D}
+docs=frappe.get_doc(R,rel[0]).documents; shared={rel[0]}|{d.document for d in docs}
+everything={n for d in D for n in g(d,pluck="name")}
+rdocs=set(g("PLM Item Revision Document",filters={"parent":["in",rel]},pluck="document")) if frappe.db.exists("DocType","PLM Item Revision Document") else set()
+hidden={"Supplier":sorted(everything-shared),"No role":sorted(everything),"Viewer":sorted(set(g(R,filters={"state":["not in",["Released","Superseded","Obsolete"]]},pluck="name"))|set(g("PLM BOM",filters={"state":["not in",["Released","Superseded","Obsolete"]]},pluck="name"))|set(g("PLM Document",filters={"state":["not in",["Released","Superseded","Obsolete"]]},pluck="name")))}
+dts={}
+for d in g("DocType",filters={"module":"Chatnext PLM","istable":0,"issingle":0},pluck="name"):
+    dts[d]={"n":frappe.db.count(d),"names":records.get(d) or g(d,pluck="name",limit=2)}
+vers=g("PLM Document Version",fields=["parent","version","file"]); cur={d.name:(d.state,d.version) for d in g("PLM Document",fields=["name","state","version"])}
+lab=lambda v:"%s v%s %s%s"%(v.parent,v.version,cur[v.parent][0],"" if int(v.version)==int(cur[v.parent][1]) else " old")
+vf=[v for v in vers if v.file]; urls=[[v.file,lab(v)] for v in vf]
+no_file={"No role":[l for _u,l in urls],"Supplier":[lab(v) for v in vf if v.parent not in shared or lab(v).endswith("old")],"Viewer":[l for _u,l in urls if not l.endswith("Released")]}
+children=g("DocType",filters={"module":"Chatnext PLM","istable":1},pluck="name")+["File","Version","Comment","ToDo","Activity Log","Notification Log","PLM Settings","User","Item","BOM"]
+wu=g(R,filters={"state":"Released"},pluck="name")[0]; bb=g("PLM BOM",pluck="name")
+reports={q:{} for q in g("Report",filters={"module":"Chatnext PLM"},pluck="name")}
+for q in reports:
+    if "Where" in q: reports[q]={"component":wu,"multi_level":1}
+    if "Compar" in q: reports[q]={"bom_a":bb[0],"bom_b":bb[-1]}
+files=g("File",filters={"attached_to_doctype":"PLM Document"},pluck="name",limit=3)
+rows={e:(frappe.get_doc("PLM ECO",e).approvals or [frappe._dict(name="nope")])[0].name for e in records["PLM ECO"]}
+
+# parts of another item group, which every user but the Administrator is not allowed to see
+frappe.get_doc({"doctype":"Item Group","item_group_name":"Secret Group","parent_item_group":"All Item Groups"}).insert()
+pn=sorted({frappe.db.get_value(R,n,"part_number") for n in records[R]}); sec=pn[::2]; secret=g(R,filters={"part_number":["in",sec]},pluck="name")
+for i,n in enumerate(secret): frappe.db.set_value(R,n,{"item_group":"Secret Group","title":"HIDDENTITLE%02d"%i,"description":"HIDDENTITLE%02d"%i})
+grp=[x for x in g(R,filters={"name":["not in",secret]},pluck="item_group") if x]; print("groups",set(grp),"secret",len(secret),"of",frappe.db.count(R))
+cu="control@example.com"; x=frappe.get_doc({"doctype":"User","email":cu,"first_name":"Control","send_welcome_email":0,"user_type":"System User"}); x.flags.no_welcome_mail=True; x.insert(); x.add_roles(*[r for r in RL if r and r!="PLM Supplier"]); update_password(cu,os.environ["USER_PASSWORD"])
+for u in users.values():
+    for v in set(grp): frappe.get_doc({"doctype":"User Permission","user":u,"allow":"Item Group","for_value":v,"apply_to_all_doctypes":1}).insert()
+
+# fill the two reports of old parts: an Obsolete secret part, shared and on a Released BOM of an allowed one
+v=frappe.db.get_value; old=next(n for n in secret if v(R,n,"state")=="Obsolete" or 1 and v(R,{"part_number":v(R,n,"part_number"),"state":"Released"},"name") not in (None,n))
+frappe.db.set_value(R,old,"state","Obsolete")
+bom=next(n for n in g("PLM BOM",filters={"state":"Released"},pluck="name") if v("PLM BOM",n,"item_revision") not in secret and v(R,v("PLM BOM",n,"item_revision"),"state")=="Released")
+frappe.db.set_value("PLM BOM Line",g("PLM BOM Line",filters={"parent":bom},pluck="name")[0],{"component":old,"component_type":R})
+frappe.db.delete("PLM Supplier Share"); w=frappe.get_doc({"doctype":"PLM Supplier Share","item_revision":old,"user":users["Supplier"]}); w.flags.ignore_validate=True; w.insert(ignore_permissions=True)
+print("old",old,"on",bom)
+users["Control"]=cu; hidden={k:secret for k in users}
+print("shared part secret:", rel[0] in secret)
+frappe.db.commit(); json.dump(dict(urls=urls,no_file=no_file,children=children,parents=[None,"PLM Item Revision","PLM BOM","PLM Document","PLM ECO"],reports=reports,site=sys.argv[1],users=users,records=records,hidden=hidden,doctypes=dts,files=files,approval_rows=rows,part_numbers=sorted({frappe.db.get_value(R,n,"part_number") for n in records[R]}),classes=g("PLM Part Class",pluck="name",limit=2)),open(sys.argv[2],"w"))
+print({k:len(v) for k,v in records.items()},"shared",sorted(shared))
+P
+) 2>&1 | grep -v "RuntimeW\|Updating"
+CI=1 bench --site $S serve --port 8021 --noreload >> $L 2>&1 & A=$!
+for i in $(seq 40); do curl -s -o /dev/null http://127.0.0.1:8021/login && break; sleep 1; done
+env/bin/python $BT/extra/uperm.py http://127.0.0.1:8021 $BT/gate/uperm.json apps/chatnext_plm/docs/openapi.json $1 > $BT/gate/uperm.out 2>&1; kill $A
+bench drop-site $S --force --no-backup --db-root-password ARCHIVE_PASSWORD_REQUIRED >/dev/null 2>&1; rm -rf archived/sites/$S*; ls sites | grep -c w4-uperm
+env/bin/python $BT/scripts/clear_jobs.py

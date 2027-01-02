@@ -1,0 +1,4 @@
+KEEP=1 sh /opt/data/home/bench-tools/scripts/cadsite.sh /opt/data/home/wt/cad-model /opt/data/home/wt/cad-connector chatnext_plm.cad.test_cad_permissions > /tmp/site-connector3.log 2>&1
+. /opt/data/home/bench-tools/env.sh; cd $BT/bench16; cp /tmp/tcc.py apps/chatnext_plm/chatnext_plm/cad/test_cad_connector.py
+bench --site cad-test.localhost run-tests --module chatnext_plm.cad.test_cad_connector > /tmp/site-connector4.log 2>&1
+grep -hE "^bench at|^Ran|^OK|^FAILED|^ *(FAIL|ERROR) |Error:" /tmp/site-connector3.log /tmp/site-connector4.log

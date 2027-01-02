@@ -1,0 +1,6 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+def main(b):
+    for w,h in ((1440,900),(390,844)):
+        x=W(b,"quality",w,h); x.go("/plm/request/ECR-2026-00033"); x.shot("670-%s"%w); print(w,x.err,x.p.evaluate("document.documentElement.scrollWidth"))
+run(main)

@@ -1,0 +1,30 @@
+# A manager's BOM form opened before the sync, saved after it (Desk's own save).
+import sys, os, json
+sys.path.insert(0, "/opt/data/home/bench-tools/extra")
+from httpu import U, msg
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+import frappe
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import sync_jobs
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision import plm_item_revision
+F = ["state", "sync_status", "erpnext_bom", "sync_attempts"]
+def rev(t): return frappe.get_doc(dict(doctype="PLM Item Revision", title=t, stock_uom="Nos", description=t, item_group="Products")).insert()
+def rel(d):
+    for s in ("In Review", "Released"): d.reload(); d.state = s; d.save()
+    return d
+u = U("manager")
+for case in ("obsolete", "just save"):
+    c = rel(rev("Stale part")); p = rev("Stale assembly")
+    b = frappe.get_doc(dict(doctype="PLM BOM", item_revision=p.name, quantity=1, lines=[dict(component_type="PLM Item Revision", component=c.name, qty=1, uom="Nos")])).insert()
+    rel(b); rel(p); frappe.db.commit()
+    code, r = u.go("/api/method/frappe.desk.form.load.getdoc?doctype=PLM%20BOM&name=" + b.name); form = json.loads(r)["docs"][0]
+    print("==", case, "| form opened:", form["state"], form["sync_status"], form.get("erpnext_bom"))
+    for dt, n in (("PLM Item Revision", c.name), ("PLM Item Revision", p.name), ("PLM BOM", b.name)): sync_jobs.run_one(dt, n)
+    frappe.db.commit()
+    print("   errs", [frappe.db.get_value(d, n, "sync_error") for d, n in (("PLM Item Revision", c.name), ("PLM Item Revision", p.name), ("PLM BOM", b.name))]);
+    before = frappe.db.get_value("PLM BOM", b.name, F, as_dict=True); erp = before.erpnext_bom; print("   after sync ", dict(before))
+    if case == "obsolete": form["state"] = "Obsolete"
+    code, r = u.api("frappe.desk.form.save.savedocs", doc=json.dumps(form), action="Save"); print("   save", code, msg(r))
+    frappe.db.commit(); print("   after save ", dict(frappe.db.get_value("PLM BOM", b.name, F, as_dict=True)))
+    if case == "obsolete": sync_jobs.run_one("PLM BOM", b.name)
+    frappe.db.commit(); print("   ERPNext BOM", erp, dict(frappe.db.get_value("BOM", erp, ["is_active", "is_default"], as_dict=True)), "| PLM:", dict(frappe.db.get_value("PLM BOM", b.name, F, as_dict=True)))

@@ -1,0 +1,30 @@
+import sys, os, json
+sys.path.insert(0, "/opt/data/home/bench-tools/extra")
+import httpu; from httpu import U, msg, pwd
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); L = sys.argv[1]
+import frappe
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+def user(k, roles, typ="System User"):
+    m = "plm-%s@example.com" % k
+    if frappe.db.exists("User", m): frappe.delete_doc("User", m, force=1)
+    u = frappe.get_doc(dict(doctype="User", email=m, first_name=k, send_welcome_email=0, user_type=typ, new_password=pwd)).insert()
+    for r in roles: u.append("roles", dict(role=r)); u.save(); u.reload()
+    frappe.db.commit(); return m
+def land(k):
+    o = U(k); import urllib.request
+    c, b = o.go("/api/method/login", dict(usr="plm-%s@example.com" % k, pwd=pwd)); j = json.loads(b)
+    r = o.o.open(httpu.B + "/", timeout=60); return (j.get("home_page"), r.geturl().replace(httpu.B, ""))
+cases = {"w4vm": ["PLM Viewer", "PLM Manager"], "w4mv": ["PLM Manager", "PLM Viewer"], "w4ev": ["PLM Viewer", "PLM Engineer", "PLM Approver"], "w4av": ["PLM Viewer", "PLM Supplier", "PLM Administrator"], "w4none": ["Stock User"]}
+for k, r in cases.items(): user(k, r); print(L, r, "->", land(k))
+user("w4web", [], "Website User"); print(L, "website user, no role ->", land("w4web")); print(L, "supplier ->", land("supplier"))
+frappe.db.set_value("Role", "PLM Viewer", "home_page", "/plm/library"); frappe.db.commit(); frappe.clear_cache()
+print(L, "Role home page set on Viewer:", land("w4vm")); frappe.db.set_value("Role", "PLM Viewer", "home_page", None); frappe.db.commit(); frappe.clear_cache()
+# 656
+from chatnext_plm.api import engineer
+def acts(u, n): frappe.set_user(u); a = engineer.get_part(n)["actions"]; frappe.set_user("Administrator"); return a
+frappe.set_user("plm-manager@example.com"); p = frappe.get_doc(dict(doctype="PLM Item Revision", title="Own part", stock_uom="Nos", item_group="Products")).insert(); q = frappe.get_doc(dict(doctype="PLM Item Revision", title="Own part 2", stock_uom="Nos", item_group="Products")).insert(); frappe.db.commit()
+print(L, "own draft:", acts("plm-manager@example.com", p.name))
+c, b = U("manager").api("chatnext_plm.api.engineer.apply_part_action", name=p.name, action=[a for a in acts("plm-manager@example.com", p.name)][0]); print(L, "first action", c, msg(b)); frappe.db.commit()
+print(L, "own, now", frappe.db.get_value("PLM Item Revision", p.name, "state"), ":", acts("plm-manager@example.com", p.name), "| other manager:", acts("plm-w4mv@example.com", p.name), "| engineer:", acts("plm-engineer@example.com", p.name))
+c, b = U("manager").api("chatnext_plm.api.engineer.apply_part_action", name=p.name, action="Release"); print(L, "creator releases", c, msg(b))
+c, b = U("w4mv").api("chatnext_plm.api.engineer.apply_part_action", name=p.name, action="Release"); frappe.db.commit(); print(L, "other manager releases", c, msg(b), frappe.db.get_value("PLM Item Revision", p.name, "state"))

@@ -1,0 +1,9 @@
+from live import *
+def main(b):
+    for role in ("quality","approver","admin"):
+        for w,h in ((1440,900),(390,844)):
+            s=L(b,role,w,h); s.go("/plm"); print("==",role,w,s.p.url[len(B):],"overflow",s.wide(),s.errs())
+            links=s.p.evaluate("[...document.querySelectorAll('a[href]')].map(a=>a.getAttribute('href'))"); 
+            s.shot("home")
+            if w==1440: print(s.text()[:900].replace("\n"," / ")); print(sorted(set(links))[:30])
+run(main)

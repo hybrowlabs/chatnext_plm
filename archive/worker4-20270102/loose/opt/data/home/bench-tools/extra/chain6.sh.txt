@@ -1,0 +1,7 @@
+cd /opt/data/home/bench-tools; . ./env.sh; export PATH=$PWD/node24/node_modules/.bin:$PATH; A=$PWD/bench16/apps/chatnext_plm
+while pgrep -f "^sh extra/chain5.sh" >/dev/null; do sleep 3; done
+TIP=$(git -C $A rev-parse HEAD); sed -n '/^serve()/,/done; }$/p' extra/chain5.sh > extra/serve.fn; . extra/serve.fn
+git -C $A fetch -q $PWD/wt572 refs/tmp/fix646b; NEW=$(git -C $A rev-parse FETCH_HEAD)
+git -C $A checkout -q --detach 115f47ca; serve; python3 extra/646b.py main > extra/646b.main 2>&1
+git -C $A checkout -q --detach 50f078c3; serve; python3 extra/646b.py old > extra/646b.old 2>&1
+git -C $A checkout -q --detach $TIP; git -C $A -c user.name=w4 -c user.email=w4@example.com merge -q -m trial $NEW; git -C $A log --oneline -1; serve; python3 extra/646b.py new > extra/646b.new 2>&1; echo done6

@@ -1,0 +1,6 @@
+BT=/opt/data/home/bench-tools; . $BT/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH
+timeout 500 sh $BT/scripts/gate.sh 331 | grep -E "commit|PASS|FAIL"
+py() { cat $BT/scripts/chk_pre.py $BT/extra/$1.py > $BT/extra/$1.run.py; (cd $BT/bench16 && env/bin/python $BT/extra/$1.run.py 2>&1); }
+py 331seed > $BT/extra/331.seed.log; grep -E "EXTRA|Error" $BT/extra/331.seed.log
+(cd $BT/bench16; env/bin/python -I $BT/extra/331.py 2>&1 | grep -E "EXTRA|Error")
+py 331log | grep EXTRA

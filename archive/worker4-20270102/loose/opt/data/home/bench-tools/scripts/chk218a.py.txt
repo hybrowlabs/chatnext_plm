@@ -1,0 +1,14 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")()
+from frappe.model.workflow import apply_workflow
+rev = frappe.get_all("PLM Item Revision", filters={"state": "Draft"}, pluck="name", order_by="name")[0]
+doc = frappe.get_doc({"doctype": "PLM Document", "title": "synthetic drawing", "doc_type": "Drawing"}).insert()
+url = frappe.get_doc({"doctype": "File", "file_name": "syn218.txt", "content": "synthetic 218", "is_private": 1,
+    "attached_to_doctype": "PLM Document", "attached_to_name": doc.name}).insert().file_url
+frappe.db.set_value("PLM Document", doc.name, {"state": "Released", "file": url})
+r = frappe.get_doc("PLM Item Revision", rev); r.append("documents", {"document": doc.name}); r.save()
+apply_workflow(frappe.get_doc("PLM Item Revision", rev), "Submit for Review")
+x = frappe.get_doc("PLM Item Revision", rev); x.flags.plm_internal = True; x.state = "Released"; x.save()
+frappe.db.commit(); print("REV", rev); print("DOC", doc.name)

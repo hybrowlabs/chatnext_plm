@@ -1,0 +1,52 @@
+"""Rollback-only try-out of sample data on gate.local."""
+import os,sys,time,traceback
+import frappe
+frappe.init(site="gate.local"); frappe.connect()
+from unittest import mock
+from chatnext_plm import samples, sync_jobs
+from chatnext_plm.integration import triggers
+from chatnext_plm.api import samples as api
+real_commit=frappe.db.commit
+frappe.db.commit=lambda *a,**k: None
+D=(*samples.DOCTYPES,"Item","BOM","File","Item Price","PLM Sync Log","ToDo","Workflow Action","Comment","Version","Series")
+def counts(): return {d: frappe.db.count(d) for d in D if d!="Series"}
+def series(): return dict(frappe.db.sql("select name,current from tabSeries"))
+def step(n,f):
+    t=time.time()
+    try: r=f(); print("OK  ",n,round(time.time()-t,2),"s", str(r)[:400] if r is not None else ""); return r
+    except Exception as e: print("FAIL",n,type(e).__name__,str(e)[:300]); traceback.print_exc(limit=-4); return None
+try:
+    frappe.set_user(sys.argv[1] if len(sys.argv)>1 else "Administrator")
+    b=counts(); sb=series()
+    step("status",api.get_sample_status)
+    step("load",api.load_sample_data)
+    print(counts()); 
+    print("series changed", {k:(sb.get(k),v) for k,v in series().items() if sb.get(k)!=v})
+    step("load again",api.load_sample_data)
+    items=frappe.get_all("PLM Item Revision",filters={"is_sample":1,"state":"Released"},pluck="name"); boms=frappe.get_all("PLM BOM",filters={"is_sample":1,"state":"Released"},pluck="name")
+    u=frappe.session.user
+    step("sync",lambda: triggers.run_release_batch(items=items,boms=boms)); frappe.set_user(u)
+    print("sync", frappe.get_all("PLM Item Revision",filters={"is_sample":1},fields=["name","state","sync_status","sync_error","erpnext_item"])[:4], frappe.get_all("PLM BOM",filters={"is_sample":1},fields=["name","sync_status","sync_error","erpnext_bom"]))
+    # forge
+    for change in ({"is_sample":0},):
+        d=frappe.get_doc("PLM Item Revision","SAMPLE-0001-C"); d.update(change); d.flags=frappe._dict({"plm_loading_samples":1})
+        try: d.save(); print("BAD unmark allowed")
+        except frappe.PermissionError as e: print("OK   refused",e)
+    try: frappe.get_doc({"doctype":"PLM ECO Type","type_name":"zz","is_sample":1,"approver_roles":[{"role":"PLM Approver"}]}).insert(); print("BAD")
+    except frappe.PermissionError as e: print("OK   refused",e)
+    r=step("preview",api.preview_removal)
+    # company holds one
+    frappe.db.savepoint("x")
+    mine=frappe.get_doc({"doctype":"PLM Item Revision","part_number":"OWN-1","revision":"A","title":"Own","item_group":"Products","stock_uom":"Nos"}).insert(ignore_permissions=True)
+    bom=frappe.get_doc({"doctype":"PLM BOM","item_revision":mine.name,"bom_type":"Manufacturing","quantity":1,"lines":[{"component":"SAMPLE-0007-A","qty":1,"uom":"Nos","sequence":10}]}).insert(ignore_permissions=True)
+    frappe.get_doc({"doctype":"Item Price","item_code":"SAMPLE-0002","price_list":frappe.get_all("Price List",pluck="name")[0],"price_list_rate":3}).insert(ignore_permissions=True)
+    frappe.get_doc({"doctype":"File","file_name":"note.txt","content":"mine","attached_to_doctype":"PLM ECO","attached_to_name":"SAMPLE-ECO-0002"}).insert(ignore_permissions=True)
+    r=step("remove with use",api.remove_sample_data)
+    for k in (r or {}).get("kept",[]): print("  kept",k["doctype"],k["name"],"-",k["reason"])
+    print(frappe.db.exists("PLM Item Revision","OWN-1-A"),frappe.db.exists("PLM BOM",bom.name))
+    frappe.db.rollback(save_point="x")
+    step("remove",api.remove_sample_data)
+    a=counts(); print("equal",a==b,{k:(b[k],a[k]) for k in a if a[k]!=b[k]})
+    print("series after", {k:(sb.get(k),v) for k,v in series().items() if sb.get(k)!=v})
+finally:
+    frappe.db.rollback(); frappe.destroy()

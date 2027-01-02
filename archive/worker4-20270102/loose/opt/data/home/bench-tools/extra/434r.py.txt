@@ -1,0 +1,11 @@
+from chatnext_plm.api import approver
+eco = frappe.db.get_value("PLM ECO", {"title": "gate raised change"})
+frappe.set_user("plm-approver@example.com")
+try:
+    approver.decide(eco, "Rejected", "gate says no"); frappe.db.commit(); print("EXTRA rejected", eco)
+except Exception as e:
+    print("EXTRA decide failed", e)
+frappe.set_user("Administrator")
+for user, s in (("Administrator", "In Review"), ("plm-manager@example.com", "Released")):
+    frappe.set_user(user); d = frappe.get_doc("PLM Item Revision", "PN-00001-A"); d.state = s; d.save(); frappe.db.commit()
+print("EXTRA state", frappe.db.get_value("PLM ECO", eco, "state"))

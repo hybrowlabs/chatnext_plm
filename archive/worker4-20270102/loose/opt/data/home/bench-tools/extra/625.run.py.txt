@@ -1,0 +1,24 @@
+import os,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.api import manager,planner
+todos=lambda: [tuple(x.values()) for x in frappe.get_all("ToDo",{"reference_name":n},["allocated_to","status","description"])]
+n="ECO-2026-00001"; frappe.db.set_value("PLM ECO",n,"state","Approved"); frappe.db.sql("update `tabPLM ECO Item` set disposition_of_stock=NULL where parent=%s",n)
+print([(r.name,r.item_revision_from,r.item_revision_to,r.disposition_of_stock) for r in frappe.get_doc("PLM ECO",n).affected_items])
+frappe.db.commit()
+frappe.set_user("plm-manager@example.com"); p=manager.get_release_preview(n); print("before",p["can_ask_planners"],p["checks"])
+print("ask",manager.ask_planners(n)); frappe.db.commit(); print(todos()); p=manager.get_release_preview(n); print("after",p["can_ask_planners"],p["checks"])
+print("again",manager.ask_planners(n)); frappe.db.commit(); print(len(todos()))
+for u in ("viewer","engineer","planner"):
+    frappe.set_user("plm-%s@example.com"%u)
+    try: manager.ask_planners(n); print(u,"ALLOWED")
+    except Exception as e: print(u,type(e).__name__); frappe.db.rollback()
+frappe.set_user("plm-planner@example.com")
+print("notif",frappe.get_all("Notification Log",{"for_user":"plm-planner@example.com"},["subject","type","link","document_name"]))
+from chatnext_plm.api import common
+for f in dir(common):
+    if "notif" in f and not f.startswith("mark"):
+        try: print(f,str(getattr(common,f)())[:400])
+        except Exception as e: print(f,e)
+frappe.set_user("Administrator"); rows=frappe.get_doc("PLM ECO",n).affected_items
+frappe.set_user("plm-planner@example.com"); print("decide",planner.set_disposition(n,rows[0].name,"Use Up" if False else frappe.get_meta("PLM ECO Item").get_field("disposition_of_stock").options.strip().split("\n")[0])); frappe.db.commit(); frappe.set_user("Administrator"); print(todos())
+frappe.set_user("plm-manager@example.com"); print("final",manager.get_release_preview(n)["checks"])

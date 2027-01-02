@@ -1,0 +1,14 @@
+#!/bin/bash
+# usage: both.sh <worktree> : the same write from several people at the same moment, on a fresh site, dropped afterwards.
+. /opt/data/home/bench-tools/env.sh; cd $BT/bench16; S=w4-both.localhost; L=$BT/gate/both.log
+export USER_PASSWORD=Rq7-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+export ADMIN_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+git -C apps/chatnext_plm fetch -q $1 HEAD && git -C apps/chatnext_plm checkout -q --detach FETCH_HEAD || exit 1
+git -C apps/chatnext_plm log -1 --format=%H
+{ bench new-site $S --db-root-password ARCHIVE_PASSWORD_REQUIRED --admin-password "$ADMIN_PASSWORD" && bench --site $S set-config allow_tests true && bench --site $S install-app erpnext && bench --site $S install-app chatnext_plm; } > $L 2>&1 || { tail -c 2000 $L; exit 1; }
+(cd sites; ../env/bin/python $BT/extra/both_seed.py $S $BT/gate/both.json) 2>&1 | grep -v "RuntimeW\|Updating"
+CI=1 bench --site $S serve --port 8021 --noreload >> $L 2>&1 & A=$!
+for i in $(seq 40); do curl -s -o /dev/null http://127.0.0.1:8021/login && break; sleep 1; done
+(cd sites; ../env/bin/python $BT/extra/both.py http://127.0.0.1:8021 $BT/gate/both.json) > $BT/gate/both.out 2>&1; kill $A
+bench drop-site $S --force --no-backup --db-root-password ARCHIVE_PASSWORD_REQUIRED >/dev/null 2>&1; rm -rf archived/sites/$S*; ls sites | grep -c w4-both
+env/bin/python $BT/scripts/clear_jobs.py

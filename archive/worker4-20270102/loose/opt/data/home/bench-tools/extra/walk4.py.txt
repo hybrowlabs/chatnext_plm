@@ -1,0 +1,19 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+part,eco=sys.argv[1:3]
+def main(b):
+    l=W(b,"planner"); l.go("/plm/planner"); l.see(500); l.step("click change",lambda:l.p.get_by_text("Guide loop change").first.click(),3000); l.see()
+    l.step("Rework",lambda:l.btn("Rework").click(),3000); l.see(400)
+    a=W(b,"approver"); a.go("/plm/approver"); a.step("All details",lambda:a.p.get_by_text("Guide loop change").first.locator("xpath=ancestor::*[.//button[contains(.,'All details')]][1]").get_by_role("button",name="All details").first.click(),4000); a.see(1200)
+    a.step("Reject no reason",lambda:a.btn("Reject").click(),2000); a.see(900)
+    a.step("reason",lambda:a.p.locator("textarea").locator("visible=true").first.fill("Tolerance missing")); a.step("Reject",lambda:a.btn("Reject").click(),4000); a.see(500)
+    e=W(b,"engineer"); e.go("/plm/engineer"); e.see(1500); e.step("open sent back",lambda:e.p.get_by_text("Guide loop change").last.click(),3000); e.see(900)
+    e.step("desk Reopen",lambda:(e.go("/desk/plm-eco/"+eco),e.p.wait_for_timeout(3000),e.btn("Actions",False).click(),e.p.wait_for_timeout(800)))
+    print("   actions",[x.inner_text() for x in e.p.locator(".actions-btn-group .dropdown-item").all()])
+    e.step("Reopen",lambda:e.p.locator(".actions-btn-group .dropdown-item",has_text="Reopen").click(),4000)
+    e.go("/plm/change/"+eco); e.see(400); e.step("Submit again",lambda:e.btn("Submit for approval").click(),4000); e.see(500)
+    a.go("/plm/review/"+eco); a.step("Approve",lambda:a.btn("Approve").click(),4000); a.see(500); a.go("/plm/decided"); a.see(400)
+    m=W(b,"manager"); m.go("/plm/manager"); m.see(600); m.step("click ready",lambda:m.p.get_by_text("Guide loop change").first.click(),3500); m.see(1200)
+    m.step("Release now",lambda:m.btn("Release now").click(),2000); m.see(1500)
+    m.step("confirm",lambda:m.p.get_by_role("dialog").get_by_role("button",name="Release").last.click(),6000); m.see(1500)
+run(main)

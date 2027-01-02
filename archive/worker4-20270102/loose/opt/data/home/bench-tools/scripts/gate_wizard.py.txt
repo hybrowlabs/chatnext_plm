@@ -1,0 +1,11 @@
+import os, frappe
+BT = "/opt/data/home/bench-tools"
+os.chdir(BT + "/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from frappe.desk.page.setup_wizard.setup_wizard import setup_complete
+pw = open(BT + "/run/gate.secret").read().strip()
+r = setup_complete({"language":"English","country":"India","timezone":"Asia/Kolkata","currency":"INR",
+ "company_name":"Example Works","company_abbr":"EW","chart_of_accounts":"Standard","fy_start_date":"2026-04-01","fy_end_date":"2027-03-31",
+ "full_name":"Demo Admin","email":"demo-admin@example.com","password":pw})
+frappe.db.set_single_value("System Settings", "enable_onboarding", 0)
+frappe.db.commit(); print("setup", r)

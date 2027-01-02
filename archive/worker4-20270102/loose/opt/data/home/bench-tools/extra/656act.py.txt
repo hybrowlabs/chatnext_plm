@@ -1,0 +1,21 @@
+import sys, os, json
+sys.path.insert(0, "/opt/data/home/bench-tools/extra")
+import httpu; from httpu import U, msg, pwd
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); L = sys.argv[1]
+import frappe
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+def user(k, roles, typ="System User"):
+    m = "plm-%s@example.com" % k
+    if frappe.db.exists("User", m): frappe.delete_doc("User", m, force=1)
+    u = frappe.get_doc(dict(doctype="User", email=m, first_name=k, send_welcome_email=0, user_type=typ, new_password=pwd)).insert()
+    for r in roles: u.append("roles", dict(role=r)); u.save(); u.reload()
+    frappe.db.commit(); return m
+
+user("w4em", ["PLM Engineer", "PLM Manager"]); user("w4mv", ["PLM Manager", "PLM Viewer"])
+e, m, g = U("w4em"), U("w4mv"), U("engineer")
+c, b = e.api("frappe.client.insert", doc=json.dumps(dict(doctype="PLM Item Revision", title="Own part", stock_uom="Nos", item_group="Products"))); n = json.loads(b)["message"]["name"]
+def acts(u): return json.loads(u.api("chatnext_plm.api.engineer.get_part", name=n)[1])["message"]["actions"]
+def do(u, a): c, b = u.api("chatnext_plm.api.engineer.apply_part_action", name=n, action=a); return c, msg(b)
+print(L, "draft, creator:", acts(e)); print(L, "submit", do(e, "Submit for Review"))
+print(L, "in review, creator:", acts(e), "| other manager:", acts(m), "| engineer:", acts(g))
+print(L, "creator releases:", do(e, "Release")); print(L, "other manager releases:", do(m, "Release"), "| then creator:", acts(e))

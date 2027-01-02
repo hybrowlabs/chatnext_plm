@@ -1,0 +1,30 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/655c/"
+def P(b,r): return W(b,r,390,844)
+def main(b):
+    e=P(b,"engineer"); p=e.p; p.set_default_timeout(8000)
+    e.go("/plm/part/PN-00081-A"); 
+    def more(name):
+        x=e.p.get_by_role("button",name=name,exact=True).locator("visible=true")
+        if x.count(): x.first.click()
+        else: e.p.get_by_role("button",name=re.compile("more",re.I)).locator("visible=true").first.click(); e.p.wait_for_timeout(500); e.p.get_by_role("menuitem",name=name).first.click()
+    e.step("New revision",lambda:more("New revision"),3500); e.see(250)
+    for d in p.get_by_role("dialog").locator("visible=true").all(): print("dialog",d.inner_text()[:150]); d.get_by_role("button").last.click(); p.wait_for_timeout(3000)
+    part=p.url.split("/")[-1]; print(part); e.go("/plm/bom/"+part)
+    e.step("Copy previous BOM",lambda:more("Copy previous BOM"),3000); e.see(400)
+    q=P(b,"quality"); q.p.set_default_timeout(8000); q.go("/plm/quality"); q.see(500)
+    q.step("Changes tab",lambda:q.p.get_by_text("Changes",exact=True).locator("visible=true").last.click(),2500)
+    q.step("click request A",lambda:q.p.get_by_text("Guide request A").locator("visible=true").first.click(),2500); q.see(400)
+    q.step("Approve",lambda:q.btn("Approve").click(),2500); q.see(400)
+    m=P(b,"manager"); m.p.set_default_timeout(8000); m.go("/plm/manager")
+    m.step("open request B",lambda:m.p.get_by_text("Guide request B").locator("visible=true").first.click(),2500); m.see(400)
+    m.step("Reject no reason",lambda:m.btn("Reject").click(),2000); m.see(500)
+    m.step("reason",lambda:m.p.locator("textarea:visible").first.fill("Not needed"),300); m.step("Reject",lambda:m.btn("Reject").click(),2500); m.see(400)
+    m.go("/plm/manager"); m.step("open request C",lambda:m.p.get_by_text("Guide request C").locator("visible=true").first.click(),2500)
+    m.step("Return to Draft",lambda:m.btn("Return to Draft").click(),2500); m.see(300)
+    m.go("/plm/stuck"); m.see(600); m.step("Give to someone else",lambda:m.btn("Give to someone else").click(),2000); m.see(600)
+    m.go("/plm/sync"); m.see(500); m.step("Retry",lambda:m.btn("Retry").click(),3000); m.see(500)
+    for v in ("Gantt","Calendar"): 
+        m.go("/plm/schedule"); m.step("Schedule "+v,lambda:m.p.get_by_text(re.compile(v)).locator("visible=true").first.click(),2000)
+run(main)

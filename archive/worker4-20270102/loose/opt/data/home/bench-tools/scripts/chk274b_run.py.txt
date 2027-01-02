@@ -1,0 +1,28 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+b = frappe.get_all("BOM", filters={"plm_bom": "BOM-PN-0001-B", "docstatus": 1}, fields=["name", "item", "company"])[0]
+wh = frappe.get_all("Warehouse", filters={"company": b.company, "is_group": 0}, pluck="name")
+w = frappe.get_doc({"doctype": "Work Order", "production_item": b.item, "bom_no": b.name, "qty": 1, "company": b.company,
+    "wip_warehouse": wh[0], "fg_warehouse": wh[1], "skip_transfer": 0, "source_warehouse": wh[0]}); w.insert()
+for r in w.required_items: r.source_warehouse = wh[0]
+w.save(); w.submit(); frappe.db.commit()
+print("WO", w.name, b.name)
+from frappe.model.workflow import apply_workflow
+from chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco import decide
+eco = None
+for e in frappe.get_all("PLM ECO", pluck="name", order_by="name"):
+    if any(r.item_revision_from == "PN-0001-B" for r in frappe.get_doc("PLM ECO", e).affected_items): eco = e
+print("ECO", eco, [(r.bom_from, r.bom_to) for r in frappe.get_doc("PLM ECO", eco).affected_items])
+d = frappe.get_doc("PLM ECO", eco); d.reason = "synthetic"; d.affected_items[0].bom_from = "BOM-PN-0001-B"; d.affected_items[0].bom_to = "BOM-PN-0001-C"; d.save()
+apply_workflow(frappe.get_doc("PLM ECO", eco), "Submit for Approval"); frappe.db.commit()
+frappe.set_user("plm-approver@example.com"); decide(eco, "Approved", "ok"); frappe.db.commit()
+frappe.set_user("plm-manager@example.com"); apply_workflow(frappe.get_doc("PLM ECO", eco), "Release"); frappe.db.commit(); frappe.set_user("Administrator")
+import email, re
+for q in frappe.get_all("Email Queue", filters={"reference_name": eco}, fields=["name", "message"]):
+    m = email.message_from_string(q.message); s = str(m["Subject"]).replace("\n", "")
+    if "Work Order" in s:
+        print("MAIL", sorted(frappe.get_all("Email Queue Recipient", filters={"parent": q.name}, pluck="recipient")), s)
+        body = "".join((p.get_payload(decode=True) or b"").decode() for p in m.walk() if p.get_content_type() == "text/html")
+        link = [l for l in re.findall(r'href="([^"]+)"', body) if "report" in l.lower()]
+        print("LINK", link); open("/tmp/c274", "w").write(link[0] if link else "")

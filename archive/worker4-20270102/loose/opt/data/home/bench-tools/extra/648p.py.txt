@@ -1,0 +1,23 @@
+import os,sys,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm import webhooks as w, extensions
+from cryptography.fernet import Fernet
+L=sys.argv[1]; sent=[]
+class R: status_code=200
+def post(url,data=None,headers=None,**k): sent.append((url,"signed" if w.logic.SIGNATURE_HEADER in headers else "UNSIGNED")); return R
+ns={"__name__":"w648"}; exec(open("/opt/data/home/bench-tools/extra/w648.py").read(),ns); w._post=ns["_post"]; w._log=ns["_log"]
+w.requests.post=post
+r=frappe.get_single("PLM Extension Registry"); r.set("webhooks",[])
+for h,s in (("first","synthetic-one"),("second","synthetic-two"),("third",None)): r.append("webhooks",dict(url="https://%s.example.com/t0ken"%h,secret=s,enabled=1))
+r.save(); r.reload(); n=r.webhooks[0].name
+P=dict(doctype="PLM ECO",name="ECO-SYN",from_state="Draft",to_state="In Approval")
+def run(label):
+    sent.clear(); old=set(frappe.get_all("Error Log",pluck="name",limit=0))
+    try: extensions.deliver_webhook_event("chatnext_plm.webhooks.deliver",dict(P)); e="no error"
+    except Exception as x: e="RAISED %s %s"%(type(x).__name__,str(x)[:60])
+    print(L,label,"|",e,"| sent",sent,"| log",[(x.method,(x.error or "")[:140]) for x in frappe.get_all("Error Log",fields=["name","method","error"],limit=0) if x.name not in old])
+print("rows of __Auth:",frappe.db.sql("select fieldname,encrypted from `__Auth` where doctype='PLM Webhook Endpoint' and name=%s",n))
+run("all secrets good")
+for label,v in (("text that is not encrypted","not encrypted"),("encrypted with another key",Fernet(Fernet.generate_key()).encrypt(b"x").decode())):
+    frappe.db.sql("update `__Auth` set `password`=%s where doctype='PLM Webhook Endpoint' and name=%s and fieldname='secret'",(v,n)); run(label)
+frappe.db.sql("delete from `__Auth` where doctype='PLM Webhook Endpoint' and name=%s",n); run("stored value missing"); print("masked field:",[x.secret for x in frappe.get_single("PLM Extension Registry").webhooks]); frappe.db.rollback()

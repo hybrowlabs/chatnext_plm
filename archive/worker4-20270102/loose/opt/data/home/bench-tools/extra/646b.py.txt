@@ -1,0 +1,61 @@
+# HTTP test of a document's earlier files, as each role.
+import os,sys,json,io,zipfile,urllib.request,urllib.parse,http.cookiejar,mimetypes,uuid
+B="http://127.0.0.1:8016"; pwd=open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+class U:
+    def __init__(s,k):
+        s.o=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())); s.k=k
+        c,_=s.go("/api/method/login",dict(usr="plm-%s@example.com"%k,pwd=pwd)); assert c==200,(k,c)
+        s.tok=""; 
+    def go(s,p,d=None,h=None,raw=None):
+        r=urllib.request.Request(B+p,data=raw if raw is not None else (urllib.parse.urlencode(d).encode() if d is not None else None),headers=h or {})
+        try: x=s.o.open(r,timeout=60); return x.status,x.read()
+        except urllib.error.HTTPError as e: return e.code,e.read()
+    def api(s,m,**d): c,b=s.go("/api/method/"+m,d,{"X-Frappe-CSRF-Token":s.tok}); return c,b
+def up(u,name,content,doc):
+    bd=uuid.uuid4().hex; f=dict(is_private="1",doctype="PLM Document",docname=doc); b=b"".join(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n"%(bd,k,v)).encode() for k,v in f.items())
+    b+=("--%s\r\nContent-Disposition: form-data; name=\"file\"; filename=\"%s\"\r\nContent-Type: application/pdf\r\n\r\n"%(bd,name)).encode()+content+("\r\n--%s--\r\n"%bd).encode()
+    c,r=u.go("/api/method/upload_file",raw=b,h={"Content-Type":"multipart/form-data; boundary="+bd}); return json.loads(r)["message"]["file_url"] if c==200 else (c,r[:300])
+def pdf(mark):
+    objs=[b"<< /Type /Catalog /Pages 2 0 R >>",b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>"]
+    out=b"%PDF-1.4\n%"+mark+b"\n"; pos=[]
+    for i,o in enumerate(objs,1): pos.append(len(out)); out+=b"%d 0 obj\n"%i+o+b"\nendobj\n"
+    x=len(out); out+=b"xref\n0 4\n0000000000 65535 f \n"+b"".join(b"%010d 00000 n \n"%n for n in pos)
+    return out+b"trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"%x
+def msg(b):
+    try: j=json.loads(b); return (json.loads(json.loads(j["_server_messages"])[0])["message"] if j.get("_server_messages") else j.get("exception",""))[:110]
+    except Exception: return ""
+import subprocess
+L=sys.argv[1]; P=lambda *a:print(L,*a)
+e=U("engineer"); 
+def new(title):
+    c,b=e.go("/api/resource/PLM%20Document",raw=json.dumps({"title":title,"doc_type":"Drawing"}).encode(),h={"Content-Type":"application/json"}); assert c==200,(c,b[:400]); return json.loads(b)["data"]["name"]
+def checkin(d,name,body):
+    c,b=e.api("chatnext_plm.api.engineer.check_out",name=d); assert c==200,("out",c,msg(b))
+    f=up(e,name,body,d); assert isinstance(f,str),f
+    c,b=e.api("chatnext_plm.api.engineer.check_in",name=d,file_url=f,comment="synthetic"); assert c==200,("in",c,msg(b)); return f
+d=new("S646 "+L); u1=checkin(d,"s646-%s-v1.pdf"%L,pdf(b"version ONE "+L.encode())); u2=checkin(d,"s646-%s-v2.pdf"%L,pdf(b"version TWO "+L.encode()))
+dc=U("doccontrol"); 
+c,b=dc.api("chatnext_plm.api.doccontrol.release",document=d); P("release",c,msg(b)); P(d,u1,u2)
+for k in ("engineer","doccontrol","manager","viewer","planner","approver","quality","supplier"):
+    u=U(k); out=[]
+    for n,a in (("v1",u1),("v2",u2)):
+        c,b=u.go(a); out.append("%s %s%s"%(n,c," right file" if (b"ONE" if n=="v1" else b"TWO") in b else ""))
+    c,b=u.go("/api/resource/File?"+urllib.parse.urlencode({"filters":json.dumps([["attached_to_name","=",d]]),"fields":'["name","file_url"]'})); fs=json.loads(b).get("data",[]) if c==200 else c
+    names={x["file_url"]:x["name"] for x in fs} if isinstance(fs,list) else {}
+    out.append("File list "+(",".join("v1" if x==u1 else "v2" for x in names) if names else str(fs)))
+    P(k,out)
+    if k=="engineer": allnames=names
+    if k in("viewer","planner","approver"):
+        z=u.api("frappe.core.api.file.zip_files",files=json.dumps(list(allnames.values())))
+        try: P("   zip",z[0],[(n,zipfile.ZipFile(io.BytesIO(z[1])).read(n)[10:35]) for n in zipfile.ZipFile(io.BytesIO(z[1])).namelist()])
+        except Exception as x: P("   zip",z[0],msg(z[1]))
+        z=u.api("frappe.core.doctype.file.file.zip_files",files=json.dumps(list(allnames.values()))); P("   zip, old path",z[0],b"v1.pdf" in z[1],msg(z[1]))
+A=u1
+for k,spelling in [(k,x) for k in ("viewer","planner","engineer") for x in ("plain","full","full /./")]:
+    u=U(k); u1s={"plain":A,"full":B+A,"full /./":B+A.replace("/private/","/private/./")}[spelling]
+    for via in ("resource","upload_file"):
+        c,b=u.go("/api/resource/File",raw=json.dumps({"file_url":u1s,"file_name":"mine.pdf","is_private":1}).encode(),h={"Content-Type":"application/json"}) if via=="resource" else u.api("upload_file",file_url=u1s,is_private=1)
+        c2,b2=u.go(u1); P("register own File",k,spelling,via,c,msg(b),"-> open v1",c2,b"ONE" in b2)
+        if c==200:
+            j=json.loads(b); n=(j.get("data") or j.get("message"))["name"]; P("   stored as",(j.get("data") or j.get("message"))["file_url"],"removed",u.go("/api/resource/File/"+n,raw=b"",h={"X-HTTP-Method-Override":"DELETE"})[0] if 0 else subprocess.run(["/opt/data/home/bench-tools/bench16/env/bin/python","-c","import os,frappe,sys;os.chdir('/opt/data/home/bench-tools/bench16/sites');frappe.init(site='gate.local');frappe.connect();frappe.db.delete('File',{'name':sys.argv[1]});frappe.db.commit()",n]).returncode)
+d3=new("S646 third "+L); checkin(d3,"s646-%s-c1.pdf"%L,pdf(b"C1 "+L.encode())); checkin(d3,"s646-%s-c2.pdf"%L,pdf(b"C2 "+L.encode())); P("a further check-in works",d3)

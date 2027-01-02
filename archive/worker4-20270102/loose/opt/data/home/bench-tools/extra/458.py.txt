@@ -1,0 +1,10 @@
+for t,src in (("gate bracket plate","Make"),("gate bought bearing","Buy")):
+    frappe.set_user("plm-engineer@example.com")
+    r=frappe.get_doc({"doctype":"PLM Item Revision","title":t,"stock_uom":"Nos","item_group":"Products","source_type":src}).insert().name
+    print("EXTRA draft",r); frappe.db.commit()
+d=frappe.get_doc({"doctype":"PLM Document","title":"gate drawing","doc_type":"Drawing"}).insert(); d.check_out(); frappe.db.commit()
+if not frappe.db.exists("PLM ECO Type","Design Change"):
+    frappe.set_user("Administrator"); frappe.get_doc({"doctype":"PLM ECO Type","type_name":"Design Change","approver_roles":[{"role":"PLM Approver","stage":1}]}).insert(); frappe.db.commit()
+frappe.set_user("Administrator")
+from chatnext_plm.api import engineer
+frappe.set_user("plm-engineer@example.com"); h=engineer.get_workbench(); print("EXTRA wb",[(x["name"],x["title"],x["waiting_on"]) for x in h["drafts"]], len(h["ecos"]), h["checked_out"]); frappe.set_user("Administrator")

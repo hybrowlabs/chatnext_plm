@@ -1,0 +1,23 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+def release(name):
+    for user, s in (("Administrator", "In Review"), ("plm-manager@example.com", "Released")):
+        frappe.set_user(user); d = frappe.get_doc("PLM BOM", name); d.state = s; d.save(); frappe.db.commit()
+    frappe.set_user("Administrator")
+def new_bom(rev, bom_type, lines):
+    d = frappe.get_doc({"doctype": "PLM BOM", "item_revision": rev, "bom_type": bom_type, "quantity": 1,
+        "lines": [dict({"component_type": "PLM Item Revision", "uom": "Nos", "qty": 2}, **l) for l in lines]}); d.insert(); frappe.db.commit(); return d.name
+def state(label, item):
+    print("EXTRA", label, "default=", frappe.db.get_value("Item", item, "default_bom"), [(b.name, b.plm_bom, b.is_default, b.is_active) for b in frappe.get_all("BOM", filters={"item": item, "docstatus": 1}, fields=["name","plm_bom","is_default","is_active"], order_by="name")])
+state("after MFG sync PN-0002", "PN-0002")
+d = frappe.get_doc("BOM", frappe.db.get_value("BOM", {"plm_bom": "BOM-PN-0002-A-MFG", "docstatus": 1})); d.cancel(); frappe.db.commit()
+state("after cancelling MFG ERPNext BOM", "PN-0002")
+e = frappe.get_doc("BOM", frappe.db.get_value("BOM", {"plm_bom": "BOM-PN-0002-A-ENG", "docstatus": 1})); e.is_default = 1
+try:
+    e.save(); frappe.db.commit()
+except Exception as x:
+    frappe.db.rollback(); print("EXTRA manual default raised", x)
+state("after ticking default on ENG", "PN-0002")
+print("EXTRA errors", [x.method for x in frappe.get_all("Error Log", fields=["method"], limit=5)])

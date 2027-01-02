@@ -1,0 +1,18 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const rev=process.env.REV||'PN-0001-A';
+ for (const [k,w] of [['engineer',1300],['engineer',390],['viewer',1300],['planner',1300],['supplier',1300]]) {
+  const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); const errs=[];
+  p.on('pageerror',e=>errs.push('pageerror '+String(e).slice(0,150)));
+  p.on('response',r=>{if(r.status()>=400) errs.push(r.status()+' '+r.url().replace('http://127.0.0.1:8016','').slice(0,110))});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/part/'+rev,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000);
+  const t=(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+  console.log('EXTRA',k,w,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'url',p.url().replace('http://127.0.0.1:8016',''));
+  console.log('EXTRA text',t.slice(0,500)); console.log('EXTRA errs',JSON.stringify(errs.slice(0,6)));
+  await p.screenshot({path:`/tmp/c311-${k}-${w}.png`});
+ }
+ await b.close();
+})();

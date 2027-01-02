@@ -1,0 +1,1 @@
+print("EXTRA", [ (d.method, d.error[-1200:]) for d in frappe.get_all("Error Log",filters={"method":["like","PLM notification%"]},fields=["method","error"],limit=1)]); print("EXTRA rep", frappe.db.get_value("Report","PLM Superseded BOM Work Orders",["ref_doctype"]), [r.role for r in frappe.get_doc("Report","PLM Superseded BOM Work Orders").roles])

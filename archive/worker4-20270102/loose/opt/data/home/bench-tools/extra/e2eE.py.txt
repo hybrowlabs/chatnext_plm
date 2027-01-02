@@ -1,0 +1,15 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+rev,child=sys.argv[1:3]
+def main(b):
+    m=W(b,"manager"); e=W(b,"engineer")
+    def relbom(label):
+        m.go("/plm/part/"+rev); m.btn("Release BOM").click(); m.p.wait_for_timeout(1000)
+        m.step(label,lambda:m.p.get_by_role("dialog").get_by_role("button",name="Release").last.click(),6000); m.see(900,40)
+    relbom("confirm, component not released")
+    m.go("/plm/part/"+child); m.step("Return to Draft",lambda:m.btn("Return to Draft").click(),3000)
+    if m.p.get_by_role("dialog").count(): m.see(900); m.step("confirm return",lambda:m.p.get_by_role("dialog").get_by_role("button").first.click(),3000)
+    e.go("/plm/part/"+child); e.step("Submit",lambda:e.btn("Submit for Review").click(),4000); e.see(250)
+    m.go("/plm/part/"+child); m.step("Release component",lambda:m.btn("Release").click(),4000); m.see(300)
+    relbom("confirm, component released")
+run(main)

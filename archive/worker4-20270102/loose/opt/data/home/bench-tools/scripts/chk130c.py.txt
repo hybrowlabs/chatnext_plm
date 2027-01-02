@@ -1,0 +1,16 @@
+import re, time, requests
+B = "http://127.0.0.1:8016"
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+def user(email):
+    s = requests.Session(); s.trust_env = False
+    s.post(B + "/api/method/login", data={"usr": email, "pwd": pw}).raise_for_status()
+    m = re.search(r'csrf_token["\']?\s*[=:]\s*["\']([0-9a-f]{20,})', s.get(B + "/desk").text)
+    if m: s.headers["X-Frappe-CSRF-Token"] = m.group(1)
+    return s
+a, m = user("plm-approver@example.com"), user("plm-manager@example.com")
+names = ["ECO-2026-0000%d" % i for i in (1, 2, 3, 4)]
+for n in names:
+    d = m.get(B + "/api/resource/PLM ECO/" + n).json()["data"]
+    c = m.get(B + "/api/resource/Comment", params={"filters": '[["reference_name","=","%s"],["comment_type","=","Comment"]]' % n, "fields": '["content"]'}).json().get("data")
+    revs = [(r["item_revision_to"], m.get(B + "/api/resource/PLM Item Revision/" + r["item_revision_to"]).json()["data"]) for r in d["affected_items"]]
+    print(n, d["eco_type"], d["state"], [(k, v["state"], v.get("sync_status")) for k, v in revs], [x["content"][:200] for x in c or []])

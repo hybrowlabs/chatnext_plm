@@ -1,0 +1,3 @@
+for n in frappe.get_all("PLM ECO", pluck="name"):
+    frappe.db.set_value("PLM ECO", n, "submitted_on", frappe.utils.add_days(frappe.utils.now_datetime(), -9))
+frappe.db.commit()

@@ -1,0 +1,16 @@
+def step(dt, name, user, s):
+    frappe.set_user(user); d=frappe.get_doc(dt,name); d.state=s; d.save(); frappe.db.commit(); frappe.set_user("Administrator")
+sent = []
+frappe.sendmail = lambda **kw: sent.append(kw)
+frappe.set_user("plm-engineer@example.com")
+r = frappe.get_doc({"doctype":"PLM Item Revision","title":"gate bom mail","stock_uom":"Nos","item_group":"Products"}).insert().name; frappe.db.commit()
+c = frappe.get_doc({"doctype":"PLM Item Revision","title":"gate bom child","stock_uom":"Nos","item_group":"Products"}).insert().name; frappe.db.commit()
+for n in (c, r):
+    step("PLM Item Revision", n, "plm-engineer@example.com", "In Review"); step("PLM Item Revision", n, "plm-manager@example.com", "Released")
+frappe.set_user("plm-engineer@example.com"); b = new_bom(r, "Manufacturing", [{"component": c}])
+sent.clear(); release(b)
+def got(): return [(m["recipients"], m["subject"]) for m in sent if "released by" in m["subject"]]
+print("EXTRA bom form release", got())
+sent.clear(); d = frappe.get_doc("PLM BOM", b); d.save(); frappe.db.commit(); print("EXTRA resave", got())
+from chatnext_plm.sync_jobs import run_one
+frappe.set_user("Administrator")

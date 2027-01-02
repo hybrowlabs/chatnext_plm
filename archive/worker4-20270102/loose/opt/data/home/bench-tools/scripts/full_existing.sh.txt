@@ -1,0 +1,27 @@
+#!/bin/sh
+# usage: full_existing.sh <commit>
+# The repository's bench_check.sh at one commit, on the existing gate.local site instead of a new
+# one: the database is put back to a clean Frappe + ERPNext first. No site is made or dropped.
+set -eu
+BT=/opt/data/home/bench-tools; . $BT/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH
+APP=$BT/bench16/apps/chatnext_plm; SHA=$(git -C $APP rev-parse "$1^{commit}")
+for p in $(pgrep -f 'bench_helper frappe --site gate.local serve'); do kill $p; done; sleep 1
+git -C $APP checkout -q -- .; git -C $APP clean -qfd -e node_modules; git -C $APP checkout -q --detach $SHA
+cd $BT/bench16; OUT=$BT/gate/full-$SHA; mkdir -p $OUT/pages
+CLEAN=$BT/gate/clean_erpnext.sql.gz; DB=_c06b42f3fdc4b56c
+sql() { mariadb --socket=$BT/run/mysql.sock -uroot -pARCHIVE_PASSWORD_REQUIRED "$@"; }
+if [ ! -s $CLEAN ]; then
+  bench --site gate.local reinstall --yes --db-root-username root --db-root-password ARCHIVE_PASSWORD_REQUIRED --admin-password "$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+  bench --site gate.local install-app erpnext
+  mariadb-dump --socket=$BT/run/mysql.sock -uroot -pARCHIVE_PASSWORD_REQUIRED --single-transaction $DB | gzip > $CLEAN.tmp && mv $CLEAN.tmp $CLEAN
+fi
+redis-cli -p 11000 flushdb >/dev/null; redis-cli -p 13000 flushdb >/dev/null
+sql -e "DROP DATABASE IF EXISTS \`$DB\`; CREATE DATABASE \`$DB\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+gzip -dc $CLEAN | sql $DB
+sed -e 's/^SITE=.*/SITE=gate.local/' -e '/already exists/d' -e '/^    bench drop-site/d' \
+    -e '/^bench new-site/,/NEW_SITE_ARGS/c\bench --site "$SITE" set-admin-password "$ADMIN_PASSWORD"' \
+    -e '/^site install-app erpnext/d' $APP/scripts/bench_check.sh > $BT/run/bench_check_existing.sh
+export FONTCONFIG_FILE=$BT/browser/fonts.conf DB_ROOT_PASSWORD=ARCHIVE_PASSWORD_REQUIRED BROWSER_CHECKS=1 BROWSER_PYTHON=$BT/pwvenv/bin/python
+export CHROMIUM=/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell PAGE_SHOTS_DIR=$OUT/pages
+rc=0; sh $BT/run/bench_check_existing.sh > $OUT/check.log 2>&1 || rc=$?
+echo "rc=$rc $SHA"; tail -4 $OUT/check.log

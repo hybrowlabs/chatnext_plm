@@ -1,0 +1,11 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
+ for(const [k,path,v,t] of [['planner','upcoming','Table','New gasket'],['planner','upcoming','Gantt','New gasket'],['planner','upcoming','Calendar','New gasket'],['planner','work-orders','Table','MFG-WO-GT-00001'],['planner','work-orders','Gantt','MFG-WO-GT-00001'],['planner','work-orders','Calendar','MFG-WO-GT-00001'],['viewer','changes','Calendar','New gasket'],['viewer','changes','Gantt','New gasket']])
+ for(const w of [1440,390]){ const p=await (await b.newContext({viewport:{width:w,height:900}})).newPage();
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle'}); await p.waitForTimeout(1500);
+  await p.getByText(v,{exact:true}).filter({visible:true}).first().click(); await p.waitForTimeout(1000);
+  try{ await p.getByText(t).filter({visible:true}).first().click({timeout:5000}); await p.waitForTimeout(4000);}catch(e){console.log('click failed')}
+  console.log(k,path,v,w,'->',p.url().slice(21),(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ').slice(-110)); await p.context().close(); }
+ await b.close(); })();

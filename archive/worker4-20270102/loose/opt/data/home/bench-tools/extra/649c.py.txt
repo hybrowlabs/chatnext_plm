@@ -1,0 +1,24 @@
+import sys
+src=open("/opt/data/home/bench-tools/extra/649.py").read(); i=src.index("def ecr(u):"); exec(src[:i])
+a=U("approver"); L2=L
+n=fr("""
+from chatnext_plm import bench_check as b
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+t='S649 type'
+if not frappe.db.exists('PLM ECO Type',t): frappe.get_doc({'doctype':'PLM ECO Type','type_name':t,'requires_impact_analysis':0,'auto_release':0,'approver_roles':[{'role':'PLM Approver'}]}).insert()
+old=b._release_part(b._part('S649 old part '+sys.argv[1])); frappe.db.commit()
+frappe.set_user('plm-manager@example.com'); new=new_revision(old.name); frappe.db.commit()
+print(old.name, new, frappe.db.get_value('PLM Item Revision',new,'owner'))
+""",L).splitlines()[-1]; P("revision by the manager:",n); old,new,_=n.split()
+def eco(u): return u.new("PLM ECO",title="S649 eco "+L,eco_type="S649 type",reason="Synthetic",affected_items=[dict(item_revision_from=old,item_revision_to=new,disposition_of_stock="Use as is")])
+x=eco(e); P("ECO by the engineer",x); P("submit",e.act("PLM ECO",x,"Submit for Approval")); P("approve",a.act("PLM ECO",x,"Approve"))
+P("8 release by the manager who made the revision:",m.act("PLM ECO",x,"Release")); P("   revisions now",fr("print([(r,frappe.db.get_value('PLM Item Revision',r,'state')) for r in sys.argv[1:]])",old,new).splitlines()[-1])
+n=fr("""
+from chatnext_plm import bench_check as b
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+old=b._release_part(b._part('S649 second part '+sys.argv[1])); print(old.name,new_revision(old.name))
+""",L).splitlines()[-1]; old,new=n.split()
+y=eco(m); P("ECO by the manager",y)
+if isinstance(y,str):
+    P("7 change its author by PUT:",m.put("PLM ECO",y,owner="plm-engineer@example.com")); P("  submit",e.act("PLM ECO",y,"Submit for Approval"))
+    P("  own ECO, button:",m.act("PLM ECO",y,"Approve")," PUT:",m.put("PLM ECO",y,state="Approved"))

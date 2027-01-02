@@ -1,0 +1,13 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+old = open("/tmp/c235").read().split("DOC ")[1].split()[0]
+new = open("/tmp/c235n").read().strip()
+url = frappe.get_doc({"doctype": "File", "file_name": new + "two.txt", "content": "synthetic two", "is_private": 1,
+    "attached_to_doctype": "PLM Document", "attached_to_name": new}).insert().file_url; frappe.db.commit()
+frappe.set_user("plm-doccontrol@example.com")
+x = frappe.get_doc("PLM Document", new); x.check_out(); frappe.get_doc("PLM Document", new).check_in(url)
+frappe.get_doc("PLM Document", new).release(); frappe.db.commit(); frappe.set_user("Administrator")
+for n in (old, new):
+    print(frappe.db.get_value("PLM Document", n, ["name", "doc_number", "state", "supersedes", "version"]),
+          frappe.get_all("Comment", filters={"reference_name": n, "comment_type": "Info"}, pluck="content"))

@@ -1,0 +1,174 @@
+import json,re,pathlib
+def sub(path, *pairs):
+    p=pathlib.Path(path); t=p.read_text()
+    for a,b in pairs:
+        assert t.count(a)>=1,(path,a); t=t.replace(a,b,1)
+    p.write_text(t)
+FIELD={"fieldname":"is_sample","fieldtype":"Check","label":"Sample Data","default":"0","read_only":1,"no_copy":1,
+ "depends_on":"is_sample","description":"Set by Load sample data. Remove sample data deletes this record.","in_standard_filter":1}
+AFTER={"plm_item_revision":"adopted","plm_eco_type":"auto_release","plm_document":"external_visible","plm_bom":"state","plm_eco":"title"}
+for d,after in AFTER.items():
+    p=pathlib.Path(f"chatnext_plm/chatnext_plm/doctype/{d}/{d}.json"); raw=p.read_text(); j=json.loads(raw)
+    assert after in j["field_order"],(d,j["field_order"])
+    j["field_order"].insert(j["field_order"].index(after)+1,"is_sample")
+    i=[f["fieldname"] for f in j["fields"]].index(after); j["fields"].insert(i+1,dict(FIELD))
+    j["modified"]="2026-12-25 12:00:00.000000"
+    p.write_text(json.dumps(j,indent=1,ensure_ascii=False)+("\n" if raw.endswith("\n") else ""))
+S="chatnext_plm/demo/synthetic.py"
+sub(S,
+('''docs/02-data-model.md. Everything is invented: part numbers ``PN-xxxx``,
+users ``*@example.com``. ``load(frappe_module)`` inserts it on a real site
+and is idempotent (existing names are skipped).''','''docs/02-data-model.md. Everything is invented: users are ``*@example.com``, and all
+numbers start with ``SAMPLE-``, so they use up none of the company's own.
+``load(frappe_module)`` inserts it on a real site and is idempotent (existing names are
+skipped). ``chatnext_plm.samples`` finds the records by their mark and removes them.'''),
+('_NOUNS = [','''#: Field on every sample record. Only a load, which sets the flag, can set it.
+MARK = "is_sample"
+LOADING = "plm_loading_samples"
+#: ``attached_to_field`` of the files the loader adds.
+FILE_MARK = "plm_sample_file"
+CHANGE_TYPE = "Sample change"
+
+_NOUNS = ['''),
+('''        "name": "Design Change", "approver_roles": ["PLM Approver"],
+        "requires_impact_analysis": 1, "auto_release": 0})
+    data["PLM ECO Type"].append({
+        "name": "Document Only", "approver_roles": ["PLM Approver"],
+        "requires_impact_analysis": 0, "auto_release": 1})
+''','''        "name": CHANGE_TYPE, "approver_roles": ["PLM Approver"],
+        "requires_impact_analysis": 1, "auto_release": 0})
+'''),
+('return "PN-%04d" % counter','return "SAMPLE-%04d" % counter'),
+('''    for _ in range(assemblies):''','''    for number in range(1, assemblies + 1):'''),
+('''            "doc_number": "DOC-%s" % apn,''','''            "name": "SAMPLE-DOC-%04d" % number, "doc_number": "SAMPLE-DOC-%04d" % number,'''),
+('''            "title": "Update %s to rev C" % apn, "eco_type": "Design Change",''','''            "name": "SAMPLE-ECO-%04d" % number,
+            "title": "Update %s to rev C" % apn, "eco_type": CHANGE_TYPE,'''),
+('''# Fields that identify a record whose name is assigned by the site.
+NATURAL_KEYS = {"PLM Document": "doc_number", "PLM ECO": "title"}
+
+
+def load(''','''def model_number(revision):
+    """The document that holds the 3D model of a sample revision."""
+    return revision.replace("SAMPLE-", "SAMPLE-CAD-", 1)
+
+
+@contextlib.contextmanager
+def _loading(frappe):
+    frappe.flags[LOADING] = True
+    try:
+        yield
+    finally:
+        frappe.flags[LOADING] = False
+
+
+def load('''),
+('''import random
+''','''import contextlib
+import random
+'''),
+('''    created: dict[str, int] = {}
+    for doctype in''','''    with _loading(frappe):
+        return _load(frappe, data)
+
+
+def _load(frappe, data):
+    created: dict[str, int] = {}
+    group = _item_group(frappe)
+    for doctype in'''),
+('''            rec = dict(rec, doctype=doctype)
+            if doctype == "PLM ECO Type":
+                rec["type_name"] = rec.pop("name")
+                rec["approver_roles"] = [{"role": r} for r in rec["approver_roles"]]
+                existing = frappe.db.exists(doctype, rec["type_name"])
+            elif doctype in NATURAL_KEYS:
+                key = NATURAL_KEYS[doctype]
+                existing = frappe.db.exists(doctype, {key: rec[key]})
+            elif doctype == "PLM BOM":
+                # By what it is for: earlier demo BOMs are named without a type code.
+                existing = frappe.db.exists(doctype, {"item_revision": rec["item_revision"],
+                                                      "bom_type": rec["bom_type"]})
+            else:
+                existing = frappe.db.exists(doctype, rec["name"])
+            if existing:
+                continue
+''','''            if frappe.db.exists(doctype, rec["name"]):
+                continue
+            rec = dict(rec, doctype=doctype, **{MARK: 1})
+            name = rec.pop("name")
+            if doctype == "PLM ECO Type":
+                rec["type_name"] = name
+                rec["approver_roles"] = [{"role": r} for r in rec["approver_roles"]]
+            if doctype == "PLM Item Revision":
+                rec["item_group"] = group
+'''),
+('''            doc.insert(ignore_permissions=True)
+            if after:''','''            # Documents and changes would otherwise take the next number of the company's series.
+            doc.insert(ignore_permissions=True, set_name=name)
+            if after:'''),
+('''def attach_models(''','''def _item_group(frappe):
+    """ERPNext's own group for goods, or any other that can hold Items."""
+    if frappe.db.exists("Item Group", "Products"):
+        return "Products"
+    return frappe.db.exists("Item Group", {"is_group": 0})
+
+
+def attach_models('''),
+('''    from chatnext_plm.demo.model import bracket_glb
+
+    made = 0
+    for bom in (data or build_dataset())["PLM BOM"]:''','''    with _loading(frappe):
+        return _attach_models(frappe, data or build_dataset())
+
+
+def _attach_models(frappe, data):
+    from chatnext_plm.demo.model import bracket_glb
+
+    made = 0
+    for bom in data["PLM BOM"]:'''),
+('number = "CAD-%s" % revision','number = model_number(revision)'),
+('if frappe.db.exists("PLM Document", {"doc_number": number}):','if frappe.db.exists("PLM Document", number):'),
+('''"external_visible": int(released)}).insert()''','''"external_visible": int(released), MARK: 1}).insert(set_name=number)'''),
+('''"attached_to_name": document.name,
+''','''"attached_to_name": document.name,
+            "attached_to_field": FILE_MARK,
+'''),
+('''comment="Demo model"''','''comment="Sample model"'''),
+)
+sub("chatnext_plm/samples.py",
+('''not doc.flags.get(synthetic.LOADING)''','''not frappe.flags.get(synthetic.LOADING)'''),
+('''    for doctype, records in data.items():
+        taken = frappe.get_all(doctype, limit=1, pluck="name", filters={
+            "name": ["in", [record["name"] for record in records]], synthetic.MARK: 0})
+''','''    names = {doctype: [record["name"] for record in records] for doctype, records in data.items()}
+    names["PLM Document"] += [synthetic.model_number(bom["item_revision"]) for bom in data[BOM]]
+    for doctype, wanted in names.items():
+        taken = frappe.get_all(doctype, limit=1, pluck="name", filters={
+            "name": ["in", wanted], synthetic.MARK: 0})
+'''))
+sub("chatnext_plm/integration/guards.py",('''def item_on_trash(doc, method=None):
+''','''def item_on_trash(doc, method=None):
+    if frappe.flags.get(SYNC_FLAG):
+        return  # sample data is being removed (chatnext_plm.samples)
+'''))
+sub("chatnext_plm/integration/triggers.py",('''    frappe.set_user("Administrator")
+''','''    frappe.set_user("Administrator")
+    # Sample data can be removed while this waits in the queue.
+    items, boms, obsolete = _existing(REVISION, items), _existing(BOM, boms), _existing(REVISION, obsolete)
+'''),('''def run_release_batch(''','''def _existing(doctype, names):
+    return [name for name in names if frappe.db.exists(doctype, name)]
+
+
+def run_release_batch('''))
+sub("chatnext_plm/chatnext_plm/notifications.py",('filters={"state": "In Approval"}, fields=["name", "title"','filters={"state": "In Approval", "is_sample": 0}, fields=["name", "title"'),
+('filters={"checked_out_by": ["is", "set"]},\n\t\tfields=["name", "title", "checked_out_by"','filters={"checked_out_by": ["is", "set"], "is_sample": 0},\n\t\tfields=["name", "title", "checked_out_by"'),
+('"checked_out_by": ["is", "not set"]},','"checked_out_by": ["is", "not set"], "is_sample": 0},'))
+h=pathlib.Path("chatnext_plm/hooks.py"); t=h.read_text()
+M='"chatnext_plm.samples.protect_mark"'
+t=t.replace('    "PLM ECO": {"validate"','    "PLM ECO Type": {"before_validate": %s},\n    "PLM ECO": {"before_validate": %s,\n                "validate"'%(M,M),1)
+t=t.replace('    "PLM Document": {"validate"','    "PLM Document": {"before_validate": %s,\n                     "validate"'%M,1)
+t=t.replace('    "PLM Item Revision": {"before_validate": "chatnext_plm.chatnext_plm.authorship.refuse_own_approval",','    "PLM Item Revision": {"before_validate": ["chatnext_plm.chatnext_plm.authorship.refuse_own_approval",\n                                              %s],'%M,1)
+t=t.replace('    "PLM BOM": {"validate"','    "PLM BOM": {"before_validate": %s,\n                "validate"'%M,1)
+assert t.count("protect_mark")==5; h.write_text(t)
+sub("scripts/capture_screens.py",('"PN-0001-B", "PN-0001-C", "Update PN-0001 to rev C"','"SAMPLE-0001-B", "SAMPLE-0001-C", "Update SAMPLE-0001 to rev C"'),('RELEASED, "PN-0001"','RELEASED, "SAMPLE-0001"'))
+r=pathlib.Path("README.md"); r.write_text(r.read_text().replace("PN-000","SAMPLE-000"))
+sub("tests/test_http_methods.py",('    "api.quality":','    "api.samples": "get_sample_status preview_removal",\n    "api.quality":'))

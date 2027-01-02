@@ -1,0 +1,33 @@
+Closes #876.
+
+**Problem.** After approvers signed a change, an engineer could still edit the new part revision and its BOM, and the release put the edited version live. A manager could also release the part alone while its change was still in approval.
+
+**Now.** From Submitted until Released, Rejected or Cancelled, the draft part and the draft BOM of a change stay as the approvers saw them.
+
+- The server refuses edits to the content and document links of the part, and to the quantity, header and lines of the BOM. The message names the change.
+- The part or BOM cannot be released or cancelled on its own during that time. The change does that.
+- One exception: an empty Item Group can still be filled, because the release needs it.
+- The part page no longer offers Edit details, Edit BOM, Add document, Raise change, Release or Cancel then.
+- To change something, reject the change, edit, reopen it and approve again.
+
+**Files.** The rule is in `approvals.py` (`refuse_edit`, `refuse_alone`). `plm_item_revision.py` and `plm_bom.py` call it, and `api/engineer.py` uses it for the page. docs/02 and docs/08 state it.
+
+**Checked on a temporary ERPNext v16 site, with one user per role**
+
+| Step, while the change is In Approval or Approved | `main` | This branch |
+|---|---|---|
+| Engineer edits material or BOM quantity | saved and released | refused |
+| Manager edits the mass | saved | refused |
+| A document is added or linked | saved | refused |
+| Manager releases the part alone | released | refused |
+| Save with no changes, Submit for Review, Return to Draft | works | works |
+| Reject, edit, reopen, approve, release | works | works |
+
+`sh scripts/check.sh` at `b69d0147`: 2183 passed, 1 skipped. The site run was at `1dc1ab16`. The commit after it changes one test file only.
+
+**Limits**
+- The BOM editor still opens from its URL. Saving there is refused.
+- An empty Item Group is filled on the desk form, because the part page hides Edit details.
+- No page layout changed, only which existing buttons show. I took no screenshots.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

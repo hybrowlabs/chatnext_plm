@@ -1,0 +1,11 @@
+def step(dt, name, user, s):
+    frappe.set_user(user); d=frappe.get_doc(dt,name); d.state=s; d.save(); frappe.db.commit(); frappe.set_user("Administrator")
+frappe.get_doc({"doctype":"User","email":"gate-sup2@example.com","first_name":"Other","send_welcome_email":0,"roles":[{"role":"PLM Supplier"}]}).insert(ignore_if_duplicate=True)
+from chatnext_plm.api import doccontrol
+for title, u in (("gate share other", "gate-sup2@example.com"), ("gate share own", "plm-supplier@example.com")):
+    frappe.set_user("Administrator")
+    r = frappe.get_doc({"doctype":"PLM Item Revision","title":title,"stock_uom":"Nos","item_group":"Products"}).insert().name
+    step("PLM Item Revision", r, "Administrator", "In Review"); step("PLM Item Revision", r, "plm-manager@example.com", "Released")
+    frappe.set_user("plm-doccontrol@example.com"); doccontrol.share(r, u); frappe.db.commit()
+frappe.set_user("Administrator")
+print("EXTRA shares", [(s.user, s.acknowledged) for s in frappe.get_all("PLM Supplier Share", fields=["user","acknowledged"])])

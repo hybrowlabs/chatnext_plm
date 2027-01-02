@@ -1,0 +1,5 @@
+cd ~/bench-tools/mut; P=~/bench-tools/checkvenv/bin/python
+until grep -q "^{\|Error" run6.log; do sleep 10; done
+ONLY=out5b.txt NEW=test_logic_rules,test_cad_formats,test_webhooks $P mut.py /tmp/w856b out7.txt $(grep "^SURVIVED\|^NOT RUN" out5b.txt | grep -o 'chatnext_plm/[^:]*\.py' | sort -u | grep "logic/\|plm/webhooks" | grep -v "persona\|logic/sync") > run7.log 2>&1
+ONLY=out5b.txt NEW=test_navigation,test_studio_app,test_phone_shell,test_notifications_page $P mut.py /tmp/w856b out8.txt chatnext_plm/logic/persona.py > run8.log 2>&1
+tail -2 run7.log run8.log

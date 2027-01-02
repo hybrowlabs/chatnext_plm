@@ -1,0 +1,3 @@
+import frappe
+frappe.init("gate.local",sites_path="."); frappe.connect()
+for r in ("PLM Administrator","System Manager","PLM Manager"): print(r,frappe.get_all("Has Role",{"role":r,"parenttype":"User"},pluck="parent")[:4])

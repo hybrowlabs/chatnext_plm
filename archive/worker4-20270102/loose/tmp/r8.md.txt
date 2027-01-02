@@ -1,0 +1,15 @@
+Thank you. All points are in `39959676`. `scripts/check.sh` passes, with 94% coverage. On a v16 site all 12 site tests pass, and install, two migrations and uninstall work.
+
+**1. Links in lists.** `test_lists_hide_the_same_records` now compares the whole condition. It fails when I put `or` in place of `and`.
+
+**2. Accents.** You were right. Before the fix, the new site test stopped with `Duplicate entry 'trager-site-test.sldprt' for key 'file_key'` when it saved `Träger` and `Trager`. `file_key` is now a SHA-256 of the lower-case name, as you suggested. The site test saves four names (also `Maß` and `Mass`) and finds each one by its key.
+
+**From your review of #7**
+- The gate reports every `.db_set(` call, and a protected DocType or an SQL text passed as a keyword.
+- `clean()` refuses `< > : " | ? *`.
+
+15 of the new unit test cases failed before the code changed: 7 forbidden names, 4 keys, 4 gate cases. The SQL keyword has no test case of its own.
+
+The specification says `file_key` holds the lower-case name. That is a fourth difference for the Product Manager to confirm. The plain-text form of `refuse()` comes with WP3.
+
+Please review `39959676`.

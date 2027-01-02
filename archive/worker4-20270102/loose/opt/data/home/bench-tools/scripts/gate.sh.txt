@@ -1,0 +1,31 @@
+#!/bin/sh
+# Usage: gate.sh <PR number>|main   -- install-app + migrate + build + page check at one commit
+BT=/opt/data/home/bench-tools
+. $BT/env.sh; export PATH=$BT/node24/node_modules/.bin:$PATH
+case "$1" in main) ref=main;; refs/*) ref=$1;; *) ref=refs/pull/$1/head;; esac
+APP=$BT/bench16/apps/chatnext_plm
+stop() { for p in $(pgrep -f '^../env/bin/python -m frappe.utils.bench_helper frappe --site'); do kill $p; done; sleep 2; }
+stop
+cd $APP && git checkout -q -- . && git clean -qfd -e node_modules && git fetch -q https://git.hybrowlabs.com/chatnext-plm/main.git "$ref" || { echo FAIL fetch; exit 1; }
+git checkout -q --detach FETCH_HEAD && SHA=$(git rev-parse HEAD) || exit 1
+OUT=$BT/gate/$SHA; mkdir -p $OUT; echo "commit $SHA"; echo $SHA > $BT/gate/current
+cd $BT/bench16
+step() { name=$1; shift; if "$@" > $OUT/$name.log 2>&1; then echo "PASS $name"; else echo "FAIL $name (see $OUT/$name.log)"; tail -c 2000 $OUT/$name.log; exit 1; fi; }
+DB=$(python3 -I -c 'import json;print(json.load(open("sites/gate.local/site_config.json"))["db_name"])')
+sql() { mariadb --socket=$BT/run/mysql.sock -uroot -pARCHIVE_PASSWORD_REQUIRED "$@"; }
+reset_db() { sql -e "DROP DATABASE IF EXISTS \`$DB\`; CREATE DATABASE \`$DB\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" && sql "$DB" < $BT/gate/baseline.sql && bench --site gate.local clear-cache; }
+step restore reset_db
+step install-app bench --site gate.local install-app chatnext_plm
+step migrate bench --site gate.local migrate
+step build bench build
+step records env/bin/python $BT/scripts/gate_site.py
+cd sites
+CI=1 setsid nohup ../env/bin/python -m frappe.utils.bench_helper frappe --site gate.local serve --port 8016 --noreload > $OUT/serve.log 2>&1 < /dev/null &
+for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:8016/api/method/ping && break; sleep 1; done 2>/dev/null
+cd $BT/browser; export FONTCONFIG_FILE=$BT/browser/fonts.conf; export CHROME=$(timeout 60 node exe.js | cut -d' ' -f1)
+: > $OUT/pages.log; bad=0
+for k in admin manager approver engineer doccontrol planner quality supplier viewer; do
+  timeout 180 node gate_page.js $k $OUT >> $OUT/pages.log 2>&1 || bad=1
+done
+cat $OUT/pages.log
+[ $bad = 0 ] && echo "PASS pages" || echo "FAIL pages"

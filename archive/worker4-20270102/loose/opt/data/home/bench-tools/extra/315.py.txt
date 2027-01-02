@@ -1,0 +1,15 @@
+exec(open('/opt/data/home/bench-tools/extra/lib.py').read())
+a, v, g = user('approver'), user('viewer'), user('engineer')
+P = 'chatnext_plm.api.approver.'
+T = 'chatnext_plm.api.engineer.'
+import subprocess
+c = g(T + 'save_part', values={'part_number': 'PN-9001', 'title': 'synthetic bracket', 'stock_uom': 'Nos'}); n = c[1] if isinstance(c[1], str) else c[1]['name']
+e = g('frappe.client.insert', doc={'doctype': 'PLM ECO', 'title': 'synthetic review', 'eco_type': 'Design Change', 'reason': 'synthetic', 'affected_items': [{'item_revision_from': 'PN-0001-B', 'item_revision_to': 'PN-0001-C'}]}); show('insert eco', (e[0], (e[1] or {}).get('name') if isinstance(e[1], dict) else e[1]))
+name = e[1]['name']
+show('submit', (g('frappe.model.workflow.apply_workflow', doc={'doctype': 'PLM ECO', 'name': name}, action='Submit for Approval')[0], ''))
+show('review', a(P + 'get_eco_review', eco=name))
+show('decisions', a(P + 'get_decisions'))
+show('decide', a('chatnext_plm.chatnext_plm.doctype.plm_eco.plm_eco.decide', name=name, decision='Approved', comment='synthetic ok'))
+show('decisions after', a(P + 'get_decisions'))
+show('viewer review', (v(P + 'get_eco_review', eco=name)[0], ''))
+show('viewer decisions', (v(P + 'get_decisions')[0], ''))

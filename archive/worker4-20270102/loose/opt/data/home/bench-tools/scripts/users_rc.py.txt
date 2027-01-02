@@ -1,0 +1,13 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="rc.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.logic import persona as p
+from frappe.utils.password import update_password
+for who in p.PERSONAS:
+    email = "plm-" + who.key + "@example.com"
+    if not frappe.db.exists("User", email):
+        u = frappe.get_doc({"doctype": "User", "email": email, "first_name": who.key, "send_welcome_email": 0}).insert()
+        u.add_roles(who.role)
+    update_password(email, "ARCHIVE_PASSWORD_REQUIRED")
+    print(who.key, who.role, frappe.db.get_value("User", email, "user_type"))
+frappe.db.commit()

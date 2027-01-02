@@ -1,0 +1,6 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+triggers.queue_release_sync(items=frappe.get_all("PLM Item Revision", filters={"state": "Released"}, pluck="name"),
+    boms=frappe.get_all("PLM BOM", filters={"state": "Released"}, pluck="name")); frappe.db.commit()

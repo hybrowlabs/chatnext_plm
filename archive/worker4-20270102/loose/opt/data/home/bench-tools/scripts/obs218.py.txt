@@ -1,0 +1,2 @@
+frappe.db.set_value("PLM Document", "PLMDOC-00004", "state", "Released")
+frappe.get_doc("PLM Document", "PLMDOC-00004").make_obsolete(); frappe.db.commit()

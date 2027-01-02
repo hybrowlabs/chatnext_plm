@@ -1,0 +1,2 @@
+n=open("/tmp/g335").read()
+print("EXTRA ERPNext BOMs", frappe.get_all("BOM", filters={"plm_bom":n}, fields=["name","docstatus"]))

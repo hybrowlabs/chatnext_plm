@@ -1,0 +1,32 @@
+import sys,json,frappe
+frappe.init(site=sys.argv[1]); frappe.connect(); frappe.set_user("Administrator"); g=frappe.get_all; R="PLM Item Revision"
+from chatnext_plm import bench_check, sync_jobs; from chatnext_plm.demo import synthetic
+st=lambda n: frappe.db.get_value("PLM BOM",n,["sync_status","sync_attempts","sync_error"])
+F="/tmp/drift3.json"
+if sys.argv[2]=="a":
+    bench_check.setup_site(); synthetic.load(frappe); frappe.db.commit()
+    for n in g(R,filters={"state":"Released"},pluck="name",order_by="name"): sync_jobs.run_one(R,n)
+    for _ in (1,2,3):
+        for n in g("PLM BOM",filters={"state":"Released","sync_status":["!=","Synced"]},pluck="name"): sync_jobs.run_one("PLM BOM",n)
+    frappe.db.commit()
+    new={r.erpnext_bom:r.name for r in g("PLM BOM",filters={"sync_status":"Synced","erpnext_bom":["is","set"]},fields=["name","erpnext_bom"])}
+    e=sorted(new)[0]; b=new[e]; item=frappe.db.get_value("BOM",e,"item")
+    old=frappe.copy_doc(frappe.get_doc("BOM",e)); old.is_default=0; old.plm_bom=b
+    frappe.flags["in_plm_sync"]=True; old.insert(ignore_permissions=True); old.submit()
+    frappe.db.set_value("BOM",old.name,{"creation":"2020-01-01","is_default":0}); frappe.db.set_value("BOM",e,"is_default",1); frappe.db.set_value("Item",old.item,"default_bom",e)
+    top=frappe.get_doc({"doctype":"Item","item_code":"TOP-1","item_name":"Top","item_group":"Products","stock_uom":"Nos"}).insert()
+    t=frappe.get_doc({"doctype":"BOM","item":"TOP-1","quantity":1,"company":old.company,"currency":old.currency,"conversion_rate":1,"items":[{"item_code":item,"qty":1,"uom":"Nos","bom_no":old.name}]}).insert(); t.submit()
+    line=t.items[0]; line.parent=t.name; print("line starts on",frappe.db.get_value("BOM Item",line.name,"bom_no")); frappe.db.commit()
+    json.dump([b,e,old.name,line.name,line.parent],open(F,"w"))
+    print("sub-assembly BOM",b,"ERPNext",e,"replaced",old.name,"still on",line.parent)
+    sync_jobs.daily_drift_check(); print("daily check",st(b))
+    from chatnext_plm.api import manager
+    f=getattr(manager,"retry_sync",None)
+    if f:
+        import inspect; print("retry_sync",inspect.signature(f))
+    frappe.db.set_value("PLM BOM",b,"sync_attempts",0)
+    print("retry",sync_jobs.run_one("PLM BOM",b)); frappe.db.commit(); print("after retry",st(b),"line",frappe.db.get_value("BOM Item",line.name,"bom_no"))
+else:
+    b,e,old,l,p=json.load(open(F))
+    print("log",g("BOM Update Log",fields=["update_type","status","current_bom","new_bom"],as_list=True)); print("line",frappe.db.get_value("BOM Item",l,"bom_no"),"expected",e)
+    sync_jobs.daily_drift_check(); print("next daily check",st(b),[(n,st(n)) for n in g("PLM BOM",filters={"sync_status":"Failed","state":"Released"},pluck="name")])

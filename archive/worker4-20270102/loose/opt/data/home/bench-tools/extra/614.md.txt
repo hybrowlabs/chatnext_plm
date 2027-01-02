@@ -1,0 +1,8 @@
+I opened every page of `main` (`b23ccc60`, with #616) as Administrator at 820 px. Nothing is wrong at 1440 or 390, and each role's own pages are fine at both widths. At 820 px, three more pages have this problem, so please include them in your fix:
+
+- **Changes** and **Schedule** (left and right below): this is the worst case. The other columns have fixed widths, so the first column shrinks to about 40 px. The names wrap to six or more lines and print over each other.
+- **Search** (`/plm/viewer`, middle): a name of three lines runs into the next row.
+
+Letting the rows grow stops the overprinting, but on Changes and Schedule a name would still be six lines high. The first column also needs a minimum width there, for example by hiding the less important columns or letting the table scroll sideways.
+
+The engineer's home and the Part page still overlap as well. I'll add 820 px to the page check when this is merged.

@@ -1,0 +1,76 @@
+import sys,json,re,subprocess,traceback,frappe
+site,step=sys.argv[1:3]; frappe.init(site=site); frappe.connect(); frappe.set_user("Administrator"); g=frappe.get_all
+SNAP="/opt/data/home/bench-tools/gate/upq.json"
+def t(label,f,quiet=False):
+    try:
+        r=f(); frappe.db.commit(); print("OK  ",label,"->",str(r)[:300]); return r
+    except Exception as e: frappe.db.rollback(); print("FAIL",label,type(e).__name__,re.sub("<.*?>","",str(e))[:300] or traceback.format_exc()[-300:])
+    finally: frappe.set_user("Administrator")
+def drain():
+    frappe.db.commit(); r=subprocess.run(["bench","worker","--queue","short,default,long","--burst"],cwd="..",capture_output=True,text=True); frappe.db.commit(); print("worker rc",r.returncode)
+def as_(u,f):
+    def run(): frappe.set_user(u); return f()
+    return run
+E,A,M,PL,D,S=[x+"@example.com" for x in ("up-eng","up-app","up-man","up-plan","up-doc","up-sup")]
+DTS=["PLM Item Revision","PLM BOM","PLM BOM Line","PLM Document","PLM Document Version","PLM Document Link","PLM ECO","PLM ECO Item","PLM ECO Approval","PLM ECO Type","PLM ECR","PLM Supplier Share","PLM Part Class","PLM Sync Log","Item","BOM","BOM Item","ToDo","File","Comment","Version"]
+def snap(): return {d:{r["name"]:r for r in json.loads(frappe.as_json(g(d,fields=["*"],limit_page_length=0)))} for d in DTS if frappe.db.table_exists(d)}
+if step=="seed":
+    from chatnext_plm import bench_check; from chatnext_plm.demo import synthetic
+    bench_check.setup_site(); frappe.db.commit()
+    for u,r in ((E,"PLM Engineer"),(A,"PLM Approver"),(M,"PLM Manager"),(PL,"PLM Planner"),(D,"PLM Document Controller"),(S,"PLM Supplier")):
+        x=frappe.get_doc({"doctype":"User","email":u,"first_name":u.split("@")[0],"send_welcome_email":0,"user_type":"Website User" if u==S else "System User"}); x.flags.no_welcome_mail=True; x.insert(); x.add_roles(r)
+    if not frappe.db.exists("PLM ECO Type","Up change"): frappe.get_doc({"doctype":"PLM ECO Type","type_name":"Up change","approver_roles":[{"role":"PLM Approver"}]}).insert()
+    t("demo data",synthetic.generate_demo_data)
+    part=t("part",lambda: bench_check._release_part(bench_check._part("Up screw")).name); asm=t("assembly",lambda: bench_check._release_part(bench_check._part("Up frame")).name)
+    bom=t("bom",lambda: bench_check._release_bom(asm,part)); 
+    from chatnext_plm.integration import triggers
+    triggers.queue_release_sync(items=g("PLM Item Revision",filters={"state":"Released"},pluck="name"),boms=g("PLM BOM",filters={"state":"Released"},pluck="name")); drain()
+    from chatnext_plm.api import engineer
+    from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+    from chatnext_plm.chatnext_plm.doctype.plm_bom.plm_bom import copy_previous
+    n=t("next revision",as_(E,lambda: new_revision(asm))); t("bom copy",as_(E,lambda: copy_previous(n)))
+    def eco():
+        frappe.set_user(E); d=frappe.get_doc({"doctype":"PLM ECO","title":"Up change","eco_type":"Up change","priority":"Low","reason":"x","affected_items":[{"item_revision_from":asm,"item_revision_to":n,"change_description":"c"}]}).insert()
+        from frappe.model.workflow import apply_workflow,get_transitions
+        print("transitions",[x.action for x in get_transitions(d)]); apply_workflow(d,get_transitions(d)[0].action); return d.name
+    t("eco",eco)
+    for i in range(3): t("share %d"%i,as_(D,lambda: frappe.get_doc({"doctype":"PLM Supplier Share","user":S,"item_revision":part}).insert().name))
+    drain(); json.dump(snap(),open(SNAP,"w")); print({d:len(v) for d,v in snap().items()})
+if step=="after":
+    old,new=json.load(open(SNAP)),snap()
+    for d in old:
+        gone=[k for k in old[d] if k not in new.get(d,{})]; added=[k for k in new.get(d,{}) if k not in old[d]]
+        ch={}
+        for k,r in old[d].items():
+            for f,v in r.items():
+                w=new.get(d,{}).get(k,r).get(f,"<no column>")
+                if w!=v: ch.setdefault(f,[]).append((k,v,w))
+        if gone or added or ch: print(d,"gone",gone[:6],"added",len(added),"changed",{f:(len(x),x[0]) for f,x in ch.items()})
+    print("settings",{k:v for k,v in frappe.db.get_singles_dict("PLM Settings").items() if "clos" in k or "setup" in k or "sample" in k or "practice" in k})
+    print("error logs",g("Error Log",fields=["method","error"],limit=5))
+if step=="use":
+    from chatnext_plm.api import approver,manager,engineer,planner,supplier,doccontrol,setup
+    from chatnext_plm import samples
+    e=g("PLM ECO",filters={"title":"Up change"},pluck="name")[0]; from_=g("PLM ECO Item",filters={"parent":e},fields=["name","item_revision_from","item_revision_to"])[0]; print(e,from_)
+    for u,m,fs in ((E,engineer,["get_workbench"]),(A,approver,["get_queue","get_decisions"]),(M,manager,["get_today","get_stuck_ecos","get_schedule"]),(D,doccontrol,[x for x in dir(doccontrol) if x.startswith("get_") and x in("get_home","get_shares","get_queue")])):
+        for f in fs: t(u.split("@")[0]+" "+f,as_(u,getattr(m,f)))
+    t("sample status",samples.status); t("load samples on a used site",samples.load); t("preview removal",samples.preview_removal)
+    from chatnext_plm.api import first_change
+    for u in (E,M): t("first change "+u,as_(u,lambda: {k:getattr(first_change,k)() for k in dir(first_change) if k.startswith("get_")}))
+    t("stock decision",as_(PL,lambda: planner.save_dispositions(e,json.dumps({from_.name:"Use as is"})) if hasattr(planner,"save_dispositions") else "-"))
+    t("approve",as_(A,lambda: approver.decide(e,"Approved","ok")))
+    def rel():
+        from frappe.model.workflow import apply_workflow; frappe.set_user(M); return apply_workflow(frappe.get_doc("PLM ECO",e),"Release").state
+    t("release",rel); drain()
+    print([tuple(x.values()) for x in g("PLM Item Revision",filters={"part_number":from_.item_revision_to.rsplit("-",1)[0]},fields=["name","state","erpnext_item","sync_status","sync_error"])])
+    print([tuple(x.values()) for x in g("PLM BOM",filters={"item_revision":["in",[from_.item_revision_from,from_.item_revision_to]]},fields=["name","state","erpnext_bom","sync_status","sync_error"])])
+    t("supplier list",as_(S,lambda: {f:getattr(supplier,f)() for f in dir(supplier) if f in("get_open","get_shared_parts","get_home","get_confirmed")}))
+    t("second share refused",as_(D,lambda: frappe.get_doc({"doctype":"PLM Supplier Share","user":S,"item_revision":g("PLM Supplier Share",pluck="item_revision")[0]}).insert().name))
+    print("error logs",g("Error Log",fields=["method","error"],limit=5))
+if step=="rm":
+    from chatnext_plm import samples
+    mine=lambda: {d:{k:json.dumps(v,sort_keys=True) for k,v in rows.items() if not (v.get("is_sample") or "SAMPLE" in json.dumps(v))} for d,rows in snap().items() if d not in("Comment","Version","ToDo","File","PLM Sync Log")}
+    drain(); a=mine(); r=t("remove",samples.remove); drain(); b=mine()
+    for d in a:
+        if a[d]!=b[d]: print("DIFF",d,"gone",[k for k in a[d] if k not in b[d]][:5],"changed",[k for k in a[d] if b[d].get(k,a[d][k])!=a[d][k]][:5],"added",[k for k in b[d] if k not in a[d]][:5])
+    print("own records compared",sum(len(v) for v in a.values()),"samples left",samples.status(),"SAMPLE Items",g("Item",filters={"name":["like","SAMPLE%"]},pluck="name"))

@@ -1,0 +1,29 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,170))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+const O='extra/out/609/';
+for(const w of [1440,390]){
+ const p=await open('engineer',w,'compare/'+(process.env.REV||'PN-0001-C'));
+ await show(p,w+' start'); await p.screenshot({path:O+w+'-start.png',fullPage:true});
+ const legend=async()=>p.evaluate(()=>(document.querySelector('.legend')||{}).innerText||'none');
+ const tab=async()=>p.evaluate(()=>[...document.querySelectorAll('.bar [data-state],.bar [aria-checked],.bar [aria-pressed]')].map(e=>e.innerText+':'+(e.dataset.state||e.getAttribute('aria-checked')||e.getAttribute('aria-pressed'))).join(' '));
+ // Share of the canvas in each highlight colour, by hue.
+ const hues=async()=>{const c=await p.locator('.stage canvas').first().screenshot(); return p.evaluate(async s=>{const i=new Image();i.src='data:image/png;base64,'+s;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(0,0,c.width,c.height).data;const n={blue:0,green:0,amber:0};for(let k=0;k<d.length;k+=4){const [r,g,b]=[d[k],d[k+1],d[k+2]];if(b>r+60&&b>g+30)n.blue++;else if(g>r+40&&g>b+20)n.green++;else if(r>b+60&&g>b+30)n.amber++;}return JSON.stringify(n)},c.toString('base64'))};
+ const say=async l=>console.log('EXTRA',w,l,'|',await tab(),'|',(await legend()).replace(/\s+/g,' '),'|',await hues(),JSON.stringify(p.errs));
+ await say('default');
+ for(const t of (await p.locator('.bar').first().innerText()).split('\n').filter(x=>/^Rev|Changes/.test(x))){ await p.locator('.bar').getByText(t,{exact:true}).first().click(); await p.waitForTimeout(3500); await say('tab '+t); await p.screenshot({path:O+w+'-'+t.replace(' ','')+'.png'}); }
+ const row=n=>p.locator('button').filter({hasText:n}).last();
+ for(const [t,ns] of [['Changes',['PN-0002-A','PN-0005-A']],['Rev C',['PN-0003-A','PN-0004-A','PN-0005-A']]]){
+  await p.locator('.bar').getByText(t,{exact:true}).first().click(); await p.waitForTimeout(3000);
+  for(const n of ns){ await row(n).click({timeout:8000}); await p.waitForTimeout(3000); await say(t+' pick '+n); console.log('EXTRA row colour',await row(n).evaluate(e=>{let s=[];for(let x=e;x&&s.length<4;x=x.parentElement)s.push(getComputedStyle(x).backgroundColor);return s.join(' ')}));
+   await p.screenshot({path:O+w+'-'+t.replace(' ','')+'-'+n+'.png',fullPage:true}); await row(n).click({timeout:8000}); await p.waitForTimeout(2500); await say(t+' unpick '+n); } }
+ await p.context().close(); }
+await b.close(); })();

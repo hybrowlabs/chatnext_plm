@@ -1,0 +1,8 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs'); const O='extra/out/625/'; fs.mkdirSync(O,{recursive:true});
+const w=+process.argv[2]; (async()=>{ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await (await b.newContext({viewport:{width:w,height:w>800?900:844}})).newPage(); const errs=[]; p.on('pageerror',e=>errs.push(String(e).slice(0,200))); p.on('response',r=>{if(r.status()>=400)errs.push(r.status()+' '+r.url().slice(21,150))});
+ await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:'plm-manager@example.com',pwd}});
+ await p.goto('http://127.0.0.1:8016/plm/release/ECO-2026-00001',{waitUntil:'networkidle'}); await p.waitForTimeout(2500); await p.screenshot({path:O+w+'-before.png'});
+ await p.getByRole('button',{name:'Ask planner first'}).filter({visible:true}).click(); await p.waitForTimeout(1200); await p.screenshot({path:O+w+'-toast.png'}); await p.waitForTimeout(5000);
+ console.log(w,'buttons left',await p.getByRole('button',{name:'Ask planner first'}).filter({visible:true}).count(),(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ').slice(-300),JSON.stringify(errs)); await b.close(); })();

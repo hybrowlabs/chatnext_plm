@@ -1,0 +1,33 @@
+# mockup-vs-render pair sheets for the preview batch
+from PIL import Image, ImageDraw
+M="../bench16/apps/chatnext_plm/docs/design/mockups/screens"; S="shots/preview"; O="out/preview"
+import os; os.makedirs(O,exist_ok=True)
+G={"engineer1":[("engineer-home","engineer-engineer"),("engineer-parts","engineer-parts"),("engineer-part","engineer-part"),("engineer-bom","engineer-bom")],
+ "engineer2":[(None,"engineer-new-part"),(None,"engineer-edit-part"),("engineer-compare","engineer-compare"),("engineer-document","engineer-document"),(None,"engineer-add-document")],
+ "engineer3":[("engineer-change","engineer-change"),(None,"engineer-new-change"),("engineer-lib-changes","engineer-changes"),("engineer-lib-docs","engineer-documents")],
+ "manager":[("manager-home","manager-manager"),("manager-stuck","manager-stuck"),("manager-schedule","manager-schedule"),("manager-sync","manager-sync"),(None,"manager-request"),("manager-release","manager-release")],
+ "controller":[("controller-home","doccontrol-doccontrol"),("controller-checkouts","doccontrol-checkouts"),("controller-share","doccontrol-share"),("controller-release","doccontrol-document-release")],
+ "planner-reviewer":[("planner-home","planner-planner"),("planner-impact","planner-impact"),("planner-orders","planner-work-orders"),("reviewer-home","approver-approver"),("reviewer-review","approver-review")],
+ "others":[("viewer-home","viewer-viewer"),("supplier-home","supplier-supplier"),(None,"quality-quality"),(None,"admin-admin"),(None,"admin-sync-log")]}
+for dev,W in (("desktop",720),("phone",390)):
+    for g,pairs in G.items():
+        rows=[]
+        for mock,shot in pairs:
+            full=f"{S}/{dev}-{shot}-full.png"; path=full if os.path.exists(full) else f"{S}/{dev}-{shot}.png"
+            ims=[]
+            for p in (mock and f"{M}/{dev}-{mock}.png", path):
+                if p and os.path.exists(p):
+                    i=Image.open(p).convert("RGB"); i=i.resize((W,round(i.height*W/i.width)))
+                else:
+                    i=Image.new("RGB",(W,200),"#eee"); ImageDraw.Draw(i).text((10,10),"no mock-up",fill="black")
+                ims.append(i)
+            h=max(i.height for i in ims); r=Image.new("RGB",(W*2+8,h+18),"white"); d=ImageDraw.Draw(r)
+            d.text((4,3),f"mock-up: {mock}  |  render: {dev} {shot}",fill="black")
+            d.rectangle([W,18,W+8,h+18],fill="red"); r.paste(ims[0],(0,18)); r.paste(ims[1],(W+8,18)); rows.append(r)
+        if dev=="phone":
+            sheet=Image.new("RGB",(sum(r.width for r in rows)+10*len(rows),max(r.height for r in rows)),"black"); x=0
+            for r in rows: sheet.paste(r,(x,0)); x+=r.width+10
+        else:
+            sheet=Image.new("RGB",(rows[0].width,sum(r.height+10 for r in rows)),"black"); y=0
+            for r in rows: sheet.paste(r,(0,y)); y+=r.height+10
+        sheet.save(f"{O}/{dev}-{g}.png",optimize=True)

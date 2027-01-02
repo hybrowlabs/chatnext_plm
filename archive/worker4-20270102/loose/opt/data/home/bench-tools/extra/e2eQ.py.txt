@@ -1,0 +1,25 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+import json
+M="/api/method/chatnext_plm.api."
+def main(b):
+    e=W(b,"engineer"); p=e.p; d=W(b,"doccontrol")
+    e.go("/plm/new-part"); p.get_by_label("Title").first.fill("Link target"); e.btn("Create part").click(); p.wait_for_timeout(4000); part=p.url.split("/")[-1]; no=part[:-2]; print("PART",part)
+    d.go("/plm/doccontrol"); t=d.text(); i=t.find("Not linked"); print(t[i:i+400].replace("\n"," / "))
+    d.step("open unlinked",lambda:d.p.get_by_text("S646 third").last.click(),3500); d.see(900); url=d.p.url; doc=url.split("/")[-1]
+    ph=d.p.get_by_text(re.compile("^Search by part number|^Search.*part")).first
+    d.step("pick draft part",lambda:(ph.click(),d.p.wait_for_timeout(800),d.p.keyboard.type(no,delay=40),d.p.wait_for_timeout(2500),d.p.get_by_role("option",name=re.compile(no)).first.click()))
+    d.step("Link",lambda:d.btn("Link").click(),2000); d.see(900)
+    if d.p.get_by_role("dialog").count(): d.step("confirm",lambda:d.p.get_by_role("dialog").get_by_role("button",name="Link").last.click(),4000); d.see(900)
+    r=e.c.request.get(B+"/api/resource/PLM Item Revision/"+part).json()["data"]; print("links",[(x["document"],x["usage"]) for x in r["documents"]],"modified_by",r["modified_by"])
+    e.go("/plm/part/"+part); e.step("documents tab",lambda:p.get_by_text("Documents",exact=True).locator("visible=true").nth(0).click()); e.see(500)
+    tok=lambda w:w.p.evaluate("window.csrf_token||(window.frappe&&frappe.csrf_token)||''")
+    def post(w,m,**k):
+        r=w.c.request.post(B+M+m,form=k,headers={"X-Frappe-CSRF-Token":tok(w)}); return r.status,(json.loads(r.text()).get("exception") or r.text())[:150]
+    print("again",post(d,"doccontrol.link_document",document=doc,item_revision=part))
+    print("released part",post(d,"doccontrol.link_document",document=doc,item_revision="PN-00091-B"))
+    v=W(b,"viewer"); v.go("/plm/parts"); print("viewer",post(v,"doccontrol.link_document",document=doc,item_revision=part)); print("engineer",post(e,"doccontrol.link_document",document=doc,item_revision=part))
+    for m in ("doccontrol.link_document?document=%s&item_revision=%s"%(doc,part),"approver.decide?eco=x&decision=Approved","engineer.submit_part?name=x"):
+        r=d.c.request.get(B+M+m); print("GET",m.split("?")[0],r.status)
+    q=W(b,"doccontrol",390,844); q.go(url[21:]); q.shot("linked390"); print("overflow",q.p.evaluate("document.documentElement.scrollWidth"))
+run(main)

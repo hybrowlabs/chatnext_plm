@@ -1,0 +1,6 @@
+frappe.get_attr("chatnext_plm.demo.synthetic.generate_demo_data")(); frappe.db.commit()
+triggers.queue_release_sync(items=frappe.get_all("PLM Item Revision", filters={"state": "Released"}, pluck="name")); frappe.db.commit()
+frappe.db.set_single_value("PLM Settings","enable_release_sync",0); frappe.db.commit()
+a=frappe.get_all("PLM Item Revision", filters={"state":"Released"}, pluck="name")
+n=new_bom("PN-0002-A","Manufacturing",[{"component":"PN-0003-A"}]) if "PN-0002-A" in a else None
+release(n); frappe.db.commit(); open("/tmp/g335","w").write(n); print("EXTRA bom", n)

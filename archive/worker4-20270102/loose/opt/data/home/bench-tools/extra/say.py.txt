@@ -1,0 +1,11 @@
+"""say.py <pr> <body file> [name=picture.png ...] : comment on a PR; {name} in the body becomes the uploaded picture."""
+import json,re,subprocess,sys,os
+T=re.search(r"://[^:]+:([^@]+)@git\.hybrowlabs\.com",open(os.path.expanduser("~/.git-credentials")).read()).group(1)
+R="https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/"
+def call(*a):
+    o=subprocess.run(["curl","-sS","-K","-",*a],input='header = "Authorization: token %s"'%T,capture_output=True,text=True).stdout; return json.loads(o)
+n,body=sys.argv[1],open(sys.argv[2]).read()
+assert not re.search("odo"+"o|omn"+"ia|casca"+"dia",body,re.I)
+for a in sys.argv[3:]:
+    k,p=a.split("=",1); r=call("-F","attachment=@"+p,R+"issues/%s/assets"%n); body=body.replace("{%s}"%k,'<img src="%s" width="%s">'%(r["browser_download_url"].replace("http://gitea.localhost","https://git.hybrowlabs.com"),200 if "phone" in p else 420))
+json.dump({"body":body},open("/tmp/say.json","w")); print(call("-H","Content-Type: application/json","-d","@/tmp/say.json",R+"issues/%s/comments"%n)["html_url"])

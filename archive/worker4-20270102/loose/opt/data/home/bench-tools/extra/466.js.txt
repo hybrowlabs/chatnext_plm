@@ -1,0 +1,16 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,w,path)=>{ const p=await (await b.newContext({viewport:{width:w,height:850}})).newPage(); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(String(e).slice(0,150))); p.on('response',r=>{if(r.status()>=400)p.errs.push(r.status()+' '+r.url().slice(21,130))});
+  p.on('dialog',d=>{console.log('EXTRA dialog',d.message()); d.accept()});
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(6000); return p; };
+ const txt=async p=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+ const show=async(p,l)=>{console.log('EXTRA',l,(await txt(p)).split('Sign out').pop().slice(0,500)); console.log('EXTRA',l,'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),'buttons',JSON.stringify((await p.locator('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean)),JSON.stringify(p.errs.slice(0,5)))};
+ for (const [k,path] of [['engineer','changes'],['viewer','changes'],['supplier','changes']]) for (const w of [1440,390]) { const p=await open(k,w,path); console.log('EXTRA',k,path,w,p.url().slice(21),(await txt(p)).split('Sign out').pop().slice(0,300),'scroll',await p.evaluate(()=>document.documentElement.scrollWidth),JSON.stringify(p.errs.filter(e=>!e.includes('socket.io')).slice(0,3))); await p.screenshot({path:`/tmp/c469-${k}-${path}-${w}.png`,fullPage:true}); await p.context().close(); }
+ for (const [k,w] of [['viewer',1440],['approver',390]]) { const p=await open(k,w,k==='viewer'?'viewer':'approver'); await p.getByRole('button',{name:'Changes',exact:true}).first().click(); await p.waitForTimeout(5000); console.log('EXTRA sidebar',k,p.url().slice(21));
+  const b2=p.getByRole('button',{name:/eco/i}).first(); if (await b2.count()) { await b2.click(); await p.waitForTimeout(5000); console.log('EXTRA open',k,p.url().slice(21),(await txt(p)).split('Sign out').pop().slice(0,300),JSON.stringify(await p.locator('button:visible').allInnerTexts())); } else console.log('EXTRA open none', (await p.locator('button:visible').allInnerTexts()).join('|')); }
+ await b.close();
+})();

@@ -1,0 +1,36 @@
+import json,os,urllib.request
+def r(m,p,d=None):
+    q=urllib.request.Request("https://git.hybrowlabs.com/api/v1/repos/chatnext-plm/main/"+p,method=m,data=d and json.dumps(d).encode(),headers={"Authorization":"token "+os.environ["GITEA_TOKEN"],"Content-Type":"application/json"}); return json.load(urllib.request.urlopen(q))
+W="\n\nFound while walking through the first hour as a newcomer (#796), on a new v16 site with #811 and #817 merged together. Part of #784."
+def new(t,b): i=r("POST","issues",{"title":t,"body":b+W}); print(i["number"],t); return i["number"]
+a=new("The new change page does not say when nobody can approve the chosen type","""**What happens:** with the setup "Small team", an engineer and a manager, and the sample data loaded, the new change page offers two change types: `Design Change` and `Sample change`. Pressing **Submit for approval** with `Sample change` works, but nobody has the role PLM Approver, so the change waits forever. The page only says "Waiting for approvals: 1".
+
+The server does warn (`_warn_undecidable` in `plm_eco.py`), but only the desk shows that message. Submitting stays allowed on purpose: the role can still be granted while the change waits.
+
+**Done when**
+- The list of change types on the new change page says which types nobody can approve yet, before the engineer submits.
+- A test covers it.""")
+b=new("The invited engineer and manager are not told where the first change is","""**What happens:** after the setup, the engineer and the manager sign in to a home page with empty lists. Nothing on it leads to `/plm/first-change`. Only the administrator's page has the button **Try a first change**. The "Open" link of "First change is released" in **Getting started** goes to the list of changes, not to the guide.
+
+So the administrator has to send the address to both people.
+
+**Done when**
+- The engineer's and the manager's home page lead to the guide while sample data is loaded and no change is released yet.
+- "First change is released" opens the guide while sample data is loaded.
+- The Design Lead has seen the pictures.
+
+Needs #811 and #808 first.""")
+c=new("Setup without email: no link to the page where the passwords are set","""**What happens:** on a site without outgoing email, **Invite people** says "The users are created, and you set their passwords in the user list." There is no link to that list, and the next page does not mention it again. The new users cannot sign in until somebody finds it.
+
+**Done when** the message has a button that opens the user list, and the last step names the people who have no password yet or repeats the button.
+
+Needs #817 first.""")
+print(r("POST","issues/817/comments",{"body":"""**One more finding for #817, at `52a5cc31`** (tested merged with #811).
+
+**Invite people shows an outdated warning.** Start on a site without change types, choose "Small team", bring in data, then go on to **Invite people**. It says "There are no change types yet, so nobody can submit a change. Choose a setup first", although the setup was chosen two steps earlier. The `invite` resource loads with the page and is not reloaded. Reloading it in `APPLY_PROFILE` (next to `setup.reload()`) should be enough.
+
+Still open from the last round: the old `?step=data` after a reload, and the approver roles of the sample change type in the warnings.
+
+Everything else in the setup worked from start to finish: 500 parts and 50 BOMs, samples, two invitations. #817 and #811 conflict in seven files. I resolved them on my #796 branch (all tests pass), so you can take that merge when the time comes.
+
+I also opened #%d for a link to the user list on sites without email. It can wait until #817 is merged."""%c})["id"])

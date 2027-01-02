@@ -1,0 +1,4 @@
+import sys; a=sys.argv[1:]; sys.argv=["x"]; exec(open("/opt/data/home/bench-tools/extra/prs.py").read())
+for n in a:
+    i=get("issues/"+n); print("=====",n,i["title"],[x["login"] for x in i.get("assignees") or []]); print(i["body"][:2500]); 
+    for c in get("issues/%s/comments"%n)[-3:]: print("--",c["user"]["login"],c["created_at"][:16],c["body"][:1200])

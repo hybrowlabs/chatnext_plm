@@ -1,0 +1,44 @@
+from frappe.utils.file_manager import save_file
+from chatnext_plm.api import doccontrol, planner, viewer
+def as_(u): frappe.set_user(u)
+def mkdoc(title, fn, release, ext):
+    d=frappe.get_doc({"doctype":"PLM Document","title":title,"doc_type":"Drawing","external_visible":ext}).insert()
+    f=save_file(fn,("gate "+title).encode(),"PLM Document",d.name,is_private=1)
+    d.check_out(); d.check_in(file_url=f.file_url,comment="gate"); d.reload()
+    if release: d.release()
+    frappe.db.commit(); return d.name
+def mkrev(title, docs):
+    r=frappe.get_doc({"doctype":"PLM Item Revision","title":title,"stock_uom":"Nos","item_group":"Products",
+        "documents":[{"document":x,"usage":"Reference"} for x in docs]}).insert().name
+    frappe.db.commit(); return r
+def call(label, user, fn, *a):
+    frappe.set_user(user); frappe.local.message_log=[]
+    try: print("EXTRA", label, user.split("@")[0], "OK", fn(*a))
+    except Exception as e: print("EXTRA", label, user.split("@")[0], type(e).__name__, str(e)[:120]); frappe.db.rollback()
+    frappe.set_user("Administrator")
+dc="plm-doccontrol@example.com"
+call("to_release(before)", dc, doccontrol.get_documents_to_release)
+ext=mkdoc("gate ext","gate-ext.txt",True,1); internal=mkdoc("gate int","gate-int.txt",True,0); draft=mkdoc("gate draft","gate-draft.txt",False,1)
+rel=mkrev("gate released",[ext,internal,draft]); dr=mkrev("gate draftrev",[draft])
+for u,s in (("Administrator","In Review"),("plm-manager@example.com","Released")):
+    frappe.set_user(u); d=frappe.get_doc("PLM Item Revision",rel); d.state=s; d.save(); frappe.db.commit()
+frappe.set_user(dc); doccontrol.share(rel,"plm-supplier@example.com"); frappe.db.commit(); frappe.set_user("Administrator")
+print("EXTRA made", ext, internal, draft, rel, dr)
+call("to_release", dc, doccontrol.get_documents_to_release)
+for u in (dc,"plm-manager@example.com","plm-admin@example.com"):
+    call("release_doc draft", u, doccontrol.get_release_document, draft)
+    call("preview", u, doccontrol.get_share_preview, rel)
+call("release_doc released", dc, doccontrol.get_release_document, ext)
+call("release_doc missing", dc, doccontrol.get_release_document, "NOPE")
+call("release_doc filter", dc, doccontrol.get_release_document, {"name":["like","%"]})
+call("preview draftrev", dc, doccontrol.get_share_preview, dr)
+call("preview filter", dc, doccontrol.get_share_preview, ["like","%"])
+call("preview missing", dc, doccontrol.get_share_preview, "NOPE")
+for k in ("supplier","viewer","engineer","planner","quality","approver"):
+    u="plm-%s@example.com"%k
+    call("release_doc", u, doccontrol.get_release_document, ext)
+    call("preview", u, doccontrol.get_share_preview, rel)
+call("release_doc guest", "Guest", doccontrol.get_release_document, ext)
+call("planner", "plm-planner@example.com", lambda: {k:v for k,v in planner.get_planner_home().items()})
+call("viewer", "plm-viewer@example.com", viewer.search_parts, "gate")
+print("EXTRA whitelisted", all(f in frappe.whitelisted for f in (doccontrol.get_release_document, doccontrol.get_share_preview)), [f in frappe.guest_methods for f in (doccontrol.get_release_document, doccontrol.get_share_preview)])

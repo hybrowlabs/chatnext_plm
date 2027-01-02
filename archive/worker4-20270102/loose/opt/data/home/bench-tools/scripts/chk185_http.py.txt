@@ -1,0 +1,14 @@
+import json, requests
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+n = open("/tmp/c185").read(); B = "http://127.0.0.1:8016"
+for who in ("viewer", "engineer"):
+    s = requests.Session(); s.post(B + "/api/method/login", data={"usr": f"plm-{who}@example.com", "pwd": pw})
+    def show(label, path, **kw):
+        r = s.get(B + path, params=kw); t = r.text
+        print(who, label, r.status_code, "impact_summary" in t, [t[i-60:i+100] for i in [t.find("impact_summary")] if i >= 0][:1])
+    show("getdoc", "/api/method/frappe.desk.form.load.getdoc", doctype="PLM ECO", name=n)
+    show("docinfo", "/api/method/frappe.desk.form.load.get_docinfo", doctype="PLM ECO", name=n)
+    show("resource", "/api/resource/PLM%20ECO/" + n)
+    show("list", "/api/resource/PLM%20ECO", fields='["name","impact_summary"]', filters=json.dumps([["name", "=", n]]))
+    show("get_value", "/api/method/frappe.client.get_value", doctype="PLM ECO", fieldname="impact_summary", filters=n)
+    show("version", "/api/resource/Version", fields='["data"]', filters=json.dumps([["docname", "=", n]]))

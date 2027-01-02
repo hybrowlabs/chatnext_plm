@@ -1,0 +1,10 @@
+for n in ("GB-1-A","GC-1-A","GA-1-A"):
+    for u,s in (("Administrator","In Review"),("plm-manager@example.com","Released")):
+        frappe.set_user(u); d=frappe.get_doc("PLM Item Revision",n); d.state=s; d.save(); frappe.db.commit()
+frappe.set_user("Administrator")
+release(frappe.db.get_value("PLM BOM",{"item_revision":"GA-1-A"}))
+from chatnext_plm.api import engineer
+frappe.set_user("plm-engineer@example.com")
+g=engineer.get_bom("GA-1-A")
+try: engineer.save_bom("GA-1-A",g["lines"][:1],modified=g["modified"]); print("EXTRA released SAVED")
+except Exception as e: print("EXTRA released",g["state"],type(e).__name__,str(e)[:150])

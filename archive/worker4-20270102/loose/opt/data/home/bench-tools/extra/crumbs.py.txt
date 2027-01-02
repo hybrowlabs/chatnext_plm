@@ -1,0 +1,18 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+def main(b):
+    for role,pages in {"quality":["/plm/review/ECO-2026-00007","/plm/change/ECO-2026-00007","/plm/request/ECR-2026-00033","/plm/document-release/PLMDOC-00041","/plm/part/PN-00080-B","/plm/schedule","/plm/upcoming"],
+      "engineer":["/plm/change/ECO-2026-00007","/plm/document/PLMDOC-00041","/plm/schedule","/plm/new-change/PN-00081-B"],
+      "planner":["/plm/request/ECR-2026-00033","/plm/change/ECO-2026-00007","/plm/work-orders","/plm/schedule"],
+      "approver":["/plm/review/ECO-2026-00007","/plm/request/ECR-2026-00033","/plm/schedule","/plm/release/ECO-2026-00007"],
+      "viewer":["/plm/part/PN-00080-B","/plm/request/ECR-2026-00033","/plm/change/ECO-2026-00007"],
+      "doccontrol":["/plm/request/ECR-2026-00033","/plm/change/ECO-2026-00007","/plm/checkouts"],
+      "admin":["/plm/request/ECR-2026-00033","/plm/sync-log","/plm/release/ECO-2026-00007"]}.items():
+        w=W(b,role); w.p.set_default_timeout(6000)
+        for r in pages:
+            w.go(r); own=[x for x in w.err if x.startswith("403")]; w.err.clear()
+            t=w.p.evaluate("""()=>{let s=[...document.querySelectorAll('*')].filter(e=>e.children.length==0&&e.textContent.trim()=='/'&&e.getBoundingClientRect().top<60&&e.getBoundingClientRect().height);if(!s.length)return null;let y=s[0].getBoundingClientRect();return [y.left-12,y.top+y.height/2]}""")
+            if not t: print(role,r,"no crumb",own); continue
+            w.p.mouse.click(*t); w.p.wait_for_timeout(2500); print(role,r,"->",w.p.url[21:],"| page 403",len(own),"| after 403",[x[4:80] for x in w.err if x.startswith("403")],"COULD NOT" if "Could not load" in w.text() else ""); w.err.clear()
+        w.c.close()
+run(main)

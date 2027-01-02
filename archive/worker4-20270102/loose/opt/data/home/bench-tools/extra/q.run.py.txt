@@ -1,0 +1,3 @@
+import os,frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites"); frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.db.sql("update `tabPLM ECO Item` set disposition_of_stock=NULL where parent='ECO-2026-00001'"); frappe.db.delete("ToDo"); frappe.db.commit()

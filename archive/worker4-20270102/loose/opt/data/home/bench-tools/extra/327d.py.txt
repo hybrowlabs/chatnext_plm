@@ -1,0 +1,2 @@
+frappe.db.set_value("UOM", "Nos", "must_be_whole_number", 0); frappe.db.commit()
+triggers.queue_release_sync(items=[], boms=["BOM-PN-0003-A"]); frappe.db.commit()

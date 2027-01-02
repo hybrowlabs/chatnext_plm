@@ -1,0 +1,44 @@
+"""Rollback-only try-out of #803 on gate.local with the code of wt803."""
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/wt803")
+import frappe
+frappe.init(site="gate.local"); frappe.connect()
+import chatnext_plm; print(chatnext_plm.__file__)
+from chatnext_plm.api import invites
+frappe.db.commit=lambda *a,**k:None
+E="PLM Engineer"
+def show(t,f):
+    try: r=f()
+    except Exception as e: print("REFUSED",t,type(e).__name__,str(e)[:160]); return
+    if "results" in r:
+        print(t,"mail",r["mail_ready"]); [print("   ",x) for x in r["results"]]
+    else: print(t,{k:r[k] for k in("may_invite","ask","mail_ready")})
+    print("    warnings",[w["text"] for w in r["warnings"]]); print("    messages",[m.get("message") for m in frappe.local.message_log])
+def roles(u): return sorted(frappe.get_all("Has Role",filters={"parent":u,"parenttype":"User"},pluck="role")), frappe.db.get_value("User",u,["user_type","enabled"])
+def P(n,e,r): return dict(full_name=n,email=e,role=r)
+try:
+    frappe.set_user("Administrator")
+    n0=frappe.db.count("User")
+    show("options",invites.get_invite_options)
+    rows=[P("Asha Example","i.eng@example.com",E),P("","not an address","PLM Viewer"),P("Asha","i.eng@example.com","PLM Viewer"),P("Ravi","i.sup@example.com","PLM Supplier"),P("X","x@example.com","System Manager"),P("X","x@example.com","PLM Sync"),P("X","admin@example.com",E)]
+    show("first",lambda:invites.invite_people(rows)); show("second",lambda:invites.invite_people(rows))
+    for u in("i.eng@example.com","i.sup@example.com"): print(u,roles(u))
+    # role profile
+    frappe.get_doc(dict(doctype="Role Profile",role_profile="ZZ prof",roles=[dict(role="Stock User")])).insert()
+    u=frappe.get_doc(dict(doctype="User",email="i.prof@example.com",first_name="Prof",send_welcome_email=0,role_profiles=[dict(role_profile="ZZ prof")])).insert(); print(roles(u.name))
+    show("profile",lambda:invites.invite_people([P("","i.prof@example.com",E)])); print(roles("i.prof@example.com"))
+    u=frappe.get_doc(dict(doctype="User",email="i.off@example.com",first_name="Off",send_welcome_email=0,enabled=0)).insert()
+    show("disabled",lambda:invites.invite_people([P("","i.off@example.com",E)])); print(roles("i.off@example.com"))
+    # mixed existing
+    u=frappe.get_doc(dict(doctype="User",email="i.stock@example.com",first_name="Stock",send_welcome_email=0,roles=[dict(role="Stock User"),dict(role="Employee")])).insert()
+    show("existing",lambda:invites.invite_people([P("","I.Stock@example.com",E)])); print(roles("i.stock@example.com"))
+    # mail account
+    d=frappe.get_doc(dict(doctype="Email Account",email_account_name="ZZ",email_id="out@example.com",enable_outgoing=1,default_outgoing=1,smtp_server="localhost",awaiting_password=0,no_smtp_authentication=1)); d.name="ZZ"; d.db_insert(); frappe.clear_document_cache("Email Account","ZZ")
+    frappe.flags.mute_emails=0; frappe.local.conf.mute_emails=0
+    if hasattr(frappe.local,"outgoing_email_account"): frappe.local.outgoing_email_account={}
+    q=frappe.db.count("Email Queue"); show("with mail",lambda:invites.invite_people([P("Mail","i.mail@example.com","PLM Viewer")])); print("queued",frappe.db.count("Email Queue")-q)
+    # permissions
+    admin=frappe.get_doc(dict(doctype="User",email="i.padm@example.com",first_name="Padm",send_welcome_email=0,roles=[dict(role="PLM Administrator")])).insert()
+    for who in("i.padm@example.com","i.eng@example.com","i.sup@example.com"):
+        frappe.set_user(who); print("AS",who); show("options",invites.get_invite_options); show("invite",lambda:invites.invite_people([P("Me",who,"PLM Manager")])); print(roles(who)[0])
+finally:
+    frappe.db.rollback(); print("users equal", frappe.db.count("User")==n0); frappe.clear_cache(); frappe.destroy()

@@ -1,0 +1,8 @@
+p='/opt/data/home/wt/cad-connector/chatnext_plm/cad/test_cad_connector.py';s=open(p).read()
+a='''        change = frappe.get_doc({
+            "doctype": "PLM ECO", "title": self.prefix, "eco_type": "Design Change",'''
+assert a in s
+s=s.replace(a,'''        kind = frappe.get_doc({"doctype": "PLM ECO Type", "type_name": self.prefix,
+                               "approver_roles": [{"role": "PLM Approver"}]}).insert().name
+        change = frappe.get_doc({
+            "doctype": "PLM ECO", "title": self.prefix, "eco_type": kind,''');open(p,'w').write(s)

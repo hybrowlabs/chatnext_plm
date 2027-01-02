@@ -1,0 +1,45 @@
+"""#808 on a throwaway site: each checklist item turns Done from its records. Commits."""
+import frappe, sys, time
+frappe.init(site=sys.argv[1]); frappe.connect()
+from frappe.model.workflow import apply_workflow
+from chatnext_plm.api import setup, profiles, approver
+from chatnext_plm.api import readiness
+from chatnext_plm.integration import adopt
+from chatnext_plm.patches import close_setup_on_used_sites as patch
+R="PLM Item Revision"
+def ok(n,c,x=""): print("OK  " if c else "BAD ",n,x)
+def user(e,*rs):
+    frappe.set_user("Administrator"); frappe.get_doc(dict(doctype="User",email=e,first_name=e[:6],send_welcome_email=0,roles=[dict(role=r) for r in rs])).insert(); frappe.db.commit(); return e
+def look(as_user=None):
+    was=frappe.session.user; frappe.set_user(as_user or "s@example.com"); r=setup.get_open_setup(); frappe.set_user(was)
+    return r and (r["open"],[c["name"] for c in r["checklist"] or [] if c["done"]] if r["checklist"] else None)
+s=user("s@example.com","System Manager"); adm=user("adm@example.com","PLM Administrator")
+patch.execute(); ok("patch leaves a new site alone",not frappe.db.get_single_value("PLM Settings","checklist_closed"))
+r=None; frappe.set_user(s); r=setup.get_open_setup(); print("rows",[(c["name"],c["done"],c["route"]) for c in r["checklist"]]); print("checks",[(c["key"],c["status"],c["fix"]) for c in readiness.get_readiness() if c["status"]!="pass"])
+frappe.set_user(adm); print("as PLM Administrator",[(c["name"],c["route"]) for c in setup.get_open_setup()["checklist"]])
+frappe.set_user(s); profiles.apply_profile("standard"); frappe.db.commit(); ok("chosen","chosen" in look()[1],look())
+frappe.set_user("Administrator")
+frappe.get_doc(dict(doctype="Item",item_code="W808-A",item_name="W808 A",item_group="Products",stock_uom="Nos")).insert(); frappe.db.commit()
+print(adopt.adopt_existing(dry_run=0,item_group="Products")); frappe.set_user("Administrator"); frappe.db.commit()
+print(frappe.get_all(R,fields=["name","state","sync_status","adopted"]))
+l=look(); ok("parts done, first release still open","parts" in l[1] and "synced" not in l[1],l)
+a=user("a@example.com","PLM Engineer","PLM Manager"); ok("one person is not a team","team" not in look()[1])
+b=user("b@example.com","PLM Approver","PLM Manager"); ok("team","team" in look()[1],look())
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+frappe.set_user(a); src=frappe.get_all(R,pluck="name")[0]; n=new_revision(src)
+e=frappe.get_doc(dict(doctype="PLM ECO",title="First",eco_type="Design Change",reason="try",affected_items=[dict(item_revision_from=src,item_revision_to=n)])).insert(); e=apply_workflow(e,"Submit for Approval")
+frappe.set_user(b); approver.decide(e.name,"Approved"); ok("approved is not released","released" not in look()[1]); e=apply_workflow(frappe.get_doc("PLM ECO",e.name),"Release"); frappe.db.commit(); ok("released","released" in look()[1],look())
+from chatnext_plm.integration import triggers
+frappe.set_user("Administrator"); st=lambda: frappe.db.get_value(R,n,["sync_status","adopted"])
+if st()[0]!="Synced": triggers.run_release_batch(items=[n],boms=[]); frappe.set_user("Administrator"); frappe.db.commit()
+print("after sync",st()); t=time.time(); l=look(); ok("list gone after the first synced release",l and l[0] and l[1] is None,(l,round(time.time()-t,2)))
+frappe.set_user(s); setup.close_setup(); ok("finished: nothing to say",look() is None)
+# dismiss and undo, on a list with something open
+frappe.db.set_value("PLM ECO",e.name,"state","Approved"); ok("list back while finished",look() and look()[0] is False,look())
+frappe.set_user(s); setup.close_setup(dismiss=1); ok("dismissed",look() is None); frappe.set_user(adm); ok("for every administrator",look(adm) is None)
+d=frappe.get_doc("PLM Settings"); d.checklist_closed=0; d.save(); ok("cleared by a PLM Administrator in the form",look(adm) is not None,look(adm))
+for bad in ("yes",["x"],None):
+    frappe.set_user(s)
+    try: setup.close_setup(dismiss=bad); print("dismiss",bad,"accepted")
+    except Exception as x: print("dismiss",bad,type(x).__name__,getattr(x,"http_status_code",500))
+frappe.db.set_value("PLM ECO",e.name,"state","Released"); frappe.db.commit()

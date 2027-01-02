@@ -1,0 +1,25 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+(async()=>{
+ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const pages={admin:['admin'],engineer:['engineer','part/PN-0001-B'],doccontrol:['doccontrol'],approver:['approver','review/ECO'],manager:['manager','release/ECO','review/ECO','schedule','stuck','sync','part/PN-0001-B'],planner:['planner'],quality:['quality','review/ECO'],viewer:['viewer','part/PN-0001-B'],supplier:['supplier']};
+ let n=0;
+ for (const [k,list] of Object.entries(pages)) for (const w of [1300,390]) {
+  const c=await b.newContext({viewport:{width:w,height:850}});
+  await c.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  const eco=fs.readFileSync('/tmp/g319','utf8');
+  for (let path of list) {
+   path=path.replace('ECO',eco); const p=await c.newPage(); const errs=[];
+   p.on('pageerror',e=>errs.push('pageerror '+String(e).slice(0,100)));
+   p.on('response',x=>{if(x.status()>=400&&!x.url().includes('socket.io')) errs.push(x.status()+' '+x.url().replace('http://127.0.0.1:8016','').slice(0,100))});
+   await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(3500);
+   const t=(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' '); const sw=await p.evaluate(()=>document.documentElement.scrollWidth); n++;
+   const odd=t.match(/(\{\{|undefined|\[object|<\/?[a-z]+>|NaN\b|Traceback)/);
+   if(errs.length||sw>w||odd||t.length<80) console.log('EXTRA page',k,w,path,sw,odd&&odd[0],t.length,JSON.stringify(errs.slice(0,3)));
+   if(w==1300||path.startsWith('review')) await p.screenshot({path:`/tmp/c424-${k}-${w}-${path.split('/')[0]}.png`,fullPage:true});
+   await p.close();
+  }
+  await c.close();
+ }
+ console.log('EXTRA pages visited',n); await b.close();
+})();

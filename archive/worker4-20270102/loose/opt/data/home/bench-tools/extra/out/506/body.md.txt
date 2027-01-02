@@ -1,0 +1,11 @@
+**Gate at `810d3919`: HOLD (two phone defects).**
+
+Passed: fresh `install-app`, `migrate`, build, records, page check; merged with `main` `dd400548` 1145 tests OK; name scan 0. Every persona home and work page at 1440 and 390: no browser errors, no `undefined`, no page-level sideways scroll. Side bar collapse works.
+
+Fix before merge:
+1. **Phone tab bar is see-through and covers content** (see "Document control" in `phone-other-roles`: the row text runs through the tab labels). `var(--surface-white)` may not resolve here. Also give the page bottom padding so the last row can scroll above the bar.
+2. **Phone header overflows its 48px** once "Sign out" joins the actions (controller, manager): buttons wrap over the subtitle.
+
+Differences from the mock-ups, not blocking this PR: home shows the tab "Design" where the mock-up says "My work"; no Search / Notifications / counts; engineer "Parts" opens the desk list (#481 covers the link).
+
+For merged #478 (w1's request): the manager, controller, planner and approver renders below include it.

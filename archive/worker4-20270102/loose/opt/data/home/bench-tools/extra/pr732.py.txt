@@ -1,0 +1,35 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from upl import *
+import urllib.request
+D="/opt/data/home/bench-tools/extra/shots/659/"; M="/opt/data/home/bench-tools/wt674/docs/design/mockups/screens/"
+n=call("pulls",title="Keep part names readable at every level in Show all levels (#732)",head="fix/732-levels-indent",base="main",body="Closes #732.")["number"]
+a,b,c,d=up(n,D+"d1440-01-open_50_levels.png","732-1440.png"),up(n,D+"d390-end-50_levels.png","732-390.png"),up(n,M+"desktop-engineer-bom.png","mockup-1440.png"),up(n,M+"phone-engineer-bom.png","mockup-390.png")
+body=f"""Closes #732.
+
+**What was wrong**
+
+In **Show all levels**, the indent grew by 20px per level without a limit. On a deep BOM the part name left its column: from level 18 on a phone and level 38 on a desktop.
+
+**What changed**
+- The indent stops growing at level 6 (100px). The Level column still gives the exact number.
+- Below level 6 the indent no longer shows which part contains which. The row order and the Level column still do.
+- Only `bom_editor.json` changes among the generated pages. No component is added; the list is the existing one in the frappe-ui `Dialog`.
+
+**Tested**
+- Local v16 site, as a design engineer, with a BOM of 50 levels: all 50 names are on one line and nothing is cut off, at 1440 and 390. I did this on `e749b2ad`; since then I only merged `main`, and no page changed.
+- The updated test in `tests/test_bom_editor.py` failed before the fix.
+- The full `scripts/check.sh` is running on this head. I'll post the result here.
+
+Names longer than about 200px still wrap on a phone.
+
+1440:
+{a}
+390, end of the list:
+{b}
+Mock-ups. They show the BOM page and not this dialog:
+{c}
+{d}
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+"""
+q=urllib.request.Request(R+"pulls/%d"%n,data=json.dumps({"body":body}).encode(),method="PATCH",headers={"Authorization":"token "+os.environ["GITEA_TOKEN"],"Content-Type":"application/json"});urllib.request.urlopen(q);print(n)

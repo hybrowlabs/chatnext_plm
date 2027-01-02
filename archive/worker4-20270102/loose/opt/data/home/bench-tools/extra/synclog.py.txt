@@ -1,0 +1,3 @@
+import frappe,sys,json
+frappe.init(site=sys.argv[1]); frappe.connect(); D=json.load(open("/opt/data/home/bench-tools/extra/813.json"))
+frappe.get_doc(dict(doctype="PLM Sync Log",object_type="Item",source_doctype="PLM Item Revision",source=D["part"],attempt=1,result="Failed",message="Try message",timestamp=frappe.utils.now())).insert(ignore_permissions=True); frappe.db.commit(); print("log added")

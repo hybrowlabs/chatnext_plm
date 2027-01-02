@@ -1,0 +1,12 @@
+#!/bin/bash
+. /opt/data/home/bench-tools/env.sh; cd $BT/bench16; S=w4-q884.localhost; L=$BT/gate/q884.log
+export USER_PASSWORD=Rq7-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+P=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+py(){ (cd sites; ../env/bin/python $BT/extra/q884.py $S "$@") 2>&1 | grep -v "RuntimeW\|Updating"; }
+git -C apps/chatnext_plm fetch -q $1 HEAD; H=$(git -C apps/chatnext_plm rev-parse FETCH_HEAD); M=$(git -C $1 rev-parse origin/main)
+git -C apps/chatnext_plm checkout -q --detach $H || exit 1
+{ bench new-site $S --db-root-password ARCHIVE_PASSWORD_REQUIRED --admin-password "$P" && bench --site $S set-config allow_tests true && bench --site $S install-app erpnext && bench --site $S install-app chatnext_plm; } > $L 2>&1 || { tail -c 2000 $L; exit 1; }
+echo "=== $H"; py
+
+bench drop-site $S --force --no-backup --db-root-password ARCHIVE_PASSWORD_REQUIRED >/dev/null 2>&1; rm -rf archived/sites/$S*; ls sites | grep -c w4-q884
+env/bin/python $BT/scripts/clear_jobs.py

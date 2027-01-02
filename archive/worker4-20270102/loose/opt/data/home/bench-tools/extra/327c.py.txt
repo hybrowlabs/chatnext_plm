@@ -1,0 +1,3 @@
+for n in frappe.get_all("BOM", filters={"item": "PN-0003", "docstatus": 1, "is_default": 1}, pluck="name"):
+    for r in frappe.get_all("BOM Item", filters={"parent": n}, fields=["item_code","qty","plm_scrap_percent","plm_bom_line_id"]): print("EXTRA adjusted", n, dict(r))
+print("EXTRA status", frappe.get_all("PLM BOM", filters={"item_revision": ["in", ["PN-0002-A","PN-0003-A"]]}, fields=["name","sync_status","sync_error"]))

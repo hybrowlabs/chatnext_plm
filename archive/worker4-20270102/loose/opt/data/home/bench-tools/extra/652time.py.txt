@@ -1,0 +1,41 @@
+import os, sys, time, json, hashlib
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+import frappe
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.api import engineer
+from chatnext_plm.chatnext_plm.report.plm_where_used import plm_where_used as wu
+from chatnext_plm.chatnext_plm.doctype.plm_bom import plm_bom
+n0 = [0]; real = frappe.db.sql
+def sql(*a, **k): n0[0] += 1; return real(*a, **k)
+frappe.db.sql = sql
+def dig(x): return hashlib.md5(json.dumps(x, default=str, sort_keys=True).encode()).hexdigest()[:8]
+def run(label, f):
+    ts = []
+    for i in range(3):
+        n0[0] = 0; t = time.time(); r = f(); ts.append(time.time() - t)
+    print("%-34s median %.2f s  %d queries  %s" % (label, sorted(ts)[1], n0[0], r))
+def save(name):
+    d = frappe.get_doc("PLM BOM", name); d.save(); frappe.db.rollback(); return "saved"
+for part, what in (("BULK-01500-A", "4th-level assembly"), ("BULK-00005-A", "top part")):
+    run("get_part, " + what, lambda: dig(engineer.get_part(part)))
+    filters = frappe._dict({"component": part, "item_revision": part, "part": part})
+    run("Where Used, " + what, lambda: (lambda o: (len(o[1]), dig(o[1])))(wu.execute(filters)))
+draft = frappe.db.get_value("PLM Item Revision", {"title": "Timing draft"}) or frappe.get_doc(dict(doctype="PLM Item Revision", title="Timing draft", stock_uom="Nos")).insert().name
+b = frappe.db.get_value("PLM BOM", {"item_revision": draft}) or frappe.get_doc(dict(doctype="PLM BOM", item_revision=draft, quantity=1, lines=[dict(component_type="PLM Item Revision", component="BULK-02500-A", qty=1, uom="Nos")])).insert().name
+top = frappe.db.get_value("PLM Item Revision", {"title": "Timing top"}) or frappe.get_doc(dict(doctype="PLM Item Revision", title="Timing top", stock_uom="Nos")).insert().name
+tb = frappe.db.get_value("PLM BOM", {"item_revision": top}) or frappe.get_doc(dict(doctype="PLM BOM", item_revision=top, quantity=1, lines=[dict(component_type="PLM Item Revision", component="BULK-00001-A", qty=1, uom="Nos")])).insert().name
+frappe.db.commit()
+run("save BOM, one shallow part", lambda: save(b)); run("save BOM, whole tree below", lambda: save(tb))
+print("indexes on BOM Line:", sorted({r[2] for r in real("show index from `tabPLM BOM Line`")}))
+def refused(lines):
+    d = frappe.get_doc("PLM BOM", b); d.set("lines", lines)
+    try: d.save(); r = "SAVED"
+    except Exception as e: r = type(e).__name__ + ": " + frappe.utils.strip_html(str(e))[:110]
+    frappe.db.rollback(); return r
+L = lambda c: dict(component_type="PLM Item Revision", component=c, qty=1, uom="Nos")
+print("empty component:", refused([L("BULK-02500-A"), L(None)]))
+frappe.db.set_value("PLM BOM Line", {"parent": tb}, "component", draft)
+d = frappe.get_doc("PLM BOM", b); d.append("lines", L(top))
+try: d.save(); print("loop: SAVED")
+except Exception as e: print("loop:", type(e).__name__, str(e)[:130])
+frappe.db.rollback()

@@ -1,0 +1,27 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+def make(**kw):
+    d = frappe.get_doc(dict(doctype="PLM Item Revision", item_group="Products", stock_uom="Nos", **kw)).insert()
+    return d
+def release(n): frappe.db.set_value("PLM Item Revision", n, "state", "Released"); frappe.db.commit()
+def attempt(label, fn):
+    try:
+        v = fn(); frappe.db.commit(); print(label, "OK", v or "")
+    except Exception as e:
+        frappe.db.rollback(); print(label, "REFUSED", str(e)[:160])
+t = make(title="Synthetic template", is_template=1, attributes="Colour"); release(t.name)
+v = make(title="Red variant", variant_of=t.part_number, attribute_values='{"Colour": "Red"}'); release(v.name)
+print("template", t.name, "variant", v.name)
+for n in (t.name, v.name):
+    frappe.set_user("plm-engineer@example.com")
+    attempt("new_revision " + n, lambda: new_revision(n))
+    frappe.set_user("Administrator")
+for part in (t.part_number, v.part_number):
+    d = frappe.get_last_doc("PLM Item Revision", {"part_number": part, "state": "Draft"})
+    print(d.name, d.is_template, d.variant_of, repr(d.attributes), d.attribute_values)
+    d.title += " edited"; attempt("save " + d.name, lambda: d.save() and None)
+    release(d.name)
+attempt("other part, same combination", lambda: make(title="Dup", variant_of=t.part_number, attribute_values='{"Colour": "red"}').name)
+attempt("other part, new combination", lambda: make(title="Blue", variant_of=t.part_number, attribute_values='{"Colour": "Blue"}').name)

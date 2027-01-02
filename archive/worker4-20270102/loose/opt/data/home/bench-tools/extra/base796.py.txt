@@ -1,0 +1,23 @@
+import frappe,sys,time
+frappe.init(site=sys.argv[1]); frappe.connect(); step=sys.argv[2]
+from frappe.model.workflow import apply_workflow,get_transitions
+R="PLM Item Revision"; A,B="hour-a@example.com","hour-b@example.com"
+if step=="adopt":
+    from chatnext_plm.integration import adoption_run as a
+    p=a.preview(["PLM Test Catalogue","PLM Test Templates"]); print({k:v for k,v in p.items() if k!="skipped_rows"},p["skipped_rows"][:3])
+    print(a.start(["PLM Test Catalogue","PLM Test Templates"])); frappe.db.commit()
+elif step=="adopted":
+    print(frappe.get_all("PLM Adoption Run",fields=["name","status","parts_adopted","parts_total","boms_adopted","boms_total","skipped","started_on","finished_on"]))
+elif step=="change":
+    from chatnext_plm.chatnext_plm.doctype.plm_item_revision.plm_item_revision import new_revision
+    for m,rs in ((A,("PLM Engineer","PLM Manager")),(B,("PLM Approver",))):
+        frappe.get_doc(dict(doctype="User",email=m,first_name=m[:6],send_welcome_email=0,roles=[dict(role=r) for r in rs])).insert()
+    src=frappe.get_all(R,filters={"state":"Released","part_number":"CAT-SCREW"},pluck="name")[0]
+    frappe.set_user(A); n=new_revision(src); d=frappe.get_doc(R,n); d.description="First change"; d.save()
+    e=frappe.get_doc(dict(doctype="PLM ECO",title="First change",eco_type="Design Change",reason="try",affected_items=[dict(item_revision_from=src,item_revision_to=n)])).insert()
+    print(e.name,[t.action for t in get_transitions(e)]); e=apply_workflow(e,"Submit for Approval"); print(e.state,len(e.approvals),"approval row")
+    frappe.set_user(B); from chatnext_plm.api import approver
+    approver.decide(e.name,"Approved") ; e=frappe.get_doc("PLM ECO",e.name); print(e.state)
+    frappe.set_user(A); print([t.action for t in get_transitions(e)]); e=apply_workflow(e,"Release"); frappe.db.commit(); print(e.state,frappe.get_all(R,filters={"part_number":"CAT-SCREW"},fields=["name","state","sync_status"]))
+elif step=="synced":
+    print(frappe.get_all(R,filters={"part_number":"CAT-SCREW"},fields=["name","state","sync_status","erpnext_item"]),frappe.db.get_value("Item","CAT-SCREW",[f.fieldname for f in frappe.get_meta("Item").fields if f.fieldname.startswith("plm_") and f.fieldtype not in ("Section Break","Column Break","Tab Break","HTML")],as_dict=1), frappe.get_all("PLM Sync Log",fields=["object_type","result","message"]))

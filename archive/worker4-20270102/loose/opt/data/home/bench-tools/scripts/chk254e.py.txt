@@ -1,0 +1,4 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+print(frappe.get_all("PLM BOM", fields=["name", "state", "sync_status", "sync_error"]))

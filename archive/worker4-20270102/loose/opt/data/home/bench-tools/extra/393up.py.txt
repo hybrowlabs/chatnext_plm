@@ -1,0 +1,6 @@
+import hashlib
+rows=frappe.get_all("PLM Document Version", fields=["parent","file","sha256","file_size_bytes"])
+for r in rows:
+    data=frappe.get_doc("File",{"file_url":r.file}).get_content(encodings=[])
+    data=data.encode() if isinstance(data,str) else data
+    print("EXTRA version",r.file,"hash_ok",r.sha256==hashlib.sha256(data).hexdigest(),"size",r.file_size_bytes,len(data))

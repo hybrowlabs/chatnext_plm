@@ -1,0 +1,18 @@
+const {chromium}=require('/opt/data/home/bench-tools/browser/node_modules/playwright'), fs=require('fs');
+const O='extra/out/w5/';
+(async()=>{ const pwd=fs.readFileSync('/opt/data/home/bench-tools/run/gate.secret','utf8').trim();
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const open=async(k,path,w)=>{ const p=await (await b.newContext({viewport:{width:w,height:w>500?900:844}})).newPage(); p.on('pageerror',e=>console.log('ERR',String(e).slice(0,200)));
+  await p.request.post('http://127.0.0.1:8016/api/method/login',{form:{usr:`plm-${k}@example.com`,pwd}});
+  await p.goto('http://127.0.0.1:8016/plm/'+path,{waitUntil:'networkidle',timeout:90000}); await p.waitForTimeout(2000); return p; };
+ for(const [k,path] of [["supplier","supplier"],["engineer","part/PN-0001-B"],["engineer","new-part"],["engineer","parts"],["viewer","viewer"],["manager","manager"],["manager","change/ECO-2026-00001"],["quality","quality"],["admin","admin"]]){
+  const p=await open(k,path,390);
+  const r=await p.evaluate(()=>{ const ss=[...document.querySelectorAll('div')].filter(e=>/auto/.test(getComputedStyle(e).overflowY)&&e.clientHeight>300&&e.scrollHeight>e.clientHeight+2); const m=ss.pop(); if(m){m.scrollTop=m.scrollHeight;} const s=m||[...document.querySelectorAll('div')].filter(e=>/auto/.test(getComputedStyle(e).overflowY)&&e.clientHeight>300).pop(); const bar=[...document.querySelectorAll('div')].filter(e=>getComputedStyle(e).position=='fixed'&&e.clientHeight>40&&e.clientHeight<100)[0]; const leaves=[...s.querySelectorAll('*')].filter(e=>!e.children.length&&e.getBoundingClientRect().height&&getComputedStyle(e).visibility!='hidden').map(e=>[e.getBoundingClientRect().bottom|0,(e.innerText||e.tagName).slice(0,20)]).sort((a,b)=>b[0]-a[0])[0];
+   return {scrolls:!!m,top:s.getBoundingClientRect().top|0,bottom:s.getBoundingClientRect().bottom|0,bar:bar?bar.getBoundingClientRect().top|0:null,lowest:leaves}; });
+  await p.waitForTimeout(300); console.log(k,path,JSON.stringify(r)); await p.screenshot({path:`${O}end-${k}-${path.replace(/\W/g,'_')}.png`}); await p.context().close(); }
+ let p=await open('manager','schedule',820); await p.getByText('Gantt',{exact:true}).filter({visible:true}).first().click(); await p.waitForTimeout(1000);
+ const tag=await p.evaluate(()=>{const n=[...document.querySelectorAll('.chart .name')][1];return n.outerHTML.slice(0,300)}); console.log(tag);
+ await p.evaluate(()=>{const s=document.querySelector('.chart .scroll');s.scrollLeft=470}); await p.waitForTimeout(300);
+ await p.locator('.chart .name').nth(1).locator('xpath=.//*').first().click().catch(e=>console.log(String(e).slice(0,200))); await p.waitForTimeout(2500); console.log('opened',p.url());
+ p=await open('planner','work-orders',820); await p.getByText('Gantt',{exact:true}).filter({visible:true}).first().click(); await p.waitForTimeout(1000); await p.evaluate(()=>{document.querySelector('.chart .scroll').scrollLeft=450}); await p.waitForTimeout(300); await p.screenshot({path:O+'under.png'});
+ await b.close(); })();

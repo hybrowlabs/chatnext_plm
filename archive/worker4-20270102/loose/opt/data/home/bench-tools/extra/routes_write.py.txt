@@ -1,0 +1,52 @@
+import sys, json, urllib.parse as q
+sys.path.insert(0, "/opt/data/home/bench-tools/extra")
+from httpu import U, msg
+J = json.load(open("/opt/data/home/bench-tools/extra/routes.json"))
+T = {"PLM Item Revision": J["part"], "PLM BOM": J["bom"], "PLM Document": J["doc"], "PLM ECO": J["eco"], "PLM ECR": J["ecr"]}
+REL = {"PLM Item Revision": J["relpart"], "PLM BOM": J["relbom"]}
+A = U("engineer")
+def get(u, dt, n):
+    c, b = u.go("/api/resource/%s/%s" % (q.quote(dt), q.quote(n))); return json.loads(b)["data"] if c == 200 else None
+def put(u, dt, n, d):
+    return u.go("/api/resource/%s/%s" % (q.quote(dt), q.quote(n)), raw=json.dumps(d).encode(), h={"Content-Type": "application/json", "X-HTTP-Method-Override": "PUT"})
+import urllib.request
+def put(u, dt, n, d):
+    r = urllib.request.Request("http://127.0.0.1:8016/api/resource/%s/%s" % (q.quote(dt), q.quote(n)), data=json.dumps(d).encode(), headers={"Content-Type": "application/json"}, method="PUT")
+    try: x = u.o.open(r, timeout=60); return x.status, x.read()
+    except urllib.error.HTTPError as e: return e.code, e.read()
+print("### low roles writing")
+for k in ("viewer", "supplier"):
+    u = U(k)
+    for dt, n in {**T, **{"PLM Item Revision ": J["relpart"], "PLM BOM ": J["relbom"]}}.items():
+        dt = dt.strip(); f = "reason" if dt == "PLM ECO" else "problem_statement" if dt == "PLM ECR" else "description" if dt != "PLM BOM" else "quantity"
+        for m, a in [("frappe.client.set_value", dict(doctype=dt, name=n, fieldname=f, value="7")), ("frappe.client.delete", dict(doctype=dt, name=n)),
+            ("frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs", dict(doctype=dt, docnames=json.dumps([n]), action="update", data=json.dumps({f: "7"}))),
+            ("frappe.share.add", dict(doctype=dt, name=n, user="plm-%s@example.com" % k, read=1, write=1)), ("frappe.client.rename_doc", dict(doctype=dt, old_name=n, new_name="ZZ")),
+            ("frappe.desk.form.utils.add_comment", dict(reference_doctype=dt, reference_name=n, content="hi", comment_email="x@example.com", comment_by="x")),
+            ("frappe.desk.form.assign_to.add", dict(doctype=dt, name=n, assign_to=json.dumps(["plm-%s@example.com" % k]))),
+            ("frappe.desk.doctype.tag.tag.add_tag", dict(dt=dt, dn=n, tag="zq")), ("frappe.desk.like.toggle_like", dict(doctype=dt, name=n, add="Yes")),
+            ("frappe.model.workflow.apply_workflow", dict(doc=json.dumps(dict(doctype=dt, name=n)), action="Submit")),
+            ("frappe.desk.form.document_follow.follow_document", dict(doctype=dt, doc_name=n)),
+            ("frappe.client.insert", dict(doc=json.dumps({"doctype": "Comment", "comment_type": "Comment", "reference_doctype": dt, "reference_name": n, "content": "ins"})))]:
+            c, b = u.api(m, **a)
+            if c == 200: print("  ", k, 200, m.split(".")[-1], dt, n, b[:110])
+print("### owned fields")
+me = "plm-engineer@example.com"
+W = {"PLM Item Revision": dict(revision="Z", state="Released", previous_revision=J["relpart"], eco=J["eco"], released_on="2020-01-01 00:00:00", erpnext_item="X", sync_status="Synced", adopted=1, owner=me),
+ "PLM BOM": dict(state="Released", eco=J["eco"], source_bom=J["relbom"], source_bom_modified="2020-01-01 00:00:00", erpnext_bom="X", sync_status="Synced"),
+ "PLM Document": dict(doc_number="ZZ-1", state="Released", supersedes=None, version=9, file="/files/zz.pdf", checked_out_by=me, checked_out_on="2020-01-01 00:00:00", versions=[dict(version=9, file="/files/zz.pdf", uploaded_by=me)]),
+ "PLM ECO": dict(state="Approved", submitted_on="2020-01-01 00:00:00", released_on="2020-01-01 00:00:00", release_changes="zz", approvals=[dict(user="plm-approver@example.com", decision="Approved", comment="zz", decided_on="2020-01-01 00:00:00")], requested_by="plm-approver@example.com", impact_summary="zz", impact_json="{}"),
+ "PLM ECR": dict(state="Accepted", linked_eco=J["eco"])}
+def short(v): return [{k: x.get(k) for k in ("user", "decision", "version", "file") if k in x} for x in v] if isinstance(v, list) else v
+for k in ("engineer", "approver", "quality", "doccontrol", "planner", "manager"):
+    try: u = U(k)
+    except AssertionError as e: print("no login", e); continue
+    for dt, fs in W.items():
+        n = T[dt]
+        for f, v in fs.items():
+            before = get(A, dt, n); c, b = put(u, dt, n, {f: v}); after = get(A, dt, n)
+            if before.get(f) != after.get(f) and short(before.get(f)) != short(after.get(f)):
+                print("  STORED", k, dt, f, short(before.get(f)), "->", short(after.get(f)))
+                c2, b2 = put(U("manager") if k != "manager" else u, dt, n, {f: before.get(f)}); print("     undo", c2, msg(b2))
+            elif c != 200 and k == "engineer": print("  refused", k, dt, f, c, msg(b))
+            elif c == 200 and k == "engineer": print("  ignored", k, dt, f)

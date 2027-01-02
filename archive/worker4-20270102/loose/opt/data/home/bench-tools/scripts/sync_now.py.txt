@@ -1,0 +1,12 @@
+import frappe
+frappe.init(site="rc.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.integration import triggers
+revs=frappe.get_all("PLM Item Revision",filters={"state":["in",["Released"]]},pluck="name",order_by="name")
+boms=frappe.get_all("PLM BOM",filters={"state":"Released"},pluck="name")
+obs=frappe.get_all("PLM Item Revision",filters={"state":"Obsolete"},pluck="name")
+triggers.run_release_batch(items=revs,boms=boms,obsolete=obs)
+frappe.db.commit()
+for dt,f in (("PLM Item Revision","erpnext_item"),("PLM BOM","erpnext_bom")):
+    for r in frappe.get_all(dt,filters={"state":["in",["Released","Obsolete"]]},fields=["name","state",f,"sync_status","sync_error"],order_by="name"):
+        print(dt,r.name,r.state,r[f],r.sync_status,(r.sync_error or "")[:300])
+for l in frappe.get_all("Error Log",fields=["method","error"],limit=3,order_by="creation desc"): print(l.method, l.error[-700:])

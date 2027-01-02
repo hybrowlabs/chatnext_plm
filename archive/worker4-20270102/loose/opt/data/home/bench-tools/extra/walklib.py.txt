@@ -1,0 +1,23 @@
+# The user guide's engineer steps, by hand: part, BOM, document, release chain.
+import sys, re, traceback
+CH="/opt/data/review/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell"
+from playwright.sync_api import sync_playwright, expect
+B="http://127.0.0.1:8016"; pw=open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+OUT="/opt/data/home/bench-tools/extra/shots/walk/"
+class W:
+    def __init__(s,b,role,w=1440,h=900):
+        s.r=role; s.c=b.new_context(viewport=dict(width=w,height=h)); s.p=s.c.new_page(); s.p.set_default_timeout(15000); s.n=0; s.err=[]
+        s.p.on("pageerror",lambda e:s.err.append(str(e)[:150])); s.p.on("response",lambda x:s.err.append("%s %s"%(x.status,x.url[21:120])) if x.status>=400 and "studio.api" not in x.url and not x.url.endswith(".ts") else None)
+        assert s.c.request.post(B+"/api/method/login",form=dict(usr="plm-%s@example.com"%role,pwd=pw)).ok
+    def go(s,r): s.p.goto(B+r); s.p.wait_for_timeout(2500)
+    def shot(s,n): s.p.screenshot(path=OUT+"%s-%s.png"%(s.r,n))
+    def btn(s,n,exact=True): return s.p.get_by_role("button",name=n,exact=exact).locator("visible=true").first
+    def step(s,label,fn,wait=2000):
+        try: v=fn(); s.p.wait_for_timeout(wait); ok="ok  "
+        except Exception as e: v=str(e).split("\n")[0][:160]; ok="FAIL"
+        s.n+=1; s.shot("%02d-%s"%(s.n,re.sub(r"\W+","_",label)[:30])); print(ok,s.r,"|",label,"|",s.p.url[21:],"|",v if ok=="FAIL" else "","| ERR %s"%s.err if s.err else ""); s.err.clear(); return ok=="ok  "
+    def see(s,n=700,a=0): t=s.text(); i=t.find('Collapse'); t=t[i+8:] if i>=0 else t; print('     >',t[a:a+n].replace('\n',' / '))
+    def text(s): return s.p.evaluate("document.body.innerText")
+def run(fn):
+    with sync_playwright() as p:
+        b=p.chromium.launch(executable_path=CH,args=["--no-sandbox"]); fn(b); b.close()

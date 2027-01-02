@@ -1,0 +1,9 @@
+exec(open('/opt/data/home/bench-tools/extra/lib.py').read())
+d, v = user('doccontrol'), user('viewer')
+P = 'chatnext_plm.api.doccontrol.'
+for m in ('get_checkouts', 'get_unlinked_documents', 'get_documents_to_release', 'get_shares', 'get_outdated_shares'):
+    show(m, d(P + m)); show('viewer ' + m, (v(P + m)[0], ''))
+show('share', d(P + 'share', item_revision='PN-0001-B', user='plm-supplier@example.com', notes='synthetic'))
+show('share again', d(P + 'share', item_revision='PN-0001-B', user='plm-supplier@example.com'))
+show('share draft', d(P + 'share', item_revision='PN-0001-C', user='plm-supplier@example.com'))
+show('shares', d(P + 'get_shares'))

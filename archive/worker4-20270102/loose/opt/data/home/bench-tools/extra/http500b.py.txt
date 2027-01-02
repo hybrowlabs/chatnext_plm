@@ -1,0 +1,11 @@
+src=open("/opt/data/home/bench-tools/extra/http500.py").read().split('A="chatnext_plm.api."')[0]; exec(src)
+import json
+def one(dt,**f):
+    r=s.get(B+"/api/resource/"+dt,params=dict(filters=json.dumps(f),limit=1)).json()["data"]; return r[0]["name"] if r else None
+A="chatnext_plm.api."
+syn=one("PLM Item Revision",state="Released",sync_status="Synced"); bom=one("PLM BOM",state="Draft"); print(syn,bom)
+t("retry a synced part",A+"admin.retry_sync",doctype="PLM Item Revision",name=syn)
+t("retry a missing part",A+"admin.retry_sync",doctype="PLM Item Revision",name="nope")
+t("retry another DocType",A+"admin.retry_sync",doctype="User",name="Administrator")
+for l in open("/work/main/chatnext_plm/api/engineer.py"): pass
+t("unknown BOM action",A+"engineer.bom_action",name=bom,action="Explode")

@@ -1,0 +1,9 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib as L; from walklib import *
+L.OUT="/opt/data/home/bench-tools/extra/shots/695/"
+def go(b):
+    for w,h in((1440,900),(390,844)):
+        x=W(b,"engineer",w,h); x.go("/plm/bom/BULK-00872-A"); x.btn("Show all levels").click(); x.p.wait_for_timeout(3000)
+        d=x.p.get_by_role("dialog"); x.p.mouse.move(w/2,h/2); x.p.mouse.wheel(0,40000); x.p.wait_for_timeout(800)
+        print(w,d.evaluate("e=>[e.getBoundingClientRect().top,e.getBoundingClientRect().bottom]")); x.shot("end%d"%w)
+run(go)

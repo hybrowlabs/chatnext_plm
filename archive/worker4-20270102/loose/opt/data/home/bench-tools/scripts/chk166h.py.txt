@@ -1,0 +1,21 @@
+import json, requests
+B = "http://127.0.0.1:8016"
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+def user(k):
+    s = requests.Session(); s.trust_env = False
+    s.post(B + "/api/method/login", data={"usr": "plm-%s@example.com" % k, "pwd": pw}).raise_for_status()
+    return s
+a = user("approver")
+def csrf(s):
+    import re
+    m = re.search(r'csrf_token["\']?\s*[=:]\s*["\']([0-9a-f]{20,})', s.get(B + "/desk").text)
+    if m: s.headers["X-Frappe-CSRF-Token"] = m.group(1)
+csrf(a); m = user("manager")
+def eco(): 
+    d = m.get(B + "/api/resource/PLM ECO/ECO-2026-00001").json()["data"]
+    print("  ", d["state"], d["submitted_on"], d["modified"], [(r["approver_role"], r["decision"]) for r in d["approvals"]])
+eco()
+r = a.post(B + "/api/method/chatnext_plm.api.approver.decide", json={"eco": "ECO-2026-00001", "decision": "Approved", "comment": "ok"}); print("approve", r.status_code, str(r.json().get("exception") or "")[:150]); eco()
+for f in ({}, {"min_days": 1}):
+    r = m.get(B + "/api/method/frappe.desk.query_report.run", params={"report_name": "PLM Aging Approvals", "filters": json.dumps(f)})
+    print(f, r.status_code, [(x["eco"], x["approver_role"], x["days_waiting"]) for x in (r.json().get("message") or {}).get("result", [])], str(r.json().get("exception") or "")[:200])

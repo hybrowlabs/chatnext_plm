@@ -1,0 +1,32 @@
+# HTTP check against the served gate site, as the engineer
+import re, requests
+B = "http://127.0.0.1:8016"
+pw = open("/opt/data/home/bench-tools/run/gate.secret").read().strip()
+def user(email, pwd):
+    s = requests.Session(); s.trust_env = False
+    s.post(B + "/api/method/login", data={"usr": email, "pwd": pwd}).raise_for_status()
+    m = re.search(r'csrf_token["\']?\s*[=:]\s*["\']([0-9a-f]{20,})', s.get(B + "/desk").text)
+    if m: s.headers["X-Frappe-CSRF-Token"] = m.group(1)
+    else: print("no csrf token for", email)
+    return s
+def show(label, r):
+    j = r.json() if "json" in r.headers.get("content-type", "") else {}
+    print(label, r.status_code, str(j.get("exception") or "")[:150])
+    return j.get("data") or j.get("message")
+e = user("plm-engineer@example.com", pw)
+def upload(doc, name, content):
+    return show("upload " + name, e.post(B + "/api/method/upload_file", data={"doctype": "PLM Document", "docname": doc, "is_private": 1}, files={"file": (name, content)}))
+def doc_method(doc, method, **args):
+    return show(method, e.post(B + "/api/method/run_doc_method", data=dict(dt="PLM Document", dn=doc, method=method, args=__import__("json").dumps(args))))
+def new_doc(title):
+    return show("new " + title, e.post(B + "/api/resource/PLM Document", json={"title": title, "doc_type": "Drawing"}))["name"]
+d = new_doc("Gate checkin paths")
+doc_method(d, "check_out")
+doc_method(d, "check_in", file_url="/private/files/does-not-exist.txt", comment="missing")
+a = user("Administrator", pw)
+o = show("admin private upload", a.post(B + "/api/method/upload_file", data={"is_private": 1}, files={"file": ("admin-secret.txt", b"synthetic admin only")}))
+doc_method(d, "check_in", file_url=o["file_url"], comment="other user's file")
+doc_method(d, "check_in", file_url="https://example.com/spec.pdf", comment="link")
+got = show("doc", e.get(B + "/api/resource/PLM Document/" + d))
+print([(v["version"], v["file"]) for v in got["versions"]], got.get("checked_out_by"))
+d2 = new_doc("Gate form checkin"); doc_method(d2, "check_out"); print("FORMDOC", d2)

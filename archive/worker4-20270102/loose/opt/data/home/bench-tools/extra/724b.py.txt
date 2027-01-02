@@ -1,0 +1,30 @@
+"""#724 and #726 on gate.local, rolled back at the end; mail is captured, not sent."""
+import frappe
+frappe.init("gate.local"); frappe.connect(); frappe.set_user("Administrator")
+from chatnext_plm.chatnext_plm import notifications as n
+from chatnext_plm.api import doccontrol
+from chatnext_plm.chatnext_plm.report.plm_outdated_supplier_shares.plm_outdated_supplier_shares import execute
+sup, dc = "plm-supplier@example.com", "plm-doccontrol@example.com"
+sent = []; n._send = lambda **k: sent.append((k["recipients"], k["subject"], k["message"][:200]))
+def lists():
+    frappe.set_user(dc)
+    a = [r["user"] for r in doccontrol.get_outdated_shares()]; b = execute()[1]
+    frappe.set_user("Administrator"); return a.count(sup), sum(sup in str(r) for r in b)
+try:
+    old = next(o for o in frappe.get_all("PLM Item Revision", {"state": "Obsolete"}, ["name", "part_number"], limit=0)
+        if (n2 := frappe.db.get_value("PLM Item Revision", {"part_number": o.part_number, "state": "Released"}))
+        and not frappe.db.exists("PLM Supplier Share", {"user": sup, "item_revision": ["in", [o.name, n2]]}))
+    d = frappe.new_doc("PLM Supplier Share"); d.update({"user": sup, "item_revision": old.name}); d.set_new_name(); d.db_insert(); print("outdated share of", old.name)
+    print("724 with an active supplier", lists())
+    frappe.db.set_value("User", sup, "enabled", 0); print("724 disabled", lists())
+    frappe.db.set_value("User", sup, "enabled", 1)
+    frappe.db.delete("Has Role", {"parent": sup, "role": "PLM Supplier"}); frappe.clear_cache(user=sup); print("724 without the role", lists())
+    ecos = frappe.get_all("PLM ECO", {"state": "In Approval"}, pluck="name"); print("726 in approval", len(ecos))
+    frappe.db.set_single_value("PLM Settings", "approval_reminder_days", 1)
+    for t in frappe.get_all("PLM ECO Approval", {"parent": ["in", ecos]}, pluck="name"): pass
+    frappe.db.sql("update `tabPLM ECO` set submitted_on = date_sub(now(), interval 9 day), modified = date_sub(now(), interval 9 day) where state='In Approval'")
+    n.remind_aging_approvals(); print("726 normal:", [(r, s) for r, s, _ in sent][:4], len(sent)); sent.clear()
+    frappe.db.sql("update tabUser set enabled=0 where name in (select parent from `tabHas Role` where role in ('PLM Approver','PLM Quality Manager') and parenttype='User') and name not in (select parent from `tabHas Role` where role='PLM Manager' and parenttype='User')")
+    n.remind_aging_approvals(); print("726 nobody left:", sent[:3], len(sent))
+finally:
+    frappe.db.rollback(); frappe.clear_cache(); print("rolled back; supplier enabled =", frappe.db.get_value("User", sup, "enabled"))

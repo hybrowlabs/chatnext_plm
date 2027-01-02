@@ -1,0 +1,17 @@
+Fixes #995.
+
+**What changes**
+
+- When a part revision is cancelled, its Draft and In Review BOMs are cancelled with it. The timeline of each BOM says so. A Released BOM is left alone.
+- "Assemblies that use it" and the Where Used report no longer list the cancelled assembly.
+- A patch does the same for revisions that were cancelled before the upgrade.
+
+The part page of a cancelled revision no longer links its BOM, because that page skips cancelled BOMs. The BOM itself is still there.
+
+**Tests**
+
+- Two new tests in `tests/test_replaced_boms.py`: one for the states, one for Where Used and the patch.
+- The full check passes at `736a1fa1`, which has the latest `main`: 2681 passed, 1 skipped.
+- Not run on a site.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

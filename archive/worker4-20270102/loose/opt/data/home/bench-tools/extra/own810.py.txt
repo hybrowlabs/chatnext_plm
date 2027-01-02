@@ -1,0 +1,43 @@
+"""gate.local, committed for real, then restored from a dump: a company part in a sample change and in a sample BOM."""
+import frappe
+frappe.init(site="gate.local"); frappe.connect()
+from chatnext_plm.api import samples as api
+from chatnext_plm.integration import triggers
+bad=0
+def ok(n,c,x=""):
+    global bad; bad+=not c; print("OK  " if c else "BAD ",n,x)
+R,B,E="PLM Item Revision","PLM BOM","PLM ECO"
+frappe.set_user("Administrator")
+if not api.get_sample_status()["sample_records"]:
+    api.load_sample_data(); frappe.db.commit()
+triggers.run_release_batch(items=frappe.get_all(R,filters={"is_sample":1,"state":"Released"},pluck="name"),boms=frappe.get_all(B,filters={"is_sample":1,"state":"Released"},pluck="name")); frappe.set_user("Administrator"); frappe.db.commit()
+print("sync states",frappe.db.sql("select sync_status,count(*) from `tabPLM Item Revision` where is_sample=1 group by 1"),frappe.db.sql("select sync_status,count(*) from `tabPLM BOM` where is_sample=1 group by 1"))
+def part(n): return frappe.get_doc({"doctype":R,"part_number":n,"revision":"A","title":"Own "+n,"item_group":"Products","stock_uom":"Nos"}).insert()
+ecos=frappe.get_all(E,filters={"is_sample":1,"state":"Draft"},pluck="name"); boms=frappe.get_all(B,filters={"is_sample":1,"state":"Draft"},pluck="name")
+print("draft ecos",ecos,"draft boms",boms)
+a,b=part("OWNC-1"),part("OWNC-2")
+eco=frappe.get_doc(E,ecos[0]); eco.append("affected_items",{"item_revision_to":a.name,"change_description":"own"}); eco.save()
+if boms: bom=frappe.get_doc(B,boms[0])
+else:
+    r=frappe.get_all(R,filters={"is_sample":1,"state":"Draft"},pluck="name"); print("draft revs",r)
+    bom=frappe.get_doc(B,frappe.get_all(B,filters={"is_sample":1},pluck="name")[0]); 
+    bom=None
+if bom: bom.append("lines",{"component":b.name,"qty":1,"uom":"Nos","sequence":990}); bom.save()
+ok("still marked",frappe.db.get_value(E,eco.name,"is_sample")==1 and (not bom or frappe.db.get_value(B,bom.name,"is_sample")==1))
+# an ERPNext Item with a SAMPLE- number made after the load
+item=frappe.get_doc({"doctype":"Item","item_code":"SAMPLE-9999","item_name":"Company's own","item_group":"Products","stock_uom":"Nos"}).insert()
+frappe.db.commit()
+p=api.preview_removal(); r=api.remove_sample_data(); frappe.db.commit()
+ok("preview equals result",p["removed"]==r["removed"] and p["kept"]==r["kept"],r["removed"])
+for k in r["kept"]: print("   kept",k["doctype"],k["name"],"-",k["reason"])
+ok("change stays",frappe.db.exists(E,eco.name)); ok("own parts stay",frappe.db.exists(R,a.name) and frappe.db.exists(R,b.name))
+if bom: ok("BOM stays with its line",frappe.db.exists(B,bom.name) and any(l.component==b.name for l in frappe.get_doc(B,bom.name).lines))
+ok("own SAMPLE-9999 Item stays",frappe.db.exists("Item","SAMPLE-9999"))
+eco2=frappe.get_doc(E,eco.name); missing=[v for l in eco2.affected_items for v in (l.item_revision_from,l.item_revision_to) if v and not frappe.db.exists(R,v)]
+ok("kept change has no dead link",missing==[],missing)
+# take the company records out again: now everything goes
+eco2.set("affected_items",[l for l in eco2.affected_items if l.item_revision_to!=a.name]); eco2.save()
+if bom: d=frappe.get_doc(B,bom.name); d.set("lines",[l for l in d.lines if l.component!=b.name]); d.save()
+frappe.db.commit(); r=api.remove_sample_data(); frappe.db.commit(); ok("after taking them out all samples go",not r["kept"] and not api.get_sample_status()["sample_records"],(r["kept"],r["removed"]))
+ok("own parts stay",frappe.db.exists(R,a.name) and frappe.db.exists(R,b.name))
+print("BAD count",bad); frappe.destroy()

@@ -1,0 +1,23 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+import walklib; from walklib import *
+walklib.OUT="/opt/data/home/bench-tools/extra/shots/665/"
+P="PN-00088-A"
+def yes(w):
+    d=w.p.get_by_role("dialog").locator("visible=true")
+    if d.count(): 
+        print("     dialog:",d.last.inner_text().replace("\n"," / ")[:200]); d.last.get_by_role("button").locator("visible=true").last.click(); w.p.wait_for_timeout(2500)
+def act(w,name):
+    def f():
+        x=w.btn(name)
+        if not x.count(): w.p.get_by_role("button",name=re.compile("more",re.I)).locator("visible=true").first.click(); w.p.wait_for_timeout(500); x=w.p.get_by_role("menuitem",name=name).first
+        x.click(); w.p.wait_for_timeout(1200); yes(w)
+    w.step(name,f,2500)
+def main(b):
+    e=W(b,"engineer",390,844); e.go("/plm/part/"+P); e.see(500); act(e,"Submit for Review"); e.see(700); act(e,"Submit BOM for review"); e.see(500)
+    m=W(b,"manager"); m.go("/plm/part/"+P); m.see(600,300); act(m,"Release"); m.see(700,300); act(m,"Release BOM"); m.see(500,300)
+    m.go("/plm/bom/PN-00079-A"); m.see(500,300); act(m,"Submit BOM for review"); m.see(400,300); act(m,"Return BOM to Draft"); m.see(400,300)
+    a=W(b,"approver"); a.go("/plm/approver"); a.see(700,100)
+    x=a.btn("Review")
+    if x.count(): a.step("Review",lambda:x.click(),2500); d=a.p.get_by_role("dialog"); print("panel:",d.last.inner_text()[:900].replace("\n"," / ") if d.count() else a.text()[-600:])
+    m.go("/plm/stuck"); m.see(700,300); m.shot("stuck"); print(m.err)
+run(main)

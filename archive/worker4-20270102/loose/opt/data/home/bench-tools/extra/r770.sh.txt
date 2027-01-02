@@ -1,0 +1,4 @@
+cd /opt/data/home/bench-tools; . ./env.sh
+mkdir -p extra/shots/r770 extra/shots/r770p; cd bench16
+PATH=$PWD/../node24/node_modules/.bin:$PATH FONTCONFIG_FILE=$PWD/../browser/fonts.conf DB_ROOT_PASSWORD=ARCHIVE_PASSWORD_REQUIRED BROWSER_CHECKS=1 BROWSER_PYTHON=$PWD/../pwvenv/bin/python CHROMIUM=$(cd ../browser; timeout 60 node exe.js | cut -d" " -f1) SCREENSHOTS_DIR=$PWD/../extra/shots/r770 PAGE_SHOTS_DIR=$PWD/../extra/shots/r770p sh apps/chatnext_plm/scripts/bench_check.sh > ../extra/r770.bc.log 2>&1
+echo rc=$?; grep -E "^(PASS|FAIL|commit)|Traceback" ../extra/r770.bc.log | tail -30

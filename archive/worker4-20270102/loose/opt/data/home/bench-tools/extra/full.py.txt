@@ -1,0 +1,58 @@
+import sys,json,subprocess; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+F=OUT+"ok.pdf"; T="V1 plate"; COMP="PN-00080"; bad=[]
+def worker():
+    subprocess.run("cd /opt/data/home/bench-tools; . ./env.sh; cd bench16; bench worker --burst --queue short,default,long >../extra/worker.log 2>&1",shell=True)
+def main(b):
+    e,m,d,a,s,ad=[W(b,r) for r in ("engineer","manager","doccontrol","approver","supplier","admin")]
+    def ck(n,v): print("PASS" if v else "FAIL",n); v or bad.append(n)
+    def st(w,l,fn,wait=3000): ck("%s: %s"%(w.r,l),w.step(l,fn,wait))
+    get=lambda dt,n,w=m: w.c.request.get(B+"/api/resource/%s/%s"%(dt,n)).json().get("data") or {}
+    lst=lambda dt,flt,f,w=m: w.c.request.get(B+"/api/resource/"+dt,params=dict(filters=json.dumps(flt),fields=json.dumps(f))).json().get("data") or []
+    def new(title,number=""):
+        e.go("/plm/new-part"); e.p.get_by_label("Title").first.fill(title)
+        if number: e.p.get_by_label(re.compile("^Part number")).first.fill(number)
+        e.p.get_by_text("Select option").first.click(); e.p.wait_for_timeout(800); e.p.get_by_role("option",name="Products").first.click()
+        e.btn("Create part").click(); e.p.wait_for_timeout(4000)
+    it=lst("Item",[["plm_item_revision","is","not set"],["plm_lifecycle_state","is","not set"]],["name"]); print("unmanaged items",[x["name"] for x in it][:5])
+    if it:
+        new("Clash",it[0]["name"]); ck("existing Item code refused","does not manage" in e.text() and e.p.url.endswith("new-part")); e.shot("clash"); print(e.text()[-200:].replace("\n"," / "))
+    else: ck("an unmanaged Item to test with",False)
+    new(T); rev=e.p.url.split("/")[-1]; no=rev[:-2]; print("PART",rev); ck("part created",rev.startswith("PN-"))
+    def bom(r):
+        e.go("/plm/bom/"+r); e.btn("Add component").click(); e.p.wait_for_timeout(500); e.p.locator("input[type=number]").first.fill("2"); e.p.get_by_placeholder("Search parts to add").fill(COMP); e.p.wait_for_timeout(2500); e.btn("Add").click()
+    st(e,"add BOM line",lambda:bom(rev)); ck("BOM line there",COMP in e.text())
+    e.go("/plm/add-document/"+rev); e.p.get_by_label("Title").first.fill("V1 drawing"); e.btn("Add and upload a file").click(); e.p.wait_for_timeout(4000); doc=e.p.url.split("/")[-1]; print("DOC",doc)
+    st(e,"check out",lambda:e.btn("Check out").click()); st(e,"upload and check in",lambda:e.p.locator("input[type=file]").first.set_input_files(F),5000)
+    ck("version 1 checked in",get("PLM Document",doc).get("version")==1)
+    d.go("/app/plm-document/"+doc); d.p.wait_for_timeout(3000); st(d,"visible to suppliers in desk",lambda:(d.p.locator("[data-fieldname=external_visible] input[type=checkbox]").first.click(),d.p.keyboard.press("Control+s")),4000)
+    def rel(w,name="Release"): w.btn(name).click(); w.p.wait_for_timeout(1500); dl=w.p.get_by_role("dialog"); dl.count() and dl.get_by_role("button",name="Release").last.click()
+    d.go("/plm/document-release/"+doc); st(d,"release document",lambda:rel(d),4000); x=get("PLM Document",doc); ck("document Released and visible",x.get("state")=="Released" and x.get("external_visible")==1)
+    e.go("/plm/part/"+rev); st(e,"submit part",lambda:e.btn("Submit for Review").click(),4000)
+    m.go("/plm/part/"+rev); st(m,"release part",lambda:rel(m),4000); ck("rev A Released",get("PLM Item Revision",rev).get("state")=="Released")
+    def bomrel(r):
+        e.go("/plm/part/"+r); st(e,"submit BOM "+r,lambda:e.btn("Submit BOM for review").click(),4000)
+        m.go("/plm/part/"+r); st(m,"release BOM "+r,lambda:m.p.get_by_role("button",name=re.compile("Release")).locator("visible=true").first.click(),2000)
+        dl=m.p.get_by_role("dialog"); dl.count() and dl.get_by_role("button",name=re.compile("Release")).last.click(); m.p.wait_for_timeout(3000); worker()
+    def erp(r,label):
+        i=get("Item",no,ad); ck("%s ERPNext Item"%label,i.get("plm_item_revision")==r); bs=lst("BOM",[["item","=",no],["is_default","=",1],["docstatus","=",1],["is_active","=",1]],["name"],ad); ln=[(z["item_code"],z["qty"]) for z in get("BOM",bs[0]["name"],ad).get("items",[])] if bs else []; print("   ",bs,ln); ck("%s ERPNext BOM"%label,ln==[(COMP,2.0)]); return bs
+    bomrel(rev); one=erp(rev,"A")
+    e.go("/plm/part/"+rev); st(e,"new revision",lambda:e.btn("New revision").click(),4000); r2=e.p.url.split("/")[-1]; print("REV",r2)
+    e.go("/plm/bom/"+r2); st(e,"copy previous BOM",lambda:e.btn(re.compile("copy",re.I),False).click(),4000)
+    e.go("/plm/part/"+r2); e.btn("Raise change").click(); e.p.wait_for_timeout(3000); e.p.get_by_label("Title").first.fill("V1 change"); e.p.get_by_label("Reason").first.fill("Hole moved"); e.p.get_by_role("combobox").first.click(); e.p.wait_for_timeout(1000); e.p.get_by_role("option").first.click()
+    st(e,"submit change",lambda:e.btn("Submit for approval").click(),5000); eco=e.p.url.split("/")[-1]; print("ECO",eco)
+    a.go("/plm/review/"+eco); st(a,"approve",lambda:a.btn("Approve").click(),4000); ck("change Approved","Approved" in a.text())
+    m.go("/plm/release/"+eco); st(m,"release change",lambda:rel(m,"Release now"),9000)
+    ck("A Obsolete, B Released",(get("PLM Item Revision",rev).get("state"),get("PLM Item Revision",r2).get("state"))==("Obsolete","Released"))
+    bomrel(r2); two=erp(r2,"B"); ck("B has its own ERPNext BOM",bool(one and two and one!=two))
+    d.go("/plm/share"); d.p.get_by_text("Search by part number or title").first.click(); d.p.wait_for_timeout(800); d.p.keyboard.type(no,delay=40); d.p.wait_for_timeout(2500); d.p.get_by_role("option",name=re.compile(no)).first.click()
+    d.p.get_by_text("Select option").first.click(); d.p.wait_for_timeout(1000); d.p.get_by_role("option",name=re.compile("supplier")).first.click(); d.p.wait_for_timeout(1500); ck("share page lists the file","ok.pdf" in d.text())
+    st(d,"share",lambda:(d.btn("Share").click(),d.p.wait_for_timeout(1500),d.p.get_by_role("dialog").get_by_role("button",name="Share").last.click()),4000)
+    s.go("/plm/supplier"); ck("supplier home lists it",no in s.text()); s.go("/plm/shared-part/"+r2)
+    with s.p.expect_download(timeout=15000) as dl: s.btn("Download").click()
+    ck("download is the exact PDF",open(dl.value.path(),"rb").read()==open(F,"rb").read())
+    v=W(b,"viewer"); ck("viewer refused the file",v.c.request.get(dl.value.url).status==403)
+    st(s,"confirm",lambda:s.btn(re.compile("Confirm I have"),False).click(),4000); ck("confirmed","up to date" in s.text())
+    s.go("/plm/shared-part/"+rev); ck("old revision refused","not shared with you" in s.text())
+    print("RESULT",len(bad),"failed",bad)
+run(main)

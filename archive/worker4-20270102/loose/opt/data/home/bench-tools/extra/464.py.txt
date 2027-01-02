@@ -1,0 +1,6 @@
+from chatnext_plm.api import engineer
+for k in ("engineer","manager","supplier","viewer","planner","doccontrol"):
+    frappe.set_user("plm-%s@example.com"%k); frappe.local.message_log=[]
+    try: o=engineer.get_new_part_options(); print("EXTRA options",k,len(o["units"]),o["item_groups"][:4])
+    except Exception as e: print("EXTRA options",k,type(e).__name__)
+frappe.set_user("Administrator")

@@ -1,0 +1,8 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+for i in (1,2,3,4):
+    n="ECO-2026-0000%d"%i
+    print(n, frappe.get_all("Comment", filters={"reference_name":n}, fields=["comment_type","content","owner"]))
+    print(frappe.db.get_value("PLM ECO", n, ["state","effective_date"]))
+print(frappe.get_all("Error Log", fields=["method","error","creation"], limit=4, order_by="creation desc"))

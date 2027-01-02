@@ -1,0 +1,16 @@
+import sys; sys.path.insert(0,"/opt/data/home/bench-tools/extra")
+from walklib import *
+rev,eco,doc=sys.argv[1:4]; T="E2E v1"
+def main(b):
+    e=W(b,"engineer"); e.go("/plm/bom/"+rev); e.see(700)
+    e.step("Copy previous BOM",lambda:e.p.get_by_role("button",name=re.compile("copy",re.I)).locator("visible=true").first.click(),4000); e.see(700)
+    a=W(b,"approver"); a.go("/plm/approver"); a.step("open from queue",lambda:a.p.get_by_text(T+" change").first.locator("xpath=ancestor::*[.//button[contains(.,'All details')]][1]").get_by_role("button",name="All details").first.click(),4000); a.see(700)
+    a.step("Approve",lambda:a.btn("Approve").click(),4000); a.see(300)
+    m=W(b,"manager"); m.go("/plm/manager"); m.step("open ready change",lambda:m.p.get_by_text(T+" change").first.click(),3500); m.see(1200)
+    m.step("Release now",lambda:m.btn("Release now").click(),2000)
+    m.step("confirm",lambda:m.p.get_by_role("dialog").get_by_role("button",name="Release").last.click(),9000); m.see(1200)
+    m.go("/plm/part/"+rev); m.see(700)
+    m.go("/plm/part/"+rev[:-1]+"A"); m.see(400)
+    l=W(b,"planner"); l.go("/plm/planner"); l.see(500)
+    v=W(b,"admin"); v.go("/plm/sync-log"); v.see(500)
+run(main)

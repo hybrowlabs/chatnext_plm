@@ -1,0 +1,13 @@
+cd /opt/data/home/bench-tools; . ./env.sh; A=$PWD/bench16/apps/chatnext_plm
+while pgrep -f "^sh apps/chatnext_plm/scripts/bench_check.sh" >/dev/null; do sleep 5; done; sleep 5
+sh scripts/gate.sh refs/heads/fix/645-sync-attempts 2>&1 | cut -c1-140
+: > extra/645.worker.log; sh extra/645.sh > extra/645.out 2>&1
+python3 extra/646.py before > extra/646.before 2>&1
+# now #646 on top
+export PATH=$PWD/node24/node_modules/.bin:$PATH
+git -C $A fetch -q $PWD/wt572 refs/tmp/fix646 && git -C $A -c user.name=w4 -c user.email=w4@example.com merge -q -m trial FETCH_HEAD && git -C $A log --oneline -3
+for p in $(pgrep -f '^../env/bin/python -m frappe.utils.bench_helper frappe --site'); do kill $p; done; sleep 2
+cd bench16; bench --site gate.local migrate > ../extra/646.migrate 2>&1; echo migrate rc=$?; cd sites
+CI=1 setsid nohup ../env/bin/python -m frappe.utils.bench_helper frappe --site gate.local serve --port 8016 --noreload > ../../extra/646.serve 2>&1 < /dev/null &
+for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:8016/api/method/ping && break; sleep 1; done
+cd /opt/data/home/bench-tools; python3 extra/646.py after > extra/646.after 2>&1; echo done

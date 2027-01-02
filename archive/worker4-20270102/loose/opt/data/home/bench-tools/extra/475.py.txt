@@ -1,0 +1,9 @@
+from chatnext_plm.api import common
+frappe.set_user("plm-engineer@example.com")
+e=frappe.get_doc({"doctype":"PLM ECR","title":"Thicker <b>flange</b>","problem_statement":"It bends","severity":"High"}); e.insert(); frappe.db.commit()
+print("EXTRA made", e.name, frappe.get_meta("PLM ECR").get_field("severity").options.split())
+for k in ("engineer","manager","approver","quality","doccontrol","planner","viewer","supplier"):
+    frappe.set_user("plm-%s@example.com"%k); frappe.local.message_log=[]
+    try: o=common.get_requests(); print("EXTRA req",k,[(r["name"],r["state"],r["raised_by"]) for r in o])
+    except Exception as ex: print("EXTRA req",k,type(ex).__name__)
+frappe.set_user("Administrator")

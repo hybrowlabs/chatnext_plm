@@ -1,0 +1,6 @@
+# usage: merged.sh PR -- unit tests of PR merged with current main, name grep
+cd /opt/data/home/bench-tools/bench16/apps/chatnext_plm
+git fetch -q https://git.hybrowlabs.com/chatnext-plm/main.git +main:refs/remotes/w4/main
+T=$(git merge-tree --write-tree w4/main w4/pr$1 | head -1); git merge-tree --write-tree w4/main w4/pr$1 >/dev/null || echo CONFLICT
+d=$(mktemp -d); git archive $T | tar x -C $d; (cd $d && python3 -m unittest discover -s tests -t . 2>&1 | tail -4); rm -rf $d
+echo "main $(git rev-parse --short w4/main) head $(git rev-parse --short w4/pr$1) names $(git diff w4/main...w4/pr$1 | grep -icE "$(printf 'od%s|omn%s|casc%s' oo ia adia)")"

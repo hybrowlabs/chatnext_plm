@@ -1,0 +1,5 @@
+import os, frappe
+os.chdir("/opt/data/home/bench-tools/bench16/sites")
+frappe.init(site="gate.local"); frappe.connect(); frappe.set_user("Administrator")
+frappe.db.set_value("PLM Document", "PLMDOC-00004", "state", "Released")
+frappe.get_doc("PLM Document", "PLMDOC-00004").make_obsolete(); frappe.db.commit()
