@@ -136,21 +136,23 @@ A Git checkout is not a database backup. No database or secret backup is include
 Worker4 inspected 60 worktrees or clones in 18 Git stores. Their preservation evidence is in [issue 1013](https://git.hybrowlabs.com/chatnext-plm/main/issues/1013#issuecomment-36212).
 
 - Nine historical public branch heads are verified under `wip/archive-worker4-20270102/*`.
-- Another 89 abandoned rehearsal, stash and rebase tips are verified under `wip/archive-worker4-orphan-20270102/<hash>`.
+- Another 91 abandoned rehearsal, stash and rebase tips are verified under `wip/archive-worker4-orphan-20270102/<hash>`.
 - Private CAD model WIP and four private orphan tips remain in the private repository.
 - Private CAD draft PR 11 preserves recovery notes, 16 helpers, five framework patches and manifests.
-- Its branch is `wip/archive-worker4-closeout-20270102`, verified head `743097b9648fd51e1bafa8c83e52213c3ec15aa0`.
+- Its branch is `wip/archive-worker4-closeout-20270102`, verified head `7df423fa764886f95b036690acfc409a8f0e56b1`.
 - Worker4 reports its checks passed: 49 tests and 92% coverage. These tests do not certify the Windows add-in.
-- Public probes are preserved on `wip/archive-worker4-probes-20270102`, head `1ef1f28193ae5dd6ad2c888dde20a22367ebb056`, draft PR 1015.
-- Their public archive tests and the combined handover review remain pending. Source preservation alone does not certify archive readiness.
+- Public probes are preserved on `wip/archive-worker4-probes-20270102`, head `4dd413ddae1f0bb7553acc71589807e348096675`, draft PR 1015.
+- Worker4 reports the public archive full check passed: 3,095 tests, one skipped, 91% coverage, and clean UI, Ruff and quality gates.
+- Worker4 verified hashes for 926 public helper texts and 16 private helper texts against their manifests. No local-only source remains on their VM.
+- Both archive PRs remain drafts and must not merge. Combined handover CI and the raw-study retention decision still block overall archive readiness.
 - An empty private add-in access-check commit `719432c5d441248a9bca7dcbd2fdeb808d7b1d3c` is preserved on a private orphan WIP branch.
 
 Public archive index at the preserved commit:
 
-- [README and exclusions](https://git.hybrowlabs.com/chatnext-plm/main/src/commit/1ef1f28193ae5dd6ad2c888dde20a22367ebb056/archive/worker4-20270102/README.md)
-- [Named branch heads](https://git.hybrowlabs.com/chatnext-plm/main/src/commit/1ef1f28193ae5dd6ad2c888dde20a22367ebb056/archive/worker4-20270102/preserved-heads.json)
-- [Orphan commit heads](https://git.hybrowlabs.com/chatnext-plm/main/src/commit/1ef1f28193ae5dd6ad2c888dde20a22367ebb056/archive/worker4-20270102/orphan-heads.json)
-- [Loose-file manifest](https://git.hybrowlabs.com/chatnext-plm/main/src/commit/1ef1f28193ae5dd6ad2c888dde20a22367ebb056/archive/worker4-20270102/files.json)
+- [README and exclusions](https://git.hybrowlabs.com/chatnext-plm/main/src/commit/4dd413ddae1f0bb7553acc71589807e348096675/archive/worker4-20270102/README.md)
+- [Named branch heads](https://git.hybrowlabs.com/chatnext-plm/main/src/commit/4dd413ddae1f0bb7553acc71589807e348096675/archive/worker4-20270102/preserved-heads.json)
+- [Orphan commit heads](https://git.hybrowlabs.com/chatnext-plm/main/src/commit/4dd413ddae1f0bb7553acc71589807e348096675/archive/worker4-20270102/orphan-heads.json)
+- [Loose-file manifest](https://git.hybrowlabs.com/chatnext-plm/main/src/commit/4dd413ddae1f0bb7553acc71589807e348096675/archive/worker4-20270102/files.json)
 
 Runtime credentials, databases, dependencies, generated responses and caches are excluded. The private recovery supplement lists those exclusions and the restoration limits. Do not copy it into public main.
 
